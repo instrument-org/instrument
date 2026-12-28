@@ -1,14 +1,12 @@
 import { instrumentLinkOf } from "@instrument-org/shared";
 
-import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { StoreId } from "../../schemas/store-id";
 import { parseBrowserTargetId } from "../../types";
 import { ChatWrites } from "../chat-writes";
 import { linkTargetsIn } from "../link-targets";
-import { getWorkspaceConfig } from "../workspace-config";
-import { chatPageTabs, pageTabNamed } from "./chat-tabs";
+import { chatPageTabs, type ChatTabsOptions, pageTabNamed } from "./chat-tabs";
 import { liveTabTitles, tabPage } from "./tab-page";
 
 /** The most tabs one reply's addresses are kept for. */
@@ -24,11 +22,12 @@ type LinkedTab = SessionMessageDataPart.LinkedTabsDataPart["tabs"][number];
  * the app's is left out, since its address means something only here.
  */
 export async function keepTurnLinkedTabs({
+  browser,
   chatId,
   messages,
   sessionId,
-}: {
-  chatId: ChatId;
+  tabHost,
+}: ChatTabsOptions & {
   messages: readonly SessionMessage.WithParts[];
   sessionId: StoreId.Session;
 }): Promise<void> {
@@ -59,7 +58,7 @@ export async function keepTurnLinkedTabs({
   if (ids.length === 0) {
     return;
   }
-  const tabs = await pagesOf(chatId, ids);
+  const tabs = await pagesOf({ browser, chatId, tabHost }, ids);
   if (tabs.length === 0) {
     return;
   }
@@ -83,13 +82,13 @@ export async function keepTurnLinkedTabs({
 
 /** The web page each tab is on: from its live page, else from the window's list, for one unloaded. */
 async function pagesOf(
-  chatId: ChatId,
+  options: ChatTabsOptions,
   ids: readonly string[],
 ): Promise<LinkedTab[]> {
-  const { browser } = getWorkspaceConfig();
+  const { browser } = options;
   const [titles, listed] = await Promise.all([
     liveTabTitles(browser),
-    chatPageTabs(chatId),
+    chatPageTabs(options),
   ]);
   return ids.flatMap((id) => {
     // The page the tab draws, which is the tab's own id but for a tab that

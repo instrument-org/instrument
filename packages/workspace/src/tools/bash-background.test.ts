@@ -21,6 +21,9 @@ import { notePageDownload } from "../lib/chat/page-downloads";
 import { noteTabCommand } from "../lib/tab-activity";
 import { browserTargetOf } from "../types";
 import { removeChatsDir } from "../test/helpers/remove-chats-dir";
+import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const model = createMockAIGatewayModel();
 
@@ -382,7 +385,11 @@ describe(
       env: { bash, chatId, chatRoot, sessionId },
     }) => {
       const tab = browserTargetOf(StoreId.newTabId());
-      noteTabCommand({ tabId: tab, targetId: tab }, { chatId, sessionId });
+      noteTabCommand(
+        browser,
+        { tabId: tab, targetId: tab },
+        { chatId, sessionId },
+      );
       notePageDownload(tab, "d1", {
         path: path.join(chatRoot, "work", "downloads", "report.pdf"),
         state: "running",

@@ -12,11 +12,11 @@ import {
 import { WINDOW_DID_NOT_ANSWER } from "../schemas/window-tab";
 import { type WindowCamera } from "../types";
 import { readTabs } from "./chat/window-tab";
+import { type TabHost } from "./tab-host";
 import { hostPathWithin } from "./host-path";
 import { agentPathOfFileUrl, agentPathOfHostFile } from "./local-page-address";
 import { reachOf } from "./permissions/rules";
 import { runPictureJob } from "./pictures/run-job";
-import { getWorkspaceConfig } from "./workspace-config";
 import { type WorkspaceFsLayout } from "./workspace-fs-layout";
 
 /**
@@ -88,14 +88,16 @@ export async function takeWindowPicture({
   askedBy,
   layout,
   sleepFor = (ms) => sleep(ms),
+  tabHost,
   window,
 }: {
   askedBy: ChatId;
   layout: WorkspaceFsLayout | undefined;
   sleepFor?: (ms: number) => Promise<unknown>;
+  tabHost: Pick<TabHost, "tabs" | "windowCamera">;
   window: number;
 }): Promise<WindowPicture | { error: string }> {
-  const camera = getWorkspaceConfig().windowCamera;
+  const camera = tabHost.windowCamera;
   if (!camera || !layout) {
     return { error: "there is no window to look at." };
   }
@@ -105,6 +107,7 @@ export async function takeWindowPicture({
       action: { kind: "look" },
       askedBy,
       group: askedBy,
+      tabHost,
       timeoutMs: LOOK_TIMEOUT_MS,
       window,
     });

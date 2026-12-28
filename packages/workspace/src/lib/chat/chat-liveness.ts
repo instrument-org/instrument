@@ -4,6 +4,7 @@ import ms from "ms";
 import { type ChatId } from "../../schemas/chat-id";
 import { actionLog } from "../actions/log";
 import { mayShareActions } from "../actions/sharing";
+import { type TabHost } from "../tab-host";
 import { readTabs, WINDOW_TAB_TIMEOUT_MS } from "./window-tab";
 
 /** How far back the action log is read for when the person last looked at a chat. */
@@ -32,9 +33,13 @@ const CLOSED: ChatLiveness = { onScreen: false, open: false };
  * chat closed; a window that does not answer in time is taken as none.
  */
 export async function chatLiveness(
+  tabHost: Pick<TabHost, "tabs">,
   askedBy: ChatId,
 ): Promise<(chatId: ChatId) => ChatLiveness> {
-  const [tabs, seen] = await Promise.all([chatTabs(askedBy), seenChats()]);
+  const [tabs, seen] = await Promise.all([
+    chatTabs(tabHost, askedBy),
+    seenChats(),
+  ]);
   return (chatId) => {
     const address = chatAddressOf(chatId);
     const seenAt = seen.get(chatId);
@@ -47,6 +52,7 @@ export async function chatLiveness(
 
 /** The chats with a tab in any window, by their address, and whether one is up where a window shows it. */
 async function chatTabs(
+  tabHost: Pick<TabHost, "tabs">,
   askedBy: ChatId,
 ): Promise<Map<string, Omit<ChatLiveness, "seenAt">>> {
   const tabs = new Map<string, Omit<ChatLiveness, "seenAt">>();
@@ -54,6 +60,7 @@ async function chatTabs(
     action: { kind: "list" },
     askedBy,
     group: askedBy,
+    tabHost,
     timeoutMs: WINDOW_TAB_TIMEOUT_MS,
   }).catch(() => undefined);
   const windows =

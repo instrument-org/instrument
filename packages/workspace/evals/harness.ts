@@ -1180,7 +1180,7 @@ export async function buildEvalWorkspace(
   // Closed on a throw, so a failed start leaves no Chrome running.
   try {
     const standInWindow = createStandInWindow(
-      () => context.workspaceRef,
+      () => context.services,
       sharedChrome,
     );
     const installedHere = new Set(

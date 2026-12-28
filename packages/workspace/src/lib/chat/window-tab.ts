@@ -7,21 +7,27 @@ import {
   type WindowTabAction,
 } from "../../schemas/window-tab";
 import { type TablessPage } from "../../types";
-import { getWorkspaceConfig } from "../workspace-config";
+import { type TabHost } from "../tab-host";
 
 /**
  * The chat's pages with no tab in the window, as the host keeps them
- * (`WorkspaceConfig.tablessPages`), oldest first.
+ * (`TabHost.tablessPages`), oldest first.
  */
-export function tablessPagesOf(chatId: ChatId): TablessPage[] {
-  return (getWorkspaceConfig().tablessPages?.list() ?? []).filter(
+export function tablessPagesOf(
+  tabHost: Pick<TabHost, "tablessPages">,
+  chatId: ChatId,
+): TablessPage[] {
+  return (tabHost.tablessPages?.list() ?? []).filter(
     (page) => page.chatId === chatId,
   );
 }
 
 /** The page with no tab an id names, by the id agents name it by or its page's own. */
-export function tablessPageNamed(id: string): TablessPage | undefined {
-  const pages = getWorkspaceConfig().tablessPages?.list() ?? [];
+export function tablessPageNamed(
+  tabHost: Pick<TabHost, "tablessPages">,
+  id: string,
+): TablessPage | undefined {
+  const pages = tabHost.tablessPages?.list() ?? [];
   return (
     pages.find((page) => page.tabId === id) ??
     pages.find((page) => page.targetId === id)
@@ -48,13 +54,16 @@ export interface Asking<Action extends WindowTabAction> {
 }
 
 /**
- * Reads something from the app's tabs (`WorkspaceConfig.tabs`), or says why
+ * Reads something from the app's tabs (`TabHost.tabs`), or says why
  * it could not: no window is open, or the window did not answer.
  */
-export async function readTabs(
-  asking: Asking<TabRead>,
-): ReturnType<AgentTabs["read"]> {
-  const { tabs } = getWorkspaceConfig();
+export async function readTabs({
+  tabHost,
+  ...asking
+}: Asking<TabRead> & {
+  tabHost: Pick<TabHost, "tabs">;
+}): ReturnType<AgentTabs["read"]> {
+  const { tabs } = tabHost;
   return tabs === undefined
     ? { refused: NO_WINDOW_OPEN }
     : tabs.read(askOf(asking), asking.signal);
@@ -81,11 +90,16 @@ export function askOf<Action extends WindowTabAction>({
  * The tab group a chat works in, as its window reads it now; nothing with no
  * window open, or where none answers within `timeoutMs`.
  */
-export async function layoutNow(chatId: ChatId, timeoutMs: number) {
+export async function layoutNow(
+  tabHost: Pick<TabHost, "tabs">,
+  chatId: ChatId,
+  timeoutMs: number,
+) {
   const listed = await readTabs({
     action: { kind: "list" },
     askedBy: chatId,
     group: chatId,
+    tabHost,
     timeoutMs,
   }).catch(() => undefined);
   const read =

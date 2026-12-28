@@ -17,7 +17,12 @@ import {
 } from "../local-page-address";
 import { filesNamedIn } from "../parse-files-block";
 import { needsNamedIn, withoutNeedsFences } from "../parse-needs-block";
-import { chatPageTabs, pageTabNamed } from "./chat-tabs";
+import {
+  chatPageTabs,
+  type ChatTabsOptions,
+  pageTabNamed,
+} from "./chat-page-tabs";
+import { type BrowserConfig } from "../../types";
 import { openAsksOf } from "./open-asks";
 import { otherDeviceUsesWorkspace } from "../computers";
 import { takeRoleRefusals } from "../capabilities/role-refusals";
@@ -39,7 +44,6 @@ import { getCurrentDate } from "../get-current-date";
 import { isToolPart } from "../is-tool-part";
 import { closeAgentBrowserSessionsForSessions } from "../agent-browser-cleanup";
 import { processStopsSettled } from "../background-processes";
-import { getWorkspaceConfig } from "../workspace-config";
 import { report } from "../reporter";
 import {
   isWorking,
@@ -825,7 +829,11 @@ async function onSessionDone(
     await markTaskStopped(chatId, sessionId, stop.by, endedAt);
   }
   // The pages it leaves open, which the chat may show the user.
-  const tabs = await openTabsOf(ref);
+  const tabs = await openTabsOf({
+    ...ref,
+    browser: services.browser,
+    tabHost: services.tabHost,
+  });
   // Its agent-browser daemons, which would otherwise idle out on their own
   // clock; a later `instrument task send` starts them again.
   void closeAgentBrowserSessionsForSessions([sessionId]).catch(report);
@@ -1309,17 +1317,21 @@ function mergeTaskEvents(
  * and nowhere in the task's own transcript.
  */
 export async function openTabsOf({
-  sessionId,
+  browser,
   chatId,
-}: {
+  sessionId,
+  tabHost,
+}: ChatTabsOptions & {
+  browser: Pick<BrowserConfig, "getTargetMeta">;
   sessionId: StoreId.Session;
-  chatId: ChatId;
 }): Promise<NonNullable<TaskEvent["tabs"]>> {
-  const { browser } = getWorkspaceConfig();
   const tabs: NonNullable<TaskEvent["tabs"]> = [];
   const acted = tabsActedInBy(sessionId);
   // Each tab by the page drawing it now.
-  const listed = acted.length === 0 ? undefined : await chatPageTabs(chatId);
+  const listed =
+    acted.length === 0
+      ? undefined
+      : await chatPageTabs({ browser, chatId, tabHost });
   // Kept by the tab's id, or by its page's, as an earlier build kept it.
   const opened = new Set<string>(
     acted.length === 0

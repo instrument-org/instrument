@@ -13,6 +13,9 @@ import {
   watchPageRequests,
 } from "./page-requests";
 import { noteTabCommand } from "./tab-activity";
+import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const CHAT = ChatIdSchema.parse("sort-the-orders");
 const PAGE = "page-1" as BrowserTargetId;
@@ -26,7 +29,11 @@ const sendCommand = vi.fn();
 beforeEach(() => {
   vi.useFakeTimers();
   sessionId = StoreId.newSessionId();
-  noteTabCommand({ tabId: "t1", targetId: PAGE }, { chatId: CHAT, sessionId });
+  noteTabCommand(
+    browser,
+    { tabId: "t1", targetId: PAGE },
+    { chatId: CHAT, sessionId },
+  );
   draws = [];
   sendCommand.mockReset().mockImplementation(
     () =>
@@ -338,6 +345,7 @@ describe("holdForPageRequests", () => {
     });
     vi.setSystemTime(Date.now() + 1);
     noteTabCommand(
+      browser,
       { tabId: "t2", targetId: OTHER_PAGE },
       { chatId: CHAT, sessionId },
     );

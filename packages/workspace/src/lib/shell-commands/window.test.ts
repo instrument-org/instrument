@@ -13,7 +13,7 @@ import {
   vi,
 } from "vitest";
 
-import { answerTabs, tabsAnswering } from "../../test/helpers/answer-tabs";
+import { tabsAnswering } from "../../test/helpers/answer-tabs";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { WorkDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
@@ -41,7 +41,9 @@ import { tabStanding } from "../capabilities/window";
 import { actsIn, pageOfTab } from "../tab-activity";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { buildWorkspaceFsLayout } from "../workspace-fs-layout";
-import { browserTargetOf } from "../../types";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { type BrowserConfig, browserTargetOf } from "../../types";
+import { type TabHost } from "../tab-host";
 import { createWindowCommand } from "./window";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
@@ -341,7 +343,9 @@ const unshownTabs = new Set<string>();
 const workedIn = new Map<string, string>();
 /** Why every window is out of sight, where they are: the chat's group and the group the other window shows say so. */
 let ownOutOfSight: "hidden" | "minimized" | undefined;
-let stopAnswering: () => void;
+/** The browser and the window's tabs a command has, which a test sets as it needs. */
+let browser: BrowserConfig;
+let tabHost: TabHost;
 
 /** Whether the turn is the person's (`isPersonsTurn`). */
 let personsTurn = true;
@@ -395,7 +399,7 @@ function answeringWindow() {
       ];
     }),
   });
-  return answerTabs((ask) => {
+  return tabsAnswering((ask) => {
     asked.push({
       action: ask.action,
       ...(ask.chatId ? { chatId: ask.chatId } : {}),
@@ -446,7 +450,7 @@ function answeringWindow() {
       known.add(page.tabId);
       adopted.push({
         id: page.tabId,
-        url: getWorkspaceConfig().browser.getTargetAddress(page.targetId) ?? "",
+        url: browser.getTargetAddress(page.targetId) ?? "",
       });
       tabless.forget(page.tabId);
     }
@@ -645,7 +649,14 @@ function run(
     chatId,
     layout,
     role: options.role ?? "chat",
-    services: createMockServices({ ...NO_APP, apps, personData, workspace }),
+    services: createMockServices({
+      ...NO_APP,
+      apps,
+      browser,
+      personData,
+      tabHost,
+      workspace,
+    }),
     sessionId: options.sessionId ?? StoreId.newSessionId(),
   }).execute(
     args,
@@ -659,13 +670,17 @@ function run(
   );
 }
 
+const tablessPagesHost = () =>
+  createTablessPagesHost(() =>
+    createMockServices({ browser, tabHost, workspace }),
+  );
 /** The chat's pages with no tab, as the host keeps them. */
-let tabless = createTablessPagesHost(() => workspace);
+let tabless = tablessPagesHost();
 
 beforeEach(() => {
   asked = [];
   openedTabless.length = 0;
-  tabless = createTablessPagesHost(() => workspace);
+  tabless = tablessPagesHost();
   personsTurn = true;
   raised.length = 0;
   refusedShows.clear();
@@ -676,21 +691,15 @@ beforeEach(() => {
   ownOutOfSight = undefined;
   holders.clear();
   pageUrls = [];
-  const config = getWorkspaceConfig();
-  setWorkspaceConfig({
-    ...config,
-    browser: {
-      ...config.browser,
-      getLoadedDocumentUrl: () =>
-        Promise.resolve(pageUrls.length > 1 ? pageUrls.shift() : pageUrls[0]),
-    },
+  browser = {
+    ...createStubBrowserConfig(),
+    getLoadedDocumentUrl: () =>
+      Promise.resolve(pageUrls.length > 1 ? pageUrls.shift() : pageUrls[0]),
+  };
+  tabHost = {
     tablessPages: tabless.tablessPages,
-  });
-  stopAnswering = answeringWindow();
-});
-
-afterEach(() => {
-  stopAnswering();
+    tabs: answeringWindow(),
+  };
 });
 
 describe("tabStanding", () => {
@@ -707,7 +716,10 @@ describe("tabStanding", () => {
       await Promise.all(
         Object.entries(tabs).map(
           async ([name, tab]) =>
-            [name, await tabStanding(workspace, chatId, tab)] as const,
+            [
+              name,
+              await tabStanding({ chatId, tabHost, tabId: tab, workspace }),
+            ] as const,
         ),
       ),
     );
@@ -1001,7 +1013,7 @@ describe("window show, for something new", () => {
   });
 
   it("doesn't say it opened a page no window answered for", async () => {
-    stopAnswering = answerTabs(() => undefined);
+    tabHost.tabs = tabsAnswering(() => undefined);
     const result = await run({}, "show", "https://example.com/");
 
     expect(result.exitCode).toBe(1);
@@ -1012,19 +1024,16 @@ describe("window show, for something new", () => {
   it("takes back the tab it is showing as it is stopped, and shows no more", async () => {
     const stop = new AbortController();
     const shown: string[] = [];
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      tabs: {
-        ...tabsAnswering(() => ({})),
-        act: ({ action }, signal) => {
-          shown.push("tabId" in action ? action.tabId : action.kind);
-          stop.abort(new Error("Stopped"));
-          return signal?.aborted === true
-            ? Promise.reject(new Error("Stopped"))
-            : Promise.resolve({ answer: {} });
-        },
+    tabHost.tabs = {
+      ...tabsAnswering(() => ({})),
+      act: ({ action }, signal) => {
+        shown.push("tabId" in action ? action.tabId : action.kind);
+        stop.abort(new Error("Stopped"));
+        return signal?.aborted === true
+          ? Promise.reject(new Error("Stopped"))
+          : Promise.resolve({ answer: {} });
       },
-    });
+    };
 
     const result = await run(
       { signal: stop.signal },
@@ -1321,22 +1330,15 @@ describe("window close, show and read on a tab", () => {
   });
 
   it("refuses to read a tab whose page main could not read across the link", async () => {
-    const config = getWorkspaceConfig();
     const fromMain = configOverPort({
       browser: {
-        ...config.browser,
+        ...browser,
         getLoadedDocumentUrl: () =>
           Promise.reject(new Error("The page went away")),
       },
       captureException: () => undefined,
     });
-    setWorkspaceConfig({
-      ...config,
-      browser: {
-        ...config.browser,
-        getLoadedDocumentUrl: fromMain.browser.getLoadedDocumentUrl,
-      },
-    });
+    browser.getLoadedDocumentUrl = fromMain.browser.getLoadedDocumentUrl;
 
     const result = await run({}, "read", pageTab);
 
@@ -1365,7 +1367,7 @@ describe("window close, show and read on a tab", () => {
   });
 
   it("says to look at the tabs when no window answers a change, and only that of a read", async () => {
-    stopAnswering = answerTabs(() => undefined);
+    tabHost.tabs = tabsAnswering(() => undefined);
     const shown = await run({}, "show", "tab_known");
     expect(shown.exitCode).toBe(1);
     expect(shown.stderr).toBe(
@@ -1403,26 +1405,13 @@ describe("window close, show and read on a tab", () => {
 });
 
 describe("a tab on an HTML file", () => {
-  let before = getWorkspaceConfig();
-  beforeEach(() => {
-    before = getWorkspaceConfig();
-  });
-  afterEach(() => {
-    setWorkspaceConfig(before);
-  });
-
   /** The browser reading each page's address from `addresses`, by the page's id. */
   function pagesAt(addresses: Record<string, string>) {
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
-      browser: {
-        ...config.browser,
-        getLoadedDocumentUrl: (targetId) =>
-          Promise.resolve(addresses[targetId]),
-        getTargetAddress: (targetId) => addresses[targetId],
-      },
-    });
+    browser = {
+      ...browser,
+      getLoadedDocumentUrl: (targetId) => Promise.resolve(addresses[targetId]),
+      getTargetAddress: (targetId) => addresses[targetId],
+    };
   }
 
   it("leaves word of it closed for the task working in it, by the tab's id at its page's address", async () => {
@@ -1503,26 +1492,22 @@ describe("window list", () => {
   it("names the chat's pages with no tab after its group's tabs", async () => {
     const reading = StoreId.TabSchema.parse("tab_01M8FKN7EM04DCR24XDM65DP1H");
     const blank = StoreId.TabSchema.parse("tab_01M8FKN7EM04DCR24XDM65DP1J");
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
-      browser: {
-        ...config.browser,
-        getTargetAddress: (targetId) =>
-          targetId === browserTargetOf(reading)
-            ? "https://example.com/menu"
-            : "about:blank",
-        listTargets: () =>
-          Promise.resolve([
-            {
-              id: browserTargetOf(reading),
-              title: "Menu",
-              type: "page",
-              url: "https://example.com/menu",
-            },
-          ]),
-      },
-    });
+    browser = {
+      ...browser,
+      getTargetAddress: (targetId) =>
+        targetId === browserTargetOf(reading)
+          ? "https://example.com/menu"
+          : "about:blank",
+      listTargets: () =>
+        Promise.resolve([
+          {
+            id: browserTargetOf(reading),
+            title: "Menu",
+            type: "page",
+            url: "https://example.com/menu",
+          },
+        ]),
+    };
     for (const tabId of [reading, blank]) {
       tabless.keep({ chatId, tabId });
     }
@@ -1534,7 +1519,6 @@ describe("window list", () => {
 
     const result = await run({}, "list");
     const everyGroup = await run({}, "list", "--all");
-    setWorkspaceConfig(config);
 
     expect(everyGroup.stdout).toContain(
       `${reading}  no tab   Menu · https://example.com/menu`,
@@ -1556,54 +1540,46 @@ describe("window list", () => {
   });
 
   it("names the chat's pages while the chat has no tab in any group, and fails only with none", async () => {
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
-      tabs: tabsAnswering(() => ({ windows: [{ groups: [] }] })),
-    });
+    tabHost.tabs = tabsAnswering(() => ({ windows: [{ groups: [] }] }));
     const none = await run({}, "list");
     tabless.keep({
       chatId,
       tabId: StoreId.TabSchema.parse("tab_01M8FKN7EM04DCR24XDM65DP1H"),
     });
 
-    setWorkspaceConfig({
-      ...config,
-      tabs: tabsAnswering(() => ({
-        opened: [
-          {
-            id: "tab_01M8FKN7EM04DCR24XDM65DP1K",
-            title: "Draft",
-            url: "https://example.com/draft",
-          },
-        ],
-        windows: [
-          {
-            groups: [
-              {
-                focused: 0,
-                group: { id: "group_a" },
-                sides: [
-                  {
-                    tabs: [
-                      {
-                        address: "https://example.com/draft",
-                        id: "tab_01M8FKN7EM04DCR24XDM65DP1K",
-                        kind: "website",
-                        title: "Draft",
-                      },
-                    ],
-                  },
-                ],
-                title: "Draft",
-              },
-            ],
-          },
-        ],
-      })),
-    });
+    tabHost.tabs = tabsAnswering(() => ({
+      opened: [
+        {
+          id: "tab_01M8FKN7EM04DCR24XDM65DP1K",
+          title: "Draft",
+          url: "https://example.com/draft",
+        },
+      ],
+      windows: [
+        {
+          groups: [
+            {
+              focused: 0,
+              group: { id: "group_a" },
+              sides: [
+                {
+                  tabs: [
+                    {
+                      address: "https://example.com/draft",
+                      id: "tab_01M8FKN7EM04DCR24XDM65DP1K",
+                      kind: "website",
+                      title: "Draft",
+                    },
+                  ],
+                },
+              ],
+              title: "Draft",
+            },
+          ],
+        },
+      ],
+    }));
     const result = await run({}, "list");
-    setWorkspaceConfig(config);
 
     expect(none.exitCode).toBe(1);
     expect(result.exitCode).toBe(0);
@@ -2357,19 +2333,12 @@ describe("window group, move, history and restore", () => {
   ])("watches a human check that is $check", async ({ documentId }) => {
     watchedChecks.length = 0;
     const url = "https://www.zendesk.com/pricing/";
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
-      browser: {
-        ...config.browser,
-        humanCheck: () =>
-          Promise.resolve({
-            ...(documentId !== undefined && { documentId }),
-            reason: "challenge",
-            url,
-          }),
-      },
-    });
+    browser.humanCheck = () =>
+      Promise.resolve({
+        ...(documentId !== undefined && { documentId }),
+        reason: "challenge",
+        url,
+      });
 
     const result = await run(
       {},
@@ -2380,7 +2349,6 @@ describe("window group, move, history and restore", () => {
       "--reason",
       "The site checks for a person.",
     );
-    setWorkspaceConfig(config);
 
     const isWatched = documentId !== undefined;
     expect(watchedChecks).toEqual(
@@ -2423,23 +2391,19 @@ describe("window group, move, history and restore", () => {
     "gives a page with no tab of $owner its tab to wait on only when it is this chat's",
     async ({ owner, shows }) => {
       const signIn = StoreId.TabSchema.parse("tab_01M8FKN7EM04DCR24XDM65DP1K");
-      const config = getWorkspaceConfig();
-      setWorkspaceConfig({
-        ...config,
-        browser: {
-          ...config.browser,
-          getTargetAddress: () => "https://example.com/login",
-          listTargets: () =>
-            Promise.resolve([
-              {
-                id: browserTargetOf(signIn),
-                title: "Sign in",
-                type: "page",
-                url: "https://example.com/login",
-              },
-            ]),
-        },
-      });
+      browser = {
+        ...browser,
+        getTargetAddress: () => "https://example.com/login",
+        listTargets: () =>
+          Promise.resolve([
+            {
+              id: browserTargetOf(signIn),
+              title: "Sign in",
+              type: "page",
+              url: "https://example.com/login",
+            },
+          ]),
+      };
       tabless.keep({
         chatId:
           owner === "this chat" ? chatId : ChatIdSchema.parse("other-chat"),
@@ -2455,7 +2419,6 @@ describe("window group, move, history and restore", () => {
         "--reason",
         "The site checks for a person.",
       );
-      setWorkspaceConfig(config);
 
       expect(result.exitCode).toBe(shows ? 0 : 1);
       expect(raised).toHaveLength(shows ? 1 : 0);

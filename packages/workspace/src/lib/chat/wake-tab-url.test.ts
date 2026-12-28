@@ -7,7 +7,8 @@ import { StoredChatStateSchema } from "../../schemas/chat-state";
 import { buildWorkspaceFsLayout } from "../workspace-fs-layout";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
-import { getWorkspaceConfig } from "../workspace-config";
+import { tabsAnswering } from "../../test/helpers/answer-tabs";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
 import { chatSpellingOfUrl, openTabsOf } from "./wake";
 
 const chatId = ChatIdSchema.parse("chat-tabs");
@@ -29,10 +30,6 @@ vi.mock(import("../tab-activity"), async (importOriginal) => ({
     "tab_01M3AX9RF3C2E9RTATMB70EF02",
   ],
 }));
-vi.mock(import("./chat-tabs"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  chatPageTabs: () => Promise.resolve([]),
-}));
 vi.mock(import("../chat-record"), async (importOriginal) => ({
   ...(await importOriginal()),
   getChatState: () =>
@@ -45,14 +42,15 @@ vi.mock(import("../chat-record"), async (importOriginal) => ({
 // The finish note tells the chat to close what nobody needs, so a tab of the
 // user's that the task worked in has to say it is theirs.
 it("marks a tab no agent opened as the user's", async () => {
-  const { browser } = getWorkspaceConfig();
-  vi.spyOn(browser, "getTargetAddress").mockImplementation(
-    (page) => `https://example.com/${page}`,
-  );
-  vi.spyOn(browser, "getTargetMeta").mockReturnValue({} as never);
   const tabs = await openTabsOf({
+    browser: {
+      ...createStubBrowserConfig(),
+      getTargetAddress: (page) => `https://example.com/${page}`,
+      getTargetMeta: () => ({}) as never,
+    },
     chatId: await chatFor(),
     sessionId: StoreId.newSessionId(),
+    tabHost: { tabs: tabsAnswering(() => ({ pages: [] })) },
   });
   expect(tabs.map(({ id, theirs }) => [id, theirs])).toEqual([
     ["tab_01M3AX9RF3C2E9RTATMB70EF01", undefined],

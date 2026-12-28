@@ -285,7 +285,7 @@ async function stopTurn(task: ChatTask, context: CapabilityContext) {
   const head = stopped
     ? `Stopped ${task.handle}. Its turn ended where it was; \`instrument task send\` gives it the next thing to do.\n`
     : `Told ${task.handle} to stop; it is still ending, and you will be told when it has.\n`;
-  return `${head}${await leftBehind(task)}`;
+  return `${head}${await leftBehind(task, context)}`;
 }
 
 /** The most a stopped task's last words take in the result. */
@@ -296,11 +296,14 @@ const LAST_WORDS_MAX_LENGTH = 1500;
  * finish follows: what it last said, which may already hold what it found,
  * and the pages it left open, which a result or a sign-in may be on.
  */
-async function leftBehind(task: ChatTask): Promise<string> {
+async function leftBehind(
+  task: ChatTask,
+  { services: { browser, tabHost } }: CapabilityContext,
+): Promise<string> {
   const ref = { chatId: task.chatId, sessionId: task.id };
   const [said, tabs] = await Promise.all([
     lastAssistantText(ref),
-    openTabsOf(ref),
+    openTabsOf({ ...ref, browser, tabHost }),
   ]);
   const words = said?.trim()
     ? `It last said:\n${cutText(

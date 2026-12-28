@@ -27,7 +27,9 @@ import { recordingWorkspace } from "../test/helpers/recording-workspace";
 import { removeChatsDir } from "../test/helpers/remove-chats-dir";
 import { capabilityRunner } from "../test/helpers/run-capability";
 import { writeMessage } from "../test/helpers/told-history";
-import { browserTargetOf } from "../types";
+import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
+import { type BrowserConfig, browserTargetOf } from "../types";
+import { type TabHost } from "./tab-host";
 import { insertActivity } from "./activity/store";
 import { type AppConnectionStatus } from "./apps/connection";
 import { startAppEvents } from "./apps/events";
@@ -84,7 +86,7 @@ import {
 import { closeWorkspaceDb } from "./workspace-db";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { workspacePlaces } from "./workspace-places";
-import { createMockServices } from "../test/helpers/mock-services";
+import { createMockServices, NO_APP } from "../test/helpers/mock-services";
 
 const apps = createMemoryAppsConfig();
 
@@ -111,6 +113,32 @@ const model = AIGatewayModelURI.Schema.parse(
 );
 const workspaceRef = recordingWorkspace();
 
+/** Each chat's page is live, and stays. */
+const browser: BrowserConfig = {
+  ...createStubBrowserConfig(),
+  getTargetMeta: () => ({
+    partitionDir: AbsolutePathSchema.parse(path.join(rootDir, "profile")),
+  }),
+};
+/** The window: each chat's group has one page an agent of it opened. */
+const tabHost: TabHost = {
+  tabs: tabsAnswering(({ action, chatId }) =>
+    action.kind === "list" && chatId !== undefined
+      ? {
+          pages: [{ id: tabOf(chatId), title: "", url: "https://a.test/" }],
+          windows: [{ groups: [groupOfChats()] }],
+        }
+      : {},
+  ),
+};
+const services = createMockServices({
+  ...NO_APP,
+  apps,
+  browser,
+  tabHost,
+  workspace: workspaceRef,
+});
+
 let rootDir: string;
 let kept: Made;
 let deleted: Made;
@@ -121,23 +149,6 @@ beforeAll(async () => {
   rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "deleted-chat-readers-"));
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
-    // The window: each chat's group has one page an agent of it opened.
-    tabs: tabsAnswering(({ action, chatId }) =>
-      action.kind === "list" && chatId !== undefined
-        ? {
-            pages: [{ id: tabOf(chatId), title: "", url: "https://a.test/" }],
-            windows: [{ groups: [groupOfChats()] }],
-          }
-        : {},
-    ),
-    // Each chat's page is live, and stays.
-    browser: {
-      ...getWorkspaceConfig().browser,
-      getTargetMeta: () => ({
-        partitionDir: AbsolutePathSchema.parse(path.join(rootDir, "profile")),
-      }),
-      whenTargetDestroyed: () => new Promise(() => undefined),
-    },
     chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
     rootDir: WorkspaceDirSchema.parse(rootDir),
     workFoldersDir: AbsolutePathSchema.parse(path.join(rootDir, "work", "w")),
@@ -148,10 +159,10 @@ beforeAll(async () => {
       path.join(rootDir, "machine"),
     ),
   });
-  startAppEvents(createMockServices({ apps, workspace: workspaceRef }));
+  startAppEvents(services);
   context = {
     hasStarted: true,
-    services: createMockServices({ apps, workspace: workspaceRef }),
+    services,
     workspaceConfig: getWorkspaceConfig(),
     workspaceRef,
   };
@@ -383,7 +394,7 @@ function scopeOf({ id, session }: Made) {
   return {
     chatId: id,
     role: "chat" as const,
-    services: createMockServices({ apps, workspace: workspaceRef }),
+    services,
     sessionId: session,
   };
 }
@@ -425,13 +436,15 @@ async function targetsOf({ id, session }: Made): Promise<unknown> {
     },
   } as unknown as WebSocket;
   const uninstall = installReporter(answered.reject);
-  handleTaskCdpClient(
-    workspaceRef,
-    socket,
-    { chatId: id, sessionId: session },
-    getWorkspaceConfig().browser,
-    { send: () => undefined },
-  );
+  handleTaskCdpClient({
+    browser,
+    chatId: id,
+    clientWs: socket,
+    sessionId: session,
+    tabHost,
+    workspace: workspaceRef,
+    workspaceRef: { send: () => undefined },
+  });
   const ask = JSON.stringify({ id: 1, method: "Target.getTargets" });
   for (const listener of heard) {
     listener(Buffer.from(ask));
@@ -565,19 +578,25 @@ describe("a deleted chat", () => {
               field: "title",
             },
           ],
-          createMockServices({ apps, workspace: workspaceRef }),
+          services,
         ).then(({ undone }) => undone),
     ],
     ["chat/children", ({ id }) => listChildTasks(id)],
     ["chat/children (role)", ({ id, session }) => sessionRole(id, session)],
     ["chat/left-open", ({ id }) => leftOpenOf(id)],
-    ["chat/tab-cap", ({ id }) => closeTabsOverCap(id)],
+    [
+      "chat/tab-cap",
+      ({ id }) => closeTabsOverCap({ browser, chatId: id, tabHost }),
+    ],
     [
       "chat/chat-tabs",
       ({ id, session }) =>
         noteOpenedTab(id, browserTargetOf(tabOf(id)), session),
     ],
-    ["chat/chat-page-tabs", ({ id }) => chatPageTabs(id)],
+    [
+      "chat/chat-page-tabs",
+      ({ id }) => chatPageTabs({ browser, chatId: id, tabHost }),
+    ],
     ["handoff-notes", ({ id, session }) => readHandoffNotes(id, session)],
     [
       "new-message",
@@ -586,7 +605,7 @@ describe("a deleted chat", () => {
           chatId: id,
           modelURI: model,
           prompt: "And the lids?",
-          services: createMockServices({ apps, workspace: workspaceRef }),
+          services,
           sessionId: session,
         }),
     ],
@@ -645,7 +664,7 @@ describe("a deleted chat", () => {
         toBoth(({ id }) =>
           wakeChatForApp(
             [{ event: "connected", name: "Jam Swap", slug: APP }],
-            createMockServices({ apps, workspace: workspaceRef }),
+            services,
             id,
             { quiet: true },
           ),
@@ -660,7 +679,7 @@ describe("a deleted chat", () => {
             chatId: id,
             debounceMs: 0,
             part: { data: { events: [] }, type: "data-taskEvent" },
-            services: createMockServices({ apps, workspace: workspaceRef }),
+            services,
           });
           return Promise.resolve();
         }),
@@ -669,22 +688,19 @@ describe("a deleted chat", () => {
       "chat/person-used-tabs",
       () =>
         toBoth(({ id }) => {
-          notePersonUsedTab(browserTargetOf(tabOf(id)), () => id);
+          notePersonUsedTab({
+            browser,
+            openerOf: () => id,
+            page: browserTargetOf(tabOf(id)),
+            tabHost,
+          });
           return Promise.resolve();
         }),
     ],
-    [
-      "chat/drive-asks (at launch)",
-      () =>
-        driveOwedAsks(createMockServices({ apps, workspace: workspaceRef })),
-    ],
+    ["chat/drive-asks (at launch)", () => driveOwedAsks(services)],
     [
       "chat/drive-asks (a file printed)",
-      () =>
-        answerPrintedFile(
-          AbsolutePathSchema.parse(PRINTED),
-          createMockServices({ apps, workspace: workspaceRef }),
-        ),
+      () => answerPrintedFile(AbsolutePathSchema.parse(PRINTED), services),
     ],
     [
       "apps/events",
@@ -704,14 +720,11 @@ describe("a deleted chat", () => {
           path.join(rootDir, "machine", "video-jobs.json"),
           JSON.stringify(Object.fromEntries([deleted, kept].map(madeVideoOf))),
         );
-        await startVideoJobs(
-          createMockServices({ apps, workspace: workspaceRef }),
-          {
-            checkMs: () => 0,
-            tries: 1,
-            wakeMs: 0,
-          },
-        );
+        await startVideoJobs(services, {
+          checkMs: () => 0,
+          tries: 1,
+          wakeMs: 0,
+        });
       },
     ],
     [

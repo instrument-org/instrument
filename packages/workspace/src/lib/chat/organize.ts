@@ -49,7 +49,8 @@ export async function archiveChatAndTabs(
     });
   }
   const archived = await archiveChat(chatId);
-  const tabs = closeChatTabs(chatId, { trashed: false });
+  const { browser, tabHost } = services;
+  const tabs = closeChatTabs({ browser, chatId, tabHost, trashed: false });
   void tabs.done.catch(() => undefined);
   return {
     archived,

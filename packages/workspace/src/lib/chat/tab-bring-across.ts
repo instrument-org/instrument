@@ -1,4 +1,5 @@
 import { type ChatId } from "../../schemas/chat-id";
+import { type TabHost } from "../tab-host";
 import { actOnTabs } from "./act-on-tabs";
 
 /** The tabs asked to come across once already, never asked again. */
@@ -21,6 +22,7 @@ export function comesAcrossOnInput(tabId: string): boolean {
  * side of a group of one side. Asked at most once per tab.
  */
 export async function bringAcrossOnInput(
+  tabHost: Pick<TabHost, "tabs">,
   chatId: ChatId,
   tabId: string,
 ): Promise<void> {
@@ -32,5 +34,6 @@ export async function bringAcrossOnInput(
     action: { kind: "bringAcross", tabId },
     askedBy: chatId,
     group: chatId,
+    tabHost,
   });
 }

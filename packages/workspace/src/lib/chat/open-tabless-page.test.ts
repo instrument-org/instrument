@@ -5,10 +5,11 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import {
   createMockChatConfig,
+  createStubBrowserConfig,
   MOCK_WORKSPACE_DIRS,
 } from "../../test/helpers/mock-chat-config";
 import { type AgentPages, browserTargetOf } from "../../types";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { type TabHost } from "../tab-host";
 import { tabsActedInBy } from "../tab-activity";
 import {
   endOpensWith,
@@ -19,6 +20,7 @@ import {
 } from "./open-tabless-page";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
+const browser = createStubBrowserConfig();
 const workspace = recordingWorkspace();
 
 const opened = vi.hoisted(() => [] as { id: string; session: string }[]);
@@ -47,9 +49,7 @@ function appPages() {
     signal: AbortSignal | undefined;
   }[] = [];
   const closed: string[] = [];
-  const config = getWorkspaceConfig();
-  setWorkspaceConfig({
-    ...config,
+  const tabHost: TabHost = {
     pages: {
       close: (tabId) => {
         closed.push(tabId);
@@ -72,8 +72,8 @@ function appPages() {
       },
       read: () => Promise.resolve({ answer: {} }),
     },
-  });
-  return { asks, closed };
+  };
+  return { asks, closed, tabHost };
 }
 
 beforeEach(() => {
@@ -83,13 +83,14 @@ beforeEach(() => {
 
 describe("a page a session opens with no tab", () => {
   it("is asked for with what it is for, and is a tab that session opened once it is up", async () => {
-    const { asks } = appPages();
+    const { asks, tabHost } = appPages();
     const sessionId = StoreId.newSessionId();
 
-    const first = openTablessPage({ chatId, sessionId, url, workspace });
-    const second = openTablessPage({ chatId, sessionId, url, workspace });
+    const page = { browser, chatId, sessionId, tabHost, url, workspace };
+    const first = openTablessPage(page);
+    const second = openTablessPage(page);
 
-    expect(asks.map(({ page }) => page)).toEqual(
+    expect(asks.map((ask) => ask.page)).toEqual(
       [0, 1].map(() => ({
         address: url,
         by: { chatId, sessionId },
@@ -98,7 +99,7 @@ describe("a page a session opens with no tab", () => {
       })),
     );
     // Its session's before it loads, as what it opens meanwhile is.
-    const [one, two] = asks.map(({ page }) => page.tabId);
+    const [one, two] = asks.map((ask) => ask.page.tabId);
     expect(new Set(tabsActedInBy(sessionId))).toEqual(new Set([one, two]));
     expect(opened).toEqual([]);
     asks[1]?.answer({ address: url });
@@ -113,19 +114,17 @@ describe("a page a session opens with no tab", () => {
   it.each(["its own call", "its session's agent-browser command"])(
     "is taken back with %s, and closed where the app had kept it by then",
     async (ending) => {
-      const { asks, closed } = appPages();
+      const { asks, closed, tabHost } = appPages();
       const sessionId = StoreId.newSessionId();
       const stop = new AbortController();
       const isCommand = ending !== "its own call";
       const finished = isCommand
         ? endOpensWith(sessionId, stop.signal)
         : undefined;
+      const page = { browser, chatId, sessionId, tabHost, url, workspace };
       const came = openTablessPage({
-        chatId,
-        sessionId,
+        ...page,
         signal: isCommand ? undefined : stop.signal,
-        url,
-        workspace,
       });
 
       stop.abort(new Error("Stopped"));
@@ -136,16 +135,16 @@ describe("a page a session opens with no tab", () => {
       expect(opened).toEqual([]);
       finished?.();
       // The next command's opens are its own.
-      void openTablessPage({ chatId, sessionId, url, workspace });
+      void openTablessPage(page);
       expect(asks[1]?.signal?.aborted).toBe(false);
     },
   );
 });
 
 it("tells what waits for a blank page as the app keeps it, once it is a tab its session opened", async () => {
-  const { asks } = appPages();
+  const { asks, tabHost } = appPages();
   const by = { chatId, sessionId: StoreId.newSessionId() };
-  const blank = openBlankPage(by);
+  const blank = openBlankPage({ ...by, tabHost });
   asks[0]?.answer({ address: "about:blank" });
   const page = await blank;
   const tabId = asks[0]!.page.tabId;
@@ -156,7 +155,7 @@ it("tells what waits for a blank page as the app keeps it, once it is a tab its 
   const kept = new Promise<void>((resolve) => {
     whenPageKept(tabId, resolve);
   });
-  notePageKept(workspace, by, tabId);
+  notePageKept({ browser, by, tabHost, tabId, workspace });
   await kept;
 
   expect(opened).toEqual([{ id: tabId, session: by.sessionId }]);

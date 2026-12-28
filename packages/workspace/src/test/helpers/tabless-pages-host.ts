@@ -4,8 +4,8 @@ import {
   onFirstAddress,
   whyNoPage,
 } from "../../lib/new-tab-load";
-import { type Workspace } from "../../lib/workspace";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
+import { type TabHost } from "../../lib/tab-host";
+import { type WorkspaceServices } from "../../lib/workspace-services";
 import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
 import {
@@ -13,20 +13,19 @@ import {
   type BrowserTargetId,
   browserTargetOf,
   type TablessPage,
-  type WorkspaceConfig,
 } from "../../types";
 
 /**
- * An app's pages with no tab (`WorkspaceConfig.pages`, `tablessPages`), kept
+ * An app's pages with no tab (`TabHost.pages`, `tablessPages`), kept
  * in memory as the app keeps them as page tabs in no group: each until its
  * page goes, or until the app gives it a group (`forget`). `makePage` and
  * `closePage` are the browser's; the page made is loaded through the
- * config's browser as the app loads one, and a blank one is kept as it first
+ * services' browser as the app loads one, and a blank one is kept as it first
  * goes to an address.
  */
 export function createTablessPagesHost(
-  /** Read as a page is kept, so the workspace may start after this is made. */
-  workspace: () => Workspace,
+  /** Read as a page opens or is kept, so the workspace may start after this is made. */
+  services: () => Pick<WorkspaceServices, "browser" | "tabHost" | "workspace">,
   {
     closePage = () => Promise.resolve(),
     makePage = () => Promise.resolve(),
@@ -58,13 +57,13 @@ export function createTablessPagesHost(
     page.stop = () => {
       kept.abort();
     };
-    void getWorkspaceConfig()
+    void services()
       .browser.whenTargetDestroyed(page.targetId, kept.signal)
       .then(() => {
         forget(tabId);
       });
   };
-  const tablessPages: NonNullable<WorkspaceConfig["tablessPages"]> = {
+  const tablessPages: NonNullable<TabHost["tablessPages"]> = {
     list: () =>
       [...pages.values()].map(({ chatId, tabId, targetId }) => ({
         chatId,
@@ -82,7 +81,7 @@ export function createTablessPagesHost(
       }
     },
     open: async ({ address, by, tabId }, signal) => {
-      const { browser } = getWorkspaceConfig();
+      const { browser } = services();
       const targetId = browserTargetOf(tabId);
       await makePage(targetId);
       if (signal?.aborted) {
@@ -95,7 +94,8 @@ export function createTablessPagesHost(
           onFirstAddress(browser, targetId, () => {
             blank.delete(tabId);
             keep({ chatId: by.chatId, tabId });
-            notePageKept(workspace(), by, tabId);
+            const { tabHost, workspace } = services();
+            notePageKept({ browser, by, tabHost, tabId, workspace });
           }),
         );
         return { address: "about:blank" };

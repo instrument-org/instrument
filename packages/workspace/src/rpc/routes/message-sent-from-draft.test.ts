@@ -27,6 +27,9 @@ import { type WorkspaceRPCContext } from "../base";
 import { message } from "./message";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const apps = createMemoryAppsConfig();
 
@@ -60,6 +63,8 @@ let rootDir: string;
 const context: WorkspaceRPCContext = {
   hasStarted: true,
   services: createMockServices({
+    browser,
+    tabHost: {},
     apps,
     workspace: {} as WorkspaceRPCContext["workspaceRef"],
   }),
@@ -134,6 +139,8 @@ function sender(id: ChatId, turns: WorkspaceCall[] = []) {
           context: {
             hasStarted: true,
             services: createMockServices({
+              browser,
+              tabHost: {},
               apps,
               workspace: recordingWorkspace({
                 onCall: (each) => turns.push(each),

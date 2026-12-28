@@ -27,6 +27,9 @@ import { hasWakeOnItsWay } from "./wake-queue";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 // Whether a session has a turn running is the workspace machine's to say,
 // which a test has none of; a case says.
@@ -67,9 +70,12 @@ beforeAll(() => {
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
   });
-  startJobWake(createMockServices({ workspace: workspaceRef }), {
-    debounceMs: DEBOUNCE_MS,
-  });
+  startJobWake(
+    createMockServices({ browser, tabHost: {}, workspace: workspaceRef }),
+    {
+      debounceMs: DEBOUNCE_MS,
+    },
+  );
 });
 
 afterEach(async () => {

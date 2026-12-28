@@ -4,23 +4,27 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { browserTargetOf } from "../../types";
 import { chatAskStates } from "./asks";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
 import { closePassedCheck } from "./drive-asks";
 import { closeOnceCheckPasses } from "./watch-human-check";
 
-const humanCheckPassed = vi.hoisted(() => vi.fn<() => Promise<boolean>>());
+const humanCheckPassed = vi.fn<() => Promise<boolean>>();
 
 vi.mock("./asks", () => ({ chatAskStates: vi.fn() }));
 vi.mock("./drive-asks", () => ({ closePassedCheck: vi.fn() }));
-vi.mock("../workspace-config", () => ({
-  getWorkspaceConfig: () => ({ browser: { humanCheckPassed } }),
-}));
 
 const CHAT = ChatIdSchema.parse("2026-12-23-check");
 const ASK = { id: "ask_1", kind: "permission" };
 
+const chat = {
+  browser: { ...createStubBrowserConfig(), humanCheckPassed },
+  chatId: CHAT,
+  tabHost: {},
+};
+
 const watch = () =>
   closeOnceCheckPasses(
-    { askId: ASK.id, chatId: CHAT },
+    { ...chat, askId: ASK.id },
     browserTargetOf(StoreId.newTabId()),
     { documentId: 1, url: "https://example.com/" },
   );
@@ -54,7 +58,7 @@ describe("closeOnceCheckPasses", () => {
 
     await vi.advanceTimersByTimeAsync(1000);
     await watching;
-    expect(closePassedCheck).toHaveBeenCalledExactlyOnceWith(CHAT, ASK);
+    expect(closePassedCheck).toHaveBeenCalledExactlyOnceWith(chat, ASK);
   });
 
   it("stops once the person has answered the card", async () => {

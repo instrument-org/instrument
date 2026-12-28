@@ -25,6 +25,9 @@ import { hasWakeOnItsWay } from "./wake-queue";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 // A wake waits out the app's debounce for more news; here a shorter one.
 vi.mock(import("./wake-queue"), async (importOriginal) => {
@@ -80,6 +83,11 @@ const workspaceRef = recordingWorkspace({
     }
   },
 });
+const services = createMockServices({
+  browser,
+  tabHost: {},
+  workspace: workspaceRef,
+});
 
 /** What `chat.settled` said, by chat. */
 const settles: { by?: string; id: string; sessionId: string }[] = [];
@@ -91,8 +99,8 @@ beforeAll(() => {
     rootDir: WorkspaceDirSchema.parse(root),
   });
   startChatSettle(workspaceRef);
-  startChatWake(createMockServices({ workspace: workspaceRef }), {
-    askActions: askActionsFor(createMockServices({ workspace: workspaceRef })),
+  startChatWake(services, {
+    askActions: askActionsFor(services),
   });
   startChatUnreadOnSettle();
   publisher.subscribe("chat.settled", (settle) => {
@@ -312,7 +320,7 @@ describe("a chat that settles with nothing new in it", () => {
           },
           type: "data-permissionAnswer",
         },
-        createMockServices({ workspace: workspaceRef }),
+        services,
         chatId,
         [taskSession],
       ),

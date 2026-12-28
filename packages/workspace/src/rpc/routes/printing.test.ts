@@ -24,6 +24,9 @@ import {
 } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const apps = createMemoryAppsConfig();
 
@@ -74,6 +77,8 @@ describe("the print card", () => {
   const context = () => ({
     hasStarted: true,
     services: createMockServices({
+      browser,
+      tabHost: {},
       apps,
       printing: undefined,
       workspace: recordingWorkspace({
@@ -240,7 +245,12 @@ describe("the print card", () => {
 
     await driveAsks(
       chatId,
-      createMockServices({ apps, workspace: context().workspaceRef }),
+      createMockServices({
+        browser,
+        tabHost: {},
+        apps,
+        workspace: context().workspaceRef,
+      }),
     );
 
     expect(printer.sent).toEqual([]);

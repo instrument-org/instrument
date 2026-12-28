@@ -27,11 +27,11 @@ export const workspaceServerLogic = fromCallback<
     parentRef: WorkspaceServerParentRef;
     services: Pick<
       WorkspaceServices,
-      "browser" | "hosted" | "models" | "workspace"
+      "browser" | "hosted" | "models" | "tabHost" | "workspace"
     >;
   }
 >(({ input }) => {
-  const { browser, hosted, models, workspace } = input.services;
+  const { browser, hosted, models, tabHost, workspace } = input.services;
   setAIGatewayFetch(
     aiGatewayFetchOf({ aiGatewayApp: input.aiGatewayApp, hosted, models }),
   );
@@ -58,12 +58,13 @@ export const workspaceServerLogic = fromCallback<
         report(new Error("Workspace server error", { cause: error }));
       });
 
-      setupCdpWebSocketBridge(
-        workspace,
-        startedServer,
+      setupCdpWebSocketBridge({
         browser,
-        input.parentRef,
-      );
+        server: startedServer,
+        tabHost,
+        workspace,
+        workspaceRef: input.parentRef,
+      });
 
       input.parentRef.send({
         type: "workspaceServer.started",

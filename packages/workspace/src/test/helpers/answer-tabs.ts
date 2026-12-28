@@ -1,7 +1,4 @@
-import {
-  getWorkspaceConfig,
-  setWorkspaceConfig,
-} from "../../lib/workspace-config";
+import { type TabHost } from "../../lib/tab-host";
 import { type Refused } from "../../schemas/refused";
 import {
   type AgentTabs,
@@ -13,7 +10,7 @@ import {
 /** What a stand-in for the app says to an ask: nothing is a window that never answered. */
 type Said = Refused | undefined | WindowTabAnswer;
 
-/** The app's tabs (`WorkspaceConfig.tabs`) with `answer` saying what each ask comes to. */
+/** The app's tabs (`TabHost.tabs`) with `answer` saying what each ask comes to. */
 export function tabsAnswering(
   answer: (ask: TabAsk) => Promise<Said> | Said,
 ): AgentTabs {
@@ -35,17 +32,14 @@ function endingOf(said: Refused | WindowTabAnswer) {
   return "refused" in said ? said : { answer: said };
 }
 
-/** Stands `answer` in for the app's tabs in the workspace's config until the function answered is called. */
+/** Stands `answer` in for the app's tabs of `tabHost` until the function answered is called. */
 export function answerTabs(
+  tabHost: Pick<TabHost, "tabs">,
   answer: (ask: TabAsk) => Promise<Said> | Said,
 ): () => void {
-  const before = getWorkspaceConfig().tabs;
-  setTabs(tabsAnswering(answer));
+  const before = tabHost.tabs;
+  tabHost.tabs = tabsAnswering(answer);
   return () => {
-    setTabs(before);
+    tabHost.tabs = before;
   };
-}
-
-function setTabs(tabs: AgentTabs | undefined) {
-  setWorkspaceConfig({ ...getWorkspaceConfig(), tabs });
 }

@@ -43,6 +43,9 @@ import {
 } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const apps = createMemoryAppsConfig();
 
@@ -77,7 +80,12 @@ const workspaceRef = recordingWorkspace({
 });
 const context = () => ({
   hasStarted: true,
-  services: createMockServices({ apps, workspace: workspaceRef }),
+  services: createMockServices({
+    browser,
+    tabHost: {},
+    apps,
+    workspace: workspaceRef,
+  }),
   workspaceConfig: getWorkspaceConfig(),
   workspaceRef,
 });
@@ -90,12 +98,22 @@ beforeAll(() => {
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
   });
-  startJobWake(createMockServices({ apps, workspace: workspaceRef }));
-  startChatWake(createMockServices({ apps, workspace: workspaceRef }), {
-    askActions: askActionsFor(
-      createMockServices({ apps, workspace: workspaceRef }),
-    ),
-  });
+  startJobWake(
+    createMockServices({ browser, tabHost: {}, apps, workspace: workspaceRef }),
+  );
+  startChatWake(
+    createMockServices({ browser, tabHost: {}, apps, workspace: workspaceRef }),
+    {
+      askActions: askActionsFor(
+        createMockServices({
+          browser,
+          tabHost: {},
+          apps,
+          workspace: workspaceRef,
+        }),
+      ),
+    },
+  );
 });
 
 afterEach(async () => {

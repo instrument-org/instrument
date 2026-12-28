@@ -85,7 +85,7 @@ import { grantFile, grantFolder } from "./grants";
 import { askedFromElsewhere } from "./tasks-elsewhere";
 import { wakeChatForApp } from "./wake";
 import { enqueueWake, saveNote, type WakePart } from "./wake-queue";
-import { chatTabs } from "./chat-page-tabs";
+import { chatTabs, type ChatTabsOptions } from "./chat-page-tabs";
 
 /**
  * The driver: on the computer an ask belongs to, and only there, moves
@@ -404,6 +404,11 @@ async function carryOut(
   answer: AnswerRef & { decision: PermissionDecision },
   services: WorkspaceServices,
 ): Promise<{ look: Promise<void> } | undefined> {
+  const pageStands = () =>
+    pageNow(
+      { browser: services.browser, chatId, tabHost: services.tabHost },
+      ask,
+    );
   const data = {
     kind: ask.on,
     ...(ask.page && { page: ask.page }),
@@ -455,7 +460,7 @@ async function carryOut(
       ask.id,
       permissionOutcome({
         ...data,
-        ...(ask.on === "page" && (await pageNow(chatId, ask))),
+        ...(ask.on === "page" && (await pageStands())),
         answer: "declined",
       }),
       answer,
@@ -494,7 +499,7 @@ async function carryOut(
       ask.id,
       permissionOutcome({
         ...data,
-        ...(await pageNow(chatId, ask)),
+        ...(await pageStands()),
         answer: "allowed",
       }),
       answer,
@@ -1716,7 +1721,7 @@ export async function driveOwedAsks(
  * (`watch-human-check.ts`), unless an answer to it is already on its way.
  */
 export async function closePassedCheck(
-  chatId: ChatId,
+  { browser, chatId, tabHost }: ChatTabsOptions,
   ask: PermissionAskRecord,
 ): Promise<void> {
   const outcome = permissionOutcome({
@@ -1724,7 +1729,7 @@ export async function closePassedCheck(
     checkPassed: true,
     kind: ask.on,
     target: ask.target,
-    ...(await pageNow(chatId, ask)),
+    ...(await pageNow({ browser, chatId, tabHost }, ask)),
   });
   await write(chatId, ask.id, ({ ask: now, pending }) =>
     now.stage.is === "open" && !pending
@@ -1740,13 +1745,13 @@ export async function closePassedCheck(
  * in a tab of its own.
  */
 async function pageNow(
-  chatId: ChatId,
+  options: ChatTabsOptions,
   ask: PermissionAskRecord,
 ): Promise<{
   closed?: true;
   page?: { title: string; url: string };
 }> {
-  const listed = await chatTabs(chatId).catch(() => undefined);
+  const listed = await chatTabs(options).catch(() => undefined);
   const tab = listed?.pages.find((each) => each.id === ask.target);
   if (tab) {
     return { page: { title: tab.title, url: tab.url } };

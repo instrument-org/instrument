@@ -613,7 +613,7 @@ export interface AgentPages {
 
 /**
  * A page a chat's agent opened to work in that has no tab in the window
- * (`WorkspaceConfig.tablessPages`): its guest is up, mounted out of sight,
+ * (`TabHost.tablessPages`): its guest is up, mounted out of sight,
  * and every session of the chat drives it as a tab of the chat's, by the id
  * agents name it by (`tabId`), which it keeps as it is given a group.
  */

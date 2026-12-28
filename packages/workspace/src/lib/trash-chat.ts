@@ -21,6 +21,7 @@ import { closeAgentBrowserSessionsForSessions } from "./agent-browser-cleanup";
 import { writingChatRecords } from "./records/chat-records";
 import { ownWorkFolder, workDir } from "./work-dir";
 import { listChildTasks } from "./chat/children";
+import { type ChatTabsOptions } from "./chat/chat-page-tabs";
 import { closeChatTabs } from "./chat/tab-cap";
 import { forgetSessions } from "./tab-activity";
 import { STOP_FAILSAFE_MS } from "./chat/stop-failsafe";
@@ -61,10 +62,12 @@ const RETRY_DELAYS_MS = [ms("500 milliseconds"), ms("1.5 seconds")];
  * that.
  */
 export async function trashChat({
+  browser,
   id,
+  tabHost,
   workspaceConfig,
   workspaceRef,
-}: {
+}: Omit<ChatTabsOptions, "chatId"> & {
   id: ChatId;
   workspaceConfig: WorkspaceConfig;
   workspaceRef: Workspace;
@@ -108,11 +111,14 @@ export async function trashChat({
       );
       // And every tab its agents opened, the ones the person used too, since
       // the chat they belong to is gone.
-      await closeChatTabs(id, { trashed: true }).done.catch(
-        (error: unknown) => {
-          report(error);
-        },
-      );
+      await closeChatTabs({
+        browser,
+        chatId: id,
+        tabHost,
+        trashed: true,
+      }).done.catch((error: unknown) => {
+        report(error);
+      });
       forgetSessions(sessions);
 
       try {

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { type LayoutRead } from "../../schemas/group-layout";
@@ -37,17 +37,10 @@ const READ: LayoutRead = {
   movedOut: {},
 };
 
-let stopWindow: (() => void) | undefined;
-
-afterEach(() => {
-  stopWindow?.();
-  stopWindow = undefined;
-});
-
 /** A note that starts a turn in a chat, as the kinds of its parts, with `answer` for the app's tabs. */
-async function wake(name: string, answer: Parameters<typeof answerTabs>[0]) {
+async function wake(name: string, answer: Parameters<typeof answerTabs>[1]) {
   const { chatId, services } = createMockChatConfig(ChatIdSchema.parse(name));
-  stopWindow = answerTabs(answer);
+  answerTabs(services.tabHost, answer);
   const sessionId = (await ensureChatSession(chatId))._unsafeUnwrap().id;
   const message = await saveNote(
     chatId,

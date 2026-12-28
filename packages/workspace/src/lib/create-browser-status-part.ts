@@ -1,9 +1,8 @@
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../schemas/session/message-part";
-import { type BrowserTargetId } from "../types";
+import { type BrowserConfig, type BrowserTargetId } from "../types";
 import { type LayoutSnapshot } from "../schemas/group-layout";
 import { StoreId } from "../schemas/store-id";
-import { type ChatId } from "../schemas/chat-id";
 import { BLANK_PAGE_URL } from "./browser-state";
 import { agentSpellingOfFileUrls } from "./local-page-address";
 import { sessionLayout } from "./session-layout";
@@ -11,13 +10,13 @@ import {
   agentTabIdOf,
   type ChatPageTab,
   chatTabs,
+  type ChatTabsOptions,
   takeClosedTabs,
 } from "./chat/chat-tabs";
 import { liveTabTitles, tabPage } from "./chat/tab-page";
 import { getChatState } from "./chat-record";
 import { chatDir } from "./record-folders";
 import { tabLifetime } from "../machines/window-browser";
-import { getWorkspaceConfig } from "./workspace-config";
 import { report } from "./reporter";
 import { listChildTasks } from "./chat/children";
 import { isWorking } from "./chat/activity";
@@ -30,17 +29,19 @@ import { type Workspace } from "./workspace";
  * history, which never had the group's layout said to it as it stands now.
  */
 export async function createBrowserStatusPart({
+  browser,
   createdAt,
   messageId,
   sessionId,
   chatId,
+  tabHost,
   withGroup = false,
   workspace,
-}: {
+}: ChatTabsOptions & {
+  browser: BrowserConfig;
   createdAt: Date;
   messageId: StoreId.Message;
   sessionId: StoreId.Session;
-  chatId: ChatId;
   withGroup?: boolean;
   workspace: Workspace;
 }): Promise<SessionMessagePart.Type | undefined> {
@@ -49,7 +50,13 @@ export async function createBrowserStatusPart({
     // by where the file sits on the person's disk.
     const layout = await sessionLayout({ chatId, sessionId });
     const spell = (url: string) => agentSpellingOfFileUrls(url, layout);
-    const read = await chatTabsStatus(workspace, chatId, spell);
+    const read = await chatTabsStatus({
+      browser,
+      chatId,
+      spell,
+      tabHost,
+      workspace,
+    });
     if (read === null) {
       return undefined;
     }
@@ -113,20 +120,25 @@ function createPart({
  * open is unknown, or there is no window (the eval harness), where a session
  * browses in a browser of its own.
  */
-async function chatTabsStatus(
-  workspace: Workspace,
-  chatId: ChatId,
-  spell: (url: string) => string,
-): Promise<null | {
+async function chatTabsStatus({
+  browser,
+  chatId,
+  spell,
+  tabHost,
+  workspace,
+}: ChatTabsOptions & {
+  browser: BrowserConfig;
+  spell: (url: string) => string;
+  workspace: Workspace;
+}): Promise<null | {
   layout?: LayoutSnapshot;
   tabs: SessionMessageDataPart.BrowserStatusDataPart["tabs"];
 }> {
-  const { browser } = getWorkspaceConfig();
   if (browser.hasNoWindow) {
     return null;
   }
   const [answer, titles, { openedTabs }, tasks] = await Promise.all([
-    chatTabs(chatId),
+    chatTabs({ browser, chatId, tabHost }),
     liveTabTitles(browser),
     getChatState(chatDir(chatId)),
     listChildTasks(chatId),
@@ -148,7 +160,9 @@ async function chatTabsStatus(
         listed: loaded ? undefined : tab,
         titles,
       });
-      const standing = loaded ? tabStanding(targetId, listed) : undefined;
+      const standing = loaded
+        ? tabStanding(browser, targetId, listed)
+        : undefined;
       // Kept by the tab's id, or by its page's, as an earlier build kept it.
       const opened = openedTabs.find(
         (each) => each.id === tab.id || each.id === targetId,
@@ -187,10 +201,10 @@ async function chatTabsStatus(
  * unloads is left out, since it changes with every minute that passes.
  */
 function tabStanding(
+  browser: Pick<BrowserConfig, "guestCost" | "isGuestAsleep">,
   targetId: BrowserTargetId,
   listed: ChatPageTab[] | undefined,
 ) {
-  const { browser } = getWorkspaceConfig();
   const life = tabLifetime(targetId);
   const cost = browser.guestCost(targetId);
   const cpu = cost ? Math.round(cost.cpuPercent / 10) * 10 : 0;

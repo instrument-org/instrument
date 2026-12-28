@@ -30,11 +30,14 @@ import {
   type WindowTabAnswer,
 } from "../../../schemas/window-tab";
 import {
+  type BrowserConfig,
   type BrowserTargetId,
   browserTargetOf,
-  type WorkspaceConfig,
 } from "../../../types";
 import { type WorkspaceServerParentRef } from "../types";
+import { type TabHost } from "../../../lib/tab-host";
+import { createMockServices } from "../../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../../test/helpers/stub-browser-config";
 import { tabsAnswering } from "../../../test/helpers/answer-tabs";
 import { createTablessPagesHost } from "../../../test/helpers/tabless-pages-host";
 import { isPageWork } from "./cdp-page-commands";
@@ -52,36 +55,20 @@ const OTHER_SESSION = StoreId.SessionSchema.parse(
   "ses_01M3AX9RF3C2E9RTATMB602W0D",
 );
 
-// The workspace's config with the latest connection's browser and window,
-// which is what the bridge reaches beyond its own reads (the tabs, the
-// chat's pages with no tab).
-const { bridgeConfig } = vi.hoisted(() => ({
-  bridgeConfig: { config: undefined as undefined | Partial<WorkspaceConfig> },
-}));
-vi.mock("../../../lib/workspace-config", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("../../../lib/workspace-config")>();
-  return {
-    ...actual,
-    getWorkspaceConfig: () => ({
-      ...actual.getWorkspaceConfig(),
-      ...(bridgeConfig.config && {
-        browser: bridgeConfig.config.browser,
-        tabs: bridgeConfig.config.tabs,
-      }),
-      pages: tablessHost.pages,
-      tablessPages: tablessHost.tablessPages,
-    }),
-  };
-});
+/** The latest connection's browser and window. */
+let browser: BrowserConfig = createStubBrowserConfig();
+let tabHost: TabHost = {};
 
 /** Making and ending a page's guest in the latest connection's browser. */
 let guests: Required<NonNullable<Parameters<typeof createTablessPagesHost>[1]>>;
 /** The chat's pages with no tab, as the app keeps them. */
-const tablessHost = createTablessPagesHost(() => workspace, {
-  closePage: (targetId) => guests.closePage(targetId),
-  makePage: (targetId) => guests.makePage(targetId),
-});
+const tablessHost = createTablessPagesHost(
+  () => createMockServices({ browser, tabHost, workspace }),
+  {
+    closePage: (targetId) => guests.closePage(targetId),
+    makePage: (targetId) => guests.makePage(targetId),
+  },
+);
 
 function tablessPagesOf(chatId: string) {
   return tablessHost.tablessPages
@@ -104,7 +91,7 @@ vi.mock("../../../lib/chat/chat-tabs", () => {
   const tablessOf = tablessPagesOf;
   return {
     // The window's tabs, then the chat's pages with no tab, as `chatTabs` lists them.
-    chatPageTabs: (chatId: string) =>
+    chatPageTabs: ({ chatId }: { chatId: string }) =>
       Promise.resolve([
         ...windowList.map((entry) => ({
           ...entry,
@@ -249,62 +236,65 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
       return Promise.resolve();
     },
   };
-  const config: WorkspaceConfig = {
-    browser: {
-      whenTargetDestroyed: whenDestroyedOf((targetId, listener) => {
-        destroyedListeners.set(targetId, [
-          ...(destroyedListeners.get(targetId) ?? []),
-          listener,
+  browser = {
+    whenTargetDestroyed: whenDestroyedOf((targetId, listener) => {
+      destroyedListeners.set(targetId, [
+        ...(destroyedListeners.get(targetId) ?? []),
+        listener,
+      ]);
+      return () => undefined;
+    }),
+    getTargetMeta: (targetId: BrowserTargetId) =>
+      live.has(targetId) ? { partitionDir: "/tmp/profile" } : null,
+    getTargetAddress: (targetId: BrowserTargetId) =>
+      live.has(targetId)
+        ? (pages.get(targetId)?.url ??
+          windowList.find((entry) => entry.id === targetId)?.url ??
+          "https://example.com/")
+        : undefined,
+    getLoadedDocumentUrl: (targetId: BrowserTargetId) =>
+      Promise.resolve(loadedDocumentOf(targetId)),
+    isGuestAsleep: () => false,
+    listTargets: () =>
+      Promise.resolve(
+        [...live].map((id) => ({
+          id,
+          title: pages.get(id)?.title ?? "Example",
+          type: "page",
+          url: pages.get(id)?.url ?? "https://example.com/",
+        })),
+      ),
+    personInputAt: () => undefined,
+    sendCommand: judgingBy(loadedDocumentOf, sendCommand),
+    setAgentFileRoots: vi.fn(() => Promise.resolve()),
+    events: eventsOf((targetId, onDetach, onEvent, onTitle) => {
+      subscribers.set(targetId, [
+        ...(subscribers.get(targetId) ?? []),
+        { onDetach, onEvent },
+      ]);
+      if (onTitle) {
+        titleWatchers.set(targetId, [
+          ...(titleWatchers.get(targetId) ?? []),
+          onTitle,
         ]);
-        return () => undefined;
-      }),
-      getTargetMeta: (targetId: BrowserTargetId) =>
-        live.has(targetId) ? { partitionDir: "/tmp/profile" } : null,
-      getTargetAddress: (targetId: BrowserTargetId) =>
-        live.has(targetId)
-          ? (pages.get(targetId)?.url ??
-            windowList.find((entry) => entry.id === targetId)?.url ??
-            "https://example.com/")
-          : undefined,
-      getLoadedDocumentUrl: (targetId: BrowserTargetId) =>
-        Promise.resolve(loadedDocumentOf(targetId)),
-      isGuestAsleep: () => false,
-      listTargets: () =>
-        Promise.resolve(
-          [...live].map((id) => ({
-            id,
-            title: pages.get(id)?.title ?? "Example",
-            type: "page",
-            url: pages.get(id)?.url ?? "https://example.com/",
-          })),
-        ),
-      personInputAt: () => undefined,
-      sendCommand: judgingBy(loadedDocumentOf, sendCommand),
-      setAgentFileRoots: vi.fn(() => Promise.resolve()),
-      events: eventsOf((targetId, onDetach, onEvent, onTitle) => {
-        subscribers.set(targetId, [
-          ...(subscribers.get(targetId) ?? []),
-          { onDetach, onEvent },
-        ]);
-        if (onTitle) {
-          titleWatchers.set(targetId, [
-            ...(titleWatchers.get(targetId) ?? []),
-            onTitle,
-          ]);
-        }
-        return vi.fn();
-      }, loadedDocumentOf),
-    },
+      }
+      return vi.fn();
+    }, loadedDocumentOf),
+  } as unknown as BrowserConfig;
+  tabHost = {
+    pages: tablessHost.pages,
+    tablessPages: tablessHost.tablessPages,
     tabs: tabsAnswering(({ action }) => appAnswer(action)),
-  } as unknown as WorkspaceConfig;
-  bridgeConfig.config = config;
-  handleTaskCdpClient(
+  };
+  handleTaskCdpClient({
+    browser,
+    chatId: TASK_ID,
+    clientWs: ws as unknown as WebSocket,
+    sessionId,
+    tabHost,
     workspace,
-    ws as unknown as WebSocket,
-    { sessionId, chatId: TASK_ID },
-    config.browser,
-    { send: vi.fn() } as unknown as WorkspaceServerParentRef,
-  );
+    workspaceRef: { send: vi.fn() } as unknown as WorkspaceServerParentRef,
+  });
 
   let nextId = 0;
   const command = async (
@@ -434,6 +424,7 @@ function tab({
   }
   if (worked) {
     noteTabCommand(
+      browser,
       { tabId: targetId, targetId: targetId },
       { chatId: TASK_ID, sessionId: SESSION_ID },
     );
@@ -1429,6 +1420,7 @@ describe("a session's browser", () => {
   it("keeps who else acted in a tab for the session's next result", async () => {
     const shared = tab({ worked: false });
     noteTabCommand(
+      browser,
       { tabId: shared.targetId, targetId: shared.targetId },
       { chatId: TASK_ID, sessionId: SESSION_ID },
       Date.now() - 10_000,
@@ -1503,6 +1495,7 @@ describe("a tab on an HTML file", () => {
     }
     if (worked) {
       noteTabCommand(
+        browser,
         { tabId, targetId },
         { chatId: TASK_ID, sessionId: SESSION_ID },
       );
@@ -1671,6 +1664,7 @@ describe("what counts as a session's work in a page", () => {
     const shared = tab({ worked: false });
     const reader = StoreId.newSessionId();
     noteTabCommand(
+      browser,
       { tabId: shared.targetId, targetId: shared.targetId },
       { chatId: TASK_ID, sessionId: reader },
       Date.now() - 10_000,
@@ -1685,6 +1679,7 @@ describe("what counts as a session's work in a page", () => {
     await command("Page.enable", {}, session);
     await command("Runtime.evaluate", { expression: "1" }, session);
     noteTabCommand(
+      browser,
       { tabId: shared.targetId, targetId: shared.targetId },
       { chatId: TASK_ID, sessionId: reader },
     );
@@ -1824,6 +1819,7 @@ describe("a session reconnecting", () => {
     tab({ worked: false });
     const mine = tab({ worked: false });
     noteTabCommand(
+      browser,
       { tabId: mine.targetId, targetId: mine.targetId },
       { chatId: TASK_ID, sessionId },
       1,
@@ -1837,11 +1833,13 @@ describe("a session reconnecting", () => {
     const sessionId = StoreId.newSessionId();
     const mine = tab({ worked: false });
     noteTabCommand(
+      browser,
       { tabId: mine.targetId, targetId: mine.targetId },
       { chatId: TASK_ID, sessionId },
       1,
     );
     noteTabCommand(
+      browser,
       { tabId: mine.targetId, targetId: mine.targetId },
       { chatId: TASK_ID, sessionId: StoreId.newSessionId() },
       2,
@@ -1923,6 +1921,7 @@ describe("a session whose tab closed under it", () => {
   it("does nothing in a tab an agent opened that another session has used since", async () => {
     const { command, neighbor, there } = await left({ opened: true });
     noteTabCommand(
+      browser,
       { tabId: neighbor.tabId, targetId: neighbor.targetId },
       { chatId: TASK_ID, sessionId: OTHER_SESSION },
       Date.now() + 1,

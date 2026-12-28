@@ -5,13 +5,20 @@ import { StoreId } from "../../schemas/store-id";
 import { browserTargetOf } from "../../types";
 import { noteTabCommand } from "../tab-activity";
 import { notePageRefusedPicker, pageRefusedPickersNote } from "./page-pickers";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const CHAT = ChatIdSchema.parse("2026-12-02-pickers");
 
 function drivenTab() {
   const tab = browserTargetOf(StoreId.newTabId());
   const sessionId = StoreId.newSessionId();
-  noteTabCommand({ tabId: tab, targetId: tab }, { chatId: CHAT, sessionId });
+  noteTabCommand(
+    browser,
+    { tabId: tab, targetId: tab },
+    { chatId: CHAT, sessionId },
+  );
   return { sessionId, tab };
 }
 

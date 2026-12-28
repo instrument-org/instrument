@@ -17,9 +17,9 @@ const handled = vi.hoisted(() => ({
 }));
 
 vi.mock(import("./cdp-task-bridge"), () => ({
-  handleTaskCdpClient: (_workspace, client, owner) => {
-    handled.task.push(owner);
-    client.close();
+  handleTaskCdpClient: ({ chatId, clientWs, sessionId }) => {
+    handled.task.push({ chatId, sessionId });
+    clientWs.close();
   },
 }));
 
@@ -32,12 +32,13 @@ let port: number;
 beforeEach(async () => {
   handled.task = [];
   server = createServer();
-  setupCdpWebSocketBridge(
-    workspace,
+  setupCdpWebSocketBridge({
+    browser: {} as BrowserConfig,
     server,
-    {} as BrowserConfig,
-    {} as WorkspaceServerParentRef,
-  );
+    tabHost: {},
+    workspace,
+    workspaceRef: {} as WorkspaceServerParentRef,
+  });
   await new Promise<void>((resolve) => {
     server.listen(0, "127.0.0.1", resolve);
   });

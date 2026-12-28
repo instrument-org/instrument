@@ -33,6 +33,9 @@ import { startTellingAppOfChats } from "./tell-app-of-chats";
 import { getWorkspaceConfig } from "./workspace-config";
 import { workspacePlaces } from "./workspace-places";
 import { createMockServices } from "../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 /** The sessions with a turn running. */
 const alive = new Set<StoreId.Session>();
@@ -143,7 +146,11 @@ it("opens with the facts whole, and sends them again as they differ", async () =
   const sessionId = StoreId.newSessionId();
   const chatId = await chatFor(sessionId);
   const page = browserTargetOf(StoreId.newTabId());
-  noteTabCommand({ tabId: page, targetId: page }, { chatId, sessionId });
+  noteTabCommand(
+    browser,
+    { tabId: page, targetId: page },
+    { chatId, sessionId },
+  );
   onTestFinished(() => {
     forgetTab(page);
   });
@@ -160,7 +167,11 @@ it("opens with the facts whole, and sends them again as they differ", async () =
   onTestFinished(() => {
     forgetTab(next);
   });
-  noteTabCommand({ tabId: next, targetId: next }, { chatId, sessionId });
+  noteTabCommand(
+    browser,
+    { tabId: next, targetId: next },
+    { chatId, sessionId },
+  );
   await expect
     .poll(() => main.facts().at(-1)?.atWork.pages)
     .toEqual([page, next].toSorted());

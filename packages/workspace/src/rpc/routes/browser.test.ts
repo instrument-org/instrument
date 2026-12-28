@@ -9,8 +9,11 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { browserTargetOf } from "../../types";
 import { publisher } from "../publisher";
-import { browser } from "./browser";
+import { browser as browserRoutes } from "./browser";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const CHAT = ChatIdSchema.parse("2026-11-08-shop");
 
@@ -36,13 +39,14 @@ describe("browser.live.agentActivity", () => {
     const mine = StoreId.newSessionId();
     const theirs = StoreId.newSessionId();
     noteTabCommand(
+      browser,
       { tabId: tab, targetId: tab },
       { chatId: CHAT, sessionId: mine },
       1000,
     );
     const controller = new AbortController();
     const events = await call(
-      browser.live.agentActivity,
+      browserRoutes.live.agentActivity,
       { sessionId: mine },
       { context, signal: controller.signal },
     );
@@ -63,12 +67,14 @@ describe("browser.live.agentActivity", () => {
 
     // Another session's command is no news for this one.
     noteTabCommand(
+      browser,
       { tabId: tab, targetId: tab },
       { chatId: CHAT, sessionId: theirs },
       2000,
     );
     noteBrowserAgentActivity(tab);
     noteTabCommand(
+      browser,
       { tabId: tab, targetId: tab },
       { chatId: CHAT, sessionId: mine },
       3000,
@@ -90,7 +96,7 @@ describe("browser.live.agentActivity", () => {
     noteBrowserAgentActivity(quiet);
     noteBrowserAgentActivity(busy);
     const controller = new AbortController();
-    const events = await call(browser.live.agentActivity, undefined, {
+    const events = await call(browserRoutes.live.agentActivity, undefined, {
       context,
       signal: controller.signal,
     });
@@ -129,6 +135,7 @@ describe("browser.live.agentActivity", () => {
     // A turn that has ended used the second tab; a running task used the
     // first, then moves on to the second.
     noteTabCommand(
+      browser,
       { tabId: second, targetId: second },
       { chatId: other, sessionId: finished },
       500,
@@ -136,13 +143,14 @@ describe("browser.live.agentActivity", () => {
     publisher.publish("session.done", { id: other, sessionId: finished });
     working.add(task);
     noteTabCommand(
+      browser,
       { tabId: first, targetId: first },
       { chatId: CHAT, sessionId: task },
       1000,
     );
     const read = async (targetId: typeof first) => {
       const controller = new AbortController();
-      const events = await call(browser.live.agentActivity, undefined, {
+      const events = await call(browserRoutes.live.agentActivity, undefined, {
         context,
         signal: controller.signal,
       });
@@ -156,6 +164,7 @@ describe("browser.live.agentActivity", () => {
 
     expect(await read(second)).toBeUndefined();
     noteTabCommand(
+      browser,
       { tabId: second, targetId: second },
       { chatId: CHAT, sessionId: task },
       2000,
@@ -178,7 +187,7 @@ describe("browser.live.inUse", () => {
     working.add(session);
     const read = async () => {
       const controller = new AbortController();
-      const events = await call(browser.live.inUse, undefined, {
+      const events = await call(browserRoutes.live.inUse, undefined, {
         context,
         signal: controller.signal,
       });
@@ -190,12 +199,14 @@ describe("browser.live.inUse", () => {
     };
 
     noteTabCommand(
+      browser,
       { tabId: first, targetId: first },
       { chatId: CHAT, sessionId: session },
       1000,
     );
     expect(await read()).toEqual([{ chatId: CHAT, targetId: first }]);
     noteTabCommand(
+      browser,
       { tabId: second, targetId: second },
       { chatId: CHAT, sessionId: session },
       2000,

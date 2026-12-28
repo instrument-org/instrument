@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-import { type ChatId } from "../../schemas/chat-id";
 import {
   TAB_SOUND_REFUSED_MODEL_TEXT,
   tabSoundLabel,
@@ -11,16 +10,17 @@ import { type BrowserConfig, parseBrowserTargetId } from "../../types";
 import {
   type ChatPageTab,
   chatPageTabs,
+  type ChatTabsOptions,
   pageTabNamed,
 } from "../chat/chat-page-tabs";
 import { parseAgentBrowserArgs } from "./agent-browser-args";
 import { FOLLOW_UP_TABS_ARGS } from "./agent-browser-follow-up";
 import { activeTabId } from "./agent-browser-tab-ids";
 
-type Browser = Pick<
-  BrowserConfig,
-  "tabSound" | "tabsWithSoundNews" | "takeTabSoundNews"
->;
+type SoundBrowser = Pick<BrowserConfig, "tabSound">;
+
+/** A chat, with what its tabs and their sound are read from. */
+type ChatSoundOptions = ChatTabsOptions & { browser: SoundBrowser };
 
 interface CommandOutput {
   exitCode: number | undefined;
@@ -48,10 +48,9 @@ export async function setTabSound({
   chatId,
   muted,
   run,
-}: {
+  tabHost,
+}: ChatSoundOptions & {
   args: readonly string[];
-  browser: Browser;
-  chatId: ChatId;
   muted: boolean;
   run: (args: string[]) => Promise<CommandOutput>;
 }): Promise<CommandOutput> {
@@ -65,7 +64,7 @@ export async function setTabSound({
     }
     id = activeTabId(tabs.stdout);
   }
-  const pages = await chatPageTabs(chatId);
+  const pages = await chatPageTabs({ browser, chatId, tabHost });
   const tab = id === undefined ? undefined : pageTabNamed(pages, id);
   const targetId =
     tab === undefined ? null : parseBrowserTargetId(tab.targetId);
@@ -98,7 +97,7 @@ export async function setTabSound({
 
 /** The sound label of the tab agents name `id`, or none for a silent one. */
 async function labelOf(
-  browser: Browser,
+  browser: SoundBrowser,
   pages: readonly ChatPageTab[] | undefined,
   id: string,
 ): Promise<string | undefined> {
@@ -113,9 +112,9 @@ async function labelOf(
 /** `tab list` with `· sound: <state>` after each tab that has sound. */
 export async function withTabSound(
   text: string,
-  { browser, chatId }: { browser: Browser; chatId: ChatId },
+  { browser, chatId, tabHost }: ChatSoundOptions,
 ): Promise<string> {
-  const pages = await chatPageTabs(chatId);
+  const pages = await chatPageTabs({ browser, chatId, tabHost });
   const tabLine = /^(.*\[(tab_[^\]]+)\].*?)$/gm;
   const labels = new Map<string, string | undefined>();
   for (const [, , id] of text.matchAll(tabLine)) {
@@ -139,7 +138,7 @@ const TabListSchema = z.looseObject({
 /** `tab list --json` with a `sound` field on each tab that has sound. */
 export async function jsonWithTabSound(
   json: string,
-  { browser, chatId }: { browser: Browser; chatId: ChatId },
+  { browser, chatId, tabHost }: ChatSoundOptions,
 ): Promise<string> {
   let parsed: z.output<typeof TabListSchema>;
   try {
@@ -147,7 +146,7 @@ export async function jsonWithTabSound(
   } catch {
     return json;
   }
-  const pages = await chatPageTabs(chatId);
+  const pages = await chatPageTabs({ browser, chatId, tabHost });
   const tabs = await Promise.all(
     parsed.data.tabs.map(async (tab) => {
       const sound = await labelOf(browser, pages, tab.targetId);
@@ -165,15 +164,15 @@ export async function jsonWithTabSound(
 export async function tabSoundNote({
   browser,
   chatId,
-}: {
-  browser: Browser;
-  chatId: ChatId;
+  tabHost,
+}: ChatTabsOptions & {
+  browser: Pick<BrowserConfig, "tabsWithSoundNews" | "takeTabSoundNews">;
 }): Promise<string | undefined> {
   const waiting = browser.tabsWithSoundNews();
   if (waiting.length === 0) {
     return undefined;
   }
-  const pages = await chatPageTabs(chatId);
+  const pages = await chatPageTabs({ browser, chatId, tabHost });
   const lines: string[] = [];
   for (const tab of pages ?? []) {
     const targetId = parseBrowserTargetId(tab.targetId);

@@ -9,6 +9,9 @@ import {
 } from "../../types";
 import { noteTabCommand } from "../tab-activity";
 import { zoomOutNarrowPage } from "./agent-browser-narrow-page";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const CHAT = ChatIdSchema.parse("2026-12-02-narrow");
 
@@ -34,7 +37,11 @@ function driven({ onScreen = true } = {}) {
   if (onScreen) {
     drawn.add(tab);
   }
-  noteTabCommand({ tabId: tab, targetId: tab }, { chatId: CHAT, sessionId });
+  noteTabCommand(
+    browser,
+    { tabId: tab, targetId: tab },
+    { chatId: CHAT, sessionId },
+  );
   const page: { layout: PageLayout | undefined; zoomedTo: number[] } = {
     layout: undefined,
     zoomedTo: [],

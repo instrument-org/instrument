@@ -12,10 +12,13 @@ import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor } from "../../test/helpers/chat-task";
 import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-model";
-import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
+import {
+  createMockChatConfigForDir,
+  createStubBrowserConfig,
+} from "../../test/helpers/mock-chat-config";
 import { ChatReads } from "../chat-reads";
 import { noteTabCommand } from "../tab-activity";
-import { browserTargetOf } from "../../types";
+import { type BrowserConfig, browserTargetOf } from "../../types";
 import { setChatModel } from "../chat-settings";
 import { addChildTask, askTask, listChildTasks } from "../chat/children";
 import { ChatWrites } from "../chat-writes";
@@ -24,7 +27,6 @@ import { DEVICE_A } from "../records/test-records";
 import { changeAsk, recordAsk, recordQuestion } from "../chat/asks";
 import { sessionOfChat } from "../record-folders";
 import { openAsks } from "../chat/open-asks";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { type CapabilityScope } from "../capabilities/context";
 import { type HandOff, withHandOffs } from "./task-hand-off";
 import { ChatIdSchema } from "../../schemas/chat-id";
@@ -86,17 +88,24 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
 }));
 
 let context: CapabilityScope;
+let browser: BrowserConfig;
 
 let rootDir: string;
 
 beforeEach(async () => {
   counter += 1;
   CHAT_ID = ChatIdSchema.parse(`2026-09-29-conversation-${counter}`);
+  browser = createStubBrowserConfig();
   context = {
     chatId: CHAT_ID,
     remainingYieldMs: () => Number.POSITIVE_INFINITY,
     role: "chat",
-    services: createMockServices({ apps, workspace: workspaceRef }),
+    services: createMockServices({
+      apps,
+      browser,
+      tabHost: {},
+      workspace: workspaceRef,
+    }),
     sessionId: StoreId.newSessionId(),
   };
   working.value = () => true;
@@ -413,22 +422,14 @@ describe("task stop", () => {
     ]);
     const cart = browserTargetOf(StoreId.newTabId());
     noteTabCommand(
+      browser,
       { tabId: cart, targetId: cart },
       { chatId: CHAT_ID, sessionId: CHILD_ID },
     );
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
-      browser: {
-        ...config.browser,
-        getTargetAddress: (id) =>
-          id === cart ? "https://www.amazon.com/cart" : undefined,
-        getTargetMeta: (id) =>
-          id === cart
-            ? { partitionDir: AbsolutePathSchema.parse(rootDir) }
-            : null,
-      },
-    });
+    browser.getTargetAddress = (id) =>
+      id === cart ? "https://www.amazon.com/cart" : undefined;
+    browser.getTargetMeta = (id) =>
+      id === cart ? { partitionDir: AbsolutePathSchema.parse(rootDir) } : null;
     let checks = 0;
     working.value = () => {
       checks += 1;

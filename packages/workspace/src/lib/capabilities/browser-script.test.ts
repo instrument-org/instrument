@@ -32,6 +32,9 @@ import { answerChannel, openScriptChannel } from "./channel";
 import { ensurePythonRuntime } from "./python-runtime";
 import { AGENT_BROWSER_STUB_MESSAGE } from "./stub";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const apps = createMemoryAppsConfig();
 
@@ -219,7 +222,7 @@ function asked() {
 async function shell() {
   return createLocalBashEnv({
     chatId,
-    services: createMockServices({ ...NO_APP, apps }),
+    services: createMockServices({ ...NO_APP, browser, tabHost: {}, apps }),
     sessionId,
   });
 }
@@ -494,7 +497,12 @@ describe("the page a bash call drives", () => {
             await createLocalBashEnv({
               callPartId: step,
               chatId,
-              services: createMockServices({ ...NO_APP, apps }),
+              services: createMockServices({
+                ...NO_APP,
+                browser,
+                tabHost: {},
+                apps,
+              }),
               sessionId,
             })
           ).exec(run)
@@ -536,11 +544,21 @@ describe("the page a bash call drives", () => {
               createLocalBashEnv({
                 callPartId: step,
                 chatId,
-                services: createMockServices({ ...NO_APP, apps }),
+                services: createMockServices({
+                  ...NO_APP,
+                  browser,
+                  tabHost: {},
+                  apps,
+                }),
                 sessionId,
               }),
             ),
-            services: createMockServices({ ...NO_APP, apps }),
+            services: createMockServices({
+              ...NO_APP,
+              browser,
+              tabHost: {},
+              apps,
+            }),
             sessionId,
           }),
         );

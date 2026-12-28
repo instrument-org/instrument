@@ -27,6 +27,9 @@ import {
 import { usePlaces } from "../test/helpers/use-places";
 import { createMockServices } from "../test/helpers/mock-services";
 import { recordingWorkspace } from "../test/helpers/recording-workspace";
+import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const apps = createMemoryAppsConfig();
 
@@ -108,7 +111,7 @@ describe("sending a file from the disk", () => {
         "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
       ),
       prompt: "Tighten this up.",
-      services: createMockServices({ apps, workspace }),
+      services: createMockServices({ browser, tabHost: {}, apps, workspace }),
       sessionId,
     });
 
@@ -307,7 +310,7 @@ describe("sending a file from the disk", () => {
         "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
       ),
       prompt: "Have a look in here.",
-      services: createMockServices({ apps, workspace }),
+      services: createMockServices({ browser, tabHost: {}, apps, workspace }),
       sessionId,
     });
 
@@ -361,7 +364,7 @@ describe("sending a file from the disk", () => {
         "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
       ),
       prompt: "Have a look in here.",
-      services: createMockServices({ apps, workspace }),
+      services: createMockServices({ browser, tabHost: {}, apps, workspace }),
       sessionId,
     });
 

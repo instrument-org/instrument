@@ -1,6 +1,6 @@
 import { type TablessPage, type WorkspaceConfig } from "../../../types";
 
-/** The tabless pages, as main reads them (`WorkspaceConfig.tablessPages.list`), for the host to read synchronously. */
+/** The tabless pages, as main reads them (`TabHost.tablessPages.list`), for the host to read synchronously. */
 export interface TabHostState {
   tabs: {
     /** The pages agents opened with no tab in the window, oldest first. */

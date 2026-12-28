@@ -87,8 +87,9 @@ import {
   tabHolders,
 } from "../chat/chat-tabs";
 import { closeTabsOverCap } from "../chat/tab-cap";
-import { chatTabs } from "../chat/chat-page-tabs";
+import { chatTabs, type ChatTabsOptions } from "../chat/chat-page-tabs";
 import { openTablessPage } from "../chat/open-tabless-page";
+import { type TabHost } from "../tab-host";
 import { pageIsDownloadModelText } from "../../model-text/commands/page-is-download-model-text";
 import { liveTabTitles } from "../chat/tab-page";
 import { notePageOpener, noteTabCommand, pageOfTab } from "../tab-activity";
@@ -105,7 +106,6 @@ import {
   WINDOW_IS_THE_CHATS,
 } from "../../model-text/commands/window-command";
 import { PROJECTS_COMMAND } from "../../model-text/commands/projects-command";
-import { getWorkspaceConfig } from "../workspace-config";
 import { report } from "../reporter";
 import {
   type CapabilityContext,
@@ -157,6 +157,14 @@ function renderOutcomes(outcomes: readonly Outcome[]) {
   };
 }
 
+/** The chat, with what its tabs are read from. */
+function chatTabsOptions({
+  chatId,
+  services: { browser, tabHost },
+}: CapabilityContext): ChatTabsOptions {
+  return { browser, chatId, tabHost };
+}
+
 /**
  * One change to the tabs, as the chat's agent makes it: what it came to, or
  * `refused`, the sentence the agent is told of one that was not made or that
@@ -172,6 +180,7 @@ async function act(
     group: ctx.chatId,
     sessionId: ctx.sessionId,
     signal: ctx.signal,
+    tabHost: ctx.services.tabHost,
     timeoutMs: WINDOW_TAB_TIMEOUT_MS,
   });
   return "answer" in done
@@ -181,6 +190,7 @@ async function act(
 
 /** Something the chat's agent reads from the tabs, or `refused` with why it could not. */
 async function readTabsAs(
+  tabHost: Pick<TabHost, "tabs">,
   action: TabRead,
   ctx: Pick<CapabilityContext, "chatId" | "signal">,
 ): Promise<Refused | WindowTabAnswer> {
@@ -189,6 +199,7 @@ async function readTabsAs(
     askedBy: ctx.chatId,
     group: ctx.chatId,
     signal: ctx.signal,
+    tabHost,
     timeoutMs: WINDOW_TAB_TIMEOUT_MS,
   });
   return "refused" in done ? done : done.answer;
@@ -199,7 +210,7 @@ async function readOrFail(
   action: TabRead,
   ctx: CapabilityContext,
 ): Promise<WindowTabAnswer> {
-  const answer = await readTabsAs(action, ctx);
+  const answer = await readTabsAs(ctx.services.tabHost, action, ctx);
   if ("refused" in answer) {
     throw new Error(answer.refused);
   }
@@ -208,22 +219,26 @@ async function readOrFail(
 
 /** The tabs as listed now, or nothing where they could not be read. */
 async function listNow(
+  tabHost: Pick<TabHost, "tabs">,
   ctx: Pick<CapabilityContext, "chatId" | "signal">,
 ): Promise<undefined | WindowTabAnswer> {
-  const answer = await readTabsAs({ kind: "list" }, ctx);
+  const answer = await readTabsAs(tabHost, { kind: "list" }, ctx);
   return "refused" in answer ? undefined : answer;
 }
 
 /** Which task is at work in a tab, and the clause for the line that reports what happened to it. */
 async function holderOf(tabId: string, ctx: CapabilityContext) {
-  const holders = await tabHolders(ctx.services.workspace, ctx.chatId);
+  const holders = await tabHolders({
+    ...chatTabsOptions(ctx),
+    workspace: ctx.services.workspace,
+  });
   // With a task at work in any tab, the tab by the id agents name it by,
   // where the agent named its page's, as earlier builds named a tab on an
   // HTML file, and the page it draws.
   const page =
     holders.size === 0
       ? undefined
-      : pageTabNamed(await chatPageTabs(ctx.chatId), tabId);
+      : pageTabNamed(await chatPageTabs(chatTabsOptions(ctx)), tabId);
   const id = page?.id ?? tabId;
   const holder = holders.get(id);
   return {
@@ -255,7 +270,7 @@ async function holdersOfMoved(ids: readonly string[], ctx: CapabilityContext) {
       if (held.length === 0) {
         return clauses;
       }
-      const pages = await chatPageTabs(ctx.chatId);
+      const pages = await chatPageTabs(chatTabsOptions(ctx));
       for (const { holder, id } of held) {
         if (
           pages === undefined ||
@@ -270,9 +285,7 @@ async function holdersOfMoved(ids: readonly string[], ctx: CapabilityContext) {
           {
             id: holder.id,
             session: holder.session,
-            url:
-              getWorkspaceConfig().browser.getTargetAddress(holder.targetId) ??
-              "",
+            url: ctx.services.browser.getTargetAddress(holder.targetId) ?? "",
           },
           "movedOut",
         );
@@ -318,7 +331,10 @@ function idOf(arg: string): string {
 
 /** Every window's tab groups as they are listed now, or none when they could not be read. */
 async function windowsOf(ctx: CapabilityContext): Promise<WindowGroups> {
-  return listedWindows(ctx.services.workspace, (await listNow(ctx)) ?? {});
+  return listedWindows(
+    ctx.services.workspace,
+    (await listNow(ctx.services.tabHost, ctx)) ?? {},
+  );
 }
 
 /** A group's name, or its title where it has none, and its address, as a result line names it. */
@@ -406,7 +422,7 @@ async function showsFileOutside(
   if (targetId === null) {
     return false;
   }
-  const url = await getWorkspaceConfig().browser.getLoadedDocumentUrl(targetId);
+  const url = await ctx.services.browser.getLoadedDocumentUrl(targetId);
   return (
     url !== undefined &&
     isLocalAddress(url) &&
@@ -461,11 +477,11 @@ const ListedSchema = z.object({
 async function tablessListed(
   ctx: CapabilityContext,
 ): Promise<{ id: string; title: string; url: string }[]> {
-  const pages = tablessPagesOf(ctx.chatId);
+  const { browser, tabHost } = ctx.services;
+  const pages = tablessPagesOf(tabHost, ctx.chatId);
   if (pages.length === 0) {
     return [];
   }
-  const { browser } = getWorkspaceConfig();
   const titles = await liveTabTitles(browser);
   return pages.map((page) => ({
     id: page.tabId,
@@ -527,7 +543,10 @@ export const windowList = defineCapability({
   async run({ all, group }, ctx) {
     const answer = await readOrFail({ kind: "list" }, ctx);
     const windows = await listedWindows(ctx.services.workspace, answer);
-    const holders = await tabHolders(ctx.services.workspace, ctx.chatId);
+    const holders = await tabHolders({
+      ...chatTabsOptions(ctx),
+      workspace: ctx.services.workspace,
+    });
     const tasks = Object.fromEntries(
       [...holders].map(([tab, holder]) => [
         tab,
@@ -616,7 +635,7 @@ export const windowRead = defineCapability({
     if (await showsFileOutside(tab, ctx)) {
       throw new Error(outsideFile(tab));
     }
-    const page = pageTabNamed(await chatPageTabs(ctx.chatId), tab);
+    const page = pageTabNamed(await chatPageTabs(chatTabsOptions(ctx)), tab);
     if (page !== undefined && (await showsFileOutside(page.targetId, ctx))) {
       throw new Error(outsideFile(page.id));
     }
@@ -673,6 +692,7 @@ export const windowLook = defineCapability({
     const picture = await takeWindowPicture({
       askedBy: ctx.chatId,
       layout: ctx.layout,
+      tabHost: ctx.services.tabHost,
       window,
     });
     if ("error" in picture) {
@@ -909,9 +929,11 @@ async function showOne(
   // there, as a page `agent-browser` opens has none.
   if (tabless && target.url !== undefined) {
     const opened = await openTablessPage({
+      browser: ctx.services.browser,
       chatId: ctx.chatId,
       sessionId: ctx.sessionId,
       signal: ctx.signal,
+      tabHost: ctx.services.tabHost,
       url: target.url,
       workspace: ctx.services.workspace,
     });
@@ -953,7 +975,7 @@ async function showOne(
     return { failed: true, said: answer.refused, target: arg };
   }
   if (answer.unopened) {
-    const listed = await listNow(ctx);
+    const listed = await listNow(ctx.services.tabHost, ctx);
     return {
       failed: true,
       said: notOpenedBehind(listed?.read?.layout, {
@@ -1010,9 +1032,9 @@ async function keepTabForWork(
     return;
   }
   const targetId = parseBrowserTargetId(page ?? "") ?? id;
-  noteTabCommand({ tabId, targetId }, ctx);
+  noteTabCommand(ctx.services.browser, { tabId, targetId }, ctx);
   await noteOpenedTab(ctx.chatId, id, ctx.sessionId).catch(report);
-  void closeTabsOverCap(ctx.chatId).catch(report);
+  void closeTabsOverCap(chatTabsOptions(ctx)).catch(report);
 }
 
 /**
@@ -1020,7 +1042,7 @@ async function keepTabForWork(
  * window lists the group, where a page opened to work in waits behind it.
  */
 async function isChatAloneAndUp(ctx: CapabilityContext): Promise<boolean> {
-  const layout = (await chatTabs(ctx.chatId))?.layout;
+  const layout = (await chatTabs(chatTabsOptions(ctx)))?.layout;
   return (
     layout?.sides.length === 1 &&
     layout.sides[0]?.tabs.find((tab) => tab.isUp === true)?.isThisChat === true
@@ -1071,7 +1093,7 @@ async function layoutHaving(
   tabId: string,
   ctx: CapabilityContext,
 ): Promise<{ inGroup?: string; layout?: LayoutSnapshot }> {
-  const answer = await listNow(ctx);
+  const answer = await listNow(ctx.services.tabHost, ctx);
   const has = (layout: LayoutSnapshot) =>
     layout.sides.some((side) => side.tabs.some((tab) => tab.id === tabId));
   const own = answer?.read?.layout;
@@ -1098,7 +1120,9 @@ function shellWord(arg: string): string {
  * group, or in another group, named; undefined when the window does not say.
  */
 async function placeOf(tabId: string, ctx: CapabilityContext) {
-  return (await tabStanding(ctx.services.workspace, ctx.chatId, tabId))?.place;
+  const { tabHost, workspace } = ctx.services;
+  const { chatId } = ctx;
+  return (await tabStanding({ chatId, tabHost, tabId, workspace }))?.place;
 }
 
 /**
@@ -1106,15 +1130,21 @@ async function placeOf(tabId: string, ctx: CapabilityContext) {
  * and whether the user sees it: up on its side, in the group on screen.
  * Only reads the window; undefined when it does not say.
  */
-export async function tabStanding(
-  workspace: Workspace,
-  chatId: ChatId,
-  tabId: string,
-): Promise<{ place: string; shown: boolean } | undefined> {
-  if (tablessPageNamed(tabId)?.chatId === chatId) {
+export async function tabStanding({
+  chatId,
+  tabHost,
+  tabId,
+  workspace,
+}: {
+  chatId: ChatId;
+  tabHost: Pick<TabHost, "tablessPages" | "tabs">;
+  tabId: string;
+  workspace: Workspace;
+}): Promise<{ place: string; shown: boolean } | undefined> {
+  if (tablessPageNamed(tabHost, tabId)?.chatId === chatId) {
     return { place: tablessPlace(tabId), shown: false };
   }
-  const answer = await listNow({ chatId });
+  const answer = await listNow(tabHost, { chatId });
   const own = answer?.read?.layout;
   const place =
     own === undefined
@@ -1191,6 +1221,7 @@ async function replace(
   const page = parseBrowserTargetId(answer.targetId ?? "") ?? holder.targetId;
   if (holder.session !== undefined && page !== null) {
     noteTabCommand(
+      ctx.services.browser,
       { tabId: holder.id, targetId: page },
       { chatId: ctx.chatId, sessionId: ctx.sessionId },
     );
@@ -1241,12 +1272,13 @@ export const windowClose = defineCapability({
         sideOf(windows, holder.id) ??
         sideOf(
           windows,
-          pageTabNamed(await chatPageTabs(ctx.chatId), tabId)?.id ?? tabId,
+          pageTabNamed(await chatPageTabs(chatTabsOptions(ctx)), tabId)?.id ??
+            tabId,
         );
       const url =
         holder.targetId === null
           ? undefined
-          : getWorkspaceConfig().browser.getTargetAddress(holder.targetId);
+          : ctx.services.browser.getTargetAddress(holder.targetId);
       const answer = await act(
         { ...(anyway ? { anyway } : {}), kind: "close", tabId },
         ctx,
@@ -1396,7 +1428,7 @@ async function closedSideLine(
   before: { group: string; isLastTab: boolean; mates: readonly string[] },
   ctx: CapabilityContext,
 ): Promise<string> {
-  const answer = await listNow(ctx);
+  const answer = await listNow(ctx.services.tabHost, ctx);
   if (!answer?.windows) {
     return "";
   }
@@ -1502,7 +1534,7 @@ export const windowWait = defineCapability({
     // By the id agents name the tab by, or its page's, which earlier builds
     // named a tab on an HTML file by. A page of the chat's with no tab is
     // given its tab by the show below.
-    const tabless = tablessPageNamed(tab);
+    const tabless = tablessPageNamed(ctx.services.tabHost, tab);
     const page =
       own.pages?.find((each) => each.id === tab) ??
       own.pages?.find((each) => each.targetId === tab) ??
@@ -1537,7 +1569,7 @@ export const windowWait = defineCapability({
       { page: { title: page.title, url: page.url } },
     );
     recordRaisedAsk(askId);
-    const closesItself = await watchHumanCheck(page.id, askId, ctx.chatId);
+    const closesItself = await watchHumanCheck(page.id, askId, ctx);
     return `${isLeftBehind ? "Left" : "Brought up"} tab ${page.id} ("${page.title || page.url}") ${isLeftBehind ? "behind the tab the user is working in, " : ""}with a card ${ABOVE_REPLY_BOX} titled "${title.trim()}", your reason, ${isLeftBehind ? `${WAIT_CARD_WORDS.show}, ` : ""}${WAIT_CARD_WORDS.done} and ${WAIT_CARD_WORDS.skip}.${place ? ` Tab ${page.id}: ${place}.` : ""} Your turn ends here; their answer wakes you${closesItself ? ", and so does the human check there being passed, which closes the card" : ""}.`;
   },
   summary: `Hand the user a page of this chat's for what only they can do there (sign in, prove they are a person) and wait: a card shows your title and reason with ${WAIT_CARD_WORDS.done} and ${WAIT_CARD_WORDS.skip}, your turn ends, and their answer wakes you.`,
@@ -1552,9 +1584,9 @@ export const windowWait = defineCapability({
 async function watchHumanCheck(
   tabId: string,
   askId: string,
-  chatId: ChatId,
+  ctx: CapabilityContext,
 ): Promise<boolean> {
-  const { browser } = getWorkspaceConfig();
+  const { browser, tabHost } = ctx.services;
   const targetId = pageOfTab(tabId) ?? parseBrowserTargetId(tabId);
   if (targetId === null) {
     return false;
@@ -1564,9 +1596,11 @@ async function watchHumanCheck(
     return false;
   }
   const { documentId, url } = check;
-  closeOnceCheckPasses({ askId, chatId }, targetId, { documentId, url }).catch(
-    report,
-  );
+  closeOnceCheckPasses(
+    { askId, browser, chatId: ctx.chatId, tabHost },
+    targetId,
+    { documentId, url },
+  ).catch(report);
   return true;
 }
 

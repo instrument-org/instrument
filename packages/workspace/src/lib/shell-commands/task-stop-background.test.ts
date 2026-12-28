@@ -23,6 +23,9 @@ import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const runLog = capabilityRunner("task", "log");
 const runStop = capabilityRunner("task", "stop");
@@ -66,7 +69,11 @@ beforeEach(async () => {
     chatId: CHAT_ID,
     remainingYieldMs: () => 0,
     role: "chat",
-    services: createMockServices({ workspace: workspaceRef }),
+    services: createMockServices({
+      browser,
+      tabHost: {},
+      workspace: workspaceRef,
+    }),
     sessionId: StoreId.newSessionId(),
   };
   rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "task-stop-background-"));

@@ -1,6 +1,6 @@
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
@@ -8,7 +8,10 @@ import { NO_WINDOW_OPEN, type TabAsk } from "../../schemas/window-tab";
 import { tabsAnswering } from "../../test/helpers/answer-tabs";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { createTablessPagesHost } from "../../test/helpers/tabless-pages-host";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { createMockServices } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { type BrowserConfig } from "../../types";
+import { type TabHost } from "../tab-host";
 import { chatPageTabs, chatTabs } from "./chat-page-tabs";
 import { actOnTabs } from "./act-on-tabs";
 import { readTabs } from "./window-tab";
@@ -21,7 +24,11 @@ let listed: { id: string; title: string; url: string }[];
 /** The asks that reached the app's tabs. */
 let asked: TabAsk[];
 let filesDir: string;
-const before = getWorkspaceConfig();
+let tabHost: TabHost;
+const browser: BrowserConfig = {
+  ...createStubBrowserConfig(),
+  getTargetAddress: () => "https://example.com/menu",
+};
 
 const resolved = vi.hoisted(() => ({ dir: "" }));
 vi.mock("../resolve-workspace-file-path", () => ({
@@ -66,24 +73,17 @@ beforeEach(() => {
   listed = [];
   filesDir = path.join(os.tmpdir(), "window-tab");
   resolved.dir = filesDir;
-  const { keep, tablessPages } = createTablessPagesHost(recordingWorkspace);
-  setWorkspaceConfig({
-    ...before,
-    browser: {
-      ...before.browser,
-      getTargetAddress: () => "https://example.com/menu",
-    },
+  const { keep, tablessPages } = createTablessPagesHost(() =>
+    createMockServices({ browser, tabHost, workspace: recordingWorkspace() }),
+  );
+  tabHost = {
     tablessPages,
     tabs: tabsAnswering((ask) => {
       asked.push(ask);
       return ask.action.kind === "list" ? { pages: listed } : {};
     }),
-  });
+  };
   keep({ chatId, tabId });
-});
-
-afterEach(() => {
-  setWorkspaceConfig(before);
 });
 
 it.each([
@@ -118,6 +118,7 @@ it.each([
       },
       askedBy: chatId,
       group: chatId,
+      tabHost,
     });
 
     expect(asked.map(({ file }) => file)).toEqual([
@@ -134,7 +135,7 @@ it.each([
 
 it("sends the session that opens a page, or puts one in a tab, and its chat's downloads folder, with the ask", async () => {
   const sessionId = StoreId.newSessionId();
-  const asking = { askedBy: chatId, group: chatId, sessionId };
+  const asking = { askedBy: chatId, group: chatId, sessionId, tabHost };
   const target = { kind: "page", url: "https://example.com/menu.pdf" } as const;
 
   await actOnTabs({ ...asking, action: { kind: "open", show: true, target } });
@@ -153,8 +154,7 @@ it("sends the session that opens a page, or puts one in a tab, and its chat's do
 });
 
 it("refuses an ask at once where the app has no tabs to ask of", async () => {
-  setWorkspaceConfig({ ...getWorkspaceConfig(), tabs: undefined });
-  const asking = { askedBy: chatId, group: chatId };
+  const asking = { askedBy: chatId, group: chatId, tabHost: {} };
 
   await expect(
     actOnTabs({ ...asking, action: { kind: "close", tabId } }),
@@ -169,7 +169,10 @@ it("lists the chat's page with no tab after its tabs, once", async () => {
   listed = [{ id: shown, title: "Menu", url: "https://a.test/" }];
 
   expect(
-    (await chatPageTabs(chatId))?.map((tab) => [tab.id, tab.tabless]),
+    (await chatPageTabs({ browser, chatId, tabHost }))?.map((tab) => [
+      tab.id,
+      tab.tabless,
+    ]),
   ).toEqual([
     [shown, undefined],
     [tabId, true],
@@ -179,46 +182,42 @@ it("lists the chat's page with no tab after its tabs, once", async () => {
     ...listed,
     { id: tabId, title: "", url: "https://example.com/menu" },
   ];
-  expect((await chatPageTabs(chatId))?.map((tab) => tab.id)).toEqual([
-    shown,
-    tabId,
-  ]);
+  expect(
+    (await chatPageTabs({ browser, chatId, tabHost }))?.map((tab) => tab.id),
+  ).toEqual([shown, tabId]);
 });
 
 it("lists the tabs the chat's agents opened while the chat is in no tab group", async () => {
   const draft = StoreId.newTabId();
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    tabs: tabsAnswering(() => ({
-      opened: [{ id: draft, title: "Draft", url: "https://example.com/" }],
-      windows: [
-        {
-          groups: [
-            {
-              focused: 0,
-              group: { id: "group_a" },
-              sides: [
-                {
-                  tabs: [
-                    {
-                      address: "https://example.com/",
-                      id: draft,
-                      isUp: true,
-                      kind: "website",
-                      title: "Draft",
-                    },
-                  ],
-                },
-              ],
-              title: "Draft",
-            },
-          ],
-        },
-      ],
-    })),
-  });
+  tabHost.tabs = tabsAnswering(() => ({
+    opened: [{ id: draft, title: "Draft", url: "https://example.com/" }],
+    windows: [
+      {
+        groups: [
+          {
+            focused: 0,
+            group: { id: "group_a" },
+            sides: [
+              {
+                tabs: [
+                  {
+                    address: "https://example.com/",
+                    id: draft,
+                    isUp: true,
+                    kind: "website",
+                    title: "Draft",
+                  },
+                ],
+              },
+            ],
+            title: "Draft",
+          },
+        ],
+      },
+    ],
+  }));
 
-  const tabs = await chatTabs(chatId);
+  const tabs = await chatTabs({ browser, chatId, tabHost });
 
   expect(tabs?.pages.map((page) => page.id)).toEqual([draft, tabId]);
   expect(tabs?.standing).toBeUndefined();
@@ -227,12 +226,9 @@ it("lists the tabs the chat's agents opened while the chat is in no tab group", 
 it("lists the chat's pages with no tab while the chat is in no tab group", async () => {
   // As the window answers for a chat open in none of its groups, one the
   // person drives from another computer: the windows, and no group's pages.
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    tabs: tabsAnswering(() => ({ windows: [{ groups: [] }] })),
-  });
+  tabHost.tabs = tabsAnswering(() => ({ windows: [{ groups: [] }] }));
 
-  const tabs = await chatTabs(chatId);
+  const tabs = await chatTabs({ browser, chatId, tabHost });
 
   expect(tabs?.pages.map((page) => page.id)).toEqual([tabId]);
   // Which tabs stand in a group of the chat's is not known, rather than none.

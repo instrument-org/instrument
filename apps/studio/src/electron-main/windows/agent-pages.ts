@@ -59,7 +59,7 @@ const SMALL_DOWNLOAD_MS = 1000;
 const DOWNLOAD_STARTS_MS = 2000;
 
 /**
- * The pages agents work in with no tab in the window (`WorkspaceConfig.pages`),
+ * The pages agents work in with no tab in the window (`TabHost.pages`),
  * as one run of the workspace's host process asks for them, whose link
  * `closed` ends. A page is mounted out of sight in the window that would
  * show its chat, or in none while no window is open (`page-host.ts`), so

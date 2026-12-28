@@ -1,10 +1,14 @@
 import { type ChatId } from "../../schemas/chat-id";
 import { type LayoutSnapshot } from "../../schemas/group-layout";
 import { type WindowTabAnswer } from "../../schemas/window-tab";
-import { type BrowserTargetId, parseBrowserTargetId } from "../../types";
+import {
+  type BrowserConfig,
+  type BrowserTargetId,
+  parseBrowserTargetId,
+} from "../../types";
 import { resolveChat } from "../record-folders";
 import { noteTabPages } from "../tab-activity";
-import { getWorkspaceConfig } from "../workspace-config";
+import { type TabHost } from "../tab-host";
 import { liveTabTitles } from "./tab-page";
 import { readTabs, tablessPagesOf } from "./window-tab";
 
@@ -19,15 +23,22 @@ export type ChatPageTab = NonNullable<WindowTabAnswer["pages"]>[number] & {
   targetId: BrowserTargetId;
 };
 
+/** A chat, and what its tabs are read from. */
+export interface ChatTabsOptions {
+  browser: Pick<BrowserConfig, "getTargetAddress" | "listTargets">;
+  chatId: ChatId;
+  tabHost: Pick<TabHost, "tablessPages" | "tabs">;
+}
+
 /**
  * The chat's page tabs, as the window has them now, in the strip's order,
  * then the pages its agents opened with no tab (`tabless`): every one is
  * every session's to see and drive. Undefined where the tabs could not be read.
  */
 export async function chatPageTabs(
-  chatId: ChatId,
+  options: ChatTabsOptions,
 ): Promise<ChatPageTab[] | undefined> {
-  return (await chatTabs(chatId))?.pages;
+  return (await chatTabs(options))?.pages;
 }
 
 /** The chat's tabs as the window lists them (`chatTabs`). */
@@ -52,11 +63,16 @@ export interface ChatTabs {
  * page tabs its agents opened, whichever group each is in, and its pages
  * with no tab. Undefined where the tabs could not be read.
  */
-export async function chatTabs(chatId: ChatId): Promise<ChatTabs | undefined> {
+export async function chatTabs({
+  browser,
+  chatId,
+  tabHost,
+}: ChatTabsOptions): Promise<ChatTabs | undefined> {
   const listing = await readTabs({
     action: { kind: "list" },
     askedBy: chatId,
     group: resolveChat(chatId),
+    tabHost,
   });
   if ("refused" in listing) {
     return undefined;
@@ -70,8 +86,7 @@ export async function chatTabs(chatId: ChatId): Promise<ChatTabs | undefined> {
     },
   );
   // The chat's pages with no tab come after its tabs, each until it has one.
-  const { browser } = getWorkspaceConfig();
-  const tabless = tablessPagesOf(chatId).filter(
+  const tabless = tablessPagesOf(tabHost, chatId).filter(
     (page) => !listed.some((tab) => tab.id === page.tabId),
   );
   const titles =

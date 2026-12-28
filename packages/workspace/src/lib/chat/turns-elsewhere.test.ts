@@ -58,6 +58,9 @@ import {
 import { saveNote } from "./wake-queue";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const apps = createMemoryAppsConfig();
 
@@ -573,7 +576,12 @@ describe("a turn asked of this computer", () => {
     const workspaceRef = {} as unknown as Workspace;
 
     await askActionsFor(
-      createMockServices({ apps, workspace: workspaceRef }),
+      createMockServices({
+        browser,
+        tabHost: {},
+        apps,
+        workspace: workspaceRef,
+      }),
     ).failTurn(chat.chatId, chat.sessionId, {
       ask,
       message: chat.messageId,
@@ -613,7 +621,12 @@ describe("a turn asked of this computer", () => {
     const workspaceRef = {} as unknown as Workspace;
 
     const { turnModel } = askActionsFor(
-      createMockServices({ apps, workspace: workspaceRef }),
+      createMockServices({
+        browser,
+        tabHost: {},
+        apps,
+        workspace: workspaceRef,
+      }),
     );
     expect(await turnModel(undefined)).toBe(RUNNABLE);
     // This computer has no connection that lists it.
@@ -653,7 +666,12 @@ describe("a turn asked of this computer", () => {
       chatId: chat.chatId,
       message,
       model: RUNNABLE,
-      services: createMockServices({ apps, workspace: workspaceRef }),
+      services: createMockServices({
+        browser,
+        tabHost: {},
+        apps,
+        workspace: workspaceRef,
+      }),
     });
 
     const [woken] = sent;
@@ -790,7 +808,12 @@ describe("a stop naming the message whose turn it stops", () => {
     }); // all a stop asks of the actor
 
     await askActionsFor(
-      createMockServices({ apps, workspace: workspaceRef }),
+      createMockServices({
+        browser,
+        tabHost: {},
+        apps,
+        workspace: workspaceRef,
+      }),
     ).stop(chat.chatId, chat.sessionId, "person");
 
     expect(sent).toMatchObject([
@@ -1043,7 +1066,12 @@ describe("a turn this computer asked of another", () => {
     expect(
       await runAskedTurnHere({
         chatId: chat.chatId,
-        services: createMockServices({ apps, workspace: workspaceRef }),
+        services: createMockServices({
+          browser,
+          tabHost: {},
+          apps,
+          workspace: workspaceRef,
+        }),
       }),
     ).toBe(true);
 
@@ -1078,11 +1106,21 @@ describe("a turn this computer asked of another", () => {
     const ran = await Promise.all([
       runAskedTurnHere({
         chatId: chat.chatId,
-        services: createMockServices({ apps, workspace: workspaceRef }),
+        services: createMockServices({
+          browser,
+          tabHost: {},
+          apps,
+          workspace: workspaceRef,
+        }),
       }),
       runAskedTurnHere({
         chatId: chat.chatId,
-        services: createMockServices({ apps, workspace: workspaceRef }),
+        services: createMockServices({
+          browser,
+          tabHost: {},
+          apps,
+          workspace: workspaceRef,
+        }),
       }),
     ]);
 

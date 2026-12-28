@@ -18,6 +18,9 @@ import {
   type WorkspaceCall,
 } from "../../test/helpers/recording-workspace";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const apps = createMemoryAppsConfig();
 
@@ -227,7 +230,12 @@ describe("editing a message", () => {
           "openai/gpt-5?provider=openai&providerConfigId=test",
         ),
         prompt: "again",
-        services: createMockServices({ apps, workspace: workspaceRef }),
+        services: createMockServices({
+          browser,
+          tabHost: {},
+          apps,
+          workspace: workspaceRef,
+        }),
         sessionId,
         ...(without ? { without } : {}),
       });

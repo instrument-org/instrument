@@ -7,17 +7,22 @@ import { type TabLifetime } from "../page-clocks";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { CHAT_HIDDEN_TAB_CAP, type OpenedTab } from "../../schemas/chat-state";
 import { StoreId } from "../../schemas/store-id";
-import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
+import { tabsAnswering } from "../../test/helpers/answer-tabs";
+import {
+  createMockChatConfigForDir,
+  createStubBrowserConfig,
+} from "../../test/helpers/mock-chat-config";
 import { type BrowserTargetId, browserTargetOf } from "../../types";
 import { noteBrowserAgentActivity } from "../browser-agent-activity";
 import { getChatState, setChatState } from "../chat-record";
 import { chatDir } from "../record-folders";
+import { type TabHost } from "../tab-host";
 import { closeChatTabs, closeTabsOverCap } from "./tab-cap";
 
 const lifetimes = vi.hoisted(() => new Map<string, TabLifetime>());
-const closes = vi.hoisted(() => [] as string[]);
+const closes: string[] = [];
 /** The tabs the window lists for the chat; undefined for no window to ask. */
-const listed = vi.hoisted(() => ({
+const listed = {
   /** The tab each page draws, by the page's id, where the tab's own id is another: a tab on an HTML file. */
   drawnFor: new Map<string, string>(),
   ids: undefined as string[] | undefined,
@@ -29,92 +34,88 @@ const listed = vi.hoisted(() => ({
   up: new Set<string>(),
   /** Tabs the person moved to a tab group of their own. */
   elsewhere: [] as string[],
-}));
+};
 
 vi.mock(import("../../machines/window-browser"), async (importOriginal) => ({
   ...(await importOriginal()),
   tabLifetime: (targetId: BrowserTargetId) => lifetimes.get(targetId),
 }));
-vi.mock(import("./act-on-tabs"), () => ({
-  actOnTabs: ({ action }) => {
+const tabHost: TabHost = {
+  tabs: tabsAnswering(({ action }) => {
     if (action.kind === "close") {
       closes.push(action.tabId);
     }
-    return Promise.resolve({ answer: {} });
-  },
-}));
-vi.mock(import("./window-tab"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  readTabs: () => {
+    if (action.kind !== "list") {
+      return {};
+    }
     if (listed.inNoGroup) {
-      return Promise.resolve({ answer: { windows: [{ groups: [] }] } });
+      return { windows: [{ groups: [] }] };
     }
     if (listed.ids) {
-      return Promise.resolve({
-        answer: {
-          pages: listed.ids.map((id) => ({
-            id: listed.drawnFor.get(id) ?? id,
-            targetId: id,
-            title: "",
-            url: "https://example.com/",
-          })),
-          windows: [
-            {
-              groups: [
-                {
-                  focused: 0,
-                  group: { id: "group" },
-                  sides: [
-                    {
-                      tabs: [
-                        {
-                          address: "",
-                          id: "tab_chat",
-                          isThisChat: true,
-                          kind: "chat" as const,
-                          title: "",
-                        },
-                        ...[
-                          ...listed.ids.map(
-                            (id) => listed.drawnFor.get(id) ?? id,
-                          ),
-                          ...listed.pageless,
-                        ].map((id) => ({
-                          address: "",
-                          id,
-                          ...(listed.up.has(id) ? { isUp: true } : {}),
-                          kind: "file" as const,
-                          title: "",
-                        })),
-                      ],
-                    },
-                  ],
-                  title: "",
-                },
-                {
-                  focused: 0,
-                  group: { id: "group:mine" },
-                  sides: [
-                    {
-                      tabs: listed.elsewhere.map((id) => ({
+      return {
+        pages: listed.ids.map((id) => ({
+          id: listed.drawnFor.get(id) ?? id,
+          targetId: id,
+          title: "",
+          url: "https://example.com/",
+        })),
+        windows: [
+          {
+            groups: [
+              {
+                focused: 0,
+                group: { id: "group" },
+                sides: [
+                  {
+                    tabs: [
+                      {
+                        address: "",
+                        id: "tab_chat",
+                        isThisChat: true,
+                        kind: "chat" as const,
+                        title: "",
+                      },
+                      ...[
+                        ...listed.ids.map(
+                          (id) => listed.drawnFor.get(id) ?? id,
+                        ),
+                        ...listed.pageless,
+                      ].map((id) => ({
                         address: "",
                         id,
+                        ...(listed.up.has(id) ? { isUp: true } : {}),
                         kind: "file" as const,
                         title: "",
                       })),
-                    },
-                  ],
-                  title: "",
-                },
-              ],
-            },
-          ],
-        },
-      });
+                    ],
+                  },
+                ],
+                title: "",
+              },
+              {
+                focused: 0,
+                group: { id: "group:mine" },
+                sides: [
+                  {
+                    tabs: listed.elsewhere.map((id) => ({
+                      address: "",
+                      id,
+                      kind: "file" as const,
+                      title: "",
+                    })),
+                  },
+                ],
+                title: "",
+              },
+            ],
+          },
+        ],
+      };
     }
-    return Promise.resolve({ refused: "the window did not answer." });
-  },
-}));
+    return { refused: "the window did not answer." };
+  }),
+};
+const browser = createStubBrowserConfig();
 
 let chatId: ChatId;
 let root: string;
@@ -139,6 +140,10 @@ afterEach(async () => {
   await fs.rm(root, { force: true, recursive: true });
 });
 
+const overCap = () => closeTabsOverCap({ browser, chatId, tabHost });
+const closeAll = (options: { trashed: boolean }) =>
+  closeChatTabs({ browser, chatId, tabHost, ...options });
+
 /** A tab an agent opened, out of sight for `minutes`, or on screen with none. */
 function openedTab(minutes: null | number, used = false): OpenedTab {
   const id = browserTargetOf(StoreId.newTabId());
@@ -160,7 +165,7 @@ const closePaths = [
     path: "archive",
     run: async (tab: OpenedTab) => {
       await setChatState(chatDir(chatId), { openedTabs: [tab] });
-      await closeChatTabs(chatId, { trashed: false }).done;
+      await closeAll({ trashed: false }).done;
     },
   },
   {
@@ -168,7 +173,7 @@ const closePaths = [
     path: "trash",
     run: async (tab: OpenedTab) => {
       await setChatState(chatDir(chatId), { openedTabs: [tab] });
-      await closeChatTabs(chatId, { trashed: true }).done;
+      await closeAll({ trashed: true }).done;
     },
   },
   {
@@ -184,7 +189,7 @@ const closePaths = [
           tab,
         ],
       });
-      await closeTabsOverCap(chatId);
+      await overCap();
     },
   },
 ];
@@ -213,7 +218,7 @@ describe("closeChatTabs", () => {
       openedTabs: [openedTab(1), openedTab(2), openedTab(3, true)],
     });
 
-    const { closed, done } = closeChatTabs(chatId, { trashed: false });
+    const { closed, done } = closeAll({ trashed: false });
 
     expect(await closed).toBe(2);
     await done;
@@ -227,7 +232,7 @@ describe("closeTabsOverCap", () => {
     );
     await setChatState(chatDir(chatId), { openedTabs: tabs });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([]);
   });
@@ -240,7 +245,7 @@ describe("closeTabsOverCap", () => {
     ];
     await setChatState(chatDir(chatId), { openedTabs: tabs });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([oldest.id]);
     const state = await getChatState(chatDir(chatId));
@@ -261,7 +266,7 @@ describe("closeTabsOverCap", () => {
     listed.drawnFor.set(page.id, fileTab);
     await setChatState(chatDir(chatId), { openedTabs: tabs });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([fileTab]);
     expect((await getChatState(chatDir(chatId))).closedTabs).toEqual([
@@ -282,7 +287,7 @@ describe("closeTabsOverCap", () => {
     ];
     await setChatState(chatDir(chatId), { openedTabs: tabs });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([idle.id]);
   });
@@ -294,7 +299,7 @@ describe("closeTabsOverCap", () => {
     ];
     await setChatState(chatDir(chatId), { openedTabs: tabs });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([]);
   });
@@ -310,7 +315,7 @@ describe("closeTabsOverCap", () => {
       .filter((tab) => tab !== closedByPerson)
       .map((tab) => tab.id);
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([]);
     const state = await getChatState(chatDir(chatId));
@@ -328,7 +333,7 @@ describe("closeTabsOverCap", () => {
     ];
     await setChatState(chatDir(chatId), { openedTabs: tabs });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([unused.id]);
   });
@@ -343,7 +348,7 @@ describe("closeTabsOverCap", () => {
     ];
     await setChatState(chatDir(chatId), { openedTabs: tabs });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([]);
   });
@@ -354,7 +359,7 @@ describe("closeTabsOverCap", () => {
     );
     await setChatState(chatDir(chatId), { openedTabs: tabs });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([]);
   });
@@ -369,7 +374,7 @@ describe("closeTabsOverCap", () => {
     ];
     await setChatState(chatDir(chatId), { openedTabs: tabs });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([unloaded.id]);
   });
@@ -384,7 +389,7 @@ describe("closing a chat's tabs", () => {
     ];
     await setChatState(chatDir(chatId), { openedTabs: tabs });
 
-    await Promise.all([closeTabsOverCap(chatId), closeTabsOverCap(chatId)]);
+    await Promise.all([overCap(), overCap()]);
 
     const { closedTabs } = await getChatState(chatDir(chatId));
     expect(closedTabs.filter((closed) => closed.id === tab.id)).toHaveLength(1);
@@ -412,7 +417,7 @@ describe("a tab on an HTML file whose page changed", () => {
     listed.ids = [...others.map((each) => each.id), next];
     await setChatState(chatDir(chatId), { openedTabs: [...others, tab] });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([tab.id]);
     expect((await getChatState(chatDir(chatId))).closedTabs).toEqual([
@@ -430,7 +435,7 @@ describe("a tab on an HTML file whose page changed", () => {
     listed.pageless = [tab.id];
     await setChatState(chatDir(chatId), { openedTabs: [...others, tab] });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).not.toContain(tab.id);
     expect(
@@ -454,7 +459,7 @@ describe("a tab on an HTML file whose page changed", () => {
       listed.ids = [next];
       await setChatState(chatDir(chatId), { openedTabs: [tab] });
 
-      await closeChatTabs(chatId, { trashed }).done;
+      await closeAll({ trashed }).done;
 
       expect(closes).toEqual(closed ? [tab.id] : []);
     },
@@ -468,7 +473,7 @@ describe("a tab on an HTML file whose page changed", () => {
     listed.up.add(tab.id);
     await setChatState(chatDir(chatId), { openedTabs: [tab] });
 
-    await closeChatTabs(chatId, { trashed: false }).done;
+    await closeAll({ trashed: false }).done;
 
     expect(closes).toEqual([]);
   });
@@ -488,7 +493,7 @@ describe("a chat state an earlier build wrote", () => {
       openedTabs: [...others, page, oldest],
     });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([oldest.id]);
     const ids = (await getChatState(chatDir(chatId))).openedTabs.map(
@@ -515,7 +520,7 @@ describe("an agent's tab the person moved to a tab group of their own", () => {
     listed.ids = others.map((each) => each.id);
     await setChatState(chatDir(chatId), { openedTabs: [...others, tab] });
 
-    await closeTabsOverCap(chatId);
+    await overCap();
 
     expect(closes).toEqual([]);
     expect(
@@ -527,7 +532,7 @@ describe("an agent's tab the person moved to a tab group of their own", () => {
     const tab = moved();
     await setChatState(chatDir(chatId), { openedTabs: [tab] });
 
-    const { closed, done } = closeChatTabs(chatId, { trashed: false });
+    const { closed, done } = closeAll({ trashed: false });
 
     expect(await closed).toBe(0);
     await done;
@@ -541,7 +546,7 @@ it("closes a tab an agent opened as its chat, in no tab group, is put in the tra
   listed.inNoGroup = true;
   await setChatState(chatDir(chatId), { openedTabs: [tab] });
 
-  await closeChatTabs(chatId, { trashed: true }).done;
+  await closeAll({ trashed: true }).done;
 
   expect(closes).toEqual([tab.id]);
 });

@@ -1002,7 +1002,9 @@ const trashChatRoute = base
     // Read before it goes, which takes its records with it.
     const title = input.unsent === true ? undefined : await chatTitle(id);
     const result = await trashChat({
+      browser: context.services.browser,
       id,
+      tabHost: context.services.tabHost,
       workspaceConfig: context.workspaceConfig,
       workspaceRef: context.workspaceRef,
     });

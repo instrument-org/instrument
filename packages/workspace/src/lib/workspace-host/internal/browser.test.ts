@@ -6,6 +6,7 @@ import { ChatIdSchema } from "../../../schemas/chat-id";
 import { StoreId } from "../../../schemas/store-id";
 import {
   createMockChatConfig,
+  createStubBrowserConfig,
   MOCK_WORKSPACE_DIRS,
 } from "../../../test/helpers/mock-chat-config";
 import { browserTargetOf } from "../../../types";
@@ -17,6 +18,11 @@ import { createMockServices } from "../../../test/helpers/mock-services";
 import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
 
 const workspace = recordingWorkspace();
+const services = {
+  browser: createStubBrowserConfig(),
+  tabHost: {},
+  workspace,
+};
 
 const noted = vi.hoisted(() => ({
   notePageKept: vi.fn(),
@@ -24,7 +30,7 @@ const noted = vi.hoisted(() => ({
   notePageOpenedTab: vi.fn(),
   notePageRefusedPicker: vi.fn(),
   notePersonUsedTab: vi.fn(
-    (_targetId: string, _openerOf: () => string | undefined) => undefined,
+    (_used: { openerOf: () => string | undefined; page: string }) => undefined,
   ),
 }));
 vi.mock(import("../../chat/open-tabless-page"), async (original) => ({
@@ -50,7 +56,7 @@ vi.mock(import("../../chat/popup-tabs"), async (original) => ({
 function browser() {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
-    services: createMockServices({ workspace }),
+    services: createMockServices(services),
     workspaceConfig: getWorkspaceConfig(),
     workspaceRef: workspace,
   };
@@ -98,16 +104,25 @@ describe("what main tells the host of the in-app browser", () => {
     );
 
     const used = noted.notePersonUsedTab.mock.calls;
-    expect(used.map(([targetId]) => targetId)).toEqual([page, page]);
-    expect(used.map(([, openerOf]) => openerOf())).toEqual([
+    expect(used.map(([each]) => each.page)).toEqual([page, page]);
+    expect(used.map(([each]) => each.openerOf())).toEqual([
       "chat-a",
       undefined,
     ]);
-    expect(noted.notePageKept).toHaveBeenCalledWith(workspace, by, blank);
+    expect(noted.notePageKept).toHaveBeenCalledWith({
+      ...services,
+      by,
+      tabId: blank,
+    });
     expect(noted.notePageOpenedTab).toHaveBeenCalledWith(
-      workspace,
-      page,
-      expect.objectContaining({ by, noTab: true, tabId: "tab-b", url: "u" }),
+      expect.objectContaining({
+        ...services,
+        by,
+        from: page,
+        noTab: true,
+        tabId: "tab-b",
+        url: "u",
+      }),
     );
     expect(noted.notePageDownload).toHaveBeenCalledWith(
       page,
@@ -136,6 +151,7 @@ describe("what main asks the host of the in-app browser", () => {
 
     expect((await folders.next()).value).toMatchObject({ whole: true });
     noteTabCommand(
+      services.browser,
       { tabId: page, targetId: page },
       { chatId, sessionId: StoreId.newSessionId() },
     );

@@ -19,7 +19,7 @@ import { tabMembersIn } from "./tab-service";
 
 /**
  * The pages agents opened to work in with no tab in the window (`agentPages`;
- * `tabless` to the workspace, `WorkspaceConfig.tablessPages`), kept as page tabs in no
+ * `tabless` to the workspace, `TabHost.tablessPages`), kept as page tabs in no
  * group (`NO_GROUP_MEMBER`), each opened by its chat (`openedBy`): listed
  * for that chat's agents, given a group as the agent shows one or works in
  * it (`agentTabs`), keeping its id, back to no group where the act it was

@@ -32,8 +32,12 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const workspace = recordingWorkspace();
+const services = createMockServices({ browser, tabHost: {}, workspace });
 
 // A chat, and a record that is not one. The chat is a folder under a
 // workspace root of this file's own.
@@ -57,7 +61,7 @@ const otherChatId = ChatIdSchema.parse("chat-other");
 describe("chats.tasks", () => {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
-    services: createMockServices({ workspace }),
+    services,
     workspaceConfig: getWorkspaceConfig(),
     workspaceRef: workspace,
   };
@@ -141,7 +145,7 @@ describe("chats.live.tasks", () => {
     // No agent is alive in a test; the list asks the machine whether one is.
     const context: WorkspaceRPCContext = {
       hasStarted: true,
-      services: createMockServices({ workspace }),
+      services,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: workspace,
     };
@@ -168,7 +172,7 @@ describe("chats.live.taskTitles", () => {
   it("answers again when a task starts or is renamed", async () => {
     const context: WorkspaceRPCContext = {
       hasStarted: true,
-      services: createMockServices({ workspace }),
+      services,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: workspace,
     };
@@ -209,6 +213,8 @@ describe("chats.live.activity", () => {
     const context: WorkspaceRPCContext = {
       hasStarted: true,
       services: createMockServices({
+        browser,
+        tabHost: {},
         workspace: recordingWorkspace({
           state: {
             sessionRefsByChatId: new Map([
@@ -266,7 +272,7 @@ describe("chats.live.info", () => {
   it("answers again when the chat is renamed", async () => {
     const context: WorkspaceRPCContext = {
       hasStarted: true,
-      services: createMockServices({ workspace }),
+      services,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: workspace,
     };
@@ -299,7 +305,7 @@ describe("chats.rename", () => {
     forgetRecordedActions();
     const context: WorkspaceRPCContext = {
       hasStarted: true,
-      services: createMockServices({ workspace }),
+      services,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: workspace,
     };
@@ -341,7 +347,7 @@ describe("chats.rename", () => {
 describe("a change to a chat that is not saved", () => {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
-    services: createMockServices({ workspace }),
+    services,
     workspaceConfig: getWorkspaceConfig(),
     workspaceRef: workspace,
   };
@@ -363,7 +369,7 @@ describe("chats.setModel", () => {
   it("picks the chat's model and keeps its choice until one is sent", async () => {
     const context: WorkspaceRPCContext = {
       hasStarted: true,
-      services: createMockServices({ workspace }),
+      services,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: workspace,
     };
@@ -405,7 +411,7 @@ describe("chats.live.folders", () => {
   it("answers again when the chat is granted a folder", async () => {
     const context: WorkspaceRPCContext = {
       hasStarted: true,
-      services: createMockServices({ workspace }),
+      services,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: workspace,
     };
@@ -431,7 +437,7 @@ describe("chats.live.folders", () => {
 describe("chats.sendPrompt", () => {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
-    services: createMockServices({ workspace }),
+    services,
     workspaceConfig: getWorkspaceConfig(),
     workspaceRef: workspace,
   };
@@ -513,7 +519,7 @@ describe("chats.sendPrompt", () => {
 describe("chats.feedbackPicture", () => {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
-    services: createMockServices({ workspace }),
+    services,
     workspaceConfig: getWorkspaceConfig(),
     workspaceRef: workspace,
   };

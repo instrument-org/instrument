@@ -21,6 +21,7 @@ import { ChatReads } from "./chat-reads";
 import { setDenied } from "./permissions/denials";
 import { readPermissionSettings } from "./permissions/rules";
 import { forgetChatFolders, resolveChat, chatDir } from "./record-folders";
+import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
 import { putBackChat, trashChat } from "./trash-chat";
 import { type RecordChanged } from "./record-changes";
 import { publisher } from "../rpc/publisher";
@@ -58,6 +59,7 @@ function fakeWorkspaceRef({
 }
 
 const workspaceRef = fakeWorkspaceRef();
+const browser = createStubBrowserConfig();
 
 beforeEach(async () => {
   rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "trash-chat-"));
@@ -95,6 +97,8 @@ describe("trashChat", () => {
     const folder = chatDir(chat);
 
     await trashChat({
+      browser,
+      tabHost: {},
       id: chat,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef,
@@ -122,6 +126,8 @@ describe("trashChat", () => {
     const other = await chatTaskFor(otherChat);
 
     const result = await trashChat({
+      browser,
+      tabHost: {},
       id: chat,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef,
@@ -149,6 +155,8 @@ describe("trashChat", () => {
     await grantFolder({ chatId: otherChat, path: notes, source: "card" });
 
     await trashChat({
+      browser,
+      tabHost: {},
       id: chat,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef,
@@ -187,6 +195,8 @@ describe("trashChat", () => {
     });
 
     const result = await trashChat({
+      browser,
+      tabHost: {},
       id: chat,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef,
@@ -211,6 +221,8 @@ describe("trashChat", () => {
     await fs.symlink(elsewhere, workDir(chat));
 
     const result = await trashChat({
+      browser,
+      tabHost: {},
       id: chat,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef,
@@ -246,6 +258,8 @@ describe("trashChat", () => {
 
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     const pending = trashChat({
+      browser,
+      tabHost: {},
       id: chat,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef,
@@ -277,6 +291,8 @@ describe("trashChat", () => {
 
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     const pending = trashChat({
+      browser,
+      tabHost: {},
       id: chat,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: fakeWorkspaceRef({ sent }),
@@ -301,6 +317,8 @@ describe("trashChat", () => {
     const sent: string[] = [];
 
     const result = await trashChat({
+      browser,
+      tabHost: {},
       id: chat,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: fakeWorkspaceRef({ sent, trashing: [chat] }),
@@ -327,6 +345,8 @@ describe("trashChat", () => {
     });
 
     const result = await trashChat({
+      browser,
+      tabHost: {},
       id: chat,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: fakeWorkspaceRef({
@@ -356,6 +376,8 @@ describe("trashChat", () => {
     });
 
     const result = await trashChat({
+      browser,
+      tabHost: {},
       id: chat,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef,
@@ -382,6 +404,8 @@ describe("trashChat", () => {
     });
 
     const result = await trashChat({
+      browser,
+      tabHost: {},
       id: chat,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef,
@@ -414,6 +438,8 @@ describe("trashChat", () => {
     });
 
     const result = await trashChat({
+      browser,
+      tabHost: {},
       id: chat,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef,
@@ -474,6 +500,8 @@ describe("trashChat", () => {
       },
     });
     const result = await trashChat({
+      browser,
+      tabHost: {},
       id: chat,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef,
@@ -534,6 +562,8 @@ describe("trashChat", () => {
       },
     });
     const result = await trashChat({
+      browser,
+      tabHost: {},
       id: chat,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef,
@@ -562,6 +592,8 @@ describe("trashChat", () => {
     const chat = await chatFor();
 
     const result = await trashChat({
+      browser,
+      tabHost: {},
       id: chat,
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef,

@@ -44,7 +44,6 @@ import {
   writeUploadedAttachments,
 } from "./write-uploaded-attachments";
 import { type WorkspaceServices } from "./workspace-services";
-import { type Workspace } from "./workspace";
 
 export async function newMessage({
   asks,
@@ -230,7 +229,15 @@ export async function newMessage({
   if (viewing && !elsewhere) {
     parts.push({
       data: withAgentPaths(
-        await withTabHolders(services.workspace, chatId, viewing),
+        await withTabHolders(
+          {
+            browser: services.browser,
+            chatId,
+            tabHost: services.tabHost,
+            workspace: services.workspace,
+          },
+          viewing,
+        ),
       ),
       metadata: {
         createdAt,
@@ -515,10 +522,12 @@ async function computerNoteParts({
   // has the tab group with them, which its inherited history never said as
   // it stands now.
   const browserStatusPart = await createBrowserStatusPart({
+    browser: services.browser,
     createdAt,
     messageId,
     sessionId,
     chatId,
+    tabHost: services.tabHost,
     withGroup: fromChat?.kind === "assignment",
     workspace: services.workspace,
   });
@@ -938,17 +947,16 @@ function withAgentPaths(
  * from what is stored and must say the same thing every time it is read.
  */
 async function withTabHolders(
-  workspace: Workspace,
-  chatId: ChatId,
+  options: Parameters<typeof tabHolders>[0],
   viewing: SessionMessageDataPart.ViewContextDataPart,
 ): Promise<SessionMessageDataPart.ViewContextDataPart> {
   if (!viewing.tabs?.length && !viewing.page?.tabs?.length) {
     return viewing;
   }
-  if (!resolveChat(chatId)) {
+  if (!resolveChat(options.chatId)) {
     return viewing;
   }
-  const holders = await tabHolders(workspace, chatId);
+  const holders = await tabHolders(options);
   if (holders.size === 0) {
     return viewing;
   }

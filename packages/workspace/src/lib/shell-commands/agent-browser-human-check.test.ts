@@ -5,6 +5,9 @@ import { StoreId } from "../../schemas/store-id";
 import { type BrowserConfig, browserTargetOf } from "../../types";
 import { noteTabCommand } from "../tab-activity";
 import { humanCheckNote } from "./agent-browser-human-check";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const CHAT = ChatIdSchema.parse("2026-11-30-check");
 
@@ -14,7 +17,11 @@ type Check = Awaited<ReturnType<NonNullable<BrowserConfig["humanCheck"]>>>;
 function driven() {
   const sessionId = StoreId.newSessionId();
   const tab = browserTargetOf(StoreId.newTabId());
-  noteTabCommand({ tabId: tab, targetId: tab }, { chatId: CHAT, sessionId });
+  noteTabCommand(
+    browser,
+    { tabId: tab, targetId: tab },
+    { chatId: CHAT, sessionId },
+  );
   const page: { shows: Check } = { shows: undefined };
   const note = () =>
     humanCheckNote({
@@ -77,7 +84,11 @@ describe("humanCheckNote", () => {
   it("says nothing where there is no window to ask", async () => {
     const sessionId = StoreId.newSessionId();
     const tab = browserTargetOf(StoreId.newTabId());
-    noteTabCommand({ tabId: tab, targetId: tab }, { chatId: CHAT, sessionId });
+    noteTabCommand(
+      browser,
+      { tabId: tab, targetId: tab },
+      { chatId: CHAT, sessionId },
+    );
 
     expect(await humanCheckNote({ browser: {}, sessionId })).toBeUndefined();
   });

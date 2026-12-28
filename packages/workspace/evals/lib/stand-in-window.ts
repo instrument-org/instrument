@@ -49,9 +49,8 @@ import {
   type WindowCamera,
 } from "../../src/types";
 import { type WindowLook } from "../../src/schemas/window-look";
-import { getWorkspaceConfig } from "../../src/lib/workspace-config";
 import { tabsAnswering } from "../../src/test/helpers/answer-tabs";
-import { type Workspace } from "../../src/lib/workspace";
+import { type WorkspaceServices } from "../../src/lib/workspace-services";
 import { createTablessPagesHost } from "../../src/test/helpers/tabless-pages-host";
 import { type SharedChrome } from "./shared-chrome";
 
@@ -89,13 +88,13 @@ const CHAT_ALONE: LayoutSnapshot = {
 };
 
 export function createStandInWindow(
-  workspace: () => Workspace,
+  services: () => Pick<WorkspaceServices, "browser" | "tabHost" | "workspace">,
   chrome?: SharedChrome,
 ) {
   const tabs = new Map<string, StandInTab>();
   /** The pages the chat's agents opened with no tab, as the app keeps them. */
   const tabless = createTablessPagesHost(
-    workspace,
+    services,
     chrome && { closePage: chrome.remove, makePage: chrome.ensure },
   );
   /** The tab in front: the last one opened, shown or moved in. */
@@ -705,9 +704,7 @@ export function createStandInWindow(
   /** Gives a page the chat's own browser opened a tab beside the chat, as the app does before an ask acts on it. */
   const giveTab = (page: TablessPage) => {
     const tab: StandInTab = {
-      at:
-        getWorkspaceConfig().browser.getTargetAddress(page.targetId) ??
-        "about:blank",
+      at: services().browser.getTargetAddress(page.targetId) ?? "about:blank",
       id: page.tabId,
       kind: "page",
     };
@@ -840,7 +837,7 @@ export function createStandInWindow(
     pageShows: () => Promise.resolve(undefined),
   };
 
-  /** The case's bookmarks, as the app keeps the person's (`WorkspaceConfig.bookmarks`). */
+  /** The case's bookmarks, as the app keeps the person's (`PersonData.bookmarks`). */
   const agentBookmarks: AgentBookmarks = {
     change: (ask) =>
       Promise.resolve(
@@ -861,7 +858,7 @@ export function createStandInWindow(
     bookmarks: agentBookmarks,
     /** Keeps a page that is up as a chat's with no tab. */
     keepPage: tabless.keep,
-    /** The pages with no tab, as the app opens and keeps them (`WorkspaceConfig.pages`, `tablessPages`). */
+    /** The pages with no tab, as the app opens and keeps them (`TabHost.pages`, `tablessPages`). */
     pages: tabless.pages,
     tablessPages: tabless.tablessPages,
     /** The browser config with the window's page tabs live. */
@@ -894,7 +891,7 @@ export function createStandInWindow(
         ],
       };
     },
-    /** The window's tabs, as the run's agents read and change them (`WorkspaceConfig.tabs`). */
+    /** The window's tabs, as the run's agents read and change them (`TabHost.tabs`). */
     agentTabs,
     camera,
     /** Sets the picture of the window a case's run gives, a PNG captured from the app; none for a window not on screen. */

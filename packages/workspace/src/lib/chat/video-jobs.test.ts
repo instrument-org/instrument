@@ -39,6 +39,9 @@ import {
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { type WorkspaceServices } from "../workspace-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 // The turn a wake starts is the machine's, which records what it was sent.
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
@@ -93,7 +96,11 @@ beforeEach(async () => {
       sent += 1;
     },
   });
-  services = createMockServices({ workspace: workspaceRef });
+  services = createMockServices({
+    browser,
+    tabHost: {},
+    workspace: workspaceRef,
+  });
   chatId = await chatFor(StoreId.newSessionId());
   (
     await setChatModel(

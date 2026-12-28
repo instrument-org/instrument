@@ -1,6 +1,6 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../schemas/chat-id";
 import { type LayoutTab } from "../schemas/group-layout";
@@ -15,7 +15,8 @@ import { type Refused } from "../schemas/refused";
 import { type WindowTabAnswer } from "../schemas/window-tab";
 import { type Rule } from "./permissions/rules";
 import { takeWindowPicture } from "./window-picture";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { tabsAnswering } from "../test/helpers/answer-tabs";
+import { type WindowCamera } from "../types";
 import { buildWorkspaceFsLayout } from "./workspace-fs-layout";
 
 const chatId = ChatIdSchema.parse("window-picture-chat");
@@ -48,13 +49,6 @@ function layoutWith(rules: Rule[] = []) {
 
 /** What the window answers, one per ask, the last repeating. */
 let answers: (Refused | WindowTabAnswer)[];
-vi.mock(import("./chat/window-tab"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  readTabs: () => {
-    const said = (answers.length > 1 ? answers.shift() : answers[0]) ?? {};
-    return Promise.resolve("refused" in said ? said : { answer: said });
-  },
-}));
 
 let pages: Record<
   string,
@@ -83,33 +77,26 @@ vi.mock("./pictures/run-job", () => ({
   ),
 }));
 let captures: number;
-const config = getWorkspaceConfig();
+let windowCamera: WindowCamera;
 
 beforeEach(() => {
   masks = [];
   pages = {};
   captures = 0;
-  setWorkspaceConfig({
-    ...config,
-    windowCamera: {
-      capture: () => {
-        captures += 1;
-        return Promise.resolve({ frameId: `frame-${captures}` });
-      },
-      frame: () =>
-        Promise.resolve({
-          data: new Uint8Array(4),
-          height: 1,
-          scale: 1,
-          width: 1,
-        }),
-      pageShows: (tabId) => Promise.resolve(pages[tabId]),
+  windowCamera = {
+    capture: () => {
+      captures += 1;
+      return Promise.resolve({ frameId: `frame-${captures}` });
     },
-  });
-});
-
-afterEach(() => {
-  setWorkspaceConfig(config);
+    frame: () =>
+      Promise.resolve({
+        data: new Uint8Array(4),
+        height: 1,
+        scale: 1,
+        width: 1,
+      }),
+    pageShows: (tabId) => Promise.resolve(pages[tabId]),
+  };
 });
 
 const tab = (
@@ -140,6 +127,12 @@ async function take(layout = layoutWith()) {
     askedBy: chatId,
     layout,
     sleepFor: () => Promise.resolve(),
+    tabHost: {
+      tabs: tabsAnswering(
+        () => (answers.length > 1 ? answers.shift() : answers[0]) ?? {},
+      ),
+      windowCamera,
+    },
     window: 1,
   });
   return "error" in picture
@@ -152,11 +145,8 @@ const BLANK = [PAGE];
 
 describe("the pointer", () => {
   it("is drawn where the window's capture found it", async () => {
-    const { windowCamera } = getWorkspaceConfig();
-    if (windowCamera) {
-      windowCamera.capture = () =>
-        Promise.resolve({ frameId: "frame-1", pointer: { x: 0.25, y: 0.5 } });
-    }
+    windowCamera.capture = () =>
+      Promise.resolve({ frameId: "frame-1", pointer: { x: 0.25, y: 0.5 } });
     answers = [{ look: lookAt(side(tab("chat", "instrument://chat/x"))) }];
 
     await take();

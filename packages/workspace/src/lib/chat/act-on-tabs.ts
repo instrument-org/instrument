@@ -11,14 +11,14 @@ import {
 } from "../../schemas/window-tab";
 import { isFolderPath } from "../chat-file-path";
 import { resolveWorkspaceFilePaths } from "../resolve-workspace-file-path";
-import { getWorkspaceConfig } from "../workspace-config";
+import { type TabHost } from "../tab-host";
 import { fileVersionHistory } from "./file-version-history";
 import { chatDownloadsFolder } from "./page-downloads";
 import { VERSIONS_FOLDERS } from "./versions-folder";
 import { type Asking, askOf } from "./window-tab";
 
 /**
- * Does one thing to the app's tabs (`WorkspaceConfig.tabs`), or says why it
+ * Does one thing to the app's tabs (`TabHost.tabs`), or says why it
  * was not done, or that no answer came in time (`noAnswer`), when a window
  * may have done it all the same. The path an open or a file handed over
  * names goes with it as the place it has on this computer (`fileOf`), so no
@@ -27,11 +27,13 @@ import { type Asking, askOf } from "./window-tab";
  */
 export async function actOnTabs({
   sessionId,
+  tabHost,
   ...asking
-}: Asking<TabAct> & { sessionId?: StoreId.Session }): ReturnType<
-  AgentTabs["act"]
-> {
-  const { tabs } = getWorkspaceConfig();
+}: Asking<TabAct> & {
+  sessionId?: StoreId.Session;
+  tabHost: Pick<TabHost, "tabs">;
+}): ReturnType<AgentTabs["act"]> {
+  const { tabs } = tabHost;
   if (tabs === undefined) {
     return { refused: NO_WINDOW_OPEN };
   }

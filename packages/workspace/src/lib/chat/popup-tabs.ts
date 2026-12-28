@@ -1,9 +1,11 @@
 import {
   type AgentSession,
+  type BrowserConfig,
   type BrowserTargetId,
   parseBrowserTargetId,
 } from "../../types";
 import { report } from "../reporter";
+import { type TabHost } from "../tab-host";
 import { actsIn, notePageOpener, owePopup, tabOfPage } from "../tab-activity";
 import { noteOpenedTab } from "./chat-tabs";
 import { startPageClock } from "./open-tabless-page";
@@ -21,16 +23,25 @@ import { type Workspace } from "../workspace";
  * next result. A page that is no session's is the person's, and so is what
  * it opens.
  */
-export function notePageOpenedTab(
-  workspace: Workspace,
-  from: BrowserTargetId,
-  {
-    by,
-    noTab = false,
-    tabId,
-    url,
-  }: { by?: AgentSession; noTab?: boolean; tabId: string; url: string },
-): void {
+export function notePageOpenedTab({
+  browser,
+  by,
+  from,
+  noTab = false,
+  tabHost,
+  tabId,
+  url,
+  workspace,
+}: {
+  browser: Pick<BrowserConfig, "getTargetAddress" | "listTargets">;
+  by?: AgentSession;
+  from: BrowserTargetId;
+  noTab?: boolean;
+  tabHost: Pick<TabHost, "tablessPages" | "tabs">;
+  tabId: string;
+  url: string;
+  workspace: Workspace;
+}): void {
   const fromTab = tabOfPage(from);
   const opener = actsIn(fromTab)[0] ?? by;
   const targetId = parseBrowserTargetId(tabId);
@@ -46,6 +57,6 @@ export function notePageOpenedTab(
     startPageClock(workspace, targetId);
   }
   void noteOpenedTab(opener.chatId, targetId, opener.sessionId)
-    .then(() => closeTabsOverCap(opener.chatId))
+    .then(() => closeTabsOverCap({ browser, chatId: opener.chatId, tabHost }))
     .catch(report);
 }

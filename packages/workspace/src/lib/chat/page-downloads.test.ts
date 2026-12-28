@@ -21,6 +21,9 @@ import {
   notePageDownload,
   pageDownloadsNote,
 } from "./page-downloads";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 // The tabs the chat's records no longer count as opened.
 const forgotten = vi.hoisted(() => [] as string[]);
@@ -44,6 +47,7 @@ describe("a download a page an agent drives starts", () => {
   it("goes in the downloads folder of the chat that last acted in the tab", () => {
     const tab = newTab();
     noteTabCommand(
+      browser,
       { tabId: tab, targetId: tab },
       { chatId: CHAT, sessionId: StoreId.newSessionId() },
     );
@@ -61,6 +65,7 @@ describe("a download a page an agent drives starts", () => {
     const next = newTab();
     const session = StoreId.newSessionId();
     noteTabCommand(
+      browser,
       { tabId, targetId: first },
       { chatId: CHAT, sessionId: session },
     );
@@ -85,6 +90,7 @@ describe("a download a page an agent drives starts", () => {
     const tab = newTab();
     const session = StoreId.newSessionId();
     noteTabCommand(
+      browser,
       { tabId: tab, targetId: tab },
       { chatId: CHAT, sessionId: session },
     );
@@ -118,6 +124,7 @@ describe("a download a page an agent drives starts", () => {
     const tab = newTab();
     const session = StoreId.newSessionId();
     noteTabCommand(
+      browser,
       { tabId: tab, targetId: tab },
       { chatId: CHAT, sessionId: session },
     );
@@ -228,7 +235,7 @@ describe("a file that was all there was at the address a tab was sent to, which 
     const sender = { chatId: CHAT, sessionId: StoreId.newSessionId() };
     const other = { chatId: CHAT, sessionId: StoreId.newSessionId() };
     notePageOpener(tab, sender);
-    noteTabCommand({ tabId: tab, targetId: tab }, other);
+    noteTabCommand(browser, { tabId: tab, targetId: tab }, other);
 
     notePageDownload(tab, "d1", {
       ...download,

@@ -9,11 +9,12 @@ import {
 import { getChatState, updateChatState } from "../chat-record";
 import { chatDir, resolveChat, sessionOfChat } from "../record-folders";
 import { actsIn, forgetTab, pageOfTab } from "../tab-activity";
-import { getWorkspaceConfig } from "../workspace-config";
+import { type TabHost } from "../tab-host";
 import { type BrowserTargetId, parseBrowserTargetId } from "../../types";
 import {
   type ChatPageTab,
   type ChatTabs,
+  type ChatTabsOptions,
   chatTabs,
   openedTabId,
   pageTabNamed,
@@ -36,13 +37,17 @@ import { actOnTabs } from "./act-on-tabs";
  * Tabs are kept by the id agents name them by, which an entry an earlier
  * build kept by its page's id is written as here.
  */
-export async function closeTabsOverCap(chatId: ChatId): Promise<void> {
+export async function closeTabsOverCap({
+  browser,
+  chatId,
+  tabHost,
+}: ChatTabsOptions): Promise<void> {
   await inTurn(chatId, async () => {
     const { openedTabs: kept } = await getChatState(chatDir(chatId));
     if (kept.length <= CHAT_HIDDEN_TAB_CAP) {
       return;
     }
-    const window = await chatTabs(chatId);
+    const window = await chatTabs({ browser, chatId, tabHost });
     const listed = window?.pages;
     const openedTabs = await nameOpenedTabs(chatId, kept, listed);
     const hidden = openedTabs
@@ -53,7 +58,14 @@ export async function closeTabsOverCap(chatId: ChatId): Promise<void> {
     const over = hidden
       .slice(0, Math.max(0, hidden.length - CHAT_HIDDEN_TAB_CAP))
       .map(({ tab }) => tab);
-    await closeOpened(chatId, over, window, "tabCap");
+    await closeOpened({
+      browser,
+      chatId,
+      reason: "tabCap",
+      tabHost,
+      tabs: over,
+      window,
+    });
   });
 }
 
@@ -101,10 +113,15 @@ function pageOf(
  * close once the chat's state no longer lists them, and `done` settles once
  * the window has been asked to close each.
  */
-export function closeChatTabs(
-  chatId: ChatId,
-  { trashed }: { trashed: boolean },
-): { closed: Promise<number>; done: Promise<void> } {
+export function closeChatTabs({
+  browser,
+  chatId,
+  tabHost,
+  trashed,
+}: ChatTabsOptions & { trashed: boolean }): {
+  closed: Promise<number>;
+  done: Promise<void>;
+} {
   let count: (closed: number) => void = () => undefined;
   const closed = new Promise<number>((resolve) => {
     count = resolve;
@@ -115,7 +132,7 @@ export function closeChatTabs(
       count(0);
       return;
     }
-    const window = await chatTabs(chatId);
+    const window = await chatTabs({ browser, chatId, tabHost });
     const listed = window?.pages;
     // A tab the person closed, or moved to a group of their own, is theirs.
     const gone = openedTabs.filter((tab) => isGone(window, tab));
@@ -140,6 +157,7 @@ export function closeChatTabs(
         action: { kind: "close", tabId: openedTabId(listed, tab.id) },
         askedBy: chatId,
         group: resolveChat(chatId),
+        tabHost,
       });
     }
   });
@@ -207,12 +225,19 @@ async function inTurn(chatId: ChatId, close: () => Promise<void>) {
  * each, and forgets those already gone from the window. A tab another close
  * took meanwhile is left to it.
  */
-async function closeOpened(
-  chatId: ChatId,
-  tabs: readonly OpenedTab[],
-  window: ChatTabs | undefined,
-  reason: ClosedTab["reason"],
-): Promise<void> {
+async function closeOpened({
+  browser,
+  chatId,
+  reason,
+  tabHost,
+  tabs,
+  window,
+}: Omit<ChatTabsOptions, "tabHost"> & {
+  reason: ClosedTab["reason"];
+  tabHost: Pick<TabHost, "tabs">;
+  tabs: readonly OpenedTab[];
+  window: ChatTabs | undefined;
+}): Promise<void> {
   const listed = window?.pages;
   // A tab the person closed already has nothing left to close.
   const open = tabs.filter((tab) => isListed(listed, tab));
@@ -226,7 +251,7 @@ async function closeOpened(
   }
   const notes = await Promise.all(
     open.map(async (tab) => ({
-      note: await closedTab(chatId, tab, listed, reason),
+      note: await closedTab({ browser, chatId, listed, reason, tab }),
       tab,
     })),
   );
@@ -255,6 +280,7 @@ async function closeOpened(
       action: { kind: "close", tabId: openedTabId(listed, tab.id) },
       askedBy: chatId,
       group: resolveChat(chatId),
+      tabHost,
     });
   }
 }
@@ -270,13 +296,17 @@ function isListed(listed: ChatPageTab[] | undefined, tab: OpenedTab) {
  * was, from its page, or from the window's list for a tab whose page was
  * unloaded.
  */
-async function closedTab(
-  chatId: ChatId,
-  tab: OpenedTab,
-  listed: ChatPageTab[] | undefined,
-  reason: ClosedTab["reason"],
-): Promise<ClosedTab> {
-  const { browser } = getWorkspaceConfig();
+async function closedTab({
+  browser,
+  chatId,
+  listed,
+  reason,
+  tab,
+}: Omit<ChatTabsOptions, "tabHost"> & {
+  listed: ChatPageTab[] | undefined;
+  reason: ClosedTab["reason"];
+  tab: OpenedTab;
+}): Promise<ClosedTab> {
   const id = openedTabId(listed, tab.id);
   const { title, url } = tabPage(browser, pageOf(listed, tab.id), {
     listed: pageTabNamed(listed, tab.id),

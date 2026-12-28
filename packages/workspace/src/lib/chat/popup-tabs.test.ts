@@ -6,6 +6,7 @@ import { browserTargetOf } from "../../types";
 import { noteTabCommand, noteTabPages, takePopups } from "../tab-activity";
 import { notePageDownload, pageDownloadsNote } from "./page-downloads";
 import { notePageOpenedTab } from "./popup-tabs";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 const opened = vi.hoisted(() => [] as { id: string; session: string }[]);
@@ -30,6 +31,9 @@ vi.mock(import("./tab-cap"), async (importOriginal) => ({
   closeTabsOverCap: () => Promise.resolve(),
 }));
 
+const browser = createStubBrowserConfig();
+const services = { browser, tabHost: {}, workspace };
+
 const CHAT = ChatIdSchema.parse("2026-11-27-popups");
 
 beforeEach(() => {
@@ -45,13 +49,16 @@ describe("a popup a page opened", () => {
     const next = browserTargetOf(StoreId.newTabId());
     const session = StoreId.newSessionId();
     noteTabCommand(
+      browser,
       { tabId, targetId: first },
       { chatId: CHAT, sessionId: session },
     );
     noteTabPages([{ id: tabId, targetId: next }]);
     const popup = StoreId.newTabId();
 
-    notePageOpenedTab(workspace, next, {
+    notePageOpenedTab({
+      ...services,
+      from: next,
       tabId: popup,
       url: "https://example.com/",
     });
@@ -68,9 +75,11 @@ describe("a popup a page opened", () => {
     const [inTab, withNone] = [StoreId.newTabId(), StoreId.newTabId()];
     const url = "https://example.com/";
 
-    notePageOpenedTab(workspace, from, { by, tabId: inTab, url });
-    notePageOpenedTab(workspace, from, {
+    notePageOpenedTab({ ...services, by, from, tabId: inTab, url });
+    notePageOpenedTab({
+      ...services,
       by,
+      from,
       noTab: true,
       tabId: withNone,
       url,
@@ -88,11 +97,14 @@ describe("a popup a page opened", () => {
     const tabId = browserTargetOf(StoreId.newTabId());
     const session = StoreId.newSessionId();
     noteTabCommand(
+      browser,
       { tabId, targetId: tabId },
       { chatId: CHAT, sessionId: session },
     );
     const popup = StoreId.newTabId();
-    notePageOpenedTab(workspace, tabId, {
+    notePageOpenedTab({
+      ...services,
+      from: tabId,
       tabId: popup,
       url: "https://example.com/a",
     });
@@ -107,7 +119,9 @@ describe("a popup a page opened", () => {
   });
 
   it("is the person's where its page is no session's", () => {
-    notePageOpenedTab(workspace, browserTargetOf(StoreId.newTabId()), {
+    notePageOpenedTab({
+      ...services,
+      from: browserTargetOf(StoreId.newTabId()),
       tabId: StoreId.newTabId(),
       url: "https://example.com/",
     });

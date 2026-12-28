@@ -17,7 +17,10 @@ import { stopChat } from "../../lib/chat/stop-chat";
 import { takeBackQueued, type TakenBack } from "../../lib/chat/take-back";
 import { takeBackAskedTurn } from "../../lib/chat/turns-elsewhere";
 import { enqueueWake, saveNote } from "../../lib/chat/wake-queue";
-import { chatPageTabs } from "../../lib/chat/chat-page-tabs";
+import {
+  chatPageTabs,
+  type ChatTabsOptions,
+} from "../../lib/chat/chat-page-tabs";
 import {
   editWhenDone,
   stopAndSendWhenDone,
@@ -281,8 +284,8 @@ const stopAndSend = base
 const STOP_SETTLE_MS = 3000;
 
 /** A chat's tab as the window has it now, or nothing when it is not one of the chat's pages. */
-async function chatPage(id: ChatId, tab: string) {
-  const listed = await chatPageTabs(id).catch(() => undefined);
+async function chatPage(options: ChatTabsOptions, tab: string) {
+  const listed = await chatPageTabs(options).catch(() => undefined);
   const found = listed?.find((each) => each.id === tab);
   return found && { title: found.title, url: found.url };
 }
@@ -310,7 +313,11 @@ const giveBack = base
   .input(z.object({ id: ChatIdSchema, tab: z.string() }))
   .handler(async ({ context, input }) => {
     const sessionId = sessionOfChat(input.id);
-    const page = await chatPage(input.id, input.tab);
+    const { browser, tabHost } = context.services;
+    const page = await chatPage(
+      { browser, chatId: input.id, tabHost },
+      input.tab,
+    );
     if (sessionId === undefined || page === undefined) {
       return;
     }

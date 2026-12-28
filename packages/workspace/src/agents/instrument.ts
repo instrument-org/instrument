@@ -303,7 +303,7 @@ export const instrumentAgent = setupAgent({
   // A reply whose links open nothing gets one step more to correct them. A
   // turn that ends keeps a version of each file its reply handed over, the page of each tab
   // it linked and the chat's tab group, before the session can start the next.
-  shouldContinue: async (options) => {
+  shouldContinue: async (options, { browser, tabHost }) => {
     const goesOn =
       (await shouldContinueAfterHandingOff(options)) ||
       (await endOfTurnNote(options)) !== undefined;
@@ -313,14 +313,18 @@ export const instrumentAgent = setupAgent({
           area: "file-versions",
         });
       });
-      await keepTurnLinkedTabs(options).catch((error: unknown) => {
-        report(error, { area: "linked-tabs" });
-      });
-      await keepTurnEndLayout(options).catch((error: unknown) => {
-        report(error, {
-          area: "turn-end-layout",
-        });
-      });
+      await keepTurnLinkedTabs({ ...options, browser, tabHost }).catch(
+        (error: unknown) => {
+          report(error, { area: "linked-tabs" });
+        },
+      );
+      await keepTurnEndLayout({ ...options, tabHost }).catch(
+        (error: unknown) => {
+          report(error, {
+            area: "turn-end-layout",
+          });
+        },
+      );
     }
     return goesOn;
   },

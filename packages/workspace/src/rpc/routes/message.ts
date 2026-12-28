@@ -651,7 +651,7 @@ const create = base
             const guideStep =
               fromDraft === undefined
                 ? undefined
-                : await context.workspaceConfig
+                : await context.services.tabHost
                     .guideStepOf?.({ draftId: fromDraft, prompt: words })
                     .catch((error: unknown) => {
                       report(error);

@@ -16,6 +16,9 @@ import {
 } from "./site-guides";
 import { noteTabCommand } from "./tab-activity";
 import { workspacePlaces } from "./workspace-places";
+import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const CHAT = ChatIdSchema.parse("2026-12-02-guides");
 
@@ -31,7 +34,11 @@ function sitesDir(): string {
 function driven() {
   const sessionId = StoreId.newSessionId();
   const tab = browserTargetOf(StoreId.newTabId());
-  noteTabCommand({ tabId: tab, targetId: tab }, { chatId: CHAT, sessionId });
+  noteTabCommand(
+    browser,
+    { tabId: tab, targetId: tab },
+    { chatId: CHAT, sessionId },
+  );
   const page: { address: string | undefined } = { address: undefined };
   const note = () =>
     siteGuideNote({

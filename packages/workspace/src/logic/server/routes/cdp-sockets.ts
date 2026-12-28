@@ -9,6 +9,7 @@ import { type BrowserConfig } from "../../../types";
 import { parseCdpBridgePath } from "../cdp-bridge-path";
 import { type WorkspaceServerParentRef } from "../types";
 import { handleTaskCdpClient } from "./cdp-task-bridge";
+import { type TabHost } from "../../../lib/tab-host";
 import { type Workspace } from "../../../lib/workspace";
 
 /**
@@ -19,12 +20,19 @@ import { type Workspace } from "../../../lib/workspace";
  * WebSocket, and agent-browser's client never does, so the header marks a web
  * page trying its luck against loopback.
  */
-export function setupCdpWebSocketBridge(
-  workspace: Workspace,
-  server: ServerType,
-  browser: BrowserConfig,
-  workspaceRef: WorkspaceServerParentRef,
-) {
+export function setupCdpWebSocketBridge({
+  browser,
+  server,
+  tabHost,
+  workspace,
+  workspaceRef,
+}: {
+  browser: BrowserConfig;
+  server: ServerType;
+  tabHost: TabHost;
+  workspace: Workspace;
+  workspaceRef: WorkspaceServerParentRef;
+}) {
   const wss = new WebSocketServer({ noServer: true });
 
   server.on("upgrade", (req: IncomingMessage, socket: Duplex, head: Buffer) => {
@@ -44,13 +52,15 @@ export function setupCdpWebSocketBridge(
       return;
     }
     wss.handleUpgrade(req, socket, head, (clientWs) => {
-      handleTaskCdpClient(
-        workspace,
-        clientWs,
-        { sessionId: sessionId.data, chatId: chatId.data },
+      handleTaskCdpClient({
         browser,
+        chatId: chatId.data,
+        clientWs,
+        sessionId: sessionId.data,
+        tabHost,
+        workspace,
         workspaceRef,
-      );
+      });
     });
   });
 }

@@ -199,11 +199,12 @@ const inUse = base
  */
 const showPage = base
   .input(z.object({ chatId: ChatIdSchema, tabId: z.string() }))
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     await actOnTabs({
       action: { front: true, kind: "show", tabId: input.tabId },
       askedBy: input.chatId,
       group: input.chatId,
+      tabHost: context.services.tabHost,
     });
   });
 

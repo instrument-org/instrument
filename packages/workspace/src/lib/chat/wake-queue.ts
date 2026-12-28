@@ -464,13 +464,17 @@ export async function saveNote(
     id: messageId,
     metadata: { createdAt, sessionId },
     parts: [
-      ...(history
+      ...(services && history
         ? layoutParts({
             chatId,
             createdAt,
             history: history.messages,
             messageId,
-            read: await layoutNow(chatId, WAKE_LAYOUT_TIMEOUT_MS),
+            read: await layoutNow(
+              services.tabHost,
+              chatId,
+              WAKE_LAYOUT_TIMEOUT_MS,
+            ),
             sessionId,
           })
         : []),

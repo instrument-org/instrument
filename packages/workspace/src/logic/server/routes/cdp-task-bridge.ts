@@ -52,6 +52,7 @@ import {
 import { isLivenessCheck, isPageWork } from "./cdp-page-commands";
 import { pageIsDownloadModelText } from "../../../model-text/commands/page-is-download-model-text";
 import { report } from "../../../lib/reporter";
+import { type TabHost } from "../../../lib/tab-host";
 import { type Workspace } from "../../../lib/workspace";
 
 /** A tab of the chat's, by the id the agent and the conversation both name it by. */
@@ -139,7 +140,7 @@ function logSharedPage({ tabId, targetId }: Tab): void {
  * first, so a daemon that reconnects starts where it left off; a session
  * with no such tab gets a blank page of its own to start in, so its first
  * `open` never takes a page someone else is on. A page the agent opens has
- * no tab in the window (`WorkspaceConfig.tablessPages`) until it is shown or the agent
+ * no tab in the window (`TabHost.tablessPages`) until it is shown or the agent
  * clicks or types in it: one opened at an address is the chat's once it has
  * loaded, and a blank page, the start page or one asked for with no
  * address, becomes the chat's as it first goes somewhere (`whenPageKept`);
@@ -162,13 +163,23 @@ function logSharedPage({ tabId, targetId }: Tab): void {
  * Each attached tab is a `TargetSession` (`cdp-bridge.ts`), so the
  * local-file gate, the held navigate, and the teardown hold per tab.
  */
-export function handleTaskCdpClient(
-  workspace: Workspace,
-  clientWs: WebSocket,
-  { sessionId, chatId }: { sessionId: StoreId.Session; chatId: ChatId },
-  browser: BrowserConfig,
-  workspaceRef: WorkspaceServerParentRef,
-) {
+export function handleTaskCdpClient({
+  browser,
+  chatId,
+  clientWs,
+  sessionId,
+  tabHost,
+  workspace,
+  workspaceRef,
+}: {
+  browser: BrowserConfig;
+  chatId: ChatId;
+  clientWs: WebSocket;
+  sessionId: StoreId.Session;
+  tabHost: TabHost;
+  workspace: Workspace;
+  workspaceRef: WorkspaceServerParentRef;
+}) {
   const actor = { chatId, sessionId };
   const attached = new Map<string, Attached>();
   /** Per attached tab, the watch that tells the agent where the tab has gone. */
@@ -222,7 +233,9 @@ export function handleTaskCdpClient(
    * now, and the session does not start there again.
    */
   const ownLast = (tab: Tab) =>
-    takenOverFrom(tab, sessionId) ? undefined : lastActOf(tab.tabId, sessionId);
+    takenOverFrom(browser, tab, sessionId)
+      ? undefined
+      : lastActOf(tab.tabId, sessionId);
 
   /**
    * The chat's page tabs, the ones the session worked in and nobody used
@@ -231,7 +244,7 @@ export function handleTaskCdpClient(
    * the agent was told of whose pages are still up.
    */
   const tabs = async (): Promise<Tab[]> => {
-    const listed = await chatPageTabs(chatId);
+    const listed = await chatPageTabs({ browser, chatId, tabHost });
     const found: Tab[] = listed
       ? [
           ...[...pending.values()]
@@ -267,6 +280,7 @@ export function handleTaskCdpClient(
       action: { kind: "restore", tabId: tab.tabId },
       askedBy: chatId,
       group: resolveChat(chatId),
+      tabHost,
     });
     return "answer" in restored && restored.answer.tabId !== undefined;
   };
@@ -346,7 +360,9 @@ export function handleTaskCdpClient(
   const openTab = async (address: string): Promise<string | Tab> => {
     const opened = await openTablessPage({
       ...actor,
+      browser,
       signal: ended.signal,
+      tabHost,
       url: address,
       workspace,
     });
@@ -364,7 +380,11 @@ export function handleTaskCdpClient(
    * outlives the connection and every session can drive it.
    */
   const openPage = async (): Promise<string | Tab> => {
-    const opened = await openBlankPage({ ...actor, signal: ended.signal });
+    const opened = await openBlankPage({
+      ...actor,
+      signal: ended.signal,
+      tabHost,
+    });
     if ("refused" in opened) {
       return opened.refused;
     }
@@ -404,7 +424,7 @@ export function handleTaskCdpClient(
     waiting.stop();
     pending.delete(tabId);
     forgetTab(tabId);
-    await closeBlankPage(waiting.tab.tabId);
+    await closeBlankPage(tabHost, waiting.tab.tabId);
   };
 
   /**
@@ -604,7 +624,7 @@ export function handleTaskCdpClient(
    * lists, or, with no window to ask, the tab as it was.
    */
   const current = async (entry: Attached): Promise<Tab | undefined> => {
-    const listed = await chatPageTabs(chatId);
+    const listed = await chatPageTabs({ browser, chatId, tabHost });
     if (!listed) {
       return entry.tab;
     }
@@ -671,6 +691,7 @@ export function handleTaskCdpClient(
       action: { kind: "close", tabId: tab.tabId },
       askedBy: chatId,
       group: resolveChat(chatId),
+      tabHost,
     });
     await forgetOpenedTabs(chatId, new Set([tab.tabId, tab.targetId]));
     forgetTab(tab.tabId);
@@ -869,7 +890,7 @@ export function handleTaskCdpClient(
           return;
         }
         noteSessionTab(sessionId, entry.tab.tabId);
-        noteTabCommand(entry.tab, actor);
+        noteTabCommand(browser, entry.tab, actor);
         if (!entry.isWorkedIn) {
           entry.isWorkedIn = true;
           logSharedPage(entry.tab);

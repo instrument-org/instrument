@@ -35,6 +35,9 @@ import { installReporter } from "./reporter";
 import { usePlaces } from "../test/helpers/use-places";
 import { createMockServices } from "../test/helpers/mock-services";
 import { recordingWorkspace } from "../test/helpers/recording-workspace";
+import { createStubBrowserConfig } from "../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const apps = createMemoryAppsConfig();
 
@@ -77,7 +80,7 @@ async function send(to = sessionId) {
       chatId,
       modelURI,
       prompt: "Hello",
-      services: createMockServices({ apps, workspace }),
+      services: createMockServices({ browser, tabHost: {}, apps, workspace }),
       sessionId: to,
     })
   )._unsafeUnwrap();

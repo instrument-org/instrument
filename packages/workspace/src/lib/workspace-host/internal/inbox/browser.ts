@@ -29,17 +29,19 @@ export const browserInbox = {
     { by, tabId }: { by: AgentSession; tabId: StoreId.Tab },
     { services }: WorkspaceRPCContext,
   ) => {
-    notePageKept(services.workspace, by, tabId);
+    const { browser, tabHost, workspace } = services;
+    notePageKept({ browser, by, tabHost, tabId, workspace });
   },
   /** A page asked for a window of its own, opened as the tab `tabId` (`notePageOpenedTab`). */
   notePageOpenedTab: (
-    {
-      from,
-      ...opened
-    }: Parameters<typeof notePageOpenedTab>[2] & { from: BrowserTargetId },
+    opened: Pick<
+      Parameters<typeof notePageOpenedTab>[0],
+      "by" | "from" | "noTab" | "tabId" | "url"
+    >,
     { services }: WorkspaceRPCContext,
   ) => {
-    notePageOpenedTab(services.workspace, from, opened);
+    const { browser, tabHost, workspace } = services;
+    notePageOpenedTab({ ...opened, browser, tabHost, workspace });
   },
   /** A picker the page was refused while an agent drove it (`notePageRefusedPicker`). */
   notePageRefusedPicker: ({
@@ -56,13 +58,21 @@ export const browserInbox = {
    * is the chat whose agent opened its tab as main kept it when the person
    * used it, absent for a tab not kept yet or the person's own.
    */
-  notePersonUsedTab: ({
-    keptOpener,
-    targetId,
-  }: {
-    keptOpener?: string;
-    targetId: BrowserTargetId;
-  }) => {
-    notePersonUsedTab(targetId, () => keptOpener);
+  notePersonUsedTab: (
+    {
+      keptOpener,
+      targetId,
+    }: {
+      keptOpener?: string;
+      targetId: BrowserTargetId;
+    },
+    { services: { browser, tabHost } }: WorkspaceRPCContext,
+  ) => {
+    notePersonUsedTab({
+      browser,
+      openerOf: () => keptOpener,
+      page: targetId,
+      tabHost,
+    });
   },
 } satisfies InboxHandlers;

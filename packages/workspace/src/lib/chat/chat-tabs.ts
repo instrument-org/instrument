@@ -7,7 +7,7 @@ import { chatDir, sessionOfChat } from "../record-folders";
 import { actsIn } from "../tab-activity";
 import { isWorking } from "./activity";
 import { listChildTasks } from "./children";
-import { chatPageTabs } from "./chat-page-tabs";
+import { chatPageTabs, type ChatTabsOptions } from "./chat-page-tabs";
 import { confirmPendingUse, hasPendingUse } from "./person-used-tabs";
 import { type Workspace } from "../workspace";
 
@@ -17,6 +17,7 @@ export {
   chatPageTabs,
   type ChatTabs,
   chatTabs,
+  type ChatTabsOptions,
   openedTabId,
   pageTabNamed,
 } from "./chat-page-tabs";
@@ -133,10 +134,14 @@ interface TabHolder {
  * using a page before it closes or replaces it, and a task tell its own
  * work from another's.
  */
-export async function tabHolders(
-  workspace: Workspace,
-  chatId: ChatId,
-): Promise<Map<string, TabHolder>> {
+export async function tabHolders({
+  browser,
+  chatId,
+  tabHost,
+  workspace,
+}: ChatTabsOptions & {
+  workspace: Workspace;
+}): Promise<Map<string, TabHolder>> {
   const holders = new Map<string, TabHolder>();
   const working = await listChildTasks(chatId, (id) =>
     isWorking(workspace, chatId, id),
@@ -144,7 +149,7 @@ export async function tabHolders(
   if (working.length === 0) {
     return holders;
   }
-  const tabs = await chatPageTabs(chatId);
+  const tabs = await chatPageTabs({ browser, chatId, tabHost });
   for (const tab of tabs ?? []) {
     const holder = actsIn(tab.id)
       .map((act) => working.find((task) => task.id === act.sessionId))

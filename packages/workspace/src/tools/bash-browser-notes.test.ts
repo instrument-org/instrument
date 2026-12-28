@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { killSessionBackgroundProcesses } from "../lib/background-processes";
 import { noteTabCommand } from "../lib/tab-activity";
-import { getWorkspaceConfig } from "../lib/workspace-config";
 import { type ChatId } from "../schemas/chat-id";
 import { type WorkspaceServices } from "../lib/workspace-services";
 import { StoreId } from "../schemas/store-id";
@@ -44,8 +43,12 @@ describe("what a browser command says of a page that asks for a human check", ()
     ({ chatId, services } = createMockChatConfigForDir(chatRoot, { model }));
     sessionId = StoreId.newSessionId();
     const targetId = browserTargetOf(StoreId.newTabId());
-    noteTabCommand({ tabId: targetId, targetId }, { chatId, sessionId });
-    answerTabs(() => ({ refused: "no window" }));
+    noteTabCommand(
+      services.browser,
+      { tabId: targetId, targetId },
+      { chatId, sessionId },
+    );
+    answerTabs(services.tabHost, () => ({ refused: "no window" }));
     pageAsksForCheck(Promise.resolve());
     note = `The page in tab ${targetId} on shop.example.com asks for a human-verification check. Only the user can get past it, in the tab: do not retry, solve or work around it.`;
     await answerAgentBrowser({ exitCode: 0, stderr: "", stdout: "ok\n" });
@@ -58,7 +61,7 @@ describe("what a browser command says of a page that asks for a human check", ()
 
   /** The page asks for the check, which the app sees once `seen` resolves. */
   function pageAsksForCheck(seen: Promise<void>) {
-    getWorkspaceConfig().browser.humanCheck = () =>
+    services.browser.humanCheck = () =>
       seen.then(() => ({
         reason: "challenge",
         url: "https://shop.example.com/cart",

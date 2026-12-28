@@ -16,9 +16,9 @@ import { ChatIdSchema } from "../../../schemas/chat-id";
 import { DocumentChangedError } from "../../../lib/document-changed-error";
 import { type Bitmap, decodePng } from "../../../lib/pictures/png";
 import {
+  type BrowserConfig,
   BrowserTargetIdSchema,
   type JudgedDocument,
-  type WorkspaceConfig,
 } from "../../../types";
 import { type WorkspaceServerParentRef } from "../types";
 import {
@@ -198,50 +198,48 @@ describe("openTargetSession on a local page", () => {
               width: 1,
             }),
     );
-    const config = {
-      browser: {
-        ...(withCapture && {
-          capture: {
-            frame: viewportFrame,
-            hold: () => Promise.resolve({ pageZoom: 1 }),
-            printToPDF: () => Promise.resolve(new Uint8Array()),
-            release: vi.fn(),
-          },
-        }),
-        getTargetMeta: () =>
-          guest.isGone
-            ? null
-            : {
-                id: ChatIdSchema.parse("t1"),
-                partitionDir: "/tmp/profile",
-                sessionId: "ses_00000000018888888888888888",
-              },
-        getTargetAddress: () => guest.url,
-        getLoadedDocumentUrl: () =>
-          guest.readFails
-            ? Promise.reject(new Error("The link to main closed"))
-            : Promise.resolve(guest.url),
-        isGuestAsleep: () => guest.isAsleep,
-        listTargets: () => Promise.resolve([]),
-        sendCommand: judgingBy(() => guest.url, sendCommand),
-        setAgentFileRoots,
-        events: eventsOf(
-          (_target, onDetach, onEvent) => {
-            events.detach = onDetach;
-            events.emit = onEvent;
-            return vi.fn();
-          },
-          () => guest.url,
-        ),
-      },
-    } as unknown as WorkspaceConfig;
+    const browser = {
+      ...(withCapture && {
+        capture: {
+          frame: viewportFrame,
+          hold: () => Promise.resolve({ pageZoom: 1 }),
+          printToPDF: () => Promise.resolve(new Uint8Array()),
+          release: vi.fn(),
+        },
+      }),
+      getTargetMeta: () =>
+        guest.isGone
+          ? null
+          : {
+              id: ChatIdSchema.parse("t1"),
+              partitionDir: "/tmp/profile",
+              sessionId: "ses_00000000018888888888888888",
+            },
+      getTargetAddress: () => guest.url,
+      getLoadedDocumentUrl: () =>
+        guest.readFails
+          ? Promise.reject(new Error("The link to main closed"))
+          : Promise.resolve(guest.url),
+      isGuestAsleep: () => guest.isAsleep,
+      listTargets: () => Promise.resolve([]),
+      sendCommand: judgingBy(() => guest.url, sendCommand),
+      setAgentFileRoots,
+      events: eventsOf(
+        (_target, onDetach, onEvent) => {
+          events.detach = onDetach;
+          events.emit = onEvent;
+          return vi.fn();
+        },
+        () => guest.url,
+      ),
+    } as unknown as BrowserConfig;
     const session = openTargetSession({
       onDetach: vi.fn(),
       readLayout: chatLayout,
       send: (frame) => sent.push(frame),
       sessionId: `session-${target}`,
       targetId: target,
-      browser: config.browser,
+      browser,
       workspaceRef: { send: vi.fn() } as unknown as WorkspaceServerParentRef,
     });
     let nextId = 0;
@@ -1021,29 +1019,27 @@ describe("openTargetSession with a frame in a process of its own", () => {
             : {},
         ),
     );
-    const config = {
-      browser: {
-        getTargetMeta: () => ({ partitionDir: "/tmp/profile" }),
-        getTargetAddress: () => guest.url,
-        getLoadedDocumentUrl: () => Promise.resolve(guest.url),
-        sendCommand: judgingBy(() => guest.url, sendCommand),
-        setAgentFileRoots: vi.fn(() => Promise.resolve()),
-        events: eventsOf(
-          (_target, _onDetach, onEvent) => {
-            events.emit = onEvent;
-            return vi.fn();
-          },
-          () => guest.url,
-        ),
-      },
-    } as unknown as WorkspaceConfig;
+    const browser = {
+      getTargetMeta: () => ({ partitionDir: "/tmp/profile" }),
+      getTargetAddress: () => guest.url,
+      getLoadedDocumentUrl: () => Promise.resolve(guest.url),
+      sendCommand: judgingBy(() => guest.url, sendCommand),
+      setAgentFileRoots: vi.fn(() => Promise.resolve()),
+      events: eventsOf(
+        (_target, _onDetach, onEvent) => {
+          events.emit = onEvent;
+          return vi.fn();
+        },
+        () => guest.url,
+      ),
+    } as unknown as BrowserConfig;
     const session = openTargetSession({
       onDetach: vi.fn(),
       readLayout: chatLayout,
       send: (frame) => sent.push(frame),
       sessionId: "page-session",
       targetId: target,
-      browser: config.browser,
+      browser,
       workspaceRef: { send: vi.fn() } as unknown as WorkspaceServerParentRef,
     });
     let nextId = 0;

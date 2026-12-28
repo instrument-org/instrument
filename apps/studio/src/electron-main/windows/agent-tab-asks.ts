@@ -91,7 +91,7 @@ import { BrowserWindow, type WebContents, webContents } from "electron";
 import { noop } from "radashi";
 
 /**
- * What an agent asks of the tabs (`WorkspaceConfig.tabs`), answered here,
+ * What an agent asks of the tabs (`TabHost.tabs`), answered here,
  * from the tabs main keeps, whichever window shows them, where it can be: a
  * page tab's text (`readInMain`); a tab or a tab group closed
  * (`agentTabClose`); a page opened beside its chat's tab or into a group it

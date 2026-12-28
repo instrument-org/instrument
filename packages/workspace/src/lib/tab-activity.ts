@@ -3,10 +3,10 @@ import { type ChatId } from "../schemas/chat-id";
 import { type StoreId } from "../schemas/store-id";
 import {
   type AgentSession,
+  type BrowserConfig,
   type BrowserTargetId,
   parseBrowserTargetId,
 } from "../types";
-import { getWorkspaceConfig } from "./workspace-config";
 
 /** A session's last command in a tab. */
 export interface TabAct {
@@ -176,6 +176,7 @@ const owed = new Map<StoreId.Session, Map<string, TabNews>>();
  * others' commands, the person's input) is kept for its next result.
  */
 export function noteTabCommand(
+  browser: Pick<BrowserConfig, "personInputAt">,
   tab: TabPage,
   { chatId, sessionId }: { chatId: ChatId; sessionId: StoreId.Session },
   now: number = Date.now(),
@@ -199,9 +200,7 @@ export function noteTabCommand(
     (act) => act.sessionId !== sessionId && act.at > since,
   );
   const input =
-    mine === undefined
-      ? undefined
-      : getWorkspaceConfig().browser.personInputAt(targetId);
+    mine === undefined ? undefined : browser.personInputAt(targetId);
   const personAt =
     input !== undefined && mine !== undefined && input > mine
       ? input
@@ -401,6 +400,7 @@ export async function closeChatTab(
  * not take up again unawares.
  */
 export function takenOverFrom(
+  browser: Pick<BrowserConfig, "personInputAt">,
   tab: TabPage,
   sessionId: StoreId.Session,
 ): boolean {
@@ -409,7 +409,7 @@ export function takenOverFrom(
   if (mine === undefined) {
     return false;
   }
-  const person = getWorkspaceConfig().browser.personInputAt(targetId);
+  const person = browser.personInputAt(targetId);
   return (
     (person !== undefined && person > mine) ||
     actsIn(tabId).some((act) => act.sessionId !== sessionId && act.at > mine)

@@ -44,6 +44,9 @@ import { askTurnStopElsewhere, turnElsewhere } from "./turns-elsewhere";
 import { enqueueWake } from "./wake-queue";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+
+const browser = createStubBrowserConfig();
 
 const apps = createMemoryAppsConfig();
 
@@ -65,6 +68,12 @@ const { sent, workspaceRef } = await vi.hoisted(async () => {
       },
     }),
   };
+});
+const services = createMockServices({
+  browser,
+  tabHost: {},
+  apps,
+  workspace: workspaceRef,
 });
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -110,7 +119,7 @@ const sends = (input: { edits?: StoreId.Message; fromDraft?: string } = {}) =>
     { id: chatId, modelURI, prompt: "Is it ordered yet?", ...input },
     {
       context: {
-        services: createMockServices({ apps, workspace: workspaceRef }),
+        services,
         workspaceConfig: getWorkspaceConfig(),
         workspaceRef,
       } as WorkspaceRPCContext,
@@ -138,7 +147,7 @@ async function modelReads(): Promise<string> {
     } as unknown as AnyAgent,
     chatId,
     model: createMockAIGatewayModel(),
-    services: createMockServices({ apps, workspace: workspaceRef }),
+    services,
     sessionId,
     signal: new AbortController().signal,
   });
@@ -500,7 +509,7 @@ describe("a turn that computer's app crashed in", () => {
     await enqueueWake({
       chatId,
       part: { data: { text: "bg_1 finished" }, type: "data-intent" } as never,
-      services: createMockServices({ apps, workspace: workspaceRef }),
+      services,
     });
 
     expect(startedHere()).toHaveLength(1);
@@ -714,7 +723,7 @@ describe("the line at the chat's end", () => {
       { id: chatId },
       {
         context: {
-          services: createMockServices({ apps, workspace: workspaceRef }),
+          services,
           workspaceConfig: getWorkspaceConfig(),
           workspaceRef,
         } as WorkspaceRPCContext,
@@ -790,7 +799,7 @@ describe("a wake here", () => {
     enqueueWake({
       chatId,
       part: { data: { text: "bg_1 finished" }, type: "data-intent" } as never,
-      services: createMockServices({ apps, workspace: workspaceRef }),
+      services,
     });
   const noted = () =>
     vi.waitFor(async () => {
@@ -858,7 +867,7 @@ describe("a task that computer started by itself", () => {
           chatId,
           remainingYieldMs: () => 10_000,
           role: "chat",
-          services: createMockServices({ apps, workspace: workspaceRef }),
+          services,
           sessionId,
           surface: "cli",
         } as unknown as CapabilityContext)) as never,

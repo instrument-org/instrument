@@ -48,13 +48,16 @@ import {
 } from "../setup-changes";
 import { withTurnContext } from "../turn-context";
 import { shellPath } from "../shell-path";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
+import { type TabHost } from "../tab-host";
 import { workspacePlaces } from "../workspace-places";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 
 const apps = createMemoryAppsConfig();
+const browser = createStubBrowserConfig();
+let tabHost: TabHost;
 
 const running = vi.hoisted(() => {
   const value: ChatActivity["running"] = [];
@@ -93,7 +96,7 @@ const workspaceRef = recordingWorkspace({
 // Closing a chat's tabs asks the window, which a test has none of.
 vi.mock(import("../chat/tab-cap"), async (importOriginal) => ({
   ...(await importOriginal()),
-  closeChatTabs: (chatId: ChatId) => {
+  closeChatTabs: ({ chatId }) => {
     closedTabs.value.push(chatId);
     return {
       closed: Promise.resolve(tabsOf.value.get(chatId) ?? 0),
@@ -211,6 +214,7 @@ beforeEach(async () => {
   running.value = [];
   closedTabs.value = [];
   tabsOf.value = new Map();
+  tabHost = {};
   sent.value = [];
   createMockChatConfig(
     ChatIdSchema.parse(`chats-command-${Date.now()}-${(counter += 1)}`),
@@ -244,7 +248,13 @@ async function turn(...commands: string[]) {
   const bash = await createLocalBashEnv({
     ...own,
     role: "chat",
-    services: createMockServices({ ...NO_APP, apps, workspace: workspaceRef }),
+    services: createMockServices({
+      ...NO_APP,
+      apps,
+      browser,
+      tabHost,
+      workspace: workspaceRef,
+    }),
   });
   const results = [];
   for (const command of commands) {
@@ -422,34 +432,31 @@ describe("instrument chats list", () => {
       kind: "chat" as const,
       title: name,
     });
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      tabs: tabsAnswering(({ action }) =>
-        action.kind === "list"
-          ? {
-              windows: [
-                {
-                  groups: [
-                    {
-                      focused: 0,
-                      group: { id: "grp_shown" },
-                      sides: [{ tabs: [tab("attic", true)] }],
-                      title: "Clear out the attic",
-                    },
-                    {
-                      focused: 0,
-                      group: { id: "grp_behind" },
-                      isShown: false,
-                      sides: [{ tabs: [tab("porto", true)] }],
-                      title: "about porto",
-                    },
-                  ],
-                },
-              ],
-            }
-          : undefined,
-      ),
-    });
+    tabHost.tabs = tabsAnswering(({ action }) =>
+      action.kind === "list"
+        ? {
+            windows: [
+              {
+                groups: [
+                  {
+                    focused: 0,
+                    group: { id: "grp_shown" },
+                    sides: [{ tabs: [tab("attic", true)] }],
+                    title: "Clear out the attic",
+                  },
+                  {
+                    focused: 0,
+                    group: { id: "grp_behind" },
+                    isShown: false,
+                    sides: [{ tabs: [tab("porto", true)] }],
+                    title: "about porto",
+                  },
+                ],
+              },
+            ],
+          }
+        : undefined,
+    );
     // Looked at after groceries last moved, though it moved before it.
     vi.setSystemTime(at(20));
     actionLog().record({ id: "lisbon", kind: "chat", title: "Trip to Lisbon" });
@@ -749,6 +756,8 @@ describe("instrument chats history", () => {
       role: "task",
       services: createMockServices({
         ...NO_APP,
+        browser,
+        tabHost,
         apps,
         workspace: workspaceRef,
       }),
@@ -1030,7 +1039,12 @@ describe("instrument chats mark-read and mark-unread", () => {
     expect(
       await undoChatChanges(
         changes,
-        createMockServices({ apps, workspace: workspaceRef }),
+        createMockServices({
+          browser,
+          tabHost,
+          apps,
+          workspace: workspaceRef,
+        }),
       ),
     ).toMatchObject({
       skipped: 1,
@@ -1236,6 +1250,8 @@ describe("a task's instrument chats", () => {
       role: "task",
       services: createMockServices({
         ...NO_APP,
+        browser,
+        tabHost,
         apps,
         workspace: workspaceRef,
       }),
@@ -1264,7 +1280,12 @@ describe("undoChatChanges", () => {
     expect(
       await undoChatChanges(
         changes,
-        createMockServices({ apps, workspace: workspaceRef }),
+        createMockServices({
+          browser,
+          tabHost,
+          apps,
+          workspace: workspaceRef,
+        }),
       ),
     ).toMatchObject({
       skipped: 0,
@@ -1293,7 +1314,12 @@ describe("undoChatChanges", () => {
     expect(
       await undoChatChanges(
         changes,
-        createMockServices({ apps, workspace: workspaceRef }),
+        createMockServices({
+          browser,
+          tabHost,
+          apps,
+          workspace: workspaceRef,
+        }),
       ),
     ).toEqual({
       skipped: 2,
@@ -1326,6 +1352,8 @@ describe("a chat filed under a project on a folder of the user's", () => {
         prompt: "Hello",
         services: createMockServices({
           ...NO_APP,
+          browser,
+          tabHost,
           apps,
           workspace: workspaceRef,
         }),
@@ -1352,6 +1380,8 @@ describe("a chat filed under a project on a folder of the user's", () => {
       role: "chat",
       services: createMockServices({
         ...NO_APP,
+        browser,
+        tabHost,
         apps,
         workspace: workspaceRef,
       }),
@@ -1437,7 +1467,12 @@ describe("instrument chats schedule", () => {
     expect(
       await undoChatChanges(
         set.changes,
-        createMockServices({ apps, workspace: workspaceRef }),
+        createMockServices({
+          browser,
+          tabHost,
+          apps,
+          workspace: workspaceRef,
+        }),
       ),
     ).toEqual({
       skipped: 0,

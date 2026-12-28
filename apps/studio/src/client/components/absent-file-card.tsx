@@ -7,6 +7,8 @@ import { CloudArrowDownIcon } from "@phosphor-icons/react/CloudArrowDown";
 import { CloudSlashIcon } from "@phosphor-icons/react/CloudSlash";
 import { type Icon } from "@phosphor-icons/react";
 
+import { VersionTag } from "./version-tag";
+
 /**
  * A picture or video card's file that isn't here to draw, in the card's
  * room: a dashed box with a glyph for why, and the file's name with what
@@ -19,6 +21,7 @@ export function AbsentFileCard({
   filename,
   label,
   missingGlyph: MissingGlyph,
+  number,
   outer,
   percent,
   ref,
@@ -32,6 +35,8 @@ export function AbsentFileCard({
   label?: string;
   /** The card's glyph for a file that is gone. */
   missingGlyph: Icon;
+  /** The version the card stands for, once its chat numbers the file's. */
+  number?: number;
   outer: React.CSSProperties;
   /** How much of a downloading file is here, 0 to 100 (`fileAbsenceLabel`). */
   percent?: number;
@@ -54,10 +59,13 @@ export function AbsentFileCard({
       style={outer}
     >
       <span
-        className="grid place-items-center rounded-xl border border-dashed border-border bg-muted/40"
+        className="relative grid place-items-center rounded-xl border border-dashed border-border bg-muted/40"
         style={box}
       >
         <Glyph className="size-5.5 text-muted-foreground/60" />
+        {number !== undefined && (
+          <VersionTag className="absolute top-2.5 right-2.5" number={number} />
+        )}
       </span>
       <span className="mt-1 flex h-6 min-w-0 items-center gap-1 text-xs text-muted-foreground">
         <span className="min-w-0 truncate">{filename}</span>

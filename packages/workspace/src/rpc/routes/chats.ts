@@ -610,11 +610,8 @@ const changeScheduleRoute = base
     return changed;
   });
 
-/**
- * The computer a schedule runs on (its `runsOn`): whether it is this one,
- * and the name it goes by, which the schedule line shows for another.
- */
-const scheduleComputerRoute = base
+/** A computer a chat's records name by its device: whether it is this one, and the name it goes by. */
+const computerRoute = base
   .input(z.object({ device: DeviceIdSchema }))
   .output(z.object({ here: z.boolean(), name: z.string() }))
   .handler(async ({ input }) => ({
@@ -1417,7 +1414,7 @@ export const chats = {
     turnElsewhere: turnElsewhereRoutes.liveTurnElsewhere,
   },
   changeSchedule: changeScheduleRoute,
-  scheduleComputer: scheduleComputerRoute,
+  computer: computerRoute,
   ofSession: chatOfSessionRoute,
   read: readChatRoute,
   rename: renameChatRoute,

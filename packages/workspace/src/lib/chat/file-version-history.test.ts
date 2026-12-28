@@ -20,6 +20,7 @@ import {
   holdFilesChangedBeforeTurn,
   keepHeldOfChanged,
 } from "./turn-start-files";
+import { withCopiesHere } from "./turn-file-versions";
 import { keptReader, withVersionNumbers } from "./version-records";
 
 /** Each session's messages, as the chat's records would read them. */
@@ -701,5 +702,38 @@ describe("restoreFileVersion", () => {
     expect(
       (await fs.readdir(path.dirname(first.copy ?? ""))).toSorted(),
     ).toEqual(["v1.md", "v2.md"]);
+  });
+});
+
+describe("withCopiesHere", () => {
+  it("keeps this computer's copies, marks another's as away, and only drops one trimmed here", async () => {
+    const here = path.join(dir, "v1.svg");
+    await fs.writeFile(here, "moon");
+    const part = (device: string, copy?: string) => ({
+      data: { device, files: [{ hash: "a", path: "moon.svg", copy }] },
+      type: "data-fileVersions",
+    });
+    const [message] = withCopiesHere([
+      {
+        parts: [
+          part("mac", here),
+          part("mac", path.join(dir, "trimmed.svg")),
+          part("laptop", here),
+          part("laptop"),
+        ],
+      },
+    ] as never); // only the fields it reads
+    expect(
+      message?.parts.map((each) =>
+        each.type === "data-fileVersions"
+          ? each.data.files.map(({ away, copy }) => ({ away, copy }))
+          : [],
+      ),
+    ).toEqual([
+      [{ away: undefined, copy: here }],
+      [{ away: undefined, copy: undefined }],
+      [{ away: true, copy: undefined }],
+      [{ away: undefined, copy: undefined }],
+    ]);
   });
 });

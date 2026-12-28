@@ -293,10 +293,13 @@ const FOLDER_SUMMARY_STALE_MS = 60_000;
  */
 export function UnreachableFileRowCard({
   label,
+  number,
   path,
 }: {
   /** Said in place of the file's kind: missing, or the computer that has it. */
   label: string;
+  /** The version the card stands for, once its chat numbers the file's. */
+  number?: number | undefined;
   path: string;
 }) {
   const name = shownName(path);
@@ -314,6 +317,7 @@ export function UnreachableFileRowCard({
         </span>
         <span className={cn(ROW_CARD_DETAIL, "truncate")}>{label}</span>
       </div>
+      {number !== undefined && <VersionTag number={number} />}
     </div>
   );
 }

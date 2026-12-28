@@ -11,6 +11,7 @@ import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { ImageBrokenIcon } from "@phosphor-icons/react/ImageBroken";
+import { VideoCameraSlashIcon } from "@phosphor-icons/react/VideoCameraSlash";
 
 import { AbsentFileCard } from "./absent-file-card";
 import {
@@ -576,6 +577,38 @@ function LineButton({
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>
+  );
+}
+
+/** A version of a picture or a video whose contents are not on this computer, in the slot the rows give it. */
+export function AbsentVersionCard({
+  filename,
+  isVideo,
+  label,
+  layoutKey,
+  number,
+}: {
+  filename: string;
+  isVideo: boolean;
+  /** Where its contents are, or that they are missing. */
+  label: string;
+  layoutKey: string;
+  number: number | undefined;
+}) {
+  const { slot } = usePictureSlot(layoutKey, MISSING_SHAPE);
+  return (
+    <AbsentFileCard
+      absence="missing"
+      box={slot ? { height: slot.height } : { aspectRatio: PLACEHOLDER_RATIO }}
+      filename={filename}
+      label={label}
+      missingGlyph={isVideo ? VideoCameraSlashIcon : ImageBrokenIcon}
+      outer={
+        slot ? { marginInlineEnd: slot.end, width: slot.width } : { width: 0 }
+      }
+      slot={isVideo ? "video-card" : "picture-card"}
+      {...(number !== undefined && { number })}
+    />
   );
 }
 

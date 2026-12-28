@@ -1,8 +1,6 @@
 import { hasReplyWaitingAtom } from "@/client/drafts/store";
 import { chatHref } from "@/shared/window/window-href";
-import { FileOpenContext } from "@/client/components/file-open-context";
 import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
-import { PageOpenContext } from "@/client/components/page-open-context";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -20,7 +18,6 @@ import { FadeTitle } from "./fade-title";
 import { withoutPathQuotes } from "@/client/lib/path-text";
 import { formatAbsoluteTime } from "@/client/lib/relative-time";
 import { cn } from "@/client/lib/utils";
-import { type ChatId } from "@instrument-org/workspace/client";
 import { chatAddressOf } from "@instrument-org/shared";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { StarIcon } from "@phosphor-icons/react/Star";
@@ -28,7 +25,7 @@ import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { bookmarkedChatsAtom } from "@/client/bookmarks/store";
 import { useAtomValue } from "jotai";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { type AppsBySlug } from "./apps-by-slug";
 import { contextMenuComponents } from "@/client/components/ui/menu-components";
@@ -52,8 +49,7 @@ import {
   stoppedForText,
   wordRanges,
 } from "./chats";
-import { useWindow, WindowContext } from "./context";
-import { askedFromChat, type OpenAsk } from "./open-ask";
+import { useWindow } from "./context";
 import { HoldMarks } from "./hold-marks";
 import { ROW_CONTROL, RowActionBar } from "./row-action-bar";
 import { type RowAction, rowClassName, stopHere } from "./row-shell";
@@ -402,13 +398,7 @@ export function ChatRow({
                   )}
                 </span>
                 {hasHolds && (
-                  <HoldsInChat chatId={chat.id}>
-                    <HoldMarks
-                      appsBySlug={appsBySlug}
-                      chatId={chat.id}
-                      holds={chat.holds}
-                    />
-                  </HoldsInChat>
+                  <HoldMarks appsBySlug={appsBySlug} holds={chat.holds} />
                 )}
                 <ChatMessageCount chat={chat} />
               </div>
@@ -565,56 +555,6 @@ export function ProjectPill({
     >
       {inside}
     </span>
-  );
-}
-
-/**
- * Names the openers for the marks of what a chat holds: a hold is the
- * chat's, so opening one opens it as a tab of the chat's group, never
- * in place of whatever the right area had up, and brings the chat on
- * screen at that tab with its pane up. A middle or modified click asks for
- * the same tab.
- */
-function HoldsInChat({
-  chatId,
-  children,
-}: {
-  chatId: ChatId;
-  children: ReactNode;
-}) {
-  const appWindow = useWindow();
-  // A new-tab or new-window gesture asks for a place of the window's own instead.
-  const options = (asked?: OpenAsk) =>
-    askedFromChat(asked, { chat: chatId }, { newTabs: "own" });
-  return (
-    <WindowContext
-      value={{
-        ...appWindow,
-        openPage: (url, asked) => {
-          appWindow.openPage(url, options(asked));
-        },
-        openScreen: (href, asked) => {
-          appWindow.openScreen(href, options(asked));
-        },
-      }}
-    >
-      <FileOpenContext
-        value={(path, asked) => {
-          appWindow.openPath(path, {
-            ...options(asked),
-            ...(asked?.time === undefined ? {} : { time: asked.time }),
-          });
-        }}
-      >
-        <PageOpenContext
-          value={(url, asked) => {
-            appWindow.openPage(url, options(asked));
-          }}
-        >
-          {children}
-        </PageOpenContext>
-      </FileOpenContext>
-    </WindowContext>
   );
 }
 

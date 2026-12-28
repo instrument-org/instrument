@@ -246,24 +246,18 @@ function isHTMLElement(element: Element): element is HTMLElement {
   return element instanceof HTMLElement;
 }
 
-/** The marks of what the chat holds, in the button they make. */
+/** The marks of what the chat holds. */
 function marksOf(row: HTMLElement) {
-  const line = row.querySelector<HTMLElement>('[data-slot="holds"] button');
+  const line = row.querySelector<HTMLElement>('[data-slot="holds"]');
   return line ? [...line.children].filter(isHTMLElement) : [];
 }
 
-/** Every hold by name, in the list the row's marks open. */
-async function listOf(row: HTMLElement) {
-  const opener = marksOf(row).at(0);
-  if (!opener) {
-    throw new Error("no marks");
-  }
-  await userEvent.click(opener);
-  const list = page.getByRole("dialog");
-  await expect.element(list).toBeVisible();
-  return [
-    ...list.element().querySelectorAll<HTMLElement>('[data-slot="hold"]'),
-  ];
+/** The site each site's mark has the icon of. */
+function sitesOf(row: HTMLElement) {
+  return marksOf(row).flatMap(
+    (mark) =>
+      mark.querySelector('[alt^="Favicon for"]')?.getAttribute("alt") ?? [],
+  );
 }
 
 /** The window the pane sits in, as far as a row can tell: every opener lands in a tab of its own. */
@@ -1029,20 +1023,15 @@ describe("ChatRow", () => {
     // The app's own domain, a subdomain of it, and the host of its web app
     // fold into the app; another app's maker's site, a sibling under the
     // same parent, and the site of an app that runs here do not.
-    // The apps first, then the sites, newest first, each after its icon,
-    // which is an initial where there is none.
-    const names = (await listOf(row)).map((entry) => entry.textContent);
-    expect(names).toEqual([
-      expect.stringMatching(/GitHub$/),
-      expect.stringMatching(/Gmail$/),
-      expect.stringMatching(/Apple Notes$/),
-      "apple.com",
-      "docs.google.com",
+    // The apps first, then the sites, newest first.
+    expect(marksOf(row)).toHaveLength(5);
+    expect(sitesOf(row).slice(-2)).toEqual([
+      "Favicon for apple.com",
+      "Favicon for docs.google.com",
     ]);
-    await userEvent.keyboard("{Escape}");
   });
 
-  it("shows one mark for a site, whichever of its hosts the chat was on, and lists them all", async () => {
+  it("shows one mark for a site, whichever of its hosts the chat was on", async () => {
     const { row } = await renderRow(
       chat({
         holds: {
@@ -1060,22 +1049,12 @@ describe("ChatRow", () => {
     );
     // Its newest host's icon. Pages under a host anyone can have one at are
     // sites of their own.
-    const icons = marksOf(row).map((mark) =>
-      mark.querySelector("[alt]")?.getAttribute("alt"),
-    );
-    expect(icons).toEqual([
+    expect(sitesOf(row)).toEqual([
       "Favicon for another.github.io",
       "Favicon for shop.example.com",
       "Favicon for someone.github.io",
     ]);
     expect(marksOf(row).map((mark) => mark.textContent)).toEqual(["", "", ""]);
-    expect((await listOf(row)).map((entry) => entry.textContent)).toEqual([
-      "another.github.io",
-      "shop.example.com",
-      "example.com",
-      "someone.github.io",
-    ]);
-    await userEvent.keyboard("{Escape}");
   });
 
   it("names a bare mark in its tooltip", async () => {
@@ -1143,44 +1122,20 @@ describe("ChatRow", () => {
     expect(row.querySelector(`img[alt="Favicon for ${site}"]`)).not.toBeNull();
   });
 
-  it("lists every hold by name, those with no mark included, never a slug or a path", async () => {
-    const files = ["csv", "html", "png", "txt", "pdf", "md"].map(
-      (kind) => `/Users/sam/chat/out/report.${kind}`,
-    );
-    const { row } = await renderRow(
-      chat({ holds: { apps: ["paper"], files, sites: [] } }),
-    );
-    const list = await listOf(row);
-    // The app's row carries its initial as its icon, then its name.
-    expect(list.map((entry) => entry.textContent)).toEqual([
-      ...files.toReversed().map((path) => path.split("/").at(-1)),
-      "Ppaper",
-    ]);
-    // The files are doors; the app is named and nothing more.
-    expect(list.map((entry) => entry.tagName)).toEqual([
-      ...files.map(() => "BUTTON"),
-      "SPAN",
-    ]);
-    await userEvent.keyboard("{Escape}");
-  });
-
-  it("opens a file from the list inside its chat, as a tab of the chat's group, shown, without opening the row", async () => {
-    const files = ["/Users/sam/chat/out/report.md"];
+  it("opens the chat from a press on a mark, which is no control of its own", async () => {
     const { onOpen, row, window } = await renderRow(
-      chat({ holds: { apps: [], files, sites: [] } }),
+      chat({
+        holds: { apps: [], files: ["/Users/sam/out/report.md"], sites: [] },
+      }),
     );
-    const [newest] = await listOf(row);
-    newest?.click();
-    expect(window.openPath).toHaveBeenCalledWith(
-      "/Users/sam/chat/out/report.md",
-      { from: { chat: CHAT_ID, kind: "chat" } },
-    );
-    newest?.dispatchEvent(
-      new MouseEvent("auxclick", { bubbles: true, button: 1 }),
-    );
-    expect(window.openPath).toHaveBeenCalledTimes(2);
-    expect(onOpen).not.toHaveBeenCalled();
-    await userEvent.keyboard("{Escape}");
+    const [mark] = marksOf(row);
+    if (!mark) {
+      throw new Error("no mark");
+    }
+    await userEvent.click(mark);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(window.openPath).not.toHaveBeenCalled();
+    expect(row.querySelector('[data-slot="holds"] button')).toBeNull();
   });
 
   it("opens the chat's project list from the corner's project control, which files the chat rather than opening it, and holds the corner while the list leaves", async () => {

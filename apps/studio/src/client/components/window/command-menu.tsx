@@ -2350,11 +2350,7 @@ function ChatEnding({
   return (
     <>
       <span className="ml-auto flex shrink-0" inert>
-        <HoldMarks
-          appsBySlug={appsBySlug}
-          chatId={chat.id}
-          holds={chat.holds}
-        />
+        <HoldMarks appsBySlug={appsBySlug} holds={chat.holds} />
       </span>
       <ChatMessageCount chat={chat} />
       <span className="min-w-10 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">

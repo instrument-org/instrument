@@ -51,7 +51,8 @@ export type Tab = z.output<typeof TabSchema>;
  * whole tab group closed holds every tab it had (`groupTabs`), with the
  * places among them of the tab it had up on the side with the keyboard and
  * of the one up on the other side (`ups`), and the project it was in
- * (`project`), none for the root, whether it was `pinned`, and the `name`
+ * (`project`), none for the root, whether it was `pinned`, whether its side
+ * panel was open (`sidePanel`), and the `name`
  * it was given, with whether a link gave it (`namedByLink`) or it stood for
  * the id of a draft (`namedForDraft`); one side of a group closed holds
  * that side's tabs the same way, with which side it was (`side`), as
@@ -82,6 +83,7 @@ const ClosedTabSchema = TabSchema.extend({
   sidebarPlace: z
     .object({ after: z.string().optional(), before: z.string().optional() })
     .optional(),
+  sidePanel: z.boolean().optional().catch(undefined),
   ups: z
     .object({ active: z.number(), beside: z.number().optional() })
     .optional(),

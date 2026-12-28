@@ -132,6 +132,7 @@ function windowWithCloses() {
           name: "Plan a trip",
           namedForDraft: "draft_trip",
           pathname: groupHref(CLOSED_GROUP),
+          sidePanel: true,
         },
       ],
       selectedId: WINDOW_TAB,
@@ -244,6 +245,15 @@ describe("a closed tab group reopened", () => {
       name: "Plan a trip",
       namedForDraft: "draft_trip",
     });
+  });
+
+  it("has its side panel open as it closed", () => {
+    const { reopens, store } = windowWithCloses();
+    act(() => {
+      reopens().reopenClosed(CLOSED_WHOLE);
+    });
+    const group = settingsGroup(store) ?? "";
+    expect(store.get(windowTabsAtom).groups?.[group]?.sidePanel).toBe(true);
   });
 
   it("is listed for an agent with the window left on the group it shows", () => {

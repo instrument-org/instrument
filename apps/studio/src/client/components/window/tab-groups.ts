@@ -728,9 +728,16 @@ export function useTabGroupActions() {
       windowTabs.openIn(tab, { group, select: true });
     }
     // A group that starts as a new chat alone, where something is about to
-    // start, starts with its side panel open.
+    // start, starts with its side panel open, however the person left the
+    // panel elsewhere: it is where they find their earlier chats. One brought
+    // back keeps its panel as it closed.
     const [first, ...rest] = tabsIn(store.get(windowTabsAtom), group);
-    if (first !== undefined && rest.length === 0 && isNewChatTab(first)) {
+    if (
+      first !== undefined &&
+      rest.length === 0 &&
+      isNewChatTab(first) &&
+      store.get(windowTabsAtom).groups?.[group]?.sidePanel === undefined
+    ) {
       windowTabs.setGroupOwn(group, { sidePanel: true });
     }
     if (isShownHere) {

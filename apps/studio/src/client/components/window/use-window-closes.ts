@@ -98,6 +98,7 @@ export function useWindowCloses({
         ...(own?.pinned === true ? { pinned: true } : {}),
         project: groupList.open.find((entry) => entry.group === group)?.project,
         sidebarPlace: listedPlaceOf(group),
+        sidePanel: own?.sidePanel === true,
       }),
     );
   };

@@ -11,7 +11,7 @@ import {
   noteSlowFrames as logSlowFrames,
   noteSlowInteractions as logSlowInteractions,
 } from "@/electron-main/lib/slow-frames";
-import { macSetSiteAreas } from "@/electron-main/lib/mac-native";
+import { macSetWakeOnlyAreas } from "@/electron-main/lib/mac-native";
 import { asksOfOutsideLink } from "@/electron-main/lib/outside-links";
 import { base } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
@@ -557,10 +557,10 @@ const openLink = base
     }
   });
 
-/** Where the asking window shows websites, which a click that brings the window forward does not press (macOS). */
-const siteAreasLog = createScopedLogger("site-areas");
-let saidNoSiteAreas = false;
-const noteSiteAreas = base
+/** Where in the asking window a click that brings it forward presses nothing (macOS). */
+const wakeOnlyLog = createScopedLogger("wake-only-areas");
+let saidNoWakeOnlyAreas = false;
+const noteWakeOnlyAreas = base
   .input(
     z.object({
       areas: z.array(
@@ -577,14 +577,14 @@ const noteSiteAreas = base
     const contents = webContents.fromId(context.webContentsId);
     const window = contents ? BrowserWindow.fromWebContents(contents) : null;
     if (window) {
-      const applied = macSetSiteAreas(
+      const applied = macSetWakeOnlyAreas(
         Number(window.getMediaSourceId().split(":")[1]),
         input.areas,
       );
-      if (applied === false && !saidNoSiteAreas) {
-        saidNoSiteAreas = true;
-        siteAreasLog.warn(
-          "Chromium's page view was not found: a click that brings a window forward presses the website under it",
+      if (applied === false && !saidNoWakeOnlyAreas) {
+        saidNoWakeOnlyAreas = true;
+        wakeOnlyLog.warn(
+          "Chromium's page view was not found: a click that brings a window forward presses whatever is under it",
         );
       }
     }
@@ -614,7 +614,7 @@ export const window = {
   noteDrawn,
   noteLayoutShifts,
   noteMenuActions,
-  noteSiteAreas,
+  noteWakeOnlyAreas,
   noteSlowChatOpen,
   noteSlowFrames,
   noteSlowInteractions,

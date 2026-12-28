@@ -6,7 +6,7 @@
 // With asks of Launch Services, which come too often to start a process for.
 //
 // Every function but `isDataless`, a single stat answered at once,
-// `isOnActiveSpace` and `setSiteAreas`, which AppKit answers at once, and `watchKeyValueStore`,
+// `isOnActiveSpace` and `setWakeOnlyAreas`, which AppKit answers at once, and `watchKeyValueStore`,
 // which calls back for as long as the app runs, returns a
 // Promise of JSON text, built by `answer`. Adding one
 // is a block in `FUNCTIONS` that calls `done` with a dictionary (or an
@@ -944,8 +944,9 @@ static napi_value isOnActiveSpace(napi_env env, napi_callback_info info) {
   return result;
 }
 
-/// Where a window shows websites: rectangles from its top left, in points.
-static char kSiteAreas;
+/// Where a click that brings a window forward goes no further (websites,
+/// chats, open dialogs): rectangles from the window's top left, in points.
+static char kWakeOnlyAreas;
 /// Chromium's own answer to `acceptsFirstMouse:`, with Electron's
 /// `acceptFirstMouse` read into it.
 static BOOL (*acceptsFirstMouse)(id, SEL, NSEvent *);
@@ -954,9 +955,9 @@ static BOOL (*acceptsFirstMouse)(id, SEL, NSEvent *);
 /// front, before it sends the click anywhere, and a NO leaves it at bringing
 /// the window forward: no press, drag or release follows. The window is already
 /// the main one by the time it asks, so `isMainWindow` says nothing here.
-static BOOL acceptsFirstMouseOutsideSites(NSView *self, SEL command, NSEvent *event) {
+static BOOL acceptsFirstMouseOutsideAreas(NSView *self, SEL command, NSEvent *event) {
   NSWindow *window = self.window;
-  NSArray<NSValue *> *areas = objc_getAssociatedObject(window, &kSiteAreas);
+  NSArray<NSValue *> *areas = objc_getAssociatedObject(window, &kWakeOnlyAreas);
   if (event != nil && areas.count > 0) {
     NSPoint point = event.locationInWindow;
     point.y = NSHeight(window.contentView.frame) - point.y;
@@ -969,13 +970,12 @@ static BOOL acceptsFirstMouseOutsideSites(NSView *self, SEL command, NSEvent *ev
   return acceptsFirstMouse(self, command, event);
 }
 
-/// Takes where a window, named by its window number, shows websites, as x, y,
-/// width and height one after another. Answers whether clicks can be kept
-/// from them: false where Chromium's view goes by another name or the number
+/// Takes those areas for a window, named by its window number, as x, y, width
+/// and height one after another. Answers whether clicks can be kept from them: false where Chromium's view goes by another name or the number
 /// names no window of the app.
 ///
 /// On the JS thread, which is AppKit's main thread in Electron.
-static napi_value setSiteAreas(napi_env env, napi_callback_info info) {
+static napi_value setWakeOnlyAreas(napi_env env, napi_callback_info info) {
   napi_value argv[2];
   size_t argc = 2;
   napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
@@ -991,7 +991,7 @@ static napi_value setSiteAreas(napi_env env, napi_callback_info info) {
       acceptsFirstMouse = (BOOL (*)(id, SEL, NSEvent *))method_getImplementation(method);
       // Added to the class itself where it only inherits the method, so no
       // other view's answer changes.
-      class_replaceMethod(view, @selector(acceptsFirstMouse:), (IMP)acceptsFirstMouseOutsideSites,
+      class_replaceMethod(view, @selector(acceptsFirstMouse:), (IMP)acceptsFirstMouseOutsideAreas,
                           method_getTypeEncoding(method));
     }
   }
@@ -1006,7 +1006,7 @@ static napi_value setSiteAreas(napi_env env, napi_callback_info info) {
       }
       [areas addObject:[NSValue valueWithRect:NSMakeRect(sides[0], sides[1], sides[2], sides[3])]];
     }
-    objc_setAssociatedObject(window, &kSiteAreas, areas, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(window, &kWakeOnlyAreas, areas, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   }
   napi_value result;
   napi_get_boolean(env, window != nil && acceptsFirstMouse != NULL, &result);
@@ -1125,7 +1125,7 @@ static const struct {
     {"isDataless", isDataless},
     {"downloadPercent", downloadPercent},
     {"isOnActiveSpace", isOnActiveSpace},
-    {"setSiteAreas", setSiteAreas},
+    {"setWakeOnlyAreas", setWakeOnlyAreas},
     {"finderEntries", finderEntries},
     {"pasteboardFiles", pasteboardFiles},
     {"dragFiles", dragFiles},

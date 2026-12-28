@@ -1,7 +1,7 @@
 import { captureException } from "@/client/lib/capture-exception";
 import { IDLE_LOAD, type LoadState, nextLoad } from "@/client/lib/load-stage";
 import { inPage, pageZoom } from "@/client/lib/page-zoom";
-import { noteSiteArea, partInside } from "@/client/lib/site-areas";
+import { noteWakeOnlyArea, partInside } from "@/client/lib/wake-only-areas";
 import { rpcClient } from "@/client/rpc/client";
 import {
   type BrowserGuestTarget,
@@ -228,7 +228,7 @@ function tellMain(popup: Popup, bounds: Bounds | null) {
     return;
   }
   popup.placed = bounds;
-  noteSiteArea(popup.targetId, bounds);
+  noteWakeOnlyArea(popup.targetId, bounds);
   // Where the view stands, for a run reading what main was told.
   popup.cover.dataset.placed = bounds
     ? `${bounds.x},${bounds.y},${bounds.width}x${bounds.height}`

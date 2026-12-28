@@ -34,7 +34,7 @@ import {
   nextLoad,
 } from "@/client/lib/load-stage";
 import { inPage, pageZoom } from "@/client/lib/page-zoom";
-import { noteSiteArea, partInside } from "@/client/lib/site-areas";
+import { noteWakeOnlyArea, partInside } from "@/client/lib/wake-only-areas";
 import { rpcClient } from "@/client/rpc/client";
 import {
   BROWSER_GUEST_VIEWPORT,
@@ -1286,7 +1286,7 @@ function disposeWebview(targetId: BrowserTargetId) {
     return;
   }
   pooled.container.remove();
-  noteSiteArea(targetId, null);
+  noteWakeOnlyArea(targetId, null);
   pool.delete(targetId);
   if (pooled.handle) {
     guestStates.delete(pooled.handle.webContentsId);
@@ -1847,7 +1847,7 @@ function placeGuest(targetId: BrowserTargetId) {
   if (!winner) {
     paintOwners.delete(targetId);
     pooled.webview.removeAttribute(PAGE_ON_SCREEN);
-    noteSiteArea(targetId, null);
+    noteWakeOnlyArea(targetId, null);
     releaseGuestFocus(targetId);
     applyPaintHost(pooled);
     leaveFullScreen(pooled);
@@ -1873,7 +1873,7 @@ function placeGuest(targetId: BrowserTargetId) {
   pooled.webview.setAttribute(PAGE_ON_SCREEN, "");
   pooled.webview.removeAttribute("tabindex");
   pooled.lastVisibleBounds = bounds;
-  noteSiteArea(targetId, partInside(bounds, clip));
+  noteWakeOnlyArea(targetId, partInside(bounds, clip));
   pooled.shownAbovePane = layer > WINDOW_LAYERS.page;
   if (layer === WINDOW_LAYERS.page) {
     notePaneSize(targetId, { height: bounds.height, width: bounds.width });

@@ -61,6 +61,7 @@ import { useFilesStartHref } from "@/client/hooks/use-files-start-href";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { useAgentSessionStatus } from "@/client/hooks/use-agent-session-status";
 import { useContinueSession } from "@/client/hooks/use-continue-session";
+import { useFirstDrawHold } from "@/client/hooks/use-first-draw-hold";
 import { useTurnSettleWindow } from "@/client/hooks/use-turn-settle-window";
 import {
   attachmentOf,
@@ -175,7 +176,7 @@ import {
   MessageCardSendsContext,
   messageCardKey,
 } from "../message-card-sends";
-import { LeftOpenLine } from "../transcript/left-open-line";
+import { LeftOpenLine, leftOpenOptions } from "../transcript/left-open-line";
 import {
   closeEditAtom,
   editingMessagesAtom,
@@ -685,7 +686,15 @@ export function ChatConversation({
     }
   }, [isSentStored]);
   const messageError = messagesQuery.error;
-  const isLoadingMessages = messagesQuery.isLoading;
+  // The line at a reopened chat's end stands under its last reply, which it
+  // would push up by coming a moment later.
+  const { isPending: isLeftOpenPending } = useQuery(leftOpenOptions(chatId));
+  const isHeldForLeftOpen = useFirstDrawHold({
+    applies: !isChatAlive && !isAgentAlive && sentPrompt === undefined,
+    isAnswered: !isLeftOpenPending,
+    isReady: messagesQuery.data !== undefined,
+  });
+  const isLoadingMessages = messagesQuery.isLoading || isHeldForLeftOpen;
   const refetch = messagesQuery.refetch;
 
   // The live session takes over following the transcript as soon as it reports

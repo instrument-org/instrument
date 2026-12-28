@@ -1,3 +1,4 @@
+import { stripInlineMarkdown } from "@instrument-org/shared/strip-markdown";
 import {
   ChatBox,
   ChatBoxActions,
@@ -72,13 +73,14 @@ export function ToolConnectApp({ part }: { part: ConnectAppPart }) {
   }
   const results = connectAppResults(part.output);
   const rows = askedOnCard(part.output);
+  const written = stripInlineMarkdown(part.input.reason);
   // The model wrote the reason for every app it named, so it is shown only
   // when each of them has a row: one the call could not ask for, or found
   // connected, is not on the card for the line to speak of.
   const reason = results.every(({ slug }) =>
     rows.some((row) => row.slug === slug),
   )
-    ? part.input.reason
+    ? written
     : undefined;
   if (chatId !== undefined) {
     // Which computer asked is not known yet: neither card, rather than
@@ -107,7 +109,7 @@ export function ToolConnectApp({ part }: { part: ConnectAppPart }) {
         {...(signIn.data && { asked: signIn.data.apps })}
         isLive={signIn.data?.live === true}
         isMovedPast={signIn.data ? !signIn.data.live : false}
-        reason={reason ?? (rows.length === 0 ? part.input.reason : undefined)}
+        reason={reason ?? (rows.length === 0 ? written : undefined)}
         rows={rows.length > 0 || asked === undefined ? rows : [asked]}
       />
     );

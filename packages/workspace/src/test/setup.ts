@@ -62,11 +62,11 @@ const noop = () => {
 };
 
 // Install a workspace config for every test, the way startWorkspace does
-// at boot in production. Without it, code that reads getWorkspaceConfig() would
-// need an "if initialized" escape hatch just to survive tests. Tests that need
-// specific paths override it (createMockChatConfig). Keep this setup free of
-// runtime imports from `../types`, which would preload `store-id` before
-// `vi.mock(import("ulid"))` runs in snapshot tests.
+// at boot in production, and with it the places, which throw when read before
+// they are installed. Tests that need specific paths override it
+// (createMockChatConfig). Keep this setup free of runtime imports from
+// `../types`, which would preload `store-id` before `vi.mock(import("ulid"))`
+// runs in snapshot tests.
 // Each test points the config at chats folders of its own, which no launch
 // has read the chat index of.
 readChatIndexOnFirstUse();

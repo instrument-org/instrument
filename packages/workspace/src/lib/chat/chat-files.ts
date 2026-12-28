@@ -3,12 +3,9 @@ import { z } from "zod";
 
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { type AbsolutePath } from "../../schemas/paths";
-import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { cacheByChatGeneration } from "../chat-generation";
-import { ChatReads } from "../chat-reads";
 import { pathExists } from "../path-exists";
-import { pathsNamedInMessage } from "../paths-named-in-message";
 import { sessionOfChat } from "../record-folders";
 import {
   computersHolding,
@@ -16,6 +13,7 @@ import {
 } from "../resolve-workspace-file-path";
 import { listChatIds } from "./chat-records";
 import { chatDigest } from "./chats";
+import { type NamedFile } from "./named-files";
 
 /** How many chats' files are looked up at once. */
 const LOOKUP_LIMIT = 8;
@@ -45,12 +43,8 @@ export const ChatFilesSchema = z.object({
 });
 
 type ChatFile = z.output<typeof ChatFileSchema>;
-type Named = Pick<ChatFile, "at" | "messageId" | "path">;
 
-/**
- * The files of a chat's own conversation, each once, by where it is: what
- * its replies handed over and what the person sent, with where each is now.
- */
+/** A chat's files, as its row counts them, with where each is now. */
 export async function filesOfChat(
   chatId: ChatId,
 ): Promise<z.output<typeof ChatFilesSchema>> {
@@ -58,42 +52,20 @@ export async function filesOfChat(
   if (!sessionId) {
     return { made: [], sent: [] };
   }
-  const read = await ChatReads.transcript({ chatId, live: false, sessionId });
-  if (read.isErr()) {
-    throw read.error;
+  const digest = await chatDigest(chatId, sessionId);
+  if (!digest) {
+    throw new Error("The chat's records could not be read");
   }
-  const made: Named[] = [];
-  const sent: Named[] = [];
-  // The newest message first, and its files in the order it has them.
-  for (const message of read.value.toReversed()) {
-    const at = message.metadata.createdAt.getTime();
-    const named = message.role === "assistant" ? made : sent;
-    for (const path of pathsOf(message)) {
-      named.push({ at, messageId: message.id, path });
-    }
-  }
-  const versions = newestVersions(read.value);
+  const { made, sent } = digest.files;
   const located = await locate(chatId, [...made, ...sent]);
-  const seen = new Set<string>();
-  // By place, since two replies may name one file by two paths.
-  const newestFirst = (named: readonly Named[]) =>
-    named.flatMap((file): ChatFile[] => {
-      const place = located.get(file.path) ?? { hostPath: null, isHere: false };
-      const key = place.hostPath ?? file.path;
-      if (seen.has(key)) {
-        return [];
-      }
-      seen.add(key);
-      const version = versions.get(file.path);
-      return [
-        {
-          ...file,
-          ...place,
-          ...(version !== undefined && version > 1 && { version }),
-        },
-      ];
-    });
-  return { made: newestFirst(made), sent: newestFirst(sent) };
+  const placed = (files: readonly NamedFile[]) =>
+    files.map(
+      (file): ChatFile => ({
+        ...file,
+        ...(located.get(file.path) ?? { hostPath: null, isHere: false }),
+      }),
+    );
+  return { made: placed(made), sent: placed(sent) };
 }
 
 /**
@@ -123,10 +95,12 @@ export async function filesHandedOver(): Promise<
     async (chatId) => {
       const sessionId = sessionOfChat(chatId);
       const digest = sessionId && (await chatDigest(chatId, sessionId));
-      if (!digest || digest.madeFiles.length === 0) {
+      const files = (digest?.files.made ?? [])
+        .map((file) => file.path)
+        .filter((path) => !path.endsWith("/"));
+      if (!digest || files.length === 0) {
         return [];
       }
-      const files = digest.madeFiles.filter((path) => !path.endsWith("/"));
       const hostPaths = await handedOverPlaces(chatId, sessionId, async () => [
         ...(
           await resolveWorkspaceFilePaths({ chatId, filePaths: files })
@@ -146,36 +120,6 @@ export async function filesHandedOver(): Promise<
     },
   );
   return perChat.flat().toSorted((a, b) => b.repliedAt - a.repliedAt);
-}
-
-function pathsOf(message: SessionMessage.WithParts): string[] {
-  if (message.role === "assistant") {
-    return [...pathsNamedInMessage(message)];
-  }
-  if (message.role !== "user") {
-    return [];
-  }
-  return message.parts.flatMap((part) =>
-    part.type === "data-attachments"
-      ? part.data.files.map((file) => file.filePath)
-      : [],
-  );
-}
-
-/** The highest version number a reply's record gave each path it named. */
-function newestVersions(
-  messages: readonly SessionMessage.WithParts[],
-): Map<string, number> {
-  const versions = new Map<string, number>();
-  for (const part of messages.flatMap((message) => message.parts)) {
-    if (part.type !== "data-fileVersions" || part.data.kind !== undefined) {
-      continue;
-    }
-    for (const { number, path } of part.data.files) {
-      versions.set(path, Math.max(versions.get(path) ?? 0, number ?? 0));
-    }
-  }
-  return versions;
 }
 
 /** Where each path is on this computer now, or which computer has it. */

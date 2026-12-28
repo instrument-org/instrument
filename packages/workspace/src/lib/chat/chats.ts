@@ -20,7 +20,6 @@ import { listApps } from "../apps/store";
 import { ChatWrites } from "../chat-writes";
 import { cappedTitle } from "../folder-name";
 import { isUntitledChatSessionTitle } from "../generate-session-title";
-import { pathsNamedInMessage } from "../paths-named-in-message";
 import { type AskState, askStates, movedPastOf } from "./ask-states";
 import { cardLine, sortAsks } from "./asks";
 import { resolveChat, sessionOfChat } from "../record-folders";
@@ -45,6 +44,7 @@ import { listChatIds } from "./chat-records";
 import { listChildTasks } from "./children";
 import { deviceAskStates } from "./tasks-elsewhere";
 import { latestStepIn } from "./step-label";
+import { type NamedFiles, namedFiles } from "./named-files";
 import { taskBoxLine } from "./task-box-line";
 import { shownTitleFrom } from "./shown-title";
 import { excerptOf } from "./reply-excerpt";
@@ -98,9 +98,10 @@ export const ChatSchema = z.object({
     /** App slugs the chat called, then those the user sent from. */
     apps: z.array(z.string()),
     /**
-     * Paths the user sent (a folder's with a trailing slash), then those the
-     * replies handed over in files fences, each once, newest last: what the
-     * chat made outranks what it was given, so it is what a row shows first.
+     * The files its messages show (`namedFiles`), by path, a folder's with a
+     * trailing slash: those the user sent, then those the replies handed over,
+     * each once, newest last: what the chat made outranks what it was given,
+     * so it is what a row shows first.
      */
     files: z.array(z.string()),
     /** Hostnames of pages the user sent, then those the chat and its tasks opened, each once, newest last. */
@@ -645,7 +646,8 @@ interface ChatDigest {
   lastMessageAt?: number;
   lastReplyAt?: number;
   lastUserMessageAt?: number;
-  madeFiles: string[];
+  /** The files its messages show (`namedFiles`). */
+  files: NamedFiles;
   messageCount: number;
   /** Whether the chat's last turn ended in an error with nothing said after it. */
   failed: boolean;
@@ -717,11 +719,6 @@ function appsCalledIn(messages: SessionMessage.WithParts[]): string[] {
         : [],
     ),
   );
-}
-
-/** A folder's path the way a hold names one, with a trailing slash. */
-function asFolder(path: string): string {
-  return path.endsWith("/") ? path : `${path}/`;
 }
 
 /**
@@ -831,7 +828,6 @@ async function chatFor(
   const { sent } = digest;
   const made = {
     apps: knownAmong(digest.calledApps, shared.knownApps),
-    files: digest.madeFiles,
     sites: await sitesHeld(chatId, [session.id, ...digest.tasks]),
   };
 
@@ -846,7 +842,9 @@ async function chatFor(
           (slug) => !made.apps.includes(slug),
         ),
       ],
-      files: behind(sent.files, made.files),
+      files: [...digest.files.made, ...digest.files.sent]
+        .map((file) => file.path)
+        .toReversed(),
       sites: behind(sent.sites, made.sites),
     },
     id: chatId,
@@ -929,6 +927,7 @@ export function chatDigest(
     return messages.isOk() && stop.isOk() && asks.isOk()
       ? kept({
           ...digestOf(session.value, messages.value, stop.value, turns),
+          files: await namedFiles(chatId, messages.value),
           ...(openTurn && { openTurn }),
           tasks,
           asks: askStates({
@@ -969,7 +968,7 @@ function digestOf(
   /** The session's newest stop, whatever came after it. */
   stop: { at: Date; by: Stopper } | undefined,
   turns: readonly SessionTurn[],
-): Omit<ChatDigest, "asks" | "tasks"> {
+): Omit<ChatDigest, "asks" | "files" | "tasks"> {
   // Every chat is listed: the first thing the user sent opens it, whether
   // words, files, or an ask marked on a file.
   const root = messages.find(
@@ -1089,7 +1088,6 @@ function digestOf(
     limited,
     ...(limit && { limit }),
     answeredAt: answeredAtOf(messages),
-    madeFiles: filesHeld(messages),
     messageCount: conversationLength(messages),
     ...(planRefusal && { planRefusal }),
     firstAsk: root ? askedIn(root) : "",
@@ -1255,21 +1253,6 @@ function filedHostsOf(
     const sites = await ChatReads.sites({ chatId, sessionId });
     return sites.isOk() ? kept(sites.value) : unkept([]);
   });
-}
-
-/** The paths the replies handed over, deduped, the newest mention last. */
-function filesHeld(messages: SessionMessage.WithParts[]): string[] {
-  const files = new Set<string>();
-  for (const message of messages) {
-    if (message.role !== "assistant") {
-      continue;
-    }
-    for (const path of pathsNamedInMessage(message)) {
-      files.delete(path);
-      files.add(path);
-    }
-  }
-  return [...files];
 }
 
 /**
@@ -1452,16 +1435,14 @@ function saveMark(
 }
 
 /**
- * What the user sent with their messages: the page, file, folder, or app
- * that went with each as the thing in view, what they picked by name, what
- * they dropped in, and the apps they named in their words. The rest of the window's tabs go with a message too,
- * for the agent to name, but only as a list, and a tab someone opened and
- * left is nothing they sent. Files and folders are by the path the chat
- * reaches them through, so one outside its folders is left out.
+ * The apps and sites the user sent with their messages: the page or app that
+ * went with each as the thing in view, a page chipped beside it, and the apps
+ * they named in their words. The rest of the window's tabs go with a message
+ * too, for the agent to name, but only as a list, and a tab someone opened and
+ * left is nothing they sent. Files are `namedFiles`' to say.
  */
 function sentHeld(messages: SessionMessage.WithParts[]) {
   const apps: string[] = [];
-  const files: string[] = [];
   const sites: string[] = [];
   for (const message of messages) {
     if (message.role !== "user") {
@@ -1471,35 +1452,12 @@ function sentHeld(messages: SessionMessage.WithParts[]) {
       if (part.type === "text") {
         apps.push(...appsMentionedIn(part.text));
       }
-      if (part.type === "data-attachments") {
-        files.push(...part.data.files.map((file) => file.filePath));
-      }
       if (part.type !== "data-viewContext") {
         continue;
       }
       const viewed = part.data;
       if (viewed.app) {
         apps.push(viewed.app.slug);
-      }
-      if (viewed.file?.mount) {
-        files.push(viewed.file.mount);
-      }
-      // What is selected in a folder stands for it, the way the draft's
-      // chip names the selection rather than the folder.
-      if (viewed.folder?.mount) {
-        const { mount, selected } = viewed.folder;
-        files.push(
-          ...(selected.length > 0
-            ? selected.map((name) => `${asFolder(mount)}${name}`)
-            : [asFolder(mount)]),
-        );
-      }
-      for (const chosen of viewed.chosen ?? []) {
-        if (chosen.mount) {
-          files.push(
-            chosen.kind === "folder" ? asFolder(chosen.mount) : chosen.mount,
-          );
-        }
       }
       const page =
         viewed.page?.url ??
@@ -1519,7 +1477,6 @@ function sentHeld(messages: SessionMessage.WithParts[]) {
   }
   return {
     apps: unique(apps),
-    files: newestLast(files),
     sites: newestLast(sites),
   };
 }

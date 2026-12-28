@@ -2183,8 +2183,8 @@ describe("listChats", () => {
     expect(chat?.holds).toEqual({
       apps: ["notion"],
       files: [
-        "/Users/sam/Instrument/groceries/list.md",
         "/Users/sam/Instrument/groceries/prices.csv",
+        "/Users/sam/Instrument/groceries/list.md",
       ],
       sites: ["www.instacart.com", "www.costco.com", "www.target.com"],
     });
@@ -2219,15 +2219,24 @@ describe("listChats", () => {
     expect(await used(Date.now() + 60_000)).toEqual([]);
   });
 
-  it("holds what was selected in a folder the user sent from, in place of the folder", async () => {
+  it("holds the files chipped on a message, and not the folder or file merely open as it was sent", async () => {
     const chatId = await freshChat();
     const sessionId = await session(chatId, "Recipes");
     await userSays(chatId, sessionId, "tidy these", 1, {
       viewing: {
+        attached: [
+          {
+            items: [
+              { kind: "file", path: "/Users/sam/Recipes/soup.md" },
+              { kind: "folder", path: "/Users/sam/Recipes/Old" },
+            ],
+            kind: "paths",
+          },
+        ],
         folder: {
           display: "~/Recipes",
           mount: "/Users/sam/Recipes",
-          selected: ["soup.md", "Old/"],
+          selected: ["soup.md", "Old/", "bread.md"],
         },
         screen: "computer",
         url: "/files?path=&root=~%2FRecipes",
@@ -2237,8 +2246,8 @@ describe("listChats", () => {
     const [chat] = await listChats(workspace);
 
     expect(chat?.holds.files).toEqual([
-      "/Users/sam/Recipes/soup.md",
       "/Users/sam/Recipes/Old/",
+      "/Users/sam/Recipes/soup.md",
     ]);
   });
 
@@ -2304,8 +2313,8 @@ describe("listChats", () => {
     expect(chat?.holds).toEqual({
       apps: ["linear"],
       files: [
-        "/Users/sam/Recipes/",
         "attachments/receipt.png",
+        "/Users/sam/Recipes/",
         "/Users/sam/Instrument/groceries/prices.csv",
       ],
       sites: ["www.instacart.com", "www.costco.com"],

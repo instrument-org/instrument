@@ -9,8 +9,10 @@ import { ChatWrites } from "../chat-writes";
 import { sessionOfChat } from "../record-folders";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { setWorkspaceActorRef } from "../workspace-actor-ref";
 import { filesHandedOver, filesOfChat } from "./chat-files";
 import { ensureChat } from "./chat-records";
+import { listChats } from "./chats";
 
 const OTHER_ROOT = "/Users/other-mac-user/Instrument";
 
@@ -83,6 +85,10 @@ const sends = (filePath: string) =>
   ]);
 
 beforeEach(async () => {
+  // A chat's row asks which of its sessions are at work: none here.
+  setWorkspaceActorRef({
+    getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
+  } as never);
   // A workspace the person picked, which is where finished work goes.
   const config = getWorkspaceConfig();
   setWorkspaceConfig({
@@ -125,6 +131,8 @@ it("lists a file two computers spelled two ways once, at the reply that named it
     "beds.csv",
   ]);
   expect(made[0]).toMatchObject({ isHere: true, messageId: last });
+  const row = (await listChats()).find((chat) => chat.id === chatId);
+  expect(row?.holds.files).toHaveLength(2);
 });
 
 it("lists a file the person sent under theirs until a reply hands it back", async () => {

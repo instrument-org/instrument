@@ -19,7 +19,7 @@ type WindowTabsHandle = ReturnType<typeof useWindowTabs>;
  * Brings up the tab of the group on screen already showing what an address
  * shows, the tab up first, and walks it there when the address asks for a
  * part of a built-in page it is not at (a part of Settings, a row to light,
- * one debug page of another) or for the start of Settings or Help;
+ * one debug page of another) or for its start (`asksForStart`);
  * false when no tab there shows it. Every other screen comes forward as it
  * stands, as `selectShowing` brings it.
  */

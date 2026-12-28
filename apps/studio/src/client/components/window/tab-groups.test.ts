@@ -79,7 +79,7 @@ it("lists a group by its own tabs, however many other groups there are", () => {
 });
 
 // A tab already showing what an address asks for walks only to a part the
-// address names, or back to the start for the bare address of Settings or Help.
+// address names, or back to the start for a built-in page's bare address.
 describe("asksElsewhereThan", () => {
   it.each([
     [
@@ -98,6 +98,10 @@ describe("asksElsewhereThan", () => {
     ["Settings at its start", "/settings", "/settings/general", false],
     ["the part it is at", "/settings/general", "/settings/general", false],
     ["the debug landing page", "/debug", "/debug/billing", false],
+    ["Apps, in a category", "/apps", "/apps?show=mail", true],
+    ["a category of Apps", "/apps?show=mail", "/apps?show=mail", false],
+    ["History, filtered", "/activity", "/activity?show=files", true],
+    ["History, unfiltered", "/activity", "/activity", false],
     ["Help itself", "/help", "/help/about", true],
     ["Help where it is", "/help", "/help", false],
   ])("%s: %s from %s walks: %s", (_case, asked, shown, walks) => {

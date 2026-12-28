@@ -523,27 +523,46 @@ function searchEntries(search: URLSearchParams) {
   return [...search.entries()].sort().join("&");
 }
 
+/** What a built-in page's address narrows it to: the words searched for, and the filter or the Apps page's part. */
+const NARROWING_SEARCH = ["q", "show"];
+
 /**
- * Whether an address is the bare one of Settings (`/settings`) or Help
- * (`/help`), asked of a tab that is somewhere else in it: another part or
- * page, or a search of Settings. The tab goes back to the page's start, so
- * opening Settings or Help lands in the same place whether or not a tab of
- * it was open.
+ * Whether an address is a built-in page's bare one (`/settings`, `/apps`),
+ * asked of a tab that is somewhere else in the page: another part of
+ * Settings, a page inside Help, a category of Apps, or a search or filter of
+ * any of them. The tab goes back to the page's start, so opening the page
+ * lands in the same place whether or not a tab of it was open.
  */
 export function asksForStart(asked: string, shown: string): boolean {
   const want = matchScreen(asked);
   const have = matchScreen(shown);
-  if (want.kind === "help" && want.page === undefined) {
-    return have.kind !== "help" || have.page !== undefined;
-  }
-  if (want.kind !== "settings" || want.section !== undefined) {
-    return false;
-  }
   const { pathname, search } = parseHref(shown);
-  const isAtStart =
-    pathname === SCREENS.settings.href ||
-    (have.kind === "settings" && have.section === undefined);
-  return !isAtStart || search.has("q");
+  const isNarrowed =
+    parseHref(asked).search.size === 0 &&
+    NARROWING_SEARCH.some((key) => search.has(key));
+  switch (want.kind) {
+    case "activity":
+    case "apps":
+    case "bookmarks":
+    case "projects": {
+      return have.kind === want.kind && isNarrowed;
+    }
+    case "help": {
+      return (
+        want.page === undefined &&
+        (have.kind !== "help" || have.page !== undefined)
+      );
+    }
+    case "settings": {
+      const isAtStart =
+        pathname === SCREENS.settings.href ||
+        (have.kind === "settings" && have.section === undefined);
+      return want.section === undefined && (!isAtStart || isNarrowed);
+    }
+    default: {
+      return false;
+    }
+  }
 }
 
 /**
@@ -551,7 +570,7 @@ export function asksForStart(asked: string, shown: string): boolean {
  * shows: a part the tab is not at (`/settings/providers` of a tab at
  * `/settings/general`), or anything in its search the tab's address does
  * not have as asked. The debug pages' bare address (`/debug`) asks for
- * nothing; Settings' and Help's ask for their start (`asksForStart`).
+ * nothing; any other page's asks for its start (`asksForStart`).
  */
 export function asksPartOf(asked: string, shown: string): boolean {
   const want = new URL(asked, "http://tabs");

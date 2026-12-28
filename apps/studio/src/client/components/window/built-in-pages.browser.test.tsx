@@ -5,6 +5,7 @@ import { openBuiltInPage, requestSettings } from "@/client/atoms/page-requests";
 import { getDefaultStore } from "jotai";
 import { expect, it } from "vitest";
 
+import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { runWindowCommand } from "./use-window-commands";
 import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
 
@@ -76,4 +77,26 @@ it("opens a built-in page as a tab of the group up, and only Settings and Help a
   await settled();
   expect(up()).toBe(fresh);
   expect(hrefsIn(fresh)).toEqual(["/apps"]);
+
+  // A page left at a category, or searched, comes back at its start.
+  openBuiltInPage("/apps?show=mail");
+  await settled();
+  expect(hrefsIn(fresh)).toEqual(["/apps?show=mail"]);
+  openBuiltInPage("/apps");
+  await settled();
+  expect(hrefsIn(fresh)).toEqual(["/apps"]);
+
+  openBuiltInPage("/projects");
+  await settled();
+  const projects = up();
+  const page = getDefaultStore()
+    .get(windowTabsAtom)
+    .tabs.find((tab) => tab.group === projects);
+  getGroupTabRouter(page?.id ?? "")?.history.replace("/projects?q=garden");
+  await settled();
+  expect(hrefsIn(projects)).toEqual(["/projects?q=garden"]);
+  openBuiltInPage("/projects");
+  await settled();
+  expect(up()).toBe(projects);
+  expect(hrefsIn(projects)).toEqual(["/projects"]);
 });

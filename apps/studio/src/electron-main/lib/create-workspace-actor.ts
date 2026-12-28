@@ -28,7 +28,6 @@ import { scheduledChatsQuitStops } from "@/electron-main/schedules/start-schedul
 import { is } from "@electron-toolkit/utils";
 import {
   type DeviceId,
-  fromWireError,
   STOP_AGENTS_FOR_QUIT_MS,
 } from "@instrument-org/workspace/electron";
 import {
@@ -49,10 +48,8 @@ import { writeSessionCookies } from "../browser-view/session-cookies";
 import { recordInstalledUpdate } from "./actions";
 import { timeBootStep } from "./boot-timing";
 import { captureServerException } from "./capture-server-exception";
-import { followHost } from "./follow-host";
 import { isDictationInProgress } from "./dictation-in-progress";
 import { flushLog, logger } from "./electron-logger";
-import { installPythonBaseInEachRun } from "./install-python-base";
 import { getWorkspaceFolder, workspaceInAppData } from "./get-workspace-folder";
 import {
   launchStoreUpgrades,
@@ -99,13 +96,12 @@ import {
 import { startWindowHostPorts } from "./window-host-ports";
 import { noteRecordsLookedOnce } from "./setup-facts";
 import { quitExitCode } from "./relaunch";
-import { removeFormerRuntime } from "./runtime-dir";
+import { startBackgroundWork } from "./start-background-work";
 import { postToHost } from "./tell-host";
 import {
   againOnNextRun,
   runEndedUnder,
   expectHostRuns,
-  hostClient,
   hostClientNow,
   stopHost,
 } from "./workspace-host-client";
@@ -126,9 +122,6 @@ const QUIT_LOG_FLUSH_MS = ms("500 ms");
  * only once it has stopped for good (`startHostProcessAfresh`).
  */
 let hostProcess: ReturnType<typeof startHostProcess> | undefined;
-
-/** Whether a run of the host has started the workspace's background work (`startBackgroundWork`). */
-let backgroundStarted = false;
 
 /**
  * Whether the launch's upgrades were made in the host process running now,
@@ -592,69 +585,6 @@ function startHostProcess({ startValues }: { startValues: () => StartValues }) {
   startWindowHostPorts();
   supervisor = startWorkspaceHost();
   return { runs, supervisor };
-}
-
-/**
- * What the workspace does in the background once it has started, set going
- * by the first run of its host process that does (`started`). Each run of
- * its host process after the first starts again what that run holds in its
- * memory alone (the look at another device's records) or may have left
- * half done (the Python packages); what the first run wrote stays.
- */
-function startBackgroundWork(started: Promise<boolean>): void {
-  void started.then((didStart) => {
-    if (!didStart) {
-      logger.warn("The workspace process stopped before the workspace started");
-      return;
-    }
-    // Under a quit's teardown there is no time for any of it.
-    if (backgroundStarted || isQuitUnderWay()) {
-      return;
-    }
-    backgroundStarted = true;
-    const start = hostClient().internal.control.start;
-    followHost(
-      (host, signal) =>
-        host.internal.control.start.startRecordArrivals(undefined, { signal }),
-      {
-        each: (error) => {
-          logger.warn(
-            "Could not look at another device's chat records",
-            fromWireError(error),
-          );
-        },
-        what: "the look at another device's chat records",
-      },
-    );
-    // In the background: a shell builds its mounts per command, so the bundled
-    // skills appear in the shell for the first command after this lands. What
-    // the runtime folder replaced goes once its skills are in place, the `bin`
-    // links having been made before the workspace started.
-    const skillsPrepared = start.prepareBundledSkills();
-    skillsPrepared
-      .catch((error: unknown) => {
-        logger.warn("Could not prepare the bundled skills", error);
-      })
-      .then(() => removeFormerRuntime())
-      .catch((error: unknown) => {
-        logger.warn("Could not remove the former runtime folders", error);
-      });
-    // Only where they were prepared: a skill missing from the folder would
-    // read as one no longer installed.
-    skillsPrepared.then(
-      () =>
-        start.removeUnusedSkillEnvironments().catch((error: unknown) => {
-          logger.warn("Could not remove unused skill environments", error);
-        }),
-      () => undefined,
-    );
-    installPythonBaseInEachRun();
-    // The `soffice` a script finds on its PATH, where LibreOffice is
-    // installed, since a launch may have made the `bin/` links anew.
-    start.linkOfficeIfInstalled().catch((error: unknown) => {
-      logger.warn("Could not link soffice", error);
-    });
-  });
 }
 
 /**

@@ -187,6 +187,10 @@ it("draws a stored width past the box's bounds capped, and restores it once ther
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(element.style.width).toBe("300px");
 
+  // Asked for more than its cap, it stays there and keeps the stored width.
+  fireEvent.keyDown(screen.getByRole("separator"), { key: "End" });
+  expect(rendered.store.get(keptAtom)).toBe(460);
+
   rendered.rerender(rail(480));
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(element.style.width).toBe("460px");

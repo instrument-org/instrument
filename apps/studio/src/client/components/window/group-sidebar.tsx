@@ -30,6 +30,8 @@ import { dismissalKey } from "@/client/lib/dismissal-keys";
 import { useDismissals } from "@/client/lib/dismissals";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { SCREENS } from "@/shared/instrument-screens";
+import { SIDE_WIDTH_MIN } from "@/shared/window/side-widths";
+import { WINDOW_CARD_GAP } from "@/shared/constants";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { GearSixIcon } from "@phosphor-icons/react/GearSix";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
@@ -150,20 +152,37 @@ const SIDEBAR_COLLAPSE_THRESHOLD = 140;
 /** The least the group beside the sidebar or the side panel keeps while either is dragged wider. */
 export const GROUP_WIDTH_MIN = 560;
 
+/** The least a group of two sides keeps beside the sidebar: both sides at their narrowest and the gap between. */
+const SPLIT_WIDTH_MIN = SIDE_WIDTH_MIN * 2 + WINDOW_CARD_GAP;
+
 /**
  * How wide the sidebar may be in a window whose sidebar and group share
  * `width`: the row less what the group keeps, within the sidebar's own floor
  * and ceiling. It slides shut under its floor, since the toggle brings it
  * back.
+ *
+ * Beside a group of two sides it also leaves them the room they need, out
+ * of `widthWithPanel`, which counts the side panel's room as the group's:
+ * the panel steps away from sides it leaves too narrow, and its slide would
+ * otherwise move the sidebar on every frame.
  */
-export function sidebarBounds(width: number): RailBounds {
+export function sidebarBounds({
+  sides,
+  width,
+  widthWithPanel,
+}: {
+  sides: number;
+  width: number;
+  widthWithPanel: number;
+}): RailBounds {
+  const room = Math.min(
+    width - GROUP_WIDTH_MIN,
+    sides > 1 ? widthWithPanel - SPLIT_WIDTH_MIN : Number.POSITIVE_INFINITY,
+  );
   return {
     collapse: SIDEBAR_COLLAPSE_THRESHOLD,
     initial: SIDEBAR_WIDTH_DEFAULT,
-    max: Math.min(
-      SIDEBAR_WIDTH_MAX,
-      Math.max(SIDEBAR_WIDTH_MIN, width - GROUP_WIDTH_MIN),
-    ),
+    max: Math.min(SIDEBAR_WIDTH_MAX, Math.max(SIDEBAR_WIDTH_MIN, room)),
     min: SIDEBAR_WIDTH_MIN,
   };
 }

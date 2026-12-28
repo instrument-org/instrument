@@ -11,11 +11,8 @@ import { ArrowsLeftRightIcon } from "@phosphor-icons/react/ArrowsLeftRight";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { visitIdOf } from "@/shared/window/tab-history";
 import { newTabHrefOn } from "@/shared/window/beside-chat";
-import {
-  sidebarOpenAtom,
-  sidebarWidthAtom,
-  sidePanelWidthAtom,
-} from "@/client/atoms/tab-groups";
+import { sidebarOpenAtom, sidePanelWidthAtom } from "@/client/atoms/tab-groups";
+import { sidebarLayoutWidthAtom } from "@/client/atoms/window";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { SCREEN_UP, sideShowingPage } from "@/client/lib/keyboard-place";
 import { usePointerHold } from "@/client/lib/page-pointer";
@@ -369,7 +366,6 @@ function GroupSides({
   const isTwo = layout.sides.length === 2;
   const sidePanel = useSidePanel(group);
   const [isSidebarOpen, setSidebarOpen] = useAtom(sidebarOpenAtom);
-  const sidebarWidth = useAtomValue(sidebarWidthAtom);
   const sidePanelWidth = useAtomValue(sidePanelWidthAtom);
   const setSidesResizing = useSetAtom(sidesResizingAtom);
   // The gutter dragged past a side's floor pushes the rail beyond it shut,
@@ -1077,7 +1073,9 @@ function GroupSides({
                   ? {
                       at: gutterPushesAt({
                         leftRail:
-                          isUp && isSidebarOpen ? sidebarWidth : undefined,
+                          isUp && isSidebarOpen
+                            ? store.get(sidebarLayoutWidthAtom)
+                            : undefined,
                         rightRail:
                           isUp && sidePanel.isOpen && !sidePanel.showsExtension
                             ? sidePanelWidth

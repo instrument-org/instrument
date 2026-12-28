@@ -350,13 +350,10 @@ export function enableBrowserExtensions(
   answerHistoryCalls(extensions, guestSession);
   answerIdentityCalls(extensions, guestSession, () => {
     const host =
-      currentTab && !currentTab.isDestroyed()
-        ? currentTab.hostWebContents
-        : null;
+      currentTab && !currentTab.isDestroyed() ? hostOfGuest(currentTab) : null;
     return (
-      (host && !host.isDestroyed()
-        ? BrowserWindow.fromWebContents(host)
-        : null) ?? BrowserWindow.getFocusedWindow()
+      (host && BrowserWindow.fromWebContents(host)) ??
+      BrowserWindow.getFocusedWindow()
     );
   });
   answerSidePanelCalls(extensions, guestSession);
@@ -509,12 +506,10 @@ function runExtensionCommand(command: ExtensionCommand, from: WebContents) {
   );
   if (ACTION_COMMANDS.has(command.name)) {
     // A window a page opened has no host; its opener's tab is in one.
-    const host = [tab, currentTab].find(
-      (contents) =>
-        contents && !contents.isDestroyed() && contents.hostWebContents,
-    )?.hostWebContents;
-    const window =
-      host && !host.isDestroyed() ? BrowserWindow.fromWebContents(host) : null;
+    const [host] = [tab, currentTab].flatMap((contents) =>
+      contents && !contents.isDestroyed() ? (hostOfGuest(contents) ?? []) : [],
+    );
+    const window = host ? BrowserWindow.fromWebContents(host) : null;
     if (window) {
       commandWindow(window, {
         extensionId: command.extensionId,

@@ -120,6 +120,33 @@ describe("pictureAsPng", () => {
     expect(await sizeRead(tiff)).toBe("png 1000x600");
   });
 
+  // ffmpeg answers for each of these with a black picture and no error.
+  it.each([
+    ["compressed as a JPEG", { compression: 7 }],
+    ["compressed as a JPEG the older way", { compression: 6 }],
+    ["in tiles", { isTiled: true }],
+    ["compressed as a JPEG, big end first", { compression: 7, isBig: true }],
+  ])("refuses a TIFF %s", async (_what, options) => {
+    await fs.writeFile(at("scan.tiff"), tiffFile(options));
+    expect(await sizeRead(at("scan.tiff"))).toBe("unreadable");
+  });
+
+  it("reads a TIFF whose tags come after its pixels, either end first", async () => {
+    for (const isBig of [false, true]) {
+      // Past what is read of a file's head.
+      await fs.writeFile(at("scan.tiff"), tiffFile({ height: 600, isBig }));
+      expect(await sizeRead(at("scan.tiff"))).toBe("png 400x600");
+    }
+  });
+
+  it("refuses a TIFF cut off before or inside its tags", async () => {
+    const whole = tiffFile({ compression: 7 });
+    for (const length of [4, 9, whole.length - 60]) {
+      await fs.writeFile(at("cut.tiff"), whole.subarray(0, length));
+      expect(await sizeRead(at("cut.tiff"))).toBe("unreadable");
+    }
+  });
+
   it("says a file is no picture, and nothing of one it could not open", async () => {
     await fs.writeFile(at("notes.png"), "words");
     expect(await sizeRead(at("notes.png"))).toBe("unreadable");
@@ -145,4 +172,67 @@ function turnedOnItsSide(jpeg: Buffer) {
   );
   const marker = Buffer.from([0xff, 0xe1, 0, exif.length + 2]);
   return Buffer.concat([jpeg.subarray(0, 2), marker, exif, jpeg.subarray(2)]);
+}
+
+/** A gray TIFF 400 pixels wide, its tags after its pixels as most programs write them. */
+function tiffFile({
+  compression = 1,
+  height = 10,
+  isBig = false,
+  isTiled = false,
+}: {
+  compression?: number;
+  height?: number;
+  /** Whether its numbers have their big end first. */
+  isBig?: boolean;
+  isTiled?: boolean;
+}) {
+  const width = 400;
+  const pixels = Buffer.alloc(width * height * 3, 0x80);
+  const number = (value: number, bytes: 2 | 4) => {
+    const buffer = Buffer.alloc(bytes);
+    if (isBig) {
+      buffer.writeUIntBE(value, 0, bytes);
+    } else {
+      buffer.writeUIntLE(value, 0, bytes);
+    }
+    return buffer;
+  };
+  const tags = [
+    [256, width],
+    [257, height],
+    [258, 8],
+    [259, compression],
+    [262, 2],
+    ...(isTiled ? [] : [[273, 8]]),
+    [277, 3],
+    ...(isTiled
+      ? [
+          [322, width],
+          [323, height],
+          [324, 8],
+          [325, pixels.length],
+        ]
+      : [
+          [278, height],
+          [279, pixels.length],
+        ]),
+  ] as const;
+  return Buffer.concat([
+    Buffer.from(isBig ? "MM" : "II"),
+    number(42, 2),
+    number(8 + pixels.length, 4),
+    pixels,
+    number(tags.length, 2),
+    // Each one number: of two bytes and two to spare where it fits, or of four.
+    ...tags.flatMap(([tag = 0, value = 0]) => [
+      number(tag, 2),
+      number(value > 0xffff ? 4 : 3, 2),
+      number(1, 4),
+      ...(value > 0xffff
+        ? [number(value, 4)]
+        : [number(value, 2), Buffer.alloc(2)]),
+    ]),
+    number(0, 4),
+  ]);
 }

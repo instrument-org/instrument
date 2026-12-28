@@ -157,7 +157,7 @@ export type DraftSend =
   | { chatId: ChatId; device?: string; messageId: string; stage: "sent" };
 
 /** A file on its way into a draft's folder. */
-export interface DraftCopy {
+interface DraftCopy {
   /** The file it is a copy of. */
   from: string;
   /** The composer's own id for it, which `stage` was asked with. */

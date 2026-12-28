@@ -52,6 +52,7 @@ describe("the Apps page's categories", () => {
         "files": "Google Drive, OneDrive, Dropbox, iCloud, Google Photos, Amazon Photos, Flickr, Box, Apple Photos",
         "food": "DoorDash, Uber Eats, Grubhub, Shipt, Kroger, Publix, Safeway, Albertsons, ALDI",
         "games": "Roblox, Steam, Minecraft, Xbox, PlayStation, Nintendo, Epic Games, EA, Battle.net",
+        "health": "",
         "home": "Verizon, AT&T, T-Mobile, Xfinity, Spectrum, Cox, DIRECTV, Consumer Cellular, Mint Mobile",
         "life": "AARP, Ancestry, FamilySearch, Find a Grave, Evite, Paperless Post, Partiful, Luma, SignUpGenius",
         "mail": "Gmail, Slack, Outlook, WhatsApp, Yahoo, AOL Mail, Messenger, Proton, Intercom",

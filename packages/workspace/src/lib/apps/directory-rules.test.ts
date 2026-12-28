@@ -497,11 +497,12 @@ describe("every directory entry", () => {
 
   // docs/architecture/app-directory-listing.md: featuring is for services
   // where a chat's mistake costs little.
-  it("features no service that moves money", () => {
+  it("features no service that moves money or holds health records", () => {
     expect(
       problems((entry) =>
-        entry.tier === "featured" && entry.category === "money"
-          ? ["a money service is listed, never featured"]
+        entry.tier === "featured" &&
+        (entry.category === "money" || entry.category === "health")
+          ? [`a ${entry.category} service is listed, never featured`]
           : [],
       ),
     ).toEqual([]);

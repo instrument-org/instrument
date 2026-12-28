@@ -378,12 +378,13 @@ async function runCatalog(
     return ok(listByCategory(entries));
   }
   // A category's word lists that category whole, as the Apps page's "All"
-  // does, rather than everything whose tagline mentions the word.
+  // does, rather than everything whose tagline mentions the word. One with
+  // nothing in it is a word like any other.
   const category = categoryNamed(query);
-  if (category !== undefined) {
-    const inCategory = directoryByUse(
-      entries.filter((entry) => entry.category === category.id),
-    );
+  const inCategory = directoryByUse(
+    entries.filter((entry) => entry.category === category?.id),
+  );
+  if (category !== undefined && inCategory.length > 0) {
     return ok(
       `${category.label}: ${inCategory.length} services, most used first.\n\n${describeMatches(inCategory, `in ${category.label}`, describe)}`,
     );

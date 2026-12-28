@@ -53,6 +53,12 @@ async function carry(element: Element, to: { x: number; y: number }) {
 const flying = () =>
   document.querySelector<HTMLElement>("[data-flying-home] > *");
 
+/** How the drag lands in the sidebar's list, if it does. */
+const sidebarDrop = () => {
+  const at = currentDrag()?.landing;
+  return at?.kind === "sidebar" ? at.drop.kind : undefined;
+};
+
 /** Every place a flight was at, frame by frame. */
 async function flight() {
   const seen: DOMRect[] = [];
@@ -155,9 +161,43 @@ it("flies a tab let go where nothing takes it back to its place in the strip, an
     throw new Error("Another group is listed");
   }
   await carry(again, middleOf(row));
-  await expect.poll(() => currentDrag()?.landing?.kind).toBe("sidebar");
+  // Between two rows until it has rested on this one.
+  await expect.poll(sidebarDrop).toBe("into");
   pointer(window, "pointerup", middleOf(row));
   expect(flying()).toBeNull();
+});
+
+it("flies a tab let go between sidebar rows into the row of the group it makes there", async () => {
+  await renderAppWindow();
+  runWindowCommand("newChat");
+  await settled();
+  runWindowCommand("newTab");
+  await settled();
+  const before = rows().map((row) => row.dataset.groupRow);
+  const tab = document.querySelector("[data-group-up] [data-tab-key]");
+  const [top, next] = rows();
+  if (!tab || !top || !next) {
+    throw new Error("Two tabs and two rows are drawn");
+  }
+  const between = {
+    x: middleOf(top).x,
+    y:
+      (top.getBoundingClientRect().bottom + next.getBoundingClientRect().top) /
+      2,
+  };
+  await carry(tab, between);
+  await expect.poll(sidebarDrop).toBe("between");
+  pointer(window, "pointerup", between);
+  expect(flying()).not.toBeNull();
+  const last = (await flight()).at(-1);
+  const made = rows().find((row) => !before.includes(row.dataset.groupRow));
+  const at = made?.getBoundingClientRect();
+  expect(at && last && Math.abs(last.left - at.left)).toBeLessThanOrEqual(1);
+  expect(
+    at &&
+      last &&
+      Math.abs(last.top + last.height / 2 - (at.top + at.height / 2)),
+  ).toBeLessThanOrEqual(1);
 });
 
 it("grows a tab let go at a lone page's edge from the pointer into the side it makes", async () => {

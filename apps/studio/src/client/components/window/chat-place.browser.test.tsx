@@ -313,7 +313,8 @@ it("keeps a message being edited, words and all, across a switch to another grou
       ...document.querySelectorAll<HTMLElement>(
         "[data-group-up] [data-slot=edit-message-box] button",
       ),
-    ].find((button) => button.textContent === "Cancel") ?? document.body,
+    ].find((button) => button.textContent.startsWith("Cancel")) ??
+      document.body,
   );
   await bringUp("orchard");
   await bringUp("harbor");

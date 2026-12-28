@@ -26,6 +26,7 @@
     "./home-folder": "./src/home-folder.ts",
     "./icons": "./src/icons.ts",
     "./key-address-copy": "./src/key-address-copy.ts",
+    "./link-label": "./src/link-label.ts",
     "./link-text": "./src/link-text.ts",
     "./merge-generators": "./src/merge-generators.ts",
     "./name-match": "./src/name-match.ts",

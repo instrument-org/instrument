@@ -1,10 +1,13 @@
+import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
 import { useBookmarkFolders } from "@/client/bookmarks/folders";
 import {
   bookmarksToOpen,
   useOpenAllBookmarks,
 } from "@/client/bookmarks/open-address";
 import { bookmarksStateAtom } from "@/client/bookmarks/store";
-import { Button } from "@/client/components/ui/button";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -457,12 +460,14 @@ export function BookmarkNameDialog({
             value={value}
           />
           <DialogFooter>
-            <Button onClick={onClose} type="button" variant="outline">
-              Cancel
-            </Button>
-            <Button disabled={!value.trim()} type="submit">
+            <CancelButton onClick={onClose}>Cancel</CancelButton>
+            <DefaultButton
+              variant="default"
+              disabled={!value.trim()}
+              type="submit"
+            >
               {action}
-            </Button>
+            </DefaultButton>
           </DialogFooter>
         </form>
       </DialogContent>

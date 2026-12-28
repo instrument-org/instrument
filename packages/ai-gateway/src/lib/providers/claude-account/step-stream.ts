@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import {
   apiErrorOf,
   assistantErrorText,
+  connectionDropped,
   nextMessage,
   planError,
 } from "./cli-messages";
@@ -72,6 +73,8 @@ export async function pumpStep(
   // Until the reply starts, each user-side entry Claude Code reports (a tool
   // result we answered, a message we sent) is the step's input so far.
   let replying = false;
+  // Fast was turned down for this step, which its result still reports as on.
+  let fastRefused = false;
 
   const finish = (
     finishReason: LanguageModelV4FinishReason,
@@ -138,7 +141,10 @@ export async function pumpStep(
         break;
       }
       case "user": {
-        if (!replying && message.uuid) {
+        // A replayed entry is Claude Code's record of a command of its own,
+        // such as a switch of model, which comes before the message we sent.
+        const isReplay = "isReplay" in message && message.isReplay;
+        if (!replying && !isReplay && message.uuid) {
           session.forkPoint = message.uuid;
         }
         // A search Claude Code ran itself, its call and result reported
@@ -203,10 +209,12 @@ export async function pumpStep(
       }
       case "result": {
         session.contextWindow = contextWindowOf(message, messageModel);
-        session.fastMode = message.fast_mode_state && {
-          disabledReason: message.fast_mode_disabled_reason,
-          state: message.fast_mode_state,
-        };
+        if (!fastRefused) {
+          session.fastMode = message.fast_mode_state && {
+            disabledReason: message.fast_mode_disabled_reason,
+            state: message.fast_mode_state,
+          };
+        }
         finish(finishReasonOf(stopReason), message);
         return;
       }
@@ -221,6 +229,7 @@ export async function pumpStep(
           case "message_start": {
             messageId = event.message.id;
             calledOurs = false;
+            stopReason = null;
             messageModel = event.message.model;
             messageUsage = event.message.usage;
             controller.enqueue({
@@ -434,6 +443,13 @@ export async function pumpStep(
             break;
           }
           case "message_stop": {
+            if (stopReason === null) {
+              // Claude Code closes a message whose connection dropped with a
+              // stop of its own and no reason, then asks again under a new
+              // message. The retry is ours, so what came of this one does not
+              // stay above its answer.
+              throw connectionDropped();
+            }
             stepUsage = addMessageUsage(stepUsage, messageUsage);
             messageUsage = {};
             if (stopReason === "tool_use" && toolCallIds.length > 0) {
@@ -452,12 +468,29 @@ export async function pumpStep(
         }
         break;
       }
+      case "system": {
+        if (
+          message.subtype === "notification" &&
+          message.key === FAST_REFUSED_KEY
+        ) {
+          fastRefused = true;
+          session.fastMode = {
+            // Credits off and credits spent both come as this.
+            disabledReason: "unknown",
+            state: "off",
+          };
+        }
+        break;
+      }
       default: {
         break;
       }
     }
   }
 }
+
+/** Claude Code's notice that the API turned Fast down for want of usage credits. */
+const FAST_REFUSED_KEY = "fast-mode-overage-rejected";
 
 function finishReasonOf(
   stopReason: string | null,

@@ -1,5 +1,8 @@
 import { type AppListItem as App } from "@instrument-org/workspace/client";
-import { Button } from "@/client/components/ui/button";
+import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
 import {
   Dialog,
   DialogBody,
@@ -269,12 +272,12 @@ function AccountForm({
         </p>
       </DialogBody>
       <DialogFooter>
-        <Button onClick={onClose} variant="ghost-muted">
+        <CancelButton onClick={onClose} variant="ghost-muted">
           Cancel
-        </Button>
-        <Button disabled={save.isPending} onClick={submit} variant="brand">
+        </CancelButton>
+        <DefaultButton disabled={save.isPending} onClick={submit}>
           Save
-        </Button>
+        </DefaultButton>
       </DialogFooter>
     </DialogContent>
   );

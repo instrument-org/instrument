@@ -572,6 +572,38 @@ describe("withRecordedClearing", () => {
     ]);
   });
 
+  it("keeps a message sent with send_to_user", () => {
+    const input = { message: "g".repeat(1_500) };
+    const written = [
+      {
+        ...step("a1", []),
+        parts: [
+          {
+            input,
+            metadata: { id: partId("prt_a1_0") },
+            output: { sent: true },
+            state: "output-available",
+            toolCallId: "a1-0",
+            type: "tool-send_to_user",
+          },
+        ],
+      } as unknown as SessionMessage.WithParts,
+      user("u2", "a1"),
+    ];
+    const inputs = withRecordedClearing({
+      messages: written,
+      modelMessages: sent(written),
+      through: messageId("a1"),
+    }).flatMap((message) =>
+      message.role === "assistant" && typeof message.content !== "string"
+        ? message.content.flatMap((part) =>
+            part.type === "tool-call" ? [part.input] : [],
+          )
+        : [],
+    );
+    expect(inputs).toEqual([input]);
+  });
+
   it("keeps the command of a call that handed over an app guide", () => {
     const command = `instrument app guide crm <<'EOF'\n${"g".repeat(1_500)}\nEOF`;
     const written = [

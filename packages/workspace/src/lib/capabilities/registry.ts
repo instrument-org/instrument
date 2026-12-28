@@ -47,6 +47,7 @@ import {
   chatsUnstar,
 } from "./chats";
 import { chatsNew } from "./chats-new";
+import { chatsSend } from "./chats-send";
 import { chatsSchedule } from "./chats-schedule";
 import { computersList } from "./computers";
 import { type Capability } from "./define";
@@ -137,6 +138,7 @@ export const CAPABILITIES: readonly Capability[] = [
   chatsList,
   chatsHistory,
   chatsNew,
+  chatsSend,
   chatsRename,
   chatsArchive,
   chatsUnarchive,

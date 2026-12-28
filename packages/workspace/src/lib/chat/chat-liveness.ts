@@ -6,6 +6,7 @@ import { actionLog } from "../actions/log";
 import { mayShareActions } from "../actions/sharing";
 import { type PreferenceReads } from "../settings/preference-reads";
 import { type TabHost } from "../tab-host";
+import { NO_WINDOW_OPEN } from "../../schemas/window-tab";
 import { readTabs, WINDOW_TAB_TIMEOUT_MS } from "./window-tab";
 
 /** How far back the action log is read for when the person last looked at a chat. */
@@ -28,10 +29,17 @@ export interface ChatLiveness {
 const CLOSED: ChatLiveness = { onScreen: false, open: false };
 
 /**
+ * How the windows answered when asked for their tabs: with them (`read`), not
+ * in time (`unanswered`), so which chats are open is not known, or there was
+ * no window to ask (`none`).
+ */
+export type WindowsAnswer = "none" | "read" | "unanswered";
+
+/**
  * Every chat's liveness on this computer, read once for a look across the
  * chats: the windows asked as `window list` asks them, and the action log
- * for the chats the person brought on screen. No window to ask leaves every
- * chat closed; a window that does not answer in time is taken as none.
+ * for the chats the person brought on screen. Without the windows' tabs
+ * every chat is given as closed, and `windows` says why.
  */
 export async function chatLiveness({
   askedBy,
@@ -41,26 +49,50 @@ export async function chatLiveness({
   askedBy: ChatId;
   preferences: Pick<PreferenceReads, "mayShareActions">;
   tabHost: Pick<TabHost, "tabs">;
-}): Promise<(chatId: ChatId) => ChatLiveness> {
-  const [tabs, seen] = await Promise.all([
+}): Promise<{
+  of: (chatId: ChatId) => ChatLiveness;
+  windows: WindowsAnswer;
+}> {
+  const [{ tabs, windows }, seen] = await Promise.all([
     chatTabs(tabHost, askedBy),
     seenChats(preferences),
   ]);
-  return (chatId) => {
-    const address = chatAddressOf(chatId);
-    const seenAt = seen.get(chatId);
-    return {
-      ...(tabs.get(address) ?? CLOSED),
-      ...(seenAt === undefined ? {} : { seenAt }),
-    };
+  return {
+    of: (chatId) => {
+      const seenAt = seen.get(chatId);
+      return {
+        ...(tabs.get(chatAddressOf(chatId)) ?? CLOSED),
+        ...(seenAt === undefined ? {} : { seenAt }),
+      };
+    },
+    windows,
   };
+}
+
+/**
+ * Whether a chat has a tab in any tab group of any window here, the ones no
+ * window shows included, or why that can't be said.
+ */
+export async function chatOpenness(
+  tabHost: Pick<TabHost, "tabs">,
+  chatId: ChatId,
+  askedBy: ChatId,
+): Promise<"closed" | "open" | Exclude<WindowsAnswer, "read">> {
+  const { tabs, windows } = await chatTabs(tabHost, askedBy);
+  if (windows !== "read") {
+    return windows;
+  }
+  return tabs.has(chatAddressOf(chatId)) ? "open" : "closed";
 }
 
 /** The chats with a tab in any window, by their address, and whether one is up where a window shows it. */
 async function chatTabs(
   tabHost: Pick<TabHost, "tabs">,
   askedBy: ChatId,
-): Promise<Map<string, Omit<ChatLiveness, "seenAt">>> {
+): Promise<{
+  tabs: Map<string, Omit<ChatLiveness, "seenAt">>;
+  windows: WindowsAnswer;
+}> {
   const tabs = new Map<string, Omit<ChatLiveness, "seenAt">>();
   const listed = await readTabs({
     action: { kind: "list" },
@@ -69,9 +101,19 @@ async function chatTabs(
     tabHost,
     timeoutMs: WINDOW_TAB_TIMEOUT_MS,
   }).catch(() => undefined);
-  const windows =
-    listed !== undefined && "answer" in listed ? listed.answer.windows : [];
-  for (const window of windows ?? []) {
+  // With no window open the app answers for itself, with no window in the
+  // list. One that is open and says nothing in time is refused.
+  if (listed === undefined || "refused" in listed) {
+    return {
+      tabs,
+      windows: listed?.refused === NO_WINDOW_OPEN ? "none" : "unanswered",
+    };
+  }
+  const { windows = [] } = listed.answer;
+  if (windows.length === 0) {
+    return { tabs, windows: "none" };
+  }
+  for (const window of windows) {
     for (const group of window.groups) {
       const groupShown =
         group.isShown !== false && group.outOfSight === undefined;
@@ -87,7 +129,7 @@ async function chatTabs(
       }
     }
   }
-  return tabs;
+  return { tabs, windows: "read" };
 }
 
 /** When the person last brought each chat on screen, as the action log keeps it, while they share what they do with chats. */

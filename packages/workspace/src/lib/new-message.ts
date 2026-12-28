@@ -377,9 +377,10 @@ export async function newMessage({
   }
 
   const isChat = sessionRole(chatId, sessionId) === "chat";
-  if (isChat) {
+  if (isChat && !fromChat) {
     // Every card of the chat's but one to run a command as an administrator
     // goes once the person writes, which only this message tells the agent.
+    // One from another chat closes none.
     // Whichever computer sends knows it: the chat's records have every ask.
     const closedCardsPart = await createClosedCardsPart({
       answers: picked?.ask,

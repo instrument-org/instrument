@@ -14,6 +14,7 @@
  * (`sharedBrowser`), each page tab is a real page there instead, which every
  * session of the chat reaches through the bridge and `read` reads.
  */
+import { chatAddressOf } from "@instrument-org/shared";
 import { pageTextOf, READ_PAGE_TEXT } from "@instrument-org/shared/page-text";
 
 import {
@@ -53,6 +54,9 @@ import { tabsAnswering } from "../../src/test/helpers/answer-tabs";
 import { type WorkspaceServices } from "../../src/lib/workspace-services";
 import { createTablessPagesHost } from "../../src/test/helpers/tabless-pages-host";
 import { type SharedChrome } from "./shared-chrome";
+
+const isChatAddress = (address: string) =>
+  address.startsWith(chatAddressOf(""));
 
 /** The group of the window `window new` opens. */
 const NEW_WINDOW_GROUP = "group:stand-in-new-window";
@@ -222,12 +226,12 @@ export function createStandInWindow(
   const apart = new Map<string, StandInTab>();
 
   /** The user's other tab groups in the case's window, which it lists after the chat's own. */
-  let besides: ListedGroup[] = [];
+  let besides: ListedGroup[] | undefined;
 
-  /** A list's answer, with the case's other groups and the window `window new` opened behind the case's own, once there are any. */
+  /** A list's answer, with every group of every window once the case names the other groups, or `window new` opened a window behind the case's own. */
   const withApart = (answer: WindowTabAnswer): WindowTabAnswer => {
     const own = answer.read?.layout;
-    if ((apart.size === 0 && besides.length === 0) || !own) {
+    if ((apart.size === 0 && besides === undefined) || !own) {
       return answer;
     }
     return {
@@ -235,7 +239,7 @@ export function createStandInWindow(
       windows: [
         // A stand-in group goes by its id, as a list names one it has no row for.
         {
-          groups: [{ ...own, title: own.group.id }, ...besides],
+          groups: [{ ...own, title: own.group.id }, ...(besides ?? [])],
           isThisWindow: true,
         },
         ...(apart.size === 0
@@ -388,7 +392,11 @@ export function createStandInWindow(
       address: tab.at,
       byAgent: true,
       id: tab.id,
-      kind: tab.kind === "page" ? "website" : "file",
+      kind: isChatAddress(tab.at)
+        ? "chat"
+        : tab.kind === "page"
+          ? "website"
+          : "file",
       title: tab.at,
     };
     if (!show && layout.sides.length === 1) {
@@ -942,9 +950,9 @@ export function createStandInWindow(
     },
     /** Whether a page is on screen, for what an agent is told only of one that is. */
     isDrawn: (targetId: string) => drawn.has(targetId),
-    /** Lists the other tab groups a case says the window has, none when it names none. */
+    /** Lists the other tab groups a case says the window has. */
     listBesides(groups: readonly ListedGroup[] | undefined) {
-      besides = structuredClone([...(groups ?? [])]);
+      besides = groups && structuredClone([...groups]);
     },
     /** Keeps the bookmarks a case says the user has. */
     keep(listed: readonly ListedBookmark[] | undefined) {

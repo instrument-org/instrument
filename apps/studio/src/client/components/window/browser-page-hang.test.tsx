@@ -49,7 +49,7 @@ it("asks over the page from the window's top, and Return waits", async () => {
   expect(container.contains(question)).toBe(false);
   expect(question.closest(".fixed")).not.toBeNull();
   expect(question.textContent).toBe(
-    "This page isn’t respondingYou can wait for forum.example to respond, or reload the page. Reloading loses anything you typed on it.ReloadWait",
+    "This page isn’t respondingYou can wait for forum.example to respond, or reload the page. Reloading loses anything you typed on it.ReloadWait↩",
   );
   // Return presses the focused button.
   const waitButton = screen.getByRole("button", { name: "Wait" });

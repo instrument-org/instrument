@@ -428,6 +428,11 @@ jobs:
       needs.build.result == 'success' &&
       needs.newer_release.result == 'success' &&
       needs.newer_release.outputs.superseded != 'true'
+    # Holds the bucket's key and the Linux feed key, which only a run from main
+    # or a release tag can read (docs/architecture/releasing.md).
+    environment:
+      name: release
+      deployment: false
     permissions:
       contents: write
 

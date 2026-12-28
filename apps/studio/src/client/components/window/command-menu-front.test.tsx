@@ -250,7 +250,6 @@ describe("the command menu's actions for the tab in front", () => {
     await screen.findByRole("button", { name: /Export/ });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Top result",
         "Export as Markdown… · This chat",
         "Search the web for “export”",
         "Start a chat",
@@ -265,10 +264,8 @@ describe("the command menu's actions for the tab in front", () => {
     await screen.findByRole("button", { name: "Send Feedback… · This chat" });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Commands",
         "Send Feedback… · This chat",
-        "# Settings",
-        "Ask for feedback · About",
+        "Ask for feedback · Settings › About",
         "Search the web for “feedback”",
         "Start a chat",
       ]
@@ -398,7 +395,6 @@ describe("the command menu's open tabs", () => {
     await screen.findByRole("button", { name: "Roofer quotes" });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Top result",
         "Roofer quotes",
         "Search the web for “roofer”",
         "Start a chat",
@@ -424,9 +420,7 @@ describe("the command menu's open tabs", () => {
     await screen.findByRole("button", { name: /quotes\.md/ });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Top result",
         "quotes.md · sam",
-        "# Files",
         "quotes.csv · Instrument",
         "Search the web for “quotes”",
         "Start a chat",
@@ -447,7 +441,6 @@ describe("the command menu's open tabs", () => {
     });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Top result",
         "quotes.csv · Suite plansSwitch to tab",
         "Search the web for “quotes”",
         "Start a chat",
@@ -468,13 +461,15 @@ describe("the command menu's open tabs", () => {
     front.tab = CHAT_TAB;
     front.all = [CHAT_TAB, NEW_TAB];
     const { rerender } = renderWithProviders(<MenuRows words="roofer" />);
+    expect(
+      await screen.findAllByRole("button", { name: "Roofer quotes" }),
+    ).toHaveLength(1);
 
-    await screen.findByRole("button", { name: "Roofer quotes" });
-    expect(screen.queryByText("# Open tabs")).toBeNull();
-
+    // The command, and no tab of the same name.
     rerender(<MenuRows words="new" />);
-    await screen.findByText("# Commands");
-    expect(screen.queryByText("# Open tabs")).toBeNull();
+    expect(
+      await screen.findAllByRole("button", { name: "New Tab" }),
+    ).toHaveLength(1);
   });
 });
 
@@ -494,12 +489,15 @@ describe("the command menu's open tab at one of the app's own pages", () => {
     await screen.findByRole("button", { name: "Settings" });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Top result",
         "Settings",
-        "# Instrument",
         "Apps Settings · Settings",
         "History Settings · Settings",
         "Labs · Settings",
+        "About · Settings",
+        "Memory · Settings",
+        "Skills · Settings",
+        "Account · Settings",
+        "Storage · Settings",
         "Search the web for “settings”",
         "Start a chat",
       ]
@@ -575,7 +573,6 @@ describe("the command menu's tab groups", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Suite plans" }));
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Top result",
         "Suite plans",
         "Search the web for “suite”",
         "Start a chat",

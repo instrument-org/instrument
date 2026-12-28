@@ -870,8 +870,8 @@ export interface EvalCase {
   viewing?: SessionMessageDataPart.ViewContextDataPart;
   /** The bookmarks the user has, which the stand-in window lists and changes. One window serves a whole run, so run such a case alone. */
   bookmarks?: ListedBookmark[];
-  /** The user's other tab groups in the window, which the stand-in window lists after the chat's own. */
-  otherGroups?: ListedGroup[];
+  /** The user's other tab groups in the window, which the stand-in window lists after the chat's own, none for a window with the chat's alone; without it no window is open. A function is asked after `setup`, for tabs on what it made. */
+  otherGroups?: (() => ListedGroup[]) | ListedGroup[];
   /**
    * The tab group the chat works in as the case's message was sent, as the
    * window reads it: the notes on the message say it and what changed since,
@@ -1082,6 +1082,7 @@ async function settledPythonBase() {
 export async function buildEvalWorkspace(
   evals: readonly EvalCase[],
   {
+    defaultModel,
     personFolder,
     providerConfigs,
     reasoningEffort,
@@ -1090,6 +1091,7 @@ export async function buildEvalWorkspace(
     throughMain = (given) => given,
     workspaceRootDir,
   }: {
+    defaultModel?: AIGatewayModelURI.Type;
     personFolder: string;
     providerConfigs: AIGatewayProviderConfig.Type[];
     reasoningEffort?: ReasoningEffort;
@@ -1292,6 +1294,10 @@ export async function buildEvalWorkspace(
           ...(evals.some((evalCase) => evalCase.noVideoProvider) && {
             videoModelURI: () => Promise.resolve(undefined),
           }),
+          // As the app always has one: what a chat with no model chosen runs on.
+          ...(defaultModel && {
+            defaultModelURI: () => Promise.resolve(defaultModel),
+          }),
           ...(evals.some((evalCase) => evalCase.noImageProvider) && {
             imageModelURI: () => Promise.resolve(undefined),
           }),
@@ -1489,6 +1495,7 @@ export async function runEvals(
     standInWindow,
     stop,
   } = await buildEvalWorkspace(evals, {
+    defaultModel: AIGatewayModelURI.Schema.parse(models[0]),
     personFolder,
     providerConfigs,
     reasoningEffort,
@@ -1566,7 +1573,6 @@ export async function runEvals(
         write(`${evalPrefix(label)}${c.dim}Starting...${c.reset}\n`);
 
         standInWindow.keep(evalCase.bookmarks);
-        standInWindow.listBesides(evalCase.otherGroups);
         standInWindow.showPicture(
           evalCase.windowPicture === undefined
             ? undefined
@@ -1578,6 +1584,11 @@ export async function runEvals(
           }
           await evalCase.setup?.();
           // After setup, so a tab can be at an address the setup serves.
+          standInWindow.listBesides(
+            typeof evalCase.otherGroups === "function"
+              ? evalCase.otherGroups()
+              : evalCase.otherGroups,
+          );
           standInWindow.seed(evalCase.viewing);
           await standInWindow.lay(evalCase.layout);
           if (evalCase.actions) {

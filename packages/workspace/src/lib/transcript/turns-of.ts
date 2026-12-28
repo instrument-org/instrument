@@ -1,3 +1,4 @@
+import { type ChatMessageSent } from "../../schemas/chat-message-sent";
 import { isEqual } from "radashi";
 
 import { type SessionMessage } from "../../schemas/session/message";
@@ -79,6 +80,12 @@ export type TurnRow =
       isOpen: boolean;
       kind: "ask";
       part: SessionMessagePart.ToolPart;
+    }
+  | {
+      /** A message the agent sent to another of the person's chats. */
+      id: string;
+      kind: "chat-message";
+      message: ChatMessageSent;
     }
   | {
       /** What it draws: see `ErrorOutcome`. */
@@ -1295,6 +1302,20 @@ function rowsOf(
           continue;
         }
         placeVideos();
+        // A message to another chat is a line of its own, in the place of the
+        // call that sent it.
+        const messages: TurnRow[] = (part.chatMessagesSent ?? []).map(
+          (sentMessage, at) => ({
+            id: `message-${part.metadata.id}-${at.toString()}`,
+            kind: "chat-message",
+            message: sentMessage,
+          }),
+        );
+        if (messages.length > 0) {
+          open = undefined;
+          saidAfter = undefined;
+          rows.push(...messages);
+        }
         const started = part.startedTasks ?? [];
         const sent = part.sentTasks ?? [];
         // A call that starts a task or sends one work is its card from the
@@ -1309,6 +1330,9 @@ function rowsOf(
             part.status === "running" ||
             part.status === "writing");
         if (started.length === 0 && sent.length === 0 && !pending) {
+          if (messages.length > 0) {
+            continue;
+          }
           stepInto(part, {
             isRunEnd: endsRun(part, message, next),
           });
@@ -1372,7 +1396,14 @@ function rowsOf(
         part.type !== "data-modelChange" &&
         drawsNote(part)
       ) {
-        rows.push({ id: part.metadata.id, kind: "note", part });
+        // What a turn did is recorded once it is over, after the card it
+        // ended on, and happened before that card asked anything.
+        const before = rows.findLastIndex((row) => !isCardOf(row, message));
+        rows.splice(before + 1, 0, {
+          id: part.metadata.id,
+          kind: "note",
+          part,
+        });
       }
     }
     if (outcome && outcome.draws !== "none") {
@@ -1423,6 +1454,11 @@ function rowsOf(
   return rows;
 }
 
+/** Whether a row is a card this message put up. */
+function isCardOf(row: TurnRow, message: TranscriptMessage): boolean {
+  return row.kind === "ask" && row.part.metadata.messageId === message.id;
+}
+
 /** A row beside the turn's work and words: what happened, or a video it asked for. */
 export function isAside(row: TurnRow): boolean {
   return (
@@ -1435,9 +1471,16 @@ function isSentRow(row: TurnRow): boolean {
   return row.kind === "text" && row.part.metadata.sentBy !== undefined;
 }
 
-/** A video's space, or a clip that came: always in view, whatever its turn folds. */
-function isVideoRow(row: TurnRow): boolean {
-  return row.kind === "video-spaces" || row.kind === "videos";
+/**
+ * A video's space, a clip that came, or a message to another chat: always in
+ * view, whatever its turn folds.
+ */
+function staysInView(row: TurnRow): boolean {
+  return (
+    row.kind === "chat-message" ||
+    row.kind === "video-spaces" ||
+    row.kind === "videos"
+  );
 }
 
 /**
@@ -1801,8 +1844,8 @@ function isRunningRow(row: ActivityRow): boolean {
  * anything answers the message at once, so it stays above the fold. Notes
  * under the reply (what the turn did to the person's setup or chats) are
  * outside the work and stay in view, so they keep nothing open. A video's
- * space, a clip that came, or words sent to be read whole stay in view
- * wherever they are.
+ * space, a clip that came, a message to another chat, or words sent to be read
+ * whole stay in view wherever they are.
  */
 function foldedRows(
   all: readonly TurnRow[],
@@ -1836,7 +1879,7 @@ function foldedRows(
   const drawsNothing = (row: TurnRow) =>
     row.kind === "error" && row.draws === "nothing";
   const readsAsWords = (row: TurnRow) =>
-    row.kind === "text" || isVideoRow(row) || drawsNothing(row);
+    row.kind === "text" || staysInView(row) || drawsNothing(row);
   const isSettled = (row: TurnRow) =>
     readsAsWords(row) ||
     isFoldableNote(row) ||
@@ -1859,7 +1902,7 @@ function foldedRows(
   return {
     ids: new Set(
       work
-        .filter((row) => !isVideoRow(row) && !isSentRow(row))
+        .filter((row) => !staysInView(row) && !isSentRow(row))
         .map((row) => row.id),
     ),
     lineAt: work[0]?.id,
@@ -1917,7 +1960,7 @@ function correctedFoldedRows(
   const settled = after.every(
     (row) =>
       row.kind === "text" ||
-      isVideoRow(row) ||
+      staysInView(row) ||
       (row.kind === "activity" &&
         !isRunningRow(row) &&
         !row.steps.some((step) => step.blocked)),
@@ -1925,7 +1968,7 @@ function correctedFoldedRows(
   if (
     before.ids.size === 0 ||
     !settled ||
-    after.findLast((row) => !isVideoRow(row))?.kind !== "text"
+    after.findLast((row) => !staysInView(row))?.kind !== "text"
   ) {
     return { ids: new Set(), lineAt: undefined };
   }

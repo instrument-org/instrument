@@ -250,7 +250,15 @@ function frontMatter(own: FoldedSession, id: ChatId): string {
 
 /** Who the message is from, as the chat shows it. */
 function speaker(message: SessionMessage.WithParts): string {
-  return message.role === "user" ? "You" : APP_NAME;
+  return message.role === "user" &&
+    !message.parts.some((part) => part.type === "data-fromChat")
+    ? "You"
+    : APP_NAME;
+}
+
+/** Another chat's title, which opens it. */
+function linkTo({ chat, title }: { chat: ChatId; title: string }): string {
+  return `[${title}](${chatAddressOf(chat)})`;
 }
 
 /**
@@ -282,6 +290,11 @@ function visibleBlock(part: SessionMessagePart.Type): string | undefined {
     default: {
       if (isDataPart(part)) {
         return dataBlock(part);
+      }
+      if (part.type === "tool-bash" && part.state === "output-available") {
+        return part.output.chatMessagesSent
+          ?.map((sent) => `Messaged ${linkTo(sent)}:\n\n${sent.text}`)
+          .join("\n\n");
       }
       return isToolPart(part) && CARD_TOOLS.has(part.type)
         ? card(part)
@@ -379,9 +392,11 @@ const DATA_BLOCKS: {
   },
   videoEvent: (part) =>
     part.data.videos.map((video) => videoOutcomeLine(video)).join("\n"),
-  fromChat: {
-    leftOut: "it is on a task's messages, and the file writes the chat's own",
-  },
+  // The words of another chat; a task's messages are not written here.
+  fromChat: (part) =>
+    part.data.from === undefined
+      ? undefined
+      : `From ${linkTo(part.data.from)}:\n\n${part.data.text}`,
   modelChange: (part) => {
     const { from, to } = part.data;
     return `Switched the model from ${from.name ?? from.modelId} to ${to.name ?? to.modelId}.`;

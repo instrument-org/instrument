@@ -1,3 +1,5 @@
+import { ShortcutKeys } from "@/client/components/shortcut-keys";
+import { CancelButton } from "@/client/components/ui/answer-buttons";
 import { MESSAGE_FOOTER_ICON_SIZE, SHARED } from "@/client/lib/styles";
 import { cn } from "@/client/lib/utils";
 import { ArrowUpIcon } from "@phosphor-icons/react/ArrowUp";
@@ -301,9 +303,9 @@ function EditWhenDone({
         value={words}
       />
       <div className="flex gap-2">
-        <Button onClick={onCancel} size="sm" variant="ghost">
+        <CancelButton onClick={onCancel} size="sm" variant="ghost">
           Cancel
-        </Button>
+        </CancelButton>
         <Button
           onClick={() => {
             onSave(words);
@@ -312,6 +314,7 @@ function EditWhenDone({
           variant="brand"
         >
           Save
+          <ShortcutKeys accelerator="Enter" aria-hidden />
         </Button>
       </div>
     </div>

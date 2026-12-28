@@ -1,4 +1,4 @@
-import { fetchModel } from "@instrument-org/ai-gateway";
+import { type AIGatewayModelURI, fetchModel } from "@instrument-org/ai-gateway";
 
 import { chatModelURI } from "../../chat-settings";
 import { type ChatId } from "../../../schemas/chat-id";
@@ -21,6 +21,33 @@ export async function chatModel(
       `${command}: this conversation has not chosen a model yet, so there is none to run a task on.`,
     );
   }
+  return await modelAt(command, modelURI, models);
+}
+
+/**
+ * The model a message from another chat runs on in the chat `chatId`: the one
+ * its picker is on, or this computer's default where none was ever chosen in
+ * it, as it would for a message the user typed there.
+ */
+export async function messagedChatModel(
+  command: string,
+  { chatId, models }: { chatId: ChatId; models: ModelAccess },
+) {
+  const modelURI =
+    (await chatModelURI(models, chatId)) ?? (await models.defaultModelURI?.());
+  if (!modelURI) {
+    throw new Error(
+      `${command}: ${chatId} has no model chosen, and this computer has no default model to run it on.`,
+    );
+  }
+  return await modelAt(command, modelURI, models);
+}
+
+async function modelAt(
+  command: string,
+  modelURI: AIGatewayModelURI.Type,
+  models: ModelAccess,
+) {
   const result = await fetchModel({
     captureException: report,
     configs: models.getAIProviderConfigs(),

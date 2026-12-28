@@ -24,11 +24,11 @@ import {
  *   or past it, leaves Favorites, as Finder's sidebar lets go of one.
  * - `attach`: a place goes with the message in a composer's box, as its
  *   folder dragged from Files' listing does; a chat goes as its chip, and
- *   a file, folder or web page's tab as its file, folder or link, the tab
- *   staying where it is.
+ *   a file, folder or web page dragged by its tab's address field as its
+ *   file, folder or link, the tab staying where it is.
  *
- * Let go where nothing takes it, a bookmark stays where it is kept, as in a
- * browser's bar.
+ * Let go where nothing takes it, past the window's edge included, a bookmark
+ * or a folder of the bar stays where it is kept.
  *
  * A bookmark, a shortcut at the bar's start or in the side panel, or a
  * place held is a piece of the window, as a tab is, which no page's content
@@ -58,10 +58,13 @@ export function outcomeOf(
   landing: Landing | undefined,
   {
     groupTitle = () => undefined,
+    isPointerElsewhere = false,
     tabCount = 1,
   }: {
     /** A group's name, which the line names it by. */
     groupTitle?: (group: string) => string | undefined;
+    /** Whether another window holds it, so the pointer here cannot say a page's middle opens it. */
+    isPointerElsewhere?: boolean;
     /** How many tabs a whole group or a split's side held brings, said where it goes to a strip. */
     tabCount?: number;
   } = {},
@@ -129,7 +132,7 @@ export function outcomeOf(
       // or a page's middle, which only the pointer says.
       if (landing.isMiddle) {
         return opensAsBookmark(held) && held.kind === "link"
-          ? goes(undefined)
+          ? goes(isPointerElsewhere ? "Open in a new tab" : undefined)
           : nothing;
       }
       if (isPageOwnPlace(held) || (opensAsBookmark(held) && !landing.split)) {
@@ -206,9 +209,6 @@ export function outcomeOf(
         landing.tab !== undefined
         ? { does: "attach", line: undefined }
         : nothing;
-    }
-    case "window": {
-      return goes("Open in a new window");
     }
   }
 }

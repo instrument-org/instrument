@@ -1,6 +1,6 @@
+import { DefaultButton } from "@/client/components/ui/answer-buttons";
 import { sidebarOpenAtom } from "@/client/atoms/tab-groups";
 import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
-import { Button } from "@/client/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -151,14 +151,13 @@ function TabGroupsIntro({
               Work with chats, websites, apps and files side by side in flexible
               tab&nbsp;groups. Here’s a quick look at what’s changed.
             </DialogDescription>
-            <Button
+            <DefaultButton
               className="mt-7 px-8 text-[15px]"
               onClick={toGroups}
               size="lg"
-              variant="brand"
             >
               Continue
-            </Button>
+            </DefaultButton>
           </div>
         </DialogContent>
       </Dialog>

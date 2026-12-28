@@ -179,15 +179,9 @@ describe("asking about names already taken", () => {
     const settled = askAbout([FILE_OVER_FILE]);
 
     expect(screen.getByRole("alertdialog").textContent).toMatchInlineSnapshot(
-      `"“notes.txt” already exists in “Reports”Do you want to replace it with the one you’re moving?In “Reports”The one you’re movingStopReplaceKeep Both"`,
+      `"“notes.txt” already exists in “Reports”Do you want to replace it with the one you’re moving?In “Reports”The one you’re movingStopEscReplaceKeep Both↩"`,
     );
-    await waitFor(
-      () => {
-        expect(document.activeElement?.textContent).toBe("Keep Both");
-      },
-      { interval: 1 },
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Keep Both" }));
+    fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Enter" });
 
     await waitFor(
       () => {

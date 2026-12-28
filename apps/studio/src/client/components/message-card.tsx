@@ -1,3 +1,4 @@
+import { CancelButton } from "@/client/components/ui/answer-buttons";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ArrowCounterClockwise";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { CopyButton } from "@/client/components/copy-button";
@@ -808,7 +809,7 @@ export function MessageCard({
       {settled &&
         (isEditing ? (
           <ChatBoxActions>
-            <Button
+            <CancelButton
               onClick={() => {
                 setDraft(undefined);
               }}
@@ -816,7 +817,7 @@ export function MessageCard({
               variant="ghost-muted"
             >
               Cancel
-            </Button>
+            </CancelButton>
             <Button onClick={finishEditing} size="compact" variant="brand">
               Done
               <ShortcutKeys accelerator="CmdOrCtrl+Enter" aria-hidden />

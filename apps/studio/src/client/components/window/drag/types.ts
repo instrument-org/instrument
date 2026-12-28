@@ -131,10 +131,8 @@ export type Held =
  * rows; turn a new tab into it, or open in a strip's tab in place of what it
  * shows; trade a split's sides; stand among the bookmarks on the bar; stand among the rows of
  * Files' Favorites, or go into the folder of one; leave Favorites, for one of
- * its places let go where nothing takes it; go with a message, for a place
- * or a chat let go on the box of the composer `box` names; or go to a window of its
- * own: a whole group pulled free of the sidebar, or a link let go past the
- * window's edge.
+ * its places let go where nothing takes it; or go with a message, for a
+ * place or a chat let go on the box of the composer `box` names.
  */
 export type Landing =
   | {
@@ -229,8 +227,7 @@ export type Landing =
       root?: BookmarkRoot;
       /** On the Bookmarks page, the row it is drawn at: a line before or after it, or the row ringed as what it goes into. */
       row?: { at: "after" | "before" | "into"; id: string };
-    }
-  | { kind: "window" };
+    };
 
 /**
  * What the pointer path holds: a piece of the window itself, a tab, a

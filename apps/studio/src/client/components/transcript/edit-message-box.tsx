@@ -1,3 +1,4 @@
+import { CancelButton } from "@/client/components/ui/answer-buttons";
 import { type TurnOpener, type ChatId } from "@instrument-org/workspace/client";
 import { useStore } from "jotai";
 import {
@@ -17,7 +18,6 @@ import {
 } from "../prompt-input";
 import { useDraftStaging } from "../draft-staging";
 import { normalizeAttachmentFilePath } from "../sent-file-chips";
-import { Button } from "../ui/button";
 import { type MessageEditing } from "./message-editing";
 import { editDraftKey, editItems } from "./open-edits";
 import { useTranscriptHostPaths } from "./transcript-data";
@@ -124,14 +124,14 @@ export function EditMessageBox({
       <PromptInput
         autoResizeMaxHeight={400}
         besidePlus={
-          <Button
+          <CancelButton
             disabled={isSending}
             onClick={editing.onCancel}
             size="sm"
             variant="ghost"
           >
             Cancel
-          </Button>
+          </CancelButton>
         }
         draftKey={draftKey}
         isLoading={isSending}

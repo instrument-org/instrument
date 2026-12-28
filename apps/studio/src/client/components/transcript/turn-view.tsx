@@ -37,6 +37,8 @@ import { AssistantMessage } from "../assistant-message";
 import { AssistantMessagesFooter } from "../assistant-messages-footer";
 import { ClipsDrawnContext } from "../clips-drawn-context";
 import { SentFileChips } from "../sent-file-chips";
+import { ChatMessageLine } from "./chat-message-line";
+import { ChatTitleLink } from "./chat-title-link";
 import { PickedFilesLine } from "./picked-files-line";
 import { ChatSeparatorRow } from "../chat-separator";
 import { ModelChangeNote } from "../model-change-note";
@@ -188,6 +190,7 @@ function kindOfRow(row: TurnRow): RowKind {
   switch (row.kind) {
     case "activity":
     case "ask":
+    case "chat-message":
     case "error":
     case "video-spaces": {
       return "line";
@@ -488,7 +491,7 @@ function OpenerView({
           <SentFileChips chatId={chatId} files={files} />
         </div>
       )}
-      {fromChat && <AssignmentBubble fromChat={fromChat} />}
+      {fromChat && <FromChatBubble fromChat={fromChat} isQueued={isQueued} />}
       {text && (
         <UserMessage
           isQueued={isQueued}
@@ -525,12 +528,25 @@ function OpenerView({
   );
 }
 
-/** What the chat told a task: its words, not the person's, so gray and labeled. */
-function AssignmentBubble({
+/** What a chat told a task or another chat: its words, not the person's, so gray and labeled. */
+function FromChatBubble({
   fromChat,
+  isQueued,
 }: {
   fromChat: NonNullable<TurnOpener["fromChat"]>;
+  isQueued: boolean;
 }) {
+  const { from } = fromChat;
+  if (from) {
+    return (
+      <div className="group flex w-full flex-col items-end gap-1">
+        <span className="max-w-full truncate pr-1 text-xs text-muted-foreground select-none">
+          From <ChatTitleLink chat={from.chat} title={from.title} />
+        </span>
+        <MessageBubble isQueued={isQueued} text={fromChat.text} tone="chat" />
+      </div>
+    );
+  }
   return (
     <div className="group flex w-full flex-col items-end gap-1">
       <span className="pr-1 text-xs text-muted-foreground select-none">
@@ -1303,6 +1319,9 @@ function RowView({
     }
     case "ask": {
       return <AskRow chatId={chatId} part={row.part} />;
+    }
+    case "chat-message": {
+      return <ChatMessageLine row={row} />;
     }
     case "error": {
       return (

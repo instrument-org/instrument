@@ -1,4 +1,5 @@
 import { APP_NAME_SLUG, instrumentLinkOf } from "@instrument-org/shared";
+import { LINK_LABEL, linkLabelOf } from "@instrument-org/shared/link-label";
 
 /** An app named in a prompt: what it is called, and the slug its address carries. */
 export interface AppMention {
@@ -23,17 +24,19 @@ export type AppMentionSegment =
 // the model. The label is the name as the person reads it; the address is
 // checked by the app's own link parser below, so only a link into the app
 // matches.
-const APP_LINK_PATTERN =
-  /\[([^\]\n]+)\]\(([a-z][\w+.-]*:\/\/(?:app|project)\/[\w.:-]+)\)/g;
+const APP_LINK_PATTERN = new RegExp(
+  String.raw`\[(${LINK_LABEL})\]\(([a-z][\w+.-]*://(?:app|project)/[\w.:-]+)\)`,
+  "g",
+);
 
 /** The wire form the composer serializes an app mention to. */
 export function appMentionToken(app: AppMention) {
-  return `[${app.name}](${APP_NAME_SLUG}://app/${app.slug})`;
+  return `[${linkLabelOf(app.name)}](${APP_NAME_SLUG}://app/${app.slug})`;
 }
 
 /** The wire form the composer serializes a project mention to. */
 export function projectMentionToken(project: ProjectMention) {
-  return `[${project.name}](${APP_NAME_SLUG}://project/${project.id})`;
+  return `[${linkLabelOf(project.name)}](${APP_NAME_SLUG}://project/${project.id})`;
 }
 
 /** Split one line into the apps and projects it names and the text around them. */

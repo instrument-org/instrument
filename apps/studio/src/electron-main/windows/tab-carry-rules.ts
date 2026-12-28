@@ -1,4 +1,4 @@
-import { type GroupTabLanding } from "@/shared/tabs";
+import { type HeldLanding } from "@/shared/tabs";
 import { clamp } from "radashi";
 
 /** How far below a new window's top the pointer stands when a tab is let go in the open. */
@@ -24,7 +24,7 @@ export type CarryPhase<W> =
       /** Where the tab stands in the strip, as the window showing it says. */
       landsAt?: number;
       /** Where a tab group's tab lands in the window, as that window says: none over anywhere that takes none. */
-      landsOn?: GroupTabLanding;
+      landsOn?: HeldLanding;
       kind: "docked";
       window: W;
     }

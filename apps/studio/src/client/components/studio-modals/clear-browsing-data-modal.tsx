@@ -1,6 +1,9 @@
+import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
 import { clearBrowsingDataModalAtom } from "@/client/atoms/clear-browsing-data-modal";
 import { ACTIONS_KEY } from "@/client/components/activity/activity-keys";
-import { Button } from "@/client/components/ui/button";
 import {
   ClearBox,
   TimeRangeField,
@@ -169,17 +172,16 @@ function ClearBrowsingDataContent({
       </DialogBody>
 
       <DialogFooter>
-        <Button onClick={onClose} variant="outline">
-          Cancel
-        </Button>
-        <Button
+        <CancelButton onClick={onClose}>Cancel</CancelButton>
+        <DefaultButton
+          variant="default"
           disabled={!anyPicked || clear.isPending}
           onClick={() => {
             clear.mutate();
           }}
         >
           Clear data
-        </Button>
+        </DefaultButton>
       </DialogFooter>
     </DialogContent>
   );

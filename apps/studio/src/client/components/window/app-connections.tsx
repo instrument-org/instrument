@@ -1,4 +1,5 @@
 import { type AppListItem as App } from "@instrument-org/workspace/client";
+import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { Button } from "@/client/components/ui/button";
 import {
   AlertDialog,
@@ -689,11 +690,13 @@ function OfferedSignIn({
               variant="outline"
             >
               Not now
+              <ShortcutKeys accelerator="Escape" aria-hidden />
             </Button>
             <SignInButton
               busy={isAdding}
               canSignInHere={Boolean(browser)}
               first={firstSignInDestination(app)}
+              isDefault
               onCancel={() => {
                 setIsOpen(false);
               }}

@@ -90,6 +90,11 @@ import {
   hiddenErrors,
   HiddenErrorSchema,
 } from "../lib/shell-commands/hidden-errors";
+import { withChatMessagesSent } from "../lib/shell-commands/chat-messages-sent";
+import {
+  type ChatMessageSent,
+  ChatMessageSentSchema,
+} from "../schemas/chat-message-sent";
 import {
   type HandOff,
   HandOffSchema,
@@ -295,6 +300,8 @@ const bashOutputSchema = z.object({
   asks: z.array(z.string()).optional(),
   /** The tasks the call's `task` commands handed work to, when any did. */
   handOffs: z.array(HandOffSchema).optional(),
+  /** The messages the call's commands sent to other chats, when any did. */
+  chatMessagesSent: z.array(ChatMessageSentSchema).optional(),
   /**
    * What answered each command the shell ran, and under which sandbox; for
    * the session log, never the model. A promoted command's is what it had
@@ -593,6 +600,7 @@ const bashCapability = defineCapability({
         let commands: string[] = [];
         const browserFollowUp = new BrowserFollowUp();
         const handOffs: HandOff[] = [];
+        const chatMessagesSent: ChatMessageSent[] = [];
         const asks: string[] = [];
         const appGuides: RecordedAppGuide[] = [];
         const appBesides: string[] = [];
@@ -621,16 +629,18 @@ const bashCapability = defineCapability({
             try {
               const result = await withCommandRuns(commandRuns, () =>
                 withHandOffs(handOffs, () =>
-                  withRaisedAsks(asks, () =>
-                    withAppGuideHandOffs(appGuides, () =>
-                      withAppBesides(appBesides, () =>
-                        withBrowserFollowUp(browserFollowUp, () =>
-                          withWindowPictures(windowPictures, () =>
-                            bash.exec(input.command, {
-                              joinOutput: true,
-                              signal: runSignal,
-                              spillTo,
-                            }),
+                  withChatMessagesSent(chatMessagesSent, () =>
+                    withRaisedAsks(asks, () =>
+                      withAppGuideHandOffs(appGuides, () =>
+                        withAppBesides(appBesides, () =>
+                          withBrowserFollowUp(browserFollowUp, () =>
+                            withWindowPictures(windowPictures, () =>
+                              bash.exec(input.command, {
+                                joinOutput: true,
+                                signal: runSignal,
+                                spillTo,
+                              }),
+                            ),
                           ),
                         ),
                       ),
@@ -692,6 +702,9 @@ const bashCapability = defineCapability({
             commands: [],
             durationMs: awakeMs(startedOnClock, Date.now()),
             ...(handOffs.length > 0 ? { handOffs: [...handOffs] } : {}),
+            ...(chatMessagesSent.length > 0
+              ? { chatMessagesSent: [...chatMessagesSent] }
+              : {}),
             logFilePath: info.logFilePath,
             logOmittedBytes: info.logOmittedBytes,
             ...(info.logWriteError
@@ -878,6 +891,7 @@ const bashCapability = defineCapability({
           durationMs,
           exitCode: outcome.exitCode,
           ...(handOffs.length > 0 ? { handOffs } : {}),
+          ...(chatMessagesSent.length > 0 ? { chatMessagesSent } : {}),
           ...(asks.length > 0 ? { asks } : {}),
           ...(jobsEnded.length > 0 ? { jobsEnded } : {}),
           omittedBytes: 0,

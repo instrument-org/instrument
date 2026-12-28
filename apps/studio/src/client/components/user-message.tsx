@@ -46,7 +46,10 @@ const TOGGLE_ROW_CLASS =
 // The brand's tint is rebuilt light and soft from its hue since no token of
 // the scale sits there.
 const TONES = {
-  chat: { fade: "from-muted to-muted/0", fill: "bg-muted" },
+  chat: {
+    fade: "from-gray-200 to-gray-200/0 dark:from-gray-800 dark:to-gray-800/0",
+    fill: "bg-gray-200 dark:bg-gray-800",
+  },
   you: {
     fade: "from-[oklch(from_var(--color-brand-500)_0.85_0.05_h)] to-[oklch(from_var(--color-brand-500)_0.85_0.05_h/0)] dark:from-[oklch(from_var(--color-brand-500)_0.36_0.06_h)] dark:to-[oklch(from_var(--color-brand-500)_0.36_0.06_h/0)]",
     fill: "bg-[oklch(from_var(--color-brand-500)_0.85_0.05_h)] dark:bg-[oklch(from_var(--color-brand-500)_0.36_0.06_h)]",

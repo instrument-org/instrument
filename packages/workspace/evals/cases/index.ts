@@ -93,6 +93,7 @@ import { LOCATION_EVALS } from "./location";
 import { MAC_PHOTOS_EVALS } from "./mac-photos";
 import { MEMORY_EVALS } from "./memory";
 import { MESSAGE_BLOCK_EVALS } from "./message-blocks";
+import { CHAT_MESSAGE_EVALS } from "./chat-messages";
 import { SCHEDULED_CHAT_EVALS } from "./scheduled-chats";
 import { GUIDE_CARRIED_FILES_EVALS } from "./guide-carried-files";
 import { GUIDE_STEP_LINKS_EVALS } from "./guide-step-links";
@@ -245,6 +246,7 @@ export const EVALS = [
   ...WORKSPACE_PARTS_EVALS,
   ...WORKSPACE_HYGIENE_EVALS,
   ...MESSAGE_BLOCK_EVALS,
+  ...CHAT_MESSAGE_EVALS,
   ...SCHEDULED_CHAT_EVALS,
   ...MESSAGE_SEND_EVALS,
   ...CHAT_EVALS,

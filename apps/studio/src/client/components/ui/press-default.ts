@@ -21,9 +21,9 @@ export function pressDefaultOnReturn(event: KeyboardEvent<HTMLElement>) {
     // A menu or a second dialog opened from this one has its own answers.
     !currentTarget.contains(target) ||
     target.closest("a[href], input, textarea, [contenteditable='true']") ||
-    // A radio turns Return down itself, for a form's sake, which leaves it
-    // to the dialog; anything else that took the key keeps it.
-    (event.defaultPrevented && !target.closest("[role=radio]"))
+    // A radio and a checkbox turn Return down themselves, for a form's sake,
+    // which leaves it to the dialog; anything else that took the key keeps it.
+    (event.defaultPrevented && !target.closest("[role=radio], [role=checkbox]"))
   ) {
     return;
   }

@@ -524,6 +524,39 @@ describe("turnsOf", () => {
     `);
   });
 
+  it("gives a message to another chat a line of its own, in view once the work folds", () => {
+    const [turn] = turnsOf(
+      [
+        typed("Tell the fares chat"),
+        message("assistant", (id) => [
+          call(id, "bash", { command: "ls" }, { exitCode: 0 }),
+          call(
+            id,
+            "bash",
+            { command: "instrument chats send fares" },
+            {
+              chatMessagesSent: [
+                { chat: "fares", text: "They went up.", title: "Fare watch" },
+              ],
+              exitCode: 0,
+            },
+          ),
+          call(id, "bash", { command: "pwd" }, { exitCode: 0 }),
+          said(id, "Told it."),
+        ]),
+      ],
+      { isRunning: false },
+    );
+    expect(
+      turn?.rows.map((row) => [row.kind, turn.foldedRowIds.has(row.id)]),
+    ).toEqual([
+      ["activity", true],
+      ["chat-message", false],
+      ["activity", true],
+      ["text", false],
+    ]);
+  });
+
   it("draws a card for a send that names its message, and none for one that does not", () => {
     const task = StoreId.newSessionId();
     const delivered = StoreId.newMessageId();
@@ -1695,6 +1728,27 @@ describe("the work card", () => {
       expect(turn?.foldedRowIds.size).toBe(0);
     },
   );
+
+  it("puts what the turn did above the card it ended on", () => {
+    const [turn] = turnsOf(
+      [
+        typed("Do the thing"),
+        message("assistant", (id) => [
+          said(id, "Saved. A few questions."),
+          call(id, "choose", { questions: [] }, {}),
+          {
+            data: {
+              changes: [{ change: "changed", kind: "project", name: "Garden" }],
+            },
+            metadata: meta(id),
+            type: "data-setupChanges",
+          } as SessionMessagePart.Type,
+        ]),
+      ],
+      { isRunning: false },
+    );
+    expect(turn?.rows.map((row) => row.kind)).toEqual(["text", "note", "ask"]);
+  });
 
   it.each([
     ["a task started before any step", "task"],

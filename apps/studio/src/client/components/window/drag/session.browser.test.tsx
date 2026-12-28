@@ -351,8 +351,16 @@ const placeOf = (favorites?: readonly string[]) =>
     url: "file:///Users/mac-user/Documents/",
   }) as const;
 
-/** Presses a place and moves the pointer past the start. */
-const pressPlace = (held: ReturnType<typeof placeOf>) =>
+const BOOKMARK = {
+  bookmark: "b1",
+  id: "tab_b1",
+  kind: "link",
+  title: "Menu",
+  url: "https://example.com/menu",
+} as const;
+
+/** Presses a place or a bookmark and moves the pointer past the start. */
+const pressPlace = (held: ReturnType<typeof placeOf> | typeof BOOKMARK) =>
   pressToDrag(
     { button: 0, clientX: AT.x, clientY: AT.y, isPrimary: true },
     () => ({ grab: { x: 0, y: 0 }, held }),
@@ -362,7 +370,7 @@ it.each([
   { at: 200, where: "over nothing in the window" },
   { at: -100, where: "past the window" },
 ])(
-  "removes a row of Favorites let go $where, and lands a place of the Files menu nowhere there",
+  "removes a row of Favorites let go $where, and lands a place of the Files menu or a bookmark nowhere there",
   async ({ at }) => {
     const landed = vi.fn();
     setLander(landed);
@@ -392,9 +400,16 @@ it.each([
     expect(currentDrag()?.landing).toBeUndefined();
     pointer("pointerup", at);
 
+    pressPlace(BOOKMARK);
+    drag();
+    pointer("pointermove", at);
+    expect(currentDrag()?.landing).toBeUndefined();
+    pointer("pointerup", at);
+
     expect(landed.mock.calls).toEqual([
       [favorites, unfavorite],
       [menu, undefined],
+      [BOOKMARK, undefined],
     ]);
     setLander(undefined);
   },

@@ -1,5 +1,9 @@
+import { pressDefaultOnReturn } from "@/client/components/ui/press-default";
+import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
 import { dialogSurface } from "@/client/components/ui/dialog-surface";
-import { Button } from "@/client/components/ui/button";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { type GuestScreenShare } from "@/shared/browser";
@@ -53,6 +57,7 @@ export function ScreenShareSheet({ share }: { share: GuestScreenShare }) {
               event.preventDefault();
               cancel();
             }
+            pressDefaultOnReturn(event);
           }}
           onSubmit={(event) => {
             event.preventDefault();
@@ -105,18 +110,17 @@ export function ScreenShareSheet({ share }: { share: GuestScreenShare }) {
             </fieldset>
           ))}
           <div className="flex justify-end gap-2">
-            <Button
-              disabled={isPending}
-              onClick={cancel}
-              size="sm"
-              type="button"
-              variant="outline"
-            >
+            <CancelButton disabled={isPending} onClick={cancel} size="sm">
               Cancel
-            </Button>
-            <Button disabled={isPending || !picked} size="sm" type="submit">
+            </CancelButton>
+            <DefaultButton
+              variant="default"
+              disabled={isPending || !picked}
+              size="sm"
+              type="submit"
+            >
               Share
-            </Button>
+            </DefaultButton>
           </div>
         </form>
       </div>

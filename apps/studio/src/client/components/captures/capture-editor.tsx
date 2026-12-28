@@ -1,3 +1,4 @@
+import { DefaultButton } from "@/client/components/ui/answer-buttons";
 import { Button } from "@/client/components/ui/button";
 import { ButtonGroup } from "@/client/components/ui/button-group";
 import {
@@ -490,14 +491,6 @@ export function CaptureEditor({ capture }: { capture: Capture }) {
               ),
             );
           }
-          if (
-            event.key === "Enter" &&
-            !commandKeyHeld(event) &&
-            !(event.target instanceof HTMLButtonElement)
-          ) {
-            event.preventDefault();
-            void save();
-          }
         }}
         showCloseButton={false}
         style={{ height: "56rem", width: "84rem" }}
@@ -619,15 +612,14 @@ export function CaptureEditor({ capture }: { capture: Capture }) {
           >
             <FolderSimpleIcon className="size-4" />
           </Button>
-          <Button
+          <DefaultButton
             onClick={() => {
               void save();
             }}
             size="sm"
-            variant="brand"
           >
             Done
-          </Button>
+          </DefaultButton>
         </div>
         <div className="flex min-h-0 flex-1 items-center justify-center bg-foreground/[0.04] p-6">
           <canvas

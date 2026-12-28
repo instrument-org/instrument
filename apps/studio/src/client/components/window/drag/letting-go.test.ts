@@ -175,7 +175,6 @@ const LANDINGS: Record<string, Landing | undefined> = {
     lit: LIT,
     name: "Downloads",
   },
-  "past the window": { kind: "window" },
   "over nothing, a Favorites row": {
     kind: "unfavorite",
     path: "/Users/mac-user/Documents",
@@ -217,7 +216,6 @@ describe("outcomeOf", () => {
         Favorites line, a row of it → favorite · "Move here"
         Favorites row, own files → into · "Move into Downloads"
         Favorites row, from Finder → into · "Copy into Downloads"
-        past the window → move · "Open in a new window"
         over nothing, a Favorites row → nothing
         message box → nothing
         nowhere → nothing
@@ -240,7 +238,6 @@ describe("outcomeOf", () => {
         Favorites line, a row of it → favorite · "Move here"
         Favorites row, own files → into · "Move into Downloads"
         Favorites row, from Finder → into · "Copy into Downloads"
-        past the window → move · "Open in a new window"
         over nothing, a Favorites row → nothing
         message box → nothing
         nowhere → nothing
@@ -263,7 +260,6 @@ describe("outcomeOf", () => {
         Favorites line, a row of it → favorite · "Move here"
         Favorites row, own files → into · "Move into Downloads"
         Favorites row, from Finder → into · "Copy into Downloads"
-        past the window → move · "Open in a new window"
         over nothing, a Favorites row → nothing
         message box → nothing
         nowhere → nothing
@@ -286,7 +282,6 @@ describe("outcomeOf", () => {
         Favorites line, a row of it → favorite · "Move here"
         Favorites row, own files → into · "Move into Downloads"
         Favorites row, from Finder → into · "Copy into Downloads"
-        past the window → open · "Open in a new window"
         over nothing, a Favorites row → nothing
         message box → nothing
         nowhere → nothing
@@ -309,7 +304,6 @@ describe("outcomeOf", () => {
         Favorites line, a row of it → favorite · "Move here"
         Favorites row, own files → into · "Move into Downloads"
         Favorites row, from Finder → into · "Copy into Downloads"
-        past the window → open · "Open in a new window"
         over nothing, a Favorites row → nothing
         message box → nothing
         nowhere → nothing
@@ -332,7 +326,6 @@ describe("outcomeOf", () => {
         Favorites line, a row of it → favorite · "Move here"
         Favorites row, own files → into · "Move into Downloads"
         Favorites row, from Finder → into · "Copy into Downloads"
-        past the window → open · "Open in a new window"
         over nothing, a Favorites row → nothing
         message box → nothing
         nowhere → nothing
@@ -355,7 +348,6 @@ describe("outcomeOf", () => {
         Favorites line, a row of it → favorite · "Move here"
         Favorites row, own files → into · "Move into Downloads"
         Favorites row, from Finder → into · "Copy into Downloads"
-        past the window → open · "Open in a new window"
         over nothing, a Favorites row → nothing
         message box → nothing
         nowhere → nothing
@@ -378,7 +370,6 @@ describe("outcomeOf", () => {
         Favorites line, a row of it → favorite · "Move here"
         Favorites row, own files → into · "Move into Downloads"
         Favorites row, from Finder → into · "Copy into Downloads"
-        past the window → open · "Open in a new window"
         over nothing, a Favorites row → nothing
         message box → nothing
         nowhere → nothing
@@ -401,7 +392,6 @@ describe("outcomeOf", () => {
         Favorites line, a row of it → nothing
         Favorites row, own files → nothing
         Favorites row, from Finder → nothing
-        past the window → nothing
         over nothing, a Favorites row → nothing
         message box → nothing
         nowhere → nothing
@@ -424,7 +414,6 @@ describe("outcomeOf", () => {
         Favorites line, a row of it → favorite · "Move here"
         Favorites row, own files → into · "Move into Downloads"
         Favorites row, from Finder → into · "Copy into Downloads"
-        past the window → open · "Open in a new window"
         over nothing, a Favorites row → nothing
         message box → nothing
         nowhere → nothing
@@ -447,7 +436,6 @@ describe("outcomeOf", () => {
         Favorites line, a row of it → favorite · "Move here"
         Favorites row, own files → into · "Move into Downloads"
         Favorites row, from Finder → into · "Copy into Downloads"
-        past the window → open · "Open in a new window"
         over nothing, a Favorites row → unfavorite · "Remove from Favorites"
         message box → attach
         nowhere → nothing
@@ -470,7 +458,6 @@ describe("outcomeOf", () => {
         Favorites line, a row of it → favorite · "Move here"
         Favorites row, own files → into · "Move into Downloads"
         Favorites row, from Finder → into · "Copy into Downloads"
-        past the window → open · "Open in a new window"
         over nothing, a Favorites row → nothing
         message box → attach
         nowhere → nothing
@@ -493,7 +480,6 @@ describe("outcomeOf", () => {
         Favorites line, a row of it → favorite · "Move here"
         Favorites row, own files → into · "Move into Downloads"
         Favorites row, from Finder → into · "Copy into Downloads"
-        past the window → open · "Open in a new window"
         over nothing, a Favorites row → nothing
         message box → attach
         nowhere → nothing"

@@ -1,3 +1,4 @@
+import { pressDefaultOnReturn } from "@/client/components/ui/press-default";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -64,6 +65,8 @@ function DialogContent({
   onExitComplete,
   onEscapeKeyDown,
   onInteractOutside,
+  onKeyDown,
+  onOpenAutoFocus,
   overlayClassName,
   ref,
   showCloseButton = true,
@@ -124,11 +127,31 @@ function DialogContent({
       <DialogPrimitive.Content
         className={cn(
           dialogSurface,
-          "pointer-events-auto fixed top-[50%] left-[50%] z-(--layer-menu) grid w-full translate-[-50%] grid-cols-1 gap-4 overflow-y-auto rounded-3xl p-6 duration-200 scroll-fade-none has-data-[slot=dialog-body]:flex has-data-[slot=dialog-body]:flex-col data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
+          "pointer-events-auto fixed top-[50%] left-[50%] z-(--layer-menu) grid w-full translate-[-50%] grid-cols-1 gap-4 overflow-y-auto rounded-3xl p-6 duration-200 outline-none scroll-fade-none has-data-[slot=dialog-body]:flex has-data-[slot=dialog-body]:flex-col data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
           className,
         )}
         data-slot="dialog-content"
         onEscapeKeyDown={escape}
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          pressDefaultOnReturn(event);
+        }}
+        // With a default answer (`DefaultButton`), the keyboard starts on the
+        // dialog itself, so Return is that answer's and not the first
+        // control's. A field with `autoFocus` has the keyboard before this.
+        onOpenAutoFocus={
+          onOpenAutoFocus ??
+          ((event) => {
+            const opened = event.currentTarget;
+            if (
+              opened instanceof HTMLElement &&
+              opened.querySelector("[data-default]")
+            ) {
+              event.preventDefault();
+              opened.focus({ preventScroll: true });
+            }
+          })
+        }
         onAnimationEnd={handleContentExitAnimation(
           onAnimationEnd,
           onExitComplete,

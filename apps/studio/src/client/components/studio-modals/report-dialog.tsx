@@ -1,9 +1,12 @@
 import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
+import {
   type ProblemReportRequest,
   type ReportRequest,
   reportDialogAtom,
 } from "@/client/atoms/report-dialog";
-import { Button } from "@/client/components/ui/button";
 import { Checkbox } from "@/client/components/ui/checkbox";
 import {
   Dialog,
@@ -283,17 +286,14 @@ function ReportDialogContent({
       </DialogBody>
 
       <DialogFooter>
-        <Button onClick={onClose} variant="outline">
-          Don’t send
-        </Button>
-        <Button
+        <CancelButton onClick={onClose}>Don’t send</CancelButton>
+        <DefaultButton
           // Waits for dictated words, so the note goes with them.
           disabled={details === undefined || isDictating(noteDictation.phase)}
           onClick={send}
-          variant="brand"
         >
           Send
-        </Button>
+        </DefaultButton>
       </DialogFooter>
     </DialogContent>
   );

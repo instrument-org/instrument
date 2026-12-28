@@ -1601,9 +1601,10 @@ export namespace SessionMessageDataPart {
   export type JobEventDataPart = z.output<typeof JobEventDataPartSchema>;
 
   /**
-   * Words the chat's agent wrote to one of its tasks, rather than the user's:
-   * the assignment a fork starts on (`assignment`), and what `instrument task send`
-   * passes on later (`message`). Written on a user message with no text, so
+   * Words a chat's agent wrote to one of its tasks, or to another chat
+   * (`from`), rather than the user's: the assignment a fork starts on
+   * (`assignment`), and what `instrument task send` or `instrument chats
+   * send` passes on later (`message`). Written on a user message with no text, so
    * the record says who spoke, and the transcript can draw it as one agent
    * writing to another. The model reads it as the text it carries, with the
    * fork's standing note ahead of an assignment.
@@ -1620,6 +1621,12 @@ export namespace SessionMessageDataPart {
     call: z
       .object({ handle: z.string(), partId: StoreId.PartSchema })
       .optional(),
+    /**
+     * On a message `instrument chats send` brought, the user's other chat
+     * whose agent wrote it, and its title then. Absent on words a chat wrote
+     * to its own task.
+     */
+    from: z.object({ chat: ChatIdSchema, title: z.string() }).optional(),
     kind: z.enum(["assignment", "message"]),
     /**
      * On a message sent with `--answer`, the chat's card the person last

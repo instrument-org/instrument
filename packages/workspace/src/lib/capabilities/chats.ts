@@ -29,7 +29,11 @@ import {
   setChatStarred,
   unarchiveChat,
 } from "../chat/chats";
-import { type ChatLiveness, chatLiveness } from "../chat/chat-liveness";
+import {
+  type ChatLiveness,
+  chatLiveness,
+  type WindowsAnswer,
+} from "../chat/chat-liveness";
 import { listComputers } from "../computers";
 import { ChatStateSchema, chatStateOf, day } from "../chat/chat-state";
 import { type ArchivedChat, archiveChatAndTabs } from "../chat/organize";
@@ -111,6 +115,34 @@ const ListedChat = ChatStateSchema.extend({
   this_chat: z.literal(true).optional(),
   title: z.string(),
 });
+
+/**
+ * What a list ends with about the chats it says no place for: that they are
+ * closed, or why that can't be said.
+ */
+function placesLine(
+  chats: readonly Pick<
+    z.output<typeof ListedChat>,
+    "on_screen" | "open" | "this_chat"
+  >[],
+  windows: WindowsAnswer,
+): string {
+  switch (windows) {
+    case "none": {
+      return "\nNo window is open on this computer, so none of them is open in a tab.";
+    }
+    case "read": {
+      return chats.some(
+        (chat) => !chat.on_screen && !chat.open && !chat.this_chat,
+      )
+        ? "\nOne that says neither on screen nor open in a tab group is closed."
+        : "";
+    }
+    case "unanswered": {
+      return "\nThe window did not answer in time, so which of them are open in a tab is not known.";
+    }
+  }
+}
 
 /** How many chats a list shows unless asked for every one. */
 const CHATS_LIST_WINDOW = 25;
@@ -412,6 +444,8 @@ export const chatsList = defineCapability({
     chats: z.array(ListedChat),
     /** Matched but left out past the window. */
     omitted: z.number(),
+    /** Whether the windows said which chats are open. */
+    windows: z.enum(["none", "read", "unanswered"]),
   }),
   async run(
     { all, archived, project, scheduled, unnamed, unread, waiting, working },
@@ -436,7 +470,7 @@ export const chatsList = defineCapability({
       (unread && chat.unread) ||
       (waiting && chat.status === "waiting") ||
       (working && chat.working);
-    const [listed, livenessOf] = await Promise.all([
+    const [listed, { of: livenessOf, windows }] = await Promise.all([
       listChats(ctx.services.workspace),
       chatLiveness({
         askedBy: ctx.chatId,
@@ -501,6 +535,7 @@ export const chatsList = defineCapability({
         };
       }),
       omitted: matched.length - shown.length,
+      windows,
     };
   },
   summary:
@@ -513,14 +548,14 @@ day was never come back to. The latest line is the one its row shows: the step i
 is on while it works, its question while it waits, else its last reply. What
 needs the user is list --unread --waiting. The liveliest ${CHATS_LIST_WINDOW} come first:
 working here or on another of the user's computers, then on screen, then open
-in a tab group, then the rest by when the user last looked at or moved them;
+in a tab group, then the closed ones by when the user last looked at or moved them;
 --all lists every match. A turn another computer last wrote to over 10 minutes
 ago reads as when it was last heard from: that computer may have quit or slept.`,
       words: ["chats", "list"],
     },
     script: {},
   },
-  text: ({ chats, omitted }) =>
+  text: ({ chats, omitted, windows }) =>
     chats.length === 0
       ? "No chats match."
       : `${omitted > 0 ? `${chats.length} of ${chats.length + omitted} chats` : `${chats.length} ${chats.length === 1 ? "chat" : "chats"}`}, liveliest first (id, began, last active, title, where it stands, latest line):\n${chats
@@ -530,7 +565,7 @@ ago reads as when it was last heard from: that computer may have quit or slept.`
           )
           .join(
             "\n",
-          )}${omitted > 0 ? `\n${omitted} more; \`${NAME} list --all\` lists them.` : ""}`,
+          )}${omitted > 0 ? `\n${omitted} more; \`${NAME} list --all\` lists them.` : ""}${placesLine(chats, windows)}`,
   where: CHATS,
 });
 

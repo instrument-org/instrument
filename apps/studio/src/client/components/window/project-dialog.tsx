@@ -1,3 +1,7 @@
+import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
 import { shownName } from "@instrument-org/shared";
 import { FolderRow } from "@/client/components/folder-row";
 import { FolderTrail } from "@/client/components/folder-trail";
@@ -812,21 +816,20 @@ function ProjectForm({
           )}
         </div>
         <div className="flex gap-2">
-          <Button
+          <CancelButton
             onClick={() => {
               onOpenChange(false);
             }}
             variant="ghost-muted"
           >
             Cancel
-          </Button>
-          <Button
+          </CancelButton>
+          <DefaultButton
             disabled={!name.trim() || problem !== undefined || isSaving}
             onClick={commit}
-            variant="brand"
           >
             {action}
-          </Button>
+          </DefaultButton>
         </div>
       </DialogFooter>
     </DialogContent>

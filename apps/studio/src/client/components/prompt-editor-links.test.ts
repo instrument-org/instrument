@@ -152,10 +152,10 @@ describe("links in the prompt", () => {
   });
 
   it("writes a label it could not read back beside its address", () => {
-    const state = box("See |a [b]| now");
+    const state = box("See |a [b| now");
     const tr = linkSelectionToPasted(state, "https://a.com");
     expect(tr && promptTextFromDoc(state.apply(tr).doc)).toBe(
-      "See a [b] https://a.com now",
+      "See a [b https://a.com now",
     );
   });
 });

@@ -141,6 +141,21 @@ it("tells the agent which of its cards the message closed", async () => {
   ]);
   // Choosing the files on the card answers it.
   expect(await closed(partId)).toEqual([page]);
+  // Another chat writing here is not the person moving past a card.
+  const fromChat = (
+    await newMessage({
+      chatId,
+      fromChat: { kind: "message", text: "Fares went up." },
+      modelURI,
+      prompt: "",
+      services,
+      sessionId,
+    })
+  )._unsafeUnwrap();
+  if (!fromChat || !("role" in fromChat)) throw new Error("expected a message");
+  expect(fromChat.parts.map(({ type }) => type)).not.toContain(
+    "data-closedCards",
+  );
 });
 
 it.each([

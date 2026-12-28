@@ -35,6 +35,7 @@ import {
   originOf,
 } from "./page-capture";
 import { listenForPageEdits } from "./page-edits";
+import { listenForCommandMenuTaken } from "./command-menu-in-page";
 import { listenForUnusedPageChords } from "./unused-page-chords";
 import { pageCertificates } from "./page-certificates";
 import { pageIdentities } from "./page-identity";
@@ -292,6 +293,7 @@ export function configureGuestSession(profileDir: string): Session {
   listenForPageCapture();
   listenForPageEdits();
   listenForUnusedPageChords();
+  listenForCommandMenuTaken();
   listenForPictureInPicture();
   listenForPageSize();
   const preferences = getWorkspacePreferences();

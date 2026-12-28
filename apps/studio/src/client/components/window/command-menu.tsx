@@ -17,9 +17,7 @@ import {
   commandMenuEscapeAtom,
   commandMenuOpenAtom,
   commandMenuMovingTabAtom,
-  commandMenuPageAtom,
 } from "@/client/atoms/command-menu";
-import { safe } from "@orpc/client";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { openSettings } from "@/client/atoms/settings-modal";
 import { SCREENS } from "@/shared/instrument-screens";
@@ -314,8 +312,6 @@ type Item = {
   isHere?: boolean;
   /** Whether what the row opens is kept as a bookmark, which its end marks with the chat list's star. */
   isBookmarked?: boolean;
-  /** Whether the row hands the Command Menu's chord to the page the menu was called up over, which Return never picks first. */
-  isPageChord?: true;
   /** Whether a chat's icon wears the unread dot, as in a tab. */
   isUnread?: boolean;
   /** Whether a chat's icon is the spinner, as a working group's row is. */
@@ -499,7 +495,6 @@ export function useCommandMenuRows({
   const toggleDevTools = useMutation(
     rpcClient.debug.toggleDevTools.mutationOptions(),
   );
-  const pageBehind = useAtomValue(commandMenuPageAtom);
   const setAllTabs = useSetAtom(commandMenuAllTabsAtom);
   const setReleaseChannel = useMutation(
     rpcClient.preferences.setReleaseChannel.mutationOptions(),
@@ -1500,34 +1495,6 @@ export function useCommandMenuRows({
     chats.filter((chat) => !chat.archived && !openChats.has(chat.id)),
   ).slice(0, RECENT_CHATS_SHOWN);
 
-  // Called up over a page, the page's own use of the chord leads the rows, so
-  // a site with a menu on the same keys is a pick away.
-  const pageChordItems: Item[] = pageBehind
-    ? [
-        {
-          chord: WINDOW_SHORTCUTS.commandMenu.accelerator,
-          icon: (
-            <PageFavicon
-              hasTooltip={false}
-              url={pageBehind.host ? `https://${pageBehind.host}/` : undefined}
-            />
-          ),
-          id: "page-chord",
-          isPageChord: true,
-          label: `Use ${pageBehind.host || "the Page"}’s Shortcut`,
-          ranges: null,
-          run: () => {
-            void safe(
-              rpcClient.browser.page.passCommandMenuChord.call({
-                pageId: pageBehind.pageId,
-              }),
-            );
-          },
-          type: "item",
-        },
-      ]
-    : [];
-
   const sections: {
     /** Set apart from the sections over it by a line, in place of a heading. */
     divided?: boolean;
@@ -1537,7 +1504,6 @@ export function useCommandMenuRows({
     ? [{ items: bangRows, label: "Switches" }]
     : words === ""
       ? [
-          { items: pageChordItems, label: "" },
           {
             // All tabs under them is the way to the rest, and to each one's
             // tabs.
@@ -2108,9 +2074,7 @@ function useSelection({
   const items = rows.filter((row) => row.type === "item");
   const ids = items.map((item) => item.id);
   const first =
-    words === ""
-      ? (items.find((item) => !item.isHere && !item.isPageChord)?.id ?? ids[0])
-      : ids[0];
+    words === "" ? (items.find((item) => !item.isHere)?.id ?? ids[0]) : ids[0];
   const id =
     picked?.words === words && ids.includes(picked.id) ? picked.id : first;
 

@@ -2,6 +2,7 @@ import { isSetupUp } from "@/electron-main/lib/setup-state";
 import { matchesAccelerator } from "@/electron-main/menus/match-accelerator";
 import { runShortcutAheadOfPage } from "@/electron-main/menus/shortcuts";
 import { quitFromAppMenu } from "@/electron-main/tray/tray-up";
+import { commandMenuChordOpensMenu } from "@/electron-main/browser-view/command-menu-in-page";
 import { commandWindow } from "@/electron-main/windows/window-command";
 import {
   isDeveloperMode,
@@ -32,7 +33,6 @@ import {
   type Input,
   type MenuItemConstructorOptions,
   type WebContents,
-  webContents as allWebContents,
 } from "electron";
 
 import { pressMenuBarKey } from "./menu-bar";
@@ -148,9 +148,7 @@ const FILE_CHORDS: WindowChord[] = [
 /** The command menu, in View, where VS Code keeps its palette. */
 const COMMAND_MENU_CHORDS: WindowChord[] = [
   chord("commandMenu", (window) => {
-    // A chord just passed on to a page that the page left alone comes back
-    // here through the menu, and would open the menu it closed.
-    if (Date.now() - passedToPageAt < PASS_TO_PAGE_MS) {
+    if (!commandMenuChordOpensMenu(window)) {
       return;
     }
     // As with the field below: a page guest holding the keyboard keeps the
@@ -576,67 +574,6 @@ const KEYBOARD_TO_WINDOW = new Set<WindowShortcutId>([
   "newTab",
   "newTabInSplit",
 ]);
-
-const COMMAND_MENU_ACCELERATOR = resolveAccelerator(
-  WINDOW_SHORTCUTS.commandMenu.accelerator,
-  { isMac: IS_MAC },
-);
-/** How long a Command Menu chord passed on to a page is the page's alone. */
-const PASS_TO_PAGE_MS = 500;
-/** Pages whose next Command Menu chord is their own, by guest contents id. */
-const passingToPage = new Set<number>();
-let passedToPageAt = 0;
-
-/**
- * Opens the Command Menu for its chord pressed in a page, ahead of the page,
- * since many sites keep a menu of their own on the same keys. The menu
- * names the page and passes the chord on to it when pressed again
- * (`passCommandMenuChordToPage`). True when the chord was the menu's.
- */
-export function runGuestCommandMenuChord(
-  window: BrowserWindow,
-  guest: WebContents,
-  input: Input,
-): boolean {
-  if (
-    input.type !== "keyDown" ||
-    isSetupUp() ||
-    !matchesAccelerator(input, COMMAND_MENU_ACCELERATOR, { isMac: IS_MAC })
-  ) {
-    return false;
-  }
-  if (passingToPage.delete(guest.id)) {
-    return false;
-  }
-  if (!input.isAutoRepeat) {
-    window.webContents.focus();
-    commandWindow(window, {
-      host: URL.parse(guest.getURL())?.hostname.replace(/^www\./, "") ?? "",
-      pageId: guest.id,
-      type: "commandMenuOverPage",
-    });
-  }
-  return true;
-}
-
-/** Presses the Command Menu chord in a page, for the page's own use of it. */
-export function passCommandMenuChordToPage(pageId: number) {
-  const guest = allWebContents.fromId(pageId);
-  if (!guest || guest.isDestroyed()) {
-    return;
-  }
-  passingToPage.add(pageId);
-  passedToPageAt = Date.now();
-  // Taken back by the page's next key event; this lets it go should that
-  // event never come.
-  setTimeout(() => {
-    passingToPage.delete(pageId);
-  }, PASS_TO_PAGE_MS);
-  guest.focus();
-  const modifiers: ("control" | "meta")[] = [IS_MAC ? "meta" : "control"];
-  guest.sendInputEvent({ keyCode: "K", modifiers, type: "keyDown" });
-  guest.sendInputEvent({ keyCode: "K", modifiers, type: "keyUp" });
-}
 
 /** An app window as the Window menu lists it. */
 type OpenWindowRow = {

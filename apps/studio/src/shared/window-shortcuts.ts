@@ -53,6 +53,9 @@ const historyChord = (bracket: "[" | "]", arrow: "Left" | "Right") => ({
   default: `Alt+${arrow}`,
 });
 
+/** How long after a page took the Command Menu's chord pressing it again opens the Command Menu. */
+export const PRESS_AGAIN_MS = 3000;
+
 export const WINDOW_SHORTCUTS = {
   // Every tab group, listed in the command menu: Chrome's key for searching tabs.
   allTabs: {
@@ -117,7 +120,7 @@ export const WINDOW_SHORTCUTS = {
   },
   commandMenu: {
     accelerator: "CmdOrCtrl+K",
-    inPage: "app-passes-on",
+    inPage: "page-then-again",
     label: "Command Menu",
   },
   // The search of the surface the keyboard is in: a chat, a file, a page.

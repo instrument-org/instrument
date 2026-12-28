@@ -59,6 +59,13 @@ export const PAGE_EDIT_CHANNEL = "page-edit";
 export const PAGE_CHORD_UNUSED_CHANNEL = "page-chord-unused";
 
 /**
+ * A chord the page took for itself (it called `preventDefault`), by its key's
+ * code, from the guest preload's main frame to main. Not sent with text
+ * selected, where the chord acts on the text.
+ */
+export const PAGE_CHORD_TAKEN_CHANNEL = "page-chord-taken";
+
+/**
  * Whether a video of the page plays in its own floating window, from the
  * guest's preload to main, as `true` or `false` each time that changes.
  */

@@ -2,12 +2,9 @@ import { type GettingStartedGroups } from "@/shared/getting-started";
 import { type ChatId } from "@instrument-org/workspace/client";
 import {
   commandMenuAllTabsAtom,
-  type CommandMenuPage,
   commandMenuOpenAtom,
-  commandMenuPageAtom,
   commandMenuTabActionsAtom,
   openCommandMenuOnAllTabs,
-  openCommandMenuOverPage,
   toggleCommandMenu,
 } from "@/client/atoms/command-menu";
 import { openSettings } from "@/client/atoms/settings-modal";
@@ -43,6 +40,9 @@ import {
   commandTarget,
   onAnswersChange,
 } from "@/client/lib/keyboard-place";
+import { formatAcceleratorText } from "@/client/lib/format-accelerator";
+import { toast } from "@/client/lib/toast";
+import { PRESS_AGAIN_MS, WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { runPageChord } from "@/client/lib/page-chords";
 import { runMenuAction } from "./menu-action-runs";
 import { isBackspaceBackPress } from "@/client/components/extend/file-system-keys";
@@ -547,13 +547,10 @@ export function useWindowCommands(
           }
           if (
             typeof command === "object" &&
-            command.type === "commandMenuOverPage"
+            command.type === "commandMenuHint"
           ) {
             interruptHeldHints();
-            commandMenuChordInPage({
-              host: command.host,
-              pageId: command.pageId,
-            });
+            showCommandMenuHint(command.isShown);
             continue;
           }
           // A chord the main process answered is a key the window never
@@ -766,15 +763,8 @@ export function useWindowCommands(
  */
 function openOrCloseCommandMenu() {
   const store = getDefaultStore();
-  const page = store.get(commandMenuPageAtom);
   if (store.get(commandMenuOpenAtom) && store.get(commandMenuAllTabsAtom)) {
     store.set(commandMenuTabActionsAtom, !store.get(commandMenuTabActionsAtom));
-  } else if (store.get(commandMenuOpenAtom) && page) {
-    // Called up from a page: the chord again is the page's.
-    store.set(commandMenuOpenAtom, false);
-    void safe(
-      rpcClient.browser.page.passCommandMenuChord.call({ pageId: page.pageId }),
-    );
   } else if (store.get(commandMenuOpenAtom) || !isWindowHeld(store)) {
     toggleCommandMenu();
   }
@@ -793,13 +783,17 @@ function openOrCloseAllTabs() {
   }
 }
 
-/** The command menu's chord pressed in a page: as pressed in the window, naming the page. */
-function commandMenuChordInPage(page: CommandMenuPage) {
-  const store = getDefaultStore();
-  if (store.get(commandMenuOpenAtom)) {
-    openOrCloseCommandMenu();
-  } else if (!isWindowHeld(store)) {
-    openCommandMenuOverPage(page);
+const COMMAND_MENU_HINT = "command-menu-hint";
+
+/** The line over a page that took the command menu's chord, while pressing it again opens the menu (`command-menu-in-page.ts` in main). */
+function showCommandMenuHint(isShown: boolean) {
+  if (isShown) {
+    toast(
+      `${formatAcceleratorText(WINDOW_SHORTCUTS.commandMenu.accelerator)} again for Instrument`,
+      { duration: PRESS_AGAIN_MS, id: COMMAND_MENU_HINT },
+    );
+  } else {
+    toast.dismiss(COMMAND_MENU_HINT);
   }
 }
 

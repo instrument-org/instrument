@@ -4,7 +4,6 @@ import {
   commandMenuMovingTabAtom,
   commandMenuOpenAtom,
   openCommandMenuOnAllTabs,
-  openCommandMenuOverPage,
 } from "@/client/atoms/command-menu";
 import { renderInBrowser } from "@/tests/render-browser";
 import { createStore, getDefaultStore } from "jotai";
@@ -113,35 +112,17 @@ describe("the menu opened again", () => {
 });
 
 describe("the menu fading out", () => {
-  it.each([
-    [
-      "the row for the page it was called up over",
-      () => {
-        openCommandMenuOverPage({ host: "example.com", pageId: 1 });
-      },
-      () => page.getByText("Use example.com’s Shortcut"),
-    ],
-    [
-      "the list of groups to move a tab to",
-      () => {
-        getDefaultStore().set(commandMenuOpenAtom, true);
-        getDefaultStore().set(commandMenuMovingTabAtom, "tab");
-      },
-      () => page.getByPlaceholder("Move tab to tab group"),
-    ],
-  ])("keeps %s", async (_what, open, shown) => {
-    const store = await renderMenu({
-      isOpen: false,
-      store: getDefaultStore(),
-    });
-    open();
-    await expect.element(shown()).toBeVisible();
+  it("keeps the list of groups to move a tab to", async () => {
+    const store = await renderMenu();
+    store.set(commandMenuMovingTabAtom, "tab");
+    const field = page.getByPlaceholder("Move tab to tab group");
+    await expect.element(field).toBeVisible();
 
     flushSync(() => {
       store.set(commandMenuOpenAtom, false);
     });
-    expect(shown().elements()).toHaveLength(1);
-    await expect.element(shown()).not.toBeInTheDocument();
+    expect(field.elements()).toHaveLength(1);
+    await expect.element(field).not.toBeInTheDocument();
   });
 });
 

@@ -39,6 +39,9 @@ type Navigated = () => Promise<{
   loaderId?: string;
 }>;
 
+/** The app window's web contents, and those of the window out of sight. */
+const { HIDDEN, WINDOW } = vi.hoisted(() => ({ HIDDEN: 2, WINDOW: 1 }));
+
 const main = vi.hoisted(() => ({
   /** The groups every window shares, as main keeps them. */
   groups: {} as Record<string, unknown>,
@@ -125,13 +128,16 @@ vi.mock("@/electron-main/stores/workspace/tab-guests", async () => {
   };
 });
 vi.mock("@/electron-main/windows/app-window", () => ({
-  getAppWindows: () => (main.isWindowOpen ? [{}] : []),
+  getAppWindows: () =>
+    main.isWindowOpen ? [{ webContents: { id: WINDOW } }] : [],
   hostWindowForGroup: () => undefined,
   isGroupOnScreen: () => false,
   isListedOpen: () => true,
 }));
 vi.mock("@/electron-main/windows/ask-window-tabs", () => ({}));
-vi.mock("@/electron-main/windows/page-host", () => ({ pageHostId: () => 2 }));
+vi.mock("@/electron-main/windows/page-host", () => ({
+  pageHostId: () => HIDDEN,
+}));
 vi.mock("@/electron-main/browser-view/page-capture", () => ({
   listCaptures: () => [],
 }));
@@ -547,18 +553,22 @@ describe("what an agent's page opens", () => {
     });
 
     /** As the manager says of a popup whose page closed itself. */
-    const closesItself = () => {
+    const closesItself = (hostId = HIDDEN) => {
       publisher.publish("browser.popup-closed", {
-        hostId: 2,
+        hostId,
         openerId: opener,
         targetId: browserTargetOf(popup),
       });
     };
 
-    it("takes its tab with it as it closes itself", () => {
+    it.each([
+      ["no window open", {}],
+      ["a window open since that has not shown it", { isWindowOpen: true }],
+    ])("takes its tab with it as it closes itself with %s", (_label, since) => {
       placeOf(opener)?.({ isLoaded: true, tabId: popup, url: URL_AT });
       expect(chatsTabs()).toContain(popup);
 
+      Object.assign(main, since);
       closesItself();
 
       expect(chatsTabs()).toEqual([opener, "settings"]);
@@ -575,13 +585,13 @@ describe("what an agent's page opens", () => {
     });
 
     it.each([
-      ["the app quits", { isQuitting: true }],
-      ["a window open since is to close it", { isWindowOpen: true }],
-    ])("keeps its tab where %s", (_label, since) => {
+      ["the app quits", { isQuitting: true }, HIDDEN],
+      ["the window it went to is to close it", { isWindowOpen: true }, WINDOW],
+    ])("keeps its tab where %s", (_label, since, hostId) => {
       placeOf(opener)?.({ isLoaded: true, tabId: popup, url: URL_AT });
 
       Object.assign(main, since);
-      closesItself();
+      closesItself(hostId);
 
       expect(chatsTabs()).toContain(popup);
     });

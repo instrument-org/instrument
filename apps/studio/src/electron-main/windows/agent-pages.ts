@@ -210,16 +210,23 @@ async function openAt(
 
 /**
  * Has what an agent's page opens go where `agentPopupPlace` puts it, and a
- * popup that closes itself take its tab with it while no window is open to
- * see to that.
+ * popup that closes itself take its tab with it where no app window has its
+ * page to see to that: none is open, or the page is still out of sight
+ * (`page-host.ts`).
  */
 export function placeAgentPopups(): void {
   getBrowserViewManager().whenAgentPageOpens(agentPopupPlace);
-  publisher.subscribe("browser.popup-closed", ({ openerId, targetId }) => {
-    if (getAppWindows().length === 0 && !isQuitApproved()) {
-      askTabsInMain({ args: [targetId, openerId], op: "popupClosed" });
-    }
-  });
+  publisher.subscribe(
+    "browser.popup-closed",
+    ({ hostId, openerId, targetId }) => {
+      const isItsWindows = getAppWindows().some(
+        ({ webContents }) => webContents.id === hostId,
+      );
+      if (!isItsWindows && !isQuitApproved()) {
+        askTabsInMain({ args: [targetId, openerId], op: "popupClosed" });
+      }
+    },
+  );
 }
 
 /**

@@ -146,6 +146,25 @@ describe("handleComputerFileRequest", () => {
     expect(await response.text()).toBe("an image");
   });
 
+  it("serves a picture the window can't draw as a PNG, and refuses what is none", async () => {
+    const scan = path.join(folder, "scan.bmp");
+    // One blue pixel.
+    await fs.writeFile(
+      scan,
+      Buffer.from(
+        "424d3a000000000000003600000028000000010000000100000001001800" +
+          "0000000004000000130b0000130b00000000000000000000ff000000",
+        "hex",
+      ),
+    );
+    const response = await request(urlFor(scan, "?as=png"));
+    expect(response.headers.get("Content-Type")).toBe("image/png");
+    expect(
+      Buffer.from(await response.arrayBuffer()).toString("latin1", 1, 4),
+    ).toBe("PNG");
+    expect((await request(urlFor(file, "?as=png"))).status).toBe(415);
+  });
+
   it("does not let an unversioned read be kept", async () => {
     const response = await request(urlFor(file));
     expect(response.status).toBe(200);

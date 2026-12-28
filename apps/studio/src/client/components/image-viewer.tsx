@@ -133,6 +133,7 @@ function heldPictureFor(
  */
 export function ImageViewer({
   file,
+  fullSizeUrl,
   onError,
   previewUrl,
 }: {
@@ -140,12 +141,14 @@ export function ImageViewer({
   // embed pointed at by URL, which name no file anyone could be handed.
   file: Partial<Pick<ViewerFile, "hostPath">> &
     Pick<ViewerFile, "filename" | "url">;
+  /** The picture in a format the window draws, where the file's own is not one. */
+  fullSizeUrl?: string;
   onError: () => void;
   /** A rendered preview when the original file is not browser-decodable. */
   previewUrl?: string;
 }) {
   const { filename, hostPath, url } = file;
-  const src = previewUrl ?? url;
+  const src = fullSizeUrl ?? previewUrl ?? url;
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [isLoaded, setIsLoaded] = useState(false);

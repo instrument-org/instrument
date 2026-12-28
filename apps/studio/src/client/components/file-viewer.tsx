@@ -9,6 +9,8 @@ import { SoftKey } from "@/client/components/soft-key";
 import { FileMark } from "@/client/components/window/file-mark";
 import {
   getComputerThumbnailUrl,
+  isShownAsPng,
+  pngUrlOf,
   versionOfComputerFileUrl,
 } from "@/client/lib/computer-file-url";
 import {
@@ -623,7 +625,7 @@ const VIEWERS = {
       ) : (
         <ContextMenu>
           <ContextMenuTrigger className="size-full">
-            <ImageViewer
+            <PictureFileViewer
               file={file}
               key={file.hostPath}
               onError={onImageError}
@@ -1503,6 +1505,34 @@ function OpenWordButton({ onOpen }: { onOpen: () => void }) {
       Open
       <SoftKey>{formatAcceleratorText("CmdOrCtrl+O")}</SoftKey>
     </button>
+  );
+}
+
+/**
+ * A picture file, from its own bytes where the window draws them and as a PNG
+ * of them where it can't, so an iPhone photo or a scan opens like any other.
+ */
+function PictureFileViewer({
+  file,
+  onError,
+}: {
+  file: ViewerFile;
+  onError: () => void;
+}) {
+  const [asPng, setAsPng] = useState(() => isShownAsPng(file.filename));
+  const pngUrl = pngUrlOf(file.url);
+  return (
+    <ImageViewer
+      file={file}
+      onError={() => {
+        if (asPng || !pngUrl) {
+          onError();
+        } else {
+          setAsPng(true);
+        }
+      }}
+      {...(asPng && pngUrl ? { fullSizeUrl: pngUrl } : {})}
+    />
   );
 }
 

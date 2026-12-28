@@ -5,6 +5,7 @@ import { useFileDrag } from "@/client/hooks/use-file-drag";
 import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
 import { useFilePresence } from "@/client/hooks/use-file-presence";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
+import { isShownAsPng, pngUrlOf } from "@/client/lib/computer-file-url";
 import { copyFileToClipboard, downloadFile } from "@/client/lib/file-actions";
 import { cn } from "@/client/lib/utils";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
@@ -296,11 +297,19 @@ export function PictureCard({
   // and says where it stands, until it is here to draw.
   const isAbsent = absence !== undefined;
   const [failedSrc, setFailedSrc] = useState<string>();
-  const isBroken = failedSrc === url;
-  const picture = usePictureShape(url);
+  // A picture the window can't draw from its own bytes (a HEIC photo, a TIFF)
+  // is drawn as a PNG of them.
+  const pngUrl = pngUrlOf(url);
+  const src =
+    pngUrl &&
+    (isShownAsPng(filename) || failedSrc === url || failedSrc === pngUrl)
+      ? pngUrl
+      : url;
+  const isBroken = failedSrc === src;
+  const picture = usePictureShape(src);
   // The origin's reading of the file's head comes before its first bytes do.
   const shape = picture.shape ?? pictureSize;
-  const arrival = useImageArrival(url);
+  const arrival = useImageArrival(src);
   const key = layoutKey ?? hostPath;
   const { inRows, slot } = usePictureSlot(
     key,
@@ -372,7 +381,7 @@ export function PictureCard({
             className={cn("block size-full object-cover", arrival.className)}
             draggable={false}
             onError={() => {
-              setFailedSrc(url);
+              setFailedSrc(src);
             }}
             onLoad={(event) => {
               picture.onLoad(event.currentTarget);
@@ -382,7 +391,7 @@ export function PictureCard({
               arrival.attach(element);
               picture.watch(element);
             }}
-            src={url}
+            src={src}
           />
         )}
         <button

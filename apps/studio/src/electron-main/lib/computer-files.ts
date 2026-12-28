@@ -339,6 +339,24 @@ app.all("/*", async (c) => {
       return c.body(null, 503);
     }
   }
+  // `?as=png`: a picture in a format Chromium does not draw (a HEIC photo, a
+  // TIFF), as a PNG of its own size.
+  if (c.req.query("as") === "png") {
+    const { pictureAsPng } = await import("@instrument-org/workspace/pictures");
+    const picture = await pictureAsPng(hostPath, { signal: c.req.raw.signal });
+    if (picture.state !== "read") {
+      c.header("Cache-Control", "no-store");
+      return c.body(null, picture.state === "unreadable" ? 415 : 503);
+    }
+    c.header(
+      "Cache-Control",
+      c.req.query("version") === String(found?.mtimeMs)
+        ? `public, max-age=${IMMUTABLE_CACHE_SECONDS}, immutable`
+        : "no-store",
+    );
+    c.header("Content-Type", "image/png");
+    return c.body(new Uint8Array(picture.png));
+  }
   const result = await serveStaticFile(c, {
     filePath: hostPath,
     onFound: ({ stats }) => {

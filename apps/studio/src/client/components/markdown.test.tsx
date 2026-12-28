@@ -157,7 +157,8 @@ vi.mock("@/client/hooks/use-host-paths", () => ({
 vi.mock("@/client/lib/live-computer-folder", () => ({
   listedModifiedAt: () => undefined,
 }));
-vi.mock("@/client/lib/computer-file-url", () => ({
+vi.mock(import("@/client/lib/computer-file-url"), async (importOriginal) => ({
+  ...(await importOriginal()),
   getComputerFileUrl: ({ hostPath }: { hostPath: string }) =>
     `${FILE_BASE}${hostPath}`,
   hostPathOfComputerFileUrl: (url: string) =>

@@ -20,6 +20,8 @@ import path from "node:path";
 export interface HeldBatch<Op> {
   at: number;
   batch: OpBatch<Op>;
+  /** The file it was kept in, one for each launch. */
+  file: string;
   /** Whether a launch before this one received it. */
   isEarlier: boolean;
 }
@@ -87,7 +89,7 @@ export function waitingBatches<Op>(
         for (const line of text.split("\n")) {
           const read = heldOf<Op>(line);
           if (read !== undefined) {
-            held.push({ ...read, isEarlier });
+            held.push({ ...read, file, isEarlier });
           }
         }
       }
@@ -113,7 +115,7 @@ export function waitingBatches<Op>(
 
 function heldOf<Op>(
   line: string,
-): Omit<HeldBatch<Op>, "isEarlier"> | undefined {
+): Omit<HeldBatch<Op>, "file" | "isEarlier"> | undefined {
   try {
     const value: unknown = JSON.parse(line);
     if (

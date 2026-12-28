@@ -1,4 +1,5 @@
 import {
+  ChatIdSchema,
   type CopierClient,
   DeviceIdSchema,
   newDeviceId,
@@ -297,9 +298,12 @@ describe("a quit with drafts it cannot save", () => {
       seq: 2,
     });
     return {
-      quit: () => {
+      apply,
+      /** Quits, with `meanwhile` what the windows send as they finish. */
+      quit: async (meanwhile: DraftOpBatch["ops"] = []) => {
         // As the quit asks, at its start and as it exits.
         drafts.saveUnsavedDrafts();
+        await apply({ client: "window", ops: meanwhile, seq: 3 });
         drafts.saveUnsavedDrafts();
         const left = workspace.dir;
         onTestFinished(() => {
@@ -328,7 +332,7 @@ describe("a quit with drafts it cannot save", () => {
 
   it("has the next launch put their words back", async () => {
     const { quit } = await quitWhileAway();
-    quit();
+    await quit();
 
     expect((await relaunched()).toSorted()).toEqual([
       "Buy paint",
@@ -345,9 +349,45 @@ describe("a quit with drafts it cannot save", () => {
     expect(fs.readdirSync(waiting())).toEqual([]);
   });
 
+  it("has the next launch put back the last words a window sent as it closed", async () => {
+    const { quit } = await quitWhileAway();
+    await quit([
+      {
+        at: 61_000,
+        id: "a",
+        set: { words: "Plan the trip to Rome" },
+        type: "update",
+      },
+      {
+        at: 61_000,
+        id: "b",
+        set: { words: "Buy paint and brushes" },
+        type: "update",
+      },
+    ]);
+
+    expect((await relaunched()).toSorted()).toEqual([
+      "Buy paint and brushes",
+      "Plan the trip to Rome",
+    ]);
+  });
+
+  it("leaves a draft sent as the quit went on out of the next launch", async () => {
+    const { apply, quit } = await quitWhileAway();
+    const chatId = ChatIdSchema.parse("1970-01-01-buy-paint");
+    await apply({
+      client: "window",
+      ops: [{ at: 61_000, chatId, id: "b", type: "claim", words: "Buy paint" }],
+      seq: 3,
+    });
+    await quit([{ id: "b", messageId: "msg_1", type: "sent" }]);
+
+    expect(await relaunched()).toEqual(["Plan the trip"]);
+  });
+
   it("leaves a draft written since as it is, with the words left in one beside it", async () => {
     const { quit } = await quitWhileAway();
-    quit();
+    await quit();
     const [name = ""] = fs.readdirSync(draftsDir());
     const file = path.join(draftsDir(), name, "DRAFT.md");
     fs.writeFileSync(
@@ -372,7 +412,7 @@ describe("a quit with drafts it cannot save", () => {
     fs.writeFileSync(path.join(workspace.dir, "machine", "waiting-ops"), "");
     const { logger } = await import("../lib/electron-logger");
 
-    quit();
+    await quit();
 
     expect(logger.error).toHaveBeenCalledWith(
       "Could not keep 2 unsaved draft(s) for the next launch",

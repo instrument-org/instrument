@@ -103,42 +103,37 @@ export function hasUnsavedDrafts(): boolean {
 
 /** The writer named on the batch of drafts a quit could not save. */
 const QUIT_CLIENT = "quit";
-/** The drafts kept for the next launch by this quit, by id, each as new as it was then. */
-const keptAtQuit = new Map<string, number>();
+/** What this quit last kept for the next launch, as written. */
+let keptAtQuit = "[]";
 
 /**
  * Writes the drafts that could not be written yet, as the app quits. One
  * that still can't be (its disk unplugged, or full) is kept whole in the
  * machine folder for the next launch to put back (`opsOfLeftDraft`), but for
  * one whose message is in its chat. Asked again as the quit goes on, it
- * keeps only what changed since.
+ * keeps them all again where any changed, and the next launch reads only the
+ * last it kept: a draft written on, sent, thrown away or saved in between is
+ * as the quit left it.
  */
 export function saveUnsavedDrafts() {
   if (!STORE) {
     return;
   }
   STORE.saveUnsaved();
-  const left = STORE.unsaved().filter(
-    ({ id, send, updatedAt }) =>
-      send?.stage !== "sent" && keptAtQuit.get(id) !== updatedAt,
-  );
-  if (left.length === 0) {
+  const ops = STORE.unsaved()
+    .filter(({ send }) => send?.stage !== "sent")
+    .map((draft): DraftOp => ({ draft: leftDraftOf(draft), type: "create" }));
+  const written = JSON.stringify(ops);
+  if (written === keptAtQuit) {
     return;
   }
-  const isKept = WAITING.hold({
-    client: QUIT_CLIENT,
-    ops: left.map((draft) => ({ draft: leftDraftOf(draft), type: "create" })),
-    seq: 1,
-  });
-  if (!isKept) {
+  if (!WAITING.hold({ client: QUIT_CLIENT, ops, seq: 1 })) {
     logger.error(
-      `Could not keep ${left.length.toString()} unsaved draft(s) for the next launch`,
+      `Could not keep ${ops.length.toString()} unsaved draft(s) for the next launch`,
     );
     return;
   }
-  for (const { id, updatedAt } of left) {
-    keptAtQuit.set(id, updatedAt);
-  }
+  keptAtQuit = written;
 }
 
 /**
@@ -257,8 +252,8 @@ export function openDrafts(
 /**
  * Applies the batches windows sent before the drafts were open, this
  * launch's and those an earlier launch quit before applying, and puts back
- * the drafts an earlier launch's quit could not save, in the order they
- * came, then deletes them. Each is applied as the window sent it, so
+ * the drafts an earlier launch's quit could not save, as that quit last kept
+ * them, in the order they came, then deletes them. Each is applied as the window sent it, so
  * its acks reach a window of this launch that is waiting on one. An op on a
  * draft changed since the batch came (on another device, or by a build that
  * reads no such file) is passed over, as the newer change wins, which also makes a
@@ -272,7 +267,18 @@ async function applyWaiting(
 ): Promise<void> {
   const { files, held } = await WAITING.read();
   const found = store.snapshot().drafts;
+  const lastAtQuit = new Map(
+    held
+      .filter(({ batch }) => batch.client === QUIT_CLIENT)
+      .map((each) => [each.file, each]),
+  );
   for (const each of held) {
+    if (
+      each.batch.client === QUIT_CLIENT &&
+      lastAtQuit.get(each.file) !== each
+    ) {
+      continue;
+    }
     const batch = {
       ...each.batch,
       ops: each.batch.ops.flatMap((op) => opsStillToApply(op, each, found)),

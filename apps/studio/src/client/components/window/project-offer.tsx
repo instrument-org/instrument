@@ -110,8 +110,13 @@ export function ProjectOffer({ chatId }: { chatId: ChatId }) {
     }
   };
   // A message sent while the offer is up answers it with no: the offer
-  // keeps when the chat was last sent to as it came up.
-  const sentAt = chat?.lastUserMessageAt;
+  // keeps when the chat was last sent to as it came up. A new chat is shown
+  // before its first message is in its record, so that message landing
+  // answers nothing; until then the row's time is when the chat was made.
+  const sentAt =
+    chat === undefined || chat.messageCount === 0
+      ? undefined
+      : chat.lastUserMessageAt;
   const offered = project?.id;
   const shown = useRef<{ offered: string; sentAt: number | undefined }>(
     undefined,
@@ -121,7 +126,10 @@ export function ProjectOffer({ chatId }: { chatId: ChatId }) {
       shown.current = undefined;
       return;
     }
-    if (shown.current?.offered !== offered) {
+    if (
+      shown.current?.offered !== offered ||
+      shown.current.sentAt === undefined
+    ) {
       shown.current = { offered, sentAt };
       return;
     }

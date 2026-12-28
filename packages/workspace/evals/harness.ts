@@ -854,8 +854,14 @@ export interface EvalCase {
   viewing?: SessionMessageDataPart.ViewContextDataPart;
   /** The bookmarks the user has, which the stand-in window lists and changes. One window serves a whole run, so run such a case alone. */
   bookmarks?: ListedBookmark[];
-  /** The user's other tab groups in the window, which the stand-in window lists after the chat's own. */
-  otherGroups?: ListedGroup[];
+  /** The user's other tab groups in the window, which the stand-in window lists after the chat's own; a function is asked after `setup`, for tabs on what it made. */
+  otherGroups?: (() => ListedGroup[]) | ListedGroup[];
+  /**
+   * Whether the app has a window open for the chat, which is how a message
+   * to another chat tells a closed chat from one no window could show. Like
+   * `apps`, one setting serves every case in a run.
+   */
+  hasWindow?: true;
   /**
    * The tab group the chat works in as the case's message was sent, as the
    * window reads it: the notes on the message say it and what changed since,
@@ -1253,6 +1259,9 @@ export async function runEvals(
         ...(evals.some((evalCase) => evalCase.noVideoProvider) && {
           videoModelURI: () => Promise.resolve(undefined),
         }),
+        // As the app always has one: what a chat with no model chosen runs on.
+        defaultModelURI: () =>
+          Promise.resolve(AIGatewayModelURI.Schema.parse(models[0])),
         ...(evals.some((evalCase) => evalCase.noImageProvider) && {
           imageModelURI: () => Promise.resolve(undefined),
         }),
@@ -1278,6 +1287,9 @@ export async function runEvals(
               evals.find((evalCase) => evalCase.approximateLocation)
                 ?.approximateLocation,
             ),
+        }),
+        ...(evals.some((evalCase) => evalCase.hasWindow) && {
+          windowForChat: () => 1,
         }),
         windowCamera: standInWindow.camera,
         tablessPages: standInWindow.tablessPages,
@@ -1429,7 +1441,6 @@ export async function runEvals(
         };
 
         standInWindow.keep(evalCase.bookmarks);
-        standInWindow.listBesides(evalCase.otherGroups);
         standInWindow.showPicture(
           evalCase.windowPicture === undefined
             ? undefined
@@ -1441,6 +1452,11 @@ export async function runEvals(
           }
           await evalCase.setup?.();
           // After setup, so a tab can be at an address the setup serves.
+          standInWindow.listBesides(
+            typeof evalCase.otherGroups === "function"
+              ? evalCase.otherGroups()
+              : evalCase.otherGroups,
+          );
           standInWindow.seed(evalCase.viewing);
           // Drawn, as a page shown beside the chat is, for what an agent
           // is told only of a page on screen.

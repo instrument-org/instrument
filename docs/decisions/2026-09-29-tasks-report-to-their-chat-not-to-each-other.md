@@ -4,6 +4,8 @@
 
 > Partly overtaken by [2026-10-07-one-agent-that-forks.md](2026-10-07-one-agent-that-forks.md): a task is a fork of its chat, `task app` and `task tab` are gone, and nothing holds a task from starting. The `needs` fence and the chat as the only agent that directs work stand.
 
+> Option 2 is built, without a person accepting each message: [A chat messages another chat only where the person can see it work](2026-12-28-chats-message-chats-the-person-can-see.md) (2026-12-28).
+
 Date: 2026-09-29
 
 ## Context

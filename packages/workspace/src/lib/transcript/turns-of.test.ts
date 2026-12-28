@@ -524,6 +524,39 @@ describe("turnsOf", () => {
     `);
   });
 
+  it("gives a message to another chat a line of its own, in view once the work folds", () => {
+    const [turn] = turnsOf(
+      [
+        typed("Tell the fares chat"),
+        message("assistant", (id) => [
+          call(id, "bash", { command: "ls" }, { exitCode: 0 }),
+          call(
+            id,
+            "bash",
+            { command: "instrument chats send fares" },
+            {
+              chatMessagesSent: [
+                { chat: "fares", text: "They went up.", title: "Fare watch" },
+              ],
+              exitCode: 0,
+            },
+          ),
+          call(id, "bash", { command: "pwd" }, { exitCode: 0 }),
+          said(id, "Told it."),
+        ]),
+      ],
+      { isRunning: false },
+    );
+    expect(
+      turn?.rows.map((row) => [row.kind, turn.foldedRowIds.has(row.id)]),
+    ).toEqual([
+      ["activity", true],
+      ["chat-message", false],
+      ["activity", true],
+      ["text", false],
+    ]);
+  });
+
   it("draws a card for a send that names its message, and none for one that does not", () => {
     const task = StoreId.newSessionId();
     const delivered = StoreId.newMessageId();

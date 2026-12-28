@@ -1,3 +1,7 @@
+import {
+  type ChatMessageSent,
+  ChatMessageSentSchema,
+} from "../../schemas/chat-message-sent";
 import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import {
   HANDOFF_NOTES_FOLDER_NAME,
@@ -103,6 +107,8 @@ export interface StepPart {
   /** The sites a search came back from or a page read reached, which its row shows. */
   sites?: string[];
   status: StepStatus;
+  /** The messages this call sent to other chats, each a line of its own. */
+  chatMessagesSent?: ChatMessageSent[];
   /** The tasks this call sent work to, each from the message it put in its log. */
   sentTasks?: { messageId: StoreId.Message; sessionId: StoreId.Session }[];
   /** The tasks this call started, whose cards stand for it. */
@@ -390,6 +396,7 @@ const StepOutputSchema = z
   .looseObject({
     asks: z.array(z.string()),
     blob: z.string(),
+    chatMessagesSent: z.array(ChatMessageSentSchema),
     exitCode: z.number(),
     filePath: z.string(),
     handOffs: z.array(
@@ -480,6 +487,10 @@ function toolStep(
   const video = askedVideoOf(part);
   return {
     ...(activity && { activity }),
+    ...(output.chatMessagesSent &&
+      output.chatMessagesSent.length > 0 && {
+        chatMessagesSent: output.chatMessagesSent,
+      }),
     ...(blocked && { blocked }),
     ...(couldnt !== undefined && { couldnt }),
     ...(error && { error }),

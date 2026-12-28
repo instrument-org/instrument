@@ -17,4 +17,4 @@
 - Several schedules on one chat: a chat is its run history, and jobs that share one mix their history and collide at the same run time.
 - Only a card for each new chat, sent by the person: three jobs are three cards to press after the person has already asked.
 
-**Limits.** A scheduled run that needs a folder outside what every chat reaches stops at a permission card until the person answers. One chat still cannot send another a message ([tasks report to their chat, not to each other](2026-09-29-tasks-report-to-their-chat-not-to-each-other.md)).
+**Limits.** A scheduled run that needs a folder outside what every chat reaches stops at a permission card until the person answers. What one chat may tell another is in [a chat messages another chat only where the person can see it work](2026-12-28-chats-message-chats-the-person-can-see.md).

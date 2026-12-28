@@ -11,6 +11,7 @@ import { recordHandOff } from "../../shell-commands/task-hand-off";
 import { defineCapability } from "../define";
 import { requireChild, requireHere } from "./children";
 import { deliver } from "./delivery";
+import { chatModel } from "./model-choice";
 import { TASKS_ARE_THE_CHATS } from "./roles";
 
 export const taskSend = defineCapability({
@@ -56,11 +57,10 @@ export const taskSend = defineCapability({
     const answer = withAnswer ? await lastAnsweredCard(ctx.chatId) : undefined;
     const { message: sent, running } = await deliver({
       answer,
-      command: "send",
-      context: ctx,
       interrupt: now,
+      modelChoice: await chatModel("send", ctx),
       prompt,
-      task,
+      to: task,
     });
     recordHandOff({ kind: "sent", messageId: sent.id, sessionId: task.id });
     const cards = running

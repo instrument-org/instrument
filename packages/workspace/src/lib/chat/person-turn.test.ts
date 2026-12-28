@@ -30,6 +30,10 @@ const ASK = message("user", {
 });
 const REPLY = message("assistant", { text: "Looking.", type: "text" });
 const WAKE = message("user", { data: {}, type: "data-taskEvent" });
+const FROM_CHAT = message("user", {
+  data: { kind: "message", text: "Close its tabs." },
+  type: "data-fromChat",
+});
 
 beforeEach(() => {
   working.value = true;
@@ -39,6 +43,12 @@ describe("isPersonsTurn", () => {
   it.each([
     ["their message being answered", [ASK, REPLY], true, true],
     ["a wake since theirs", [ASK, REPLY, WAKE], true, false],
+    [
+      "another chat's message since theirs",
+      [ASK, REPLY, FROM_CHAT],
+      true,
+      false,
+    ],
     ["their message since a wake", [WAKE, REPLY, ASK], true, true],
     ["a turn that has ended", [ASK, REPLY], false, false],
     ["nothing said", [], true, false],

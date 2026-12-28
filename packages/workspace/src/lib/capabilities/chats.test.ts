@@ -25,8 +25,8 @@ import {
   markChatUnread,
 } from "../chat/chats";
 import { startsTurn } from "../chat/starts-turn";
-import { takeNewChatSlot } from "../chat/message-cap";
-import { setChatModel } from "../chat-settings";
+import { takeMessageSlot, takeNewChatSlot } from "../chat/message-cap";
+import { chatModelURI, setChatModel } from "../chat-settings";
 import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-model";
 import { recordAsk } from "../chat/asks";
 import { openAsks } from "../chat/open-asks";
@@ -54,6 +54,8 @@ import {
   beginSetupChangeTracking,
   consumeSetupChanges,
 } from "../setup-changes";
+import { type ChatMessageSent } from "../../schemas/chat-message-sent";
+import { withChatMessagesSent } from "../shell-commands/chat-messages-sent";
 import { withTurnContext } from "../turn-context";
 import { shellPath } from "../shell-path";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
@@ -67,6 +69,23 @@ const sent = vi.hoisted(() => ({ value: [] as unknown[] }));
 const closedTabs = vi.hoisted(() => ({ value: [] as string[] }));
 /** How many tabs each chat's close closes. */
 const tabsOf = vi.hoisted(() => ({ value: new Map<string, number>() }));
+
+/** The computer whose turn of a chat is under way, where a test says one is. */
+const turnElsewhere = vi.hoisted(() => ({
+  value: undefined as string | undefined,
+}));
+vi.mock(import("../chat/open-elsewhere"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    openTurnsElsewhere: (...args) =>
+      turnElsewhere.value === undefined
+        ? actual.openTurnsElsewhere(...args)
+        : Promise.resolve([
+            { computer: { name: turnElsewhere.value } } as never,
+          ]),
+  };
+});
 
 // Which tasks are at work is the machine's to say, so it is a dial here.
 vi.mock(import("../chat/activity"), async (importOriginal) => ({
@@ -223,6 +242,7 @@ beforeEach(async () => {
   closedTabs.value = [];
   tabsOf.value = new Map();
   sent.value = [];
+  turnElsewhere.value = undefined;
   createMockChatConfig(
     ChatIdSchema.parse(`chats-command-${Date.now()}-${(counter += 1)}`),
   );
@@ -286,6 +306,7 @@ describe("instrument chats list", () => {
         groceries  2026-09-16  2026-09-16  Groceries for the week
         porto  2026-09-16  2026-09-16  about porto  (unnamed)
         lisbon  2026-09-16  2026-09-16  [Travel]  Trip to Lisbon
+      No window is open on this computer, so none of them is open in a tab.
       "
     `,
     );
@@ -302,24 +323,28 @@ describe("instrument chats list", () => {
         "2 chats, liveliest first (id, began, last active, title, where it stands, latest line):
           porto  2026-09-16  2026-09-16  [Travel]  about porto  (unnamed)
           lisbon  2026-09-16  2026-09-16  [Travel]  Trip to Lisbon
+        No window is open on this computer, so none of them is open in a tab.
         "
       `);
     expect((await one("instrument chats list --archived")).stdout)
       .toMatchInlineSnapshot(`
         "1 chat, liveliest first (id, began, last active, title, where it stands, latest line):
           groceries  2026-09-16  2026-09-16  Groceries for the week
+        No window is open on this computer, so none of them is open in a tab.
         "
       `);
     expect((await one("instrument chats list --unnamed")).stdout)
       .toMatchInlineSnapshot(`
         "1 chat, liveliest first (id, began, last active, title, where it stands, latest line):
           porto  2026-09-16  2026-09-16  [Travel]  about porto  (unnamed)
+        No window is open on this computer, so none of them is open in a tab.
         "
       `);
     expect((await one("instrument chats list --project none")).stdout)
       .toMatchInlineSnapshot(`
         "1 chat, liveliest first (id, began, last active, title, where it stands, latest line):
           organizer  2026-09-16  2026-09-16  Tidy up my chats  (this chat)
+        No window is open on this computer, so none of them is open in a tab.
         "
       `);
   });
@@ -362,12 +387,14 @@ describe("instrument chats list", () => {
         lisbon  2026-09-16  2026-09-16  Trip to Lisbon  (unread)  latest: The castle first, then Belém.
         organizer  2026-09-16  2026-09-16  Tidy up my chats  (this chat)
         porto  2026-09-16  2026-09-16  about porto  (unnamed)  (waiting on the user)  latest: Log in to the railway
+      No window is open on this computer, so none of them is open in a tab.
       "
     `);
     expect((await one("instrument chats list --unread")).stdout)
       .toMatchInlineSnapshot(`
         "1 chat, liveliest first (id, began, last active, title, where it stands, latest line):
           lisbon  2026-09-16  2026-09-16  Trip to Lisbon  (unread)  latest: The castle first, then Belém.
+        No window is open on this computer, so none of them is open in a tab.
         "
       `);
     expect((await one("instrument chats list --working --waiting")).stdout)
@@ -375,6 +402,7 @@ describe("instrument chats list", () => {
         "2 chats, liveliest first (id, began, last active, title, where it stands, latest line):
           groceries  2026-09-16  2026-09-16  Groceries for the week  (working)  latest: Comparing prices
           porto  2026-09-16  2026-09-16  about porto  (unnamed)  (waiting on the user)  latest: Log in to the railway
+        No window is open on this computer, so none of them is open in a tab.
         "
       `);
     const listed = z
@@ -469,6 +497,7 @@ describe("instrument chats list", () => {
         lisbon  2026-09-16  2026-09-16  Trip to Lisbon  (seen 20m ago)
         organizer  2026-09-16  2026-09-16  Tidy up my chats  (this chat)
         groceries  2026-09-16  2026-09-16  Groceries for the week
+      One that says neither on screen nor open in a tab group is closed.
       "
     `);
   });
@@ -479,13 +508,14 @@ describe("instrument chats list", () => {
     }
     const listed = (await one("instrument chats list")).stdout ?? "";
     const lines = listed.trimEnd().split("\n");
-    expect([lines[0], lines.at(-1)]).toMatchInlineSnapshot(`
+    expect([lines[0], ...lines.slice(26)]).toMatchInlineSnapshot(`
       [
         "25 of 29 chats, liveliest first (id, began, last active, title, where it stands, latest line):",
         "4 more; \`instrument chats list --all\` lists them.",
+        "No window is open on this computer, so none of them is open in a tab.",
       ]
     `);
-    expect(lines).toHaveLength(27);
+    expect(lines).toHaveLength(28);
     expect((await one("instrument chats list --all")).stdout).toContain(
       "29 chats, liveliest first",
     );
@@ -1231,7 +1261,7 @@ describe("a task's instrument chats", () => {
     const refused = await bash.exec("instrument chats archive lisbon");
     expect(refused.exitCode).toBe(1);
     expect(refused.stderr).toMatchInlineSnapshot(`
-      "instrument chats: only the chat organizes the user's chats. Say in your report what the chat should start, schedule, rename, archive, star, file, bookmark, mark read or stop.
+      "instrument chats: only the chat organizes the user's chats. Say in your report what the chat should start, schedule, tell another chat, rename, archive, star, file, bookmark, mark read or stop.
       "
     `);
     expect((await chatById(ChatIdSchema.parse("lisbon")))?.archived).toBe(
@@ -1738,5 +1768,191 @@ describe("instrument chats new", () => {
     expect(refused.exitCode).not.toBe(0);
     expect(refused.stderr).toContain("in the last 5 minutes");
     expect(await idsNow()).toEqual(before);
+  });
+});
+
+describe("instrument chats send", () => {
+  const MODEL = AIGatewayModelURI.Schema.parse(
+    "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
+  );
+  const lisbon = ChatIdSchema.parse("lisbon");
+
+  /** The windows' answer: these chats each a tab behind another, in a group no window shows. */
+  const openBehind = (...names: string[]) => {
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      answerTabAsk: () => ({
+        windows: [
+          {
+            groups: [
+              {
+                focused: 0,
+                group: { id: "grp_behind" },
+                isShown: false,
+                sides: [
+                  {
+                    tabs: names.map((name) => ({
+                      address: chatAddressOf(name),
+                      id: `tab_${name}`,
+                      isUp: false,
+                      kind: "chat" as const,
+                      title: name,
+                    })),
+                  },
+                ],
+                title: "Travel",
+              },
+            ],
+          },
+        ],
+      }),
+      windowForChat: () => 1,
+    });
+  };
+
+  const send = (flags = "") =>
+    withStdin(`instrument chats send lisbon ${flags}`, "Fares went up.");
+
+  const worksIn = (chatId: ChatId) => {
+    const session = sessionOfChat(chatId);
+    if (!session) throw new Error("no session");
+    running.value = [
+      {
+        chat: session,
+        sessionId: session,
+        title: chatId,
+        updatedAt: at(59).getTime(),
+      },
+    ];
+  };
+
+  beforeEach(async () => {
+    await setChatModel(lisbon, MODEL);
+  });
+
+  it("reaches a chat open behind other tabs, as words from this chat", async () => {
+    openBehind("porto", "lisbon");
+    const messages: ChatMessageSent[] = [];
+    const said = await withChatMessagesSent(messages, () => send());
+    expect(said.stderr).toBe("");
+    expect(said.stdout).toMatchInlineSnapshot(`
+      "Sent to lisbon: Trip to Lisbon. It was idle and is working on this now. Nothing comes back here when it finishes unless it writes to this chat.
+      "
+    `);
+    expect(sent.value).toMatchObject([
+      {
+        type: "addMessage",
+        value: {
+          id: lisbon,
+          interrupt: false,
+          message: {
+            parts: expect.arrayContaining([
+              expect.objectContaining({
+                data: {
+                  from: { chat: own.chatId, title: "Tidy up my chats" },
+                  kind: "message",
+                  text: "Fares went up.",
+                },
+                type: "data-fromChat",
+              }),
+            ]),
+          },
+          sessionId: sessionOfChat(lisbon),
+        },
+      },
+    ]);
+    expect(messages).toEqual([
+      { chat: lisbon, text: "Fares went up.", title: "Trip to Lisbon" },
+    ]);
+  });
+
+  // A chat brought in from an older version has none until the user writes there.
+  it("runs a chat that never had a model chosen on the default one", async () => {
+    const porto = ChatIdSchema.parse("porto");
+    openBehind("porto");
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      defaultModelURI: () => Promise.resolve(MODEL),
+    });
+    const said = await withStdin("instrument chats send porto", "Hi.");
+    expect(said.stderr).toBe("");
+    expect(sent.value).toMatchObject([{ value: { id: porto } }]);
+    expect(await chatModelURI(porto)).toBe(MODEL);
+  });
+
+  it("reaches a closed chat that is working, stopping its step when asked", async () => {
+    openBehind("porto");
+    worksIn(lisbon);
+    expect((await send()).stdout).toContain("reads this at its next step");
+    worksIn(lisbon);
+    expect((await send("--now")).stdout).toContain("was stopped");
+    expect(sent.value).toMatchObject([
+      { value: { interrupt: false } },
+      { value: { interrupt: true } },
+    ]);
+  });
+
+  // Each says what is so, since the agent tells the person what it reads here.
+  it.each([
+    ["closed", () => openBehind("porto")],
+    ["with no window open", () => undefined],
+    [
+      "when the window does not answer",
+      () => {
+        setWorkspaceConfig({
+          ...getWorkspaceConfig(),
+          answerTabAsk: () => ({}),
+          windowForChat: () => 1,
+        });
+      },
+    ],
+    [
+      "at work on another computer",
+      () => {
+        openBehind("lisbon");
+        turnElsewhere.value = "Studio Mac";
+      },
+    ],
+  ])("starts nothing in a chat %s, and says why", async (_, set) => {
+    set();
+    const refused = await send();
+    expect(refused.exitCode).not.toBe(0);
+    expect(refused.stderr).toMatchSnapshot();
+    expect(sent.value).toEqual([]);
+  });
+
+  it("refuses its own chat, and one there is none of", async () => {
+    openBehind("organizer");
+    const itself = await withStdin("instrument chats send organizer", "Hi.");
+    expect(itself.stderr).toContain("that is this chat");
+    const nobody = await withStdin("instrument chats send nowhere", "Hi.");
+    expect(nobody.stderr).toContain("no chat with the id nowhere");
+    expect(sent.value).toEqual([]);
+  });
+
+  it("stops two chats trading messages at the cap", async () => {
+    openBehind("lisbon");
+    vi.setSystemTime(at(59));
+    const session = sessionOfChat(lisbon);
+    while (session && takeMessageSlot(session)) {
+      // Fills the window.
+    }
+    const refused = await send();
+    expect(refused.stderr).toContain("messages in the last 5 minutes");
+    expect(sent.value).toEqual([]);
+  });
+
+  it("doesn't call a chat closed in the list when the window did not answer", async () => {
+    openBehind("lisbon");
+    expect((await one("instrument chats list")).stdout).toContain(
+      "nor open in a tab group is closed.",
+    );
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      answerTabAsk: () => ({}),
+    });
+    const { stdout } = await one("instrument chats list");
+    expect(stdout).toContain("is not known.");
+    expect(stdout).not.toContain("closed");
   });
 });

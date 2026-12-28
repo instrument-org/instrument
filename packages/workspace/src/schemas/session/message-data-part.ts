@@ -1861,6 +1861,12 @@ export namespace SessionMessageDataPart {
      * reads it as Done.
      */
     checkPassed: z.literal(true).optional(),
+    /**
+     * With `allowed` on a page: nobody pressed Done, and the app closed the
+     * card once the page showed the person had done what it asked. An older
+     * build reads it as Done.
+     */
+    pageFinished: z.literal(true).optional(),
     /** The folder ask was for one file directly in the home folder, which `target` names. */
     file: z.literal(true).optional(),
     /**

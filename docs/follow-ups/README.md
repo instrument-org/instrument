@@ -38,6 +38,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Which of the app's own state files it writes the most](app-state-disk-writes.md): open · Check after: 2027-01-18, once a build that logs its writes has been in daily use for two weeks · Last checked: never
 - [How often the app restarts itself to install an update, and whether anyone notices](automatic-update-restarts.md): closed as answered: automatic installs reached their requested builds on all three computers · Last checked: 2026-11-08
 - [When the beta-only workspace migrations can be deleted](beta-workspace-migrations.md): resolved 2026-12-20: every tester is past the release, and the beta-only migrations are deleted (see Result) · Last checked: 2026-12-20
+- [Whether page cards close themselves at the right moment](cards-that-close-themselves.md): open · Check after: 2027-01-25, once a release that closes page cards by itself has been out for about three weeks · Last checked: never
 - [Whether the chat list reads rows again it did not need to](chat-list-rereads.md): closed 2026-12-24: one chat's change never reads every row, and an apps change costs 15 ms or less · Last checked: 2026-12-24
 - [Whether ChatGPT citation markers have become common enough to strip](chatgpt-citation-marker-rate.md): closed 2026-12-10 · Check after: 2026-11-21 · Last checked: 2026-12-10
 - [Whether CI stays near four minutes a run](ci-wall-clock.md): open: about six minutes a run, because every shard grew · Check after: 2027-01-15 · Last checked: 2026-12-24

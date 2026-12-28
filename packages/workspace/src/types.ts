@@ -18,6 +18,7 @@ import {
   type CaptureContext,
   type CaptureExceptionFunction,
 } from "@instrument-org/shared";
+import { type PageStanding } from "@instrument-org/shared/page-standing";
 
 import { type HistoryAction } from "./lib/actions/schema";
 import { type AppSettings } from "./lib/app-settings";
@@ -164,6 +165,14 @@ export interface BrowserConfig {
     targetId: BrowserTargetId,
     check: { documentId: number; url: string },
   ) => Promise<boolean>;
+  /**
+   * Where the page in the target stands (`PageStanding`), with nothing the
+   * person typed into a field. Undefined for a page that is loading, asleep
+   * or gone, and unset where there is no page to read.
+   */
+  pageStanding?: (
+    targetId: BrowserTargetId,
+  ) => Promise<PageStanding | undefined>;
   /**
    * How the page in a target lays out (`PageLayout`), read from the page
    * when asked. Undefined for a target with no live page or one that zooms

@@ -28,7 +28,7 @@ import {
   recordPick,
 } from "../../lib/chat/asks";
 import {
-  closePassedCheck,
+  closePageCard,
   driveAsks,
   driveOwedAsks,
 } from "../../lib/chat/drive-asks";
@@ -1735,7 +1735,7 @@ describe("permissions.answer", () => {
 
       const passed = await raise();
       const sentBefore = sent.length;
-      await closePassedCheck(chatId, passed);
+      await closePageCard(chatId, passed, { checkPassed: true });
       await driveAsks(chatId, context().workspaceRef);
       expect(await openAsks(chatId)).toEqual([]);
       expect(await outcomeOf(passed.id)).toMatchObject({
@@ -1748,7 +1748,7 @@ describe("permissions.answer", () => {
 
       const skipped = await raise();
       await answer(chatId, skipped.id, "declined");
-      await closePassedCheck(chatId, skipped);
+      await closePageCard(chatId, skipped, { checkPassed: true });
       expect(await outcomeOf(skipped.id)).toMatchObject({
         outcome: { data: { answer: "declined" } },
       });
@@ -1787,7 +1787,7 @@ describe("permissions.answer", () => {
         if (ask?.kind !== "permission") {
           throw new Error("no card was raised");
         }
-        await closePassedCheck(chatId, ask);
+        await closePageCard(chatId, ask, { checkPassed: true });
         const stage = (await stateOf())?.stage;
         return stage && "outcome" in stage ? stage.outcome : undefined;
       };

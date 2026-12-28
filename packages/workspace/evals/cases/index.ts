@@ -149,6 +149,7 @@ import { WINDOW_TABS_EVALS } from "./window-tabs";
 import { WINDOW_LOOK_EVALS } from "./window-look";
 import { WINDOW_OTHER_GROUP_EVALS } from "./window-other-group";
 import { WINDOW_WAIT_EVALS } from "./window-wait";
+import { WINDOW_WAIT_FINISHED_EVALS } from "./window-wait-finished";
 import { WINDOW_WORKED_IN_EVALS } from "./window-worked-in";
 import { WAIT_ON_OUTSIDE_EVENT_EVALS } from "./wait-on-outside-event";
 import { WORKER_EVALS } from "./worker";
@@ -305,6 +306,7 @@ export const EVALS = [
   ...WINDOW_LOOK_EVALS,
   ...WINDOW_OTHER_GROUP_EVALS,
   ...WINDOW_WAIT_EVALS,
+  ...WINDOW_WAIT_FINISHED_EVALS,
   ...WINDOW_WORKED_IN_EVALS,
   ...WORKER_EVALS,
   ...WORK_FOLDER_EVALS,

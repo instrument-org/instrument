@@ -5,6 +5,10 @@ import {
   READ_PAGE_TEXT,
 } from "@instrument-org/shared/page-text";
 import {
+  pageStandingOf,
+  READ_PAGE_STANDING,
+} from "@instrument-org/shared/page-standing";
+import {
   historyStandingOn,
   wholeHistory,
 } from "@/electron-main/browser-view/guest-history";
@@ -2624,6 +2628,14 @@ function createBrowserViewManager(): BrowserViewManager {
         !guest.isDestroyed() &&
         (await humanCheckPassed(guest, check))
       );
+    },
+    pageStanding: async (targetId) => {
+      const guest = entries.get(targetId)?.asleep
+        ? null
+        : liveGuestOf(targetId);
+      return guest
+        ? pageStandingOf(await readEveryFrame(guest, READ_PAGE_STANDING))
+        : undefined;
     },
     isGuestBusy: (targetId) => {
       const entry = entries.get(targetId);

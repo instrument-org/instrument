@@ -970,6 +970,14 @@ type FollowUp = FollowUpTiming &
       }
     | {
         /**
+         * What the user does in a page the chat handed them, in place of a
+         * message, once the chat is at rest. The run then waits up to a
+         * minute for that to wake the chat, and goes on if nothing did.
+         */
+        actsInPage: (run: { chatId: ChatId }) => Promise<void>;
+      }
+    | {
+        /**
          * The user pressing Stop on one of the chat's tasks, by its handle,
          * in place of a message: what the task's page and the chat's task
          * list do. A person stops a task they can see, so this waits for the
@@ -2213,6 +2221,24 @@ export async function runEvals(
           // and that turn's end is the one still awaited; sent to a session at
           // rest, it starts a turn of its own.
           await evalCase.beforeFollowUp?.(position);
+          if ("actsInPage" in followUp) {
+            await waitForTreeQuiet(id, {
+              timeoutMs: remainingMs() ?? DEFAULT_MAX_RUN_SECONDS * 1000,
+            });
+            write(
+              `${evalPrefix(label)}${c.dim}The user acts in the page${c.reset}\n`,
+            );
+            // Listened for from before they start, since the wake can come
+            // while the last thing they did is still settling.
+            const woken = waitForSessionDone(sessionId, id, {
+              timeoutMs: remainingMs(),
+            });
+            await followUp.actsInPage({ chatId: id });
+            lastSentAt = Date.now();
+            await Promise.race([woken, delay(60_000)]);
+            doneAt = Date.now();
+            continue;
+          }
           if ("stopTask" in followUp) {
             write(
               `${evalPrefix(label)}${c.dim}Stop: ${followUp.stopTask}${taskToStop ? "" : " (no such task)"}${c.reset}\n`,

@@ -1,0 +1,124 @@
+import { type PageStanding } from "@instrument-org/shared/page-standing";
+import { sleep } from "radashi";
+
+import { type ChatId } from "../../schemas/chat-id";
+import { type BrowserTargetId } from "../../types";
+import { getWorkspaceConfig } from "../workspace-config";
+import { chatAskStates } from "./asks";
+import { closePageCard } from "./drive-asks";
+import { pageShowsFinished } from "./page-finished";
+
+const READ_EVERY_MS = 1000;
+
+/** How long a page stays as it is before it is looked at, so a step on the way to another is passed over. */
+const SETTLED_MS = 2000;
+
+/** How long a page that never settles (a slideshow, a feed) is waited on. */
+const UNSETTLED_MAX_MS = 10_000;
+
+/** Each look is a request to the chat's model, so a card gets this many. */
+export const LOOKS_MAX = 10;
+
+/**
+ * How many of them go to a page that changed where it was with nobody
+ * touching it: an approval on a phone does, and so does a slideshow, which
+ * would otherwise spend every look before the person had begun.
+ */
+export const UNTOUCHED_LOOKS_MAX = 3;
+
+/** Looks come further apart the more there have been: this long for each one before. */
+const GAP_PER_LOOK_MS = 2000;
+
+/**
+ * Closes a card that hands the person a page (`instrument window wait`) once
+ * the page shows they have done what it asks, as Done would. The chat's model
+ * is asked each time the page has changed and settled, `LOOKS_MAX` times at
+ * most (`UNTOUCHED_LOOKS_MAX` of a page nobody touches). Settles when the card is closed, by this or by an answer, or the looks
+ * run out. Watches for as long as the app runs; a card still up after a
+ * restart is answered by its buttons.
+ */
+export async function closeOncePageFinished(
+  { askId, chatId }: { askId: string; chatId: ChatId },
+  targetId: BrowserTargetId,
+  asked: { reason: string; title: string },
+): Promise<void> {
+  const { browser, captureException } = getWorkspaceConfig();
+  // A guest that went away mid-read shows nothing.
+  const read = async () =>
+    browser.pageStanding?.(targetId).catch(() => undefined);
+  let handedOver = await read();
+  let looked = handedOver?.mark;
+  let lookedDocument = handedOver?.document;
+  let looks = 0;
+  let untouchedLooks = 0;
+  let lookedAt = Date.now();
+  let last: PageStanding | undefined;
+  let changedAt = 0;
+  let stillSince = 0;
+  while (looks < LOOKS_MAX) {
+    await sleep(READ_EVERY_MS);
+    if (!(await openCard(chatId, askId))) {
+      return;
+    }
+    const now = await read();
+    if (!now) {
+      continue;
+    }
+    if (!handedOver) {
+      handedOver = now;
+      looked = now.mark;
+      lookedDocument = now.document;
+    }
+    if (now.mark === looked) {
+      last = undefined;
+      continue;
+    }
+    if (last?.mark !== now.mark) {
+      changedAt = last ? changedAt : Date.now();
+      stillSince = Date.now();
+      last = now;
+    }
+    const isSettled =
+      Date.now() - stillSince >= SETTLED_MS ||
+      Date.now() - changedAt >= UNSETTLED_MAX_MS;
+    if (!isSettled || Date.now() - lookedAt < looks * GAP_PER_LOOK_MS) {
+      continue;
+    }
+    const isUntouched =
+      now.document === lookedDocument &&
+      (browser.personInputAt(targetId) ?? 0) <= lookedAt;
+    if (isUntouched && untouchedLooks >= UNTOUCHED_LOOKS_MAX) {
+      continue;
+    }
+    untouchedLooks += isUntouched ? 1 : 0;
+    looks += 1;
+    lookedAt = Date.now();
+    looked = now.mark;
+    lookedDocument = now.document;
+    last = undefined;
+    const isFinished = await pageShowsFinished(chatId, {
+      ...asked,
+      handedOver: handedOver.words,
+      now: now.words,
+    }).catch((error: unknown) => {
+      captureException(error, { area: "page-check" });
+      return false;
+    });
+    // The page may have moved on while the model read it.
+    if (isFinished && (await read())?.mark === now.mark) {
+      const card = await openCard(chatId, askId);
+      if (card) {
+        await closePageCard(chatId, card, { pageFinished: true });
+      }
+      return;
+    }
+  }
+}
+
+/** The page card by its id, while it waits on the person. */
+async function openCard(chatId: ChatId, askId: string) {
+  const ask = (await chatAskStates(chatId)).find(
+    (state) => state.live && state.ask.id === askId,
+  )?.ask;
+  return ask?.kind === "permission" ? ask : undefined;
+}

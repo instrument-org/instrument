@@ -4,7 +4,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import { type BrowserTargetId } from "../../types";
 import { getWorkspaceConfig } from "../workspace-config";
 import { chatAskStates } from "./asks";
-import { closePassedCheck } from "./drive-asks";
+import { closePageCard } from "./drive-asks";
 
 const LOOK_EVERY_MS = 1000;
 
@@ -32,7 +32,7 @@ export async function closeOnceCheckPasses(
       // A guest that went away mid-look has not passed.
       .catch(() => false);
     if (passed) {
-      await closePassedCheck(chatId, ask);
+      await closePageCard(chatId, ask, { checkPassed: true });
       return;
     }
   }

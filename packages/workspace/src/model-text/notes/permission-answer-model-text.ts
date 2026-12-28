@@ -50,6 +50,7 @@ function pageAnswer({
   checkPassed,
   closed,
   page,
+  pageFinished,
   target,
 }: SessionMessageDataPart.PermissionAnswerDataPart): string {
   const shown = page
@@ -65,6 +66,9 @@ function pageAnswer({
     : "Look at the page before going on";
   if (answer === "declined") {
     return `The user skipped what you waited on them for in tab ${target}.${now} Carry on without it, and say in a line what that left out.`;
+  }
+  if (pageFinished) {
+    return `The page in tab ${target} looks like the user has finished what you waited on them for, so the card closed by itself; they pressed nothing.${now} ${look}, and wait on them there again if something is still theirs to do.`;
   }
   return checkPassed
     ? `The human check in tab ${target} is gone, so the card closed by itself.${now} ${look}.`

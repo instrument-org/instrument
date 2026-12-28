@@ -6,6 +6,7 @@ import {
 import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
 import ms from "ms";
 
+import { chatsAtWorkCount } from "./agent-facts";
 import { BROWSER_SESSIONS_CLOSE_MS, PAGES_CLOSE_MS } from "./quit-machine";
 import { jobNamesOf } from "./quit-prompt";
 import { addQuitReason } from "./quit-reasons";
@@ -38,7 +39,7 @@ export const QUIT_TEARDOWN_MS =
 /**
  * How long a question the quit asks the workspace (what quitting would
  * stop) waits for its answer. A workspace that has not answered by then is
- * held, which one mid-turn may be, so the question fails.
+ * held, which one mid-turn may be.
  */
 export const QUIT_QUESTION_MS = ms("2 seconds");
 
@@ -61,22 +62,27 @@ function runningWorkspace(host: () => HostClient): HostClient | undefined {
 /**
  * Asks the workspace running now (`host`) a question for the quit, within
  * `QUIT_QUESTION_MS`. Answers nothing where no workspace runs now, or the
- * one asked ends before it answers; throws where it does not answer in
- * time.
+ * one asked ends before it answers. Where it does not answer in time,
+ * answers what `lastKnown` says, or throws without one.
  */
 async function askRunningWorkspace<T>(
   host: () => HostClient,
   ask: (workspace: HostClient, signal: AbortSignal) => Promise<T>,
+  lastKnown?: () => T,
 ): Promise<T | undefined> {
   const workspace = runningWorkspace(host);
   if (!workspace) {
     return undefined;
   }
+  const signal = AbortSignal.timeout(QUIT_QUESTION_MS);
   try {
-    return await ask(workspace, AbortSignal.timeout(QUIT_QUESTION_MS));
+    return await ask(workspace, signal);
   } catch (error) {
     if (isWorkspaceNotStarted(error)) {
       return undefined;
+    }
+    if (signal.aborted && lastKnown) {
+      return lastKnown();
     }
     throw error;
   }
@@ -106,15 +112,20 @@ export async function readWorkspaceWork(
 /**
  * Puts on the quit's list (`addQuitReason`) what quitting now would stop of
  * the workspace running now (`host`): its chats at work and the jobs its
- * chats left running. Each is its own reader, so where one question does
- * not answer in time the other's answer still reaches the quit question.
+ * chats left running. Each is its own reader, so where one question is
+ * not answered in time the other's answer still reaches the quit question.
+ * The chats are then the ones it last said were at work (`AgentFacts`), by
+ * the same rule; main keeps no such word of the jobs, which are left out.
  */
 export function addWorkspaceQuitReasons(host: () => HostClient): void {
   addQuitReason(async () => {
-    const chats = await askRunningWorkspace(host, (workspace, signal) =>
-      workspace.workspace.chats.agentStatus.aliveChatCount(undefined, {
-        signal,
-      }),
+    const chats = await askRunningWorkspace(
+      host,
+      (workspace, signal) =>
+        workspace.workspace.chats.agentStatus.aliveChatCount(undefined, {
+          signal,
+        }),
+      () => ({ count: chatsAtWorkCount() }),
     );
     return [{ count: chats?.count ?? 0, kind: "chats" }];
   });

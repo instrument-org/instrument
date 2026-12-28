@@ -1,4 +1,5 @@
 import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
+import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import type { MessageBoxOptions } from "electron";
 import {
   overPort,
@@ -57,7 +58,8 @@ async function freshQuit() {
   const quit = await import("./quit");
   const stages = await import("./quit-workspace");
   const reasons = await import("./quit-reasons");
-  return { ...client, ...quit, ...stages, ...reasons };
+  const facts = await import("./agent-facts");
+  return { ...client, ...quit, ...stages, ...reasons, ...facts };
 }
 
 const held = os.handler(() => new Promise<never>(() => undefined));
@@ -166,9 +168,23 @@ describe("what quitting would stop, with the workspace in its host process", () 
 });
 
 describe("the quit question, with the workspace in its host process", () => {
-  /** The quit question over the workspace's reasons alone, with what it asked. */
-  async function askQuit(answers: Parameters<typeof heldRun>[1]) {
+  /** The quit question over the workspace's reasons alone, with what it asked, the chats named `atWork` at work as the host last said. */
+  async function askQuit(
+    answers: Parameters<typeof heldRun>[1],
+    atWork: string[] = [],
+  ) {
     const host = await freshQuit();
+    host.takeAgentFacts({
+      atWork: {
+        chats: atWork.map((title) => ({
+          id: ChatIdSchema.parse(`2026-12-23-${title.toLowerCase()}`),
+          title,
+        })),
+        pages: [],
+      },
+      connections: {} as never,
+      schedules: { any: false, underWay: [] },
+    });
     const run = heldRun(1, answers);
     void host.bindHostRun(run.bind);
     host.noteHostStarted(1);
@@ -193,29 +209,41 @@ describe("the quit question, with the workspace in its host process", () => {
   }
 
   it.each([
-    { answered: "chats", answers: { aliveChatCount: { count: 2 } } },
+    {
+      answered: "chats",
+      answers: { aliveChatCount: { count: 2 } },
+      reports: 1,
+    },
     {
       answered: "jobs",
       answers: { runningJobs: [{ command: "npm run dev" }] },
+      reports: 0,
     },
   ])(
     "asks over the $answered where the other question does not answer in time",
-    async ({ answered, answers }) => {
+    async ({ answered, answers, reports }) => {
       const { asked, capture, confirmed } = await askQuit(answers);
       expect(asked).toHaveLength(1);
       expect(asked[0]).toMatch(
         answered === "chats" ? "Stop 2 chats and quit?" : "npm run dev",
       );
       expect(confirmed).toBe(false);
-      expect(capture).toHaveBeenCalledOnce();
+      expect(capture).toHaveBeenCalledTimes(reports);
     },
   );
 
-  it("quits without asking where neither question answers in time", async () => {
+  it("asks over the chats the host last said were at work where it does not answer in time", async () => {
+    const { asked, confirmed } = await askQuit({}, ["Flights", "Recipes"]);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatch("Stop 2 chats and quit?");
+    expect(confirmed).toBe(false);
+  });
+
+  it("quits without asking where neither question answers in time and no chat was at work", async () => {
     const { asked, capture, confirmed } = await askQuit({});
     expect(asked).toEqual([]);
     expect(confirmed).toBe(true);
-    expect(capture).toHaveBeenCalledTimes(2);
+    expect(capture).toHaveBeenCalledOnce();
   });
 });
 

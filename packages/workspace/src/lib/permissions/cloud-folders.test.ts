@@ -102,7 +102,11 @@ it("tells a chat where an app's allowed folder is, and nothing of one that asks"
 it.each(["box", "dropbox", "google-drive", "icloud", "onedrive"])(
   "adds %s with no sign-in once its folder is allowed",
   async (service) => {
-    const result = await setUpFromDirectory({ slug: service, way: "site" });
+    const result = await setUpFromDirectory({
+      apps,
+      slug: service,
+      way: "site",
+    });
     expect(result).toEqual({ kind: "set-up", slug: service });
     await addAppToWorkspace(AppSlugSchema.parse(service));
     const app = (await loadApp(service))._unsafeUnwrap();

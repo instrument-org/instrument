@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { TOOL_NAMES } from "../../tools/name";
 import { APP_NAME } from "@instrument-org/shared";
 import { findSecrets } from "@instrument-org/shared/secrets";
@@ -473,7 +474,12 @@ async function runDisconnect(slug: string) {
   );
 }
 
-async function runGuide(slug: string, text: string | undefined, role: Role) {
+async function runGuide(
+  apps: WorkspaceAppsConfig,
+  slug: string,
+  text: string | undefined,
+  role: Role,
+) {
   const written = text?.trim();
   if (!written && (await loadApp(slug)).isErr()) {
     const listed = await apiToAdd(slug, role);
@@ -519,7 +525,7 @@ async function runGuide(slug: string, text: string | undefined, role: Role) {
           : `Wrote the guide. Run \`${APP_COMMAND.name} test ${app.slug}\`, or ask with ${TOOL_NAMES.connectApp}.\n`,
     };
   }
-  return guideAndBeside(app, role);
+  return guideAndBeside(apps, app, role);
 }
 
 /** The accounts the user has of an app's service, or nothing where this is the only one. */
@@ -552,7 +558,11 @@ async function accountsOfItsService(app: AppInfo): Promise<string> {
  * other addresses, or where the app's further ways say as much, and what
  * else reaches the service.
  */
-async function guideAndBeside(app: AppInfo, role: Role) {
+async function guideAndBeside(
+  apps: WorkspaceAppsConfig,
+  app: AppInfo,
+  role: Role,
+) {
   const { app: base, way } = splitWay(app.slug);
   const guide = await readAppGuide(app.slug);
   const reference = wayReference(app);
@@ -562,10 +572,10 @@ async function guideAndBeside(app: AppInfo, role: Role) {
     );
   }
   const [, ...ways] = way === undefined ? await withWays([app]) : [];
-  const beside = `${await accountsOfItsService(app)}${reference ?? ""}${await addressesOf(app)}${ways
+  const beside = `${await accountsOfItsService(app)}${reference ?? ""}${await addressesOf(apps, app)}${ways
     .filter((each) => wayReference(each) !== undefined)
     .map((each) => `${guideOfWay(each.slug)}\n`)
-    .join("")}${(await otherWays(app, role)) ?? ""}`;
+    .join("")}${(await otherWays(apps, app, role)) ?? ""}`;
   if (guide !== null) {
     recordAppGuideHandOff({ app: base, guide, printed: guide });
   }
@@ -1030,7 +1040,10 @@ function newAppEntry({
   return web === undefined ? undefined : catalogEntryAt(web);
 }
 
-async function runNew(input: z.output<typeof NewInput>) {
+async function runNew(
+  apps: WorkspaceAppsConfig,
+  input: z.output<typeof NewInput>,
+) {
   const { force } = input;
   const slugResult = AppSlugSchema.safeParse(input.app);
   if (!slugResult.success) {
@@ -1328,7 +1341,7 @@ async function runNew(input: z.output<typeof NewInput>) {
   const stored =
     appKeySlots(manifest).length === 0
       ? undefined
-      : await lookupAppKeys(slug, manifest);
+      : await lookupAppKeys(apps, slug, manifest);
   const next =
     manifest.type === "web"
       ? (await webSignInStanding(slug, manifest)) === "nothing-in-browser"
@@ -1354,7 +1367,7 @@ async function runNew(input: z.output<typeof NewInput>) {
           : ""
       }give it one with \`${APP_COMMAND.name} icon ${slug} <file>\`, the service's own icon or a square SVG of its initial in its colors.`
     : "";
-  const recorded = await getWorkspaceConfig().apps.connections.list();
+  const recorded = await apps.connections.list();
   const beside = siblings.map((app) => {
     const label = accountLabel(app, recorded[app.slug]);
     return label === undefined ? app.slug : `${app.slug} (${label})`;
@@ -1500,9 +1513,14 @@ function mcpEndpointListed(url: string) {
   );
 }
 
-async function runTest(slug: string, signal: AbortSignal | undefined) {
+async function runTest(
+  apps: WorkspaceAppsConfig,
+  slug: string,
+  signal: AbortSignal | undefined,
+) {
   const app = await requireApp(slug);
   const report = await runAppTest({
+    apps,
     signal: withTimeout(signal, TEST_TIMEOUT_MS),
     slug: app.slug,
   });
@@ -1628,7 +1646,7 @@ export const appsNew = defineCapability({
   input: NewInput,
   name: "apps.new",
   output: Said,
-  run: (input) => runNew(input),
+  run: (input, { services }) => runNew(services.apps, input),
   summary:
     "Set an app up, from the directory's entry for the service when it has one: its setup, and a guide for what it is for.",
   surfaces: {
@@ -1687,7 +1705,7 @@ export const appsTest = defineCapability({
     passed
       ? { stdout: `${report}\n` }
       : { exitCode: 1, stderr: `${report}\n`, stdout: "" },
-  run: ({ app }, ctx) => runTest(app, ctx.signal),
+  run: ({ app }, ctx) => runTest(ctx.services.apps, app, ctx.signal),
   summary:
     "The red/green loop: manifest, guide, key or sign-in, a scan of the setup and guide for secrets, then the service for real.",
   surfaces: {
@@ -1716,7 +1734,7 @@ export const appsGuide = defineCapability({
     ...(beside !== undefined && { stderr: beside }),
     stdout: text,
   }),
-  run: ({ app, text }, ctx) => runGuide(app, text, ctx.role),
+  run: ({ app, text }, ctx) => runGuide(ctx.services.apps, app, text, ctx.role),
   summary:
     "The app's guide: what it is for, and what a request or a tool call has to get right.",
   surfaces: {

@@ -157,7 +157,7 @@ async function app(args: string[], role: Role = "chat") {
   return createAppCommand({
     chatId,
     role,
-    services: createMockServices(NO_APP),
+    services: createMockServices({ ...NO_APP, apps }),
     sessionId: StoreId.newSessionId(),
   }).execute(
     args,
@@ -535,7 +535,7 @@ describe("the X tools in a script", () => {
     await mkdir(chatDir(chatId), { recursive: true });
     const bash = await createLocalBashEnv({
       chatId,
-      services: createMockServices(NO_APP),
+      services: createMockServices({ ...NO_APP, apps }),
       sessionId: StoreId.newSessionId(),
     });
 

@@ -40,8 +40,9 @@ export const apps = {
    */
   appSteps: base
     .input(type<{ slug: string; taken?: number[]; timeoutMs: number }>())
-    .handler(({ input, signal }) =>
+    .handler(({ context, input, signal }) =>
       appSteps(
+        context.services.apps,
         input.slug,
         untilSignalOrTimeout(signal, input.timeoutMs),
         new Set(input.taken),

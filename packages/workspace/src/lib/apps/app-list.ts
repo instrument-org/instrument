@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import {
   accountPictureUrl,
   publicPictureUrl,
@@ -6,7 +7,6 @@ import { byUse } from "@instrument-org/shared/app-order";
 import { z } from "zod";
 
 import { type DeviceId } from "../../schemas/device-id";
-import { getWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import { accountLabel } from "./account";
 import {
@@ -329,13 +329,19 @@ const withKeyHosts = (keyHosts: string[]) =>
  * now would go to as well (`given`), and those the saved one goes to
  * (`saved`), none where no key is saved.
  */
-async function keyHostsOf({ manifest, slug }: AppInfo) {
+async function keyHostsOf(
+  apps: Pick<WorkspaceAppsConfig, "getCredentials">,
+  { manifest, slug }: AppInfo,
+) {
   const own = credentialOrigin(manifest);
   const saved =
-    manifest.type === "api" && (await sentAppKeys(slug, manifest)).length > 0
-      ? (await keyOrigins(slug, manifest)).filter((origin) => origin !== own)
+    manifest.type === "api" &&
+    (await sentAppKeys(apps, slug, manifest)).length > 0
+      ? (await keyOrigins(apps, slug, manifest)).filter(
+          (origin) => origin !== own,
+        )
       : [];
-  return { given: await otherKeyHosts(slug, manifest), saved };
+  return { given: await otherKeyHosts(apps, slug, manifest), saved };
 }
 
 /** The directory's shipped icons, by slug, each the file it is in, read once. */
@@ -351,24 +357,26 @@ function directoryIcons(dir: string | undefined) {
 }
 
 /** The apps the workspace lists, as every window draws them. */
-export async function readAppList(): Promise<AppList> {
-  const config = getWorkspaceConfig();
+export async function readAppList(apps: WorkspaceAppsConfig): Promise<AppList> {
   const places = workspacePlaces();
-  const [{ apps, invalid }, ways] = await Promise.all([listApps(), listWays()]);
+  const [{ apps: present, invalid }, ways] = await Promise.all([
+    listApps(),
+    listWays(),
+  ]);
   const connections = await connectionsAsMacosSays(
-    apps,
-    await config.apps.connections.list(),
+    present,
+    await apps.connections.list(),
   );
-  const computers = await computersConnectedOn(apps);
+  const computers = await computersConnectedOn(present);
   const elsewhere = connectedElsewhereClauses(computers);
-  const looks = await accountLooks(apps);
+  const looks = await accountLooks(present);
   const icons = {
     directoryIcons: await directoryIcons(places.directoryIconsDir),
-    macIconStyle: config.macIconStyle?.(),
+    macIconStyle: apps.macIconStyle?.(),
   };
   const nextColor = nextIconColor(looks.values());
   const items = await Promise.all(
-    [...apps, ...ways].map(async (app) => {
+    [...present, ...ways].map(async (app) => {
       const connection = connections[app.slug];
       const status = statusOf(connection, app.manifestHash);
       const elsewhereClause =
@@ -376,8 +384,8 @@ export async function readAppList(): Promise<AppList> {
       const entry = catalogEntryForApp(app.slug, app.manifest);
       const signIn = commandSignInFor(app.manifest);
       const account = accountLabel(app, connection);
-      const keyHosts = await keyHostsOf(app);
-      const shownKeys = await shownAppKeys(app.slug, app.manifest);
+      const keyHosts = await keyHostsOf(apps, app);
+      const shownKeys = await shownAppKeys(apps, app.slug, app.manifest);
       const ownIcon = await findAppIcon(app.slug);
       const icon = appIconUrl(
         { ...app, ownIconVersion: ownIcon && pictureVersion(ownIcon) },
@@ -414,7 +422,7 @@ export async function readAppList(): Promise<AppList> {
         home: appHomeFor(app.slug, app.manifest),
         ...(icon !== undefined && { icon }),
         name:
-          signIn !== undefined && isServicesOnlyApp(signIn, apps)
+          signIn !== undefined && isServicesOnlyApp(signIn, present)
             ? (entry?.name ?? app.name)
             : shownAppName(app.name, entry?.name),
         ...withService(entry?.slug),
@@ -521,13 +529,16 @@ export async function readAppList(): Promise<AppList> {
     return (
       signIn !== undefined &&
       (!isConnected(connections[slug], manifestHash) ||
-        !isServicesOnlyApp(signIn, apps))
+        !isServicesOnlyApp(signIn, present))
     );
   };
-  const use = config.appUse?.() ?? {};
+  const use = apps.appUse?.() ?? {};
   return {
-    apps: byUse(use, apps.filter((app) => !isCommandLine(app)).flatMap(itemOf)),
-    commandLines: apps.filter(isCommandLine).flatMap(itemOf),
+    apps: byUse(
+      use,
+      present.filter((app) => !isCommandLine(app)).flatMap(itemOf),
+    ),
+    commandLines: present.filter(isCommandLine).flatMap(itemOf),
     invalid,
     toSetUp: await listServicesToSetUp(),
     use,

@@ -22,10 +22,14 @@ import {
 import { ChatIdSchema } from "../schemas/chat-id";
 import { type SessionMessage } from "../schemas/session/message";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
+import { recordingWorkspace } from "../test/helpers/recording-workspace";
+import { createMockServices, NO_APP } from "../test/helpers/mock-services";
 import { runTool } from "../test/helpers/run-tool";
 import { OfferFeedback, offeredIn } from "./offer-feedback";
 
 let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+const services = () =>
+  createMockServices({ ...NO_APP, apps, workspace: recordingWorkspace() });
 
 const role = vi.hoisted(() => ({ current: "chat" as "chat" | "task" }));
 vi.mock(import("../lib/chat/children"), async (importOriginal) => ({
@@ -50,20 +54,24 @@ async function offer(attach?: {
   userAsked?: boolean;
   windowPicture?: boolean;
 }) {
-  const result = await runTool(OfferFeedback, {
-    chatId: CHAT,
-    input: {
-      ...attach,
-      activity: "Writing up a problem",
-      explanation: "The browser tab crashed",
-      title: "Zendesk's page crashed the browser tab three times in a row",
-      reason:
-        "Other sites loaded fine, so this looks like a bug in Instrument.",
-      writeup: "The tab crashed each of three times.",
+  const result = await runTool(
+    OfferFeedback,
+    {
+      chatId: CHAT,
+      input: {
+        ...attach,
+        activity: "Writing up a problem",
+        explanation: "The browser tab crashed",
+        title: "Zendesk's page crashed the browser tab three times in a row",
+        reason:
+          "Other sites loaded fine, so this looks like a bug in Instrument.",
+        writeup: "The tab crashed each of three times.",
+      },
+      model,
+      signal: AbortSignal.timeout(10_000),
     },
-    model,
-    signal: AbortSignal.timeout(10_000),
-  });
+    services(),
+  );
   return result._unsafeUnwrap();
 }
 

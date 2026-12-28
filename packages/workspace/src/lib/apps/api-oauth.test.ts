@@ -148,7 +148,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
   it("signs in through the relay, redeems and refreshes at our API, and calls Graph", async () => {
     const microsoft = serveMicrosoft();
 
-    const setUp = await setUpFromDirectory({ slug: "outlook" });
+    const setUp = await setUpFromDirectory({ apps, slug: "outlook" });
     if (setUp.kind !== "set-up") {
       throw new Error("Expected Outlook to be set up from the directory");
     }
@@ -169,7 +169,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       status: "needs-sign-in",
     });
 
-    const begun = await startedSignIn({ slug });
+    const begun = await startedSignIn({ apps, slug });
     const page = new URL(begun.authorizationUrl);
     expect(`${page.origin}${page.pathname}`).toBe(
       "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
@@ -259,12 +259,12 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
 
   it("connects nothing when the app is disconnected as its new sign-in is tested", async () => {
     serveMicrosoft();
-    const setUp = await setUpFromDirectory({ slug: "outlook" });
+    const setUp = await setUpFromDirectory({ apps, slug: "outlook" });
     if (setUp.kind !== "set-up") {
       throw new Error("Expected Outlook to be set up from the directory");
     }
     const { slug } = setUp;
-    const begun = await startedSignIn({ slug });
+    const begun = await startedSignIn({ apps, slug });
     const serve = vi.mocked(fetch).getMockImplementation();
     vi.mocked(fetch).mockImplementation(async (input, init) => {
       if (String(input) === "https://graph.microsoft.com/v1.0/me") {
@@ -287,12 +287,12 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     // The exchange names no refresh token.
     const held = microsoft.hold("");
     const saveTokens = vi.spyOn(store, "saveTokens");
-    const setUp = await setUpFromDirectory({ slug: "outlook" });
+    const setUp = await setUpFromDirectory({ apps, slug: "outlook" });
     if (setUp.kind !== "set-up") {
       throw new Error("Expected Outlook to be set up from the directory");
     }
     const { slug } = setUp;
-    const { state } = await startedSignIn({ slug });
+    const { state } = await startedSignIn({ apps, slug });
     const page = browser.comeBack({ code: "the-code", state });
     await held.reached;
 
@@ -312,9 +312,9 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     vi.spyOn(store, "requireSavable").mockRejectedValue(
       new KeyFileError("no keyring"),
     );
-    await setUpFromDirectory({ slug: "outlook" });
+    await setUpFromDirectory({ apps, slug: "outlook" });
 
-    await expect(startedSignIn({ slug: "outlook" })).rejects.toThrow(
+    await expect(startedSignIn({ apps, slug: "outlook" })).rejects.toThrow(
       "no keyring",
     );
 
@@ -421,7 +421,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
           {
             chatId: ChatIdSchema.parse("api-oauth-request"),
             role,
-            services: createMockServices(),
+            services: createMockServices({ apps }),
             sessionId: StoreId.newSessionId(),
           },
           "script",
@@ -507,7 +507,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
   });
 
   it("reports a lapse it could not record", async () => {
-    const setUp = await setUpFromDirectory({ slug: "outlook" });
+    const setUp = await setUpFromDirectory({ apps, slug: "outlook" });
     if (setUp.kind !== "set-up") {
       throw new Error("Expected Outlook to be set up from the directory");
     }
@@ -533,7 +533,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       apps,
       captureException,
     });
-    await startedSignIn({ lapseMs: 0, slug: setUp.slug });
+    await startedSignIn({ apps, lapseMs: 0, slug: setUp.slug });
     await vi.waitFor(() => {
       expect(captureException).toHaveBeenCalledWith(refused);
     });
@@ -547,7 +547,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       heard.push(event);
     });
     try {
-      const setUp = await setUpFromDirectory({ slug: "outlook" });
+      const setUp = await setUpFromDirectory({ apps, slug: "outlook" });
       if (setUp.kind !== "set-up") {
         throw new Error("Expected Outlook to be set up from the directory");
       }
@@ -555,7 +555,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       // lapse: a fake clock reaches the workspace's local records copy too,
       // where moving it ends the time limit of a folder operation under way
       // at once, and the folder reads as held up for the tests after.
-      const begun = await startedSignIn({ lapseMs: 0, slug: setUp.slug });
+      const begun = await startedSignIn({ apps, lapseMs: 0, slug: setUp.slug });
       await vi.waitFor(async () => {
         expect(await apps.connections.get(setUp.slug)).toMatchObject({
           ended: "expired",
@@ -603,11 +603,11 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     });
 
     async function begin(lapseMs?: number) {
-      expect(await addWay(slug, "api")).toMatchObject({
+      expect(await addWay(apps, slug, "api")).toMatchObject({
         kind: "ready",
         slug: added,
       });
-      const begun = await startedSignIn({ lapseMs, slug: added });
+      const begun = await startedSignIn({ apps, lapseMs, slug: added });
       return begun;
     }
 

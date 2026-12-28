@@ -34,7 +34,8 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { ChatReads } from "../chat-reads";
 import { memoryOAuth } from "../../test/helpers/memory-sign-in-pages";
 import { createAppCommand } from "./app";
-import { createMockServices } from "../../test/helpers/mock-services";
+import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 /**
  * What a request or a tool call says when the app has nothing connected that
@@ -223,21 +224,29 @@ async function inChat(role: "chat" | "task") {
   await chatFor(sessionId, chatId);
   return {
     connect: async (slug: string) => {
-      const result = await runTool(ConnectApp, {
-        chatId,
-        input: {
-          activity: "Connecting",
-          explanation: "To do the work",
-          reason: "So I can do the work.",
-          // A site is opened first, as the line before says to.
-          ...(slug.endsWith(".site")
-            ? { signedIn: [slug], slugs: [] }
-            : { slugs: [slug] }),
+      const result = await runTool(
+        ConnectApp,
+        {
+          chatId,
+          input: {
+            activity: "Connecting",
+            explanation: "To do the work",
+            reason: "So I can do the work.",
+            // A site is opened first, as the line before says to.
+            ...(slug.endsWith(".site")
+              ? { signedIn: [slug], slugs: [] }
+              : { slugs: [slug] }),
+          },
+          model,
+          sessionId,
+          signal: AbortSignal.timeout(10_000),
         },
-        model,
-        sessionId,
-        signal: AbortSignal.timeout(10_000),
-      });
+        createMockServices({
+          ...NO_APP,
+          apps,
+          workspace: recordingWorkspace(),
+        }),
+      );
       const [asked] = connectAppResults(valueOf(result));
       return asked?.state === "failure" ? asked.message : undefined;
     },
@@ -245,7 +254,7 @@ async function inChat(role: "chat" | "task") {
       createAppCommand({
         chatId,
         role,
-        services: createMockServices(),
+        services: createMockServices({ apps }),
         sessionId,
       }).execute(
         args,
@@ -492,11 +501,11 @@ describe("what a call is told where nothing connected takes it", () => {
             for (const name of ["", ".api", ".tools", ".nope"].map(
               (way) => `${setting.slug}${way}`,
             )) {
-              const found = await reachFor(name, reach, { role });
+              const found = await reachFor(apps, name, reach, { role });
               const said =
                 "refused" in found
                   ? found.refused
-                  : await otherWays(found, role);
+                  : await otherWays(apps, found, role);
               if (said !== undefined) {
                 told.push({ name, reach, role, said });
               }
@@ -527,7 +536,7 @@ it("tries a signed-in server that did not answer again before asking for a sign-
   });
 
   const lastLine = async () => {
-    const found = await reachFor(slug, "tools", { role: "chat" });
+    const found = await reachFor(apps, slug, "tools", { role: "chat" });
     return "refused" in found ? found.refused.split("\n").at(-1) : undefined;
   };
 

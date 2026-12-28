@@ -11,13 +11,19 @@ import {
   it,
 } from "vitest";
 
+import { ChatIdSchema } from "../../schemas/chat-id";
+import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { readConnection, recordConnection } from "./connection";
 import { saveGivenKeys } from "./credential-origin";
 import { inspectorTools, runInspectorRead } from "./inspector";
 import { runAppTest } from "./test-app";
 
-const look = (slug: string) => inspectorTools(slug, undefined);
+const {
+  services: { apps },
+} = createMockChatConfig(ChatIdSchema.parse("inspector"));
+
+const look = (slug: string) => inspectorTools(apps, slug, undefined);
 
 let server: http.Server;
 let url: string;
@@ -103,6 +109,7 @@ describe("the inspector's calls to an MCP app", () => {
   it("runs a tool that only reads, and refuses one that changes something", async () => {
     await expect(
       runInspectorRead({
+        apps: apps,
         args: {},
         signal: undefined,
         slug: "tracker",
@@ -114,6 +121,7 @@ describe("the inspector's calls to an MCP app", () => {
     });
     await expect(
       runInspectorRead({
+        apps: apps,
         args: {},
         signal: undefined,
         slug: "tracker",
@@ -194,13 +202,22 @@ describe("an app's key the service refuses", () => {
   });
 
   const giveKey = (value: string) =>
-    saveGivenKeys("keyed", { hosts: [], keys: [{ value }], origin });
+    saveGivenKeys(apps, "keyed", {
+      hosts: [],
+      keys: [{ value }],
+      origin,
+    });
 
   const refusals = [
     ["the inspector's look", () => look("keyed")],
     [
       "a test",
-      () => runAppTest({ signal: AbortSignal.timeout(10_000), slug: "keyed" }),
+      () =>
+        runAppTest({
+          apps: apps,
+          signal: AbortSignal.timeout(10_000),
+          slug: "keyed",
+        }),
     ],
   ] as const;
 

@@ -50,7 +50,7 @@ describe("requireAppKeys", () => {
   it("sends the key to the origin it was approved for", async () => {
     storing("https://api.example.com");
     await expect(
-      requireAppKeys("notes", api("https://api.example.com/v2")),
+      requireAppKeys(apps, "notes", api("https://api.example.com/v2")),
     ).resolves.toEqual([{ placement: { kind: "bearer" }, value: "k3y" }]);
   });
 
@@ -67,13 +67,13 @@ describe("requireAppKeys", () => {
     ],
   ])("refuses to send it to %s", async (_, url, said) => {
     storing("https://api.example.com");
-    await expect(requireAppKeys("notes", api(url))).rejects.toThrow(said);
+    await expect(requireAppKeys(apps, "notes", api(url))).rejects.toThrow(said);
   });
 
   it("sends the agent to connect_app when no key is stored", async () => {
     storing();
     await expect(
-      requireAppKeys("notes", api("https://api.example.com")),
+      requireAppKeys(apps, "notes", api("https://api.example.com")),
     ).rejects.toThrow(
       '"notes" has no key stored. Ask the user for one with connect_app',
     );
@@ -82,7 +82,7 @@ describe("requireAppKeys", () => {
   it("asks for no key where the app's auth takes none", async () => {
     storing();
     await expect(
-      requireAppKeys("notes", {
+      requireAppKeys(apps, "notes", {
         ...api("https://api.example.com"),
         auth: { kind: "none" },
       }),
@@ -118,7 +118,7 @@ describe("requireAppKeys", () => {
         stored("Application key", "https://api.example.com"),
         stored("API key", "https://api.example.com"),
       );
-      await expect(requireAppKeys("notes", several)).resolves.toEqual([
+      await expect(requireAppKeys(apps, "notes", several)).resolves.toEqual([
         {
           placement: { header: "X-Api-Key", kind: "header" },
           value: "the API key",
@@ -132,7 +132,7 @@ describe("requireAppKeys", () => {
 
     it("sends none while one is missing, naming it", async () => {
       use(stored("API key", "https://api.example.com"));
-      await expect(requireAppKeys("notes", several)).rejects.toThrow(
+      await expect(requireAppKeys(apps, "notes", several)).rejects.toThrow(
         '"notes" has no "Application key" key stored.',
       );
     });
@@ -142,14 +142,14 @@ describe("requireAppKeys", () => {
         stored("API key", "https://api.example.com"),
         stored("Application key", "https://old.example.com"),
       );
-      await expect(requireAppKeys("notes", several)).rejects.toThrow(
+      await expect(requireAppKeys(apps, "notes", several)).rejects.toThrow(
         "The stored key was approved for https://old.example.com",
       );
     });
 
     it("never takes an app's one key for a labeled one", async () => {
       use(stored(undefined, "https://api.example.com"));
-      await expect(requireAppKeys("notes", several)).rejects.toThrow(
+      await expect(requireAppKeys(apps, "notes", several)).rejects.toThrow(
         'has no "API key" or "Application key" key stored',
       );
     });
@@ -241,9 +241,9 @@ describe("where an app's key may go", () => {
     list([UPLOADS]);
     keep({});
 
-    expect(await keyOrigins("notes", NOTES)).toEqual([OWN, UPLOADS]);
+    expect(await keyOrigins(apps, "notes", NOTES)).toEqual([OWN, UPLOADS]);
     expect(
-      await keyOrigins("notes", api("https://reports.example.com")),
+      await keyOrigins(apps, "notes", api("https://reports.example.com")),
     ).toEqual(["https://reports.example.com"]);
   });
 
@@ -251,17 +251,17 @@ describe("where an app's key may go", () => {
     const lookalike = "https://uploads.example.com.collector.example";
     list([lookalike]);
     keep({});
-    expect(await keyOrigins("notes", NOTES)).toEqual([OWN]);
+    expect(await keyOrigins(apps, "notes", NOTES)).toEqual([OWN]);
     // What a card giving a new key names, and saving that key allows.
-    expect(await otherKeyHosts("notes", NOTES)).toEqual([lookalike]);
+    expect(await otherKeyHosts(apps, "notes", NOTES)).toEqual([lookalike]);
 
     keep({ hosts: [lookalike] });
-    expect(await keyOrigins("notes", NOTES)).toEqual([OWN, lookalike]);
+    expect(await keyOrigins(apps, "notes", NOTES)).toEqual([OWN, lookalike]);
   });
 
   it("is one the user allowed only while it was allowed for every key the app sends, saved for where the app is", async () => {
     keep({ hosts: [UPLOADS] });
-    expect(await keyOrigins("notes", NOTES)).toEqual([OWN, UPLOADS]);
+    expect(await keyOrigins(apps, "notes", NOTES)).toEqual([OWN, UPLOADS]);
 
     const several: ApiAppManifest = {
       ...NOTES,
@@ -274,15 +274,15 @@ describe("where an app's key may go", () => {
       },
     };
     keep({ hosts: [UPLOADS], label: "API key" }, { label: "Application key" });
-    expect(await keyOrigins("notes", several)).toEqual([OWN]);
+    expect(await keyOrigins(apps, "notes", several)).toEqual([OWN]);
 
     keep({ hosts: [UPLOADS], origin: "https://old.example.com" });
-    expect(await keyOrigins("notes", NOTES)).toEqual([OWN]);
+    expect(await keyOrigins(apps, "notes", NOTES)).toEqual([OWN]);
   });
 
   it("is never one kept beside the key that no key goes to", async () => {
     keep({ hosts: ["http://uploads.example.com", "https://127.0.0.1"] });
-    expect(await keyOrigins("notes", NOTES)).toEqual([OWN]);
+    expect(await keyOrigins(apps, "notes", NOTES)).toEqual([OWN]);
   });
 });
 
@@ -316,7 +316,7 @@ describe("an app's saved keys", () => {
 
   it("are shown by the day saved and a long one's last four characters", async () => {
     use(first, second);
-    expect(await shownAppKeys("notes", twoKeys)).toEqual({
+    expect(await shownAppKeys(apps, "notes", twoKeys)).toEqual({
       hasKey: true,
       keys: [
         { isSaved: true, label: "API key", savedAt: 5 },
@@ -330,7 +330,10 @@ describe("an app's saved keys", () => {
     });
     // Pointed elsewhere since, so there is none for where it would send them.
     expect(
-      await shownAppKeys("notes", { ...twoKeys, url: "https://other.example" }),
+      await shownAppKeys(apps, "notes", {
+        ...twoKeys,
+        url: "https://other.example",
+      }),
     ).toEqual({
       hasKey: true,
       keys: [
@@ -346,11 +349,11 @@ describe("an app's saved keys", () => {
     const to = { hosts: [UPLOADS], origin: OWN };
 
     expect(
-      await allowKeyHosts("notes", twoKeys, { ...to, origin: UPLOADS }),
+      await allowKeyHosts(apps, "notes", twoKeys, { ...to, origin: UPLOADS }),
     ).toBe(false);
     expect(await apps.getCredentials("notes")).toEqual([first, media]);
 
-    expect(await allowKeyHosts("notes", twoKeys, to)).toBe(true);
+    expect(await allowKeyHosts(apps, "notes", twoKeys, to)).toBe(true);
     expect(await apps.getCredentials("notes")).toEqual([
       { ...first, hosts: [UPLOADS] },
       { ...second, hosts: ["https://media.example.com", UPLOADS] },
@@ -359,7 +362,7 @@ describe("an app's saved keys", () => {
     // One of the two missing, or saved for where the app was before.
     for (const others of [[], [{ ...second, origin: UPLOADS }]]) {
       use(first, ...others);
-      expect(await allowKeyHosts("notes", twoKeys, to)).toBe(false);
+      expect(await allowKeyHosts(apps, "notes", twoKeys, to)).toBe(false);
       expect(await apps.getCredentials("notes")).toEqual([first, ...others]);
     }
   });

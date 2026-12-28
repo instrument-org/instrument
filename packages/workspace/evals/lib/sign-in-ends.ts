@@ -8,7 +8,6 @@ import {
 } from "../../src/lib/apps/connection";
 import { loadApp } from "../../src/lib/apps/store";
 import { runAppTest } from "../../src/lib/apps/test-app";
-import { getWorkspaceConfig } from "../../src/lib/workspace-config";
 import {
   credentialOrigin,
   type StoredAppKey,
@@ -78,6 +77,7 @@ export async function endSignIn(
  * key, and Skip leaves the app as it was.
  */
 export async function answerAddresses(
+  apps: WorkspaceAppsConfig,
   slug: string,
   hosts: string[],
   answer: "connected" | "declined",
@@ -88,7 +88,7 @@ export async function answerAddresses(
     if (loaded.isErr()) {
       throw new Error(`${slug}: ${loaded.error.message}`);
     }
-    const sent = await sentAppKeys(slug, loaded.value.manifest);
+    const sent = await sentAppKeys(apps, slug, loaded.value.manifest);
     saveKeys(
       slug,
       sent.map((key) => ({ ...key, hosts: [...(key.hosts ?? []), ...hosts] })),
@@ -109,6 +109,7 @@ export async function answerAddresses(
  * waiting on it hear it through the real app-event path.
  */
 export async function answerSignIn(
+  apps: WorkspaceAppsConfig,
   slug: string,
   answer: "connected" | "declined",
   {
@@ -136,7 +137,7 @@ export async function answerSignIn(
   // stand-in servers take any.
   const { manifest } = loaded.value;
   if (manifest.type === "mcp" && manifest.auth.kind === "oauth") {
-    await getWorkspaceConfig().apps.oauth?.store.saveTokens(slug, {
+    await apps.oauth?.store.saveTokens(slug, {
       origin: credentialOrigin(manifest),
       value: { access_token: SIGNED_IN_TOKEN, token_type: "Bearer" },
     });
@@ -146,12 +147,13 @@ export async function answerSignIn(
   if (saveKeys && appKeySlots(manifest).length > 0) {
     saveKeys(slug, [
       {
-        hosts: await otherKeyHosts(slug, manifest),
+        hosts: await otherKeyHosts(apps, slug, manifest),
         origin: credentialOrigin(manifest),
         value: STAND_IN_KEY,
       },
     ]);
     const report = await runAppTest({
+      apps,
       signal: AbortSignal.timeout(30_000),
       slug,
     });
@@ -171,6 +173,7 @@ export async function answerSignIn(
       status: "needs-approval",
     });
     const report = await runAppTest({
+      apps,
       signal: AbortSignal.timeout(30_000),
       slug,
     });

@@ -126,6 +126,7 @@ async function main(): Promise<number> {
 
   console.error(`Installing and starting ${packageSpec}…`);
   const report = await runAppTest({
+    apps: config.apps,
     signal: AbortSignal.timeout(300_000),
     slug,
   });

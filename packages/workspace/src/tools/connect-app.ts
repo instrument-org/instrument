@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../types";
 import { TOOL_NAMES } from "./name";
 import { type ToolResultPart } from "ai";
 import ms from "ms";
@@ -85,7 +86,6 @@ import {
   appServerNotCommand,
 } from "../model-text/commands/app-command";
 import { ChatReads } from "../lib/chat-reads";
-import { getWorkspaceConfig } from "../lib/workspace-config";
 import {
   type CardRow,
   type ConnectAppResult,
@@ -156,14 +156,10 @@ const connectAppCapability = defineCapability({
       description: dedent`
     Ask the user to connect apps. One card appears in the conversation with a row for each app: sign-in buttons for an OAuth app, a secure field for a key, for an app whose server runs on this machine, what would run and a button to allow it, and for a web app, a ${SITE_SIGN_IN_WORDS.signIn} button that opens its sign-in in the window's browser, where the user presses ${SITE_SIGN_IN_WORDS.done} once signed in. A web app may already be signed in on this computer, and a row for it asks for a sign-in the user has done: open its site in a tab first, and put one that loads signed in in \`signedIn\`, which gets no row. A web app whose site this chat has not opened is not asked for, unless the browser has no cookies or site data for its site, where it cannot be signed in. Name every app the work needs in one call: several calls make several cards. Your turn ends on a call that puts up a card, so do what does not depend on the connection first. You are woken once, with a note, when the user has answered every row: signed in, saved a key, or declined. Never ask for a key in prose instead.
   `,
-      execute: async ({
-        input,
-        messageId,
-        partId,
-        sessionId,
-        chatId,
-        signal,
-      }) => {
+      execute: async (
+        { input, messageId, partId, sessionId, chatId, signal },
+        services,
+      ) => {
         // A site is named by its app, or as `<app>.site`: both are the one row.
         const siteOf = (slug: string) =>
           splitWay(slug).way === "site" ? splitWay(slug).app : slug;
@@ -189,7 +185,7 @@ const connectAppCapability = defineCapability({
         for (const [index, slug] of slugs.entries()) {
           signal.throwIfAborted();
           const { app } = splitWay(slug);
-          const result = await askFor(slug, {
+          const result = await askFor(services.apps, slug, {
             beside:
               slugs.includes(app) ||
               slugs.slice(0, index).some((each) => splitWay(each).app === app),
@@ -215,6 +211,7 @@ const connectAppCapability = defineCapability({
           signal.throwIfAborted();
           apps.push(
             await askForAddresses(
+              services.apps,
               app,
               asked.map(({ address }) => address),
             ),
@@ -261,6 +258,7 @@ export const ConnectApp = modelTool(connectAppCapability);
 
 /** What asking for one app comes to: a row on the card, already connected, or why it could not be asked. */
 async function askFor(
+  apps: WorkspaceAppsConfig,
   requested: string,
   {
     beside,
@@ -281,8 +279,7 @@ async function askFor(
     visited: string[];
   },
 ): Promise<ConnectAppResult> {
-  const config = getWorkspaceConfig();
-  const found = await toAskFor(requested, {
+  const found = await toAskFor(apps, requested, {
     beside,
     looked: { seenSignedIn, visited },
     signal,
@@ -324,6 +321,7 @@ async function askFor(
     (hasSteps &&
       (
         await runAppTest({
+          apps,
           signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
           slug,
         })
@@ -406,7 +404,7 @@ async function askFor(
       : manifest.type === "cli" || waitsOnSteps
         ? "steps"
         : manifest.type === "mcp-local"
-          ? await localServerNeeds(slug, manifest, {
+          ? await localServerNeeds(apps, slug, manifest, {
               approved: connection?.approvedManifestHash === manifestHash,
             })
           : manifest.auth.kind === "oauth"
@@ -414,7 +412,7 @@ async function askFor(
             : manifest.auth.kind === "none"
               ? "none"
               : "key";
-  if (kind === "sign-in" && !config.apps.oauth) {
+  if (kind === "sign-in" && !apps.oauth) {
     return {
       message: "Sign-in is not available in this context.",
       slug,
@@ -475,6 +473,7 @@ interface LookedAt {
  * where the app's site is, beside the app.
  */
 async function toAskFor(
+  apps: WorkspaceAppsConfig,
   requested: string,
   {
     beside,
@@ -492,7 +491,7 @@ async function toAskFor(
   if (base.isErr()) {
     const made =
       base.error.reason === "not-found"
-        ? await setUpService(named, way === "site", signal)
+        ? await setUpService(apps, named, way === "site", signal)
         : failure(requested, base.error.message);
     if ("state" in made) {
       return { ...made, slug: requested };
@@ -507,13 +506,13 @@ async function toAskFor(
     return { slug: app.slug };
   }
   if (way === "site") {
-    return toSite(app, { beside, looked, signal });
+    return toSite(apps, app, { beside, looked, signal });
   }
   const name = waySlug(app.slug, way);
   if ((await loadApp(name)).isOk()) {
     return { slug: name };
   }
-  const added = await addWay(app.slug, way, { beside, signal });
+  const added = await addWay(apps, app.slug, way, { beside, signal });
   switch (added.kind) {
     case "not-listed": {
       return failure(requested, wayNotListed(app, way));
@@ -537,6 +536,7 @@ function touched({ name }: AppInfo, { existedBefore = true } = {}): void {
 
 /** Sets up a service by its directory name, on its site where that is asked for. */
 async function setUpService(
+  apps: WorkspaceAppsConfig,
   service: string,
   onSite: boolean,
   signal: AbortSignal,
@@ -559,6 +559,7 @@ async function setUpService(
     );
   }
   const result = await setUpFromDirectory({
+    apps,
     signal,
     slug: service,
     ...(onSite && { way: "site" }),
@@ -583,6 +584,7 @@ async function setUpService(
  * so nothing of it is changed by a call that is then refused.
  */
 async function toSite(
+  apps: WorkspaceAppsConfig,
   app: AppInfo,
   {
     beside,
@@ -623,7 +625,7 @@ async function toSite(
   if (unseen !== undefined) {
     return failure(`${slug}.site`, unseen);
   }
-  await moveToSite(app, site, signal);
+  await moveToSite(apps, app, site, signal);
   touched(app);
   return { slug };
 }
@@ -660,6 +662,7 @@ async function notLookedAt(
  * with either answer: the key goes on working where it does.
  */
 async function askForAddresses(
+  apps: Pick<WorkspaceAppsConfig, "connections" | "getCredentials">,
   requested: string,
   addresses: string[],
 ): Promise<ConnectAppResult> {
@@ -690,7 +693,7 @@ async function askForAddresses(
   }
   if (
     !isConnected(await readConnection(slug), manifestHash) ||
-    (await sentAppKeys(slug, manifest)).length === 0
+    (await sentAppKeys(apps, slug, manifest)).length === 0
   ) {
     return refused(
       `"${slug}" is not connected, so it has no key to send there yet. Ask for it in \`slugs\` first.`,
@@ -702,7 +705,7 @@ async function askForAddresses(
   if (unusable.length > 0) {
     return refused(notAKeyAddress(unusable));
   }
-  const origins = await keyOrigins(slug, manifest);
+  const origins = await keyOrigins(apps, slug, manifest);
   const hosts = [
     ...new Set(addresses.flatMap((address) => keyAddress(address) ?? [])),
   ];
@@ -760,6 +763,7 @@ async function askForCommand(
 
 /** A local server asks to be allowed first, then for the key it reads, where it reads one it does not have. */
 async function localServerNeeds(
+  apps: Pick<WorkspaceAppsConfig, "getCredentials">,
   slug: string,
   manifest: LocalMcpAppManifest,
   { approved }: { approved: boolean },
@@ -767,7 +771,7 @@ async function localServerNeeds(
   if (!approved || manifest.auth.kind === "none") {
     return "run";
   }
-  const stored = await lookupAppKeys(slug, manifest);
+  const stored = await lookupAppKeys(apps, slug, manifest);
   return stored.kind === "ok" ? "run" : "key";
 }
 

@@ -133,16 +133,18 @@ const API_PROBE_TIMEOUT_MS = 30_000;
  * its tokens couldn't be saved, before any page opens.
  */
 export async function startSignIn({
+  apps,
   lapseMs = SIGN_IN_TTL_MS,
   opensIn,
   slug,
 }: {
+  apps: WorkspaceAppsConfig;
   /** How long the sign-in waits for the browser before it lapses. */
   lapseMs?: number;
   opensIn: SignInOpensIn;
   slug: string;
 }): Promise<Result<SignInStart, McpConnectionError>> {
-  const { oauth } = getWorkspaceConfig().apps;
+  const { oauth } = apps;
   if (oauth === undefined) {
     throw new Error("Sign-in is not available in this context.");
   }
@@ -172,7 +174,7 @@ export async function startSignIn({
     if (first.done || !("callbackAddress" in first.value)) {
       throw new Error("The sign-in callback server isn't listening");
     }
-    const prepared = await prepare({
+    const prepared = await prepare(apps, {
       callbackAddress: first.value.callbackAddress,
       id,
       oauth,
@@ -261,6 +263,7 @@ function captureFailure(error: unknown): void {
 
 /** Works out the app's sign-in: that the one it has still works, or the authorization page of a new one. */
 async function prepare(
+  apps: WorkspaceAppsConfig,
   preparing: Preparing,
 ): Promise<Result<"connected" | Prepared, McpConnectionError>> {
   const { slug } = preparing;
@@ -270,7 +273,7 @@ async function prepare(
   }
   const { manifest, manifestHash } = loaded.value;
   if (manifest.type === "api" && manifest.auth.kind === "oauth") {
-    return prepareApi(preparing, manifest, manifestHash);
+    return prepareApi(apps, preparing, manifest, manifestHash);
   }
   if (manifest.type === "mcp" && manifest.auth.kind === "oauth") {
     return prepareMcp(preparing, manifest, manifestHash);
@@ -441,6 +444,7 @@ async function prepareMcp(
 }
 
 async function prepareApi(
+  apps: WorkspaceAppsConfig,
   { callbackAddress, id, oauth, signIn, slug }: Preparing,
   manifest: ApiAppManifest,
   manifestHash: string,
@@ -505,7 +509,7 @@ async function prepareApi(
         slug,
         store,
       }),
-    tryApp: () => tryApiApp(signIn),
+    tryApp: () => tryApiApp(apps, signIn),
   });
 }
 
@@ -762,11 +766,10 @@ async function tryMcpApp({
 }
 
 /** Runs an API app's test, which reaches the API with the tokens just kept and is what connects the app. */
-async function tryApiApp({
-  isStill,
-  opensIn,
-  slug,
-}: SignIn): Promise<Result<Record<never, never>, SignInFailure>> {
+async function tryApiApp(
+  apps: WorkspaceAppsConfig,
+  { isStill, opensIn, slug }: SignIn,
+): Promise<Result<Record<never, never>, SignInFailure>> {
   // Before the test, whose passing is what readers of the connection wait for.
   const connection = await recordConnection(slug, (current) =>
     isStill()
@@ -781,6 +784,7 @@ async function tryApiApp({
   const report =
     connection &&
     (await runAppTest({
+      apps,
       signal: AbortSignal.timeout(API_PROBE_TIMEOUT_MS),
       slug,
     }));

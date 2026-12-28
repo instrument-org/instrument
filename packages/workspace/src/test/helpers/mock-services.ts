@@ -27,7 +27,12 @@ const AREAS = Object.keys({
 export function createMockServices(
   given: Partial<WorkspaceServices> = {},
 ): WorkspaceServices {
-  const services = { ...given };
+  // Its getters kept, so a test whose area is replaced between cases can
+  // give one that answers the area as it stands.
+  const services = Object.defineProperties(
+    {},
+    Object.getOwnPropertyDescriptors(given),
+  );
   for (const area of AREAS) {
     if (!Object.hasOwn(given, area)) {
       Object.defineProperty(services, area, {

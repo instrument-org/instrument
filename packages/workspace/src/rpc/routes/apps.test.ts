@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway";
 import { KEYS_NOT_SAVABLE, OUR_PROVIDER_CONFIG } from "@instrument-org/shared";
 import { call } from "@orpc/server";
@@ -104,7 +105,7 @@ vi.mock(import("../../lib/actions/log"), async (importOriginal) => ({
 }));
 
 const tested = vi.mocked(runAppTest);
-const kept = getWorkspaceConfig().apps;
+let appsConfig: WorkspaceAppsConfig = createMemoryAppsConfig();
 
 /** What the chats were told of the apps, in order. */
 let said: { event: AppEvent; slug: string }[] = [];
@@ -115,7 +116,7 @@ function options() {
   return {
     context: {
       hasStarted: true,
-      services: createMockServices(),
+      services: createMockServices({ apps: appsConfig }),
       workspaceConfig: {
         ...getWorkspaceConfig(),
         keyFiles: {
@@ -132,10 +133,8 @@ function options() {
 }
 
 beforeEach(() => {
-  setWorkspaceConfig({
-    ...getWorkspaceConfig(),
-    apps: createMemoryAppsConfig(),
-  });
+  appsConfig = createMemoryAppsConfig();
+  setWorkspaceConfig({ ...getWorkspaceConfig(), apps: appsConfig });
   tested.mockReset().mockResolvedValue({ checks: [], passed: true, slug: "" });
   said = [];
   canSave = true;
@@ -151,7 +150,8 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps: kept });
+  appsConfig = createMemoryAppsConfig();
+  setWorkspaceConfig({ ...getWorkspaceConfig(), apps: appsConfig });
   await forgetApps();
 });
 
@@ -427,7 +427,7 @@ describe("the keys a person gives an app", () => {
     url: `${OWN}/v1`,
   };
   const saved = async () =>
-    (await getWorkspaceConfig().apps.getCredentials("keyed")).map(
+    (await appsConfig.getCredentials("keyed")).map(
       ({ hosts, origin, value }) => ({
         ...(hosts && { hosts }),
         origin,
@@ -445,7 +445,7 @@ describe("the keys a person gives an app", () => {
     },
   ) => {
     await seed("keyed", KEYED, standing);
-    await getWorkspaceConfig().apps.saveCredentials("keyed", () => [
+    await appsConfig.saveCredentials("keyed", () => [
       { ...(hosts && { hosts }), origin, value: "0ld" },
     ]);
   };
@@ -461,7 +461,7 @@ describe("the keys a person gives an app", () => {
   /** Has the next save of the app's keys fail. */
   const failToSave = () =>
     vi
-      .spyOn(getWorkspaceConfig().apps, "saveCredentials")
+      .spyOn(appsConfig, "saveCredentials")
       .mockRejectedValueOnce(new Error("disk full"));
   const rewrittenMidTest = () => {
     tested.mockImplementationOnce(async () => {
@@ -844,10 +844,11 @@ describe("startOAuth", () => {
     const browser = memorySignInPages(
       "http://127.0.0.1:48758/auth/callback/app",
     );
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps: { ...createMemoryAppsConfig(), oauth: memoryOAuth(browser.pages) },
-    });
+    appsConfig = {
+      ...createMemoryAppsConfig(),
+      oauth: memoryOAuth(browser.pages),
+    };
+    setWorkspaceConfig({ ...getWorkspaceConfig(), apps: appsConfig });
     await seed("outlook", {
       auth: { kind: "oauth" },
       service: "outlook",
@@ -931,6 +932,7 @@ describe("the inspector", () => {
     expect(thrown).toMatchObject({ code: "API_ERROR" });
     expect(isReportableRPCError(thrown)).toBe(false);
     expect(stepUndoneAfterFailedCall).toHaveBeenCalledWith(
+      appsConfig,
       slug,
       undefined,
       "connect",
@@ -949,7 +951,11 @@ describe("the inspector", () => {
     await read(false);
     expect(stepUndoneAfterFailedCall).not.toHaveBeenCalled();
     await read(true);
-    expect(stepUndoneAfterFailedCall).toHaveBeenCalledWith(slug, undefined);
+    expect(stepUndoneAfterFailedCall).toHaveBeenCalledWith(
+      appsConfig,
+      slug,
+      undefined,
+    );
   });
 });
 

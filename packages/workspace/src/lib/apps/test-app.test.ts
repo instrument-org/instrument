@@ -136,6 +136,7 @@ async function putApp(slug: string, name: string, manifest: AppManifest) {
 
 function testApp(slug: string) {
   return runAppTest({
+    apps,
     signal: AbortSignal.timeout(10_000),
     slug,
   });
@@ -208,6 +209,7 @@ describe("an API app's key", () => {
     const before = await connections.get(slug);
 
     const report = await runAppTest({
+      apps,
       signal: AbortSignal.timeout(10_000),
       slug,
       trying: [{ value: "wrong-key" }],
@@ -248,6 +250,7 @@ describe("an API app's key", () => {
     });
 
     const report = await runAppTest({
+      apps,
       signal: AbortSignal.timeout(10_000),
       slug,
       trying: [{ value: "n3w" }],
@@ -359,6 +362,7 @@ describe("the account an API's test names", () => {
     }));
 
     const report = await runAppTest({
+      apps,
       signal: AbortSignal.timeout(10_000),
       slug,
       trying: [{ value: KEY }],
@@ -399,7 +403,7 @@ describe("an MCP app's sign-in", () => {
     await putApp(slug, "Signed in", manifestAt(approved.origin));
 
     const report = await testApp(slug);
-    const begun = await startSignIn({ opensIn: "app", slug });
+    const begun = await startSignIn({ apps, opensIn: "app", slug });
 
     expect(report.passed).toBe(true);
     expect(begun._unsafeUnwrap()).toEqual({ kind: "connected" });
@@ -410,7 +414,7 @@ describe("an MCP app's sign-in", () => {
     await putApp(slug, "Signed in", manifestAt(elsewhere.origin));
 
     const report = await testApp(slug);
-    const begun = await startSignIn({ opensIn: "app", slug });
+    const begun = await startSignIn({ apps, opensIn: "app", slug });
 
     expect(report.checks.find((check) => check.name === "credential")).toEqual({
       detail: `The stored sign-in was approved for ${approved.origin}, and this manifest would send it to ${elsewhere.origin}. A sign-in only goes where the user gave it: ask for it again with connect_app.`,

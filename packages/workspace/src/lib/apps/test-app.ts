@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { TOOL_NAMES } from "../../tools/name";
 import { APP_NAME } from "@instrument-org/shared";
 import { get } from "radashi";
@@ -9,7 +10,6 @@ import {
 import { webSignInStanding } from "./browser-site-data";
 import { type AppStep, catalogApiAt, catalogEntryForApp } from "./catalog";
 import { macAppStatus } from "../permissions/macos";
-import { getWorkspaceConfig } from "../workspace-config";
 import { bundledMacApp } from "./bundled-mac-app";
 import {
   type AppConnection,
@@ -112,10 +112,12 @@ export function formatAppTestReport(report: AppTestReport): string {
  * decides.
  */
 export async function runAppTest({
+  apps,
   signal,
   slug,
   trying,
 }: {
+  apps: WorkspaceAppsConfig;
   signal: AbortSignal;
   slug: string;
   /**
@@ -227,10 +229,9 @@ export async function runAppTest({
         },
   );
 
-  const { apps } = getWorkspaceConfig();
   // A key goes only to the origin it was saved for; a manifest pointed
   // elsewhere since gets none, and the user is asked again.
-  const lookup = await lookupAppKeys(slug, app.manifest, { trying });
+  const lookup = await lookupAppKeys(apps, slug, app.manifest, { trying });
   const keys = lookup.kind === "ok" ? lookup.keys : [];
   let missing: "approval" | "key" | "sign-in" | undefined;
   let keyRefused = false;
@@ -328,7 +329,7 @@ export async function runAppTest({
 
   // A failure's text reaches the agent, and a local server's stderr or a
   // service's answer can repeat the key it was handed.
-  const redact = await redactorFor(slug, app.manifest, keys);
+  const redact = await redactorFor(apps, slug, app.manifest, keys);
 
   const findings = scanAppRecord({
     guide: guide ?? "",

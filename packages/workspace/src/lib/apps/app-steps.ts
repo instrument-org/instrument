@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { wayOfApp } from "./app-way";
 import { appChanged } from "./changed";
 import { readConnection, recordStepsTaken } from "./connection";
@@ -27,6 +28,7 @@ const testing = new Map<string, Promise<void>>();
  * to what it needs next, so looking at the steps is what finishes them.
  */
 export async function appSteps(
+  apps: WorkspaceAppsConfig,
   slug: string,
   signal: AbortSignal,
   /** The steps with no check that the person acted on in the window asking, kept with the app's connection. */
@@ -70,7 +72,7 @@ export async function appSteps(
     const test =
       testing.get(app.slug) ??
       (async () => {
-        const { passed } = await runAppTest({ signal, slug });
+        const { passed } = await runAppTest({ apps, signal, slug });
         // The last step done is the person connecting the app, which a chat
         // waiting on its card hears as it hears a sign-in.
         await appChanged(app.slug, passed ? { event: "connected" } : undefined);
@@ -102,6 +104,7 @@ const AFTER_FAILED_CALL_MS = 30_000;
  * step again if it still does not.
  */
 export async function stepUndoneAfterFailedCall(
+  apps: WorkspaceAppsConfig,
   slug: string,
   signal?: AbortSignal,
   reason?: McpConnectionError["reason"],
@@ -112,9 +115,9 @@ export async function stepUndoneAfterFailedCall(
   const deadline = AbortSignal.timeout(AFTER_FAILED_CALL_MS);
   const lookSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
   if (reason === "connect" && (await hasStepTakenOnTrust(slug))) {
-    await runAppTest({ signal: lookSignal, slug }).catch(() => undefined);
+    await runAppTest({ apps, signal: lookSignal, slug }).catch(() => undefined);
   }
-  const states = await appSteps(slug, lookSignal).catch(() => undefined);
+  const states = await appSteps(apps, slug, lookSignal).catch(() => undefined);
   if ((await readConnection(slug))?.status === "connected") {
     return undefined;
   }

@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import {
   type AppCatalogEntry,
   catalogEndpointNeedsClient,
@@ -89,12 +90,14 @@ const OPEN_TEST_TIMEOUT_MS = 30_000;
  * way's steps, and connected on the spot when they are already done.
  */
 export async function setUpFromDirectory({
+  apps,
   address,
   replacing,
   signal,
   slug: entrySlug,
   way: wayId,
 }: {
+  apps: WorkspaceAppsConfig;
   /** The page the person adds the service from, saved in place of the directory's `home` where it is their own address of it (`knownAddressAt`). */
   address?: string | undefined;
   /** An app of the service to write the directory's way over, connected or not, in place of one that never connected. */
@@ -201,7 +204,7 @@ export async function setUpFromDirectory({
     slug,
   });
 
-  await startConnecting({ manifest, name, signal, slug });
+  await startConnecting({ apps, manifest, name, signal, slug });
   return { kind: "set-up", slug };
 }
 
@@ -211,11 +214,13 @@ export async function setUpFromDirectory({
  * connecting.
  */
 async function startConnecting({
+  apps,
   manifest,
   name,
   signal,
   slug,
 }: {
+  apps: WorkspaceAppsConfig;
   manifest: AppManifest;
   name: string;
   signal?: AbortSignal | undefined;
@@ -230,6 +235,7 @@ async function startConnecting({
     // connecting, or leaves the app waiting on the steps not yet done, or
     // on what it needs once they are.
     await runAppTest({
+      apps,
       signal: AbortSignal.any([
         AbortSignal.timeout(OPEN_TEST_TIMEOUT_MS),
         ...(signal ? [signal] : []),
@@ -325,11 +331,12 @@ export function directorySetsUp(entry: AppCatalogEntry): boolean {
  * it was set up again, under the same slug.
  */
 export async function setUpAgainIfUnreachable(
+  apps: WorkspaceAppsConfig,
   slug: AppSlug,
   signal?: AbortSignal,
 ): Promise<boolean> {
-  const { apps } = await listApps();
-  const app = apps.find((candidate) => candidate.slug === slug);
+  const { apps: present } = await listApps();
+  const app = present.find((candidate) => candidate.slug === slug);
   if (
     app === undefined ||
     app.manifest.type !== "mcp" ||
@@ -342,6 +349,7 @@ export async function setUpAgainIfUnreachable(
     return false;
   }
   const result = await setUpFromDirectory({
+    apps,
     replacing: slug,
     signal,
     slug: entry.slug,
@@ -372,6 +380,7 @@ export type AddedWay =
  * and an API can share one.
  */
 export async function addWay(
+  apps: WorkspaceAppsConfig,
   slug: string,
   id: string,
   {
@@ -411,7 +420,7 @@ export async function addWay(
     if (reachedSameWay(app.manifest, manifest)) {
       return { kind: "ready", slug: app.slug, wrote: false };
     }
-    await setUpAgainOn(app, manifest, signal);
+    await setUpAgainOn(apps, app, manifest, signal);
     return { kind: "ready", slug: app.slug, wrote: true };
   }
   if (own === id) {
@@ -443,7 +452,7 @@ export async function addWay(
     replacesGuide: true,
     slug: name,
   });
-  await startConnecting({ manifest, name: app.name, signal, slug: name });
+  await startConnecting({ apps, manifest, name: app.name, signal, slug: name });
   return { kind: "ready", slug: name, wrote: true };
 }
 
@@ -466,6 +475,7 @@ export function sameAddress(
 
 /** Puts an app that has connected nowhere on another setup, under the same slug, name and account, waiting on what that one needs. */
 async function setUpAgainOn(
+  apps: WorkspaceAppsConfig,
   app: AppInfo,
   setup: AppManifest,
   signal: AbortSignal | undefined,
@@ -487,7 +497,7 @@ async function setUpAgainOn(
     replacesGuide: true,
     slug,
   });
-  await startConnecting({ manifest, name, signal, slug });
+  await startConnecting({ apps, manifest, name, signal, slug });
 }
 
 /**
@@ -533,11 +543,12 @@ export async function siteSetup(
 
 /** Moves an app that has connected nowhere to its service's site (`siteSetup`). */
 export async function moveToSite(
+  apps: WorkspaceAppsConfig,
   app: AppInfo,
   site: WebAppManifest,
   signal?: AbortSignal,
 ): Promise<void> {
-  await setUpAgainOn(app, site, signal);
+  await setUpAgainOn(apps, app, site, signal);
 }
 
 /** Whether an app has connected nowhere: on no computer that has said so, and not on this one. */
@@ -556,6 +567,7 @@ export async function isUnconnected(app: AppInfo): Promise<boolean> {
  * or that is on that way already.
  */
 export async function switchWayIn(
+  apps: WorkspaceAppsConfig,
   slug: AppSlug,
   to: "sign-in" | "token",
 ): Promise<boolean> {
@@ -576,7 +588,7 @@ export async function switchWayIn(
     ),
   );
   const id = ownWayId(manifest);
-  const added = id && (await addWay(slug, id, { manifest }));
+  const added = id && (await addWay(apps, slug, id, { manifest }));
   return added?.kind === "ready" && added.wrote;
 }
 

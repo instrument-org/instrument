@@ -145,7 +145,7 @@ async function inChat(role: "chat" | "task" = "chat", stdin?: string) {
     createAppCommand({
       chatId,
       role,
-      services: createMockServices(),
+      services: createMockServices({ apps }),
       sessionId,
     }).execute(
       args,
@@ -194,7 +194,7 @@ describe("one app with several ways", () => {
   });
 
   it("sends a request by the API once the app has one, with the app's name", async () => {
-    await addWay("plotwise", "api");
+    await addWay(apps, "plotwise", "api");
     await connect("plotwise.api");
     const fetchMock = vi.fn(() => Promise.resolve(Response.json({})));
     vi.stubGlobal("fetch", fetchMock);
@@ -244,7 +244,7 @@ describe("one app with several ways", () => {
       expect(await listWays()).toEqual([]);
       // Word for word what its first request would hand over, so it is not
       // handed over twice.
-      await addWay("plotwise", "api");
+      await addWay(apps, "plotwise", "api");
       const added = (await loadApp("plotwise.api"))._unsafeUnwrap();
       expect(wayReference(added)).toBe(guide.stdout);
       await forgetApps();
@@ -265,14 +265,14 @@ describe("one app with several ways", () => {
 
   it("says what a name is where it is not the kind reached for", async () => {
     const said = async (name: string, reach: "api" | "tools") => {
-      const found = await reachFor(name, reach, { role: "chat" });
+      const found = await reachFor(apps, name, reach, { role: "chat" });
       return "refused" in found ? found.refused : found.slug;
     };
     const before = {
       "api: plotwise.nope": await said("plotwise.nope", "api"),
       "api: plotwise.tools": await said("plotwise.tools", "api"),
     };
-    await addWay("plotwise", "api");
+    await addWay(apps, "plotwise", "api");
     const waiting = await said("plotwise.nope", "api");
     await connect("plotwise.api");
 
@@ -312,7 +312,7 @@ describe("one app with several ways", () => {
   it("says how a service asking by name can't set up is set up, to a chat and a task", async () => {
     await forgetApps();
     for (const role of ["chat", "task"] as const) {
-      expect(await reachFor("bitwarden", "api", { role })).toEqual({
+      expect(await reachFor(apps, "bitwarden", "api", { role })).toEqual({
         refused:
           "Bitwarden is not set up: `instrument app catalog bitwarden` says how it is.",
       });
@@ -330,7 +330,7 @@ describe("one app with several ways", () => {
       },
     });
     await connect("outlook");
-    expect(await reachFor("outlook", "api", { role: "chat" })).toEqual({
+    expect(await reachFor(apps, "outlook", "api", { role: "chat" })).toEqual({
       refused:
         '"outlook" has no API connected.\nConnected: its site, worked in a tab at https://outlook.office.com.',
     });
@@ -339,20 +339,20 @@ describe("one app with several ways", () => {
   it("ends a listing of its tools with what else reaches the service", async () => {
     const plotwise = (await loadApp("plotwise"))._unsafeUnwrap();
     const beside = {
-      nothing: await otherWays(plotwise, "chat"),
-      nothingInTask: await otherWays(plotwise, "task"),
+      nothing: await otherWays(apps, plotwise, "chat"),
+      nothingInTask: await otherWays(apps, plotwise, "task"),
     };
-    await addWay("plotwise", "api");
+    await addWay(apps, "plotwise", "api");
     await connect("plotwise.api");
-    const connected = await otherWays(plotwise, "chat");
+    const connected = await otherWays(apps, plotwise, "chat");
     const api = (await loadApp("plotwise.api"))._unsafeUnwrap();
-    const toItsApi = await otherWays(api, "chat");
+    const toItsApi = await otherWays(apps, api, "chat");
     await recordConnection("plotwise.api", { status: "declined" });
 
     expect({
       ...beside,
       connected,
-      declined: await otherWays(plotwise, "chat"),
+      declined: await otherWays(apps, plotwise, "chat"),
       toItsApi,
     }).toMatchInlineSnapshot(`
       {
@@ -376,7 +376,7 @@ describe("one app with several ways", () => {
   });
 
   it("sends a full address by the connection whose key goes there", async () => {
-    await addWay("plotwise", "api");
+    await addWay(apps, "plotwise", "api");
     await connect("plotwise.api");
     await app(
       "new",
@@ -388,7 +388,10 @@ describe("one app with several ways", () => {
     );
     await connect("plotwise.reports");
     const by = async (url?: string) => {
-      const found = await reachFor("plotwise", "api", { role: "chat", url });
+      const found = await reachFor(apps, "plotwise", "api", {
+        role: "chat",
+        url,
+      });
       return "refused" in found ? found.refused : found.slug;
     };
 
@@ -401,7 +404,7 @@ describe("one app with several ways", () => {
   });
 
   it("keeps an app off the setup a connected way of it is on, whose key would go", async () => {
-    await addWay("plotwise", "api");
+    await addWay(apps, "plotwise", "api");
     await recordConnection("plotwise.api", { status: "connected" });
     const api = `type: api\nurl: ${KEY.origin}\nauth: { kind: bearer }\ntest: { path: /me }\n`;
 
@@ -427,7 +430,7 @@ describe("one app with several ways", () => {
   });
 
   it("refuses a second connection at the address of one there is", async () => {
-    await addWay("plotwise", "api");
+    await addWay(apps, "plotwise", "api");
 
     const again = await app("new", "plotwise.reports", ...API_FLAGS);
 
@@ -439,7 +442,7 @@ describe("one app with several ways", () => {
   });
 
   it("lists an app as connected by any of its connections, each with its own standing", async () => {
-    await addWay("plotwise", "api");
+    await addWay(apps, "plotwise", "api");
     await connect("plotwise.api");
     await app("account", "plotwise.api", "sam@example.com");
     await recordConnection("plotwise", { status: "needs-sign-in" });
@@ -451,7 +454,7 @@ describe("one app with several ways", () => {
         {
           chatId: ChatIdSchema.parse(`app-ways-${++chats}`),
           role: "chat",
-          services: createMockServices(),
+          services: createMockServices({ apps }),
           sessionId: StoreId.newSessionId(),
         },
         "script",
@@ -595,7 +598,7 @@ describe("one app with several ways", () => {
     ["plotwise.tools", ["plotwise.api"]],
     ["plotwise", []],
   ])("disconnects %s, leaving %j", async (named, left) => {
-    await addWay("plotwise", "api");
+    await addWay(apps, "plotwise", "api");
     await connect("plotwise.api");
     const updates = vi.spyOn(publisher, "publish");
 
@@ -614,7 +617,7 @@ describe("one app with several ways", () => {
   });
 
   it("says when naming an account leaves two connections signed in as different ones", async () => {
-    await addWay("plotwise", "api");
+    await addWay(apps, "plotwise", "api");
     await connect("plotwise.api");
     const differ = "signed in as different accounts";
 

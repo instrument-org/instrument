@@ -29,6 +29,7 @@ import { writeDeviceFile } from "../../lib/records/device-file";
 import { newDeviceId } from "../../lib/records/device-id";
 import { localRecordsLayout } from "../../lib/local-records/local-layout";
 import { type ChatId } from "../../schemas/chat-id";
+import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
 import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { workspacePlaces } from "../../lib/workspace-places";
 import { WorkspaceDirSchema } from "../../schemas/paths";
@@ -49,11 +50,14 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   fetchModel: () => Promise.resolve({ ok: true, value: {} } as never),
 }));
 
+const apps = createMemoryAppsConfig();
+
 const sent: Extract<WorkspaceCall, { type: "addMessage" }>[] = [];
 
 const context = () => ({
   hasStarted: true,
   services: createMockServices({
+    apps,
     workspace: recordingWorkspace({
       onCall: (event) => {
         if (event.type === "addMessage") {
@@ -216,7 +220,7 @@ it("takes a question down for the agent, marking its call and waking nobody", as
   expect(await withdrawQuestion(chatId, askId)).toBe("Which one?");
   await driveAsks(
     chatId,
-    createMockServices({ workspace: context().workspaceRef }),
+    createMockServices({ apps, workspace: context().workspaceRef }),
   );
 
   expect(await openAsks(chatId)).toEqual([]);
@@ -246,7 +250,7 @@ it("never takes down a question whose answer is not read yet", async () => {
   );
   await driveAsks(
     chatId,
-    createMockServices({ workspace: context().workspaceRef }),
+    createMockServices({ apps, workspace: context().workspaceRef }),
   );
   await vi.waitFor(() => {
     expect(
@@ -264,7 +268,7 @@ it("tells a wake about something else which questions are open, and not one held
       chatId,
       part: { data: { waitedFor: "image" }, type: "data-signedIn" },
       sessionId,
-      services: createMockServices({ workspace: context().workspaceRef }),
+      services: createMockServices({ apps, workspace: context().workspaceRef }),
     });
   await wake();
   // A question the running turn asked leaves the first behind, and is not up.
@@ -351,7 +355,7 @@ it("records on the call that a reply written past the card answered it", async (
 
   await driveAsks(
     chatId,
-    createMockServices({ workspace: context().workspaceRef }),
+    createMockServices({ apps, workspace: context().workspaceRef }),
   );
 
   expect(await callOutput(chatId, sessionId, messageId, partId)).toEqual({
@@ -368,7 +372,7 @@ it("leaves a call stopped past as it was, since no reply answered it", async () 
 
   await driveAsks(
     chatId,
-    createMockServices({ workspace: context().workspaceRef }),
+    createMockServices({ apps, workspace: context().workspaceRef }),
   );
 
   expect(await callOutput(chatId, sessionId, messageId, partId)).toEqual({
@@ -384,7 +388,7 @@ it("closes a question the person wrote past, waking nobody, so no launch drives 
 
   await driveAsks(
     chatId,
-    createMockServices({ workspace: context().workspaceRef }),
+    createMockServices({ apps, workspace: context().workspaceRef }),
   );
 
   const ask = (await ChatReads.asks({ chatId, sessionId }))
@@ -600,7 +604,7 @@ describe("questions asked in one turn", () => {
     // Driven again, as every record change does: nothing more wakes it.
     await driveAsks(
       chatId,
-      createMockServices({ workspace: context().workspaceRef }),
+      createMockServices({ apps, workspace: context().workspaceRef }),
     );
     expect(
       sent.filter(
@@ -620,7 +624,7 @@ describe("questions asked in one turn", () => {
 
     await driveAsks(
       chatId,
-      createMockServices({ workspace: context().workspaceRef }),
+      createMockServices({ apps, workspace: context().workspaceRef }),
     );
     expect(await questionsOpen(chatId)).toEqual([
       { answerable: false, held: true, question: "Which planet?" },
@@ -629,7 +633,7 @@ describe("questions asked in one turn", () => {
     await releaseQuestions(chatId, sessionId);
     await driveAsks(
       chatId,
-      createMockServices({ workspace: context().workspaceRef }),
+      createMockServices({ apps, workspace: context().workspaceRef }),
     );
     expect(await questionsOpen(chatId)).toEqual([]);
     await vi.waitFor(async () => {
@@ -653,7 +657,7 @@ describe("questions asked in one turn", () => {
     ]);
     await driveAsks(
       chatId,
-      createMockServices({ workspace: context().workspaceRef }),
+      createMockServices({ apps, workspace: context().workspaceRef }),
     );
 
     expect(await questionsOpen(chatId)).toEqual([]);
@@ -841,11 +845,11 @@ describe("from another computer", () => {
     await Promise.all([
       driveAsks(
         chatId,
-        createMockServices({ workspace: context().workspaceRef }),
+        createMockServices({ apps, workspace: context().workspaceRef }),
       ),
       driveAsks(
         chatId,
-        createMockServices({ workspace: context().workspaceRef }),
+        createMockServices({ apps, workspace: context().workspaceRef }),
       ),
     ]);
 

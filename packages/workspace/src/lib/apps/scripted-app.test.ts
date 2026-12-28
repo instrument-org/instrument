@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -164,6 +165,7 @@ describe("a Mac app the directory has scripts for", () => {
   let scratch: string;
   let standIn: ReturnType<typeof macAppsStandIn>;
   let config: ReturnType<typeof getWorkspaceConfig>;
+  let apps: WorkspaceAppsConfig;
 
   beforeAll(async () => {
     scratch = await mkdtemp(path.join(os.tmpdir(), "scripted-app-"));
@@ -175,6 +177,7 @@ describe("a Mac app the directory has scripts for", () => {
 
   beforeEach(() => {
     config = getWorkspaceConfig();
+    ({ apps } = config);
     standIn = macAppsStandIn(path.join(scratch, String(Date.now())), [
       {
         bundleId: TICKMARK.bundleId,
@@ -202,6 +205,7 @@ describe("a Mac app the directory has scripts for", () => {
   ) {
     vi.stubGlobal("process", { ...process, platform: "darwin" });
     const { chatId, services } = createMockChatConfig(ChatIdSchema.parse(name));
+    ({ apps } = services);
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
       macAppsServer: standIn.launch,
@@ -256,7 +260,7 @@ describe("a Mac app the directory has scripts for", () => {
   it("is set up on its scripts, waiting on the app and then on the go-ahead", async () => {
     await chatNamed("scripted-app-set-up");
     registerInstalledApps(() => Promise.resolve(new Set()));
-    expect(await setUpFromDirectory({ slug: "tickmark" })).toEqual({
+    expect(await setUpFromDirectory({ apps, slug: "tickmark" })).toEqual({
       kind: "set-up",
       slug: "tickmark",
     });
@@ -273,7 +277,11 @@ describe("a Mac app the directory has scripts for", () => {
     registerInstalledApps(() =>
       Promise.resolve(new Set(["com.example.tickmark"])),
     );
-    await runAppTest({ signal: AbortSignal.timeout(5000), slug: app.slug });
+    await runAppTest({
+      apps,
+      signal: AbortSignal.timeout(5000),
+      slug: app.slug,
+    });
     expect((await readConnection("tickmark"))?.status).toBe("needs-approval");
     expect(standIn.calls()).toEqual([]);
   });

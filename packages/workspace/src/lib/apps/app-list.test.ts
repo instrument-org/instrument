@@ -30,12 +30,16 @@ const LAPTOP = DeviceIdSchema.parse("dev_9T3V5W7Y");
 
 const previous = getWorkspaceConfig();
 
-function configure(change: Partial<WorkspaceConfig> = {}) {
-  apps = createMemoryAppsConfig();
+function configure({
+  directoryIconsDir,
+  ...given
+}: Pick<WorkspaceAppsConfig, "appUse" | "macIconStyle"> &
+  Pick<WorkspaceConfig, "directoryIconsDir"> = {}) {
+  apps = { ...createMemoryAppsConfig(), ...given };
   setWorkspaceConfig({
     ...previous,
     apps,
-    ...change,
+    ...(directoryIconsDir && { directoryIconsDir }),
   });
 }
 
@@ -104,7 +108,7 @@ describe("readAppList", () => {
       status: "connected",
     });
 
-    const { apps: present, commandLines } = await readAppList();
+    const { apps: present, commandLines } = await readAppList(apps);
     expect(
       present.map((app) => ({
         connectedHere: app.connectedHere,
@@ -137,7 +141,7 @@ describe("readAppList", () => {
     }
     configure({ appUse: () => ({ beta: 3 }) });
 
-    const { apps: present } = await readAppList();
+    const { apps: present } = await readAppList(apps);
     expect(present.map(({ slug }) => slug)).toEqual(["beta", "alpha"]);
   });
 
@@ -151,7 +155,7 @@ describe("readAppList", () => {
 
     const {
       apps: [asana],
-    } = await readAppList();
+    } = await readAppList(apps);
     expect(asana).toMatchObject({
       connectedHere: false,
       connectedOn: ["Mac Studio", "Sam’s Laptop"],
@@ -176,7 +180,7 @@ describe("readAppList", () => {
       });
       const {
         apps: [asana],
-      } = await readAppList();
+      } = await readAppList(apps);
       const { keyHelp, unlisted } = asana as {
         keyHelp?: unknown;
         unlisted?: true;
@@ -202,7 +206,7 @@ describe("the address an app's icon is drawn from", () => {
   };
 
   async function iconOf(slug: string) {
-    const { apps: present } = await readAppList();
+    const { apps: present } = await readAppList(apps);
     return present.find((app) => app.slug === slug)?.icon;
   }
 

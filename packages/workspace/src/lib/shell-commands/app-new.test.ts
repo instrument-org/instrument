@@ -49,7 +49,7 @@ async function appWithStdin(stdin: string | undefined, ...args: string[]) {
   return createAppCommand({
     chatId,
     role: "chat",
-    services: createMockServices(),
+    services: createMockServices({ apps }),
     sessionId: StoreId.newSessionId(),
   }).execute(
     args,
@@ -829,7 +829,7 @@ describe("app icon", () => {
     return createAppCommand({
       chatId,
       role: "chat",
-      services: createMockServices(),
+      services: createMockServices({ apps }),
       sessionId: StoreId.newSessionId(),
     }).execute(
       ["icon", slug, file],

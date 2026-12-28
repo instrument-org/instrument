@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { isFreshAsk } from "@instrument-org/shared";
 import nodePath from "node:path";
 import { ORPCError } from "@orpc/server";
@@ -269,7 +270,7 @@ async function step(
     // a Grok plan, or for an app's key to go to further addresses, leaves the
     // app connected: the addresses are kept as turned down beside its
     // connection, and the plan on the card alone (`refreshSignIn`).
-    for (const app of (await signInProgress(ask.apps)) ?? []) {
+    for (const app of (await signInProgress(services.apps, ask.apps)) ?? []) {
       if (app.standing !== "connected" && app.standing !== "declined") {
         if (app.hosts !== undefined) {
           await recordHostsAnswered(app.slug, app.hosts, "declined");
@@ -963,7 +964,9 @@ async function wake(
     const part = wakePartOf(
       stage.outcome,
       ask,
-      ask.kind === "question" ? await openSignInsOf(chatId) : undefined,
+      ask.kind === "question"
+        ? await openSignInsOf(services.apps, chatId)
+        : undefined,
     );
     if (part === undefined) {
       continue;
@@ -1068,6 +1071,7 @@ function wakePartOf(
  * something else; undefined when none waits.
  */
 export async function openSignInsOf(
+  apps: Pick<WorkspaceAppsConfig, "connections" | "getCredentials">,
   chatId: ChatId,
 ): Promise<SessionMessageDataPart.SignInProgress | undefined> {
   const open: SessionMessageDataPart.SignInProgress = [];
@@ -1076,7 +1080,9 @@ export async function openSignInsOf(
       continue;
     }
     const progress =
-      ask.device === thisDevice() ? await signInProgress(ask.apps) : ask.apps;
+      ask.device === thisDevice()
+        ? await signInProgress(apps, ask.apps)
+        : ask.apps;
     if (progress !== undefined && !signInsSettled(progress)) {
       open.push(...progress);
     }
@@ -1120,7 +1126,7 @@ export async function refreshSignIn(
       ? { ...app, standing: "declined" as const }
       : app,
   );
-  const progress = await signInProgress(asked);
+  const progress = await signInProgress(services.apps, asked);
   // Every app on it is gone since it asked: nothing left to answer.
   if (progress === undefined) {
     return close(

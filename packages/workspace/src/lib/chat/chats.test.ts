@@ -1622,7 +1622,8 @@ describe("listChats", () => {
         type: "mcp-local",
       },
     });
-    const connections = getWorkspaceConfig().apps.connections;
+    const { apps } = getWorkspaceConfig();
+    const { connections } = apps;
     await connections.change("apple-reminders", () => ({
       status: "needs-approval",
       updatedAt: 1,
@@ -1702,7 +1703,7 @@ describe("listChats", () => {
       await chatFor(sessionId),
       partId,
       { event: "connected", name: "Reminders", slug: "apple-reminders" },
-      createMockServices({ workspace: {} as Workspace }),
+      createMockServices({ apps, workspace: {} as Workspace }),
     );
     expect((await listChats(workspace))[0]?.status).toBe("idle");
 

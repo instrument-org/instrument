@@ -2225,7 +2225,9 @@ export async function runEvals(
             write(
               `${evalPrefix(label)}${c.dim}${slug}'s key to ${hosts.join(", ")}: ${answer}${c.reset}\n`,
             );
-            await answerAddresses(slug, hosts, answer, { saveKeys });
+            await answerAddresses(context.services.apps, slug, hosts, answer, {
+              saveKeys,
+            });
           }
           addressRows.clear();
           for (const slug of signInCards) {
@@ -2240,7 +2242,7 @@ export async function runEvals(
             if (answer === "connected") {
               siteStandIns?.signedIn();
             }
-            await answerSignIn(slug, answer, {
+            await answerSignIn(context.services.apps, slug, answer, {
               saveKeys,
               ...(served ? {} : { account: "you@example.com" }),
               ...(evalCase.signInCookieSites && {

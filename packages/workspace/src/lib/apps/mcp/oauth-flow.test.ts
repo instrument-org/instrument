@@ -86,7 +86,11 @@ describe("startSignIn", () => {
       slug: AppSlugSchema.parse("instacart"),
     });
 
-    const started = await startSignIn({ opensIn: "app", slug: "instacart" });
+    const started = await startSignIn({
+      apps,
+      opensIn: "app",
+      slug: "instacart",
+    });
 
     expect(started._unsafeUnwrapErr()).toMatchInlineSnapshot(`
       {
@@ -203,7 +207,7 @@ describe("a sign-in to an MCP server", () => {
     "connects nothing, and records no failure, when the app is disconnected as its new sign-in %s",
     async (_, answer) => {
       const { browser } = await setUp();
-      const { state } = await startedSignIn({ slug });
+      const { state } = await startedSignIn({ apps, slug });
       vi.spyOn(Client.prototype, "connect").mockResolvedValue();
       vi.spyOn(Client.prototype, "listTools").mockImplementation(async () => {
         await disconnectApp(slug);
@@ -219,7 +223,7 @@ describe("a sign-in to an MCP server", () => {
 
   it("connects nothing when the app is disconnected as the sign-in it has is tried", async () => {
     const { browser, store } = await setUp();
-    const { state } = await startedSignIn({ slug });
+    const { state } = await startedSignIn({ apps, slug });
     await browser.comeBack({ code: "the-code", state });
     vi.spyOn(Client.prototype, "connect").mockResolvedValue();
     vi.spyOn(Client.prototype, "listTools").mockImplementation(async () => {
@@ -228,7 +232,7 @@ describe("a sign-in to an MCP server", () => {
       return { tools: [] };
     });
 
-    const again = await startSignIn({ opensIn: "app", slug });
+    const again = await startSignIn({ apps, opensIn: "app", slug });
 
     expect(again._unsafeUnwrap()).toEqual({ kind: "ended" });
     expect(await apps.connections.list()).toEqual({});
@@ -236,7 +240,7 @@ describe("a sign-in to an MCP server", () => {
 
   it("says the sign-in worked, and asks for a new one on the next try", async () => {
     const { browser } = await setUp();
-    const { state } = await startedSignIn({ slug });
+    const { state } = await startedSignIn({ apps, slug });
     const isStill = watchSignIn(slug);
     const page = await browser.comeBack({ code: "the-code", state });
     // What a call made before it finds says nothing of the new sign-in.
@@ -245,29 +249,29 @@ describe("a sign-in to an MCP server", () => {
       `"Signed in, but using the app then failed: HTTP 401: Streamable HTTP error: Server returned 401 after successful authentication"`,
     );
 
-    const again = await startedSignIn({ slug });
+    const again = await startedSignIn({ apps, slug });
     expect(new URL(again.authorizationUrl).pathname).toBe("/authorize");
   });
 
   // An account whose plan leaves the server out signs in and is refused.
   it("asks for a new sign-in after one the server forbids", async () => {
     const { browser } = await setUp({ refusal: 403 });
-    const { state } = await startedSignIn({ slug });
+    const { state } = await startedSignIn({ apps, slug });
     const page = await browser.comeBack({ code: "the-code", state });
     expect(page.kind === "failed" && page.error).toContain("HTTP 403");
 
-    const again = await startedSignIn({ slug });
+    const again = await startedSignIn({ apps, slug });
     expect(new URL(again.authorizationUrl).pathname).toBe("/authorize");
   });
 
   it("keeps a second sign-in's tokens where the first is still trying the ones it had when they are refused", async () => {
     const { browser, store } = await setUp({ refusal: 403 });
-    const { state } = await startedSignIn({ slug });
+    const { state } = await startedSignIn({ apps, slug });
     await browser.comeBack({ code: "old", state });
     const refused = new StreamableHTTPError(403, "no");
     // The server is slow to refuse the first, and the second is done by then.
     vi.spyOn(Client.prototype, "connect").mockImplementationOnce(async () => {
-      const second = await startedSignIn({ slug });
+      const second = await startedSignIn({ apps, slug });
       takeSignIns();
       expect(
         await browser.comeBack({ code: "second", state: second.state }),
@@ -275,7 +279,7 @@ describe("a sign-in to an MCP server", () => {
       throw refused;
     });
 
-    const first = await startSignIn({ opensIn: "app", slug });
+    const first = await startSignIn({ apps, opensIn: "app", slug });
 
     expect(first._unsafeUnwrap()).toEqual({ kind: "ended" });
     expect((await store.getTokens(slug))?.value.access_token).toBe(
@@ -290,15 +294,15 @@ describe("a sign-in to an MCP server", () => {
     const clientOf = ({ authorizationUrl }: { authorizationUrl: string }) =>
       new URL(authorizationUrl).searchParams.get("client_id");
 
-    const unfinished = clientOf(await startedSignIn({ slug }));
-    const next = clientOf(await startedSignIn({ slug }));
+    const unfinished = clientOf(await startedSignIn({ apps, slug }));
+    const next = clientOf(await startedSignIn({ apps, slug }));
 
     expect([unfinished, next]).toEqual(["client-1", "client-2"]);
   });
 
   it("keeps no tokens where the app is disconnected while its code is being exchanged", async () => {
     const { redeem, store, tokensOffered } = await setUpHeld();
-    const { state } = await startedSignIn({ slug });
+    const { state } = await startedSignIn({ apps, slug });
     takeSignIns();
     const { answer, page } = await redeem(state, "the-code");
 
@@ -313,9 +317,9 @@ describe("a sign-in to an MCP server", () => {
 
   it("keeps a second sign-in's tokens where it starts while the first one's code is being exchanged", async () => {
     const { redeem, store, tokensOffered } = await setUpHeld();
-    const first = await startedSignIn({ slug });
+    const first = await startedSignIn({ apps, slug });
     const exchange = await redeem(first.state, "first");
-    const second = await startedSignIn({ slug });
+    const second = await startedSignIn({ apps, slug });
     takeSignIns();
     const again = await redeem(second.state, "second");
     again.answer();
@@ -336,8 +340,8 @@ describe("a sign-in to an MCP server", () => {
   it("finishes sign-ins to two apps at once", async () => {
     const { redeem, setUpApp, store } = await setUpHeld();
     await setUpApp("other");
-    const one = await startedSignIn({ slug });
-    const other = await startedSignIn({ slug: "other" });
+    const one = await startedSignIn({ apps, slug });
+    const other = await startedSignIn({ apps, slug: "other" });
     takeSignIns();
     const both = [
       await redeem(other.state, "other-code"),
@@ -364,11 +368,11 @@ describe("a sign-in to an MCP server", () => {
     apps = lasting;
     setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
     await setUpApp("other");
-    await startedSignIn({ lapseMs: 50, slug });
+    await startedSignIn({ apps, lapseMs: 50, slug });
     await disconnectApp(slug);
 
     // One started after it, which lapses after it would have.
-    await startedSignIn({ lapseMs: 50, slug: "other" });
+    await startedSignIn({ apps, lapseMs: 50, slug: "other" });
     await vi.waitFor(async () => {
       expect(await apps.connections.get("other")).toMatchObject({
         ended: "expired",
@@ -384,7 +388,7 @@ describe("a sign-in to an MCP server", () => {
     vi.spyOn(store, "requireSavable").mockRejectedValue(noKeyring);
     vi.spyOn(store, "saveClientInformation").mockRejectedValue(noKeyring);
 
-    await expect(startSignIn({ opensIn: "app", slug })).rejects.toThrow(
+    await expect(startSignIn({ apps, opensIn: "app", slug })).rejects.toThrow(
       "no keyring",
     );
 
@@ -403,7 +407,7 @@ describe("a sign-in to an MCP server", () => {
       },
     );
 
-    const started = await startSignIn({ opensIn: "app", slug });
+    const started = await startSignIn({ apps, opensIn: "app", slug });
 
     expect(started._unsafeUnwrap()).toEqual({ kind: "ended" });
     expect(browser.expected).toEqual([]);
@@ -431,7 +435,7 @@ describe("a sign-in to an MCP server", () => {
         ["neither a code nor an error", {}],
       ] as const) {
         heard.length = 0;
-        const { state } = await startedSignIn({ slug });
+        const { state } = await startedSignIn({ apps, slug });
         const page = await browser.comeBack({ ...returned, state });
         const { updatedAt: _, ...connection } =
           (await apps.connections.get(slug)) ?? {};

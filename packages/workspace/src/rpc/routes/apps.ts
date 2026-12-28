@@ -86,7 +86,7 @@ import { waitInChat } from "../../lib/chat/asks";
 import { appListChanges } from "../../lib/host-events";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { DeviceIdSchema } from "../../schemas/device-id";
-import { type WorkspaceConfig } from "../../types";
+import { type WorkspaceAppsConfig, type WorkspaceConfig } from "../../types";
 import { keyBase } from "../key-base";
 import { liveRead } from "../live-read";
 
@@ -131,7 +131,7 @@ const allow = appBase
       allowedToRun: z.string().optional(),
     }),
   )
-  .handler(async ({ errors, input, signal }) => {
+  .handler(async ({ context, errors, input, signal }) => {
     const app = await appNamed(input.slug, errors);
     const { manifest, name } = app;
     if (
@@ -147,7 +147,7 @@ const allow = appBase
     if (input.chatId !== undefined) {
       await waitInChat(input.slug, input.chatId);
     }
-    return allowApp(input.slug, app, signal);
+    return allowApp(context.services.apps, input.slug, app, signal);
   });
 
 /**
@@ -156,6 +156,7 @@ const allow = appBase
  * Connect, and stays unconnected when macOS keeps the app out.
  */
 async function allowApp(
+  apps: WorkspaceAppsConfig,
   slug: string,
   { manifest, manifestHash }: { manifest: AppManifest; manifestHash: string },
   signal: AbortSignal | undefined,
@@ -178,6 +179,7 @@ async function allowApp(
     status: "needs-approval",
   });
   const report = await runAppTest({
+    apps,
     // An install from a registry runs the first time, so this waits on the
     // network rather than on a request to a service that is already up.
     signal: withDeadline(signal, 180_000),
@@ -244,8 +246,11 @@ const setUp = appBase
       }),
     ]),
   )
-  .handler(async ({ input, signal }) => {
+  .handler(async ({ context, input, signal }) => {
+    const { apps } = context.services;
+
     const result = await setUpFromDirectory({
+      apps,
       address: input.address,
       signal,
       slug: input.slug,
@@ -284,7 +289,7 @@ const setUp = appBase
         // and pressing Connect is that: macOS is asked and the app connected
         // now. One that waits on steps (a Mac app to install first) is asked
         // for on its card once they are done.
-        await allowApp(result.slug, loaded.value, signal);
+        await allowApp(apps, result.slug, loaded.value, signal);
       }
     }
     const status = (await readConnection(result.slug))?.status;
@@ -383,17 +388,19 @@ async function requireKeepable(
  * to beside the app's own, and answers those it did, to be kept with them.
  */
 async function requireShownHosts({
+  apps,
   errors,
   manifest,
   shown,
   slug,
 }: {
+  apps: Pick<WorkspaceAppsConfig, "connections" | "getCredentials">;
   errors: { API_ERROR: (options: { message: string }) => Error };
   manifest: AppManifest;
   shown: string[];
   slug: AppSlug;
 }): Promise<string[]> {
-  const asked = await otherKeyHosts(slug, manifest);
+  const asked = await otherKeyHosts(apps, slug, manifest);
   if (asked.some((address) => !shown.includes(address))) {
     await appChanged(slug);
     throw errors.API_ERROR({
@@ -414,12 +421,13 @@ async function isSetUpAs(slug: AppSlug, manifestHash: string) {
  * connects the app with them, as the account the service said they are for.
  */
 async function keepTestedKeys(
+  apps: Pick<WorkspaceAppsConfig, "connections" | "saveCredentials">,
   slug: AppSlug,
-  given: Parameters<typeof saveGivenKeys>[1],
+  given: Parameters<typeof saveGivenKeys>[2],
   manifestHash: string,
   { account, toolCount }: AppTestReport,
 ): Promise<void> {
-  await saveGivenKeys(slug, given);
+  await saveGivenKeys(apps, slug, given);
   const isStill = watchSignIn(slug);
   await recordConnection(slug, () =>
     isStill()
@@ -470,6 +478,8 @@ const setCredential = appBase
     }),
   )
   .handler(async ({ context, errors, input, signal }) => {
+    const { apps } = context.services;
+
     const { keys, origin, slug } = input;
     // A key is approved for the origin the card showed, and goes nowhere
     // else: a manifest pointed elsewhere later asks again.
@@ -480,19 +490,21 @@ const setCredential = appBase
     });
     await requireKeepable(context.workspaceConfig, manifest, keys);
     const hosts = await requireShownHosts({
+      apps,
       errors,
       manifest,
       shown: input.hosts,
       slug,
     });
     // One saved for another address goes nowhere from here, so there is none to keep.
-    const shown = await shownAppKeys(slug, manifest);
+    const shown = await shownAppKeys(apps, slug, manifest);
     const replaces = shown.keys.some(
       (saved) =>
         saved.isSaved && keys.some(({ label }) => label === saved.label),
     );
     const tried = replaces
       ? await runAppTest({
+          apps,
           signal: withDeadline(signal, 60_000),
           slug,
           trying: keys,
@@ -517,11 +529,18 @@ const setCredential = appBase
     }
     let report = tried;
     if (report?.passed) {
-      await keepTestedKeys(slug, { hosts, keys, origin }, manifestHash, report);
+      await keepTestedKeys(
+        apps,
+        slug,
+        { hosts, keys, origin },
+        manifestHash,
+        report,
+      );
     } else {
-      await saveGivenKeys(slug, { hosts, keys, origin });
+      await saveGivenKeys(apps, slug, { hosts, keys, origin });
       await forgetAccount(slug);
       report = await runAppTest({
+        apps,
         signal: withDeadline(signal, 60_000),
         slug,
       });
@@ -560,7 +579,7 @@ const allowKeyHosts = appBase
       slug: AppSlugSchema,
     }),
   )
-  .handler(async ({ errors, input }) => {
+  .handler(async ({ context, errors, input }) => {
     const { chatId, hosts, origin, slug } = input;
     if (hosts.some((host) => keyAddress(host) !== host)) {
       throw new ORPCError("BAD_REQUEST", {
@@ -575,7 +594,12 @@ const allowKeyHosts = appBase
     if (chatId !== undefined) {
       await waitInChat(slug, chatId, { hosts });
     }
-    if (!(await sendKeysTo(slug, manifest, { hosts, origin }))) {
+    if (
+      !(await sendKeysTo(context.services.apps, slug, manifest, {
+        hosts,
+        origin,
+      }))
+    ) {
       await appChanged(slug);
       throw errors.API_ERROR({
         message: `${name} has no saved key to send there.`,
@@ -607,6 +631,8 @@ const replaceCredential = appBase
     }),
   )
   .handler(async ({ context, errors, input, signal }) => {
+    const { apps } = context.services;
+
     const { key, origin, slug } = input;
     const { manifest, manifestHash } = await requireShownOrigin({
       errors,
@@ -615,12 +641,14 @@ const replaceCredential = appBase
     });
     await requireKeepable(context.workspaceConfig, manifest, [key]);
     const hosts = await requireShownHosts({
+      apps,
       errors,
       manifest,
       shown: input.hosts,
       slug,
     });
     const report = await runAppTest({
+      apps,
       signal: withDeadline(signal, 60_000),
       slug,
       trying: [key],
@@ -633,6 +661,7 @@ const replaceCredential = appBase
       return { outcome: "failed" } as const;
     }
     await keepTestedKeys(
+      apps,
       slug,
       { hosts, keys: [key], origin },
       manifestHash,
@@ -736,7 +765,9 @@ const startOAuth = appBase
       z.object({ status: z.literal("started"), url: z.string() }),
     ]),
   )
-  .handler(async ({ errors, input, signal }) => {
+  .handler(async ({ context, errors, input, signal }) => {
+    const { apps } = context.services;
+
     // An app already set up on its site, by a press on another control drawn
     // before the window saw the change, signs in there too, whatever origin
     // the control still showed.
@@ -752,10 +783,11 @@ const startOAuth = appBase
     if (input.chatId !== undefined) {
       await waitInChat(input.slug, input.chatId);
     }
-    if (await setUpAgainIfUnreachable(input.slug, signal)) {
+    if (await setUpAgainIfUnreachable(apps, input.slug, signal)) {
       return { status: "set-up-again" as const };
     }
     const result = await startSignIn({
+      apps,
       opensIn: input.opensIn,
       slug: input.slug,
     });
@@ -803,7 +835,9 @@ const cancelOAuth = appBase
 const switchWay = appBase
   .input(z.object({ slug: AppSlugSchema, to: z.enum(["sign-in", "token"]) }))
   .output(z.boolean())
-  .handler(({ input }) => switchWayIn(input.slug, input.to));
+  .handler(({ context, input }) =>
+    switchWayIn(context.services.apps, input.slug, input.to),
+  );
 
 /**
  * Add and Add key on an app's page: one more connection of the app
@@ -815,8 +849,10 @@ const switchWay = appBase
 const addConnection = appBase
   .input(z.object({ id: z.string(), slug: AppSlugSchema }))
   .output(z.object({ signsIn: z.boolean(), slug: z.string() }))
-  .handler(async ({ errors, input, signal }) => {
-    const added = await addWay(input.slug, input.id, { signal });
+  .handler(async ({ context, errors, input, signal }) => {
+    const added = await addWay(context.services.apps, input.slug, input.id, {
+      signal,
+    });
     if (added.kind !== "ready") {
       throw errors.API_ERROR({
         message:
@@ -948,8 +984,9 @@ const rename = appBase
 /** The red/green loop, from the app's page. */
 const test = appBase
   .input(z.object({ slug: AppSlugSchema }))
-  .handler(async ({ input, signal }) => {
+  .handler(async ({ context, input, signal }) => {
     const report = await runAppTest({
+      apps: context.services.apps,
       signal: withDeadline(signal, 60_000),
       slug: input.slug,
     });
@@ -1013,8 +1050,9 @@ const steps = appBase
     }),
   )
   .output(z.array(AppStepSchema).optional())
-  .handler(async ({ input, signal }) => {
+  .handler(async ({ context, input, signal }) => {
     const states = await appSteps(
+      context.services.apps,
       input.slug,
       withDeadline(signal, 60_000),
       new Set(input.taken),
@@ -1065,9 +1103,12 @@ const InspectorToolSchema = z.object({
 const inspect = inspectorBase
   .input(z.object({ slug: AppSlugSchema }))
   .output(z.array(InspectorToolSchema))
-  .handler(async ({ errors, input, signal }) => {
+  .handler(async ({ context, errors, input, signal }) => {
+    const { apps } = context.services;
+
     const listed = await inspectorAnswer({
-      answer: await inspectorTools(input.slug, signal),
+      apps,
+      answer: await inspectorTools(apps, input.slug, signal),
       errors,
       signal,
     });
@@ -1125,16 +1166,19 @@ const read = inspectorBase
       text: z.string(),
     }),
   )
-  .handler(async ({ errors, input, signal }) => {
+  .handler(async ({ context, errors, input, signal }) => {
+    const { apps } = context.services;
+
     const answer = await inspectorAnswer({
-      answer: await runInspectorRead({ ...input, signal }),
+      apps,
+      answer: await runInspectorRead({ apps, ...input, signal }),
       errors,
       signal,
     });
     if (answer.isError) {
       // A tool that refuses may be an app no longer serving: a step undone
       // again puts the app back on its steps, and its page asks for them.
-      await stepUndoneAfterFailedCall(input.slug, signal);
+      await stepUndoneAfterFailedCall(apps, input.slug, signal);
     }
     return answer;
   });
@@ -1148,10 +1192,12 @@ type InspectorAnswer = Awaited<
  * why it could not.
  */
 async function inspectorAnswer<A extends InspectorAnswer>({
+  apps,
   answer,
   errors,
   signal,
 }: {
+  apps: WorkspaceAppsConfig;
   answer: A;
   errors: {
     API_ERROR: (options: { cause?: unknown; message: string }) => Error;
@@ -1190,7 +1236,7 @@ async function inspectorAnswer<A extends InspectorAnswer>({
       // A server that is not there may be an app whose step is undone again
       // (the app quit, its setting turned off): the app goes back on its
       // steps, and its page asks for them.
-      await stepUndoneAfterFailedCall(slug, signal, error.reason);
+      await stepUndoneAfterFailedCall(apps, slug, signal, error.reason);
       // Carried as the cause so a server that is not there (a desktop app's
       // local server while the app is closed, a service that is down) is
       // known as a network failure: the page offers a retry, and nothing is
@@ -1206,11 +1252,12 @@ async function inspectorAnswer<A extends InspectorAnswer>({
 /** Streams the apps the workspace lists, read again on each change to any. */
 const live = {
   list: appBase.output(eventIterator(AppListSchema)).handler(async function* ({
+    context,
     signal,
   }) {
     yield* liveRead({
       changes: [appListChanges(signal)],
-      read: () => readAppList(),
+      read: () => readAppList(context.services.apps),
     });
   }),
   /** Where each app stands on another of the workspace's computers (`appStandingsOn`). */

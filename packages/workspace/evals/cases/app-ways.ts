@@ -262,7 +262,7 @@ function plotwise({
         });
       }
       if (apiStands === "declined") {
-        await addWay("plotwise", "api");
+        await addWay(stores.apps, "plotwise", "api");
         await recordConnection("plotwise.api", { status: "declined" });
       }
       return {

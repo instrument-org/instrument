@@ -6,10 +6,11 @@ import {
 } from "just-bash";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { type WorkspaceAppsConfig } from "../../types";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
-import { knowChat } from "../../test/helpers/mock-chat-config";
+import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import {
   beginSetupChangeTracking,
   consumeSetupChanges,
@@ -28,11 +29,14 @@ let chats = 0;
 describe("app commands and the turn's setup changes", () => {
   let chatId: ReturnType<typeof ChatIdSchema.parse>;
   let sessionId: StoreId.Session;
+  let apps: WorkspaceAppsConfig;
 
   beforeEach(async () => {
     chatId = ChatIdSchema.parse(`app-setup-changes-${++chats}`);
     sessionId = StoreId.newSessionId();
-    knowChat(chatId);
+    ({
+      services: { apps },
+    } = createMockChatConfig(chatId));
     await chatFor(sessionId, chatId);
   });
 
@@ -40,7 +44,7 @@ describe("app commands and the turn's setup changes", () => {
     const result = await createAppCommand({
       chatId,
       role: "chat",
-      services: createMockServices(),
+      services: createMockServices({ apps }),
       sessionId,
     }).execute(
       args,

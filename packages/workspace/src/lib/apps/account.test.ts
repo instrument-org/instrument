@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
@@ -42,6 +43,7 @@ const slug = AppSlugSchema.parse("teamchat");
 let server: http.Server;
 let origin = "";
 const previous = getWorkspaceConfig();
+let apps: WorkspaceAppsConfig = previous.apps;
 const places = workspacePlaces();
 
 beforeAll(async () => {
@@ -133,6 +135,7 @@ const browser = memorySignInPages();
 /** Goes on as the computer `config` is of, once it has what the last one wrote. */
 async function goOnAs(config: WorkspaceConfig) {
   await settleRecordsCopies();
+  apps = config.apps;
   setWorkspaceConfig(config);
   await (await appsStore()).caughtUp();
 }
@@ -160,7 +163,7 @@ async function onComputer() {
 }
 
 async function signIn(account: string) {
-  const { state } = await startedSignIn({ slug });
+  const { state } = await startedSignIn({ apps, slug });
   expect(await browser.comeBack({ code: account, state })).toMatchObject({
     kind: "connected",
   });

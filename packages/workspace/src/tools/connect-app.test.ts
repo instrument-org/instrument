@@ -31,6 +31,8 @@ import { StoreId } from "../schemas/store-id";
 import { chatFor } from "../test/helpers/chat-record";
 import { AppSlugSchema } from "../lib/apps/manifest";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
+import { recordingWorkspace } from "../test/helpers/recording-workspace";
+import { createMockServices, NO_APP } from "../test/helpers/mock-services";
 import { runTool } from "../test/helpers/run-tool";
 import { ChatWrites } from "../lib/chat-writes";
 import {
@@ -42,6 +44,8 @@ import { memoryOAuth } from "../test/helpers/memory-sign-in-pages";
 import { ConnectApp } from "./connect-app";
 
 let apps: WorkspaceAppsConfig = createMemoryAppsConfig();
+const services = () =>
+  createMockServices({ ...NO_APP, apps, workspace: recordingWorkspace() });
 
 // The apps this computer has installed, in place of the ones really on it.
 const here = vi.hoisted(() => ({
@@ -120,20 +124,24 @@ async function ask(
   partId = StoreId.newPartId(),
   signedIn?: string[],
 ) {
-  const result = await runTool(ConnectApp, {
-    chatId,
-    partId,
-    sessionId,
-    input: {
-      activity: "Connecting Linear",
-      explanation: "To read issues",
-      reason: "So I can read your issues.",
-      slugs,
-      ...(signedIn && { signedIn }),
+  const result = await runTool(
+    ConnectApp,
+    {
+      chatId,
+      partId,
+      sessionId,
+      input: {
+        activity: "Connecting Linear",
+        explanation: "To read issues",
+        reason: "So I can read your issues.",
+        slugs,
+        ...(signedIn && { signedIn }),
+      },
+      model,
+      signal: AbortSignal.timeout(10_000),
     },
-    model,
-    signal: AbortSignal.timeout(10_000),
-  });
+    services(),
+  );
   return result._unsafeUnwrap();
 }
 
@@ -246,20 +254,27 @@ describe("connect_app", () => {
       ...addresses: string[]
     ) =>
       (
-        await runTool(ConnectApp, {
-          chatId,
-          input: {
-            activity: "Asking about an address",
-            addresses: addresses.map((address) => ({ address, app: "notes" })),
-            explanation: "To add a photo",
-            reason: "So I can add your photo.",
-            slugs: [],
+        await runTool(
+          ConnectApp,
+          {
+            chatId,
+            input: {
+              activity: "Asking about an address",
+              addresses: addresses.map((address) => ({
+                address,
+                app: "notes",
+              })),
+              explanation: "To add a photo",
+              reason: "So I can add your photo.",
+              slugs: [],
+            },
+            model,
+            partId: StoreId.newPartId(),
+            sessionId,
+            signal: AbortSignal.timeout(10_000),
           },
-          model,
-          partId: StoreId.newPartId(),
-          sessionId,
-          signal: AbortSignal.timeout(10_000),
-        })
+          services(),
+        )
       )._unsafeUnwrap();
 
     it("puts up one row for an app's addresses, leaving out those the key goes to, and moves nothing of its connection", async () => {
@@ -494,17 +509,21 @@ describe("connect_app", () => {
     const lisbon = await chat();
 
     await expect(
-      runTool(ConnectApp, {
-        ...lisbon,
-        input: {
-          activity: "Connecting your apps",
-          explanation: "To read notes and issues",
-          reason: "So I can read your notes and issues.",
-          slugs: ["obsidian", "linear"],
+      runTool(
+        ConnectApp,
+        {
+          ...lisbon,
+          input: {
+            activity: "Connecting your apps",
+            explanation: "To read notes and issues",
+            reason: "So I can read your notes and issues.",
+            slugs: ["obsidian", "linear"],
+          },
+          model,
+          signal: stopped.signal,
         },
-        model,
-        signal: stopped.signal,
-      }),
+        services(),
+      ),
     ).rejects.toThrow();
     expect(await openAsks(lisbon.chatId)).toEqual([]);
     expect(await readConnection("linear")).toBeUndefined();
@@ -1111,18 +1130,18 @@ describe("connect_app for X", () => {
   it("answers the plan's row by the plan and the card, whatever the site's sign-in", async () => {
     await recordConnection("x", { status: "declined" });
     const row = { name: "X", plan: "grok" as const, slug: "x" };
-    expect(await signInProgress([row])).toEqual([
+    expect(await signInProgress(apps, [row])).toEqual([
       { ...row, standing: "waiting" },
     ]);
     // Turned down on the card, which keeps it.
-    expect(await signInProgress([{ ...row, standing: "declined" }])).toEqual([
-      { ...row, standing: "declined" },
-    ]);
+    expect(
+      await signInProgress(apps, [{ ...row, standing: "declined" }]),
+    ).toEqual([{ ...row, standing: "declined" }]);
 
     plan.signedIn = true;
-    expect(await signInProgress([{ ...row, standing: "declined" }])).toEqual([
-      { ...row, standing: "connected" },
-    ]);
+    expect(
+      await signInProgress(apps, [{ ...row, standing: "declined" }]),
+    ).toEqual([{ ...row, standing: "connected" }]);
   });
 
   it("asks for the site's own sign-in once the plan is signed in", async () => {

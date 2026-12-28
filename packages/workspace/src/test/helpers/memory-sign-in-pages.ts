@@ -92,10 +92,13 @@ export function memoryOAuth(
 
 /** Starts a sign-in to an app and answers its page's address and the state it carries, failing where none started. */
 export async function startedSignIn(
-  signIn: Pick<Parameters<typeof startSignIn>[0], "lapseMs" | "slug">,
+  signIn: Pick<Parameters<typeof startSignIn>[0], "apps" | "lapseMs" | "slug">,
 ): Promise<{ authorizationUrl: string; state: string }> {
   const started = (
-    await startSignIn({ ...signIn, opensIn: "app" })
+    await startSignIn({
+      ...signIn,
+      opensIn: "app",
+    })
   )._unsafeUnwrap();
   if (started.kind !== "started") {
     throw new Error("Expected a sign-in to start");

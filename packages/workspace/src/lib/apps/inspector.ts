@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { type ConnectionPatch, recordConnection } from "./connection";
 import { requireAppKeys } from "./credential-origin";
 import { KeyFileError } from "../model-access/key-store";
@@ -33,10 +34,12 @@ function isInspectorRead(tool: {
  * reads it.
  */
 async function withInspectorClient<T>({
+  apps,
   run,
   signal,
   slug: rawSlug,
 }: {
+  apps: WorkspaceAppsConfig;
   run: Parameters<typeof withAppMcpClient<T>>[0]["run"];
   signal: AbortSignal | undefined;
   slug: string;
@@ -62,7 +65,7 @@ async function withInspectorClient<T>({
     );
   let keys: Awaited<ReturnType<typeof requireAppKeys>>;
   try {
-    keys = await requireAppKeys(slug, manifest);
+    keys = await requireAppKeys(apps, slug, manifest);
   } catch (error) {
     if (error instanceof KeyFileError) {
       throw error;
@@ -98,8 +101,13 @@ async function withInspectorClient<T>({
 }
 
 /** An MCP app's tools as the inspector reads them, each with whether it may be pressed there. */
-export function inspectorTools(slug: string, signal: AbortSignal | undefined) {
+export function inspectorTools(
+  apps: WorkspaceAppsConfig,
+  slug: string,
+  signal: AbortSignal | undefined,
+) {
   return withInspectorClient({
+    apps,
     run: async (client) =>
       (await listMcpTools(client)).map((tool) => ({
         ...tool,
@@ -116,17 +124,20 @@ export function inspectorTools(slug: string, signal: AbortSignal | undefined) {
  * connection rather than trusted from the page.
  */
 export function runInspectorRead({
+  apps,
   args,
   signal,
   slug,
   tool: name,
 }: {
+  apps: WorkspaceAppsConfig;
   args: Record<string, unknown>;
   signal: AbortSignal | undefined;
   slug: string;
   tool: string;
 }) {
   return withInspectorClient({
+    apps,
     run: async (client) => {
       const listed = await listMcpTools(client);
       const tool = listed.find((entry) => entry.name === name);

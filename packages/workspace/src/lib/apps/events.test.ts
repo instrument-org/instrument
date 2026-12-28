@@ -63,7 +63,14 @@ async function answer(event: "connected" | "declined" | "failed") {
 
 beforeAll(() => {
   // A subscriber for the file's life, as the workspace starts one.
-  startAppEvents(createMockServices({ workspace }));
+  startAppEvents(
+    createMockServices({
+      get apps() {
+        return apps;
+      },
+      workspace,
+    }),
+  );
 });
 
 describe("startAppEvents", () => {
@@ -367,7 +374,7 @@ describe("a card asking for several apps", () => {
     await answerRow("drive", "connected");
     await answerRow("docs", "declined");
 
-    const signIns = await openSignInsOf(chatId);
+    const signIns = await openSignInsOf(apps, chatId);
 
     expect(
       questionAnswerModelNote({
@@ -385,7 +392,7 @@ describe("a card asking for several apps", () => {
     `);
 
     await answerRow("gmail", "connected");
-    expect(await openSignInsOf(chatId)).toBeUndefined();
+    expect(await openSignInsOf(apps, chatId)).toBeUndefined();
   });
 
   it("wakes once more, with that one app, for a sign-in to a skipped app after the card settled", async () => {
@@ -534,7 +541,7 @@ describe("Not now from another computer", () => {
     });
 
     await owner.catchUp(chatId);
-    await driveAsks(chatId, createMockServices({ workspace }));
+    await driveAsks(chatId, createMockServices({ apps, workspace }));
     await new Promise((resolve) => setTimeout(resolve, 40));
 
     expect((await readConnection("docs"))?.status).toBe("declined");
@@ -591,7 +598,7 @@ describe("Not now from another computer", () => {
     });
 
     try {
-      await driveAsks(chatId, createMockServices({ workspace }));
+      await driveAsks(chatId, createMockServices({ apps, workspace }));
       await new Promise((resolve) => setTimeout(resolve, 40));
     } finally {
       stop();
@@ -612,7 +619,7 @@ describe("a launch after a sign-in finished as the app quit", () => {
     // Saved as connected, with the app gone before its event went out.
     await setStatus("linear", "connected");
 
-    await driveOwedAsks(createMockServices({ workspace }));
+    await driveOwedAsks(createMockServices({ apps, workspace }));
 
     expect(await openAsks(chatId)).toEqual([]);
     expect(
@@ -738,7 +745,7 @@ describe("a card's row asking for X's Grok plan", () => {
     });
 
     await owner.catchUp(chatId);
-    await driveAsks(chatId, createMockServices({ workspace }));
+    await driveAsks(chatId, createMockServices({ apps, workspace }));
     await new Promise((resolve) => setTimeout(resolve, 40));
 
     expect((await readConnection("x"))?.status).toBe("connected");
@@ -859,7 +866,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
     // News of the app itself is no answer to the row.
     await say("failed");
     await say("connected");
-    await driveAsks(chatId, createMockServices({ workspace }));
+    await driveAsks(chatId, createMockServices({ apps, workspace }));
     expect(await asked(chatId)).toEqual([UPLOADS]);
 
     await say("declined", [UPLOADS]);
@@ -899,7 +906,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
     });
 
     await owner.catchUp(chatId);
-    await driveAsks(chatId, createMockServices({ workspace }));
+    await driveAsks(chatId, createMockServices({ apps, workspace }));
 
     await vi.waitFor(() => {
       expect(told(chatId)).toEqual([
@@ -924,7 +931,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
     await vi.waitFor(async () => {
       expect(await asked(chatId)).toEqual([]);
     });
-    await driveAsks(chatId, createMockServices({ workspace }));
+    await driveAsks(chatId, createMockServices({ apps, workspace }));
     expect(told(chatId)).toEqual([]);
   });
 
@@ -1015,7 +1022,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
     const { chatId } = await chatAskingFor(UPLOADS);
     allow(UPLOADS);
 
-    await driveOwedAsks(createMockServices({ workspace }));
+    await driveOwedAsks(createMockServices({ apps, workspace }));
 
     expect(await asked(chatId)).toEqual([]);
     expect(told(chatId)).toEqual([

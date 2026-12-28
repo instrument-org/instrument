@@ -49,7 +49,7 @@ async function app(
   return createAppCommand({
     chatId,
     role,
-    services: createMockServices(),
+    services: createMockServices({ apps }),
     sessionId: StoreId.newSessionId(),
   }).execute(
     args,

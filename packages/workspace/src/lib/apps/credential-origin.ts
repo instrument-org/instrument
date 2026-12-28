@@ -1,6 +1,6 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { TOOL_NAMES } from "../../tools/name";
 import { APP_COMMAND } from "../../model-text/commands/app-command";
-import { getWorkspaceConfig } from "../workspace-config";
 import { isLoopbackHost } from "./app-address";
 import { catalogApiHosts, catalogEntryForApp } from "./catalog";
 import { type ApiAppManifest, type AppManifest } from "./manifest";
@@ -38,11 +38,12 @@ export type AppKeysLookup =
  * of keys before they are kept.
  */
 export async function lookupAppKeys(
+  apps: Pick<WorkspaceAppsConfig, "getCredentials">,
   slug: string,
   manifest: AppManifest,
   { trying = [] }: { trying?: GivenKey[] } = {},
 ): Promise<AppKeysLookup> {
-  const stored = await getWorkspaceConfig().apps.getCredentials(slug);
+  const stored = await apps.getCredentials(slug);
   const origin = credentialOrigin(manifest);
   const keys: PlacedKey[] = [];
   const labels: string[] = [];
@@ -88,10 +89,11 @@ const isKeyAddress = (host: string) => keyAddress(host) === host;
 
 /** The stored keys an app's requests send, with where each may go; none while one of them is missing or was saved for another origin. */
 export async function sentAppKeys(
+  apps: Pick<WorkspaceAppsConfig, "getCredentials">,
   slug: string,
   manifest: AppManifest,
 ): Promise<StoredAppKey[]> {
-  return sentOf(await getWorkspaceConfig().apps.getCredentials(slug), manifest);
+  return sentOf(await apps.getCredentials(slug), manifest);
 }
 
 /** The keys among an app's `stored` ones its requests send (`sentAppKeys`). */
@@ -125,10 +127,11 @@ const SHORTEST_KEY_SHOWN = 16;
  * for whatever address.
  */
 export async function shownAppKeys(
+  apps: Pick<WorkspaceAppsConfig, "getCredentials">,
   slug: string,
   manifest: AppManifest,
 ): Promise<{ hasKey: boolean; keys: ShownAppKey[] }> {
-  const stored = await getWorkspaceConfig().apps.getCredentials(slug);
+  const stored = await apps.getCredentials(slug);
   const origin = credentialOrigin(manifest);
   return {
     hasKey: stored.length > 0,
@@ -153,6 +156,7 @@ export async function shownAppKeys(
 
 /** Keeps the keys a person gave an app, for `origin` and the further `hosts` they were shown. */
 export async function saveGivenKeys(
+  apps: Pick<WorkspaceAppsConfig, "saveCredentials">,
   slug: string,
   {
     hosts,
@@ -161,7 +165,7 @@ export async function saveGivenKeys(
   }: { hosts: string[]; keys: GivenKey[]; origin: string },
 ): Promise<void> {
   const savedAt = Date.now();
-  await getWorkspaceConfig().apps.saveCredentials(slug, () =>
+  await apps.saveCredentials(slug, () =>
     keys.map((key) => ({
       ...key,
       ...(hosts.length > 0 && { hosts }),
@@ -178,6 +182,7 @@ export async function saveGivenKeys(
  * changing nothing, where the app sends none there.
  */
 export async function allowKeyHosts(
+  apps: Pick<WorkspaceAppsConfig, "getCredentials" | "saveCredentials">,
   slug: string,
   manifest: AppManifest,
   { hosts, origin }: { hosts: string[]; origin: string },
@@ -185,10 +190,10 @@ export async function allowKeyHosts(
   if (manifest.type !== "api" || credentialOrigin(manifest) !== origin) {
     return false;
   }
-  if ((await sentAppKeys(slug, manifest)).length === 0) {
+  if ((await sentAppKeys(apps, slug, manifest)).length === 0) {
     return false;
   }
-  await getWorkspaceConfig().apps.saveCredentials(slug, (stored) =>
+  await apps.saveCredentials(slug, (stored) =>
     sentOf(stored, manifest).map((key) => ({
       ...key,
       hosts: [...new Set([...(key.hosts ?? []), ...hosts])],
@@ -205,6 +210,7 @@ export async function allowKeyHosts(
  * the agent, a page or an answer names, on the service's site or not.
  */
 export async function keyOrigins(
+  apps: Pick<WorkspaceAppsConfig, "getCredentials">,
   slug: string,
   manifest: ApiAppManifest,
 ): Promise<string[]> {
@@ -214,17 +220,18 @@ export async function keyOrigins(
       ...listedHosts(slug, manifest).filter((host) =>
         onSameSite(new URL(host).hostname, manifest.url),
       ),
-      ...(await allowedHosts(slug, manifest)),
+      ...(await allowedHosts(apps, slug, manifest)),
     ]),
   ];
 }
 
 /** The addresses the user allowed for every key the app sends, each kept beside the key it was allowed for. */
 async function allowedHosts(
+  apps: Pick<WorkspaceAppsConfig, "getCredentials">,
   slug: string,
   manifest: AppManifest,
 ): Promise<string[]> {
-  const [first, ...rest] = await sentAppKeys(slug, manifest);
+  const [first, ...rest] = await sentAppKeys(apps, slug, manifest);
   return (first?.hosts ?? []).filter(
     (host) =>
       isKeyAddress(host) && rest.every(({ hosts }) => hosts?.includes(host)),
@@ -243,6 +250,7 @@ function listedHosts(slug: string, manifest: ApiAppManifest): string[] {
  * one the directory lists, and those the key it replaces was allowed for.
  */
 export async function otherKeyHosts(
+  apps: Pick<WorkspaceAppsConfig, "getCredentials">,
   slug: string,
   manifest: AppManifest,
 ): Promise<string[]> {
@@ -250,7 +258,7 @@ export async function otherKeyHosts(
     ? [
         ...new Set([
           ...listedHosts(slug, manifest),
-          ...(await allowedHosts(slug, manifest)),
+          ...(await allowedHosts(apps, slug, manifest)),
         ]),
       ]
     : [];
@@ -269,13 +277,14 @@ export function hasNoKeyStored(labels: string[]): string {
  * connect_app when a key is missing or approved for another origin.
  */
 export async function requireAppKeys(
+  apps: Pick<WorkspaceAppsConfig, "getCredentials">,
   slug: string,
   manifest: AppManifest,
 ): Promise<PlacedKey[]> {
   if (appKeySlots(manifest).length === 0) {
     return [];
   }
-  const found = await lookupAppKeys(slug, manifest);
+  const found = await lookupAppKeys(apps, slug, manifest);
   switch (found.kind) {
     case "missing": {
       throw new Error(
@@ -293,13 +302,14 @@ export async function requireAppKeys(
 
 /** Whatever authenticates the app, taken out of anything the agent will read. */
 export async function redactorFor(
+  apps: Pick<WorkspaceAppsConfig, "oauth">,
   slug: string,
   manifest: AppManifest,
   keys: PlacedKey[],
 ) {
   const oauthTokens =
     manifest.type === "mcp" && manifest.auth.kind === "oauth"
-      ? (await getWorkspaceConfig().apps.oauth?.store.getTokens(slug))?.value
+      ? (await apps.oauth?.store.getTokens(slug))?.value
       : undefined;
   return (text: string) => {
     let out = redactKeys(text, keys);

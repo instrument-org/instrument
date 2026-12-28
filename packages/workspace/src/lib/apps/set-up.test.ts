@@ -67,7 +67,7 @@ async function manifestOf(slug: string) {
 
 describe("setUpFromDirectory", () => {
   it("writes a sign-in app and leaves it waiting on the sign-in", async () => {
-    expect(await setUpFromDirectory({ slug: "linear" })).toEqual({
+    expect(await setUpFromDirectory({ apps, slug: "linear" })).toEqual({
       kind: "set-up",
       slug: "linear",
     });
@@ -82,7 +82,9 @@ describe("setUpFromDirectory", () => {
   });
 
   it("sets a service that signs in directly up on its site, with the sign-in left to add", async () => {
-    expect(await setUpFromDirectory({ way: "site", slug: "linear" })).toEqual({
+    expect(
+      await setUpFromDirectory({ apps, way: "site", slug: "linear" }),
+    ).toEqual({
       kind: "set-up",
       slug: "linear",
     });
@@ -100,17 +102,17 @@ describe("setUpFromDirectory", () => {
   it("passes by an id whose setup cannot be read", async () => {
     await seedApp("sentry", { name: "Sentry", setup: { type: "mcp" } });
 
-    expect(await setUpFromDirectory({ slug: "sentry" })).toEqual({
+    expect(await setUpFromDirectory({ apps, slug: "sentry" })).toEqual({
       kind: "set-up",
       slug: "sentry-2",
     });
   });
 
   it("sets a second account up beside the first", async () => {
-    await setUpFromDirectory({ slug: "notion" });
+    await setUpFromDirectory({ apps, slug: "notion" });
     await recordConnection("notion", { status: "connected" });
 
-    expect(await setUpFromDirectory({ slug: "notion" })).toEqual({
+    expect(await setUpFromDirectory({ apps, slug: "notion" })).toEqual({
       kind: "set-up",
       slug: "notion-2",
     });
@@ -135,9 +137,9 @@ describe("setUpFromDirectory", () => {
       ),
     });
     onTestFinished(resetServedAppCatalog);
-    await setUpFromDirectory({ slug: "google-drive" });
+    await setUpFromDirectory({ apps, slug: "google-drive" });
     await recordConnection("google-drive", { status: "connected" });
-    await setUpFromDirectory({ slug: "google-drive" });
+    await setUpFromDirectory({ apps, slug: "google-drive" });
 
     expect(await manifestOf("google-drive")).toMatchObject({
       service: "google-drive",
@@ -150,9 +152,9 @@ describe("setUpFromDirectory", () => {
   });
 
   it("opens an app set up here and not yet connected rather than setting up another", async () => {
-    await setUpFromDirectory({ slug: "notion" });
+    await setUpFromDirectory({ apps, slug: "notion" });
 
-    expect(await setUpFromDirectory({ slug: "notion" })).toEqual({
+    expect(await setUpFromDirectory({ apps, slug: "notion" })).toEqual({
       kind: "set-up",
       slug: "notion",
     });
@@ -175,7 +177,7 @@ describe("setUpFromDirectory", () => {
       status: "failed",
     });
 
-    expect(await setUpFromDirectory({ slug: "instacart" })).toEqual({
+    expect(await setUpFromDirectory({ apps, slug: "instacart" })).toEqual({
       kind: "set-up",
       slug: "instacart",
     });
@@ -199,11 +201,11 @@ describe("setUpFromDirectory", () => {
         url: "https://fig-mcp.instacart.com/mcp",
       },
     });
-    await setUpFromDirectory({ slug: "linear" });
+    await setUpFromDirectory({ apps, slug: "linear" });
 
     expect([
-      await setUpAgainIfUnreachable(AppSlugSchema.parse("instacart")),
-      await setUpAgainIfUnreachable(AppSlugSchema.parse("linear")),
+      await setUpAgainIfUnreachable(apps, AppSlugSchema.parse("instacart")),
+      await setUpAgainIfUnreachable(apps, AppSlugSchema.parse("linear")),
     ]).toEqual([true, false]);
     expect((await manifestOf("instacart")).type).toBe("web");
     expect((await manifestOf("linear")).type).toBe("mcp");
@@ -224,9 +226,9 @@ describe("setUpFromDirectory", () => {
       status: "connected",
     });
 
-    expect(await setUpAgainIfUnreachable(AppSlugSchema.parse("slack"))).toBe(
-      true,
-    );
+    expect(
+      await setUpAgainIfUnreachable(apps, AppSlugSchema.parse("slack")),
+    ).toBe(true);
     expect(await manifestOf("slack")).toMatchObject({
       account: "Team",
       type: "web",
@@ -235,7 +237,7 @@ describe("setUpFromDirectory", () => {
   });
 
   it("starts a web app's sign-in on the directory's sign-in page", async () => {
-    await setUpFromDirectory({ slug: "pagerduty" });
+    await setUpFromDirectory({ apps, slug: "pagerduty" });
 
     expect(await manifestOf("pagerduty")).toMatchObject({
       signIn: "https://app.pagerduty.com/",
@@ -245,7 +247,7 @@ describe("setUpFromDirectory", () => {
   });
 
   it("connects a server that wants nothing by testing it", async () => {
-    await setUpFromDirectory({ slug: "drawio" });
+    await setUpFromDirectory({ apps, slug: "drawio" });
 
     expect(vi.mocked(runAppTest)).toHaveBeenCalledWith(
       expect.objectContaining({ slug: "drawio" }),
@@ -259,7 +261,7 @@ describe("setUpFromDirectory", () => {
   ])("hands %s to the agent", async (slug) => {
     // Off the Mac, Apple Notes is iCloud's page, which is set up here.
     onTestFinished(stubPlatform("darwin"));
-    expect(await setUpFromDirectory({ slug })).toEqual({ kind: "agent" });
+    expect(await setUpFromDirectory({ apps, slug })).toEqual({ kind: "agent" });
   });
 });
 
@@ -279,7 +281,7 @@ it("starts a package with the arguments its entry lists", async () => {
     ),
   });
   onTestFinished(resetServedAppCatalog);
-  await setUpFromDirectory({ slug: "drafts" });
+  await setUpFromDirectory({ apps, slug: "drafts" });
   expect((await loadApp("drafts"))._unsafeUnwrap().manifest).toMatchObject({
     args: ["--read-only"],
     macApp: "com.agiletortoise.Drafts-OSX",
@@ -350,8 +352,8 @@ describe("a key beside the sign-in", () => {
 
   it("sets the app up on the key, and keeps it there on another Connect", async () => {
     serveGithubWithSignIn();
-    await setUpFromDirectory({ way: "token", slug: "github" });
-    expect(await setUpFromDirectory({ slug: "github" })).toEqual({
+    await setUpFromDirectory({ apps, way: "token", slug: "github" });
+    expect(await setUpFromDirectory({ apps, slug: "github" })).toEqual({
       kind: "set-up",
       slug: "github",
     });
@@ -375,15 +377,15 @@ describe("a key beside the sign-in", () => {
       ...getWorkspaceConfig(),
       apps,
     });
-    await setUpFromDirectory({ slug: "github" });
+    await setUpFromDirectory({ apps, slug: "github" });
     const github = AppSlugSchema.parse("github");
     expect((await manifestOf("github")).type).toBe("mcp");
 
-    expect(await switchWayIn(github, "token")).toBe(true);
+    expect(await switchWayIn(apps, github, "token")).toBe(true);
     expect((await manifestOf("github")).type).toBe("api");
     expect((await apps.connections.get("github"))?.status).toBe("needs-key");
 
-    expect(await switchWayIn(github, "sign-in")).toBe(true);
+    expect(await switchWayIn(apps, github, "sign-in")).toBe(true);
     expect(await manifestOf("github")).toMatchObject({
       type: "mcp",
       url: "https://api.githubcopilot.com/mcp/",
@@ -392,20 +394,20 @@ describe("a key beside the sign-in", () => {
       "needs-sign-in",
     );
 
-    await switchWayIn(github, "token");
+    await switchWayIn(apps, github, "token");
     expect(
-      (await lookupAppKeys("github", await manifestOf("github"))).kind,
+      (await lookupAppKeys(apps, "github", await manifestOf("github"))).kind,
     ).toBe("ok");
   });
 
   it("leaves an app that has connected as it is", async () => {
     serveGithubWithSignIn();
-    await setUpFromDirectory({ slug: "github" });
+    await setUpFromDirectory({ apps, slug: "github" });
     await recordConnection("github", { status: "connected" });
 
-    expect(await switchWayIn(AppSlugSchema.parse("github"), "token")).toBe(
-      false,
-    );
+    expect(
+      await switchWayIn(apps, AppSlugSchema.parse("github"), "token"),
+    ).toBe(false);
     expect((await manifestOf("github")).type).toBe("mcp");
   });
 });
@@ -479,7 +481,7 @@ describe("addWay", () => {
     await plotwise({ api: KEYED });
     const before = (await loadApp("plotwise"))._unsafeUnwrap();
 
-    expect(await addWay("plotwise", "api")).toEqual({
+    expect(await addWay(apps, "plotwise", "api")).toEqual({
       kind: "ready",
       slug: "plotwise.api",
       wrote: true,
@@ -498,7 +500,7 @@ describe("addWay", () => {
       manifestHash: before.manifestHash,
     });
     expect(await standing("plotwise")).toBe("connected");
-    expect(await addWay("plotwise", "api")).toEqual({
+    expect(await addWay(apps, "plotwise", "api")).toEqual({
       kind: "ready",
       slug: "plotwise.api",
       wrote: false,
@@ -532,7 +534,7 @@ describe("addWay", () => {
         setup: { ...setup, service: "plotwise" },
       });
       const id = setup.type === "web" ? "tools" : "api";
-      await addWay("plotwise", id);
+      await addWay(apps, "plotwise", id);
 
       expect(
         webInsteadUrl(`plotwise.${id}`, await manifestOf(`plotwise.${id}`)),
@@ -541,13 +543,13 @@ describe("addWay", () => {
   );
 
   it("hands over its guide with nothing a site alone would have", async () => {
-    await setUpFromDirectory({ slug: "asana", way: "site" });
+    await setUpFromDirectory({ apps, slug: "asana", way: "site" });
     await recordConnection("asana", { status: "connected" });
     const guide = async () => readAppGuide(AppSlugSchema.parse("asana"));
     const alone = await guide();
     expect(alone).toContain(" call or request reaches it.");
 
-    await addWay("asana", "tools");
+    await addWay(apps, "asana", "tools");
     expect(await guide()).toBe(
       alone?.replace(" No `instrument app` call or request reaches it.", ""),
     );
@@ -555,7 +557,7 @@ describe("addWay", () => {
 
   it("reads an added API's reference from the directory as it stands", async () => {
     await plotwise({ api: KEYED });
-    await addWay("plotwise", "api");
+    await addWay(apps, "plotwise", "api");
     const reference = async () =>
       wayReference((await loadApp("plotwise.api"))._unsafeUnwrap());
     expect(await reference()).toMatchInlineSnapshot(`
@@ -578,7 +580,7 @@ describe("addWay", () => {
   it("makes the API the setup of an app that has connected nowhere, keeping its account", async () => {
     await plotwise({ api: KEYED, connected: false });
 
-    expect(await addWay("plotwise", "api")).toEqual({
+    expect(await addWay(apps, "plotwise", "api")).toEqual({
       kind: "ready",
       slug: "plotwise",
       wrote: true,
@@ -601,7 +603,7 @@ describe("addWay", () => {
       url: "https://stats.plotwise.example",
     };
 
-    expect(await addWay("plotwise", "stats", { manifest })).toEqual({
+    expect(await addWay(apps, "plotwise", "stats", { manifest })).toEqual({
       kind: "ready",
       slug: "plotwise.stats",
       wrote: true,
@@ -611,7 +613,7 @@ describe("addWay", () => {
 
   it("takes the app itself for the way its own setup is", async () => {
     await plotwise();
-    expect(await addWay("plotwise", "tools")).toEqual({
+    expect(await addWay(apps, "plotwise", "tools")).toEqual({
       kind: "ready",
       slug: "plotwise",
       wrote: false,
@@ -620,10 +622,10 @@ describe("addWay", () => {
 
   it("refuses an address another connection of the app is at the same way", async () => {
     await plotwise({ api: KEYED });
-    await addWay("plotwise", "api");
+    await addWay(apps, "plotwise", "api");
 
     expect(
-      await addWay("plotwise", "stats", {
+      await addWay(apps, "plotwise", "stats", {
         manifest: await manifestOf("plotwise.api"),
       }),
     ).toMatchInlineSnapshot(`
@@ -636,13 +638,15 @@ describe("addWay", () => {
 
   it("leaves a connected way on the setup it has", async () => {
     await plotwise({ api: KEYED });
-    await addWay("plotwise", "api");
+    await addWay(apps, "plotwise", "api");
     await recordConnection("plotwise.api", { status: "connected" });
 
     await plotwise({
       api: { ...KEYED, endpoint: "https://v2.plotwise.example" },
     });
-    expect(await addWay("plotwise", "api")).toMatchObject({ kind: "refused" });
+    expect(await addWay(apps, "plotwise", "api")).toMatchObject({
+      kind: "refused",
+    });
     expect(await manifestOf("plotwise.api")).toMatchObject({ url: API });
   });
 
@@ -650,7 +654,7 @@ describe("addWay", () => {
     await plotwise({
       api: { ...KEYED, endpoint: "https://mcp.plotwise.example" },
     });
-    expect(await addWay("plotwise", "api")).toMatchObject({
+    expect(await addWay(apps, "plotwise", "api")).toMatchObject({
       kind: "ready",
       slug: "plotwise.api",
     });
@@ -658,7 +662,7 @@ describe("addWay", () => {
 
   it("asks for no key where the service's terms bar it", async () => {
     await plotwise({ api: KEYED, barsUserKeys: true });
-    expect(await addWay("plotwise", "api")).toMatchInlineSnapshot(`
+    expect(await addWay(apps, "plotwise", "api")).toMatchInlineSnapshot(`
       {
         "kind": "refused",
         "message": "Plotwise's terms bar asking people for a key to its API, so never ask the user for one. Only where they say they have a key and want it used: \`instrument app new plotwise.api --api <base-url> --auth bearer --test <path>\`, then connect_app with "plotwise.api".",
@@ -669,7 +673,9 @@ describe("addWay", () => {
 
   it("says where the directory lists no such way", async () => {
     await plotwise();
-    expect(await addWay("plotwise", "api")).toEqual({ kind: "not-listed" });
+    expect(await addWay(apps, "plotwise", "api")).toEqual({
+      kind: "not-listed",
+    });
   });
 
   it("tests a way that wants nothing of the person", async () => {
@@ -689,7 +695,7 @@ describe("addWay", () => {
         url: API,
       },
     });
-    await addWay("plotwise", "tools");
+    await addWay(apps, "plotwise", "tools");
     expect(vi.mocked(runAppTest)).toHaveBeenLastCalledWith(
       expect.objectContaining({ slug: "plotwise.tools" }),
     );
@@ -722,7 +728,7 @@ describe("adding a service from the person's own address of it", () => {
   const address = `${STUDIO}/structure/post;1?token=abc`;
 
   it("sets the site up at that address's origin", async () => {
-    await setUpFromDirectory({ address, slug: "sanity", way: "site" });
+    await setUpFromDirectory({ apps, address, slug: "sanity", way: "site" });
     expect(await manifestOf("sanity")).toEqual({
       service: "sanity",
       type: "web",
@@ -732,6 +738,7 @@ describe("adding a service from the person's own address of it", () => {
 
   it("sets the site up at the directory's home from the service's own site", async () => {
     await setUpFromDirectory({
+      apps,
       address: "https://www.sanity.io/docs",
       slug: "sanity",
       way: "site",

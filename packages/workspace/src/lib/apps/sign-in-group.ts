@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { accountHere } from "./account";
 import { type AppConnection, readConnection } from "./connection";
@@ -54,17 +55,18 @@ function planStanding(row: CardApp): SignInProgress[number]["standing"] {
  * hears of it. Undefined where the app has no key left to send.
  */
 async function addressStanding(
+  apps: Pick<WorkspaceAppsConfig, "getCredentials">,
   row: CardApp,
   hosts: string[],
   { manifest, slug }: AppInfo,
 ): Promise<SignInProgress[number]["standing"] | undefined> {
   if (
     manifest.type !== "api" ||
-    (await sentAppKeys(slug, manifest)).length === 0
+    (await sentAppKeys(apps, slug, manifest)).length === 0
   ) {
     return undefined;
   }
-  const origins = await keyOrigins(slug, manifest);
+  const origins = await keyOrigins(apps, slug, manifest);
   if (hosts.every((host) => origins.includes(host))) {
     return "connected";
   }
@@ -78,6 +80,7 @@ async function addressStanding(
  * left to answer, so it is left out; undefined when none is left.
  */
 export async function signInProgress(
+  apps: Pick<WorkspaceAppsConfig, "connections" | "getCredentials">,
   card: CardApp[],
 ): Promise<SignInProgress | undefined> {
   const rows = await Promise.all(
@@ -104,7 +107,7 @@ export async function signInProgress(
         return [];
       }
       if (hosts !== undefined) {
-        const standing = await addressStanding(row, hosts, loaded.value);
+        const standing = await addressStanding(apps, row, hosts, loaded.value);
         return standing === undefined
           ? []
           : [{ hosts, name: loaded.value.name, slug, standing }];

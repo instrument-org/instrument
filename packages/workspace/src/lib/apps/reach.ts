@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { getWorkspaceConfig } from "../workspace-config";
 import {
   apiNotAdded,
@@ -69,6 +70,7 @@ async function standingOf(app: AppInfo): Promise<Standing> {
  * address goes by the one whose key goes there.
  */
 export async function reachFor(
+  apps: WorkspaceAppsConfig,
   name: string,
   reach: Reached,
   { role, url }: { role: Role; url?: string },
@@ -91,7 +93,7 @@ export async function reachFor(
   );
   const asked =
     way === undefined
-      ? await goesBy(suiting, reach, url)
+      ? await goesBy(apps, suiting, reach, url)
       : suiting.find((each) => isNamed(each, name));
   if (asked !== undefined && isWorking(standing, asked)) {
     return asked;
@@ -153,9 +155,13 @@ export async function reachFor(
 }
 
 /** What a call is told of a connection that stopped working while it ran: as `reachFor` would tell the next one. */
-export async function reachLost(app: AppInfo, role: Role): Promise<string> {
+export async function reachLost(
+  apps: WorkspaceAppsConfig,
+  app: AppInfo,
+  role: Role,
+): Promise<string> {
   const reach = ownWayId(app.manifest) ?? "tools";
-  const again = await reachFor(app.slug, reach, { role });
+  const again = await reachFor(apps, app.slug, reach, { role });
   return "refused" in again ? again.refused : "";
 }
 
@@ -176,6 +182,7 @@ function isNamed({ manifest, slug }: AppInfo, name: string): boolean {
 
 /** Of an app's connections of one kind, the one its bare name goes by. */
 async function goesBy(
+  apps: Pick<WorkspaceAppsConfig, "getCredentials">,
   suiting: readonly AppInfo[],
   reach: Reached,
   url: string | undefined,
@@ -194,7 +201,7 @@ async function goesBy(
     for (const each of inOrder) {
       if (
         each.manifest.type === "api" &&
-        (await keyOrigins(each.slug, each.manifest)).includes(origin)
+        (await keyOrigins(apps, each.slug, each.manifest)).includes(origin)
       ) {
         return each;
       }
@@ -564,6 +571,7 @@ async function serviceNotSetUp(
  * connection that works, the API the directory has for it, and its site.
  */
 export async function otherWays(
+  apps: WorkspaceAppsConfig,
   inUse: AppInfo,
   role: Role,
 ): Promise<string | undefined> {
@@ -578,6 +586,7 @@ export async function otherWays(
     (each) => each.slug !== inUse.slug && ownWayId(each.manifest) !== undefined,
   );
   const api = await goesBy(
+    apps,
     connections.filter(({ manifest }) => manifest.type === "api"),
     "api",
     undefined,

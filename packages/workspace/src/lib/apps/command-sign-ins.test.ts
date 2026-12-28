@@ -292,8 +292,13 @@ describe.skipIf(process.platform === "win32")(
       const { manifestHash, slug } = (await loadApp(gh.slug))._unsafeUnwrap();
 
       expect(
-        (await runAppTest({ signal: AbortSignal.timeout(30_000), slug }))
-          .passed,
+        (
+          await runAppTest({
+            apps: services.apps,
+            signal: AbortSignal.timeout(30_000),
+            slug,
+          })
+        ).passed,
       ).toBe(false);
       expect(await status()).toBe("needs-approval");
 
@@ -303,8 +308,13 @@ describe.skipIf(process.platform === "win32")(
         updatedAt: Date.now(),
       }));
       expect(
-        (await runAppTest({ signal: AbortSignal.timeout(30_000), slug }))
-          .passed,
+        (
+          await runAppTest({
+            apps: services.apps,
+            signal: AbortSignal.timeout(30_000),
+            slug,
+          })
+        ).passed,
       ).toBe(true);
       expect(await status()).toBe("connected");
     });

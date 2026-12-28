@@ -258,7 +258,7 @@ async function appIn(sessionId: StoreId.Session, ...args: string[]) {
   const result = await createAppCommand({
     chatId,
     role: "chat",
-    services: createMockServices(NO_APP),
+    services: createMockServices({ ...NO_APP, apps }),
     sessionId,
   }).execute(
     args,
@@ -652,7 +652,7 @@ describe("app call in a pipeline", () => {
   it("hands jq the service's JSON", async () => {
     await mkdir(chatDir(chatId), { recursive: true });
     const bash = await createLocalBashEnv({
-      services: createMockServices(NO_APP),
+      services: createMockServices({ ...NO_APP, apps }),
       sessionId: StoreId.newSessionId(),
       chatId,
     });
@@ -668,7 +668,7 @@ describe("node instrument.apps", () => {
   async function script(code: string, id = chatId) {
     await mkdir(chatDir(id), { recursive: true });
     const bash = await createLocalBashEnv({
-      services: createMockServices(NO_APP),
+      services: createMockServices({ ...NO_APP, apps }),
       sessionId: StoreId.newSessionId(),
       chatId: id,
     });

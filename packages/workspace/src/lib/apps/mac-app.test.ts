@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -51,6 +52,7 @@ const PHOTOS = { bundleId: "com.apple.Photos", name: "Photos" };
 let scratch: string;
 let standIn: ReturnType<typeof macAppsStandIn>;
 let config: ReturnType<typeof getWorkspaceConfig>;
+let apps: WorkspaceAppsConfig;
 
 beforeAll(async () => {
   scratch = await mkdtemp(path.join(os.tmpdir(), "mac-apps-"));
@@ -62,6 +64,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   config = getWorkspaceConfig();
+  ({ apps } = config);
   standIn = macAppsStandIn(path.join(scratch, String(Date.now())));
 });
 
@@ -83,6 +86,7 @@ async function chatWith(
   access: Parameters<typeof installMacosAccess>[0] = {},
 ) {
   const { chatId, services } = createMockChatConfig(ChatIdSchema.parse(name));
+  ({ apps } = services);
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
     // The stand-in answers for the helper, which is only named here.
@@ -524,11 +528,13 @@ describe("a call to a Mac app", () => {
 describe("connecting a Mac app from the directory", () => {
   it("writes its folder under the Mac app's name, waiting on the go-ahead", async () => {
     vi.stubGlobal("process", { ...process, platform: "darwin" });
-    createMockChatConfig(ChatIdSchema.parse("mac-app-set-up"));
+    ({
+      services: { apps },
+    } = createMockChatConfig(ChatIdSchema.parse("mac-app-set-up")));
     usePlaces({
       macAppsServer: standIn.launch,
     });
-    const set = await setUpFromDirectory({ slug: "apple-notes" });
+    const set = await setUpFromDirectory({ apps, slug: "apple-notes" });
     expect(set).toEqual({ kind: "set-up", slug: "apple-notes" });
     const app = (await loadApp("apple-notes"))._unsafeUnwrap();
     expect(app.name).toBe("Notes");
@@ -549,7 +555,9 @@ describe("connecting a Mac app from the directory", () => {
       "`instrument app call apple-notes <tool> '<json>'`",
     );
     // A second Connect finds the one already there.
-    expect(await setUpFromDirectory({ slug: "apple-notes" })).toEqual(set);
+    expect(await setUpFromDirectory({ apps, slug: "apple-notes" })).toEqual(
+      set,
+    );
   });
 
   it("hands the agent a Mac app this computer can't run", async () => {
@@ -557,14 +565,14 @@ describe("connecting a Mac app from the directory", () => {
     usePlaces({
       macAppsServer: standIn.launch,
     });
-    expect(await setUpFromDirectory({ slug: "apple-messages" })).toEqual({
+    expect(await setUpFromDirectory({ apps, slug: "apple-messages" })).toEqual({
       kind: "agent",
     });
   });
 
   it("sets up Apple's own app as its iCloud page off the Mac", async () => {
     vi.stubGlobal("process", { ...process, platform: "linux" });
-    expect(await setUpFromDirectory({ slug: "apple-mail" })).toEqual({
+    expect(await setUpFromDirectory({ apps, slug: "apple-mail" })).toEqual({
       kind: "set-up",
       slug: "apple-mail",
     });

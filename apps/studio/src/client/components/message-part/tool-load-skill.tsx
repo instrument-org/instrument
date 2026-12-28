@@ -1,3 +1,4 @@
+import { stripInlineMarkdown } from "@instrument-org/shared/strip-markdown";
 import {
   type SessionMessagePart,
   toolLabel,
@@ -93,7 +94,7 @@ export function ToolLoadSkill({ part }: { part: LoadSkillPart }) {
                     {skill.name}
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    {skill.description}
+                    {stripInlineMarkdown(skill.description)}
                   </p>
                 </div>
               ))}

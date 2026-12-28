@@ -1,3 +1,4 @@
+import { stripInlineMarkdown } from "@instrument-org/shared/strip-markdown";
 import { eventIterator } from "@orpc/server";
 import { z } from "zod";
 
@@ -27,6 +28,7 @@ const SkillSourceSchema = z.enum(SKILL_SOURCE_KINDS);
 
 const SkillSummarySchema = z.object({
   aliases: z.string().array(),
+  /** Without its Markdown marks, since every place that shows it is plain text. */
   description: z.string(),
   /**
    * True when the skill lives in the one workspace directory the agent can
@@ -61,7 +63,7 @@ const list = base
     );
     return skills.map((skill) => ({
       aliases: skill.aliases,
-      description: skill.description,
+      description: stripInlineMarkdown(skill.description),
       editable: getSkillProvenance(skill, writableRoot).editable,
       id: skill.id,
       modelInvocable: skill.modelInvocable,

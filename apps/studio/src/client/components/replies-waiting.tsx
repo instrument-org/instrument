@@ -1,3 +1,4 @@
+import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import {
   chatBoxesAtom,
   otherRepliesOf,
@@ -102,7 +103,7 @@ function countOf(waiting: number, inTheBox: boolean): string {
 
 function firstWords(words: string) {
   const text = withoutPathQuotes(
-    stripDictatedMarks(stripPastedText(words)).trim(),
+    stripMarkdown(stripDictatedMarks(stripPastedText(words))).trim(),
     window.electron.process.platform,
   );
   return text.length > WORDS_SHOWN

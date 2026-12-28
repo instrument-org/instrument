@@ -109,6 +109,22 @@ describe("a chat's other replies waiting", () => {
     );
   });
 
+  it("offers a formatted reply without its Markdown marks", () => {
+    show([
+      reply(
+        "first",
+        2,
+        "Order the **blue** one\n- [Shelf](https://example.com)",
+      ),
+      reply("second", 1, "two"),
+    ]);
+    openMenu();
+
+    expect(screen.getByRole("menuitem").textContent).toBe(
+      "Order the blue one\nShelf2 days ago",
+    );
+  });
+
   it("offers a reply with no words by the file it holds, and says one with nothing is empty", () => {
     show([
       reply("empty", 3, ""),

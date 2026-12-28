@@ -24,9 +24,10 @@ export type AgentWord =
  * What the workspace tells the app, in one stream: the facts first
  * (`AgentFacts`), whole, and whole again whenever they differ, and the news
  * (`AgentNews`) in the order it happened, from this call on. News is kept
- * until it is taken, however slow the reader. It opens with each draft whose
- * message is written and whose turn is not over, which was told to no one
- * where nothing was listening. Ends once `signal` aborts or the iterator is
+ * until it is taken, however slow the reader. It opens with the turns found
+ * cut off while nothing was listening (`tellAppOnceListening`) and with each
+ * draft whose message is written and whose turn is not over, which was told
+ * to no one then. Ends once `signal` aborts or the iterator is
  * returned.
  */
 export function followAgent(

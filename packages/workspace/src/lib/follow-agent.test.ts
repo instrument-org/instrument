@@ -11,8 +11,9 @@ import { hostClientInProcess } from "../test/helpers/host-client-in-process";
 import { recordingWorkspace } from "../test/helpers/recording-workspace";
 import { browserTargetOf } from "../types";
 import { type AgentFacts } from "./agent-facts";
-import { type AgentNews, tellApp } from "./agent-news";
+import { type AgentNews, tellApp, tellAppOnceListening } from "./agent-news";
 import { recordAsk } from "./chat/asks";
+import { chatById } from "./chat/chats";
 import { sessionOfChat } from "./record-folders";
 import { ChatReads } from "./chat-reads";
 import { ChatWrites } from "./chat-writes";
@@ -295,6 +296,49 @@ it("tells of a draft written while nothing listened, and of its turn's end after
       },
       { chatId, draftsAnswered: ["garden"], links: [], type: "turnEnded" },
     ]);
+});
+
+it("tells of a chat's own turn found cut off, by its title", async () => {
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  const at = new Date();
+  const title = (await chatById(workspace, chatId))?.title;
+  const main = await listen();
+  // Of a task's session, or of a turn from before the launch.
+  publisher.publish("sessions.cutOff", {
+    at,
+    id: chatId,
+    sessionIds: [StoreId.newSessionId()],
+  });
+  publisher.publish("sessions.cutOff", {
+    at,
+    chatTurn: { at, scheduledRun: true },
+    id: chatId,
+    sessionIds: [sessionId],
+  });
+
+  await expect
+    .poll(() => main.news())
+    .toEqual([{ at, chatId, scheduledRun: true, title, type: "turnCutOff" }]);
+});
+
+it("keeps what the app must hear until it listens, and tells it once however often it listens again", async () => {
+  const chatId = await chatFor(StoreId.newSessionId());
+  tellAppOnceListening({ chatId, draft: "kept", type: "messageTakenBack" });
+
+  const drafts = (main: Awaited<ReturnType<typeof listen>>) =>
+    main
+      .news()
+      .flatMap((each) =>
+        each.type === "messageTakenBack" ? [each.draft] : [],
+      );
+  const main = await listen();
+  await expect.poll(() => drafts(main)).toEqual(["kept"]);
+  await main.close();
+
+  const again = await listen();
+  tellAppOnceListening({ chatId, draft: "later", type: "messageTakenBack" });
+  await expect.poll(() => drafts(again)).toEqual(["later"]);
 });
 
 it("settles a draft whose turn ends while nothing listens", async () => {

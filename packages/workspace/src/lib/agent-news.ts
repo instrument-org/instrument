@@ -67,6 +67,20 @@ export type AgentNews =
    */
   | { ask: Ask; chatId: ChatId; title?: string; type: "taskAsked" }
   /**
+   * The turn of a chat's own session was cut off as an earlier run of the
+   * host process ended, since the app launched. Told in each run that finds
+   * it: a later one finds a message still unanswered behind the reply.
+   */
+  | {
+      /** When the turn was last seen to go on, before that end. */
+      at: Date;
+      chatId: ChatId;
+      /** Whether the turn was a scheduled run's. */
+      scheduledRun: boolean;
+      title: string;
+      type: "turnCutOff";
+    }
+  /**
    * A session's turn ended, here or on the computer it was asked of: with
    * the drafts whose messages it was the turn of, which are done with, and
    * the addresses with no words of their own in its replies.
@@ -79,11 +93,22 @@ export type AgentNews =
     };
 
 const listeners = new Set<(news: AgentNews) => void>();
+/** The news kept for the app to start listening (`tellAppOnceListening`). */
+const kept: AgentNews[] = [];
 
 /** Tells the app of `news`; nothing hears it while the app is not listening. */
 export function tellApp(news: AgentNews): void {
   for (const listener of listeners) {
     listener(news);
+  }
+}
+
+/** Tells the app of `news`, now or as it next starts to listen. */
+export function tellAppOnceListening(news: AgentNews): void {
+  if (isAppListening()) {
+    tellApp(news);
+  } else {
+    kept.push(news);
   }
 }
 
@@ -95,6 +120,9 @@ export function isAppListening(): boolean {
 /** Calls `listener` with each piece of news as it is told; answers the way to stop. */
 export function onAgentNews(listener: (news: AgentNews) => void): () => void {
   listeners.add(listener);
+  for (const news of kept.splice(0)) {
+    listener(news);
+  }
   return () => {
     listeners.delete(listener);
   };

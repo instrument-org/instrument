@@ -1,6 +1,14 @@
 import fs, { type FileHandle } from "node:fs/promises";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import {
   INTERRUPTED_TOOL_CALL_ERROR_TEXT,
@@ -502,6 +510,91 @@ describe("ChatRecords", () => {
       },
     });
   });
+
+  it.each<{
+    chatTurn?: { at: Date; scheduledRun: boolean };
+    launchedAt: Date;
+    leave: () => Promise<void>;
+    left: string;
+  }>([
+    {
+      chatTurn: { at: at(2), scheduledRun: false },
+      launchedAt: at(1),
+      leave: () => replyUnderWay(),
+      left: "a reply under way since the launch",
+    },
+    {
+      chatTurn: { at: at(3), scheduledRun: true },
+      launchedAt: at(1),
+      leave: async () => {
+        await records.service.startSession(CHAT, {
+          createdAt: at(0),
+          id: chatSession,
+        });
+        await records.service.appendMessageWithParts(CHAT, {
+          ...userMessage(chatSession, messageId(1), at(3)),
+          parts: [
+            {
+              data: {
+                by: "schedule",
+                due: at(3).getTime(),
+                name: "Every morning",
+                timeZone: "UTC",
+              },
+              metadata: {
+                createdAt: at(3),
+                id: partId(1),
+                messageId: messageId(1),
+                sessionId: chatSession,
+              },
+              type: "data-scheduledRun",
+            },
+          ],
+        });
+      },
+      left: "a scheduled run since the launch that never began",
+    },
+    {
+      launchedAt: at(50),
+      leave: () => replyUnderWay(),
+      left: "a reply from before the launch",
+    },
+    {
+      launchedAt: at(1),
+      leave: async () => {
+        await records.service.startSession(CHAT, {
+          createdAt: at(0),
+          id: chatSession,
+        });
+        await records.service.startSession(CHAT, {
+          createdAt: at(1),
+          id: taskSession,
+          parent: chatSession,
+        });
+        await records.service.appendMessage(
+          CHAT,
+          assistantMessage(taskSession, messageId(2), at(2), {
+            finishReason: "unknown",
+          }),
+        );
+      },
+      left: "a task's reply alone",
+    },
+  ])(
+    "says of the chat's own turn: $left",
+    async ({ chatTurn, launchedAt, leave }) => {
+      await leave();
+      const cutOff: unknown[] = [];
+      const stopListening = publisher.subscribe("sessions.cutOff", (event) => {
+        cutOff.push(event.chatTurn);
+      });
+      onTestFinished(stopListening);
+
+      await sweptAfterLaunchAt(launchedAt);
+
+      await expect.poll(() => cutOff).toEqual([chatTurn]);
+    },
+  );
 
   describe("a turn a crash cut off with nothing in its messages to say so", () => {
     /** The chat's one message, its turn begun unless told otherwise. */

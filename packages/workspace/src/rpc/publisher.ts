@@ -151,6 +151,12 @@ export const publisher = new EventPublisherWithDropAlarm<{
   "sessions.cutOff": {
     /** When the sweep found them so. */
     at: Date;
+    /**
+     * The turn of the chat's own session, where that is one of them and was
+     * under way since the app launched: when it was last seen to go on, and
+     * whether it was a scheduled run's.
+     */
+    chatTurn?: { at: Date; scheduledRun: boolean };
     id: ChatId;
     sessionIds: StoreId.Session[];
   };

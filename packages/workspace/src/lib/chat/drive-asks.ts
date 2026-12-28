@@ -1125,14 +1125,16 @@ export async function openSignInsOf(
  * card as it stands, and the ask stays up to try again; and once no app on
  * it waits, it closes with what happened to each, which wakes the chat
  * once. A card of one app its call asked for alone is told as that app's
- * event alone.
+ * event alone. The launch's pass (`isLaunchPass`), which comes with no event,
+ * closes one quietly unless an app on it was connected since the launch: read
+ * after the rows, since the person may connect one as the pass goes.
  */
 export async function refreshSignIn(
   chatId: ChatId,
   askId: string,
   event: AppEventLine | undefined,
   services: WorkspaceServices,
-  { quiet = false }: { quiet?: boolean } = {},
+  { isLaunchPass = false }: { isLaunchPass?: boolean } = {},
 ): Promise<boolean> {
   const { apps, preferences } = services;
 
@@ -1193,6 +1195,7 @@ export async function refreshSignIn(
     }
     return wrote;
   }
+  const quiet = isLaunchPass && !(await connectedSinceLaunch(apps, progress));
   const others = progress.filter(
     (app) => answer === undefined || !isSameRow(app, answer),
   );
@@ -1734,7 +1737,7 @@ export async function driveOwedAsks(
         ) {
           refreshed =
             (await refreshSignIn(chatId, ask.id, undefined, services, {
-              quiet: !(await connectedSinceLaunch(services.apps, ask.apps)),
+              isLaunchPass: true,
             })) || refreshed;
         }
       }

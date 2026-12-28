@@ -178,6 +178,18 @@ describe.each(drives)("a folder on $kind", ({ there: found }) => {
         fs: await buildBashFs(layout(), { maxFileReadSize: 1024 * 1024 }),
       });
 
+    it("is read, listed, written and worked in by the shell", async () => {
+      const bash = await shell();
+      const result = await bash.exec(
+        `cd '${inThere("picked")}' && cat report.txt && echo made > made.txt && ls *.txt && rm made.txt`,
+      );
+      expect(result).toMatchObject({
+        exitCode: 0,
+        stderr: "",
+        stdout: "needlemade.txt\nreport.txt\n",
+      });
+    });
+
     it("gives no writing to the app's data", () => {
       const accessTo = (...names: string[]) =>
         effectiveFolderAccess({

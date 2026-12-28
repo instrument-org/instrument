@@ -150,6 +150,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [Which Workers AI models can run the product](which-workers-ai-models-can-run-the-product.md): measured 2026-09-06/07 against the Cloudflare Workers AI catalog, GPT 5.6 Luna as the control.
 - [Wide tables widen the transcript](wide-tables-widen-the-transcript.md): Resolved 2026-08-28;
 - [Windows long paths in the task directory](windows-long-paths.md): partly fixed, still open, checked 2026-10-29.
+- [Commands that still fail in a Windows folder on the network](windows-network-folders-that-still-fail.md): open, checked 2026-12-28 on Windows 11 with a drive mapped to a share of the same computer, with and without the MXC sandbox.
 - [A dependency's tool auto-detection froze the app on Windows](windows-watchman-probe-freezes-boot.md): fixed by pinning the watcher backend, checked 2026-10-02.
 
 <!-- index:end -->

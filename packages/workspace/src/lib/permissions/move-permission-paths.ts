@@ -32,7 +32,9 @@ export async function movePermissionPaths(
         hostPathWithin(from, at) ??
         hostPathWithin(realHostPath(from), realHostPath(at));
       if (within !== null) {
-        at = path.join(to, `.${within}`);
+        // The folder itself with no slash after it, as a rule or grant is
+        // looked up by its exact path.
+        at = path.join(to, within === "/" ? "." : `.${within}`);
       }
     }
     return at;

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { AbsolutePathSchema } from "../../schemas/paths";
+import { withFolderLevel } from "../chat/drive-asks";
 import { noteMovesAhead } from "../rewrite-stored-paths";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { followMovesAhead, movePermissionPaths } from "./move-permission-paths";
@@ -74,6 +75,19 @@ describe("permissions after a move", () => {
       expect(await reads(at("Disk", "Old taxes", "a.txt"))).toBe("never");
     },
   );
+
+  it("leave the renamed folder's rule the one a new answer for it changes", async () => {
+    const renamed = AbsolutePathSchema.parse(at("Old taxes"));
+    await rule(at("Taxes"), "never");
+
+    await movePermissionPaths([{ from: at("Taxes"), to: renamed }]);
+    await updatePermissionSettings((settings) =>
+      withFolderLevel(settings, renamed, "allow"),
+    );
+
+    expect(await reads(at("Old taxes", "a.txt"))).toBe("allow");
+    expect((await readPermissionSettings()).folders).toHaveLength(1);
+  });
 
   it("leave the stricter of two rules where a folder takes a name another rule still has", async () => {
     await rule(at("Reports"), "allow");

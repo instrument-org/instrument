@@ -27,7 +27,7 @@ const IN_USE_FORMAT = 1;
  * one-minute beats and what iCloud takes to bring one, for a phone that
  * could not write as the app left the screen.
  */
-export const PHONE_IN_USE_MS = ms("3 minutes");
+const PHONE_IN_USE_MS = ms("3 minutes");
 
 /** What a phone's file says at `now`, or none when it cannot be read. */
 async function readInUse({

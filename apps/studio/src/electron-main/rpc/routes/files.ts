@@ -106,6 +106,7 @@ import {
   isOurProgram,
 } from "@instrument-org/workspace/permissions";
 import { getMachineState } from "@/electron-main/stores/machine/state";
+import { COPIED_VERSION_PREFIX } from "@/shared/copied-versions";
 import { copyName, newFolderName, osOf } from "@/shared/os-conventions";
 import {
   instrumentFolderOf,
@@ -135,6 +136,9 @@ import { z } from "zod";
 
 /** The system this runs on, whose file manager names new folders and copies. */
 const OS = osOf(process.platform);
+
+/** How long a copy made for the clipboard is there to be pasted or read. */
+const COPIED_VERSION_KEPT_MS = 24 * 60 * 60 * 1000;
 
 /** Whether anything is at a path, without caring why not. */
 function exists(at: string) {
@@ -633,15 +637,36 @@ const copyToClipboard = base
 
 /**
  * A copy of a file under `name`, for the clipboard, which pastes a file by the
- * name it has on disk. Only the last one made is kept.
+ * name it has on disk. Each is in a temporary folder of its own, since what an
+ * earlier one was pasted into may still be reading it.
  */
 async function copyUnderName(file: string, name: string) {
-  const folder = path.join(app.getPath("temp"), "instrument-copied-version");
-  await fs.rm(folder, { force: true, recursive: true });
-  await fs.mkdir(folder, { recursive: true });
+  const temp = app.getPath("temp");
+  await removeOldCopies(temp);
+  const folder = await fs.mkdtemp(path.join(temp, COPIED_VERSION_PREFIX));
   const named = path.join(folder, name);
   await fs.copyFile(file, named, fs.constants.COPYFILE_FICLONE);
   return named;
+}
+
+/**
+ * Deletes the copies `copyUnderName` made more than a day ago. One that can't
+ * be deleted, as one open in another app on Windows, waits for a later copy.
+ */
+async function removeOldCopies(temp: string) {
+  // oxlint-disable-next-line studio/no-read-error-as-missing -- a cleanup: old copies it can't list stay
+  const names = await fs.readdir(temp).catch(() => []);
+  await Promise.allSettled(
+    names
+      .filter((name) => name.startsWith(COPIED_VERSION_PREFIX))
+      .map(async (name) => {
+        const folder = path.join(temp, name);
+        const { mtimeMs } = await fs.lstat(folder);
+        if (Date.now() - mtimeMs > COPIED_VERSION_KEPT_MS) {
+          await fs.rm(folder, { force: true, recursive: true });
+        }
+      }),
+  );
 }
 
 /** A text file's text to the clipboard, for Copy Text. */

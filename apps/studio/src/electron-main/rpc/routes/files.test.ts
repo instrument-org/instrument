@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { fileJournal, identityOf } from "@/electron-main/lib/file-journal";
 
 import { MAX_WHOLE_READ_BYTES } from "@/electron-main/lib/whole-read-limit";
+import { COPIED_VERSION_PREFIX } from "@/shared/copied-versions";
 
 import { type InitialRPCContext } from "../context";
 import { files, finishPlacingLeftovers } from "./files";
@@ -824,25 +825,36 @@ it("copies files to the clipboard with their names as text beside them", async (
   );
 });
 
-it("copies a file kept under another name by its own", async () => {
+it("copies a file kept under another name by its own, leaving the last one copied", async () => {
   clipboardState.written.length = 0;
-  const kept = path.join(dir, "v3.txt");
-  await fs.writeFile(kept, "third");
-  await call(
-    files.copyToClipboard,
-    { name: "plan.txt", paths: [kept] },
-    options,
-  );
-  expect(clipboardState.written[0]?.["text/plain"]).toBe("plan.txt");
+  const temp = path.join(dir, "temp");
+  const abandoned = path.join(temp, `${COPIED_VERSION_PREFIX}abandoned`);
+  await fs.mkdir(abandoned, { recursive: true });
+  const daysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+  await fs.utimes(abandoned, daysAgo, daysAgo);
+  for (const version of ["v2.txt", "v3.txt"]) {
+    const kept = path.join(dir, version);
+    await fs.writeFile(kept, version);
+    await call(
+      files.copyToClipboard,
+      { name: "plan.txt", paths: [kept] },
+      options,
+    );
+  }
   expect(
-    await fs.readFile(
-      path.join(dir, "temp", "instrument-copied-version", "plan.txt"),
-      "utf8",
+    clipboardState.written.map((formats) => formats["text/plain"]),
+  ).toEqual(["plan.txt", "plan.txt"]);
+  const contents = await Promise.all(
+    (await fs.readdir(temp)).map((folder) =>
+      fs.readFile(path.join(temp, folder, "plan.txt"), "utf8"),
     ),
-  ).toBe("third");
+  );
+  expect(contents.toSorted()).toEqual(["v2.txt", "v3.txt"]);
+  await expect(fs.stat(abandoned)).rejects.toThrow("ENOENT");
 });
 
 it("copies an older version of a file whose name starts with a dot", async () => {
+  await fs.mkdir(clipboardState.temp);
   clipboardState.written.length = 0;
   const kept = path.join(dir, "v1");
   await fs.writeFile(kept, "dist");

@@ -67,7 +67,10 @@ const running = vi.hoisted(() => {
 });
 /** What the workspace was asked; a stop ends the work it names. */
 const sent = vi.hoisted(() => ({ value: [] as unknown[] }));
-const closedTabs = vi.hoisted(() => ({ value: [] as string[] }));
+/** Each chat whose tabs were closed, and the app's tabs they were closed in. */
+const closedTabs = vi.hoisted(() => ({
+  value: [] as { chatId: ChatId; tabHost: Pick<TabHost, "tabs"> }[],
+}));
 /** How many tabs each chat's close closes. */
 const tabsOf = vi.hoisted(() => ({ value: new Map<string, number>() }));
 
@@ -98,8 +101,8 @@ const workspaceRef = recordingWorkspace({
 // Closing a chat's tabs asks the window, which a test has none of.
 vi.mock(import("../chat/tab-cap"), async (importOriginal) => ({
   ...(await importOriginal()),
-  closeChatTabs: ({ chatId }) => {
-    closedTabs.value.push(chatId);
+  closeChatTabs: ({ chatId, tabHost: closedIn }) => {
+    closedTabs.value.push({ chatId, tabHost: closedIn });
     return {
       closed: Promise.resolve(tabsOf.value.get(chatId) ?? 0),
       done: Promise.resolve(),
@@ -825,6 +828,7 @@ describe("instrument chats rename", () => {
 
 describe("instrument chats archive and unarchive", () => {
   it("puts chats away, closing their tabs, and brings them back", async () => {
+    tabHost.tabs = tabsAnswering(() => undefined);
     const archived = await one("instrument chats archive lisbon porto nowhere");
     expect(archived.exitCode).toBe(1);
     expect(archived.stdout).toMatchInlineSnapshot(`
@@ -836,7 +840,10 @@ describe("instrument chats archive and unarchive", () => {
       "instrument chats: no chat with the id nowhere. instrument chats list names them.
       "
     `);
-    expect(closedTabs.value).toEqual(["lisbon", "porto"]);
+    expect(closedTabs.value).toEqual([
+      { chatId: "lisbon", tabHost },
+      { chatId: "porto", tabHost },
+    ]);
     expect(archived.changes).toMatchInlineSnapshot(`
       [
         {

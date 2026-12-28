@@ -12,11 +12,15 @@ import {
 } from "vitest";
 
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
+import { type OpenedTab } from "../schemas/chat-state";
 import { StoreId } from "../schemas/store-id";
+import { browserTargetOf } from "../types";
+import { tabsAnswering } from "../test/helpers/answer-tabs";
 import { chatFor } from "../test/helpers/chat-record";
 import { chatTaskFor, writtenIn } from "../test/helpers/chat-task";
 import { grantFolder } from "./chat/grants";
 import { ChatReads } from "./chat-reads";
+import { setChatState } from "./chat-record";
 import { setDenied } from "./permissions/denials";
 import { readPermissionSettings } from "./permissions/rules";
 import { forgetChatFolders, resolveChat, chatDir } from "./record-folders";
@@ -143,6 +147,33 @@ describe("trashChat", () => {
     expect(
       (await ChatReads.session({ chatId: otherChat, sessionId: other })).isOk(),
     ).toBe(true);
+  });
+
+  it("closes every tab the chat's agents opened, one the person used too", async () => {
+    const chat = await chatFor();
+    const opened: OpenedTab[] = [
+      { id: browserTargetOf(StoreId.newTabId()) },
+      { id: browserTargetOf(StoreId.newTabId()), usedByPerson: true },
+    ];
+    await setChatState(chatDir(chat), { openedTabs: opened });
+    const closed: string[] = [];
+
+    await trashChat({
+      browser,
+      id: chat,
+      tabHost: {
+        tabs: tabsAnswering(({ action }) => {
+          if (action.kind === "close") {
+            closed.push(action.tabId);
+          }
+          return action.kind === "list" ? undefined : {};
+        }),
+      },
+      trash,
+      workspaceRef,
+    });
+
+    expect(closed).toEqual(opened.map(({ id }) => id));
   });
 
   it("forgets what the chat was allowed and refused, and only that chat's", async () => {

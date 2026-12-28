@@ -134,7 +134,8 @@ export function useGuestCertificateRequest(
 /**
  * What a site asking which certificate identifies the person puts over its
  * tab, the way a browser's certificate picker does. The first is picked to
- * start with; Cancel sends none.
+ * start with; Cancel sends none. The site can ask while the person is
+ * typing, so Return presses Continue only with the keyboard on it.
  */
 export function CertificatePickerSheet({
   request,
@@ -164,7 +165,6 @@ export function CertificatePickerSheet({
               event.preventDefault();
               cancel();
             }
-            pressDefaultOnReturn(event);
           }}
           onSubmit={(event) => {
             event.preventDefault();
@@ -214,14 +214,9 @@ export function CertificatePickerSheet({
             <CancelButton disabled={isPending} onClick={cancel} size="sm">
               Cancel
             </CancelButton>
-            <DefaultButton
-              variant="default"
-              disabled={isPending || !picked}
-              size="sm"
-              type="submit"
-            >
+            <Button disabled={isPending || !picked} size="sm" type="submit">
               Continue
-            </DefaultButton>
+            </Button>
           </div>
         </form>
       </div>

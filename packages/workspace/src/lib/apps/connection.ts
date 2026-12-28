@@ -11,7 +11,7 @@ import { APP_NAME } from "@instrument-org/shared";
 import { SyncedStoreBehindError } from "../synced-store/synced-store";
 import { workspacePlaces } from "../workspace-places";
 import { commandSignInFor } from "./command-sign-ins";
-import { type AppEvent, appChanged } from "./changed";
+import { type AppEvent, appChanged, appListChanged } from "./changed";
 import { catalogEntryForApp } from "./catalog";
 import { splitWay } from "./app-ways";
 import { endPendingSignIn } from "./pending-sign-ins";
@@ -315,7 +315,7 @@ export async function recordConnection(
     }
   }
   await publishStanding(slug, next);
-  await appChanged(apps, slug);
+  appListChanged();
   return next;
 }
 
@@ -454,8 +454,8 @@ export async function forgetRemovedApps(
   }
   await markRemovalsHandled(handled);
   await dropWaysLeftBehind();
-  for (const { slug } of cleared) {
-    await appChanged(apps, slug);
+  if (cleared.length > 0) {
+    appListChanged();
   }
   if (failures.length > 0) {
     throw failures[0];
@@ -610,7 +610,7 @@ export async function recordSiteSeen(
       updatedAt: Date.now(),
     }),
   );
-  await appChanged(apps, slug);
+  appListChanged();
   return next;
 }
 
@@ -654,7 +654,7 @@ export async function publishAppSignIns(
       connection = await apps.connections.change(app.slug, (current) =>
         repinConnection(app, current),
       );
-      await appChanged(apps, app.slug);
+      appListChanged();
     }
     if (connection !== undefined) {
       await publishStanding(app.slug, connection);

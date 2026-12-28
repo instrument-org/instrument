@@ -51,7 +51,10 @@ vi.mock("./step-probes", () => ({
     }),
 }));
 
-vi.mock("./changed", () => ({ appChanged: vi.fn() }));
+vi.mock("./changed", () => ({
+  appChanged: vi.fn(),
+  appListChanged: vi.fn(),
+}));
 
 // The real client, with a server's answer stood in where a test has one.
 vi.mock("./mcp/run", async (importOriginal) => {
@@ -124,7 +127,7 @@ it("connects an app reached by a command once its last step is done, and waits a
   expect(
     vi
       .mocked(appChanged)
-      .mock.calls.filter(([, , happened]) => happened?.event === "connected"),
+      .mock.calls.filter(([, , happened]) => happened.event === "connected"),
   ).toHaveLength(1);
 
   here.version = "Command line interface is not enabled.";

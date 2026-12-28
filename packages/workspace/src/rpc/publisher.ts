@@ -57,7 +57,7 @@ export const publisher = new EventPublisherWithDropAlarm<{
   };
   /**
    * An app's folder or connection record changed. Carries no payload because
-   * every listener re-reads the list. Published by `appChanged`, and
+   * every listener re-reads the list. Published by `appListChanged`, and
    * for a change to the apps store while anything listens (`changesTo`).
    */
   "app.updated": null;

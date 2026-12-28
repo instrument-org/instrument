@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { appChanged } from "./apps/changed";
-import { createMemoryAppsConfig } from "./apps/memory-config";
+import { appListChanged } from "./apps/changed";
 import { appListChanges } from "./host-events";
 
 describe("host events", () => {
@@ -9,8 +8,7 @@ describe("host events", () => {
     const controller = new AbortController();
     const changes = appListChanges(controller.signal);
     const next = changes.next();
-    const apps = createMemoryAppsConfig();
-    await appChanged(apps, "drafts");
+    appListChanged();
     expect((await next).done).toBe(false);
     controller.abort();
   });

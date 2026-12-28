@@ -15,7 +15,7 @@ import {
   manifestFor,
   serviceFields,
 } from "./catalog-setups";
-import { appChanged } from "./changed";
+import { appListChanged } from "./changed";
 import { recordConnection } from "./connection";
 import { isEqual } from "radashi";
 import {
@@ -252,7 +252,7 @@ async function startConnecting({
             : "needs-key",
     });
   }
-  await appChanged(apps, slug);
+  appListChanged();
 }
 
 /**
@@ -680,7 +680,7 @@ export async function setUpSite({
   if (already) {
     if ((await apps.connections.get(already.slug))?.status === "declined") {
       await recordConnection(apps, already.slug, { status: "needs-sign-in" });
-      await appChanged(apps, already.slug);
+      appListChanged();
     }
     return { slug: already.slug };
   }
@@ -698,7 +698,7 @@ export async function setUpSite({
     slug,
   });
   await recordConnection(apps, slug, { status: "needs-sign-in" });
-  await appChanged(apps, slug);
+  appListChanged();
   return { slug };
 }
 

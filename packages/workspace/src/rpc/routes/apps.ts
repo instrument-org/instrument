@@ -22,7 +22,7 @@ import {
 } from "../../lib/apps/bundled-mac-app";
 import { splitWay } from "../../lib/apps/app-ways";
 import { type PersonData } from "../../lib/person-data";
-import { appChanged } from "../../lib/apps/changed";
+import { appChanged, appListChanged } from "../../lib/apps/changed";
 import {
   disconnectApp,
   disconnectWholeApp,
@@ -140,7 +140,7 @@ const allow = appBase
       manifest.runtime !== "bundled" &&
       input.allowedToRun !== describeLocalLaunch(manifest, name)
     ) {
-      await appChanged(context.services.apps, input.slug);
+      appListChanged();
       throw errors.API_ERROR({
         message: `${name} now runs ${describeLocalLaunch(manifest, name)}. Check that before you allow it.`,
       });
@@ -266,7 +266,7 @@ const setUp = appBase
     if (input.add === true) {
       await addAppToWorkspace(result.slug);
       await dropServiceToSetUp(input.slug);
-      await appChanged(apps, result.slug);
+      appListChanged();
     }
     const loaded = await loadApp(result.slug);
     const standing = (await apps.connections.get(result.slug))?.status;
@@ -342,12 +342,10 @@ const dismiss = appBase
  * shows the new place for the user to confirm.
  */
 async function requireShownOrigin({
-  apps,
   errors,
   origin,
   slug,
 }: {
-  apps: Pick<WorkspaceAppsConfig, "connections">;
   errors: {
     API_ERROR: (options: { message: string }) => Error;
     NOT_FOUND: (options: { message: string }) => Error;
@@ -358,7 +356,7 @@ async function requireShownOrigin({
   const app = await appNamed(slug, errors);
   const current = credentialOrigin(app.manifest);
   if (current !== origin) {
-    await appChanged(apps, slug);
+    appListChanged();
     throw errors.API_ERROR({
       message: `The app now points at ${current} instead of ${origin}. Check the new address before going on.`,
     });
@@ -408,7 +406,7 @@ async function requireShownHosts({
   shown,
   slug,
 }: {
-  apps: Pick<WorkspaceAppsConfig, "connections" | "getCredentials">;
+  apps: Pick<WorkspaceAppsConfig, "getCredentials">;
   errors: { API_ERROR: (options: { message: string }) => Error };
   manifest: AppManifest;
   shown: string[];
@@ -416,7 +414,7 @@ async function requireShownHosts({
 }): Promise<string[]> {
   const asked = await otherKeyHosts(apps, slug, manifest);
   if (asked.some((address) => !shown.includes(address))) {
-    await appChanged(apps, slug);
+    appListChanged();
     throw errors.API_ERROR({
       message: `The app now sends its key to ${asked.join(" and ")} too. Check the new address before going on.`,
     });
@@ -498,7 +496,6 @@ const setCredential = appBase
     // A key is approved for the origin the card showed, and goes nowhere
     // else: a manifest pointed elsewhere later asks again.
     const { manifest, manifestHash } = await requireShownOrigin({
-      apps,
       errors,
       origin,
       slug,
@@ -605,7 +602,6 @@ const allowKeyHosts = appBase
       });
     }
     const { manifest, name } = await requireShownOrigin({
-      apps,
       errors,
       origin,
       slug,
@@ -619,7 +615,7 @@ const allowKeyHosts = appBase
         origin,
       }))
     ) {
-      await appChanged(apps, slug);
+      appListChanged();
       throw errors.API_ERROR({
         message: `${name} has no saved key to send there.`,
       });
@@ -654,7 +650,6 @@ const replaceCredential = appBase
 
     const { key, origin, slug } = input;
     const { manifest, manifestHash } = await requireShownOrigin({
-      apps,
       errors,
       origin,
       slug,
@@ -747,7 +742,7 @@ const remove = appBase
     await forgetSharedLook(apps, slug);
     await removeApp(slug);
     await removeLocalServer(slug);
-    await appChanged(apps, slug);
+    appListChanged();
     recordAction({
       did: "removed",
       kind: "app",
@@ -800,7 +795,6 @@ const startOAuth = appBase
       return { status: "set-up-again" as const };
     }
     await requireShownOrigin({
-      apps,
       errors,
       origin: input.origin,
       slug: input.slug,
@@ -888,7 +882,7 @@ const addConnection = appBase
             : `${(await appNamed(input.slug, errors)).name} has no other way to connect.`,
       });
     }
-    await appChanged(apps, added.slug);
+    appListChanged();
     const status = (await apps.connections.get(added.slug))?.status;
     return { signsIn: status === "needs-sign-in", slug: added.slug };
   });
@@ -911,7 +905,7 @@ const addSite = appBase
 
     const { slug } = await setUpSite({ apps, ...input });
     await addAppToWorkspace(slug);
-    await appChanged(apps, slug);
+    appListChanged();
     return { slug };
   });
 
@@ -997,7 +991,7 @@ const setLook = appBase
         ...(name !== undefined && !isWhose && { name }),
       }).catch(badRequestIfRefused);
     }
-    await appChanged(apps, slug);
+    appListChanged();
   });
 
 /** The person giving an app they added another name: refused for one the directory names. */
@@ -1008,9 +1002,9 @@ const rename = appBase
       slug: AppSlugSchema,
     }),
   )
-  .handler(async ({ context, input }) => {
+  .handler(async ({ input }) => {
     await renameApp(input.slug, input.name).catch(badRequestIfRefused);
-    await appChanged(context.services.apps, input.slug);
+    appListChanged();
   });
 
 /** The red/green loop, from the app's page. */
@@ -1023,7 +1017,7 @@ const test = appBase
       signal: withDeadline(signal, 60_000),
       slug: input.slug,
     });
-    await appChanged(context.services.apps, input.slug);
+    appListChanged();
     return report;
   });
 

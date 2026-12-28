@@ -13,7 +13,7 @@ import { z } from "zod";
 
 import { accountHere, accountLabel } from "../apps/account";
 import { isLoopbackHost } from "../apps/app-address";
-import { appChanged } from "../apps/changed";
+import { appListChanged } from "../apps/changed";
 import { isXApp } from "../apps/x-site";
 import { recordSetupTouch } from "../setup-changes";
 import { accountsDiffer } from "../apps/context";
@@ -592,7 +592,6 @@ async function guideAndBeside(
 }
 
 async function runIcon(
-  apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: string,
   source: string | undefined,
   readShellFile: CapabilityContext["readShellFile"],
@@ -625,17 +624,13 @@ async function runIcon(
   }
   await setAppIcon(app.slug, bytes, checked.fileName);
   recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
-  await appChanged(apps, app.slug);
+  appListChanged();
   return ok(
     `${app.slug} is drawn with ${source} now, everywhere it appears.\n`,
   );
 }
 
-async function runRename(
-  apps: Pick<WorkspaceAppsConfig, "connections">,
-  slug: string,
-  name: string,
-) {
+async function runRename(slug: string, name: string) {
   const app = await requireApp(slug);
   const named = await renameApp(app.slug, name).catch((error: unknown) => {
     throw error instanceof AppRenameRefused
@@ -643,7 +638,7 @@ async function runRename(
       : error;
   });
   recordSetupTouch({ existedBefore: true, kind: "app", name: named });
-  await appChanged(apps, app.slug);
+  appListChanged();
   return ok(`${app.slug} is ${named} wherever it appears now.\n`);
 }
 
@@ -687,7 +682,7 @@ async function runAccount(
   if (clear) {
     await nameAppAccount(apps, app.slug, undefined);
     recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
-    await appChanged(apps, app.slug);
+    appListChanged();
     return ok(`${app.slug} no longer names an account.\n`);
   }
   if (named === "") {
@@ -708,7 +703,7 @@ async function runAccount(
     },
   );
   recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
-  await appChanged(apps, app.slug);
+  appListChanged();
   const service = catalogEntryForApp(app.slug, manifest)?.slug;
   const siblings =
     service === undefined ? [] : await otherAppsOfService(app.slug, service);
@@ -768,7 +763,7 @@ async function changeLook(
       : error;
   });
   recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
-  await appChanged(apps, slug);
+  appListChanged();
   const said = [
     change.name === undefined
       ? undefined
@@ -994,7 +989,7 @@ async function runSetup(
     read.app.manifest,
   );
   recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
-  await appChanged(apps, app.slug);
+  appListChanged();
   const retest =
     manifestHash(read.app.manifest) === app.manifestHash
       ? ""
@@ -1811,8 +1806,7 @@ export const appsIcon = defineCapability({
   }),
   name: "apps.icon",
   output: Said,
-  run: ({ app, file }, ctx) =>
-    runIcon(ctx.services.apps, app, file, ctx.readShellFile),
+  run: ({ app, file }, ctx) => runIcon(app, file, ctx.readShellFile),
   summary:
     "Draw the app with this icon: a square SVG, or a square PNG of at least 128px, in place of its site's or its Mac app's.",
   surfaces: {
@@ -1833,7 +1827,7 @@ export const appsRename = defineCapability({
   }),
   name: "apps.rename",
   output: Said,
-  run: ({ app, name }, { services }) => runRename(services.apps, app, name),
+  run: ({ app, name }) => runRename(app, name),
   summary:
     "Give an app another name, shown wherever it appears. An app from the directory keeps the directory's name.",
   surfaces: {

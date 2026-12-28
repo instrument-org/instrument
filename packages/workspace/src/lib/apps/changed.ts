@@ -28,20 +28,26 @@ export type AppEvent =
 
 /**
  * Says an app changed: its setup, its connection, its key. Every list of
- * apps reads again (`app.updated`), and, given what the user did, the chat
- * hears it under the app's own name (`app.event`), so the two can never be
- * published apart. The name is read before anything is said, so call this
- * before an app's folder goes to the trash.
+ * apps reads again (`app.updated`). For what the user did, `appChanged`
+ * says this and tells the chat.
+ */
+export function appListChanged(): void {
+  publisher.publish("app.updated", null);
+}
+
+/**
+ * Says what the user did to an app: every list of apps reads again
+ * (`appListChanged`), and the chat hears it under the app's own name
+ * (`app.event`), so the two can never be published apart. The name is read
+ * before anything is said, so call this before an app's folder goes to the
+ * trash.
  */
 export async function appChanged(
   apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: string,
-  happened?: Happened,
+  happened: Happened,
 ): Promise<void> {
-  publisher.publish("app.updated", null);
-  if (!happened) {
-    return;
-  }
+  appListChanged();
   const event = await appEventOf(apps, slug, happened);
   publisher.publish("app.event", event);
   // The person signed in to a plan, or let a key go further, and not to the app.

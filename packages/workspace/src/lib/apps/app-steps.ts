@@ -1,6 +1,6 @@
 import { type WorkspaceAppsConfig } from "../../types";
 import { wayOfApp } from "./app-way";
-import { appChanged } from "./changed";
+import { appChanged, appListChanged } from "./changed";
 import { recordStepsTaken } from "./connection";
 import { type McpConnectionError } from "./mcp/client";
 import {
@@ -79,11 +79,11 @@ export async function appSteps(
         const { passed } = await runAppTest({ apps, signal, slug });
         // The last step done is the person connecting the app, which a chat
         // waiting on its card hears as it hears a sign-in.
-        await appChanged(
-          apps,
-          app.slug,
-          passed ? { event: "connected" } : undefined,
-        );
+        if (passed) {
+          await appChanged(apps, app.slug, { event: "connected" });
+        } else {
+          appListChanged();
+        }
       })().finally(() => testing.delete(app.slug));
     testing.set(app.slug, test);
     await test;

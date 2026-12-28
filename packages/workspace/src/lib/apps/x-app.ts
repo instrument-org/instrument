@@ -1,5 +1,5 @@
 import { type WorkspaceAppsConfig } from "../../types";
-import { appChanged } from "./changed";
+import { appChanged, appListChanged } from "./changed";
 import { AppSlugSchema, type WebAppManifest } from "./manifest";
 import { guideSkeleton, listApps, loadApp, writeApp } from "./store";
 import { isXApp } from "./x-site";
@@ -30,7 +30,7 @@ export async function grokPlanSignedInHere(
     name: X_APP.name,
     slug,
   });
-  await appChanged(apps, slug);
+  appListChanged();
   return slug;
 }
 

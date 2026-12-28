@@ -110,12 +110,6 @@ describe("appChanged", () => {
     expect(await actionLog().read({ since: 0 })).toEqual([]);
   });
 
-  it("tells only the lists when nobody did anything the chat should hear", async () => {
-    expect(await heard(() => appChanged(apps, "drafts"))).toEqual([
-      "app.updated",
-    ]);
-  });
-
   it("tells the chat the site a web app is worked on", async () => {
     await seedApp("drive", {
       name: "Google Drive",

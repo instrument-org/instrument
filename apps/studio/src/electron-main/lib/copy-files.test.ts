@@ -146,12 +146,17 @@ it("copies a picture as its file alone on Linux", async () => {
   expect(await pixels()).toBeUndefined();
 });
 
-it("does not download a picture for its pixels", async () => {
+it("does not open a picture that would have to download for its pixels", async () => {
   isDatalessAsync.mockResolvedValue(true);
-  const copied = await copyFilesToClipboard([await fileOf("photo.png")]);
+  const photo = await fileOf("photo.png");
+  // Reading any of it, its first bytes too, has the service download it all.
+  const open = vi.spyOn(fs, "open");
+  const copied = await copyFilesToClipboard([photo]);
   await copied.pixels;
-  expect(isDatalessAsync).toHaveBeenCalled();
+  expect(isDatalessAsync).toHaveBeenCalledWith(photo);
+  expect(open).not.toHaveBeenCalled();
   expect(pictureAsPng).not.toHaveBeenCalled();
+  open.mockRestore();
 });
 
 it("knows a cut until anything is copied after it, the same file included", async () => {

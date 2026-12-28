@@ -98,8 +98,9 @@ async function addPixels({
   signal: AbortSignal;
 }) {
   // Pixels are not worth downloading a file for: one a cloud service keeps
-  // by name only downloads when it is pasted.
-  if (!(await isStillPicture(file)) || (await isDatalessAsync(file))) {
+  // by name only downloads when it is pasted. Asked before the file is opened,
+  // since reading any of it downloads it all.
+  if ((await isDatalessAsync(file)) || !(await isStillPicture(file))) {
     return;
   }
   const { pictureAsPng } = await import("@instrument-org/workspace/pictures");

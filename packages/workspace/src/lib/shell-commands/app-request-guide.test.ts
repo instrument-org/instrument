@@ -41,6 +41,7 @@ import { capabilityContexts } from "../capabilities/context";
 import { dispatch } from "../capabilities/dispatch";
 import { createAppCommand } from "./app";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 const apps = createMemoryAppsConfig();
 
@@ -180,7 +181,7 @@ describe("app request and the app's guide", () => {
         ...(layout && { layout }),
         model,
         role: "chat",
-        services: createMockServices({ ...NO_APP, apps }),
+        services: createMockServices({ models: NO_MODELS, ...NO_APP, apps }),
         sessionId: session,
       }).execute(
         args,
@@ -633,7 +634,11 @@ describe("app request and the app's guide", () => {
           {
             chatId,
             role: "task",
-            services: createMockServices({ ...NO_APP, apps }),
+            services: createMockServices({
+              models: NO_MODELS,
+              ...NO_APP,
+              apps,
+            }),
             sessionId,
           },
           surface,
@@ -722,7 +727,7 @@ describe("app request and the app's guide", () => {
         {
           chatId,
           role: "task",
-          services: createMockServices({ ...NO_APP, apps }),
+          services: createMockServices({ models: NO_MODELS, ...NO_APP, apps }),
           sessionId,
         },
         "script",
@@ -755,7 +760,7 @@ describe("app request and the app's guide", () => {
         {
           chatId,
           role: "chat",
-          services: createMockServices({ ...NO_APP, apps }),
+          services: createMockServices({ models: NO_MODELS, ...NO_APP, apps }),
           sessionId,
         },
         "script",

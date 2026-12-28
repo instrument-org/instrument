@@ -10,6 +10,7 @@ import { workspacePlaces } from "../workspace-places";
 import { startScheduler } from "./run-schedules";
 import { onRunsUnderWayChange, runsUnderWay } from "./runs-under-way";
 import { createMockServices } from "../../test/helpers/mock-services";
+import { NO_MODELS } from "../../test/helpers/no-models";
 
 // Electron's V8 has Temporal; the Node that runs the tests has none.
 if (!("Temporal" in globalThis)) Object.assign(globalThis, { Temporal });
@@ -79,7 +80,10 @@ it("fails where the chats can't be read, and asked again settles once the runs i
     startScheduler({
       cutOff: [{ chatId, due: DUE }],
       deviceId,
-      services: createMockServices({ workspace: recordingWorkspace() }),
+      services: createMockServices({
+        models: NO_MODELS,
+        workspace: recordingWorkspace(),
+      }),
     });
 
   chats.fail = new Error("too many open files");

@@ -11,7 +11,7 @@ import { noop } from "radashi";
 
 import { APP_COMMAND } from "../../../model-text/commands/app-command";
 import { type WorkspaceAppsConfig } from "../../../types";
-import { getWorkspaceConfig } from "../../workspace-config";
+import { report } from "../../reporter";
 import {
   performSignedInRequest,
   redeemApiSignIn,
@@ -70,6 +70,7 @@ import {
  * ended keeps no tokens, however far it was.
  */
 interface SignIn {
+  apps: WorkspaceAppsConfig;
   /** Whether it still stands: false once it is over, or, with its tokens kept, once the app has another sign-in or none. */
   isStill: () => boolean;
   opensIn: SignInOpensIn;
@@ -155,6 +156,7 @@ export async function startSignIn({
   });
   const id = crypto.randomUUID();
   const signIn: SignIn = {
+    apps,
     isStill: () => !pending.over.aborted,
     kept: () => {
       noteSignInReplaced(slug);
@@ -173,7 +175,7 @@ export async function startSignIn({
     if (first.done || !("callbackAddress" in first.value)) {
       throw new Error("The sign-in callback server isn't listening");
     }
-    const prepared = await prepare(apps, {
+    const prepared = await prepare({
       callbackAddress: first.value.callbackAddress,
       id,
       oauth,
@@ -184,14 +186,14 @@ export async function startSignIn({
       return ok({ kind: "ended" });
     }
     if (prepared.isErr()) {
-      await recordFailed(apps, signIn, {
+      await recordFailed(signIn, {
         ...(prepared.error.reason === "client-refused" && { ended: "refused" }),
         error: prepared.error.message,
       });
       return err(prepared.error);
     }
     if (prepared.value === "connected") {
-      await sayConnected(apps, slug);
+      await sayConnected(signIn);
       return ok({ kind: "connected" });
     }
     const page = prepared.value;
@@ -207,7 +209,7 @@ export async function startSignIn({
     const lapse = setTimeout(() => {
       if (signIn.isStill()) {
         endPendingSignIn(slug);
-        void lapsed(apps, slug).catch(captureFailure);
+        void lapsed(signIn).catch(report);
       }
     }, lapseMs);
     // A sign-in left open never holds the process up.
@@ -218,14 +220,14 @@ export async function startSignIn({
       if (!back.done && "returned" in back.value) {
         await oauth.pages.end(
           id,
-          await finish(apps, signIn, page, back.value.returned),
+          await finish(signIn, page, back.value.returned),
         );
       }
     })()
       .catch((error: unknown) => {
         // What was being read or shown when it ended, or main with it.
         if (!listening.signal.aborted) {
-          captureFailure(error);
+          report(error);
         }
       })
       .finally(() => {
@@ -259,13 +261,8 @@ export async function stopSignIn(
   return true;
 }
 
-function captureFailure(error: unknown): void {
-  getWorkspaceConfig().captureException(error);
-}
-
 /** Works out the app's sign-in: that the one it has still works, or the authorization page of a new one. */
 async function prepare(
-  apps: WorkspaceAppsConfig,
   preparing: Preparing,
 ): Promise<Result<"connected" | Prepared, McpConnectionError>> {
   const { slug } = preparing;
@@ -275,10 +272,10 @@ async function prepare(
   }
   const { manifest, manifestHash } = loaded.value;
   if (manifest.type === "api" && manifest.auth.kind === "oauth") {
-    return prepareApi(apps, preparing, manifest, manifestHash);
+    return prepareApi(preparing, manifest, manifestHash);
   }
   if (manifest.type === "mcp" && manifest.auth.kind === "oauth") {
-    return prepareMcp(apps, preparing, manifest, manifestHash);
+    return prepareMcp(preparing, manifest, manifestHash);
   }
   return err({
     message: `App "${slug}" does not sign in with OAuth.`,
@@ -287,7 +284,6 @@ async function prepare(
 }
 
 async function prepareMcp(
-  apps: Pick<WorkspaceAppsConfig, "connections">,
   { callbackAddress, id, oauth, signIn, slug }: Preparing,
   manifest: McpAppManifest,
   manifestHash: string,
@@ -373,7 +369,7 @@ async function prepareMcp(
       // A valid token from an earlier sign-in connects outright.
       const tools = await session.listTools();
       await session.close().catch(noop);
-      await recordConnection(apps, slug, () =>
+      await recordConnection(signIn.apps, slug, () =>
         signIn.isStill()
           ? {
               connectedAt: Date.now(),
@@ -442,12 +438,11 @@ async function prepareMcp(
         await transport.close().catch(noop);
       }
     },
-    tryApp: () => tryMcpApp({ apps, provider, signIn, url: manifest.url }),
+    tryApp: () => tryMcpApp({ provider, signIn, url: manifest.url }),
   });
 }
 
 async function prepareApi(
-  apps: WorkspaceAppsConfig,
   { callbackAddress, id, oauth, signIn, slug }: Preparing,
   manifest: ApiAppManifest,
   manifestHash: string,
@@ -463,6 +458,7 @@ async function prepareApi(
   const origin = credentialOrigin(manifest);
   if (boundTo(await store.getTokens(slug), origin) !== undefined) {
     const probe = await performSignedInRequest({
+      apps: signIn.apps,
       body: manifest.test.body,
       manifest,
       method: manifest.test.method ?? "GET",
@@ -473,7 +469,7 @@ async function prepareApi(
     }).catch(noop);
     const status = probe?.result.isOk() ? probe.result.value.status : 0;
     if (status >= 200 && status < 300) {
-      await recordConnection(apps, slug, () =>
+      await recordConnection(signIn.apps, slug, () =>
         signIn.isStill()
           ? { connectedAt: Date.now(), manifestHash, status: "connected" }
           : undefined,
@@ -512,7 +508,7 @@ async function prepareApi(
         slug,
         store,
       }),
-    tryApp: () => tryApiApp(apps, signIn),
+    tryApp: () => tryApiApp(signIn),
   });
 }
 
@@ -525,7 +521,6 @@ async function prepareApi(
  * chat hear of it.
  */
 async function finish(
-  apps: Pick<WorkspaceAppsConfig, "connections">,
   signIn: SignIn,
   { exchange, tryApp }: Prepared,
   returned: Record<string, string>,
@@ -533,7 +528,7 @@ async function finish(
   const { slug } = signIn;
   const { code } = returned;
   if (returned.error !== undefined || code === undefined) {
-    return turnedDown(apps, signIn, returned);
+    return turnedDown(signIn, returned);
   }
   let used: Awaited<ReturnType<typeof tryApp>>;
   try {
@@ -553,11 +548,11 @@ async function finish(
   if (used.isErr()) {
     const { message, reason } = used.error;
     return reason !== "ended" &&
-      (await recordFailed(apps, signIn, { error: message }))
+      (await recordFailed(signIn, { error: message }))
       ? { error: message, kind: "failed", service: await serviceOf(slug) }
       : { kind: "expired" };
   }
-  await sayConnected(apps, slug, used.value);
+  await sayConnected(signIn, used.value);
   return {
     kind: "connected",
     opensIn: signIn.opensIn,
@@ -567,11 +562,10 @@ async function finish(
 
 /** Records a sign-in the service sent back with no code: declined, refused, or broken off. */
 async function turnedDown(
-  apps: Pick<WorkspaceAppsConfig, "connections">,
   signIn: SignIn,
   { error: code, error_description: description }: Record<string, string>,
 ): Promise<SignInPage> {
-  const { slug } = signIn;
+  const { apps, slug } = signIn;
   const outcome =
     code === undefined
       ? "failed"
@@ -594,7 +588,7 @@ async function turnedDown(
       : description
         ? `${code}: ${description}`
         : code;
-  const isRecorded = await recordFailed(apps, signIn, {
+  const isRecorded = await recordFailed(signIn, {
     ...(outcome === "refused" && { ended: "refused" }),
     error,
   });
@@ -609,8 +603,7 @@ async function turnedDown(
 
 /** Records a sign-in that failed, where it still stands, and tells the chat; answers whether it stood. */
 async function recordFailed(
-  apps: Pick<WorkspaceAppsConfig, "connections">,
-  { isStill, slug }: SignIn,
+  { apps, isStill, slug }: SignIn,
   { ended, error }: { ended?: SignInEnd; error: string },
 ): Promise<boolean> {
   const failed = await recordConnection(apps, slug, () =>
@@ -631,8 +624,7 @@ async function recordFailed(
 
 /** Tells the lists of apps and the chat that a sign-in just went through. */
 async function sayConnected(
-  apps: Pick<WorkspaceAppsConfig, "connections">,
-  slug: string,
+  { apps, slug }: SignIn,
   used: { toolCount?: number } = {},
 ): Promise<void> {
   const toolCount =
@@ -707,17 +699,15 @@ export function signInRefusalOf({
  * be started again, so the session has its own.
  */
 async function tryMcpApp({
-  apps,
   provider,
   signIn,
   url,
 }: {
-  apps: Pick<WorkspaceAppsConfig, "connections">;
   provider: ReturnType<typeof createMcpOAuthProvider>;
   signIn: SignIn;
   url: string;
 }): Promise<Result<{ toolCount: number }, SignInFailure>> {
-  const { slug } = signIn;
+  const { apps, slug } = signIn;
   const session = new Client({ name: APP_NAME, version: "1.0.0" });
   try {
     await session.connect(
@@ -776,10 +766,12 @@ async function tryMcpApp({
 }
 
 /** Runs an API app's test, which reaches the API with the tokens just kept and is what connects the app. */
-async function tryApiApp(
-  apps: WorkspaceAppsConfig,
-  { isStill, opensIn, slug }: SignIn,
-): Promise<Result<Record<never, never>, SignInFailure>> {
+async function tryApiApp({
+  apps,
+  isStill,
+  opensIn,
+  slug,
+}: SignIn): Promise<Result<Record<never, never>, SignInFailure>> {
   // Before the test, whose passing is what readers of the connection wait for.
   const connection = await recordConnection(apps, slug, (current) =>
     isStill()
@@ -791,18 +783,18 @@ async function tryApiApp(
         }
       : undefined,
   );
-  const report =
+  const tested =
     connection &&
     (await runAppTest({
       apps,
       signal: AbortSignal.timeout(API_PROBE_TIMEOUT_MS),
       slug,
     }));
-  if (report === undefined || !isStill()) {
+  if (tested === undefined || !isStill()) {
     return err(SIGN_IN_ENDED);
   }
-  if (!report.passed) {
-    const failed = report.checks.find((check) => check.status === "fail");
+  if (!tested.passed) {
+    const failed = tested.checks.find((check) => check.status === "fail");
     return err({
       message: `Signed in, but the app's test failed: ${failed?.detail ?? "no check passed"}`,
       reason: "connect",
@@ -817,10 +809,7 @@ async function tryApiApp(
  * trying again). Nothing went wrong and nobody is told: the app is back to
  * needing its sign-in, with a line on its row saying the last one timed out.
  */
-async function lapsed(
-  apps: Pick<WorkspaceAppsConfig, "connections">,
-  slug: string,
-): Promise<void> {
+async function lapsed({ apps, slug }: SignIn): Promise<void> {
   const isStill = watchSignIn(slug);
   await recordConnection(apps, slug, (current) =>
     current?.status === "connected" || !isStill()

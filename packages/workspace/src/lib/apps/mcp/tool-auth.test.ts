@@ -35,7 +35,7 @@ describe("mcpAuthProviderForCommand", () => {
       token_type: "Bearer",
     });
     await store.saveTokens("linear", { origin, value: tokens("1") });
-    const provider = mcpAuthProviderForCommand("linear", {
+    const provider = mcpAuthProviderForCommand(apps, "linear", {
       auth: { kind: "oauth" },
       type: "mcp",
       url: `${origin}/mcp`,
@@ -60,7 +60,7 @@ describe("mcpAuthProviderForCommand", () => {
       ...getWorkspaceConfig(),
       apps,
     });
-    const provider = mcpAuthProviderForCommand("linear", {
+    const provider = mcpAuthProviderForCommand(apps, "linear", {
       auth: { kind: "oauth" },
       type: "mcp",
       url: "https://mcp.linear.app/mcp",

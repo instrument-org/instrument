@@ -367,7 +367,7 @@ export async function runAppTest({
     if (
       manifest.type === "mcp" &&
       manifest.auth.kind === "oauth" &&
-      mcpAuthProviderForCommand(slug, manifest) === undefined
+      mcpAuthProviderForCommand(apps, slug, manifest) === undefined
     ) {
       checks.push({
         name: "canary",
@@ -459,7 +459,11 @@ export async function runAppTest({
   let canary: Awaited<ReturnType<typeof performAppRequest>>;
   if (signedIn) {
     try {
-      const signed = await performSignedInRequest({ ...canaryRequest, slug });
+      const signed = await performSignedInRequest({
+        apps,
+        ...canaryRequest,
+        slug,
+      });
       canary = signed.result;
       sent = [bearerKey(signed.token)];
     } catch (error) {

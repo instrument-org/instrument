@@ -1,7 +1,7 @@
+import { type WorkspaceAppsConfig } from "../../../types";
 import { TOOL_NAMES } from "../../../tools/name";
 import { type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 
-import { getWorkspaceConfig } from "../../workspace-config";
 import { type McpAppManifest } from "../manifest";
 import { credentialOrigin } from "../origin-bound";
 import { webInsteadUrl } from "../site";
@@ -40,13 +40,14 @@ const NOWHERE = "http://127.0.0.1/";
  * available here".
  */
 export function mcpAuthProviderForCommand(
+  apps: Pick<WorkspaceAppsConfig, "oauth">,
   slug: string,
   manifest: McpAppManifest,
 ): OAuthClientProvider | undefined {
   if (manifest.auth.kind !== "oauth") {
     return undefined;
   }
-  const oauth = getWorkspaceConfig().apps.oauth;
+  const oauth = apps.oauth;
   if (!oauth) {
     return undefined;
   }

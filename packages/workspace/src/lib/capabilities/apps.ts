@@ -1507,6 +1507,7 @@ export const appsRequest = defineCapability({
         // A signed-in API sends its access token, and the token it sent is
         // what is kept out of what the agent reads.
         const signed = await performSignedInRequest({
+          apps,
           ...request,
           slug: app.slug,
         }).catch(async (error: unknown) => {

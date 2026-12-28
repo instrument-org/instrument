@@ -1,5 +1,14 @@
+import { installReporter } from "../reporter";
 import { type WorkspaceAppsConfig } from "../../types";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
@@ -214,6 +223,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     // once and goes again.
     microsoft.graph.accepts = "at-2";
     const signed = await performSignedInRequest({
+      apps,
       body: undefined,
       manifest,
       method: "GET",
@@ -344,6 +354,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
 
     await expect(
       performSignedInRequest({
+        apps,
         body: undefined,
         manifest,
         method: "GET",
@@ -484,6 +495,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
 
     await expect(
       performSignedInRequest({
+        apps,
         body: undefined,
         manifest: {
           auth: { kind: "oauth" },
@@ -511,34 +523,26 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     if (setUp.kind !== "set-up") {
       throw new Error("Expected Outlook to be set up from the directory");
     }
-    const config = getWorkspaceConfig();
-    const kept = apps;
     const captureException = vi.fn();
+    onTestFinished(installReporter(captureException));
     const refused = new Error("the disk is full");
-    apps = {
-      ...kept,
+    const refusing: WorkspaceAppsConfig = {
+      ...apps,
       connections: {
-        ...kept.connections,
+        ...apps.connections,
         change: async (slug, change) => {
-          const next = change(await kept.connections.get(slug));
+          const next = change(await apps.connections.get(slug));
           if (next?.ended === "expired") {
             throw refused;
           }
-          return kept.connections.change(slug, () => next);
+          return apps.connections.change(slug, () => next);
         },
       },
     };
-    setWorkspaceConfig({
-      ...config,
-      apps,
-      captureException,
-    });
-    await startedSignIn({ apps, lapseMs: 0, slug: setUp.slug });
+    await startedSignIn({ apps: refusing, lapseMs: 0, slug: setUp.slug });
     await vi.waitFor(() => {
       expect(captureException).toHaveBeenCalledWith(refused);
     });
-    apps = kept;
-    setWorkspaceConfig(config);
   });
 
   it("lapses a sign-in nobody finishes, and tells the chat the web is next", async () => {
@@ -674,6 +678,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
 
     await expect(
       performSignedInRequest({
+        apps,
         body: undefined,
         manifest: {
           auth: { kind: "oauth" },
@@ -701,6 +706,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
   } satisfies ApiAppManifest;
   const meRequest = (signal: AbortSignal) =>
     performSignedInRequest({
+      apps,
       body: undefined,
       manifest: outlook,
       method: "GET",

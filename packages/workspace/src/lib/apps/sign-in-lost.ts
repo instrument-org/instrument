@@ -147,7 +147,7 @@ async function whySignInLost({
   slug: string;
 }): Promise<string | undefined> {
   if (manifest.type === "mcp") {
-    if (mcpAuthProviderForCommand(slug, manifest) === undefined) {
+    if (mcpAuthProviderForCommand(apps, slug, manifest) === undefined) {
       return undefined;
     }
     const result = await withAppMcpClient({
@@ -170,6 +170,7 @@ async function whySignInLost({
   }
   try {
     const { result } = await performSignedInRequest({
+      apps,
       body: manifest.test.body,
       manifest,
       method: manifest.test.method ?? "GET",

@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import {
   exchangeAuthorization,
   refreshAuthorization,
@@ -9,7 +10,6 @@ import { type Result } from "neverthrow";
 
 import { siteInstead } from "../../model-text/commands/app-ways-model-text";
 
-import { getWorkspaceConfig } from "../workspace-config";
 import { type ApiSignInClient, catalogApiSignInClient } from "./catalog";
 import { bearerKey } from "./keys";
 import { type ApiAppManifest } from "./manifest";
@@ -179,11 +179,12 @@ function signInNeeded(
  * client, or the vendor refuses the refresh token.
  */
 async function apiAccessToken(
+  apps: Pick<WorkspaceAppsConfig, "oauth">,
   slug: string,
   manifest: ApiAppManifest,
   { fresh, signal }: { fresh: boolean; signal: AbortSignal },
 ): Promise<string> {
-  const oauth = getWorkspaceConfig().apps.oauth;
+  const oauth = apps.oauth;
   if (!oauth) {
     throw new Error("Sign-in is not available in this context.");
   }
@@ -300,15 +301,17 @@ function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
  * caller to keep out of what the agent reads.
  */
 export async function performSignedInRequest({
+  apps,
   slug,
   ...request
 }: Omit<Parameters<typeof performAppRequest>[0], "keys"> & {
+  apps: Pick<WorkspaceAppsConfig, "oauth">;
   slug: string;
 }): Promise<{
   result: Result<AppResponse, AppRequestError>;
   token: string;
 }> {
-  let token = await apiAccessToken(slug, request.manifest, {
+  let token = await apiAccessToken(apps, slug, request.manifest, {
     fresh: false,
     signal: request.signal,
   });
@@ -317,7 +320,7 @@ export async function performSignedInRequest({
     keys: [bearerKey(token)],
   });
   if (result.isOk() && result.value.status === 401) {
-    token = await apiAccessToken(slug, request.manifest, {
+    token = await apiAccessToken(apps, slug, request.manifest, {
       fresh: true,
       signal: request.signal,
     });

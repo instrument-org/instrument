@@ -52,7 +52,7 @@ export async function withAppMcpClient<T>({
   slug: string;
 }): Promise<Result<T, McpConnectionError>> {
   if (manifest.type === "mcp") {
-    const authProvider = mcpAuthProviderForCommand(slug, manifest);
+    const authProvider = mcpAuthProviderForCommand(apps, slug, manifest);
     const config = mcpConnectionConfig(manifest, keys);
     return withMcpClient({
       authProvider,

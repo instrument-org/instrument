@@ -2373,6 +2373,21 @@ describe("the work card", () => {
     expect(turns[0]?.live?.kind).toBe("thinking");
   });
 
+  it("queues messages behind a reply that has nothing in it yet, with Thinking only there", () => {
+    const opened = message(
+      "assistant",
+      (id) => [
+        { metadata: meta(id), type: "step-start" } as SessionMessagePart.Type,
+      ],
+      { finishedAt: undefined },
+    );
+    const turns = turnsOf([typed("One"), opened, typed("Also this")], {
+      isRunning: true,
+    });
+    expect(waitingOf(turns)).toEqual(["working", "queued"]);
+    expect(turns[0]?.live?.kind).toBe("thinking");
+  });
+
   it("puts the agent on the first message when nothing above it is going, the rest queued", () => {
     const finished = message("assistant", (id) => [
       call(id, "bash", { command: "sleep 9" }, { exitCode: 0 }),

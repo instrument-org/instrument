@@ -641,9 +641,10 @@ export function videoCardOf(turns: readonly Turn[]): undefined | VideoCard {
  * wait for it. A message sent during a step opens a turn of its own before
  * the agent has read it, so the messages the person sent since the agent last
  * wrote are each a turn of nothing but that message. The agent is on the turn
- * before them while a step there is still going (`isStillGoing`), and reads
- * them all when it ends; otherwise it is on the first of them, and the rest
- * wait behind it. With none, it is on the last turn.
+ * before them while its reply is unfinished (`isReplyOpen`) or a step there is
+ * still going (`isStillGoing`), and reads them all when that ends; otherwise
+ * it is on the first of them, and the rest wait behind it. With none, it is on
+ * the last turn.
  */
 function liveTurnAt(slices: readonly (readonly TranscriptMessage[])[]): number {
   let unread = slices.length;
@@ -653,7 +654,17 @@ function liveTurnAt(slices: readonly (readonly TranscriptMessage[])[]): number {
   if (unread === slices.length) {
     return slices.length - 1;
   }
-  return slices[unread - 1]?.some(isStillGoing) ? unread - 1 : unread;
+  const before = slices[unread - 1] ?? [];
+  return isReplyOpen(before) || before.some(isStillGoing) ? unread - 1 : unread;
+}
+
+/**
+ * Whether the newest reply's request is still out, which has no part to show
+ * for it before its first words and between one part and the next.
+ */
+function isReplyOpen(slice: readonly TranscriptMessage[]): boolean {
+  const reply = slice.findLast((message) => message.role === "assistant");
+  return reply !== undefined && reply.metadata.finishedAt === undefined;
 }
 
 /** A turn of one message the person sent that the agent has not read. */

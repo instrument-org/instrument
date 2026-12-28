@@ -3,6 +3,7 @@ import {
   PAGE_CAPTURE_DEVICES_CHANNEL,
   PAGE_CAPTURE_PAUSE_CHANNEL,
   PAGE_CAPTURE_STOP_CHANNEL,
+  PAGE_CHORD_TAKEN_CHANNEL,
   PAGE_CHORD_UNUSED_CHANNEL,
   PAGE_DIALOG_CHANNEL,
   PAGE_DRAWN_CHANNEL,
@@ -29,6 +30,7 @@ import { contextBridge, ipcRenderer } from "electron";
 
 import { watchEntries } from "./entries";
 import { offerGuide } from "./guide";
+import { reportPlayer } from "./now-playing";
 import { sizeWindowAsPage } from "./outer-size";
 import { reportScriptOpens } from "./script-opens";
 
@@ -742,15 +744,46 @@ function reportUnusedChords() {
   );
 }
 
+/**
+ * Tells main when the page took a Command or Control chord for itself, which
+ * the Command Menu's chord waits on (`command-menu-in-page.ts`). With text
+ * selected the chord acts on the text, as a link does, and is not reported.
+ */
+function reportTakenChords() {
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (
+        !event.isTrusted ||
+        event.repeat ||
+        event.isComposing ||
+        !event[osConventionsFor(process.platform).commandKey] ||
+        !(document.getSelection()?.isCollapsed ?? true)
+      ) {
+        return;
+      }
+      // Read once every listener has had the key.
+      setTimeout(() => {
+        if (event.defaultPrevented) {
+          ipcRenderer.send(PAGE_CHORD_TAKEN_CHANNEL, event.code);
+        }
+      }, 0);
+    },
+    { capture: true },
+  );
+}
+
 sizeWindowAsPage();
 reportScriptOpens();
 reportCapture();
 reportEdits();
 reportPictureInPicture();
+reportPlayer();
 handDialogsToWindow();
 if (isMainFrame) {
   handKeysToWindow();
   reportUnusedChords();
+  reportTakenChords();
   reportFirstDraw();
   offerGuide();
 }

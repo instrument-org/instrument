@@ -70,11 +70,7 @@ import {
 import { noop, sleep, throttle } from "radashi";
 
 import { isDrivenInstance } from "../windows/on-screen";
-import {
-  passCommandMenuChordToPage,
-  runGuestCommandMenuChord,
-  runGuestChordAheadOfPage,
-} from "../menus/app-window";
+import { runGuestChordAheadOfPage } from "../menus/app-window";
 import { pressMenuBarKey } from "../menus/menu-bar";
 import { commandWindow } from "../windows/window-command";
 import { carryAgentPointer } from "./agent-pointer";
@@ -201,6 +197,7 @@ import {
 import { createFailedLoadRetry } from "./failed-load-retry";
 import { askBeforeSendingFormAgain, notePageForm } from "./form-resubmit";
 import { log } from "./log";
+import { pageShownChanged } from "./now-playing";
 import { checkWheel, noteWheelOnHiddenPage } from "./wheel-check";
 import {
   agentDownloadsFolderNamed,
@@ -279,6 +276,7 @@ import {
   startSound,
   takeSoundNews,
 } from "./tab-sound";
+import { noteCommandMenuKey } from "./command-menu-in-page";
 import { offerChordToPage } from "./unused-page-chords";
 import {
   isSignInTab,
@@ -509,8 +507,6 @@ export interface BrowserViewManager {
     targetId: BrowserTargetId,
     device: DeviceEmulation | null,
   ) => void;
-  /** Presses the Command Menu's chord in a page, by its guest's contents id, for the page's own use. */
-  passCommandMenuChord: (guestId: number) => void;
   // Record renderer-reported DOM focus/blur on a guest's `<webview>` element,
   // which is what tells a person taking the guest from focus the agent's own
   // command caused. `webContents.isFocused()` is unreliable for `<webview>`
@@ -1613,9 +1609,12 @@ function createBrowserViewManager(): BrowserViewManager {
       if (pageKey) {
         commandWindow(window, { key: pageKey, type: "pageKey" });
       }
-      if (runGuestCommandMenuChord(window, guest, input)) {
-        event.preventDefault();
-        keysForWindow.hold(targetId, windowKeyTarget(window.webContents));
+      const opensCommandMenu = noteCommandMenuKey(window, guest, input, {
+        holdKeys: () => {
+          keysForWindow.hold(targetId, windowKeyTarget(window.webContents));
+        },
+      });
+      if (opensCommandMenu) {
         return;
       }
       const pageFullScreen = guests.get(guest.id)?.htmlFullScreen ?? false;
@@ -3747,15 +3746,6 @@ function createBrowserViewManager(): BrowserViewManager {
         }
       }
     },
-    passCommandMenuChord: (guestId) => {
-      const entry = guests.entryOf(guestId);
-      if (entry) {
-        // The chord that opened the menu may still hold the page's keys for
-        // the window, which would take this one too.
-        keysForWindow.returned(entry.targetId);
-      }
-      passCommandMenuChordToPage(guestId);
-    },
     setEmulatedDevice,
     setGuestFocus,
     zoomGuest: (targetId, factor) => {
@@ -3820,6 +3810,9 @@ function createBrowserViewManager(): BrowserViewManager {
           if (entry.webContents && !entry.webContents.isDestroyed()) {
             soundShown(entry.webContents);
           }
+        }
+        if (changed && entry.webContents) {
+          pageShownChanged(entry.webContents, shown);
         }
         // Another window showing this tab says so only while this one shows it.
         if (changed) {

@@ -11,6 +11,7 @@ import {
   noteSlowFrames as logSlowFrames,
   noteSlowInteractions as logSlowInteractions,
 } from "@/electron-main/lib/slow-frames";
+import { macSetSiteAreas } from "@/electron-main/lib/mac-native";
 import { asksOfOutsideLink } from "@/electron-main/lib/outside-links";
 import { base } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
@@ -529,6 +530,39 @@ const openLink = base
     }
   });
 
+/** Where the asking window shows websites, which a click that brings the window forward does not press (macOS). */
+const siteAreasLog = createScopedLogger("site-areas");
+let saidNoSiteAreas = false;
+const noteSiteAreas = base
+  .input(
+    z.object({
+      areas: z.array(
+        z.object({
+          height: z.number(),
+          width: z.number(),
+          x: z.number(),
+          y: z.number(),
+        }),
+      ),
+    }),
+  )
+  .handler(({ context, input }) => {
+    const contents = webContents.fromId(context.webContentsId);
+    const window = contents ? BrowserWindow.fromWebContents(contents) : null;
+    if (window) {
+      const applied = macSetSiteAreas(
+        Number(window.getMediaSourceId().split(":")[1]),
+        input.areas,
+      );
+      if (applied === false && !saidNoSiteAreas) {
+        saidNoSiteAreas = true;
+        siteAreasLog.warn(
+          "Chromium's page view was not found: a click that brings a window forward presses the website under it",
+        );
+      }
+    }
+  });
+
 /** Whether the asking window is the one to open the person's recent chats as tab groups: the first ever to ask in this workspace. */
 const takeRecentChats = base.output(z.boolean()).handler(() => {
   if (getKeptState("groups", RECENT_CHATS_KEY) !== undefined) {
@@ -552,6 +586,7 @@ export const window = {
   noteDrawn,
   noteLayoutShifts,
   noteMenuActions,
+  noteSiteAreas,
   noteSlowChatOpen,
   noteSlowFrames,
   noteSlowInteractions,

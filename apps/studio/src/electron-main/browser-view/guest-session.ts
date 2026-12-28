@@ -35,9 +35,11 @@ import {
   originOf,
 } from "./page-capture";
 import { listenForPageEdits } from "./page-edits";
+import { listenForCommandMenuTaken } from "./command-menu-in-page";
 import { listenForUnusedPageChords } from "./unused-page-chords";
 import { pageCertificates } from "./page-certificates";
 import { pageIdentities } from "./page-identity";
+import { listenForPlayers, watchPlayer } from "./now-playing";
 import { watchPageMedia } from "./page-media";
 import { watchBusyPage } from "./busy-pages";
 import { listenForPictureInPicture } from "./page-picture-in-picture";
@@ -107,6 +109,7 @@ export function configureGuestSession(profileDir: string): Session {
     (record) => {
       pageIdentities.follow(record.contents);
       watchPageMedia(record);
+      watchPlayer(record);
       watchBusyPage(record);
       dropScreenSharesOnLeave(record.contents);
       record.contents.on("did-create-window", (window) => {
@@ -288,7 +291,9 @@ export function configureGuestSession(profileDir: string): Session {
   listenForPageCapture();
   listenForPageEdits();
   listenForUnusedPageChords();
+  listenForCommandMenuTaken();
   listenForPictureInPicture();
+  listenForPlayers();
   listenForPageSize();
   const preferences = getWorkspacePreferences();
   if (preferences.get("searchEngine") === "google") {

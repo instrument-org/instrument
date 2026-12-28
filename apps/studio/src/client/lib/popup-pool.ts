@@ -1,6 +1,7 @@
 import { captureException } from "@/client/lib/capture-exception";
 import { IDLE_LOAD, type LoadState, nextLoad } from "@/client/lib/load-stage";
 import { inPage, pageZoom } from "@/client/lib/page-zoom";
+import { noteSiteArea, partInside } from "@/client/lib/site-areas";
 import { afterNextPaint } from "@/client/lib/tab-view-state";
 import { mainClient } from "@/client/rpc/main-client";
 import {
@@ -193,20 +194,6 @@ function frontClaim(popup: Popup): Claim | undefined {
   return front;
 }
 
-// The part of the slot that can be seen, for a slot inside a scroller.
-function visiblePart({ bounds, clip }: Claim): Bounds | null {
-  if (!clip) {
-    return bounds;
-  }
-  const x = Math.max(bounds.x, clip.x);
-  const y = Math.max(bounds.y, clip.y);
-  const right = Math.min(bounds.x + bounds.width, clip.x + clip.width);
-  const bottom = Math.min(bounds.y + bounds.height, clip.y + clip.height);
-  return right > x && bottom > y
-    ? { height: bottom - y, width: right - x, x, y }
-    : null;
-}
-
 function overlaps(a: DOMRect, b: Bounds) {
   const zoom = pageZoom();
   return (
@@ -242,6 +229,7 @@ function tellMain(popup: Popup, bounds: Bounds | null) {
     return;
   }
   popup.placed = bounds;
+  noteSiteArea(popup.targetId, bounds);
   // Where the view stands, for a run reading what main was told.
   popup.cover.dataset.placed = bounds
     ? `${bounds.x},${bounds.y},${bounds.width}x${bounds.height}`
@@ -269,7 +257,8 @@ function reportShown(popup: Popup, shown: boolean) {
 
 function place(popup: Popup) {
   const claim = frontClaim(popup);
-  const bounds = claim ? visiblePart(claim) : null;
+  // The part of the slot that can be seen, for a slot inside a scroller.
+  const bounds = claim ? partInside(claim.bounds, claim.clip) : null;
   reportShown(popup, claim !== undefined);
   if (!bounds) {
     popup.covered = false;

@@ -62,6 +62,8 @@ interface PublisherEvents {
   // A tab's page started or stopped making sound, was let play it, or a
   // video of its went into or out of its own floating window.
   "browser.media-changed": null;
+  // What plays out of sight, as the sidebar's card shows it, changed.
+  "browser.now-playing-changed": null;
   // A tab's page started or stopped running busy, or the person chose to
   // keep it running.
   "browser.busy-pages-changed": null;
@@ -366,8 +368,8 @@ export type WindowCommand =
   /** An extension's shortcut for its button: press it, as a click does. */
   | { extensionId: string; type: "openExtensionPopup" }
   | { key: PageKey; type: "pageKey" }
-  /** The Command Menu's chord pressed in a page (`pageId`, its guest's contents id), which the menu offers to pass on. */
-  | { host: string; pageId: number; type: "commandMenuOverPage" };
+  /** A page took the Command Menu's chord: show, or put away, the line saying to press it again. */
+  | { isShown: boolean; type: "commandMenuHint" };
 
 // Per subscription, starting empty when it subscribes: what a subscriber that
 // is still busy with one event holds of the ones after it. Several of these

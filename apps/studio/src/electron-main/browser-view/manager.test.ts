@@ -9,12 +9,7 @@ import {
   ChatIdSchema,
   StoreId,
 } from "@instrument-org/workspace/schemas";
-import {
-  BrowserWindow,
-  type HandlerDetails,
-  webContents,
-  type WebContents,
-} from "electron";
+import { BrowserWindow, type HandlerDetails, type WebContents } from "electron";
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
@@ -85,7 +80,6 @@ vi.mock("electron", () => ({
     }
     setVisible() {}
   },
-  webContents: { fromId: () => undefined },
 }));
 vi.mock("./page-dialogs", () => ({
   answerAgentDialog: () => ({}),
@@ -286,7 +280,6 @@ describe("getBrowserViewManager", () => {
         index = 0,
         live = false,
         sessionStorage = [],
-        tracked = false,
         withDebugger = false,
       }: {
         entries?: { title: string; url: string }[];
@@ -295,8 +288,6 @@ describe("getBrowserViewManager", () => {
         live?: boolean;
         // What the page's own origin has in `sessionStorage`.
         sessionStorage?: [string, string][];
-        // Known to the guest registry before it attaches, as the app has it.
-        tracked?: boolean;
         // A debugger that attaches and detaches, emitting "detach" as Electron's
         // does: at once, from inside `detach()`.
         withDebugger?: boolean;
@@ -383,9 +374,6 @@ describe("getBrowserViewManager", () => {
               : answersAnything(),
         },
       );
-      if (tracked) {
-        guests.track(guest as unknown as WebContents, "webview");
-      }
       host.emit("did-attach-webview", {}, guest);
       return {
         calls,
@@ -1636,11 +1624,8 @@ describe("getBrowserViewManager", () => {
       await expect(asksForKeyboardBack(true)).resolves.toBe(false);
     });
 
-    // The window never hears the page lose the keyboard here, as it may not
-    // for a page just gone to by its address.
-    it("gives a page the command menu's chord passed on to it, while its keys are held for the window", () => {
+    it("gives a page both presses of the command menu's chord, and the window the keys after the second", () => {
       const host = Object.assign(hostWith(1271), {
-        focus: vi.fn(),
         isDestroyed: () => false,
       });
       const targetId = browserTargetOf(StoreId.newTabId());
@@ -1648,54 +1633,39 @@ describe("getBrowserViewManager", () => {
       void manager.browser
         .createTarget(targetId, partition, { webContentsId: 1271 })
         .catch(() => undefined);
-      const { guest } = attachGuest(host, targetId, 12_710, { tracked: true });
+      const { guest } = attachGuest(host, targetId, 12_710);
+      // The handler reads no more of a window than this.
+      const window = {
+        isDestroyed: () => false,
+        isFocused: () => true,
+        webContents: host,
+      } as unknown as BrowserWindow;
+      vi.spyOn(BrowserWindow, "fromWebContents").mockReturnValue(window);
       onTestFinished(() => {
         vi.mocked(BrowserWindow.fromWebContents).mockRestore();
-        vi.mocked(webContents.fromId).mockRestore();
       });
+      Object.assign(guest, { getOSProcessId: () => 1 });
+      manager.setGuestShown(targetId, true);
       const isMac = process.platform === "darwin";
-      const reached: string[] = [];
-      const pressChord = (type: string) => {
+      const reachesPage = (key: string, { isChord = false } = {}) => {
         const event = { preventDefault: vi.fn() };
         guest.emit("before-input-event", event, {
           alt: false,
-          code: "KeyK",
-          control: !isMac,
+          code: `Key${key.toUpperCase()}`,
+          control: isChord && !isMac,
           isAutoRepeat: false,
-          key: "k",
-          meta: isMac,
+          key,
+          meta: isChord && isMac,
           modifiers: [],
           shift: false,
-          type,
+          type: "keyDown",
         });
-        if (event.preventDefault.mock.calls.length === 0) {
-          reached.push(type);
-        }
+        return event.preventDefault.mock.calls.length === 0;
       };
-      Object.assign(guest, {
-        focus: vi.fn(),
-        getOSProcessId: () => 1,
-        getURL: () => "https://example.com/",
-        sendInputEvent: ({ type }: { type: string }) => {
-          pressChord(type);
-        },
-      });
-      manager.setGuestShown(targetId, true);
-      vi.spyOn(BrowserWindow, "fromWebContents")
-        // The binder reads no more of a window than this.
-        .mockReturnValue({
-          isDestroyed: () => false,
-          isFocused: () => true,
-          webContents: host,
-        } as unknown as BrowserWindow);
-      vi.spyOn(webContents, "fromId").mockReturnValue(
-        guest as unknown as WebContents,
-      );
 
-      pressChord("keyDown");
-      expect(reached).toEqual([]);
-      manager.passCommandMenuChord(12_710);
-      expect(reached).toEqual(["keyDown", "keyUp"]);
+      expect(reachesPage("k", { isChord: true })).toBe(true);
+      expect(reachesPage("k", { isChord: true })).toBe(true);
+      expect(reachesPage("a")).toBe(false);
     });
 
     it("asks to leave only in a page a window shows, not one out of sight", async () => {

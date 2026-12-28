@@ -6,7 +6,7 @@
 // With asks of Launch Services, which come too often to start a process for.
 //
 // Every function but `isDataless`, a single stat answered at once,
-// `isOnActiveSpace`, which AppKit answers at once, and `watchKeyValueStore`,
+// `isOnActiveSpace` and `setSiteAreas`, which AppKit answers at once, and `watchKeyValueStore`,
 // which calls back for as long as the app runs, returns a
 // Promise of JSON text, built by `answer`. Adding one
 // is a block in `FUNCTIONS` that calls `done` with a dictionary (or an
@@ -20,6 +20,7 @@
 #include "../key-value-store/watch.h"
 #include <node_api.h>
 #include <objc/message.h>
+#include <objc/runtime.h>
 #include <stdio.h>
 #include <sys/clonefile.h>
 #include <sys/stat.h>
@@ -1020,6 +1021,75 @@ static napi_value isOnActiveSpace(napi_env env, napi_callback_info info) {
   return result;
 }
 
+/// Where a window shows websites: rectangles from its top left, in points.
+static char kSiteAreas;
+/// Chromium's own answer to `acceptsFirstMouse:`, with Electron's
+/// `acceptFirstMouse` read into it.
+static BOOL (*acceptsFirstMouse)(id, SEL, NSEvent *);
+
+/// AppKit asks this of the view under a click on a window that is not in
+/// front, before it sends the click anywhere, and a NO leaves it at bringing
+/// the window forward: no press, drag or release follows. The window is already
+/// the main one by the time it asks, so `isMainWindow` says nothing here.
+static BOOL acceptsFirstMouseOutsideSites(NSView *self, SEL command, NSEvent *event) {
+  NSWindow *window = self.window;
+  NSArray<NSValue *> *areas = objc_getAssociatedObject(window, &kSiteAreas);
+  if (event != nil && areas.count > 0) {
+    NSPoint point = event.locationInWindow;
+    point.y = NSHeight(window.contentView.frame) - point.y;
+    for (NSValue *area in areas) {
+      if (NSPointInRect(point, area.rectValue)) {
+        return NO;
+      }
+    }
+  }
+  return acceptsFirstMouse(self, command, event);
+}
+
+/// Takes where a window, named by its window number, shows websites, as x, y,
+/// width and height one after another. Answers whether clicks can be kept
+/// from them: false where Chromium's view goes by another name or the number
+/// names no window of the app.
+///
+/// On the JS thread, which is AppKit's main thread in Electron.
+static napi_value setSiteAreas(napi_env env, napi_callback_info info) {
+  napi_value argv[2];
+  size_t argc = 2;
+  napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+  int32_t number = 0;
+  uint32_t length = 0;
+  BOOL hasArguments = argc == 2 && napi_get_value_int32(env, argv[0], &number) == napi_ok &&
+                      napi_get_array_length(env, argv[1], &length) == napi_ok;
+  NSWindow *window = hasArguments ? [NSApp windowWithWindowNumber:number] : nil;
+  if (acceptsFirstMouse == NULL) {
+    Class view = NSClassFromString(@"RenderWidgetHostViewCocoa");
+    Method method = class_getInstanceMethod(view, @selector(acceptsFirstMouse:));
+    if (method != NULL) {
+      acceptsFirstMouse = (BOOL (*)(id, SEL, NSEvent *))method_getImplementation(method);
+      // Added to the class itself where it only inherits the method, so no
+      // other view's answer changes.
+      class_replaceMethod(view, @selector(acceptsFirstMouse:), (IMP)acceptsFirstMouseOutsideSites,
+                          method_getTypeEncoding(method));
+    }
+  }
+  if (window != nil) {
+    NSMutableArray<NSValue *> *areas = [NSMutableArray array];
+    for (uint32_t i = 0; i + 3 < length; i += 4) {
+      double sides[4] = {0};
+      for (uint32_t side = 0; side < 4; side++) {
+        napi_value value;
+        napi_get_element(env, argv[1], i + side, &value);
+        napi_get_value_double(env, value, &sides[side]);
+      }
+      [areas addObject:[NSValue valueWithRect:NSMakeRect(sides[0], sides[1], sides[2], sides[3])]];
+    }
+    objc_setAssociatedObject(window, &kSiteAreas, areas, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  }
+  napi_value result;
+  napi_get_boolean(env, window != nil && acceptsFirstMouse != NULL, &result);
+  return result;
+}
+
 /// Saves a notice to the person's own CloudKit database, which tells their
 /// phone: the record's name, then its fields as JSON.
 static napi_value saveNotice(napi_env env, napi_callback_info info) {
@@ -1159,6 +1229,7 @@ static const struct {
     {"isDataless", isDataless},
     {"downloadPercent", downloadPercent},
     {"isOnActiveSpace", isOnActiveSpace},
+    {"setSiteAreas", setSiteAreas},
     {"finderEntries", finderEntries},
     {"pasteboardFiles", pasteboardFiles},
     {"dragFiles", dragFiles},

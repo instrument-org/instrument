@@ -1,3 +1,5 @@
+import { getAppWindows } from "@/electron-main/windows/app-window";
+import { focusAppWindow } from "@/electron-main/windows/foreground";
 import { liveRead } from "@instrument-org/workspace/rpc";
 import {
   type BrowserTargetId,
@@ -45,6 +47,11 @@ import { pageHangs } from "@/electron-main/browser-view/page-hangs";
 import { reachLocalAddress } from "@/electron-main/browser-view/local-network-access";
 import { hearOnReturn } from "@/electron-main/browser-view/tab-sound";
 import { isGuestOnTheWay } from "@/electron-main/stores/workspace/tab-guests";
+import {
+  closeNowPlaying as closeCard,
+  controlPlayer,
+  readNowPlaying,
+} from "@/electron-main/browser-view/now-playing";
 import { listPageMedia } from "@/electron-main/browser-view/page-media";
 import {
   keepBusyPageRunning,
@@ -366,6 +373,13 @@ const live = {
     yield* liveRead({
       changes: [publisher.subscribe("browser.media-changed", { signal })],
       read: listPageMedia,
+    });
+  }),
+  // What the sidebar's card shows: the page that plays out of sight.
+  nowPlaying: base.handler(async function* ({ signal }) {
+    yield* liveRead({
+      changes: [publisher.subscribe("browser.now-playing-changed", { signal })],
+      read: readNowPlaying,
     });
   }),
   // The tabs' pages that keep using a lot of CPU, sent again whenever that
@@ -817,12 +831,6 @@ const page = {
     .handler(({ context, input }) => ({
       shown: sharePage({ callerId: context.webContentsId, url: input.url }),
     })),
-  /** Presses the Command Menu's chord in a page for the page's own use, by its guest's contents id. */
-  passCommandMenuChord: base
-    .input(z.object({ pageId: z.number() }))
-    .handler(({ input }) => {
-      getBrowserViewManager().passCommandMenuChord(input.pageId);
-    }),
   /** Opens a web page's source in a tab after it, by its guest's contents id. */
   viewSource: base
     .input(z.object({ webContentsId: z.number() }))
@@ -1343,6 +1351,39 @@ const setPageSoundMuted = base
     getBrowserViewManager().setSoundMutedByPerson(input.targetIds, input.muted);
   });
 
+/** A press on the controls of the sidebar's card. */
+const controlNowPlaying = base
+  .input(
+    z.object({
+      action: z.enum(["nexttrack", "pause", "play", "previoustrack"]),
+      targetId: BrowserTargetIdSchema,
+    }),
+  )
+  .handler(({ input }) => {
+    controlPlayer(input.targetId, input.action);
+  });
+
+/** The X on the sidebar's card: the card goes, and the page plays on. */
+const closeNowPlaying = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ input }) => {
+    closeCard(input.targetId);
+  });
+
+/** Brings up the page the sidebar's card is about, in the window that has its tab. */
+const showNowPlaying = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ context, input }) => {
+    const { targetId } = input;
+    const host = getAppWindows().find(({ webContents }) =>
+      isForHost(webContents.id, targetId),
+    );
+    if (host && host.webContents.id !== context.webContentsId) {
+      focusAppWindow(host.webContents.id);
+    }
+    publisher.publish("browser.show-page", { targetId });
+  });
+
 export const browser = {
   allowPageCapture,
   allowPageSound,
@@ -1378,6 +1419,9 @@ export const browser = {
   searchSuggestions,
   setEmulatedDevice,
   setPageSoundMuted,
+  closeNowPlaying,
+  controlNowPlaying,
+  showNowPlaying,
   syncFailureShown,
   syncFocus,
   syncGuestShown,

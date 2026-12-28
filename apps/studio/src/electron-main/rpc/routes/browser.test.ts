@@ -21,6 +21,8 @@ vi.mock("@/electron-main/browser-view/manager", () => ({
 // What the other routes reach, much of which opens Electron as it loads.
 vi.mock("@/electron-main/browser-view/guest-session", () => ({}));
 vi.mock("@/electron-main/browser-view/page-actions", () => ({}));
+vi.mock("@/electron-main/windows/app-window", () => ({}));
+vi.mock("@/electron-main/windows/foreground", () => ({}));
 
 const openTabGuest = vi.hoisted(() => vi.fn<() => Promise<void>>());
 vi.mock("@/electron-main/stores/workspace/tab-guests", () => ({

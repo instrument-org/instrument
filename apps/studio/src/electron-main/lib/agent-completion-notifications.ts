@@ -36,7 +36,7 @@ import {
   sendKeyTitle,
 } from "@instrument-org/shared/key-address-copy";
 import { app, BrowserWindow, Notification, powerMonitor } from "electron";
-import { unique } from "radashi";
+import { fork, unique } from "radashi";
 
 import { type KeptNotification } from "../stores/workspace/state";
 import { createChatNotifications } from "./chat-notifications";
@@ -296,8 +296,7 @@ const CUT_OFF_BODY = `Interrupted when ${APP_NAME} ran into a problem`;
 /**
  * Tells the person of each chat whose turn a crash of the workspace's host
  * process cut off, as its settling would have: under the same setting, with
- * the app in front only for a scheduled run, and not on this computer for a
- * turn a phone's draft started.
+ * the app in front only for a scheduled run.
  */
 async function notifyTurnsCutOff({
   canRevealChat,
@@ -480,13 +479,19 @@ export function startAgentCompletionNotifications({
         phoneLog.warn("Could not give a notice to another computer", error);
       }
     },
-    standingOf: async (id, question) => {
+    standingOf: async (id, { cutOff, question }) => {
       const { internal, workspace } = hostClient();
       try {
         const [asks, chat] = await Promise.all([
           question === undefined ? [] : internal.chats.openAsks({ chatId: id }),
           workspace.chats.byId({ id }),
         ]);
+        // No settling marks a chat whose turn was cut off unread, so that
+        // stands until the chat goes on.
+        if (cutOff) {
+          const stands = chat?.working === false;
+          return { open: stands, unread: stands };
+        }
         return {
           open: cardsAtRest(asks).some(
             (ask) => ask.id === question && cardNotice(ask) !== undefined,
@@ -797,47 +802,94 @@ export function startAgentCompletionNotifications({
    * behind the reply it cut off included.
    */
   const cutOffDealtWith = new Map<ChatId, number>();
+  /** The same of the person's phone, which is told of the turns it started or asked for. */
+  const cutOffDealtWithOnPhone = new Map<ChatId, number>();
+  /** Chats whose turn a phone's draft was starting as a crash came, which the workspace had not said were at work. */
+  const unheardFromPhone = new Set<ChatId>();
+
+  /** Tells the person's phone that a crash of the host process cut a chat's turn off. */
+  function tellPhoneCutOff({
+    id,
+    scheduled,
+    title,
+  }: {
+    id: ChatId;
+    scheduled: boolean;
+    title: string;
+  }) {
+    void phone.offer(
+      { body: CUT_OFF_BODY, chat: id, kind: "needs-you", title },
+      { cutOff: true, fromPhone: true, scheduled },
+    );
+  }
 
   /**
    * Tells of the chats the workspace last said were at work, at once, since
-   * the next run may be long in coming: after an end that cut them off, and
-   * none that a phone's draft had at work.
+   * the next run may be long in coming, after an end that cut them off: on
+   * the phone alone for one that a phone's draft had at work.
    */
   function hostEnded(
     { atWork, schedules }: KnownFacts,
     { cutOff }: HostRunEnd,
   ) {
     hostEndedAt = Date.now();
-    const turns = atWork.chats
-      .filter(({ id }) => !turnsFromPhone.has(id))
-      .map(({ id, title }) => ({
-        id,
-        scheduled: schedules.underWay.some(({ chatId }) => chatId === id),
-        title,
-      }));
-    for (const id of [...turns.map((turn) => turn.id), ...turnsFromPhone]) {
+    const turns = atWork.chats.map(({ id, title }) => ({
+      id,
+      scheduled: schedules.underWay.some(({ chatId }) => chatId === id),
+      title,
+    }));
+    const atWorkIds = new Set(turns.map(({ id }) => id));
+    for (const id of new Set([...atWorkIds, ...turnsFromPhone])) {
+      if (cutOff && !atWorkIds.has(id)) {
+        // Told of once the next run finds it, by its title.
+        unheardFromPhone.add(id);
+        continue;
+      }
       cutOffDealtWith.set(id, hostEndedAt);
+      if (!cutOff || turnsFromPhone.has(id)) {
+        cutOffDealtWithOnPhone.set(id, hostEndedAt);
+      }
+    }
+    if (cutOff) {
+      const [fromPhone, fromHere] = fork(turns, ({ id }) =>
+        turnsFromPhone.has(id),
+      );
+      for (const turn of fromPhone) {
+        tellPhoneCutOff(turn);
+      }
+      void notifyTurnsCutOff({ canRevealChat, revealChat, turns: fromHere });
     }
     turnsFromPhone.clear();
-    if (cutOff) {
-      void notifyTurnsCutOff({ canRevealChat, revealChat, turns });
-    }
   }
 
   /**
    * Tells of a turn a run found cut off that the workspace had not said was
-   * at work: the end came between its message and the facts.
+   * at work: the end came between its message and the facts. The phone hears
+   * then too of one it asked this computer for, which only the run that
+   * found it could say.
    */
   async function notifyFoundCutOff({
+    askedByPhone,
     at,
     chatId: id,
     scheduledRun: scheduled,
     title,
   }: Extract<AgentNews, { type: "turnCutOff" }>) {
+    const isDraftFromPhone = unheardFromPhone.delete(id);
+    if (
+      (askedByPhone || isDraftFromPhone) &&
+      at.getTime() > (cutOffDealtWithOnPhone.get(id) ?? 0)
+    ) {
+      cutOffDealtWithOnPhone.set(id, hostEndedAt);
+      tellPhoneCutOff({ id, scheduled, title });
+    }
     if (at.getTime() <= (cutOffDealtWith.get(id) ?? 0)) {
       return;
     }
     cutOffDealtWith.set(id, hostEndedAt);
+    if (isDraftFromPhone) {
+      return;
+    }
     await notifyTurnsCutOff({
       canRevealChat,
       revealChat,
@@ -936,6 +988,7 @@ export function startAgentCompletionNotifications({
         return;
       }
       const fromPhone = turnsFromPhone.delete(news.chatId);
+      unheardFromPhone.delete(news.chatId);
       if (news.by === undefined) {
         onFinished();
       }

@@ -1178,7 +1178,7 @@ export async function askedTurnEnded(
   return true;
 }
 
-/** The turns asked of this computer whose end `endsTurnAskedByPhone` has told. */
+/** The turns asked of this computer whose end `endsTurnAskedByPhone` or `cutOffTurnAskedByPhone` has told. */
 const toldAskedOfHere = new Set<string>();
 
 /**
@@ -1208,6 +1208,32 @@ export async function endsTurnAskedByPhone(chatId: ChatId): Promise<boolean> {
   toldAskedOfHere.add(newest.ask.id);
   return await isPhone({
     device: newest.ask.from,
+    devicesDir: runningDevicesFolder().devicesDir,
+  });
+}
+
+/**
+ * Whether the chat's newest turn here, found cut off, was one the person's
+ * phone asked this computer for.
+ */
+export async function cutOffTurnAskedByPhone(chatId: ChatId): Promise<boolean> {
+  const sessionId = sessionOfChat(chatId);
+  if (sessionId === undefined) {
+    return false;
+  }
+  const here = chatRecords().device;
+  const turn = (await ChatReads.turns({ chatId, sessionId }))
+    .unwrapOr([])
+    .findLast(({ device }) => device === here);
+  const asked = (await deviceAskStates(chatId, sessionId)).find(
+    ({ ask }) => ask.id === turn?.ask,
+  );
+  if (asked === undefined) {
+    return false;
+  }
+  toldAskedOfHere.add(asked.ask.id);
+  return await isPhone({
+    device: asked.ask.from,
     devicesDir: runningDevicesFolder().devicesDir,
   });
 }

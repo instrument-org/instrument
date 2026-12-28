@@ -92,7 +92,9 @@ vi.mock("./follow-host", () => ({
 /** The last quit's notifications: what asks whether one still stands, and the chat it is of. */
 const kept = vi.hoisted(() => ({
   asks: [] as unknown[],
-  chat: undefined as undefined | { status: string; unread: boolean },
+  chat: undefined as
+    | undefined
+    | { status: string; unread: boolean; working?: boolean },
   stands: undefined as ((one: object) => Promise<boolean>) | undefined,
 }));
 vi.mock("./kept-notifications", () => ({
@@ -878,6 +880,96 @@ describe("the turns a crash of the host cuts off", () => {
     ).toEqual(["Daily: Interrupted when Instrument ran into a problem"]);
   });
 
+  describe("of a phone's message", () => {
+    const FLIGHTS = chatAtWork("Flights");
+    const END = {
+      cutOff: true,
+      pid: 4242,
+      reason: "crashed",
+      run: 1,
+    } as const;
+    const NOTICE = {
+      body: "Interrupted when Instrument ran into a problem",
+      kind: "needs-you",
+      title: "Flights",
+    };
+    const nextLook = () => vi.advanceTimersByTimeAsync(ms("16 seconds"));
+    const cutOffNews = (askedByPhone: boolean): AgentNews => ({
+      askedByPhone,
+      at: new Date(Date.now() - ms("1 minute")),
+      chatId: FLIGHTS.id,
+      scheduledRun: false,
+      title: "Flights",
+      type: "turnCutOff",
+    });
+    const start = async () => {
+      const reader = startReader({ hasPhone: true });
+      await vi.advanceTimersByTimeAsync(0);
+      return reader;
+    };
+    beforeEach(() => {
+      vi.useFakeTimers();
+      // As the next run reads the chat: no settling marked it unread.
+      kept.chat = { status: "failed", unread: false, working: false };
+      phone.removed = [];
+      phone.saved = [];
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("tells the phone alone of a chat its draft had at work, until the chat goes on", async () => {
+      const reader = await start();
+      markTurnFromPhone(FLIGHTS.id);
+      reader.ended?.(standing([FLIGHTS]), END);
+      await nextLook();
+      await reader.news?.(cutOffNews(false));
+      await nextLook();
+      expect(phone.saved).toEqual([NOTICE]);
+      expect(phone.removed).toEqual([]);
+      expect(electron.shown).toEqual([]);
+
+      kept.chat = { status: "working", unread: false, working: true };
+      await nextLook();
+      expect(phone.removed).toHaveLength(1);
+    });
+
+    it("tells the phone alone of its draft's turn the next run finds, not said to be at work", async () => {
+      const reader = await start();
+      markTurnFromPhone(FLIGHTS.id);
+      reader.ended?.(standing([]), END);
+      // The draft is sent again on the next run, which finds it answered.
+      unmarkTurnFromPhone(FLIGHTS.id);
+      await reader.news?.(cutOffNews(false));
+      await reader.news?.(cutOffNews(false));
+      await nextLook();
+      expect(phone.saved).toEqual([NOTICE]);
+      expect(electron.shown).toEqual([]);
+    });
+
+    it("tells the phone once of a turn it asked this computer for, and this computer too", async () => {
+      const reader = await start();
+      reader.ended?.(standing([FLIGHTS]), END);
+      await reader.news?.(cutOffNews(true));
+      await reader.news?.(cutOffNews(true));
+      await nextLook();
+      expect(phone.saved).toEqual([NOTICE]);
+      expect(electron.shown).toEqual([
+        "Flights: Interrupted when Instrument ran into a problem",
+      ]);
+    });
+
+    it("tells the phone nothing where the app ended the run", async () => {
+      const reader = await start();
+      const { cutOff: _cutOff, ...end } = END;
+      markTurnFromPhone(FLIGHTS.id);
+      reader.ended?.(standing([FLIGHTS]), end);
+      await reader.news?.(cutOffNews(true));
+      await nextLook();
+      expect(phone.saved).toEqual([]);
+    });
+  });
+
   describe("found by the next run", () => {
     const END = { pid: 4242, reason: "crashed", run: 1 };
     const FLIGHTS = "Flights: Interrupted when Instrument ran into a problem";
@@ -886,6 +978,7 @@ describe("the turns a crash of the host cuts off", () => {
     const found = (
       change: Partial<Extract<AgentNews, { type: "turnCutOff" }>> = {},
     ): AgentNews => ({
+      askedByPhone: false,
       at: new Date(Date.now() - ms("1 minute")),
       chatId: chatAtWork("Flights").id,
       scheduledRun: false,

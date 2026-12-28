@@ -72,6 +72,8 @@ export type AgentNews =
    * it: a later one finds a message still unanswered behind the reply.
    */
   | {
+      /** Whether the person's phone asked for the turn. */
+      askedByPhone: boolean;
       /** When the turn was last seen to go on, before that end. */
       at: Date;
       chatId: ChatId;

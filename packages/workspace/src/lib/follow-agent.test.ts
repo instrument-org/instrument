@@ -319,7 +319,16 @@ it("tells of a chat's own turn found cut off, by its title", async () => {
 
   await expect
     .poll(() => main.news())
-    .toEqual([{ at, chatId, scheduledRun: true, title, type: "turnCutOff" }]);
+    .toEqual([
+      {
+        askedByPhone: false,
+        at,
+        chatId,
+        scheduledRun: true,
+        title,
+        type: "turnCutOff",
+      },
+    ]);
 });
 
 it("keeps what the app must hear until it listens, and tells it once however often it listens again", async () => {

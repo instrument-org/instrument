@@ -35,14 +35,14 @@ const KEPT_NOTICES = 50;
 export type PhoneNotice = {
   body: string;
   chat: ChatId;
-  /** Whether a turn ended or the chat waits on the person. */
+  /** Whether a turn ended, or the chat waits on the person or was cut off. */
   kind: "done" | "needs-you";
   title: string;
 };
 
 /** What a chat's news says of the person having seen it. */
 export type ChatStanding = {
-  /** Whether the question a `needs-you` notice asks is still open. */
+  /** Whether what a `needs-you` notice tells of still needs the person: its question is open, or its turn was cut off and nothing went on since. */
   open: boolean;
   unread: boolean;
 };
@@ -128,13 +128,19 @@ function gatheredNotice(notices: readonly PhoneNotice[]) {
   };
 }
 
-type Held = {
+/** The news a notice tells of, for a look at whether it still stands. */
+export type NoticeNews = {
+  /** A turn a crash of the host process cut off, which no settling of the chat follows. */
+  cutOff?: boolean;
+  /** The question a `needs-you` notice asks. */
+  question?: string;
+};
+
+type Held = NoticeNews & {
   /** When the chat's news came. */
   at: number;
   fromPhone: boolean;
   notice: PhoneNotice;
-  /** The question a `needs-you` notice asks. */
-  question?: string;
   /** Whether a scheduled run is what finished. */
   scheduled: boolean;
   /** Whether the computer they were using was given it to show. */
@@ -183,7 +189,7 @@ export function createPhoneNotices({
   /** None where the chat can't be read, as when the host process ends meanwhile. */
   standingOf: (
     chat: ChatId,
-    question?: string,
+    news: NoticeNews,
   ) => Promise<ChatStanding | undefined>;
   whereabouts: () => Promise<Whereabouts>;
 }) {
@@ -200,7 +206,7 @@ export function createPhoneNotices({
   let looks = Promise.resolve();
 
   const read = async (one: Held) => {
-    const standing = await standingOf(one.notice.chat, one.question);
+    const standing = await standingOf(one.notice.chat, one);
     if (standing) {
       one.wasUnread ||=
         standing.unread && Date.now() - one.at >= MARK_STANDS_MS;
@@ -335,10 +341,11 @@ export function createPhoneNotices({
     offer: (
       notice: PhoneNotice,
       {
+        cutOff = false,
         fromPhone,
         question,
         scheduled = false,
-      }: { fromPhone: boolean; question?: string; scheduled?: boolean },
+      }: NoticeNews & { fromPhone: boolean; scheduled?: boolean },
     ): Promise<void> => {
       if (!hasOtherDevice()) {
         return Promise.resolve();
@@ -346,6 +353,7 @@ export function createPhoneNotices({
       gathering = gathering.filter((one) => one.notice.chat !== notice.chat);
       held.set(notice.chat, {
         at: Date.now(),
+        cutOff,
         fromPhone,
         notice,
         ...(question === undefined ? {} : { question }),

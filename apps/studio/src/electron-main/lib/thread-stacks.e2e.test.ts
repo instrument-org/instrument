@@ -1,6 +1,7 @@
-// land: every landing. It checks what the engine does with the sampler's
-// question, so an Electron upgrade can break it, which `vitest related` cannot
-// trace; scripts/land.sh always runs it.
+// land: every landing
+// turn end: packages/shared/src/thread-stacks.ts, pnpm-workspace.yaml
+// It checks what the engine does with the sampler's question, so an Electron
+// upgrade can break it, which `vitest related` cannot trace.
 import {
   describeStack,
   type StackAnswer,

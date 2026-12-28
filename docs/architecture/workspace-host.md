@@ -87,6 +87,7 @@ When a run ends:
 - Each stream main follows is opened again on the next run and read again whole ([`follow-host.ts`](../../apps/studio/src/electron-main/lib/follow-host.ts)). A window gets a new port and calls each of its streams again. What it draws from them stays as it last was, and a setting the workspace saves can't be changed until then ([`use-is-workspace-up.ts`](../../apps/studio/src/client/hooks/use-is-workspace-up.ts)): a call made meanwhile would wait for that run.
 - Main ends the process trees the run started (`processes.treeStarted`) and its shells.
 - The next run reads the turns it cut off as interrupted, and takes up the scheduled runs it had under way.
+- The next run goes on with an ask the person settled since the app launched (`launchedAt`) and the run ended before telling the chat, such as an app they had just connected: the chat's turn starts as it would have. One settled before the launch only leaves a note ([`drive-asks.ts`](../../packages/workspace/src/lib/chat/drive-asks.ts)).
 - After an end that cut off its run (`CUT_OFF`: a crash, or a kill from outside the app such as Force Quit or the system ending it for memory, outside the quit), each chat the facts last had at work (by `Chat.working`, so a chat waiting on a question while a task of its works counts) gets the notification its settling would have, saying it was interrupted (`notifyTurnsCutOff`): no settle comes for a turn cut off, and the run that could be asked has ended.
 
 ## Quit

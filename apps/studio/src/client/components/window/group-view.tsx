@@ -325,7 +325,10 @@ const DrawnGroup = memo(function DrawnGroup({
   );
 });
 
-/** Scrolls a group's row the least that shows the side with the keyboard. */
+/** How wide the focused side's line (`FOCUSED_SIDE`) is, in layout px, outside its card. */
+const FOCUSED_SIDE_LINE = 2;
+
+/** Scrolls a group's row the least that shows the side with the keyboard, its line included. */
 function showSideWithKeyboard(scroller: HTMLElement) {
   const side = scroller.querySelector<HTMLElement>(
     "[data-group-side][data-keyboard]",
@@ -334,9 +337,9 @@ function showSideWithKeyboard(scroller: HTMLElement) {
     return;
   }
   scroller.scrollLeft = scrollToShow({
-    end: side.offsetLeft + side.offsetWidth,
+    end: side.offsetLeft + side.offsetWidth + FOCUSED_SIDE_LINE,
     scroll: scroller.scrollLeft,
-    start: side.offsetLeft,
+    start: side.offsetLeft - FOCUSED_SIDE_LINE,
     view: scroller.clientWidth,
   });
 }

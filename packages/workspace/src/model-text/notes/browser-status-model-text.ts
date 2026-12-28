@@ -17,7 +17,6 @@ type Tab = Status["tabs"][number];
  * works in it, and, where the part carries the group (a task's first
  * message), what is on screen and the group's tabs that are not pages.
  * `reader` is the session the note is for, which reads itself as "you".
- * What a page costs is stored, never told.
  */
 export function browserStatusModelNote(data: Status, reader?: string) {
   const closed = closedNote(data.closed ?? []);
@@ -271,8 +270,8 @@ function changeKey(tab: Tab) {
  * The pages that changed since the note before, in the whole note's words:
  * one opened, one gone, one that went to another address (its fragment
  * aside), and one whose worker changed, started or stopped. Its title, its
- * place on screen, sleep and what it costs are no news, so nothing (an empty
- * string) is said for them alone.
+ * place on screen and sleep are no news, so nothing (an empty string) is said
+ * for them alone.
  */
 export function browserStatusChangesModelNote(
   before: Status,

@@ -95,10 +95,6 @@ function makeMain() {
     getTargetAddress: (target) =>
       target === targetId ? `${guest.url}#moved` : undefined,
     getTargetMeta: (target) => (target === targetId ? { partitionDir } : null),
-    guestCost: (target) =>
-      target === targetId
-        ? { cpuPercent: 12.5, memoryBytes: 1024, sharedWith: [otherTarget] }
-        : null,
     hasNoWindow: false,
     humanCheck: (target) =>
       Promise.resolve(

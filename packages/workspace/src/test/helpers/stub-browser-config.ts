@@ -16,7 +16,6 @@ export function createStubBrowserConfig(): BrowserConfig {
     takeTabSoundNews: () => Promise.resolve([]),
     getTargetMeta: () => null,
     hasNoWindow: false,
-    guestCost: () => null,
     isGuestAsleep: () => false,
     personInputAt: () => undefined,
     // No guest is ever live here, so none has a page to draw.

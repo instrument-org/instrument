@@ -6,14 +6,13 @@ import {
 } from "./browser-status-model-text";
 
 describe("browserStatusModelNote", () => {
-  it("groups the pages by site, and leaves out what each costs", () => {
+  it("groups the pages by site, each with who opened it and where it stands", () => {
     expect(
       browserStatusModelNote({
         status: "tabs",
         tabs: [
           {
             id: "t1",
-            memoryMb: 120,
             onScreen: true,
             openedBy: "handed",
             title: "Inbox",
@@ -21,9 +20,7 @@ describe("browserStatusModelNote", () => {
           },
           {
             asleep: true,
-            cpuPercent: 7,
             id: "t2",
-            memoryMb: 310,
             onScreen: false,
             openedBy: "task",
             title: "Play these",
@@ -32,10 +29,8 @@ describe("browserStatusModelNote", () => {
           },
           {
             id: "t3",
-            memoryMb: 80,
             onScreen: false,
             openedBy: "task",
-            sharedWith: ["t4"],
             unloadsInMin: 5,
             url: "https://example.com/",
           },
@@ -157,7 +152,6 @@ describe("the pages a task starts with, and what changes after", () => {
   const pages = [
     {
       id: "tab_01XWEK8T",
-      memoryMb: 400,
       openedBy: "task" as const,
       openedIn: { session: CHAT },
       title: "Venue for the March meeting - work@example.com - Gmail",
@@ -167,7 +161,6 @@ describe("the pages a task starts with, and what changes after", () => {
     {
       asleep: true,
       id: "tab_01PCTB7T",
-      memoryMb: 300,
       onScreen: false,
       title: "library room - work@example.com - Gmail",
       url: "https://mail.google.com/mail/u/0/#search/library-room",
@@ -242,7 +235,7 @@ describe("the pages a task starts with, and what changes after", () => {
       `);
   });
 
-  it("tells the chat what opened, closed, moved on, or changed hands, and nothing for what a page costs", () => {
+  it("tells the chat what opened, closed, moved on, or changed hands", () => {
     const [mail, search, held, personal] = pages;
     // The text the model reads, pinned so review shows a change to it.
     expect(
@@ -253,7 +246,6 @@ describe("the pages a task starts with, and what changes after", () => {
           tabs: [
             {
               ...mail!,
-              memoryMb: 900,
               title: "Inbox (4) - work@example.com - Gmail",
               url: "https://mail.google.com/mail/u/0/#inbox",
             },
@@ -283,7 +275,7 @@ describe("the pages a task starts with, and what changes after", () => {
     `);
   });
 
-  it("says nothing when only a page's memory, sleep or title changed", () => {
+  it("says nothing when only a page's sleep or title changed", () => {
     expect(
       browserStatusChangesModelNote(
         { status: "tabs", tabs: pages },
@@ -292,7 +284,6 @@ describe("the pages a task starts with, and what changes after", () => {
           tabs: pages.map((page) => ({
             ...page,
             asleep: true,
-            memoryMb: 1200,
             title: `${page.title} (2)`,
           })),
         },

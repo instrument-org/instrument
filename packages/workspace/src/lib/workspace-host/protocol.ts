@@ -96,7 +96,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 38;
+export const HOST_PROTOCOL_VERSION = 39;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -1072,7 +1072,6 @@ export const ANSWERED_IN_HOST = {
   "apps.storedFor": "host",
   "browser.getTargetAddress": "mirror",
   "browser.getTargetMeta": "mirror",
-  "browser.guestCost": "mirror",
   "browser.isGuestAsleep": "mirror",
   "browser.pageSight": "mirror",
   "browser.personInputAt": "mirror",

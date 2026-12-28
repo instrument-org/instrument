@@ -11,8 +11,6 @@ interface GuestState {
   address?: string;
   /** `isGuestAsleep`. */
   asleep: boolean;
-  /** `guestCost`. */
-  cost: ReturnType<BrowserConfig["guestCost"]>;
   /** `getTargetMeta`. */
   meta: { partitionDir: AbsolutePath };
   /** `personInputAt`; absent while nobody has. */
@@ -36,7 +34,6 @@ export interface BrowserState {
 export type BrowserReadName =
   | "getTargetAddress"
   | "getTargetMeta"
-  | "guestCost"
   | "isGuestAsleep"
   | "pageSight"
   | "personInputAt"
@@ -63,7 +60,6 @@ export function browserStateOf(
     const sight = browser.pageSight(targetId);
     guests[targetId] = {
       asleep: browser.isGuestAsleep(targetId),
-      cost: browser.guestCost(targetId),
       meta,
       soundNews: withSoundNews.has(targetId),
       ...(address === undefined ? {} : { address }),
@@ -85,7 +81,6 @@ export function browserReads(state: {
   return {
     getTargetAddress: (targetId) => guestOf(targetId)?.address,
     getTargetMeta: (targetId) => guestOf(targetId)?.meta ?? null,
-    guestCost: (targetId) => guestOf(targetId)?.cost ?? null,
     isGuestAsleep: (targetId) => guestOf(targetId)?.asleep ?? false,
     pageSight: (targetId) => guestOf(targetId)?.sight,
     personInputAt: (targetId) => guestOf(targetId)?.personInputAt,

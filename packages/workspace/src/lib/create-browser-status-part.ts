@@ -7,8 +7,6 @@ import { BLANK_PAGE_URL } from "./browser-state";
 import { agentSpellingOfFileUrls } from "./local-page-address";
 import { sessionLayout } from "./session-layout";
 import {
-  agentTabIdOf,
-  type ChatPageTab,
   chatTabs,
   type ChatTabsOptions,
   takeClosedTabs,
@@ -150,18 +148,15 @@ async function chatTabsStatus({
     const task = tasks.find((each) => each.id === session);
     return task ? { handle: task.handle, session } : { session };
   };
-  const listed = answer.pages;
   const tabs = await Promise.all(
-    listed.map(async (tab) => {
+    answer.pages.map(async (tab) => {
       const { targetId } = tab;
       const loaded = browser.getTargetMeta(targetId) !== null;
       const { title, url } = tabPage(browser, targetId, {
         listed: loaded ? undefined : tab,
         titles,
       });
-      const standing = loaded
-        ? tabStanding(browser, targetId, listed)
-        : undefined;
+      const standing = loaded ? tabStanding(browser, targetId) : undefined;
       // Kept by the tab's id, or by its page's, as an earlier build kept it.
       const opened = openedTabs.find(
         (each) => each.id === tab.id || each.id === targetId,
@@ -194,28 +189,17 @@ async function chatTabsStatus({
 }
 
 /**
- * Where a tab stands and what it costs, coarse enough that the note reads
- * the same from turn to turn while nothing much changes: memory to 100 MB,
- * CPU to 10 percent and none under 10. How long until an unused page
- * unloads is left out, since it changes with every minute that passes.
+ * Whether a tab is on screen and whether its page is asleep. How long until
+ * an unused page unloads is left out, since it changes with every minute
+ * that passes.
  */
 function tabStanding(
-  browser: Pick<BrowserConfig, "guestCost" | "isGuestAsleep" | "pageSight">,
+  browser: Pick<BrowserConfig, "isGuestAsleep" | "pageSight">,
   targetId: BrowserTargetId,
-  listed: ChatPageTab[] | undefined,
 ) {
   const sight = browser.pageSight(targetId);
-  const cost = browser.guestCost(targetId);
-  const cpu = cost ? Math.round(cost.cpuPercent / 10) * 10 : 0;
   return {
     ...(sight ? { onScreen: sight.drawn } : {}),
     ...(browser.isGuestAsleep(targetId) ? { asleep: true } : {}),
-    ...(cost
-      ? { memoryMb: Math.max(100, Math.round(cost.memoryBytes / 1e8) * 100) }
-      : {}),
-    ...(cpu >= 10 ? { cpuPercent: cpu } : {}),
-    ...(cost && cost.sharedWith.length > 0
-      ? { sharedWith: cost.sharedWith.map((id) => agentTabIdOf(listed, id)) }
-      : {}),
   };
 }

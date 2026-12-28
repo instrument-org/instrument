@@ -155,17 +155,6 @@ export function pageTabNamed(
 }
 
 /**
- * The id agents name the tab a page draws by: the tab's, for a page the
- * window lists, else the page's own.
- */
-export function agentTabIdOf(
-  tabs: readonly ChatPageTab[] | undefined,
-  targetId: string,
-): string {
-  return tabs?.find((tab) => tab.targetId === targetId)?.id ?? targetId;
-}
-
-/**
  * The id agents name a tab an agent opened by, from its entry in the chat's
  * state: the tab's, or, for an entry an earlier build kept by its page's
  * id, the tab that page draws.

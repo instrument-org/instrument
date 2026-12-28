@@ -9,9 +9,9 @@ import { type BrowserState } from "@instrument-org/workspace/workspace-host-prot
 import { readOnChange } from "./read-on-change";
 
 /**
- * How often the guests are read again with no change heard: what a guest
- * costs is a reading taken at most this often (`guest-cost.ts`), and an
- * agent's work in a page out of sight is told no sooner.
+ * How often the guests are read again with no change heard: an agent's work
+ * in a page out of sight, which moves when the page was last left alone
+ * (`pageSight`), is told no sooner.
  */
 export const GUESTS_READ_AGAIN_MS = 5000;
 

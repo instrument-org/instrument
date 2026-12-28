@@ -127,18 +127,6 @@ export interface BrowserConfig {
    */
   hasNoWindow: boolean;
   /**
-   * What the guest's renderer process costs, from the main process's process
-   * metrics: its memory, and its CPU averaged since the previous reading
-   * (taken at most every few seconds). Null for a guest with no process.
-   * `sharedWith` names the other guests the same process draws, whose cost
-   * this is too.
-   */
-  guestCost: (targetId: BrowserTargetId) => null | {
-    cpuPercent: number;
-    memoryBytes: number;
-    sharedWith: BrowserTargetId[];
-  };
-  /**
    * When a person last clicked, tapped or typed in the guest, in ms since the
    * epoch, by the guest's own record of input: an agent's dispatched input is
    * not counted. Undefined when nobody has since it was made.

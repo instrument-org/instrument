@@ -5,13 +5,16 @@
  * writes down when it last beat beside its counter, and the worker, once the
  * thread is late enough for its stall monitor to log it, asks the thread's
  * own inspector for one stack: `new Error().stack`, evaluated on the thread
- * through a session the worker connects for that one question. V8 answers at
- * its next interrupt check, in the middle of a loop that never yields, so the
- * stack is the code that was running.
+ * through a session the worker connects for that one question. Electron runs
+ * no JavaScript for an inspector message that interrupts a running loop, so
+ * the worker pauses the thread as a debugger would, which V8 does at its next
+ * interrupt check, and the thread answers from the pause: the stack is the
+ * code that was running.
  *
- * Nothing is paused, profiled or left enabled, and no debugger port opens:
- * the session exists from the question to its answer. One stack is asked for
- * per stall, and none while the thread keeps time.
+ * The pause lasts until the worker has the answer, a few milliseconds.
+ * Nothing is profiled or left enabled, and no debugger port opens: the
+ * session exists from the question to its answer. One stack is asked for per
+ * stall, and none while the thread keeps time.
  *
  * A thread inside a native call (a synchronous file read), in garbage
  * collection, or not running at all answers only once it is back in
@@ -166,21 +169,40 @@ type Inspector = typeof import("node:inspector");
 /**
  * Asks the process's main thread for its stack once, from a worker. `done`
  * gets the answer whenever the thread gives it, which for a thread stuck
- * outside JavaScript is when it comes back.
+ * outside JavaScript is when it comes back. The question does not keep the
+ * worker running; a timer of the worker's has to.
+ *
+ * `Runtime.evaluate` waits for the thread's event loop or a pause, where the
+ * `Debugger` methods are taken in the middle of a loop
+ * (`CanDispatchFromV8Interrupt`, Electron's patch to Node's
+ * `main_thread_interface.cc`). A thread that answers without the pause is
+ * never paused, and one already at a debugger's breakpoint answers there and
+ * is left at it.
  */
 export function askThreadForStack(
   inspector: Inspector,
   done: (answer: StackAnswer) => void,
 ) {
   const asked = performance.now();
+  let answered = false;
+  let paused = false;
+  /** When the thread took its first message, before the time enabling the debugger takes it. */
+  let reachedMs: number | undefined;
   try {
     const session = new inspector.Session();
     session.connectToMainThread();
+    session.once("Debugger.paused", () => {
+      paused = true;
+    });
     session.post(
       "Runtime.evaluate",
       { expression: "new Error().stack", returnByValue: true, silent: true },
       (error, reply) => {
-        const waitedMs = performance.now() - asked;
+        answered = true;
+        const waitedMs = reachedMs ?? performance.now() - asked;
+        if (paused) {
+          session.post("Debugger.resume");
+        }
         session.disconnect();
         // `value` is whatever the expression gave, which a stack formatter
         // the app replaced could make something other than text.
@@ -196,6 +218,17 @@ export function askThreadForStack(
         });
       },
     );
+    // Does nothing but reply.
+    session.post("Debugger.disable", () => {
+      if (!answered) {
+        reachedMs = performance.now() - asked;
+      }
+    });
+    session.post("Debugger.enable", () => {
+      if (!answered) {
+        session.post("Debugger.pause");
+      }
+    });
   } catch (error) {
     done({ failed: error instanceof Error ? error.message : String(error) });
   }

@@ -784,6 +784,50 @@ describe("ChatRecords", () => {
       });
       stopListening();
     });
+
+    it.each([
+      [
+        "says nothing of its folder being moved away meanwhile",
+        (dir: string) => fs.rm(dir, { recursive: true }),
+        [],
+      ],
+      [
+        "reports a write that fails otherwise",
+        () =>
+          Promise.reject(
+            Object.assign(new Error("no space left"), { code: "ENOSPC" }),
+          ),
+        ["no space left"],
+      ],
+    ])("%s", async (_, onceMade, expected) => {
+      await asked();
+      await records.service.dispose();
+      const reported = new Set<string>();
+      const next = new ChatRecords({
+        app: "0.0.0-test",
+        device: DEVICE_A,
+        dirOf: records.dirOf,
+        fsync: false,
+        onError: (error) => {
+          reported.add(error instanceof Error ? error.message : String(error));
+        },
+      });
+      const { mkdir } = fs;
+      const making = vi
+        .spyOn(fs, "mkdir")
+        .mockImplementation(async (dir, options) => {
+          const made = await mkdir(dir, options);
+          if (dir === records.dirOf(CHAT)) {
+            await onceMade(dir);
+          }
+          return made;
+        });
+      await next.read(CHAT);
+      await next.dispose();
+      expect(making).toHaveBeenCalled();
+      making.mockRestore();
+      expect([...reported]).toEqual(expected);
+    });
   });
 
   it("names the message each turn began from, and the ask its notes name", async () => {

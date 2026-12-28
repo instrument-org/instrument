@@ -2883,6 +2883,15 @@ code[data-stream-frame=""] {
     }
   }
 
+  /* Level with the first choice's label, whose line is 2px taller. */
+  &
+    .markdown-table-row:first-child
+    .markdown-table-frame
+    > table:not([data-stack="options"])
+    th {
+    padding-top: 0.0625rem;
+  }
+
   /* Its cells are smaller than the ones its fit was estimated from. */
   & .markdown-table-frame > table[data-narrow="scroll"] {
     min-width: 100%;

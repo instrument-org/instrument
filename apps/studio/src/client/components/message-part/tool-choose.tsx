@@ -297,7 +297,7 @@ export function QuestionCard({
       easing: `cubic-bezier(${FOLD_TRANSITION.ease.join(", ")})`,
     };
     // Clipped above and below alone, since the rows reach past its sides.
-    const clipPath = "inset(0 -0.875rem)";
+    const clipPath = "inset(0 -0.6875rem)";
     shown.animate(
       [
         { clipPath, height: `${String(heightBefore.current)}px` },
@@ -480,7 +480,7 @@ export function QuestionCard({
           className={cn(
             isShowingPick &&
               isSeveral &&
-              "animate-out delay-200 duration-120 fill-mode-forwards fade-out-0 slide-out-to-left-18 motion-reduce:animate-none",
+              "animate-out delay-200 duration-120 fade-out-0 fill-mode-forwards slide-out-to-left-18 motion-reduce:animate-none",
           )}
         >
           <ChatBoxHead
@@ -920,7 +920,7 @@ function DetailArea({
   return (
     <div
       className={cn(
-        "question-detail relative min-h-16 min-w-0 flex-1 rounded-lg bg-(--question-shade)",
+        "question-detail relative -mr-1.5 min-h-16 min-w-0 flex-1 rounded-lg bg-(--question-shade)",
         shown === choices[0] && "rounded-tl-none",
         isCut && "cursor-pointer",
       )}
@@ -979,13 +979,14 @@ function DetailArea({
 /**
  * A choice's description over its detail. The description's line ends clear
  * of the corner the open button stands in, and a detail with no such line
- * over it keeps clear of it itself.
+ * over it keeps clear of it itself. The first line is level with the first
+ * choice's label.
  */
 function DetailContent({ choice }: { choice: Choice }) {
   if (!choice.detail) {
     return (
       <p
-        className="overflow-y-auto scroll-fade-y py-2 pr-8 pl-3 text-xs leading-4.5 text-muted-foreground"
+        className="overflow-y-auto scroll-fade-y pt-1.75 pr-8 pb-2 pl-3 text-xs leading-4.5 text-muted-foreground"
         data-may-cut=""
         data-restated=""
       >
@@ -997,7 +998,7 @@ function DetailContent({ choice }: { choice: Choice }) {
     <>
       {choice.description ? (
         <p
-          className="mt-2 mr-8 mb-1 ml-3 line-clamp-2 shrink-0 text-xs leading-4.5 text-muted-foreground @2xl/question:hidden"
+          className="mt-1.75 mr-8 mb-1 ml-3 line-clamp-2 shrink-0 text-xs leading-4.5 text-muted-foreground @2xl/question:hidden"
           data-may-cut=""
         >
           {choice.description}
@@ -1005,8 +1006,8 @@ function DetailContent({ choice }: { choice: Choice }) {
       ) : null}
       <div
         className={cn(
-          "min-h-0 flex-1 overflow-y-auto scroll-fade-y pb-2 pl-3 @2xl/question:pt-2 @2xl/question:pr-8",
-          choice.description ? "pr-3" : "pt-2 pr-8",
+          "min-h-0 flex-1 overflow-y-auto scroll-fade-y pb-2 pl-3 @2xl/question:pt-1.5 @2xl/question:pr-8",
+          choice.description ? "pr-3" : "pt-1.5 pr-8",
         )}
         data-may-cut=""
       >
@@ -1064,8 +1065,8 @@ function ChoiceList({
     // fade is a mask, so it comes out to whatever the box is drawn on.
     <div
       className={cn(
-        "relative -ml-2 flex max-h-[calc(var(--conversation-height)*0.4)] flex-col gap-0.5 overflow-y-auto scroll-fade-none *:shrink-0",
-        !isBesideDetail && "-mr-2",
+        "relative -ml-1.5 flex max-h-[calc(var(--conversation-height)*0.4)] flex-col gap-0.5 overflow-y-auto scroll-fade-none *:shrink-0",
+        !isBesideDetail && "-mr-1.5",
         more.above && "mask-t-from-[calc(100%-2.5rem)]",
         more.below && "mask-b-from-[calc(100%-2.5rem)]",
       )}
@@ -1429,7 +1430,7 @@ function rowClassName(isSelected: boolean) {
   // The ring sits inside the row: the list scrolls, and clips anything
   // drawn past its sides.
   return cn(
-    "flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] leading-5 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring/60 short:py-1",
+    "flex w-full items-start gap-2.5 rounded-lg p-1.5 text-left text-[13px] leading-5 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring/60 short:py-1",
     isSelected
       ? "bg-foreground/6 text-foreground"
       : "text-muted-foreground transition-opacity group-data-showing-pick/question:opacity-35 hover:bg-foreground/3 hover:text-foreground group-data-pointer-resting/question:hover:bg-transparent group-data-pointer-resting/question:hover:text-muted-foreground focus-visible:bg-foreground/3 focus-visible:text-foreground",

@@ -444,6 +444,47 @@ it.each([800, 420])(
   },
 );
 
+it("leaves the same room at both sides of a card's choices and detail", async () => {
+  const { area, screen } = await renderDetail(800);
+  const card = screen.container
+    .querySelector(".chat-box")!
+    .getBoundingClientRect();
+  const row = screen
+    .getByRole("radio", { name: /Table/ })
+    .element()
+    .getBoundingClientRect();
+  expect(card.right - area().getBoundingClientRect().right).toBeCloseTo(
+    row.left - card.left,
+    0,
+  );
+});
+
+it("sets a detail's first line level with the first choice's label", async () => {
+  const { screen, shown } = await renderDetail(800);
+  const middle = (element: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const box = range.getBoundingClientRect();
+    return box.top + box.height / 2;
+  };
+  const label = middle(screen.getByText("Table", { exact: true }).element());
+  await expect.poll(() => shown().querySelector("th")).not.toBeNull();
+  expect(Math.abs(middle(shown().querySelector("th")!) - label)).toBeLessThan(
+    1,
+  );
+
+  screen
+    .getByRole("radio", { name: /One-page summary/ })
+    .element()
+    .focus();
+  await expect
+    .poll(() => shown().querySelector("[data-restated]"))
+    .not.toBeNull();
+  expect(
+    Math.abs(middle(shown().querySelector("[data-restated]")!) - label),
+  ).toBeLessThan(1);
+});
+
 it("keeps a narrow chat's detail the same height with the pointer on it", async () => {
   const { area } = await renderDetail(420);
   const before = area().getBoundingClientRect().height;

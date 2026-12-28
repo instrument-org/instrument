@@ -9,7 +9,8 @@ import { type ComponentProps, type ReactNode } from "react";
  * all start at one left edge.
  *
  * It fills its column up to 560px. One docked over the reply box is `isWide`,
- * as wide as the box it stands over.
+ * as wide as the box it stands over, with its contents as far from its edges as
+ * the reply box's words and buttons are from theirs: 12px, the border included.
  */
 export function ChatBox({
   children,
@@ -21,8 +22,8 @@ export function ChatBox({
     <div
       {...props}
       className={cn(
-        "w-full min-w-0 chat-box px-3.5 py-3",
-        !isWide && "max-w-140",
+        "w-full min-w-0 chat-box py-3",
+        isWide ? "px-2.75" : "max-w-140 px-3.5",
         className,
       )}
     >

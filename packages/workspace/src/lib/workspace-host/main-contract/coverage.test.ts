@@ -14,7 +14,15 @@ import { mainStateOf } from "../main-state";
 import { CROSSINGS, type MainState, type StartValues } from "../protocol";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
 import { servicesOfConfig } from "../../../test/helpers/services-of-config";
-import { configFromMain, mainClientOver, mainLinkOver, serveMain } from ".";
+import {
+  mainClientOver,
+  mainLinkOver,
+  processWideFromMain,
+  serveMain,
+  servicesFromMain,
+} from ".";
+import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
+import { servicesAsConfig } from "../../config-of-services";
 
 type AnyFunction = (...args: never[]) => unknown;
 
@@ -213,7 +221,7 @@ function hostConfigOverPort(reached: Set<string>) {
   const state = createSnapshot<MainState>("Main's state");
   state.set(mainStateOf(mainConfig));
   const failures: unknown[] = [];
-  const host = configFromMain({
+  const parts = {
     main: mainClientOver(mainLinkOver(client, (error) => failures.push(error))),
     start: {
       canAnswerTabAsks: true,
@@ -224,6 +232,10 @@ function hostConfigOverPort(reached: Set<string>) {
       viewRule: { chatCopies: [], refused: [], viewable: [], work: [] },
     },
     state,
+  };
+  const host = servicesAsConfig({
+    processWide: processWideFromMain(parts),
+    services: servicesFromMain({ ...parts, modelCaches: NOOP_MODEL_CACHES }),
   });
   return { failures, host };
 }

@@ -10,6 +10,7 @@ import { StoreId } from "../../schemas/store-id";
 import { browserTargetOf } from "../../types";
 import { publisher } from "../publisher";
 import { browser } from "./browser";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 const CHAT = ChatIdSchema.parse("2026-11-08-shop");
 
@@ -22,6 +23,8 @@ vi.mock("../../lib/chat/activity", () => ({
 }));
 
 const context = {
+  hasStarted: true,
+  services: createMockServices({ workspace: {} as Workspace }),
   workspaceConfig: getWorkspaceConfig(),
   // The handler sends the workspace nothing.
   workspaceRef: {} as Workspace,

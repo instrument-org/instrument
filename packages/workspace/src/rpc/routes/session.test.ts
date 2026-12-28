@@ -41,6 +41,7 @@ import {
   type WorkspaceCall,
 } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 // Whether a session has a turn running is the workspace's to say,
 // which a test has none of: none is, so a wake would start one, and no task
@@ -72,6 +73,8 @@ const workspaceRef = recordingWorkspace({
   },
 });
 const context = () => ({
+  hasStarted: true,
+  services: createMockServices({ workspace: workspaceRef }),
   workspaceConfig: getWorkspaceConfig(),
   workspaceRef,
 });
@@ -85,7 +88,9 @@ beforeAll(() => {
     rootDir: WorkspaceDirSchema.parse(root),
   });
   startJobWake(workspaceRef);
-  startChatWake(workspaceRef, { askActions: askActionsFor(workspaceRef) });
+  startChatWake(workspaceRef, {
+    askActions: askActionsFor(workspaceRef),
+  });
 });
 
 afterEach(async () => {

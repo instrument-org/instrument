@@ -1,6 +1,5 @@
 import { AIGatewayModelURI, fetchModel } from "@instrument-org/ai-gateway";
 
-import { type Workspace } from "../../src/lib/workspace";
 import { ensureChat } from "../../src/lib/chat/chat-records";
 import { addChildTask } from "../../src/lib/chat/children";
 import { grantFolder } from "../../src/lib/chat/grants";
@@ -14,11 +13,11 @@ import { type LayoutRead } from "../../src/schemas/group-layout";
 import { type SessionMessageDataPart } from "../../src/schemas/session/message-data-part";
 import { StoreId } from "../../src/schemas/store-id";
 import { type ChatId } from "../../src/schemas/chat-id";
-import { type WorkspaceConfig } from "../../src/types";
 import { noteWindowSend } from "../../src/lib/chat/window-sends";
 import { seedChatHistory, type SeededTurn } from "./seed-chat-history";
 import { type StartsTask, startTaskForChat } from "./start-task";
 import { report } from "../../src/lib/reporter";
+import { type WorkspaceServices } from "../../src/lib/workspace-services";
 
 /** The stand-in window's web contents, as a send from it names it. */
 const STAND_IN_WINDOW = 1;
@@ -95,16 +94,13 @@ export async function startRun(
     /** What the window had on screen, as the note on the first message. */
     viewing?: SessionMessageDataPart.ViewContextDataPart;
   },
-  {
-    workspaceConfig,
-    workspaceRef,
-  }: { workspaceConfig: WorkspaceConfig; workspaceRef: Workspace },
+  services: WorkspaceServices,
 ): Promise<{ id: ChatId; sessionId: StoreId.Session }> {
   const uri = AIGatewayModelURI.Schema.parse(modelURI);
   const modelResult = await fetchModel({
     captureException: report,
-    configs: workspaceConfig.getAIProviderConfigs(),
-    modelCache: workspaceConfig.modelCache,
+    configs: services.models.getAIProviderConfigs(),
+    modelCache: services.models.modelCache,
     modelURI: uri,
   });
   if (!modelResult.ok) {
@@ -146,7 +142,7 @@ export async function startRun(
     await enqueueWake({
       chatId,
       part: { data: startsOnRun.run, type: "data-scheduledRun" },
-      workspaceRef,
+      workspaceRef: services.workspace,
     });
     return { id: chatId, sessionId };
   }
@@ -191,7 +187,7 @@ export async function startRun(
     return { id: chatId, sessionId };
   }
 
-  workspaceRef.createSession({
+  services.workspace.createSession({
     id: chatId,
     message,
     model,

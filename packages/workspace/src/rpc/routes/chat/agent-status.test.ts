@@ -7,6 +7,7 @@ import { StoreId } from "../../../schemas/store-id";
 import { chatFor } from "../../../test/helpers/chat-record";
 import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
 import { agentStatus } from "./agent-status";
+import { createMockServices } from "../../../test/helpers/mock-services";
 
 /** A session actor, as far as the counts read one. */
 function sessionActor({ alive }: { alive: boolean }) {
@@ -31,7 +32,12 @@ describe("counting the work a quit would stop", () => {
     });
     const counts = async () => {
       const options = {
-        context: { workspaceConfig: getWorkspaceConfig(), workspaceRef },
+        context: {
+          hasStarted: true,
+          services: createMockServices({ workspace: workspaceRef }),
+          workspaceConfig: getWorkspaceConfig(),
+          workspaceRef,
+        },
       };
       const agents = await call(
         agentStatus.aliveAgentCount,

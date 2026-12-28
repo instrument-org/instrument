@@ -22,6 +22,7 @@ import {
   type WorkspaceCall,
 } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 // What the printer does with a job, which a test sets: no paper is sent.
 const printer = vi.hoisted(() => ({
@@ -68,6 +69,14 @@ const CARRIED_OUT = { timeout: 4000 };
 describe("the print card", () => {
   const sent: WorkspaceCall[] = [];
   const context = () => ({
+    hasStarted: true,
+    services: createMockServices({
+      workspace: recordingWorkspace({
+        onCall: (event) => {
+          sent.push(event);
+        },
+      }),
+    }),
     workspaceConfig: getWorkspaceConfig(),
     // A wake asks only `addMessage`, which hands a session its note.
     workspaceRef: recordingWorkspace({

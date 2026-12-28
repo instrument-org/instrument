@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { WorkspaceNotStartedError } from "../../workspace-not-started-error";
 import { type InboxHandlers } from "./inbox/handlers";
+import { createMockServices } from "../../../test/helpers/mock-services";
 
 /**
  * The inbox module afresh, so each test's batches are numbered from 1, with
@@ -19,6 +20,10 @@ async function freshInbox() {
 
 /** The context of a started workspace, whose config and actor nothing here reads. */
 const started: WorkspaceRPCContext = {
+  hasStarted: true,
+  services: createMockServices({
+    workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+  }),
   workspaceConfig:
     undefined as unknown as WorkspaceRPCContext["workspaceConfig"],
   workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
@@ -26,6 +31,8 @@ const started: WorkspaceRPCContext = {
 
 /** What the host's context is before the workspace has started: reading it throws. */
 const notStarted: WorkspaceRPCContext = {
+  hasStarted: true,
+  services: createMockServices(),
   get workspaceConfig(): never {
     throw new WorkspaceNotStartedError();
   },

@@ -21,7 +21,6 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { MessageChannel } from "node:worker_threads";
-import { pick } from "radashi";
 
 import { startModelStub } from "../../../../.agents/skills/studio-chrome-devtools/scripts/drive/model-stub.mjs";
 import { appCatalogChanges } from "../../src/lib/apps/catalog";
@@ -48,10 +47,14 @@ import {
   throwWireErrors,
 } from "../../src/lib/workspace-host/wire-error";
 import { workspaceLayout } from "../../src/lib/workspace-layout";
-import { type WorkspaceInput } from "../../src/lib/workspace";
+import { servicesAsConfig } from "../../src/lib/config-of-services";
 import { type WorkspaceRPCContext } from "../../src/rpc/base";
 import { configThroughMain } from "../../src/test/helpers/config-through-main";
-import { buildEvalWorkspace, type EvalWorkspace } from "../harness";
+import {
+  buildEvalWorkspace,
+  type EvalServices,
+  type EvalWorkspace,
+} from "../harness";
 import { systemTmpdir } from "../lib/eval-tmpdir";
 import { EVAL_MACHINE_DIR_NAME } from "../lib/run-record";
 import { sharedRuntimeDir } from "../lib/workspace-cleanup";
@@ -75,7 +78,6 @@ import {
   writeJSON,
   writeSnapshot,
 } from "./snapshot";
-import { type StartValues } from "../../src/lib/workspace-host/protocol";
 import { workspacePlaces } from "../../src/lib/workspace-places";
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, "../../../..");
@@ -158,56 +160,25 @@ function hearHostEvents(signal: AbortSignal) {
 /** How long a run's records copier is given to send what is left once its workspace stops. */
 const COPIER_FLUSH_MS = 5000;
 
-/** The input's values main hands the host as it starts it (`StartValues`). */
-const START_VALUE_NAMES = Object.keys({
-  appVersion: true,
-  deviceId: true,
-  directoryIconsDir: true,
-  documentReader: true,
-  knownFolders: true,
-  legacyTasks: true,
-  macAppsServer: true,
-  macHelperBinPath: true,
-  mxcExecPath: true,
-  nativeSandbox: true,
-  nodeExecEnv: true,
-  outputDir: true,
-  pnpmBinPath: true,
-  reasoningEffort: true,
-  registryDir: true,
-  rootDir: true,
-  runtimeDir: true,
-  seatbeltHelperPath: true,
-  systemSkillsDir: true,
-  tempFolders: true,
-  userDataDir: true,
-  uutilsDir: true,
-  uutilsOutsideSandbox: true,
-  uvBinPath: true,
-  workFoldersDir: true,
-  workspaceDbFile: true,
-  workspaceMachineDir: true,
-} satisfies Record<keyof StartValues, true>) as (keyof StartValues)[];
-
 /**
- * The input the harness built, with main's records copier started over its
+ * The services the harness built, with main's records copier started over its
  * workspace, as the app starts one, and the chat index read from the local
  * copy the workspace then keeps its chats in. The workspace's copier is the
- * host's, reaching main's client through main: the input is served as main
- * serves its config, with the copier among main's services, and handed
- * back as the host would have it, the copier installed before the workspace
+ * host's, reaching main's client through main: the services are served as main
+ * serves its own, with the copier among them, and handed back as the host
+ * would have them, the copier installed before the workspace
  * opens anything. What a stop closes goes in `closing`, and each batch of
  * notices that fails to post while its link is open goes in
  * `noticeFailures`.
  */
-function inputWithCopier(
+function servicesWithCopier(
   closing: (() => Promise<void> | void)[],
   noticeFailures: unknown[],
 ) {
-  return async (input: WorkspaceInput): Promise<WorkspaceInput> => {
-    const device = input.deviceId;
-    const folderDataDir = workspaceLayout(input.rootDir).dataDir;
-    const machineDir = input.workspaceMachineDir;
+  return async ({ start, ...given }: EvalServices): Promise<EvalServices> => {
+    const device = start.deviceId;
+    const folderDataDir = workspaceLayout(start.rootDir).dataDir;
+    const machineDir = start.workspaceMachineDir;
     const copier = new CopierClient({
       connect: () => copierInThisProcess({ device, folderDataDir, machineDir }),
       device,
@@ -216,7 +187,7 @@ function inputWithCopier(
     });
     copier.start();
     const stopCopier = () => copier.flushThenStop(COPIER_FLUSH_MS);
-    const fromMain = configThroughMain(input, {
+    const fromMain = configThroughMain(servicesAsConfig(given), {
       failed: (error) => {
         // A notice said as a stop closes the link has nowhere to go.
         if (error instanceof LinkClosedError) {
@@ -238,7 +209,7 @@ function inputWithCopier(
     });
     installCopierFromMain(fromMain.main, {
       deviceId: device,
-      rootDir: input.rootDir,
+      rootDir: start.rootDir,
       workspaceMachineDir: machineDir,
     });
     closing.push(async () => {
@@ -247,8 +218,9 @@ function inputWithCopier(
     });
     await loadChatIndex(localRecordsLayout(machineDir).chatsDir);
     return {
-      ...fromMain.config,
-      ...pick(input, START_VALUE_NAMES),
+      processWide: fromMain.processWide,
+      services: fromMain.services,
+      start,
     };
   };
 }
@@ -345,17 +317,11 @@ export async function runHeadless({
       providerConfigs: [providerConfig],
       registryDir: resolveRegistryDir(),
       runtimeDir: sharedRuntimeDir(),
-      throughMain: inputWithCopier(closing, noticeFailures),
+      throughMain: servicesWithCopier(closing, noticeFailures),
       workspaceRootDir,
     });
   const clientOf = (workspace: EvalWorkspace): CheckClient =>
-    routerClientOf(
-      {
-        workspaceConfig: workspace.workspaceRef.config,
-        workspaceRef: workspace.workspaceRef,
-      },
-      closing,
-    );
+    routerClientOf(workspace.context, closing);
 
   let workspace = await start();
   const deviceId = workspacePlaces().deviceId;

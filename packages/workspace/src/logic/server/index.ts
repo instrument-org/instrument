@@ -3,7 +3,7 @@ import { type AIGatewayApp } from "@instrument-org/ai-gateway";
 import { listenWithPortFallback } from "@instrument-org/shared";
 import { type ActorRefFrom, type AnyEventObject, fromCallback } from "xstate";
 
-import { type WorkspaceConfig } from "../../types";
+import { type WorkspaceAreas } from "../../lib/workspace-services";
 import { aiGatewayFetchOf } from "../ai-gateway";
 import { setAIGatewayFetch } from "../ai-gateway-fetch";
 import { DEFAULT_APPS_SERVER_PORT, LOOPBACK_HOST } from "./constants";
@@ -25,10 +25,13 @@ export const workspaceServerLogic = fromCallback<
   {
     aiGatewayApp: AIGatewayApp;
     parentRef: WorkspaceServerParentRef;
-    workspaceConfig: WorkspaceConfig;
+    services: Pick<WorkspaceAreas, "browser" | "hosted" | "models">;
   }
 >(({ input }) => {
-  setAIGatewayFetch(aiGatewayFetchOf(input));
+  const { browser, hosted, models } = input.services;
+  setAIGatewayFetch(
+    aiGatewayFetchOf({ aiGatewayApp: input.aiGatewayApp, hosted, models }),
+  );
 
   let server: null | ServerType = null;
 
@@ -52,11 +55,7 @@ export const workspaceServerLogic = fromCallback<
         report(new Error("Workspace server error", { cause: error }));
       });
 
-      setupCdpWebSocketBridge(
-        startedServer,
-        input.workspaceConfig,
-        input.parentRef,
-      );
+      setupCdpWebSocketBridge(startedServer, browser, input.parentRef);
 
       input.parentRef.send({
         type: "workspaceServer.started",

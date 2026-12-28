@@ -298,7 +298,7 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
   handleTaskCdpClient(
     ws as unknown as WebSocket,
     { sessionId, chatId: TASK_ID },
-    config,
+    config.browser,
     { send: vi.fn() } as unknown as WorkspaceServerParentRef,
   );
 

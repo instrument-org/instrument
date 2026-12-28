@@ -29,6 +29,7 @@ import { hostClientInProcess } from "../../../test/helpers/host-client-in-proces
 import { setMainServicesOverPort } from "../../../test/helpers/main-services-over-port";
 import { usePlaces } from "../../../test/helpers/use-places";
 import { withRecordsInPlace } from "../../../test/helpers/with-test-records";
+import { createMockServices } from "../../../test/helpers/mock-services";
 
 // The 1.x tasks' adoption into chats is the sweep's step a test makes fail.
 vi.mock(import("../../migrate-legacy-tasks"), async (importOriginal) => ({
@@ -38,6 +39,10 @@ vi.mock(import("../../migrate-legacy-tasks"), async (importOriginal) => ({
 
 function control() {
   const context: WorkspaceRPCContext = {
+    hasStarted: true,
+    services: createMockServices({
+      workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    }),
     workspaceConfig: getWorkspaceConfig(),
     // Nothing here reads the actor, so the cast spares the test booting a
     // workspace machine it would not use.

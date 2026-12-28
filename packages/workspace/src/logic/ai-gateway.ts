@@ -11,8 +11,10 @@ import {
 import { Hono } from "hono";
 
 import { tellApp } from "../lib/agent-news";
-import { type HostedLeases, type WorkspaceConfig } from "../types";
+import { type HostedLeases } from "../types";
+import { type HostedFeatures } from "../lib/hosted-features";
 import { joinHostedLine } from "../lib/hosted-line";
+import { type ModelAccess } from "../lib/model-access/model-access";
 import { report } from "../lib/reporter";
 import { workspacePlaces } from "../lib/workspace-places";
 
@@ -37,37 +39,32 @@ function limiterOverLeases(
 
 /**
  * A fetch that hands each request to the model gateway in this process, run
- * over the workspace's config: where provider credentials are added, and our
- * own platform's requests are paced.
+ * over the workspace's models and the platform's limiter: where provider
+ * credentials are added, and our own platform's requests are paced.
  */
 export function aiGatewayFetchOf({
   aiGatewayApp,
-  workspaceConfig,
+  hosted,
+  models,
 }: {
   aiGatewayApp: AIGatewayApp;
-  workspaceConfig: Pick<
-    WorkspaceConfig,
+  hosted: Pick<HostedFeatures, "hostedLimiter">;
+  models: Pick<
+    ModelAccess,
     | "getAIProviderConfigs"
-    | "hostedLimiter"
     | "refreshExpiredCredentials"
     | "replaceRefusedCredential"
   >;
 }): Fetch {
   const app = new Hono();
   app.use<string, AIGatewayEnv>(`${AI_GATEWAY_API_PATH}/*`, async (c, next) => {
-    if (workspaceConfig.refreshExpiredCredentials) {
-      c.set(
-        "refreshExpiredCredentials",
-        workspaceConfig.refreshExpiredCredentials,
-      );
+    if (models.refreshExpiredCredentials) {
+      c.set("refreshExpiredCredentials", models.refreshExpiredCredentials);
     }
-    if (workspaceConfig.replaceRefusedCredential) {
-      c.set(
-        "replaceRefusedCredential",
-        workspaceConfig.replaceRefusedCredential,
-      );
+    if (models.replaceRefusedCredential) {
+      c.set("replaceRefusedCredential", models.replaceRefusedCredential);
     }
-    c.set("getAIProviderConfigs", workspaceConfig.getAIProviderConfigs);
+    c.set("getAIProviderConfigs", models.getAIProviderConfigs);
     // What the gateway captures is the gateway's, wherever it runs.
     c.set("captureException", (error, context) => {
       report(error, {
@@ -78,8 +75,8 @@ export function aiGatewayFetchOf({
     c.set("reportPlatformRefusal", (refusal) => {
       tellApp({ refusal, type: "requestRefused" });
     });
-    if (workspaceConfig.hostedLimiter) {
-      c.set("hostedLimiter", limiterOverLeases(workspaceConfig.hostedLimiter));
+    if (hosted.hostedLimiter) {
+      c.set("hostedLimiter", limiterOverLeases(hosted.hostedLimiter));
       c.set("joinHostedLine", joinHostedLine);
     }
     c.set("clientInfo", {

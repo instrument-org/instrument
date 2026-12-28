@@ -23,11 +23,6 @@ import type { Session } from "../src/schemas/session";
 
 import { startWorkspace } from "../src/lib/workspace-host/start-workspace";
 import { prepareBundledSkills } from "../src/lib/prepare-bundled-skills";
-import {
-  type Workspace,
-  type WorkspaceInput,
-  workspaceConfigOf,
-} from "../src/lib/workspace";
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
 import { type StoredAppKey } from "../src/lib/apps/origin-bound";
 import { siteOf } from "../src/lib/apps/same-site";
@@ -91,7 +86,10 @@ import {
   connectMacApp,
   macAppsStandIn,
 } from "../src/test/helpers/mac-apps-launch";
-import { workspacePlaces } from "../src/lib/workspace-places";
+import {
+  workspacePlaces,
+  workspacePlacesOf,
+} from "../src/lib/workspace-places";
 import { setAdminRunner } from "../src/lib/permissions/run-as-admin";
 import { ActionLog, actionsDir } from "../src/lib/actions/log";
 import { type Action, type HistoryAction } from "../src/lib/actions/schema";
@@ -148,11 +146,21 @@ import { ensureChat } from "../src/lib/chat/chat-records";
 import { createProject, updateProject } from "../src/lib/chat/projects";
 import { StoreId } from "../src/schemas/store-id";
 import { type ApproximateLocation } from "../src/schemas/approximate-location";
-import { BrowserTargetIdSchema, type WorkspaceConfig } from "../src/types";
+import { BrowserTargetIdSchema } from "../src/types";
 import { makeToolBinIn } from "../scripts/lib/tool-bin-dir";
 import { newDeviceId } from "../src/lib/records/device-id";
 import { askedOnCard } from "../src/tools/connect-app-output";
 import { installReporter } from "../src/lib/reporter";
+import { type PreferenceReads } from "../src/lib/settings/preference-reads";
+import { type ProcessWide } from "../src/lib/config-of-services";
+import {
+  servicesOf,
+  type WorkspaceAreas,
+  type WorkspaceServices,
+} from "../src/lib/workspace-services";
+import { type StartValues } from "../src/lib/workspace-host/protocol";
+import { type WorkspaceRPCContext } from "../src/rpc/base";
+import { installedRecordsCopier } from "../src/lib/local-records/held-copies";
 
 /** The Seatbelt launcher the same build makes, which native commands start through. */
 const SEATBELT_LAUNCHER = path.resolve(
@@ -618,7 +626,7 @@ export interface EvalCase {
    * The app's Developer flags this case turns on (`isFeatureOn`). Like
    * `apps`, one set serves every case in a run.
    */
-  features?: Parameters<NonNullable<WorkspaceConfig["isFeatureOn"]>>[0][];
+  features?: Parameters<NonNullable<PreferenceReads["isFeatureOn"]>>[0][];
   /**
    * This case's own token cap, over the run's (`--max-run-tokens`), for a
    * long conversation whose legitimate total is past the default. It
@@ -795,6 +803,7 @@ export interface EvalCase {
   history?: (chat: {
     chatId: ChatId;
     modelURI: string;
+    services: WorkspaceServices;
     sessionId: StoreId.Session;
   }) => Promise<void>;
   /**
@@ -1073,7 +1082,7 @@ export async function buildEvalWorkspace(
     reasoningEffort,
     registryDir,
     runtimeDir,
-    throughMain = (input) => input,
+    throughMain = (given) => given,
     workspaceRootDir,
   }: {
     personFolder: string;
@@ -1082,13 +1091,11 @@ export async function buildEvalWorkspace(
     registryDir: string;
     runtimeDir: string;
     /**
-     * The input the workspace's config is built from, from the one built
-     * here: as it is, or as the workspace's host would have it from a main
-     * serving it.
+     * The services the workspace runs on, from those built here: as they
+     * are, or as the workspace's host would have them from a main serving
+     * them.
      */
-    throughMain?: (
-      input: WorkspaceInput,
-    ) => Promise<WorkspaceInput> | WorkspaceInput;
+    throughMain?: (given: EvalServices) => EvalServices | Promise<EvalServices>;
     workspaceRootDir: string;
   },
 ) {
@@ -1182,48 +1189,9 @@ export async function buildEvalWorkspace(
       _.unique(evals.flatMap((evalCase) => evalCase.macApps?.refused ?? [])),
     );
     await loadChatIndex(workspaceLayout(personFolder).chatsDir);
-    const input = await throughMain({
-      apps: appsConfig,
+    const start: StartValues = {
       appVersion: "0.0.0-test",
-      // No window, so a task starts a browser of its own; the stand-in
-      // answers for the window's tabs the conversation names.
-      browser: sharedChrome
-        ? sharedChrome.browser(createStubBrowserConfig())
-        : standInWindow.browser({
-            ...createStubBrowserConfig(),
-            hasNoWindow: true,
-          }),
-      // What the shared Chrome keeps, as the app reads its own browser's
-      // profile: its cookies, and every stand-in site and page a case
-      // serves on loopback, each standing for a real site the user may be
-      // signed in to.
-      ...(sharedChrome && {
-        browserHasSiteData: async (addresses: readonly string[]) => {
-          const kept = new Set(
-            [
-              ...(await sharedChrome.cookieDomains()),
-              ...Object.keys(sites),
-              "127.0.0.1",
-            ].map((domain) => siteOf(domain.replace(/^\./, ""))),
-          );
-          const wanted = addresses.flatMap((address) => {
-            const url = URL.parse(address);
-            return url?.hostname ? [siteOf(url.hostname)] : [];
-          });
-          return wanted.length === 0 || wanted.some((site) => kept.has(site));
-        },
-      }),
-      captureException: (...args: unknown[]) => {
-        console.error("captureException", ...args);
-      },
       deviceId: newDeviceId(),
-      getAIProviderConfigs: () => providerConfigs,
-      ...(evals.some((evalCase) => evalCase.noVideoProvider) && {
-        videoModelURI: () => Promise.resolve(undefined),
-      }),
-      ...(evals.some((evalCase) => evalCase.noImageProvider) && {
-        imageModelURI: () => Promise.resolve(undefined),
-      }),
       // The Mac helper as a checkout builds it (`pnpm --filter
       // @instrument-org/studio build:mac-helper`), so a run reaches
       // Calendar, Reminders, and Contacts the way the app does; without
@@ -1235,22 +1203,6 @@ export async function buildEvalWorkspace(
         ? { macHelperBinPath: MAC_HELPER_BIN }
         : {}),
       ...(macAppsStandInFor && { macAppsServer: macAppsStandInFor.launch }),
-      modelCache,
-      isFeatureOn: (feature) =>
-        evals.some((evalCase) => evalCase.features?.includes(feature)),
-      ...(evals.some((evalCase) => evalCase.approximateLocation) && {
-        approximateLocation: () =>
-          Promise.resolve(
-            evals.find((evalCase) => evalCase.approximateLocation)
-              ?.approximateLocation,
-          ),
-      }),
-      bookmarks: standInWindow.bookmarks,
-      windowCamera: standInWindow.camera,
-      pages: standInWindow.pages,
-      tablessPages: standInWindow.tablessPages,
-      tabs: standInWindow.agentTabs,
-      readPersonHistory: readSeededHistory,
       // Where the request log is indexed, as the app keeps it, for a case
       // that seeds requests or what the user did: `instrument activity`
       // lists the requests from it, the run's own among them.
@@ -1272,7 +1224,6 @@ export async function buildEvalWorkspace(
         ? { nativeSandbox: true }
         : {}),
       nodeExecEnv: {},
-      ...PERSON_ALLOWS,
       ...(reasoningEffort ? { reasoningEffort } : {}),
       // A workspace the person picked, which is what makes its top level
       // theirs: its Files folder is then where finished work goes, as it
@@ -1293,24 +1244,108 @@ export async function buildEvalWorkspace(
         "work",
       ),
       systemSkillsDir: path.resolve(import.meta.dirname, "../system-skills"),
-      // The app moves it to the system's Trash; a run's workspace is thrown
-      // away whole, so here it goes at once. A rejection would fail every
-      // `memory forget` an agent runs.
-      trashItem: (target) =>
-        fs.promises.rm(target, { force: true, recursive: true }),
       uvBinPath: await uvInItsOwnFolder(),
       // The uutils Studio vendors, so the shell's GNU text commands are the
       // app's; EVAL_BUILTINS_ONLY=1 leaves them the shell's own, to compare.
       ...(process.env.EVAL_BUILTINS_ONLY === "1" || !fs.existsSync(UUTILS_DIR)
         ? {}
         : { uutilsDir: UUTILS_DIR, uutilsOutsideSandbox: true }),
-      webSearch: platformSearchClient(),
+    };
+    const { processWide, services } = await throughMain({
+      processWide: {
+        captureException: (...args: unknown[]) => {
+          console.error("captureException", ...args);
+        },
+      },
+      services: servicesOf({
+        apps: appsConfig,
+        // No window, so a task starts a browser of its own; the stand-in
+        // answers for the window's tabs the conversation names.
+        browser: sharedChrome
+          ? sharedChrome.browser(createStubBrowserConfig())
+          : standInWindow.browser({
+              ...createStubBrowserConfig(),
+              hasNoWindow: true,
+            }),
+        hosted: { webSearch: platformSearchClient() },
+        models: {
+          getAIProviderConfigs: () => providerConfigs,
+          ...(evals.some((evalCase) => evalCase.noVideoProvider) && {
+            videoModelURI: () => Promise.resolve(undefined),
+          }),
+          ...(evals.some((evalCase) => evalCase.noImageProvider) && {
+            imageModelURI: () => Promise.resolve(undefined),
+          }),
+          modelCache,
+        },
+        personData: {
+          ...(evals.some((evalCase) => evalCase.approximateLocation) && {
+            approximateLocation: () =>
+              Promise.resolve(
+                evals.find((evalCase) => evalCase.approximateLocation)
+                  ?.approximateLocation,
+              ),
+          }),
+          bookmarks: standInWindow.bookmarks,
+          // What the shared Chrome keeps, as the app reads its own browser's
+          // profile: its cookies, and every stand-in site and page a case
+          // serves on loopback, each standing for a real site the user may be
+          // signed in to.
+          ...(sharedChrome && {
+            browserHasSiteData: async (addresses: readonly string[]) => {
+              const kept = new Set(
+                [
+                  ...(await sharedChrome.cookieDomains()),
+                  ...Object.keys(sites),
+                  "127.0.0.1",
+                ].map((domain) => siteOf(domain.replace(/^\./, ""))),
+              );
+              const wanted = addresses.flatMap((address) => {
+                const url = URL.parse(address);
+                return url?.hostname ? [siteOf(url.hostname)] : [];
+              });
+              return (
+                wanted.length === 0 || wanted.some((site) => kept.has(site))
+              );
+            },
+          }),
+          readPersonHistory: readSeededHistory,
+        },
+        preferences: {
+          ...PERSON_ALLOWS,
+          isFeatureOn: (feature) =>
+            evals.some((evalCase) => evalCase.features?.includes(feature)),
+        },
+        tabHost: {
+          pages: standInWindow.pages,
+          tablessPages: standInWindow.tablessPages,
+          tabs: standInWindow.agentTabs,
+          windowCamera: standInWindow.camera,
+        },
+        trash: {
+          // The app moves it to the system's Trash; a run's workspace is thrown
+          // away whole, so here it goes at once. A rejection would fail every
+          // `memory forget` an agent runs.
+          trashItem: (target) =>
+            fs.promises.rm(target, { force: true, recursive: true }),
+        },
+      }),
+      start,
     });
-    installReporter(input.captureException);
-    const { workspaceRef } = await startWorkspace({
-      aiGatewayApp,
-      config: workspaceConfigOf(input),
-    });
+    installReporter(processWide.captureException);
+    const context: WorkspaceRPCContext = {
+      hasStarted: true,
+      ...(await startWorkspace({
+        aiGatewayApp,
+        // Settled here: `throughMain` may have installed a records copier.
+        places: workspacePlacesOf(start, {
+          isCopied: installedRecordsCopier() !== undefined,
+        }),
+        processWide,
+        services,
+      })),
+    };
+    const { workspaceRef } = context;
     // Awaited, unlike the app's: a case's first command may read them. A run
     // launching beside another can lose the swap into the shared runtime's
     // `skills/` to it, which leaves the other's copy of the same skills, so a
@@ -1329,6 +1364,7 @@ export async function buildEvalWorkspace(
       );
     }
     return {
+      context,
       workspaceRef,
       appsConfig,
       saveKeys,
@@ -1344,6 +1380,13 @@ export async function buildEvalWorkspace(
     await closeBrowsers();
     throw error;
   }
+}
+
+/** What the evals' workspace is started with, its places' values among them. */
+export interface EvalServices {
+  processWide: ProcessWide;
+  services: WorkspaceAreas;
+  start: StartValues;
 }
 
 export type EvalWorkspace = Awaited<ReturnType<typeof buildEvalWorkspace>>;
@@ -1420,6 +1463,7 @@ export async function runEvals(
   }
 
   const {
+    context,
     workspaceRef,
     appsConfig,
     saveKeys,
@@ -1502,11 +1546,6 @@ export async function runEvals(
 
         write(`${evalPrefix(label)}${c.dim}Starting...${c.reset}\n`);
 
-        const context = {
-          workspaceConfig: workspaceRef.config,
-          workspaceRef,
-        };
-
         standInWindow.keep(evalCase.bookmarks);
         standInWindow.listBesides(evalCase.otherGroups);
         standInWindow.showPicture(
@@ -1544,7 +1583,11 @@ export async function runEvals(
             {
               ...((requests ?? history) && {
                 beforeSend: async (chat) => {
-                  await history?.({ ...chat, modelURI: uri });
+                  await history?.({
+                    ...chat,
+                    modelURI: uri,
+                    services: context.services,
+                  });
                   if (requests) {
                     writeRequests(await requests(chat), Date.now());
                   }
@@ -1568,7 +1611,7 @@ export async function runEvals(
               startsTask: evalCase.startsTask,
               viewing: evalCase.viewing,
             },
-            context,
+            context.services,
           );
         });
         // Chained off the settled result so one failed creation does not strand
@@ -2149,8 +2192,8 @@ export async function runEvals(
 
         if (evalCase.finishesAs && !stoppedBy && outcome !== "timeout") {
           await standInForTasks(id, evalCase.finishesAs, {
+            services: context.services,
             standInWindow,
-            workspaceRef,
           });
           // The wake asks for what the task needs; its card is answered below
           // only once that turn has put it up.
@@ -2774,10 +2817,7 @@ async function openChatUnderProject(
     folders,
     uri,
   }: {
-    context: {
-      workspaceConfig: WorkspaceConfig;
-      workspaceRef: Workspace;
-    };
+    context: WorkspaceRPCContext;
     folders: { path: string }[];
     uri: string;
   },
@@ -2790,6 +2830,7 @@ async function openChatUnderProject(
   await evalCase.history?.({
     chatId: id,
     modelURI: uri,
+    services: context.services,
     sessionId: newSessionId,
   });
   const { sessionId } = await call(
@@ -3001,16 +3042,16 @@ async function standInForTasks(
   chatId: ChatId,
   { leavesOpen = [], needs, said }: NonNullable<EvalCase["finishesAs"]>,
   {
+    services,
     standInWindow,
-    workspaceRef,
   }: {
+    services: WorkspaceServices;
     standInWindow: ReturnType<typeof createStandInWindow>;
-    workspaceRef: Workspace;
   },
 ) {
   const resolved = resolveChat(chatId);
   for (const child of resolved ? await listChildTasks(resolved) : []) {
-    workspaceRef.stopSessions({
+    services.workspace.stopSessions({
       id: chatId,
       notice: { by: "agent", wakesChat: false },
       sessionId: child.id,
@@ -3040,7 +3081,7 @@ async function standInForTasks(
         sessionId: child.id,
         title: child.title,
       },
-      workspaceRef,
+      services.workspace,
     );
   }
 }

@@ -50,6 +50,7 @@ import { type WorkspaceRPCContext } from "../base";
 import { publisher } from "../publisher";
 import { isReportableRPCError } from "../report-policy";
 import { apps } from "./apps";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 // An app's own test, which goes to its service or starts its server.
 vi.mock(import("../../lib/apps/test-app"), async (importOriginal) => ({
@@ -111,6 +112,8 @@ let canSave = true;
 function options() {
   return {
     context: {
+      hasStarted: true,
+      services: createMockServices(),
       workspaceConfig: {
         ...getWorkspaceConfig(),
         keyFiles: {

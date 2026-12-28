@@ -3,13 +3,12 @@ import { pick } from "radashi";
 import { type WorkspaceConfig } from "../types";
 import { installPlaces, type WorkspacePlaces } from "./workspace-places";
 
-// The workspace runs on one WorkspaceConfig per process. The process that
-// runs it builds the config once (the workspace's host in `startInHost`, an
-// eval or a script with `workspaceConfigOf`), publishes it here, and starts
-// the workspace's actor on the same object, which the RPC calls' context
-// carries too; `getWorkspaceConfig()` is a read of that object, and
-// a setting that changes while the workspace runs is set on it rather than
-// published as a copy. Its places are the process's, which code reads with
+// The workspace runs on one set of services per process (`WorkspaceServices`),
+// which its entries are handed. The one WorkspaceConfig published here is
+// built of the same services (`workspaceConfigOf`) as the workspace starts,
+// for the code that reads `getWorkspaceConfig()` rather than taking what it
+// uses, so a member answers alike off either, and the RPC calls' context
+// carries it too. Its places are the process's, which code reads with
 // `workspacePlaces()`. It is a module singleton rather than
 // AsyncLocalStorage because Hono's per-request middleware, the shell's stdio
 // listeners and xstate's spawn at init all run outside any `run` scope.

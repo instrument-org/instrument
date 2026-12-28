@@ -2,11 +2,12 @@ import { type AnyRouter, os, type } from "@orpc/server";
 
 import { tellApp } from "../../agent-news";
 import { type ModelCaches } from "../../model-access/model-caches";
-import { type WorkspaceInput } from "../../workspace";
 import { platformWebSearch } from "../../platform-web-search";
-import { type Snapshot } from "../../snapshot";
+import { type ProcessWide } from "../../config-of-services";
+import { type WorkspaceAreas } from "../../workspace-services";
 import { appListsReads } from "../main-state/app-lists";
 import { browserReads } from "../main-state/browser";
+import { programsWithoutSandboxFrom } from "../main-state/preferences";
 import { appCredentialsFromMain } from "./app-credentials";
 import { browserFromMain } from "./browser";
 import { filesFromMain } from "./files";
@@ -23,13 +24,7 @@ import {
   rowsFromMain,
   serveRows,
 } from "../crossing";
-import {
-  MAIN_ROWS,
-  type MainServices,
-  type MainState,
-  type Notice,
-  type StartValues,
-} from "../protocol";
+import { MAIN_ROWS, type MainServices, type Notice } from "../protocol";
 import { tabHostFromMain } from "./tab-host";
 import {
   captureFromHost,
@@ -110,50 +105,68 @@ export function mainClientOver(main: MainLink): MainClient {
 }
 
 /**
- * The workspace config the host runs on, built of main's services as the
- * host reaches them (`main`): calls, streams and notices through each
+ * The services the host's workspace runs on, built of main's services as
+ * the host reaches them (`main`): calls, streams and notices through each
  * service, and the synchronous reads answered from `state`, the host's copy
- * of main's state, and a web search made here of what main hands it for
- * each (`platformWebSearch`). Everything but the start values
- * (`hostSetup.startValues`). `start` says what main has beyond what every
+ * of main's state; the model lists the host keeps in files of its own
+ * (`modelCaches`); and a web search made here of what main hands it for
+ * each (`platformWebSearch`). `start` says what main has beyond what every
  * main has; what it lacks is left out, as main leaves it out of its own
  * services.
  */
-export function configFromMain({
+export function servicesFromMain({
+  main,
+  modelCaches,
+  start,
+  state,
+}: {
+  main: MainClient;
+  modelCaches: ModelCaches;
+  start: FromMain["start"];
+  state: FromMain["state"];
+}): WorkspaceAreas {
+  const parts: FromMain = { client: main, start, state };
+  const hosted = hostedFromMain(parts);
+  const models = { ...modelsFromMain(parts), ...modelCaches };
+  return {
+    apps: { ...appCredentialsFromMain(parts), ...appListsReads(state) },
+    browser: { ...browserFromMain(parts), ...browserReads(state) },
+    files: filesFromMain(parts),
+    hosted: {
+      ...hosted,
+      webSearch: platformWebSearch({
+        limiter: hosted.hostedLimiter,
+        noteRefusal: (refusal) => {
+          tellApp({ refusal, type: "requestRefused" });
+        },
+        request: models.platformSearchRequest,
+      }),
+    },
+    models,
+    personData: personDataFromMain(parts),
+    preferences: preferencesFromMain(parts),
+    printing: printingFromMain(parts),
+    tabHost: tabHostFromMain(parts),
+    trash: trashFromMain(parts),
+  };
+}
+
+/**
+ * What the host has from main that is the whole process's rather than a
+ * service the workspace's code is handed: where its errors go, and whether
+ * native commands may run with no sandbox.
+ */
+export function processWideFromMain({
   main,
   start,
   state,
 }: {
   main: MainClient;
   start: FromMain["start"];
-  state: Snapshot<MainState>;
-}): Omit<WorkspaceInput, keyof ModelCaches | keyof StartValues> {
-  const parts: FromMain = {
-    client: main,
-    start,
-    state,
-  };
-  const hosted = hostedFromMain(parts);
-  const models = modelsFromMain(parts);
+  state: FromMain["state"];
+}): ProcessWide {
   return {
-    ...appCredentialsFromMain(parts),
-    ...appListsReads(parts.state),
-    ...filesFromMain(parts),
-    ...hosted,
-    ...models,
-    ...personDataFromMain(parts),
-    ...preferencesFromMain(parts),
-    ...printingFromMain(parts),
-    ...tabHostFromMain(parts),
-    ...telemetryFromMain(parts),
-    ...trashFromMain(parts),
-    browser: { ...browserFromMain(parts), ...browserReads(parts.state) },
-    webSearch: platformWebSearch({
-      limiter: hosted.hostedLimiter,
-      noteRefusal: (refusal) => {
-        tellApp({ refusal, type: "requestRefused" });
-      },
-      request: models.platformSearchRequest,
-    }),
+    ...telemetryFromMain({ client: main, start, state }),
+    programsWithoutSandbox: programsWithoutSandboxFrom(state),
   };
 }

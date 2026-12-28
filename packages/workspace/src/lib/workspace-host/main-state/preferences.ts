@@ -1,4 +1,5 @@
 import { type PersonChoice, type WorkspaceConfig } from "../../../types";
+import { type PreferenceReads } from "../../settings/preference-reads";
 
 /** A Developer flag the workspace asks about (`isFeatureOn`). */
 type Feature = Parameters<NonNullable<WorkspaceConfig["isFeatureOn"]>>[0];
@@ -57,22 +58,19 @@ export function preferencesStateOf(
 /** The settings and flags the host reads synchronously, answered from `state`. */
 export function preferencesReads(state: {
   current(): PreferencesState;
-}): Required<
-  Pick<
-    WorkspaceConfig,
-    | "isFeatureOn"
-    | "mayKeepHistory"
-    | "mayOfferFeedback"
-    | "mayShareActions"
-    | "programsWithoutSandbox"
-  >
-> {
+}): Required<Omit<PreferenceReads, "appSettings">> {
   const now = () => state.current().preferences;
   return {
     isFeatureOn: (feature) => now().features[feature],
     mayKeepHistory: () => now().mayKeepHistory,
     mayOfferFeedback: () => now().mayOfferFeedback,
     mayShareActions: () => now().mayShareActions,
-    programsWithoutSandbox: () => now().programsWithoutSandbox,
   };
+}
+
+/** Whether native commands may run with no sandbox, answered from `state` (`WorkspaceConfig.programsWithoutSandbox`). */
+export function programsWithoutSandboxFrom(state: {
+  current(): PreferencesState;
+}): () => PersonChoice {
+  return () => state.current().preferences.programsWithoutSandbox;
 }

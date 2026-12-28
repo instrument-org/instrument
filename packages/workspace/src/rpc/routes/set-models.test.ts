@@ -19,6 +19,7 @@ import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { type WorkspaceRPCContext } from "../base";
 import { imageModels, models, videoModels } from "./models";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 vi.mock(import("../../lib/actions/log"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -38,6 +39,8 @@ const previous = getWorkspaceConfig();
 const root = withTempDir("default-model-routes");
 let controller: AbortController;
 const context = (): WorkspaceRPCContext => ({
+  hasStarted: true,
+  services: createMockServices(),
   workspaceConfig: getWorkspaceConfig(),
   // These routes never read the workspace.
   workspaceRef: undefined as never,

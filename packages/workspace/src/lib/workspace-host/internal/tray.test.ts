@@ -9,6 +9,7 @@ import { getWorkspaceConfig } from "../../workspace-config";
 import { workspacePlaces } from "../../workspace-places";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
+import { createMockServices } from "../../../test/helpers/mock-services";
 
 beforeEach(() => {
   // A workspace with no agent at work, which is all a chat's row reads of it.
@@ -18,6 +19,10 @@ beforeEach(() => {
 
 function tray() {
   const context: WorkspaceRPCContext = {
+    hasStarted: true,
+    services: createMockServices({
+      workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    }),
     workspaceConfig: getWorkspaceConfig(),
     // Nothing here reads the actor, so the cast spares the test starting a
     // workspace it would not use.

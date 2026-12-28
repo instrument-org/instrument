@@ -20,8 +20,9 @@ import { loadProviderConnections } from "../../model-access/provider-connections
 import { overPort, serveOnPort } from "../link";
 import { mainStateOf } from "../main-state";
 import { servicesOfConfig } from "../../../test/helpers/services-of-config";
-import { configFromMain, mainClientOver, mainLinkOver, serveMain } from ".";
+import { mainClientOver, mainLinkOver, serveMain, servicesFromMain } from ".";
 import { type MainState } from "../protocol";
+import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
 
 const channels: MessageChannel[] = [];
 afterEach(() => {
@@ -110,8 +111,9 @@ function linked(
   const { client } = overPort(toMain.port1);
   state.set(mainStateOf(config));
   return {
-    host: configFromMain({
+    host: servicesFromMain({
       main: mainClientOver(mainLinkOver(client, () => undefined)),
+      modelCaches: NOOP_MODEL_CACHES,
       start: {
         canAnswerTabAsks: true,
         hasCamera: true,
@@ -129,20 +131,19 @@ describe("the models service over a port", () => {
     const { config } = makeConfig();
     const { host } = linked(config);
 
-    expect(host.getAIProviderConfigs()).toEqual([
+    expect(host.models.getAIProviderConfigs()).toEqual([
       providerConfig("expired-key"),
     ]);
-    expect(host.modelRoutes?.unavailable()).toEqual(
+    expect(host.models.modelRoutes?.unavailable()).toEqual(
       new Set(["chatgpt-signed-out"]),
     );
-    expect(host).not.toHaveProperty("modelCache");
 
-    expect(host.accountState?.lastRead()).toEqual({
+    expect(host.models.accountState?.lastRead()).toEqual({
       state: "trial-ended",
       tier: "free",
     });
-    expect(await host.accountState?.read()).toBe("active");
-    expect(await host.getUser?.()).toEqual({
+    expect(await host.models.accountState?.read()).toBe("active");
+    expect(await host.models.getUser?.()).toEqual({
       email: "sam@example.com",
       name: "Sam",
     });
@@ -183,12 +184,14 @@ describe("the models service over a port", () => {
         write: () => Promise.resolve({ saved: true }),
       },
     });
-    await loadChatGPTAccounts(host);
+    await loadChatGPTAccounts(host.models);
     try {
-      expect(host.modelRoutes?.unavailable()).toEqual(
+      expect(host.models.modelRoutes?.unavailable()).toEqual(
         new Set(["chatgpt-signed-out", "ended"]),
       );
-      expect(await host.getUser?.()).toEqual({ email: "home@example.com" });
+      expect(await host.models.getUser?.()).toEqual({
+        email: "home@example.com",
+      });
     } finally {
       await loadChatGPTAccounts({});
     }
@@ -201,7 +204,7 @@ describe("the models service over a port", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(Response.json({ results: [] }));
 
-    const result = await host.webSearch({
+    const result = await host.hosted.webSearch({
       input: { query: "tide tables" },
       sessionId: "session-1",
       signal: new AbortController().signal,
@@ -223,16 +226,22 @@ describe("the models service over a port", () => {
   it("reads the routes from main once a run, and remembers one in the host at once, telling main to keep it", async () => {
     const { config, told } = makeConfig();
     const { host } = linked(config);
-    await loadModelRoutes(host.storedModelRoutes, console);
+    await loadModelRoutes(host.models.storedModelRoutes, console);
     try {
-      expect(host.modelRoutes?.read()).toEqual({
+      expect(host.models.modelRoutes?.read()).toEqual({
         "openrouter:claude-sonnet": "openrouter-home",
       });
 
-      host.modelRoutes?.remember("openrouter:claude-opus", "openrouter-work");
-      host.modelRoutes?.remember("openrouter:claude-opus", "openrouter-work");
+      host.models.modelRoutes?.remember(
+        "openrouter:claude-opus",
+        "openrouter-work",
+      );
+      host.models.modelRoutes?.remember(
+        "openrouter:claude-opus",
+        "openrouter-work",
+      );
 
-      expect(host.modelRoutes?.read()).toEqual({
+      expect(host.models.modelRoutes?.read()).toEqual({
         "openrouter:claude-opus": "openrouter-work",
         "openrouter:claude-sonnet": "openrouter-home",
       });
@@ -270,7 +279,7 @@ describe("a key saved in Settings", () => {
         },
       },
     });
-    await loadProviderConnections(host.keyFiles);
+    await loadProviderConnections(host.models.keyFiles);
     const routes = await import("../../../rpc/routes/provider-config");
     try {
       const created = call(
@@ -281,7 +290,7 @@ describe("a key saved in Settings", () => {
         },
         {
           context: {
-            workspaceConfig: { ...getWorkspaceConfig(), ...host },
+            workspaceConfig: { ...getWorkspaceConfig(), ...host.models },
           } as WorkspaceRPCContext,
         },
       );
@@ -289,7 +298,7 @@ describe("a key saved in Settings", () => {
         expect(written).toHaveBeenCalledOnce();
       });
       const keys = () =>
-        host.getAIProviderConfigs().map(({ apiKey }) => apiKey);
+        host.models.getAIProviderConfigs().map(({ apiKey }) => apiKey);
       expect(keys()).not.toContain("sk-or-new");
 
       sealed?.();
@@ -364,11 +373,12 @@ describe("a ChatGPT token the API refuses", () => {
       },
     };
     const { host } = linked({ ...config, keyFiles });
-    await loadChatGPTAccounts(host);
+    await loadChatGPTAccounts(host.models);
     try {
       const gatewayFetch = aiGatewayFetchOf({
         aiGatewayApp,
-        workspaceConfig: host,
+        hosted: host.hosted,
+        models: host.models,
       });
 
       const response = await gatewayFetch(

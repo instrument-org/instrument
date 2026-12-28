@@ -17,8 +17,9 @@ import {
   disabledConnectionIds,
   keyConnections,
 } from "../../model-access/provider-connections";
-import { type WorkspaceInput } from "../../workspace";
-import { type FromMain } from "./from-main";
+import { type ModelAccess } from "../../model-access/model-access";
+import { type ModelCaches } from "../../model-access/model-caches";
+import { type FromMain, type MainClient } from "./from-main";
 
 /**
  * The model connections and credentials, the account's state, and what a
@@ -33,25 +34,7 @@ import { type FromMain } from "./from-main";
  */
 export function modelsFromMain(
   main: FromMain,
-): Pick<
-  WorkspaceInput,
-  | "accountState"
-  | "allAIProviderConfigs"
-  | "claudeAccount"
-  | "defaultModelURI"
-  | "disabledProviderConfigIds"
-  | "getAIProviderConfigs"
-  | "getUser"
-  | "imageModelURI"
-  | "keyFiles"
-  | "modelRoutes"
-  | "planSignIns"
-  | "platformSearchRequest"
-  | "refreshExpiredCredentials"
-  | "replaceRefusedCredential"
-  | "storedModelRoutes"
-  | "videoModelURI"
-> {
+): Omit<ModelAccess, keyof ModelCaches> {
   const rows = main.client.models;
   return {
     accountState: {
@@ -120,12 +103,19 @@ export function modelsFromMain(
       ]);
       return replaced.some(Boolean);
     },
-    storedModelRoutes: {
-      read: rows.storedModelRoutes.read,
-      remember: (key, providerConfigId) => {
-        void rows.storedModelRoutes.remember(key, providerConfigId);
-      },
-    },
+    storedModelRoutes: storedModelRoutesFromMain(main.client),
     videoModelURI: () => mediaModelURIForUse("video-model"),
+  };
+}
+
+/** Where main keeps the routes between runs, as the host reaches it: each one remembered is a notice. */
+export function storedModelRoutesFromMain({
+  models: { storedModelRoutes },
+}: Pick<MainClient, "models">): NonNullable<ModelAccess["storedModelRoutes"]> {
+  return {
+    read: storedModelRoutes.read,
+    remember: (key, providerConfigId) => {
+      void storedModelRoutes.remember(key, providerConfigId);
+    },
   };
 }

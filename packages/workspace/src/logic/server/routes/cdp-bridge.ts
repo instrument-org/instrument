@@ -28,7 +28,7 @@ import {
 import {
   type BrowserTargetId,
   type JudgedDocument,
-  type WorkspaceConfig,
+  type BrowserConfig,
 } from "../../../types";
 import { type WorkspaceServerParentRef } from "../types";
 import {
@@ -373,15 +373,16 @@ export function notYourFiles(paths: readonly string[]) {
  * agent, when the command is not to have it.
  */
 export function openTargetSession({
+  browser,
   onDetach,
   readLayout,
   refuseAnswer,
   send,
   sessionId,
   targetId,
-  workspaceConfig,
   workspaceRef,
 }: {
+  browser: BrowserConfig;
   onDetach: () => void;
   readLayout: () => Promise<WorkspaceFsLayout>;
   refuseAnswer?: (
@@ -391,14 +392,13 @@ export function openTargetSession({
   send: (payload: CdpEventFrame | CdpResponse) => void;
   sessionId: string;
   targetId: BrowserTargetId;
-  workspaceConfig: WorkspaceConfig;
   workspaceRef: WorkspaceServerParentRef;
 }): TargetSession {
   let unsubscribe: (() => void) | null = null;
 
   // Make the page known to the browser's lifetime as the agent connects.
   // Missing meta means the target was already destroyed; skip.
-  const hasTarget = workspaceConfig.browser.getTargetMeta(targetId) !== null;
+  const hasTarget = browser.getTargetMeta(targetId) !== null;
   if (hasTarget) {
     workspaceRef.send({
       type: "workspaceServer.updateCdpHeartbeat",
@@ -426,16 +426,13 @@ export function openTargetSession({
   // refuses a command judged against another (`DocumentChangedError`).
   let documentUrl: string | undefined;
   const readDocument = async () => {
-    documentUrl = await workspaceConfig.browser.getLoadedDocumentUrl(targetId);
+    documentUrl = await browser.getLoadedDocumentUrl(targetId);
   };
   const fileGate = createLocalFileGate({
     currentUrl: () => documentUrl,
     onLayout: async (layout) => {
       if (!ended) {
-        await workspaceConfig.browser.setAgentFileRoots(
-          targetId,
-          hostRootsOf(layout),
-        );
+        await browser.setAgentFileRoots(targetId, hostRootsOf(layout));
       }
     },
     readLayout: hasTarget ? readLayout : undefined,
@@ -457,21 +454,10 @@ export function openTargetSession({
     judged?: JudgedDocument,
   ) =>
     judged !== undefined
-      ? workspaceConfig.browser.sendCommand(
-          targetId,
-          method,
-          params,
-          frameSession,
-          judged,
-        )
+      ? browser.sendCommand(targetId, method, params, frameSession, judged)
       : frameSession === undefined
-        ? workspaceConfig.browser.sendCommand(targetId, method, params)
-        : workspaceConfig.browser.sendCommand(
-            targetId,
-            method,
-            params,
-            frameSession,
-          );
+        ? browser.sendCommand(targetId, method, params)
+        : browser.sendCommand(targetId, method, params, frameSession);
 
   /**
    * Sends a command to the page, or to one of its frames by its session;
@@ -485,7 +471,7 @@ export function openTargetSession({
     frameSession: string | undefined,
     judged?: JudgedDocument,
   ) => {
-    const { capture } = workspaceConfig.browser;
+    const { capture } = browser;
     return capture && isAnsweredCapture(method)
       ? answerCapture({
           capture,
@@ -721,7 +707,7 @@ export function openTargetSession({
     }
   };
 
-  unsubscribe = watchBrowserEvents(workspaceConfig.browser, targetId, {
+  unsubscribe = watchBrowserEvents(browser, targetId, {
     onDetach: () => {
       pageGone = true;
       onDetach();
@@ -861,7 +847,7 @@ export function openTargetSession({
     if (
       frame === undefined &&
       isLivenessCheck(method, params) &&
-      workspaceConfig.browser.isGuestAsleep(targetId)
+      browser.isGuestAsleep(targetId)
     ) {
       send({ id, result: ALIVE });
       return;
@@ -871,7 +857,7 @@ export function openTargetSession({
     // make the page known to the browser's lifetime. The agent is the only
     // writer on this page so this matches real agent command rate without
     // throttling.
-    if (workspaceConfig.browser.getTargetMeta(targetId)) {
+    if (browser.getTargetMeta(targetId)) {
       workspaceRef.send({
         type: "workspaceServer.updateCdpHeartbeat",
         value: { targetId },
@@ -901,10 +887,7 @@ export function openTargetSession({
           // what this answer would have left on the page is taken back here.
           const late = emptyLeftOnPage();
           noteLeftOnPage(late, method, params, result);
-          if (
-            !pageGone &&
-            workspaceConfig.browser.getTargetMeta(targetId) !== null
-          ) {
+          if (!pageGone && browser.getTargetMeta(targetId) !== null) {
             for (const [undo, undoParams] of undoLeftOnPage(late)) {
               void toGuest(undo, undoParams, frameSession).catch(noop);
             }
@@ -955,13 +938,10 @@ export function openTargetSession({
     // that has gone, or is going, keeps none of it, and a command sent to it
     // would only wake a guest on its way out. Nothing is sent for what the
     // agent never changed, since that would wake a page asleep for nothing.
-    const isGone =
-      pageGone || workspaceConfig.browser.getTargetMeta(targetId) === null;
+    const isGone = pageGone || browser.getTargetMeta(targetId) === null;
     if (!isGone) {
       for (const [method, params] of undoLeftOnPage(leftOnPage)) {
-        void workspaceConfig.browser
-          .sendCommand(targetId, method, params)
-          .catch(noop);
+        void browser.sendCommand(targetId, method, params).catch(noop);
       }
       for (const [frameSession, frame] of frames) {
         for (const [method, params] of undoLeftOnPage(frame.left)) {
@@ -979,12 +959,10 @@ export function openTargetSession({
       connectionsByTarget.set(targetId, remaining);
     } else {
       connectionsByTarget.delete(targetId);
-      void workspaceConfig.browser
-        .setAgentFileRoots(targetId, null)
-        .catch(report);
+      void browser.setAgentFileRoots(targetId, null).catch(report);
       // With no agent left, nothing is watching the page's frames.
       if (watchedForFrames.delete(targetId) && !isGone) {
-        void workspaceConfig.browser
+        void browser
           .sendCommand(targetId, "Target.setAutoAttach", frameAutoAttach(false))
           .catch(noop);
       }

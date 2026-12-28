@@ -5,39 +5,53 @@ import { loadSuggestNextMessage } from "../settings/suggest-next-message";
 import { Workspace } from "../workspace";
 import { setWorkspaceConfig } from "../workspace-config";
 import { keptDeletions } from "../workspace-index";
-import { type WorkspaceConfig } from "../../types";
+import { type WorkspacePlaces } from "../workspace-places";
+import { type WorkspaceRPCContext } from "../../rpc/base";
+import { type ProcessWide, workspaceConfigOf } from "../config-of-services";
 
 /**
- * Starts the workspace in this process on the config its process built:
- * its chat index read from the config's chats folder and what it last knew
- * of its own settings from the machine folder, then the config published as
- * the one `getWorkspaceConfig()` reads, then the workspace on that config,
- * with the chats attached. The one way the workspace starts: in its host
+ * Starts the workspace in this process on the places and services its
+ * process built: its chat index read from the places' chats folder and what
+ * it last knew of its own settings from the machine folder, then the places
+ * installed and the config built of the same services published as the one
+ * `getWorkspaceConfig()` reads, then the workspace on those services, with
+ * the chats attached. The one way the workspace starts: in its host
  * (`boot.ts`), and in the evals and scripts that run it in their own
  * process. `inspect` is xstate's, for
  * a script that logs what the workspace's actors do. Throws where the
- * workspace fails to start, leaving the report to the caller; answers the
- * context the workspace's calls are served with, the workspace as its
- * `workspaceRef`.
+ * workspace fails to start, leaving the report to the caller; answers what
+ * the workspace's calls are served with: its services, the workspace among
+ * them, and the same workspace as `workspaceRef`.
  */
 export async function startWorkspace(
-  input: ConstructorParameters<typeof Workspace>[0],
+  {
+    places,
+    processWide,
+    ...input
+  }: ConstructorParameters<typeof Workspace>[0] & {
+    places: WorkspacePlaces;
+    processWide: ProcessWide;
+  },
   options: ConstructorParameters<typeof Workspace>[1] = {},
-): Promise<{
-  workspaceConfig: WorkspaceConfig;
-  workspaceRef: Workspace;
-}> {
+): Promise<
+  Pick<WorkspaceRPCContext, "services" | "workspaceConfig" | "workspaceRef">
+> {
   // Read before the config is published, which every use of the chat index
   // needs, so each one after it answers from memory.
-  const { chatsDir, workspaceDbFile, workspaceMachineDir } = input.config;
+  const { chatsDir, workspaceDbFile, workspaceMachineDir } = places;
   const [modelPicks, suggestNextMessage] = await Promise.all([
-    loadModelPicks(input.config),
+    loadModelPicks(places),
     loadSuggestNextMessage(workspaceMachineDir),
     loadChatIndex(chatsDir, {
       kept: workspaceDbFile && keptDeletions(workspaceDbFile),
     }),
   ]);
-  setWorkspaceConfig(input.config);
+  const workspaceConfig = workspaceConfigOf({
+    places,
+    processWide,
+    services: input.services,
+  });
+  setWorkspaceConfig(workspaceConfig);
 
   let workspace: Workspace;
   try {
@@ -49,5 +63,9 @@ export async function startWorkspace(
   workspace.start();
   void modelPicks.settle();
   void suggestNextMessage.settle();
-  return { workspaceConfig: workspace.config, workspaceRef: workspace };
+  return {
+    services: workspace.services,
+    workspaceConfig,
+    workspaceRef: workspace,
+  };
 }

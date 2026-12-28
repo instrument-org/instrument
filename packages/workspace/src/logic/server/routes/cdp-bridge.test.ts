@@ -241,7 +241,7 @@ describe("openTargetSession on a local page", () => {
       send: (frame) => sent.push(frame),
       sessionId: `session-${target}`,
       targetId: target,
-      workspaceConfig: config,
+      browser: config.browser,
       workspaceRef: { send: vi.fn() } as unknown as WorkspaceServerParentRef,
     });
     let nextId = 0;
@@ -1043,7 +1043,7 @@ describe("openTargetSession with a frame in a process of its own", () => {
       send: (frame) => sent.push(frame),
       sessionId: "page-session",
       targetId: target,
-      workspaceConfig: config,
+      browser: config.browser,
       workspaceRef: { send: vi.fn() } as unknown as WorkspaceServerParentRef,
     });
     let nextId = 0;

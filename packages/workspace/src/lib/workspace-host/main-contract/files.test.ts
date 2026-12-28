@@ -14,10 +14,11 @@ import { overPort, serveOnPort } from "../link";
 import { mainStateOf } from "../main-state";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
 import { servicesOfConfig } from "../../../test/helpers/services-of-config";
-import { configFromMain, mainClientOver, mainLinkOver, serveMain } from ".";
+import { mainClientOver, mainLinkOver, serveMain, servicesFromMain } from ".";
 import { datalessCheck } from "./files";
 import { type FromMain } from "./from-main";
 import { type MainState } from "../protocol";
+import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
 
 const channels: MessageChannel[] = [];
 let dir: string;
@@ -55,8 +56,9 @@ function hostConfigOf(
   });
   const state = createSnapshot<MainState>("Main's state");
   state.set(mainStateOf(config));
-  const host = configFromMain({
+  const host = servicesFromMain({
     main: mainClientOver(mainLinkOver(client, () => undefined)),
+    modelCaches: NOOP_MODEL_CACHES,
     start: {
       canAnswerTabAsks: false,
       hasCamera: false,
@@ -155,7 +157,7 @@ describe("the cloud checks the host answers itself", () => {
         },
       });
 
-      expect(host.cloudServiceOf?.(file({ home, link, oneDrive }))).toBe(
+      expect(host.files.cloudServiceOf?.(file({ home, link, oneDrive }))).toBe(
         expected[process.platform],
       );
     },
@@ -164,8 +166,8 @@ describe("the cloud checks the host answers itself", () => {
   it("leaves out the cloud checks main has none of", () => {
     const { host } = hostConfigOf(mainConfig({}));
 
-    expect(host.cloudServiceOf).toBeUndefined();
-    expect(host.isDataless).toBeUndefined();
+    expect(host.files.cloudServiceOf).toBeUndefined();
+    expect(host.files.isDataless).toBeUndefined();
   });
 });
 
@@ -231,8 +233,10 @@ describe("whether a file is refused, in the host", () => {
       },
     );
 
-    expect(await host.isRefusedFile?.(path.join(keys, "key.json"))).toBe(true);
-    expect(await host.isRefusedFile?.(path.join(shown, "notes.md"))).toBe(
+    expect(await host.files.isRefusedFile?.(path.join(keys, "key.json"))).toBe(
+      true,
+    );
+    expect(await host.files.isRefusedFile?.(path.join(shown, "notes.md"))).toBe(
       false,
     );
     expect(asked).toEqual([]);
@@ -243,7 +247,7 @@ describe("whether a file is refused, in the host", () => {
       mainConfig({ isRefusedFile: () => Promise.resolve(true) }),
     );
 
-    expect(host.isRefusedFile).toBeUndefined();
+    expect(host.files.isRefusedFile).toBeUndefined();
   });
 });
 
@@ -289,17 +293,17 @@ describe("the Finder's answers and download requests, in the host", () => {
       nativeModulePath: module,
     });
 
-    expect(await host.finderEntries?.(dir)).toEqual([
+    expect(await host.files.finderEntries?.(dir)).toEqual([
       { name: "Photos Library", package: true },
     ]);
     await expect(
-      host.finderEntries?.(path.join(dir, "unreadable")),
+      host.files.finderEntries?.(path.join(dir, "unreadable")),
     ).rejects.toThrow("No such folder");
-    expect(await host.resolveAlias?.(path.join(dir, "alias"))).toBe(dir);
-    expect(await host.resolveAlias?.(path.join(dir, "notes.md"))).toBe(
+    expect(await host.files.resolveAlias?.(path.join(dir, "alias"))).toBe(dir);
+    expect(await host.files.resolveAlias?.(path.join(dir, "notes.md"))).toBe(
       undefined,
     );
-    expect(await host.macosPromptOnScreen?.()).toBe(true);
+    expect(await host.files.macosPromptOnScreen?.()).toBe(true);
     expect(asked).toEqual([]);
   });
 
@@ -307,10 +311,12 @@ describe("the Finder's answers and download requests, in the host", () => {
     const asked: string[] = [];
     const { host } = hostConfigOf(mainAsked(asked));
 
-    expect(await host.finderEntries?.(dir)).toEqual([]);
-    expect(await host.macosPromptOnScreen?.()).toBe(false);
-    expect(await host.resolveAlias?.(path.join(dir, "alias"))).toBe(undefined);
-    await host.requestDownload?.(path.join(dir, "kept.md"));
+    expect(await host.files.finderEntries?.(dir)).toEqual([]);
+    expect(await host.files.macosPromptOnScreen?.()).toBe(false);
+    expect(await host.files.resolveAlias?.(path.join(dir, "alias"))).toBe(
+      undefined,
+    );
+    await host.files.requestDownload?.(path.join(dir, "kept.md"));
     expect(asked).toEqual([]);
   });
 
@@ -327,7 +333,7 @@ describe("the Finder's answers and download requests, in the host", () => {
         downloader: launcher,
       });
 
-      await host.requestDownload?.(path.join(dir, "kept.md"));
+      await host.files.requestDownload?.(path.join(dir, "kept.md"));
 
       expect(fs.readFileSync(said, "utf8").trim()).toBe(
         `download ${path.join(dir, "kept.md")}`,
@@ -359,12 +365,12 @@ describe("the file and Trash calls the host makes through main", () => {
       }),
     );
 
-    const id = await host.trashItemUndoably?.(file as AbsolutePath);
+    const id = await host.trash.trashItemUndoably?.(file as AbsolutePath);
     expect(fs.existsSync(file)).toBe(false);
-    await host.putBackFromTrash?.(id ?? "");
+    await host.trash.putBackFromTrash?.(id ?? "");
 
     expect(fs.readFileSync(file, "utf8")).toBe("milk");
-    await expect(host.putBackFromTrash?.(id ?? "")).rejects.toThrow(
+    await expect(host.trash.putBackFromTrash?.(id ?? "")).rejects.toThrow(
       "That was already put back.",
     );
   });
@@ -380,11 +386,11 @@ describe("the file and Trash calls the host makes through main", () => {
       }),
     );
 
-    await host.ensureOutputFolderIcon?.(dir);
+    await host.files.ensureOutputFolderIcon?.(dir);
     expect(iconed).toEqual([dir]);
-    expect(host.driveNames).toBeUndefined();
-    expect(host.macAppAccess).toBeUndefined();
-    expect(host.putBackFromTrash).toBeUndefined();
-    expect(host.trashItemUndoably).toBeUndefined();
+    expect(host.files.driveNames).toBeUndefined();
+    expect(host.files.macAppAccess).toBeUndefined();
+    expect(host.trash.putBackFromTrash).toBeUndefined();
+    expect(host.trash.trashItemUndoably).toBeUndefined();
   });
 });

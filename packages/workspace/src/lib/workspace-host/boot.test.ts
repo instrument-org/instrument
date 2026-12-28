@@ -41,15 +41,16 @@ import {
   type StartValues,
 } from "./protocol";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
+import { noop } from "radashi";
 
 /**
  * What the boot reaches that other work serves, stood in for here: the
  * process's own setup, which this test only notes; its logs, its process
  * trees and its shells, which it leaves alone; the records copier, which
  * installs main's copier client as it is rather than relaying to it; and
- * the config the host builds of main's services, answered whole for
- * `configFromMain` but for the telemetry rows, which cross the link to the
- * test's main as the host's do.
+ * the services the host builds of main's (`servicesFromMain`). What the
+ * whole process does alike, the key files and the routes cross the link to
+ * the test's main as the host's do.
  */
 const standIn = vi.hoisted(() => ({
   config: undefined as unknown,
@@ -92,19 +93,21 @@ vi.mock(import("../apps/app-sign-in-check"), () => ({
   },
 }));
 vi.mock(import("./main-contract"), async (importOriginal) => {
-  const { telemetryFromMain } = await import("./main-contract/telemetry");
+  const { areasOfConfig } = await import("../../test/helpers/areas-of-config");
+  const original = await importOriginal();
   return {
-    ...(await importOriginal()),
-    // The config this test made, as `standIn` holds it.
-    configFromMain: ({ main, start, state }) => ({
-      ...(standIn.config as MainAsConfig),
-      ...telemetryFromMain({
-        client: main,
-        start,
-        state,
-      }),
-      webSearch: unavailableWebSearchClient,
-    }),
+    ...original,
+    // The services of the config this test made, as `standIn` holds it;
+    // before it makes one, the suite's own setup reaches its config through
+    // the original.
+    servicesFromMain: (given) =>
+      standIn.config === undefined
+        ? original.servicesFromMain(given)
+        : areasOfConfig({
+            ...(standIn.config as MainAsConfig),
+            ...given.modelCaches,
+            webSearch: unavailableWebSearchClient,
+          }),
   };
 });
 
@@ -200,7 +203,16 @@ function makeMain() {
       captured.push({ context, error });
     },
     getAIProviderConfigs: () => [],
+    keyFiles: {
+      canSave: () => Promise.resolve(true),
+      read: () => Promise.resolve({ kind: "none" }),
+      write: () => Promise.resolve({ saved: true }),
+    },
     modelCache: noopModelCache,
+    storedModelRoutes: {
+      read: () => Promise.resolve({}),
+      remember: noop,
+    },
     trashItem: () => Promise.resolve(),
   };
   standIn.config = fromMain;
@@ -229,7 +241,7 @@ function makeMain() {
     processes: notServedYetGroup("services.processes"),
     shell: notServedYetGroup("services.shell"),
   };
-  return { captured, config, copier, fromMain, machineDir, rootDir, services };
+  return { captured, config, copier, machineDir, rootDir, services };
 }
 
 type Main = ReturnType<typeof makeMain>;
@@ -403,12 +415,11 @@ describe("the host's boot", () => {
 
   it("looks after the apps' sign-ins once their key files have been read", async () => {
     const main = makeMain();
-    const { sendMainState, start } = await bootHost(main, 1);
     let openKeyring = () => {};
     const keyring = new Promise<void>((resolve) => {
       openKeyring = resolve;
     });
-    main.fromMain.keyFiles = {
+    main.config.keyFiles = {
       canSave: () => Promise.resolve(true),
       read: async (name) => {
         await keyring;
@@ -417,6 +428,7 @@ describe("the host's boot", () => {
       },
       write: () => Promise.resolve({ saved: true }),
     };
+    const { sendMainState, start } = await bootHost(main, 1);
 
     await sendMainState();
     const started = start();

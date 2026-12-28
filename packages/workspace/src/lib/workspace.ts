@@ -4,7 +4,7 @@ import {
   setClaudeReplayProblemReporter,
 } from "@instrument-org/ai-gateway";
 import ms from "ms";
-import { noop, omit } from "radashi";
+import { noop } from "radashi";
 import {
   type ActorOptions,
   type AnyActorLogic,
@@ -25,20 +25,22 @@ import {
   windowBrowserLogic,
 } from "../machines/window-browser";
 import { type ChatId } from "../schemas/chat-id";
-import { type AbsolutePath } from "../schemas/paths";
 import { type SessionMessage } from "../schemas/session/message";
 import { type StopNotice } from "../schemas/stop-notice";
 import { type StoreId } from "../schemas/store-id";
-import { type BrowserTargetId, type WorkspaceConfig } from "../types";
+import { type BrowserTargetId } from "../types";
 import { registerActivityTelemetry } from "./activity/register-activity-telemetry";
 import { isDrivenByWorkingAgent } from "./chat/driven-tabs";
-import { installedRecordsCopier } from "./local-records/held-copies";
 import { chatDir } from "./record-folders";
 import { ChatRecords, installChatRecords } from "./records/chat-records";
 import { reportClaudeReplayProblem } from "./report-claude-replay-problem";
 import { reportUnreadChat } from "./report-unread-chat";
 import { report } from "./reporter";
-import { workspacePlaces, workspacePlacesOf } from "./workspace-places";
+import { workspacePlaces } from "./workspace-places";
+import {
+  type WorkspaceAreas,
+  type WorkspaceServices,
+} from "./workspace-services";
 
 type SessionAddress = { id: ChatId; sessionId: StoreId.Session };
 
@@ -66,9 +68,9 @@ function startOwned<T extends AnyActorRef>(ref: T): T {
 /**
  * The workspace this process runs: each chat's live session actors, the
  * chats on their way to the Trash, the lifetime of the window's browser
- * guests, and the loopback server. Built once on the config its process
- * published (`startWorkspace`); building it installs this device's chat
- * records and the activity telemetry.
+ * guests, and the loopback server. Built once on the services its process
+ * built and the places it installed (`startWorkspace`); building it installs
+ * this device's chat records and the activity telemetry.
  *
  * What a caller asks of it runs one call at a time, in the order asked. A
  * call made while another is running waits for it to finish: a session
@@ -78,7 +80,8 @@ function startOwned<T extends AnyActorRef>(ref: T): T {
  * Reads answer at once, from what the last finished call left.
  */
 export class Workspace {
-  readonly config: WorkspaceConfig;
+  /** The services the workspace runs on, itself among them. */
+  readonly services: WorkspaceServices;
 
   #chatsBeingTrashed: readonly ChatId[] = [];
   #inspect: ActorOptions<AnyActorLogic>["inspect"];
@@ -97,13 +100,12 @@ export class Workspace {
   constructor(
     input: {
       aiGatewayApp: AIGatewayApp;
-      /** The config its process built and published (`startWorkspace`). */
-      config: WorkspaceConfig;
       /**
        * When the app launched, in epoch ms, where the workspace runs in its
        * host process (`ChatRecordsOptions.launchedAt`).
        */
       launchedAt?: number;
+      services: WorkspaceAreas;
     },
     {
       inspect,
@@ -112,9 +114,9 @@ export class Workspace {
       inspect?: ActorOptions<AnyActorLogic>["inspect"];
     } = {},
   ) {
-    const config = input.config;
     const places = workspacePlaces();
-    this.config = config;
+    const services = { ...input.services, workspace: this };
+    this.services = services;
     this.#inspect = inspect;
     // The one writer of this device's logs and marks files while the
     // workspace is open, and what every read and write of a chat goes
@@ -139,7 +141,7 @@ export class Workspace {
       void reportClaudeReplayProblem(problem).catch(report);
     });
     this.#windowBrowserRef = createActor(windowBrowserLogic, {
-      input: { browser: config.browser, isDrivenByWorkingAgent },
+      input: { browser: services.browser, isDrivenByWorkingAgent },
       ...(inspect && { inspect }),
     });
     this.#workspaceServerRef = createActor(workspaceServerLogic, {
@@ -152,7 +154,7 @@ export class Workspace {
             });
           },
         },
-        workspaceConfig: config,
+        services,
       },
       ...(inspect && { inspect }),
     });
@@ -494,60 +496,4 @@ export class Workspace {
     next.set(chatId, [...active, sessionRef]);
     this.#sessionRefsByChatId = next;
   }
-}
-
-/** The config's paths, which a caller passes as plain strings. */
-type WorkspaceInputPath =
-  | "directoryIconsDir"
-  | "macHelperBinPath"
-  | "mxcExecPath"
-  | "outputDir"
-  | "pnpmBinPath"
-  | "registryDir"
-  | "runtimeDir"
-  | "seatbeltHelperPath"
-  | "systemSkillsDir"
-  | "userDataDir"
-  | "uutilsDir"
-  | "uvBinPath"
-  | "workFoldersDir"
-  | "workspaceDbFile"
-  | "workspaceMachineDir";
-
-/**
- * The workspace config as a caller gives it: its paths as strings, and
- * without the folders the workspace's layout derives from its root.
- */
-export type WorkspaceInput = Omit<
-  WorkspaceConfig,
-  "chatsDir" | "legacyTasksDir" | "rootDir" | WorkspaceInputPath
-> & {
-  [K in keyof Pick<
-    WorkspaceConfig,
-    WorkspaceInputPath
-  >]: WorkspaceConfig[K] extends AbsolutePath ? string : string | undefined;
-} & {
-  /**
-   * Whether 1.x may have left tasks at the workspace's top level, which it
-   * did only in the app's own data: then `legacyTasksDir` is its `tasks/`.
-   */
-  legacyTasks?: boolean;
-  rootDir: string;
-};
-
-/**
- * The workspace config `input` gives, on the places its start values give
- * (`workspacePlacesOf`), its chats in this computer's local records where a
- * records copier is installed. For an eval or a script that runs the
- * workspace in its own process, which builds it once and starts the
- * workspace on it (`startWorkspace`); the workspace's host builds its own of
- * what main serves (`startInHost`).
- */
-export function workspaceConfigOf(input: WorkspaceInput): WorkspaceConfig {
-  return {
-    ...omit(input, ["legacyTasks"]),
-    ...workspacePlacesOf(input, {
-      isCopied: installedRecordsCopier() !== undefined,
-    }),
-  };
 }

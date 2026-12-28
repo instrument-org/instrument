@@ -24,6 +24,7 @@ import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { type WorkspaceRPCContext } from "../base";
 import { settings } from "./settings";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 vi.mock(import("../../lib/actions/log"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -39,6 +40,8 @@ let start: () => Promise<void>;
 let controller: AbortController;
 let stop: () => void;
 const context = (): WorkspaceRPCContext => ({
+  hasStarted: true,
+  services: createMockServices(),
   workspaceConfig: getWorkspaceConfig(),
   // These routes never read the workspace.
   workspaceRef: undefined as never,

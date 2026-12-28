@@ -24,6 +24,7 @@ import { type WorkspaceRPCContext } from "../base";
 import { message } from "./message";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 const reached = vi.hoisted(() => ({ models: 0 }));
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
@@ -53,6 +54,10 @@ const sent: unknown[] = [];
 
 function context(): WorkspaceRPCContext {
   return {
+    hasStarted: true,
+    services: createMockServices({
+      workspace: recordingWorkspace({ onCall: (event) => sent.push(event) }),
+    }),
     workspaceConfig: getWorkspaceConfig(),
     // A send for another computer asks nothing of the workspace.
     workspaceRef: recordingWorkspace({ onCall: (event) => sent.push(event) }),

@@ -276,7 +276,6 @@
         "src/lib/workspace-host/refuse-here.test.ts": 5,
         "src/lib/workspace-host/start-workspace.ts": 1,
         "src/lib/workspace-places.test.ts": 2,
-        "src/lib/workspace.test.ts": 2,
         "src/lib/write-uploaded-attachments.test.ts": 2,
         "src/lib/write-uploaded-attachments.ts": 2,
         "src/logic/llm-request-wire.test.ts": 1,

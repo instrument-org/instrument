@@ -16,7 +16,7 @@ export {
   refuseChatRecordsHere,
 } from "../lib/records/chat-records";
 export { refuseHeldStoresHere } from "../lib/synced-store/held-stores";
-export { type WorkspaceInput } from "../lib/workspace";
+export { type HostFiles } from "../lib/host-files";
 export { refuseWorkspaceConfigHere } from "../lib/workspace-config";
 export { rowBeingAnswered } from "../lib/workspace-host/crossing";
 export { stampInboxSeq } from "../lib/workspace-host/inbox-barrier";

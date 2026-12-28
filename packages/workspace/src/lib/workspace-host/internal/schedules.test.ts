@@ -13,6 +13,7 @@ import { getWorkspaceConfig } from "../../workspace-config";
 import { workspacePlaces } from "../../workspace-places";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
+import { createMockServices } from "../../../test/helpers/mock-services";
 
 // Electron's V8 has Temporal; the Node that runs the tests has none.
 if (!("Temporal" in globalThis)) Object.assign(globalThis, { Temporal });
@@ -32,6 +33,10 @@ beforeEach(() => {
 
 function host(workspaceRef?: unknown) {
   const context: WorkspaceRPCContext = {
+    hasStarted: true,
+    services: createMockServices({
+      workspace: workspaceRef as WorkspaceRPCContext["workspaceRef"],
+    }),
     workspaceConfig: getWorkspaceConfig(),
     // A stand-in for the workspace with only what the procedure
     // reads, where the test reads one at all.

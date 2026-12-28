@@ -16,6 +16,7 @@ import { projects } from "./projects";
 import { readActions } from "../../lib/actions/read";
 import { forgetRecordedActions } from "../../test/helpers/recorded-actions";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 // Whether writing a project's folders fails, which a test sets.
 const grant = vi.hoisted(() => ({ fails: false }));
@@ -37,6 +38,8 @@ vi.mock(
 
 function createContext(): WorkspaceRPCContext {
   return {
+    hasStarted: true,
+    services: createMockServices(),
     workspaceConfig: getWorkspaceConfig(),
     // These routes never read the workspace, so the cast spares the test
     // starting a workspace it would not use.

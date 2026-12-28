@@ -8,7 +8,6 @@ import {
 } from "@instrument-org/shared/exceptions";
 
 import { type WorkspaceConfig } from "../../../types";
-import { type WorkspaceInput } from "../../workspace";
 import { isRecord } from "../../is-record";
 import { fromCrossingWireError, toCrossingWireError } from "../wire-error";
 import { type FromMain } from "./from-main";
@@ -31,7 +30,7 @@ function contextAsItCrosses(context: CaptureContext): CaptureContext {
  */
 export function telemetryFromMain({
   client,
-}: FromMain): Pick<WorkspaceInput, "captureException" | "reportUnseenError"> {
+}: FromMain): Pick<WorkspaceConfig, "captureException" | "reportUnseenError"> {
   const rows = client.telemetry;
   return {
     captureException: (error, context) => {

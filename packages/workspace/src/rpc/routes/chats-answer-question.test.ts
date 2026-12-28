@@ -42,6 +42,7 @@ import {
   type WorkspaceCall,
 } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -51,6 +52,16 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
 const sent: Extract<WorkspaceCall, { type: "addMessage" }>[] = [];
 
 const context = () => ({
+  hasStarted: true,
+  services: createMockServices({
+    workspace: recordingWorkspace({
+      onCall: (event) => {
+        if (event.type === "addMessage") {
+          sent.push(event);
+        }
+      },
+    }),
+  }),
   workspaceConfig: getWorkspaceConfig(),
   // A wake asks only `addMessage`, which hands a session its note.
   workspaceRef: recordingWorkspace({

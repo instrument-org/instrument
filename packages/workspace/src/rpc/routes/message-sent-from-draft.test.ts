@@ -25,6 +25,7 @@ import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
 import { type WorkspaceRPCContext } from "../base";
 import { message } from "./message";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 /** The model each send asked for. */
 const asked = vi.hoisted(() => [] as string[]);
@@ -54,6 +55,10 @@ const HAIKU = AIGatewayModelURI.Schema.parse(
 let rootDir: string;
 
 const context: WorkspaceRPCContext = {
+  hasStarted: true,
+  services: createMockServices({
+    workspace: {} as WorkspaceRPCContext["workspaceRef"],
+  }),
   workspaceConfig: getWorkspaceConfig(),
   // The route reads the records alone.
   workspaceRef: {} as WorkspaceRPCContext["workspaceRef"],
@@ -123,6 +128,12 @@ function sender(id: ChatId, turns: WorkspaceCall[] = []) {
         },
         {
           context: {
+            hasStarted: true,
+            services: createMockServices({
+              workspace: recordingWorkspace({
+                onCall: (each) => turns.push(each),
+              }),
+            }),
             workspaceConfig: getWorkspaceConfig(),
             workspaceRef: recordingWorkspace({
               onCall: (each) => turns.push(each),

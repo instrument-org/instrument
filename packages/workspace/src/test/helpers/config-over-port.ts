@@ -1,7 +1,6 @@
 import { onTestFinished } from "vitest";
 
 import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
-import { type configFromMain } from "../../lib/workspace-host/main-contract";
 import { type FromMain } from "../../lib/workspace-host/main-contract/from-main";
 import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { type WorkspaceConfig } from "../../types";
@@ -18,7 +17,7 @@ const EVERY_CAPABILITY: FromMain["start"] = {
 /**
  * `config` as the host has it from main: served as main's services over a
  * node MessageChannel (`configThroughMain`), closed when the test ends, and
- * read back through `configFromMain`. `config` needs only the members the test reaches, and
+ * read back as the host reads it. `config` needs only the members the test reaches, and
  * `captureException`, which main's side of the notice lane reports to; apps
  * are kept in memory and the browser is the test setup's where the test
  * gives none.
@@ -26,7 +25,7 @@ const EVERY_CAPABILITY: FromMain["start"] = {
 export function configOverPort(
   config: Partial<WorkspaceConfig> & Pick<WorkspaceConfig, "captureException">,
   start: Partial<FromMain["start"]> = {},
-): ReturnType<typeof configFromMain> {
+): ReturnType<typeof configThroughMain>["config"] {
   // Only the members a test reaches are given.
   const served = {
     apps: createMemoryAppsConfig(),

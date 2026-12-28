@@ -1,4 +1,4 @@
-import { type WorkspaceInput } from "../../workspace";
+import { type WorkspaceAppsConfig } from "../../../types";
 import {
   appsWithConnection,
   storedConnections,
@@ -24,37 +24,35 @@ import { type FromMain } from "./from-main";
  */
 export function appCredentialsFromMain(
   main: FromMain,
-): Pick<WorkspaceInput, "apps"> {
+): Omit<WorkspaceAppsConfig, "appUse" | "macIconStyle"> {
   const { signInRelay } = main.start;
   return {
-    apps: {
-      connections: storedConnections,
-      // The connection goes last: an app whose keys or tokens couldn't be
-      // taken away is still connected.
-      forget: async (slug) => {
-        await forgetAppKeys(slug);
-        await forgetAppSignIn(slug);
-        await storedConnections.remove(slug);
-      },
-      getCredentials: readAppKeys,
-      ...(signInRelay !== undefined && {
-        oauth: {
-          pages: main.client.signInPages,
-          relayRedirectUrl: (service: string) =>
-            `${signInRelay}/oauth/${service}/callback`,
-          relayTokenUrl: (service: string) =>
-            `${signInRelay}/oauth/${service}/token`,
-          store: storedSignIns,
-        },
-      }),
-      saveCredentials: saveAppKeys,
-      storedFor: async () => [
-        ...new Set([
-          ...(await appsWithKeys()),
-          ...(await appsWithSignIn()),
-          ...(await appsWithConnection()),
-        ]),
-      ],
+    connections: storedConnections,
+    // The connection goes last: an app whose keys or tokens couldn't be
+    // taken away is still connected.
+    forget: async (slug) => {
+      await forgetAppKeys(slug);
+      await forgetAppSignIn(slug);
+      await storedConnections.remove(slug);
     },
+    getCredentials: readAppKeys,
+    ...(signInRelay !== undefined && {
+      oauth: {
+        pages: main.client.signInPages,
+        relayRedirectUrl: (service: string) =>
+          `${signInRelay}/oauth/${service}/callback`,
+        relayTokenUrl: (service: string) =>
+          `${signInRelay}/oauth/${service}/token`,
+        store: storedSignIns,
+      },
+    }),
+    saveCredentials: saveAppKeys,
+    storedFor: async () => [
+      ...new Set([
+        ...(await appsWithKeys()),
+        ...(await appsWithSignIn()),
+        ...(await appsWithConnection()),
+      ]),
+    ],
   };
 }

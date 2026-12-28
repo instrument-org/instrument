@@ -28,8 +28,9 @@ import { mainStateOf } from "../main-state";
 import { browserStateOf } from "../main-state/browser";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
 import { servicesOfConfig } from "../../../test/helpers/services-of-config";
-import { configFromMain, mainClientOver, mainLinkOver, serveMain } from ".";
+import { mainClientOver, mainLinkOver, serveMain, servicesFromMain } from ".";
 import { type MainState } from "../protocol";
+import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
 
 const channels: MessageChannel[] = [];
 afterEach(() => {
@@ -167,8 +168,9 @@ function linked(config: WorkspaceConfig, { hasWindow = true } = {}) {
     ...mainStateOf(config),
     ...browserStateOf(config, [targetId, otherTarget]),
   });
-  const host = configFromMain({
+  const host = servicesFromMain({
     main: mainClientOver(mainLinkOver(client, () => undefined)),
+    modelCaches: NOOP_MODEL_CACHES,
     start: {
       canAnswerTabAsks: hasWindow,
       hasCamera: hasWindow,
@@ -372,12 +374,7 @@ describe("the in-app browser across a port", () => {
       send: (frame) => sent.push(frame),
       sessionId: "session-1",
       targetId,
-      workspaceConfig: {
-        browser: host,
-        captureException: (error: unknown) => {
-          captured.push(error);
-        },
-      } as unknown as WorkspaceConfig,
+      browser: host,
       workspaceRef: { send: vi.fn() } as unknown as WorkspaceServerParentRef,
     });
     session.run({ id: 1, method: "Page.enable", params: {} });

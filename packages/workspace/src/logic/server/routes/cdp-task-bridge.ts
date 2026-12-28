@@ -33,7 +33,7 @@ import { forgetPageRequests, notePageEvent } from "../../../lib/page-requests";
 import { refuseAmbiguousRoleFind } from "../../../lib/strict-role-find";
 import { type StoreId } from "../../../schemas/store-id";
 import { type ChatId } from "../../../schemas/chat-id";
-import { type BrowserTargetId, type WorkspaceConfig } from "../../../types";
+import { type BrowserConfig, type BrowserTargetId } from "../../../types";
 import { type WorkspaceServerParentRef } from "../types";
 import {
   type CdpEventFrame,
@@ -164,10 +164,9 @@ function logSharedPage({ tabId, targetId }: Tab): void {
 export function handleTaskCdpClient(
   clientWs: WebSocket,
   { sessionId, chatId }: { sessionId: StoreId.Session; chatId: ChatId },
-  workspaceConfig: WorkspaceConfig,
+  browser: BrowserConfig,
   workspaceRef: WorkspaceServerParentRef,
 ) {
-  const { browser } = workspaceConfig;
   const actor = { chatId, sessionId };
   const attached = new Map<string, Attached>();
   /** Per attached tab, the watch that tells the agent where the tab has gone. */
@@ -500,6 +499,7 @@ export function handleTaskCdpClient(
   const open = (entry: Attached): TargetSession => {
     const { tab } = entry;
     const session = openTargetSession({
+      browser,
       // The user closed the tab, or the window it was in, or another window
       // took its page, which is then a new page of the same tab: the agent
       // hears that tab come back, to attach to again.
@@ -534,7 +534,6 @@ export function handleTaskCdpClient(
       },
       sessionId: entry.sessionId,
       targetId: tab.targetId,
-      workspaceConfig,
       workspaceRef,
     });
     entry.session = session;

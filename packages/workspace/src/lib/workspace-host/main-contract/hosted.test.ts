@@ -12,8 +12,9 @@ import { getWorkspaceConfig } from "../../workspace-config";
 import { overPort, serveOnPort } from "../link";
 import { mainStateOf } from "../main-state";
 import { servicesOfConfig } from "../../../test/helpers/services-of-config";
-import { configFromMain, mainClientOver, mainLinkOver, serveMain } from ".";
+import { mainClientOver, mainLinkOver, serveMain, servicesFromMain } from ".";
 import { type MainState } from "../protocol";
+import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
 
 const channels: MessageChannel[] = [];
 afterEach(() => {
@@ -74,8 +75,9 @@ function linked(config: WorkspaceConfig) {
   state.set(mainStateOf(config));
   return {
     channel,
-    host: configFromMain({
+    host: servicesFromMain({
       main: mainClientOver(mainLinkOver(client, () => undefined)),
+      modelCaches: NOOP_MODEL_CACHES,
       start: {
         canAnswerTabAsks: true,
         hasCamera: true,
@@ -93,13 +95,13 @@ describe("the hosted limiter over a port", () => {
     const { config, limiter, released } = makeConfig();
     const { host } = linked(config);
 
-    const { lease } = await host.hostedLimiter!.acquire({
+    const { lease } = await host.hosted.hostedLimiter!.acquire({
       key: "session-1",
       lane: "priority",
     });
     expect(limiter.snapshot()).toMatchObject({ inFlight: 1 });
 
-    host.hostedLimiter!.release({ lease, refusal: "concurrency-limit" });
+    host.hosted.hostedLimiter!.release({ lease, refusal: "concurrency-limit" });
     await vi.waitFor(() => {
       expect(limiter.snapshot()).toMatchObject({ inFlight: 0 });
     });
@@ -109,28 +111,30 @@ describe("the hosted limiter over a port", () => {
   it("grants a chat's own request before its task's that came first", async () => {
     const { config, limiter } = makeConfig();
     const { host } = linked(config);
-    const { lease } = await host.hostedLimiter!.acquire({ key: "session-2" });
+    const { lease } = await host.hosted.hostedLimiter!.acquire({
+      key: "session-2",
+    });
     const granted: string[] = [];
-    const task = host
+    const task = host.hosted
       .hostedLimiter!.acquire({ ahead: false, key: "session-1" })
       .then((grant) => {
         granted.push("task");
-        host.hostedLimiter!.release(grant);
+        host.hosted.hostedLimiter!.release(grant);
       });
     await vi.waitFor(() => {
       expect(limiter.snapshot()).toMatchObject({ queued: 1 });
     });
-    const own = host
+    const own = host.hosted
       .hostedLimiter!.acquire({ ahead: true, key: "session-1" })
       .then((grant) => {
         granted.push("own");
-        host.hostedLimiter!.release(grant);
+        host.hosted.hostedLimiter!.release(grant);
       });
     await vi.waitFor(() => {
       expect(limiter.snapshot()).toMatchObject({ queued: 2 });
     });
 
-    host.hostedLimiter!.release({ lease });
+    host.hosted.hostedLimiter!.release({ lease });
     await Promise.all([task, own]);
 
     expect(granted).toEqual(["own", "task"]);
@@ -139,10 +143,10 @@ describe("the hosted limiter over a port", () => {
   it("takes a request out of main's queue once its signal aborts", async () => {
     const { config, limiter } = makeConfig();
     const { host } = linked(config);
-    await host.hostedLimiter!.acquire({ key: "session-1" });
+    await host.hosted.hostedLimiter!.acquire({ key: "session-1" });
 
     const controller = new AbortController();
-    const waiting = host.hostedLimiter!.acquire(
+    const waiting = host.hosted.hostedLimiter!.acquire(
       { key: "session-2" },
       { signal: controller.signal },
     );
@@ -167,7 +171,7 @@ describe("the hosted limiter over a port", () => {
     const { host } = linked(config);
 
     await expect(
-      host.hostedLimiter!.acquire(
+      host.hosted.hostedLimiter!.acquire(
         { key: "session-1" },
         { signal: controller.signal },
       ),
@@ -182,11 +186,11 @@ describe("the hosted limiter over a port", () => {
   it("takes a request out of main's queue once the link closes", async () => {
     const { config, limiter } = makeConfig();
     const { channel, host } = linked(config);
-    await host.hostedLimiter!.acquire({ key: "session-1" });
+    await host.hosted.hostedLimiter!.acquire({ key: "session-1" });
 
     // As the model proxy acquires, with its request's signal, which the
     // host never aborts here.
-    const waiting = host.hostedLimiter!.acquire(
+    const waiting = host.hosted.hostedLimiter!.acquire(
       { key: "session-2" },
       { signal: new AbortController().signal },
     );
@@ -207,11 +211,11 @@ describe("the hosted features", () => {
     const { config } = makeConfig();
     const { host, state } = linked(config);
 
-    expect(host.isHostedFeatureAvailable?.("decisions")).toBe(false);
-    expect(host.isPlatformSearchForEveryModel?.()).toBe(true);
+    expect(host.hosted.isHostedFeatureAvailable?.("decisions")).toBe(false);
+    expect(host.hosted.isPlatformSearchForEveryModel?.()).toBe(true);
 
     state.update({ hosted: { available: {}, searchForEveryModel: false } });
-    expect(host.isHostedFeatureAvailable?.("decisions")).toBeUndefined();
-    expect(host.isPlatformSearchForEveryModel?.()).toBe(false);
+    expect(host.hosted.isHostedFeatureAvailable?.("decisions")).toBeUndefined();
+    expect(host.hosted.isPlatformSearchForEveryModel?.()).toBe(false);
   });
 });

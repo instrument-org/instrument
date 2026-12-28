@@ -21,14 +21,15 @@ import { inbox } from "../internal/inbox";
 import { overPort, serveOnPort } from "../link";
 import { servicesOfConfig } from "../../../test/helpers/services-of-config";
 import {
-  configFromMain,
   mainClientOver,
   mainLinkOver,
   serveMain,
+  servicesFromMain,
 } from "../main-contract";
 import { mainState, mainStateOf } from ".";
 import { browserReads, browserStateOf } from "./browser";
 import { type InboxBatch } from "../protocol";
+import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
 
 const channels: MessageChannel[] = [];
 afterEach(() => {
@@ -182,8 +183,9 @@ describe("the host's copy of main's browser views", () => {
     const { client } = overPort(toMain.port2, {
       interceptors: [awaitInboxSeq],
     });
-    const host = configFromMain({
+    const host = servicesFromMain({
       main: mainClientOver(mainLinkOver(client, () => undefined)),
+      modelCaches: NOOP_MODEL_CACHES,
       start: {
         canAnswerTabAsks: true,
         hasCamera: true,
@@ -196,7 +198,7 @@ describe("the host's copy of main's browser views", () => {
     const targetId = browserTargetOf(tabId);
 
     expect(host.browser.getTargetMeta(targetId)).toBeNull();
-    await host.pages?.open({
+    await host.tabHost.pages?.open({
       by: {
         chatId: ChatIdSchema.parse("read-the-menu"),
         sessionId: StoreId.newSessionId(),

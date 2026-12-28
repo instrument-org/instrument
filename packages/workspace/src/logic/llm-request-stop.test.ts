@@ -42,7 +42,8 @@ describe("llmRequestLogic stopped while the provider holds the request", () => {
     setAIGatewayFetch(
       aiGatewayFetchOf({
         aiGatewayApp,
-        workspaceConfig: {
+        hosted: {},
+        models: {
           getAIProviderConfigs: () => [
             {
               ...OUR_PROVIDER_CONFIG,
@@ -128,7 +129,7 @@ describe("llmRequestLogic stopped while the provider holds the request", () => {
           send: vi.fn(() => {
             setTimeout(() => stop.abort("manual"), 50);
           }),
-        } as unknown as AnyActorRef, // the request only sends to it
+        } as unknown as AnyActorRef,
         sessionId,
         stepCount: 1,
         stop: stop.signal,

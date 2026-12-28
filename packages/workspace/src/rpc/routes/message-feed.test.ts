@@ -22,6 +22,7 @@ import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-mod
 import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
 import { message } from "./message";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 let dir = "";
 
@@ -104,6 +105,10 @@ async function replyFollowedByAReader() {
     { id: chatId, sessionId },
     {
       context: {
+        hasStarted: true,
+        services: createMockServices({
+          workspace: recordingWorkspace(),
+        }),
         workspaceConfig: getWorkspaceConfig(),
         workspaceRef: recordingWorkspace(),
       },
@@ -270,6 +275,10 @@ it("says which message brought changed instructions as it is sent", async () => 
     { id: chatId, sessionId },
     {
       context: {
+        hasStarted: true,
+        services: createMockServices({
+          workspace: recordingWorkspace(),
+        }),
         workspaceConfig: getWorkspaceConfig(),
         workspaceRef: recordingWorkspace(),
       },

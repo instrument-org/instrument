@@ -24,6 +24,7 @@ import { chats } from "./chats";
 import { session } from "./session";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 /**
  * What a chat's live routes read again while a turn streams in: a change to
@@ -35,6 +36,8 @@ import { usePlaces } from "../../test/helpers/use-places";
 const records = withTestRecords();
 
 const context: WorkspaceRPCContext = {
+  hasStarted: true,
+  services: createMockServices(),
   workspaceConfig: getWorkspaceConfig(),
   workspaceRef: undefined as never,
 };

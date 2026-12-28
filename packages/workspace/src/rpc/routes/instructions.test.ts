@@ -9,11 +9,14 @@ import { withTempDir } from "../../test/helpers/temp-dir";
 import { usePlaces } from "../../test/helpers/use-places";
 import { type WorkspaceRPCContext } from "../base";
 import { instructions } from "./instructions";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 const dir = withTempDir("instructions-route");
 
 function createContext(): WorkspaceRPCContext {
   return {
+    hasStarted: true,
+    services: createMockServices(),
     workspaceConfig: getWorkspaceConfig(),
     // These routes never read the workspace.
     workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],

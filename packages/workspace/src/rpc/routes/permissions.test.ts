@@ -79,6 +79,7 @@ import {
   recordingWorkspace,
   type WorkspaceCall,
 } from "../../test/helpers/recording-workspace";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 // What macOS answers a look inside a folder, which a test sets.
 const macos = vi.hoisted(() => ({
@@ -138,6 +139,8 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
 
 function createContext(): WorkspaceRPCContext {
   return {
+    hasStarted: true,
+    services: createMockServices(),
     workspaceConfig: getWorkspaceConfig(),
     // These routes never read the workspace, so the cast spares the test
     // starting a workspace it would not use.
@@ -284,6 +287,14 @@ it("says the rules are untouched until one differs from a new install's", async 
 describe("permissions.answer", () => {
   const sent: WorkspaceCall[] = [];
   const context = () => ({
+    hasStarted: true,
+    services: createMockServices({
+      workspace: recordingWorkspace({
+        onCall: (event) => {
+          sent.push(event);
+        },
+      }),
+    }),
     workspaceConfig: getWorkspaceConfig(),
     // A wake asks only `addMessage`, which hands a session its note.
     workspaceRef: recordingWorkspace({

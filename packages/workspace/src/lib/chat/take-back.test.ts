@@ -21,6 +21,7 @@ import { chatById } from "./chats";
 import { unansweredMessages } from "./unanswered-messages";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 /** The sessions whose turn is at work, until a stop reaches them. */
 const working = new Set<StoreId.Session>();
@@ -42,6 +43,8 @@ const workspaceRef = recordingWorkspace({
   },
 });
 const context = () => ({
+  hasStarted: true,
+  services: createMockServices({ workspace: workspaceRef }),
   workspaceConfig: getWorkspaceConfig(),
   workspaceRef,
 });

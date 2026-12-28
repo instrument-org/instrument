@@ -1,11 +1,9 @@
 import { pick } from "radashi";
 
 import { notServedYetGroup } from "../../lib/workspace-host/not-served-yet";
-import {
-  type MainServices,
-  type StartValues,
-} from "../../lib/workspace-host/protocol";
-import { type WorkspaceInput } from "../../lib/workspace";
+import { type MainServices } from "../../lib/workspace-host/protocol";
+import { type WorkspacePlaces } from "../../lib/workspace-places";
+import { type WorkspaceConfig } from "../../types";
 
 /**
  * A workspace config of what main answers, as a test stands in for main
@@ -13,8 +11,8 @@ import { type WorkspaceInput } from "../../lib/workspace";
  * it starts it, and the web search, which the host makes itself.
  */
 export type MainAsConfig = Omit<
-  WorkspaceInput,
-  keyof StartValues | "webSearch"
+  WorkspaceConfig,
+  keyof WorkspacePlaces | "webSearch"
 >;
 
 /**

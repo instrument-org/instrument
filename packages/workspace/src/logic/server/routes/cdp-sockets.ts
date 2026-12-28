@@ -5,7 +5,7 @@ import { WebSocketServer } from "ws";
 
 import { StoreId } from "../../../schemas/store-id";
 import { ChatIdSchema } from "../../../schemas/chat-id";
-import { type WorkspaceConfig } from "../../../types";
+import { type BrowserConfig } from "../../../types";
 import { parseCdpBridgePath } from "../cdp-bridge-path";
 import { type WorkspaceServerParentRef } from "../types";
 import { handleTaskCdpClient } from "./cdp-task-bridge";
@@ -20,7 +20,7 @@ import { handleTaskCdpClient } from "./cdp-task-bridge";
  */
 export function setupCdpWebSocketBridge(
   server: ServerType,
-  workspaceConfig: WorkspaceConfig,
+  browser: BrowserConfig,
   workspaceRef: WorkspaceServerParentRef,
 ) {
   const wss = new WebSocketServer({ noServer: true });
@@ -45,7 +45,7 @@ export function setupCdpWebSocketBridge(
       handleTaskCdpClient(
         clientWs,
         { sessionId: sessionId.data, chatId: chatId.data },
-        workspaceConfig,
+        browser,
         workspaceRef,
       );
     });

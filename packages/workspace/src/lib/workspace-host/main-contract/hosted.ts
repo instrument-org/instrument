@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { type HostedLeases } from "../../../types";
-import { type WorkspaceInput } from "../../workspace";
+import { type HostedFeatures } from "../../hosted-features";
 import { type FromMain } from "./from-main";
 
 /**
@@ -36,10 +36,7 @@ function leasesNamedByHost(leases: HostedLeases): HostedLeases {
  */
 export function hostedFromMain(
   main: FromMain,
-): Pick<
-  WorkspaceInput,
-  "hostedLimiter" | "isHostedFeatureAvailable" | "isPlatformSearchForEveryModel"
-> {
+): Omit<HostedFeatures, "webSearch"> {
   const rows = main.client.hosted;
   return {
     hostedLimiter: leasesNamedByHost(rows.hostedLimiter),

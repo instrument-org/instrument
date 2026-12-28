@@ -32,6 +32,7 @@ import { forgetRecordedActions } from "../../test/helpers/recorded-actions";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 // A chat, and a record that is not one. The chat is a folder under a
 // workspace root of this file's own.
@@ -54,6 +55,10 @@ const otherChatId = ChatIdSchema.parse("chat-other");
 
 describe("chats.tasks", () => {
   const context: WorkspaceRPCContext = {
+    hasStarted: true,
+    services: createMockServices({
+      workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    }),
     workspaceConfig: getWorkspaceConfig(),
     // Listing never reaches the workspace for a task it leaves out, so the
     // cast spares the test starting a workspace it would not use.
@@ -141,6 +146,8 @@ describe("chats.live.tasks", () => {
     // No agent is alive in a test; the list asks the machine whether one is.
     setWorkspaceRef(recordingWorkspace());
     const context: WorkspaceRPCContext = {
+      hasStarted: true,
+      services: createMockServices(),
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: undefined as never,
     };
@@ -166,6 +173,8 @@ describe("chats.live.tasks", () => {
 describe("chats.live.taskTitles", () => {
   it("answers again when a task starts or is renamed", async () => {
     const context: WorkspaceRPCContext = {
+      hasStarted: true,
+      services: createMockServices(),
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: undefined as never,
     };
@@ -204,6 +213,26 @@ describe("chats.live.activity", () => {
       }),
     });
     const context: WorkspaceRPCContext = {
+      hasStarted: true,
+      services: createMockServices({
+        workspace: recordingWorkspace({
+          state: {
+            sessionRefsByChatId: new Map([
+              [
+                chatId,
+                [
+                  sessionRef(own, ["agent.alive"]),
+                  sessionRef(StoreId.newSessionId(), ["agent.done"]),
+                ],
+              ],
+              [
+                otherChatId,
+                [sessionRef(StoreId.newSessionId(), ["agent.alive"])],
+              ],
+            ]),
+          },
+        }),
+      }),
       workspaceConfig: getWorkspaceConfig(),
       // Only the snapshot's session refs are read.
       workspaceRef: recordingWorkspace({
@@ -242,6 +271,8 @@ describe("chats.live.activity", () => {
 describe("chats.live.info", () => {
   it("answers again when the chat is renamed", async () => {
     const context: WorkspaceRPCContext = {
+      hasStarted: true,
+      services: createMockServices(),
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: undefined as never,
     };
@@ -274,6 +305,8 @@ describe("chats.rename", () => {
     forgetRecordedActions();
     setWorkspaceRef(recordingWorkspace());
     const context: WorkspaceRPCContext = {
+      hasStarted: true,
+      services: createMockServices(),
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: undefined as never,
     };
@@ -314,6 +347,8 @@ describe("chats.rename", () => {
 // only where the route fails.
 describe("a change to a chat that is not saved", () => {
   const context: WorkspaceRPCContext = {
+    hasStarted: true,
+    services: createMockServices(),
     workspaceConfig: getWorkspaceConfig(),
     workspaceRef: undefined as never,
   };
@@ -334,6 +369,8 @@ describe("a change to a chat that is not saved", () => {
 describe("chats.setModel", () => {
   it("picks the chat's model and keeps its choice until one is sent", async () => {
     const context: WorkspaceRPCContext = {
+      hasStarted: true,
+      services: createMockServices(),
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: undefined as never,
     };
@@ -374,6 +411,8 @@ describe("chats.setModel", () => {
 describe("chats.live.folders", () => {
   it("answers again when the chat is granted a folder", async () => {
     const context: WorkspaceRPCContext = {
+      hasStarted: true,
+      services: createMockServices(),
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: undefined as never,
     };
@@ -398,6 +437,10 @@ describe("chats.live.folders", () => {
 
 describe("chats.sendPrompt", () => {
   const context: WorkspaceRPCContext = {
+    hasStarted: true,
+    services: createMockServices({
+      workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    }),
     workspaceConfig: getWorkspaceConfig(),
     // Neither case reaches a send, which is the one thing that needs it.
     workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
@@ -479,6 +522,10 @@ describe("chats.sendPrompt", () => {
 
 describe("chats.feedbackPicture", () => {
   const context: WorkspaceRPCContext = {
+    hasStarted: true,
+    services: createMockServices({
+      workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    }),
     workspaceConfig: getWorkspaceConfig(),
     // Reading a picture never reaches the workspace.
     workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],

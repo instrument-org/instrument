@@ -24,11 +24,13 @@ import { awaitInboxSeq } from "./inbox-barrier";
 import { overPort, serveOnPort } from "./link";
 import { mainClient, setMainClient } from "./main-client";
 import {
-  configFromMain,
   mainClientOver,
   type MainLink,
   mainLinkOver,
+  processWideFromMain,
+  servicesFromMain,
 } from "./main-contract";
+import { storedModelRoutesFromMain } from "./main-contract/models";
 import { mainState } from "./main-state";
 import { setUpHostProcess } from "./process-setup";
 import { type HostPortGrant } from "./protocol";
@@ -156,10 +158,10 @@ function whenSentWhole<T extends object>(
  * whole (`MAIN_STATE_WAIT_MS`), the records copier over main, the reporter
  * (`report`), which tells main each error with the host's last calls as
  * its breadcrumbs, the places its start values give (`installPlaces`), and
- * the workspace's actor on the one config the host builds of main's
- * services, those places and the model caches it keeps in the computer's
- * folder, once it has read them, the key files and the routes, then the
- * agent's shell ahead of its first command. Calls on the ports this host serves reach
+ * the workspace's actor on the services the host builds of main's and the
+ * model caches it keeps in the computer's folder (`servicesFromMain`), once
+ * it has read them, the key files and the routes, then the agent's shell
+ * ahead of its first command. Calls on the ports this host serves reach
  * that workspace from then on. A start that fails is reported by main,
  * which the failed answer reaches.
  */
@@ -175,25 +177,33 @@ export async function startInHost(): Promise<void> {
   const { setupAsks, values } = await main.hostSetup.startValues();
   await whenSentWhole(mainState, MAIN_STATE_WAIT_MS);
   installCopierFromMain(main, values);
-  const fromMain = configFromMain({ main, start, state: mainState });
-  installReporter(withCallBreadcrumbs(fromMain.captureException));
+  const processWide = processWideFromMain({ main, start, state: mainState });
+  installReporter(withCallBreadcrumbs(processWide.captureException));
   await setAsideDamagedRecords(values);
   // The chats are read in the local records the copier copies.
   installPlaces(workspacePlacesOf(values, { isCopied: true }));
+  const { keyFiles } = main.models;
   const [modelCaches] = await Promise.all([
     loadModelCaches({ log: console, userDataDir: values.userDataDir }),
-    loadProviderConnections(fromMain.keyFiles),
-    loadChatGPTAccounts(fromMain),
-    loadGrokAccounts(fromMain),
-    loadAppKeys(fromMain.keyFiles),
-    loadAppSignIns(fromMain.keyFiles),
-    loadModelRoutes(fromMain.storedModelRoutes, console),
+    loadProviderConnections(keyFiles),
+    loadChatGPTAccounts({ keyFiles }),
+    loadGrokAccounts({ keyFiles }),
+    loadAppKeys(keyFiles),
+    loadAppSignIns(keyFiles),
+    loadModelRoutes(storedModelRoutesFromMain(main), console),
   ]);
   setHostContext(
     await startWorkspace({
       aiGatewayApp,
-      config: { ...fromMain, ...modelCaches, ...workspacePlaces() },
       launchedAt: start.launchedAt,
+      places: workspacePlaces(),
+      processWide,
+      services: servicesFromMain({
+        main,
+        modelCaches,
+        start,
+        state: mainState,
+      }),
     }),
   );
   startMovingDefaultModel({ setupAsks, state: mainState });

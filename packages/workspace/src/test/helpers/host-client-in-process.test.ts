@@ -7,9 +7,12 @@ import { type WorkspaceRPCContext } from "../../rpc/base";
 import { assertCrossesPort, crossPort } from "./crosses-port";
 import { hostClientInProcess } from "./host-client-in-process";
 import { nextInboxBatch } from "./inbox-batch";
+import { createMockServices } from "./mock-services";
 
 function context(): WorkspaceRPCContext {
   return {
+    hasStarted: true,
+    services: createMockServices(),
     workspaceConfig: getWorkspaceConfig(),
     // Nothing here reads the actor, so the cast spares the test starting a
     // workspace it would not use.

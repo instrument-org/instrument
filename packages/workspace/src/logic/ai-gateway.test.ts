@@ -89,17 +89,18 @@ function leases() {
 
 function gatewayOver(
   configs: AIGatewayProviderConfig.Type[],
-  workspaceConfig: Omit<
-    Parameters<typeof aiGatewayFetchOf>[0]["workspaceConfig"],
+  {
+    hostedLimiter,
+    ...models
+  }: Omit<
+    Parameters<typeof aiGatewayFetchOf>[0]["models"],
     "getAIProviderConfigs"
-  > = {},
+  > & { hostedLimiter?: HostedLeases } = {},
 ) {
   return aiGatewayFetchOf({
     aiGatewayApp,
-    workspaceConfig: {
-      getAIProviderConfigs: () => configs,
-      ...workspaceConfig,
-    },
+    hosted: { hostedLimiter },
+    models: { getAIProviderConfigs: () => configs, ...models },
   });
 }
 

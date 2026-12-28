@@ -85,6 +85,7 @@ import { closeWorkspaceDb } from "./workspace-db";
 import { setWorkspaceRef } from "./workspace-ref";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { workspacePlaces } from "./workspace-places";
+import { createMockServices } from "../test/helpers/mock-services";
 
 /**
  * A deleted chat keeps its folder, so each of these would still find it there
@@ -149,7 +150,12 @@ beforeAll(async () => {
   });
   setWorkspaceRef(workspaceRef);
   startAppEvents(workspaceRef);
-  context = { workspaceConfig: getWorkspaceConfig(), workspaceRef };
+  context = {
+    hasStarted: true,
+    services: createMockServices({ workspace: workspaceRef }),
+    workspaceConfig: getWorkspaceConfig(),
+    workspaceRef,
+  };
   await writeApp({
     guide: "",
     manifest: {
@@ -418,7 +424,7 @@ async function targetsOf({ id, session }: Made): Promise<unknown> {
   handleTaskCdpClient(
     socket,
     { chatId: id, sessionId: session },
-    getWorkspaceConfig(),
+    getWorkspaceConfig().browser,
     { send: () => undefined },
   );
   const ask = JSON.stringify({ id: 1, method: "Target.getTargets" });
@@ -680,7 +686,11 @@ describe("a deleted chat", () => {
           path.join(rootDir, "machine", "video-jobs.json"),
           JSON.stringify(Object.fromEntries([deleted, kept].map(madeVideoOf))),
         );
-        await startVideoJobs({ checkMs: () => 0, tries: 1, wakeMs: 0 });
+        await startVideoJobs({
+          checkMs: () => 0,
+          tries: 1,
+          wakeMs: 0,
+        });
       },
     ],
     [

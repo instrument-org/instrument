@@ -15,7 +15,7 @@ export type MainClient = RowsOf<MainServices, typeof MAIN_ROWS.services>;
 
 /**
  * What each service's host side is handed to build its part of the
- * workspace config (`configFromMain`).
+ * workspace's services (`servicesFromMain`).
  */
 export interface FromMain {
   /** Main's services, as the host reaches them over its link. */

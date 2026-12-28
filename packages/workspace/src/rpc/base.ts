@@ -3,9 +3,17 @@ import { type ErrorMap, type ORPCErrorConstructorMap, os } from "@orpc/server";
 
 import { type TypedError } from "../lib/errors";
 import { type Workspace } from "../lib/workspace";
+import { type WorkspaceServices } from "../lib/workspace-services";
 import { type WorkspaceConfig } from "../types";
 
 export interface WorkspaceRPCContext {
+  /**
+   * Whether the workspace has started, for a call a window makes before it
+   * has, when reading its services throws `WorkspaceNotStartedError`.
+   */
+  hasStarted: boolean;
+  /** What the workspace runs on; a handler hands each area to what uses it. */
+  services: WorkspaceServices;
   /** The window that made the call, where a host has more than one. */
   webContentsId?: number;
   workspaceConfig: WorkspaceConfig;

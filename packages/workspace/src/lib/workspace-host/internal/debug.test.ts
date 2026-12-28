@@ -5,6 +5,7 @@ import { hostClientInProcess } from "../../../test/helpers/host-client-in-proces
 import { getWorkspaceConfig } from "../../workspace-config";
 import { setHostStart } from "../host-start";
 import { type HostStart } from "../protocol";
+import { createMockServices } from "../../../test/helpers/mock-services";
 
 /** The debug group in a host started with `start`. */
 function debugClient(start: Partial<HostStart>) {
@@ -23,6 +24,10 @@ function debugClient(start: Partial<HostStart>) {
     ...start,
   });
   const context: WorkspaceRPCContext = {
+    hasStarted: true,
+    services: createMockServices({
+      workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    }),
     workspaceConfig: getWorkspaceConfig(),
     // Nothing here reads the actor, so the cast spares the test booting a
     // workspace machine it would not use.

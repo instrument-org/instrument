@@ -12,8 +12,9 @@ import { overPort, serveOnPort } from "../link";
 import { mainStateOf } from "../main-state";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
 import { servicesOfConfig } from "../../../test/helpers/services-of-config";
-import { configFromMain, mainClientOver, mainLinkOver, serveMain } from ".";
+import { mainClientOver, mainLinkOver, serveMain, servicesFromMain } from ".";
 import { type MainState } from "../protocol";
+import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
 
 const channels: MessageChannel[] = [];
 afterEach(() => {
@@ -138,8 +139,9 @@ function linked(
   const state = createSnapshot<MainState>("Main's state");
   state.set(mainStateOf(config));
   return {
-    host: configFromMain({
+    host: servicesFromMain({
       main: mainClientOver(mainLinkOver(client, () => undefined)),
+      modelCaches: NOOP_MODEL_CACHES,
       start,
       state,
     }),
@@ -153,7 +155,7 @@ describe("the tab host across a port", () => {
     const { host } = linked(config);
 
     await expect(
-      host.tabs?.act({
+      host.tabHost.tabs?.act({
         action: {
           kind: "open",
           show: true,
@@ -165,23 +167,29 @@ describe("the tab host across a port", () => {
       }),
     ).resolves.toEqual({ answer: { tabId: "/notes.md" } });
     await expect(
-      host.tabs?.read({ action: { kind: "list" }, askedBy: chat, deadline: 1 }),
+      host.tabHost.tabs?.read({
+        action: { kind: "list" },
+        askedBy: chat,
+        deadline: 1,
+      }),
     ).resolves.toEqual({ refused: NO_WINDOW_OPEN });
     await expect(
-      host.guideStepOf?.({ draftId: "draft-1", prompt: "Set up" }),
+      host.tabHost.guideStepOf?.({ draftId: "draft-1", prompt: "Set up" }),
     ).resolves.toEqual(
       await config.guideStepOf?.({ draftId: "draft-1", prompt: "Set up" }),
     );
-    await expect(host.windowCamera?.capture(3)).resolves.toEqual({
+    await expect(host.tabHost.windowCamera?.capture(3)).resolves.toEqual({
       frameId: "f1",
       pointer: { x: 0.5, y: 0.25 },
     });
-    await expect(host.windowCamera?.capture(9)).resolves.toBeUndefined();
-    await expect(host.windowCamera?.pageShows("t")).resolves.toEqual(
+    await expect(
+      host.tabHost.windowCamera?.capture(9),
+    ).resolves.toBeUndefined();
+    await expect(host.tabHost.windowCamera?.pageShows("t")).resolves.toEqual(
       await config.windowCamera?.pageShows("t"),
     );
 
-    const pixels = await host.windowCamera?.frame("f1");
+    const pixels = await host.tabHost.windowCamera?.frame("f1");
     expect(pixels && { ...pixels, data: [...pixels.data] }).toEqual({
       data: [...frame],
       height: 1,
@@ -195,7 +203,7 @@ describe("the tab host across a port", () => {
     const { host } = linked(config);
     const stop = new AbortController();
 
-    const closing = host.tabs?.act(
+    const closing = host.tabHost.tabs?.act(
       {
         action: { kind: "close", tabId: "t1" },
         askedBy: chat,
@@ -222,14 +230,14 @@ describe("the tab host across a port", () => {
       tabId: StoreId.newTabId(),
     };
 
-    await expect(host.pages?.open(page)).resolves.toEqual({
+    await expect(host.tabHost.pages?.open(page)).resolves.toEqual({
       address: "https://example.com/",
     });
     expect(told).toEqual([{ open: page }]);
 
     const slow = { by: page.by, tabId: StoreId.newTabId() };
     const stop = new AbortController();
-    const opening = host.pages?.open(slow, stop.signal);
+    const opening = host.tabHost.pages?.open(slow, stop.signal);
     await expect.poll(() => told).toHaveLength(2);
     stop.abort(new Error("stopped"));
     await expect(opening).rejects.toThrow();
@@ -240,11 +248,13 @@ describe("the tab host across a port", () => {
   it("lists the pages with no tab from the host's copy of main's state", () => {
     const { config } = makeConfig();
     const { host, state } = linked(config);
-    expect(host.tablessPages?.list()).toEqual(config.tablessPages?.list());
+    expect(host.tabHost.tablessPages?.list()).toEqual(
+      config.tablessPages?.list(),
+    );
 
     state.update({ tabs: { tabless: [] } });
 
-    expect(host.tablessPages?.list()).toEqual([]);
+    expect(host.tabHost.tablessPages?.list()).toEqual([]);
   });
 
   it("leaves out what main has no windows, camera or tab asks for", () => {
@@ -256,10 +266,10 @@ describe("the tab host across a port", () => {
       hasWindow: false,
     });
 
-    expect(host).not.toHaveProperty("tabs");
-    expect(host).not.toHaveProperty("windowCamera");
-    expect(host).not.toHaveProperty("pages");
-    expect(host).not.toHaveProperty("tablessPages");
-    expect(host).not.toHaveProperty("guideStepOf");
+    expect(host.tabHost).not.toHaveProperty("tabs");
+    expect(host.tabHost).not.toHaveProperty("windowCamera");
+    expect(host.tabHost).not.toHaveProperty("pages");
+    expect(host.tabHost).not.toHaveProperty("tablessPages");
+    expect(host.tabHost).not.toHaveProperty("guideStepOf");
   });
 });

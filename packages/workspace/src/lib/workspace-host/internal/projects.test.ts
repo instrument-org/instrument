@@ -4,9 +4,14 @@ import { expect, it } from "vitest";
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
+import { createMockServices } from "../../../test/helpers/mock-services";
 
 function host() {
   const context: WorkspaceRPCContext = {
+    hasStarted: true,
+    services: createMockServices({
+      workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    }),
     workspaceConfig: getWorkspaceConfig(),
     // Nothing here reads the actor, so the cast spares the test booting a
     // workspace machine it would not use.

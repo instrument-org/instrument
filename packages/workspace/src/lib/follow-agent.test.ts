@@ -33,6 +33,7 @@ import { startTellingAppOfChats } from "./tell-app-of-chats";
 import { getWorkspaceConfig } from "./workspace-config";
 import { workspacePlaces } from "./workspace-places";
 import { setWorkspaceRef } from "./workspace-ref";
+import { createMockServices } from "../test/helpers/mock-services";
 
 /** The sessions with a turn running. */
 const alive = new Set<StoreId.Session>();
@@ -67,6 +68,10 @@ afterEach(() => {
 /** What main hears from one opening of the stream, over a port. */
 async function listen() {
   const context: WorkspaceRPCContext = {
+    hasStarted: true,
+    services: createMockServices({
+      workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    }),
     workspaceConfig: getWorkspaceConfig(),
     // Nothing here reads the actor, so the cast spares the test booting a
     // workspace machine it would not use.

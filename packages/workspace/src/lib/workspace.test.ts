@@ -1,5 +1,4 @@
 import { aiGatewayApp, noopModelCache } from "@instrument-org/ai-gateway";
-import { noop } from "radashi";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type AnyEventObject } from "xstate";
 
@@ -9,15 +8,11 @@ import { StoreId } from "../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { unavailableWebSearchClient } from "../schemas/web-search";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
-import {
-  createStubBrowserConfig,
-  MOCK_WORKSPACE_DIRS,
-} from "../test/helpers/mock-chat-config";
+import { createStubBrowserConfig } from "../test/helpers/mock-chat-config";
 import { PERSON_ALLOWS } from "../test/helpers/person-allows";
 import { createMemoryAppsConfig } from "./apps/memory-config";
-import { newDeviceId } from "./records/device-id";
-import { Workspace, workspaceConfigOf } from "./workspace";
-import { getWorkspaceConfig } from "./workspace-config";
+import { Workspace } from "./workspace";
+import { servicesOf } from "./workspace-services";
 
 type StandInSession = {
   chatId: ChatId;
@@ -95,30 +90,18 @@ afterEach(() => {
   }
 });
 
-function startedWorkspace(deviceId = newDeviceId()) {
-  const config = workspaceConfigOf({
-    apps: createMemoryAppsConfig(),
-    appVersion: "0.0.0-test",
-    browser: createStubBrowserConfig(),
-    captureException: noop,
-    deviceId,
-    getAIProviderConfigs: () => [],
-    modelCache: noopModelCache,
-    nodeExecEnv: {},
-    ...PERSON_ALLOWS,
-    pnpmBinPath: "/tmp/pnpm",
-    registryDir: MOCK_WORKSPACE_DIRS.registry,
-    rootDir: "/tmp/workspace",
-    runtimeDir: "/tmp/workspace/runtime",
-    systemSkillsDir: MOCK_WORKSPACE_DIRS.systemSkills,
-    trashItem: () => Promise.resolve(),
-    uvBinPath: "/tmp/uv",
-    webSearch: unavailableWebSearchClient,
-    userDataDir: MOCK_WORKSPACE_DIRS.machine,
-    workspaceMachineDir: MOCK_WORKSPACE_DIRS.machine,
-    workFoldersDir: MOCK_WORKSPACE_DIRS.work,
+function startedWorkspace({ apps } = { apps: createMemoryAppsConfig() }) {
+  const workspace = new Workspace({
+    aiGatewayApp,
+    services: servicesOf({
+      apps,
+      browser: createStubBrowserConfig(),
+      hosted: { webSearch: unavailableWebSearchClient },
+      models: { getAIProviderConfigs: () => [], modelCache: noopModelCache },
+      preferences: PERSON_ALLOWS,
+      trash: { trashItem: () => Promise.resolve() },
+    }),
   });
-  const workspace = new Workspace({ aiGatewayApp, config });
   workspace.start();
   started.push(workspace);
   return workspace;
@@ -155,14 +138,13 @@ const createSession = (workspace: Workspace, chatId: ChatId) => {
   });
 };
 
-describe("Workspace config", () => {
-  it("runs on the config it is given, leaving the one its process published", () => {
-    const published = getWorkspaceConfig();
-    const deviceId = newDeviceId();
-    const workspace = startedWorkspace(deviceId);
+describe("Workspace services", () => {
+  it("runs on the services it is given, itself among them", () => {
+    const apps = createMemoryAppsConfig();
+    const workspace = startedWorkspace({ apps });
 
-    expect(workspace.config.deviceId).toBe(deviceId);
-    expect(getWorkspaceConfig()).toBe(published);
+    expect(workspace.services.apps).toBe(apps);
+    expect(workspace.services.workspace).toBe(workspace);
   });
 });
 

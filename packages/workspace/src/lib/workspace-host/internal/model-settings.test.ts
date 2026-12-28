@@ -9,9 +9,12 @@ import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { nextInboxBatch } from "../../../test/helpers/inbox-batch";
 import { getWorkspaceConfig } from "../../workspace-config";
+import { createMockServices } from "../../../test/helpers/mock-services";
 
 function context(): WorkspaceRPCContext {
   return {
+    hasStarted: true,
+    services: createMockServices(),
     workspaceConfig: getWorkspaceConfig(),
     // Nothing here reads the actor, so the cast spares the test booting a
     // workspace machine it would not use.

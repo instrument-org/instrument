@@ -11,6 +11,7 @@ import { type LinkInterceptor, overPort, serveOnPort } from "./link";
 import { mainState, mainStateOf } from "./main-state";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 import { type InboxBatch } from "./protocol";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 const channels: MessageChannel[] = [];
 
@@ -28,6 +29,10 @@ function channel(): MessageChannel {
 
 /** The host's context: only `captureException` is read, where a message fails. */
 const context: WorkspaceRPCContext = {
+  hasStarted: true,
+  services: createMockServices({
+    workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+  }),
   workspaceConfig: {
     captureException: (error: unknown) => {
       throw error;

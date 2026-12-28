@@ -3,7 +3,7 @@ import { type AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 
-import { type WorkspaceConfig } from "../../../types";
+import { type BrowserConfig } from "../../../types";
 import { cdpBridgeUrl } from "../cdp-bridge-path";
 import { CDP_BASE_PATH } from "../constants";
 import { type WorkspaceServerParentRef } from "../types";
@@ -31,7 +31,7 @@ beforeEach(async () => {
   server = createServer();
   setupCdpWebSocketBridge(
     server,
-    {} as WorkspaceConfig,
+    {} as BrowserConfig,
     {} as WorkspaceServerParentRef,
   );
   await new Promise<void>((resolve) => {

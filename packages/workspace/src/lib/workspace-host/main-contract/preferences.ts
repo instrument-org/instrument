@@ -1,4 +1,4 @@
-import { type WorkspaceInput } from "../../workspace";
+import { type PreferenceReads } from "../../settings/preference-reads";
 import { preferencesReads } from "../main-state/preferences";
 import { type FromMain } from "./from-main";
 
@@ -7,17 +7,7 @@ import { type FromMain } from "./from-main";
  * through main: the app's settings through main's service, where main has
  * them, and the flags and answers from the host's copy of main's state.
  */
-export function preferencesFromMain(
-  main: FromMain,
-): Pick<
-  WorkspaceInput,
-  | "appSettings"
-  | "isFeatureOn"
-  | "mayKeepHistory"
-  | "mayOfferFeedback"
-  | "mayShareActions"
-  | "programsWithoutSandbox"
-> {
+export function preferencesFromMain(main: FromMain): PreferenceReads {
   const rows = main.client.preferences;
   const { hasAppSettings } = main.state.current().preferences;
   return {

@@ -1,4 +1,3 @@
-import type { WorkspaceInput } from "../workspace";
 import type { StoreId } from "../../schemas/store-id";
 import type {
   AgentSession,
@@ -6,6 +5,16 @@ import type {
   BrowserTargetId,
   WorkspaceConfig,
 } from "../../types";
+import type { AbsolutePath } from "../../schemas/paths";
+import type { HostFiles } from "../host-files";
+import type { HostedFeatures } from "../hosted-features";
+import type { ModelAccess } from "../model-access/model-access";
+import type { PersonData } from "../person-data";
+import type { WorkspacePrinting } from "../printing/workspace-printing";
+import type { PreferenceReads } from "../settings/preference-reads";
+import type { TabHost } from "../tab-host";
+import type { WorkspacePlaces } from "../workspace-places";
+import type { WorkspaceTrash } from "../workspace-trash";
 import type { PagePicker } from "../chat/page-pickers";
 import type { notePageDownload } from "../chat/page-downloads";
 import type { MediaSession } from "../chat/sign-in-wake";
@@ -511,7 +520,7 @@ const browserRows = {
  * itself (`FilesState`).
  */
 export type FilesService = Pick<
-  WorkspaceConfig,
+  HostFiles,
   "driveNames" | "ensureOutputFolderIcon" | "macAppAccess"
 >;
 
@@ -522,7 +531,7 @@ const filesRows = {
 } as const satisfies RowTable<FilesService>;
 
 /** The hosted limiter. */
-export type HostedService = Pick<WorkspaceConfig, "hostedLimiter">;
+export type HostedService = Pick<HostedFeatures, "hostedLimiter">;
 
 const hostedRows = {
   hostedLimiter: { acquire: "call", release: "notice" },
@@ -536,15 +545,15 @@ const hostedRows = {
  * last-read state from the hosted features (`HostedState`).
  */
 export type ModelsService = Pick<
-  WorkspaceConfig,
+  ModelAccess,
   | "getUser"
   | "keyFiles"
   | "planSignIns"
   | "platformSearchRequest"
   | "storedModelRoutes"
 > & {
-  accountState?: Pick<NonNullable<WorkspaceConfig["accountState"]>, "read">;
-  claudeAccount?: Omit<NonNullable<WorkspaceConfig["claudeAccount"]>, "isRead">;
+  accountState?: Pick<NonNullable<ModelAccess["accountState"]>, "read">;
+  claudeAccount?: Omit<NonNullable<ModelAccess["claudeAccount"]>, "isRead">;
 };
 
 const modelsRows = {
@@ -563,14 +572,7 @@ const modelsRows = {
 } as const satisfies RowTable<ModelsService>;
 
 /** What the app knows of the person: their bookmarks, history, sites and location. */
-export type PersonDataService = Pick<
-  WorkspaceConfig,
-  | "approximateLocation"
-  | "bookmarks"
-  | "browserHasSiteData"
-  | "readBrowserSites"
-  | "readPersonHistory"
->;
+export type PersonDataService = PersonData;
 
 const personDataRows = {
   approximateLocation: "call",
@@ -584,14 +586,14 @@ const personDataRows = {
  * The agent's settings. The person's other settings and the Developer
  * flags the host reads from its copy of main's state (`PreferencesState`).
  */
-export type PreferencesService = Pick<WorkspaceConfig, "appSettings">;
+export type PreferencesService = Pick<PreferenceReads, "appSettings">;
 
 const preferencesRows = {
   appSettings: { list: "call", set: "call" },
 } as const satisfies RowTable<PreferencesService>;
 
 /** Printing. */
-export type PrintingService = NonNullable<WorkspaceConfig["printing"]>;
+export type PrintingService = WorkspacePrinting;
 
 const printingRows = {
   pdfOfPage: "call",
@@ -614,7 +616,7 @@ const signInPagesRows = {
  * its copy of main's state (`TabHostState`).
  */
 export type TabHostService = Pick<
-  WorkspaceConfig,
+  TabHost,
   "guideStepOf" | "pages" | "tabs" | "windowCamera"
 >;
 
@@ -637,10 +639,7 @@ const telemetryRows = {
 } as const satisfies RowTable<TelemetryService>;
 
 /** Moving things to the Trash, and putting them back. */
-export type TrashService = Pick<
-  WorkspaceConfig,
-  "putBackFromTrash" | "trashItem" | "trashItemUndoably"
->;
+export type TrashService = WorkspaceTrash;
 
 const trashRows = {
   putBackFromTrash: "call",
@@ -687,36 +686,40 @@ export interface CopierService {
  * runs. `reasoningEffort` and `tempFolders` are set by scripts and evals
  * that start a workspace, never by the app.
  */
-export type StartValues = Pick<
-  WorkspaceInput,
-  | "appVersion"
-  | "deviceId"
+export type StartValues = Omit<
+  WorkspacePlaces,
+  "chatsDir" | "legacyTasksDir" | "rootDir" | StartPath
+> & {
+  [K in keyof Pick<
+    WorkspacePlaces,
+    StartPath
+  >]: WorkspacePlaces[K] extends AbsolutePath ? string : string | undefined;
+} & {
+  /**
+   * Whether 1.x may have left tasks at the workspace's top level, which it
+   * did only in the app's own data: then `legacyTasksDir` is its `tasks/`.
+   */
+  legacyTasks?: boolean;
+  rootDir: string;
+};
+
+/** The places a start value gives as a plain string, for the host to parse (`workspacePlacesOf`). */
+type StartPath =
   | "directoryIconsDir"
-  | "documentReader"
-  | "knownFolders"
-  | "legacyTasks"
-  | "macAppsServer"
   | "macHelperBinPath"
   | "mxcExecPath"
-  | "nativeSandbox"
-  | "nodeExecEnv"
   | "outputDir"
   | "pnpmBinPath"
-  | "reasoningEffort"
   | "registryDir"
-  | "rootDir"
   | "runtimeDir"
   | "seatbeltHelperPath"
   | "systemSkillsDir"
-  | "tempFolders"
   | "userDataDir"
   | "uutilsDir"
-  | "uutilsOutsideSandbox"
   | "uvBinPath"
   | "workFoldersDir"
   | "workspaceDbFile"
-  | "workspaceMachineDir"
->;
+  | "workspaceMachineDir";
 
 /** What the host process asks main to set itself up (`process-setup.ts`). */
 export interface HostSetupService {
@@ -1010,7 +1013,7 @@ export const WHY_IN_MAIN = {
 
 /*
  * Every function of the workspace config the host builds of main's
- * services (`configFromMain`), sorted once: the rows main serves (`call`,
+ * services (`servicesFromMain`), sorted once: the rows main serves (`call`,
  * `stream`, `notice`), and the functions the host answers itself, from its
  * copy of main's state (`mirror`) or from what it holds (`host`).
  */

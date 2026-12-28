@@ -11,8 +11,15 @@ import { mainStateOf } from "../main-state";
 import { preferencesStateOf } from "../main-state/preferences";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
 import { servicesOfConfig } from "../../../test/helpers/services-of-config";
-import { configFromMain, mainClientOver, mainLinkOver, serveMain } from ".";
+import {
+  mainClientOver,
+  mainLinkOver,
+  processWideFromMain,
+  serveMain,
+  servicesFromMain,
+} from ".";
 import { type MainState } from "../protocol";
+import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
 
 const channels: MessageChannel[] = [];
 afterEach(() => {
@@ -42,7 +49,7 @@ function hostConfigOf(config: WorkspaceConfig) {
   });
   const state = createSnapshot<MainState>("Main's state");
   state.set(mainStateOf(config));
-  const host = configFromMain({
+  const parts = {
     main: mainClientOver(mainLinkOver(client, () => undefined)),
     start: {
       canAnswerTabAsks: false,
@@ -51,8 +58,12 @@ function hostConfigOf(config: WorkspaceConfig) {
       hasWindow: false,
     },
     state,
-  });
-  return { host, state };
+  };
+  return {
+    host: servicesFromMain({ ...parts, modelCaches: NOOP_MODEL_CACHES }),
+    processWide: processWideFromMain(parts),
+    state,
+  };
 }
 
 /** Main's config, as much of it as these tests reach. */
@@ -77,32 +88,32 @@ describe("the person's settings and flags the host reaches through main", () => 
       mayKeepHistory: () => keepsHistory,
       programsWithoutSandbox: () => withoutSandbox,
     });
-    const { host, state } = hostConfigOf(main);
+    const { host, processWide, state } = hostConfigOf(main);
 
-    expect(host.isFeatureOn?.("guides")).toBe(true);
-    expect(host.isFeatureOn?.("other_computers")).toBe(false);
-    expect(host.mayKeepHistory?.()).toBe(false);
-    expect(host.programsWithoutSandbox?.()).toBe(false);
+    expect(host.preferences.isFeatureOn?.("guides")).toBe(true);
+    expect(host.preferences.isFeatureOn?.("other_computers")).toBe(false);
+    expect(host.preferences.mayKeepHistory?.()).toBe(false);
+    expect(processWide.programsWithoutSandbox?.()).toBe(false);
 
     flags.add("other_computers");
     keepsHistory = true;
     withoutSandbox = true;
     state.update(preferencesStateOf(main));
 
-    expect(host.isFeatureOn?.("other_computers")).toBe(true);
-    expect(host.mayKeepHistory?.()).toBe(true);
-    expect(host.programsWithoutSandbox?.()).toBe(true);
+    expect(host.preferences.isFeatureOn?.("other_computers")).toBe(true);
+    expect(host.preferences.mayKeepHistory?.()).toBe(true);
+    expect(processWide.programsWithoutSandbox?.()).toBe(true);
   });
 
   it("answers a choice main's config leaves out as not read", () => {
-    const { host } = hostConfigOf(mainConfig({}));
+    const { host, processWide } = hostConfigOf(mainConfig({}));
 
-    expect(host.isFeatureOn?.("guides")).toBe(false);
-    expect(host.mayOfferFeedback?.()).toBe("not read");
-    expect(host.mayShareActions?.()).toBe("not read");
-    expect(host.mayKeepHistory?.()).toBe("not read");
-    expect(host.programsWithoutSandbox?.()).toBe("not read");
-    expect(host.appSettings).toBeUndefined();
+    expect(host.preferences.isFeatureOn?.("guides")).toBe(false);
+    expect(host.preferences.mayOfferFeedback?.()).toBe("not read");
+    expect(host.preferences.mayShareActions?.()).toBe("not read");
+    expect(host.preferences.mayKeepHistory?.()).toBe("not read");
+    expect(processWide.programsWithoutSandbox?.()).toBe("not read");
+    expect(host.preferences.appSettings).toBeUndefined();
   });
 
   it("lists and sets the app's settings in main, and a refusal reaches the host in its words", async () => {
@@ -129,11 +140,11 @@ describe("the person's settings and flags the host reaches through main", () => 
       }),
     );
 
-    expect(await host.appSettings?.list()).toEqual([zoom]);
-    await host.appSettings?.set("zoom", "1.5");
+    expect(await host.preferences.appSettings?.list()).toEqual([zoom]);
+    await host.preferences.appSettings?.set("zoom", "1.5");
     expect(set).toEqual([["zoom", "1.5"]]);
-    await expect(host.appSettings?.set("theme", "dark")).rejects.toThrow(
-      "There is no setting theme.",
-    );
+    await expect(
+      host.preferences.appSettings?.set("theme", "dark"),
+    ).rejects.toThrow("There is no setting theme.");
   });
 });

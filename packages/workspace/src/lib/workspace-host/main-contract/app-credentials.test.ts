@@ -24,7 +24,9 @@ import { overPort, serveOnPort } from "../link";
 import { mainStateOf } from "../main-state";
 import { type MainState } from "../protocol";
 import { rethrowWireErrors, throwWireErrors } from "../wire-error";
-import { configFromMain, mainClientOver, mainLinkOver, serveMain } from ".";
+import { mainClientOver, mainLinkOver, serveMain, servicesFromMain } from ".";
+import { createMockServices } from "../../../test/helpers/mock-services";
+import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
 
 const channels: MessageChannel[] = [];
 afterEach(async () => {
@@ -103,8 +105,9 @@ async function launch({
   });
   const state = createSnapshot<MainState>("Main's state");
   state.set(mainStateOf(config));
-  const host = configFromMain({
+  const host = servicesFromMain({
     main: mainClientOver(mainLinkOver(client, () => undefined)),
+    modelCaches: NOOP_MODEL_CACHES,
     start: {
       canAnswerTabAsks: false,
       hasCamera: false,
@@ -115,8 +118,8 @@ async function launch({
     state,
   });
   await Promise.all([
-    loadAppKeys(host.keyFiles),
-    loadAppSignIns(host.keyFiles),
+    loadAppKeys(host.models.keyFiles),
+    loadAppSignIns(host.models.keyFiles),
   ]);
   return host.apps;
 }
@@ -333,6 +336,10 @@ it.each<{
 
     void save(apps.oauth?.store, tokens);
     const { quit } = hostClientInProcess({
+      hasStarted: true,
+      services: createMockServices({
+        workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+      }),
       workspaceConfig: getWorkspaceConfig(),
       // The quit's last stage reads no actor.
       workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],

@@ -2,6 +2,7 @@ import { SerializedErrorSchema } from "@instrument-org/shared/exceptions";
 import { instrumentFolderUnchosen } from "@instrument-org/workspace/launch";
 import {
   fromWireError,
+  type HostFiles,
   refuseChatRecordsHere,
   refuseHeldStoresHere,
   refuseWorkspaceConfigHere,
@@ -11,7 +12,6 @@ import {
   setOutputFolderHere,
   stampInboxSeq,
   throwWireErrors,
-  type WorkspaceInput,
 } from "@instrument-org/workspace/workspace-host-main";
 import { setFileChecksHere } from "@instrument-org/workspace/workspace-files";
 import {
@@ -50,10 +50,9 @@ export function prepareMainForHostProcess({
   isDataless,
   outputDir,
   requestDownload,
-}: Pick<
-  WorkspaceInput,
-  "cloudServiceOf" | "isDataless" | "outputDir" | "requestDownload"
->): void {
+}: Pick<HostFiles, "cloudServiceOf" | "isDataless" | "requestDownload"> & {
+  outputDir?: string;
+}): void {
   refuseChatRecordsHere();
   refuseHeldStoresHere();
   refuseWorkspaceConfigHere();

@@ -24,6 +24,7 @@ import { type WorkspaceRPCContext } from "../base";
 import { storage } from "./storage";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 // The chat list asks the machine what is running; none runs in a test.
 vi.mock(import("../../lib/chat/activity"), async (importOriginal) => ({
@@ -63,6 +64,8 @@ afterEach(async () => {
 
 function createContext(): WorkspaceRPCContext {
   return {
+    hasStarted: true,
+    services: createMockServices(),
     workspaceConfig: getWorkspaceConfig(),
     // The storage routes never read the workspace, so the cast spares the
     // test starting a workspace it would not use.

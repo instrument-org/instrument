@@ -1,16 +1,11 @@
-import { type WorkspaceInput } from "../../workspace";
+import { type WorkspaceTrash } from "../../workspace-trash";
 import { type FromMain } from "./from-main";
 
 /**
  * The Trash, as the host reaches it through main: each call through main's
  * service, where main has it.
  */
-export function trashFromMain(
-  main: FromMain,
-): Pick<
-  WorkspaceInput,
-  "putBackFromTrash" | "trashItem" | "trashItemUndoably"
-> {
+export function trashFromMain(main: FromMain): WorkspaceTrash {
   const rows = main.client.trash;
   const { has } = main.state.current().files;
   return {

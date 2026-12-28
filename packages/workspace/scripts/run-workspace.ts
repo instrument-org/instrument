@@ -16,7 +16,9 @@ import readline from "node:readline";
 import { ulid } from "ulid";
 
 import { type ChatId } from "../src/client";
-import { workspaceConfigOf } from "../src/lib/workspace";
+import { type ProcessWide } from "../src/lib/config-of-services";
+import { workspacePlacesOf } from "../src/lib/workspace-places";
+import { servicesOf } from "../src/lib/workspace-services";
 import { startWorkspace } from "../src/lib/workspace-host/start-workspace";
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
 import { defaultTaskName } from "../src/lib/default-task-name";
@@ -30,6 +32,7 @@ import { startRun } from "../evals/lib/start-run";
 import { env } from "./lib/env";
 import { newDeviceId } from "../src/lib/records/device-id";
 import { installReporter } from "../src/lib/reporter";
+import { type WorkspaceRPCContext } from "../src/rpc/base";
 
 const PROVIDER_CONFIGS: AIGatewayProviderConfig.Type[] = [
   {
@@ -114,85 +117,103 @@ const registryDir = env.APP_REGISTRY_DIR_PATH
   ? path.resolve(env.APP_REGISTRY_DIR_PATH)
   : path.resolve("../../registry");
 const rootDir = path.resolve("../../../workspace.local");
-const config = workspaceConfigOf({
-  apps: createMemoryAppsConfig(),
-  appVersion: "0.0.0-test",
-  browser: createStubBrowserConfig(),
+const places = workspacePlacesOf(
+  {
+    appVersion: "0.0.0-test",
+    deviceId: newDeviceId(),
+    nodeExecEnv: {},
+    nativeSandbox: true,
+    pnpmBinPath: await execa({ reject: false })`which pnpm`.then(
+      (result) => result.stdout.trim() || "pnpm",
+    ),
+    registryDir,
+    // Sibling directory to monorepo to avoid using same pnpm and git
+    rootDir,
+    runtimeDir: path.resolve("../../../workspace.local/runtime"),
+    userDataDir: path.resolve("../../../workspace.local/machine"),
+    workspaceMachineDir: path.resolve("../../../workspace.local/machine"),
+    // Settled as a launch settles them: in the home folder's data folder, or
+    // under INSTRUMENT_DATA_HOME.
+    workFoldersDir: claimWorkFolders({
+      label: () => "workspace-local",
+      machineDir: path.resolve("../../../workspace.local/machine"),
+      workspaceId: () => undefined,
+    }).workFoldersDir,
+    systemSkillsDir: path.resolve(import.meta.dirname, "../system-skills"),
+    uvBinPath: await execa({ reject: false })`which uv`.then(
+      (result) => result.stdout.trim() || "uv",
+    ),
+  },
+  { isCopied: false },
+);
+const processWide: ProcessWide = {
   captureException: (...args: unknown[]) => {
     console.error("captureException", args);
   },
-  deviceId: newDeviceId(),
-  getAIProviderConfigs: () => PROVIDER_CONFIGS,
-  modelCache: noopModelCache,
-  nodeExecEnv: {},
-  ...PERSON_ALLOWS,
-  nativeSandbox: true,
-  pnpmBinPath: await execa({ reject: false })`which pnpm`.then(
-    (result) => result.stdout.trim() || "pnpm",
-  ),
-  registryDir,
-  // Sibling directory to monorepo to avoid using same pnpm and git
-  rootDir,
-  runtimeDir: path.resolve("../../../workspace.local/runtime"),
-  userDataDir: path.resolve("../../../workspace.local/machine"),
-  workspaceMachineDir: path.resolve("../../../workspace.local/machine"),
-  // Settled as a launch settles them: in the home folder's data folder, or
-  // under INSTRUMENT_DATA_HOME.
-  workFoldersDir: claimWorkFolders({
-    label: () => "workspace-local",
-    machineDir: path.resolve("../../../workspace.local/machine"),
-    workspaceId: () => undefined,
-  }).workFoldersDir,
-  systemSkillsDir: path.resolve(import.meta.dirname, "../system-skills"),
-  trashItem: () => Promise.reject(new Error("Not implemented")),
-  uvBinPath: await execa({ reject: false })`which uv`.then(
-    (result) => result.stdout.trim() || "uv",
-  ),
-  webSearch: unavailableWebSearchClient,
-});
-installReporter(config.captureException);
-const { workspaceRef } = await startWorkspace(
-  { aiGatewayApp, config },
-  {
-    inspect(event) {
-      switch (event.type) {
-        case "@xstate.action": {
-          if (
-            !event.action.type.startsWith("xstate.") &&
-            event.action.type !== "actions"
-          ) {
-            console.log("action", event.action.type);
-          }
-
-          break;
-        }
-        case "@xstate.event": {
-          if (!event.event.type.startsWith("xstate.")) {
-            if (event.event.type === "taskEvent.tool-call-request-delta") {
-              // Just log a single period per event with write not log
-              process.stdout.write(".");
-              return;
-            }
-            if (event.event.type.toLowerCase().includes("heartbeat")) {
-              // Too verbose to log
-              return;
-            }
-            console.log(
-              "event",
-              event.event.type,
-              "value" in event.event ? event.event.value : event.event,
-            );
-          }
-
-          break;
-        }
-        default: {
-          break;
-        }
-      }
+};
+installReporter(processWide.captureException);
+const context: WorkspaceRPCContext = {
+  hasStarted: true,
+  ...(await startWorkspace(
+    {
+      aiGatewayApp,
+      places,
+      processWide,
+      services: servicesOf({
+        apps: createMemoryAppsConfig(),
+        browser: createStubBrowserConfig(),
+        hosted: { webSearch: unavailableWebSearchClient },
+        models: {
+          getAIProviderConfigs: () => PROVIDER_CONFIGS,
+          modelCache: noopModelCache,
+        },
+        preferences: PERSON_ALLOWS,
+        trash: {
+          trashItem: () => Promise.reject(new Error("Not implemented")),
+        },
+      }),
     },
-  },
-);
+    {
+      inspect(event) {
+        switch (event.type) {
+          case "@xstate.action": {
+            if (
+              !event.action.type.startsWith("xstate.") &&
+              event.action.type !== "actions"
+            ) {
+              console.log("action", event.action.type);
+            }
+
+            break;
+          }
+          case "@xstate.event": {
+            if (!event.event.type.startsWith("xstate.")) {
+              if (event.event.type === "taskEvent.tool-call-request-delta") {
+                // Just log a single period per event with write not log
+                process.stdout.write(".");
+                return;
+              }
+              if (event.event.type.toLowerCase().includes("heartbeat")) {
+                // Too verbose to log
+                return;
+              }
+              console.log(
+                "event",
+                event.event.type,
+                "value" in event.event ? event.event.value : event.event,
+              );
+            }
+
+            break;
+          }
+          default: {
+            break;
+          }
+        }
+      },
+    },
+  )),
+};
 
 const rl = readline.createInterface({
   input: process.stdin,
@@ -267,10 +288,6 @@ rl.on("line", (input) => {
       ? trimmedInput.slice(5).trim()
       : trimmedInput;
     const { files, prompt } = extractFilePrefix(textAfterChatPrefix);
-    const context = {
-      workspaceConfig: workspaceRef.config,
-      workspaceRef,
-    };
 
     if (chatId) {
       void call(
@@ -295,7 +312,7 @@ rl.on("line", (input) => {
           name: defaultTaskName(prompt),
           prompt,
         },
-        context,
+        context.services,
       ).then((newTask) => {
         chatId = newTask.id;
         savedSessionId = newTask.sessionId;
@@ -313,7 +330,7 @@ function shutdown(exitCode = 0) {
   }
   isShuttingDown = true;
   process.exitCode = exitCode;
-  workspaceRef.stop();
+  context.workspaceRef.stop();
   rl.close();
 }
 

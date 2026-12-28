@@ -1,4 +1,4 @@
-import { type WorkspaceInput } from "../../workspace";
+import { type TabHost } from "../../tab-host";
 import { tabHostReads } from "../main-state/tab-host";
 import { type FromMain } from "./from-main";
 
@@ -9,12 +9,7 @@ import { type FromMain } from "./from-main";
  * camera or tab asks for (`FromMain.start`) is left out, as main leaves it
  * out of its own service.
  */
-export function tabHostFromMain(
-  main: FromMain,
-): Pick<
-  WorkspaceInput,
-  "guideStepOf" | "pages" | "tablessPages" | "tabs" | "windowCamera"
-> {
+export function tabHostFromMain(main: FromMain): TabHost {
   const rows = main.client.tabHost;
   const { canAnswerTabAsks, hasCamera, hasWindow } = main.start;
   return {

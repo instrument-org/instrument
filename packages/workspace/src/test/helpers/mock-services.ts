@@ -1,0 +1,44 @@
+import { type WorkspaceServices } from "../../lib/workspace-services";
+
+const AREAS = Object.keys({
+  apps: true,
+  browser: true,
+  files: true,
+  hosted: true,
+  models: true,
+  personData: true,
+  preferences: true,
+  printing: true,
+  tabHost: true,
+  trash: true,
+  workspace: true,
+} satisfies Record<
+  keyof WorkspaceServices,
+  true
+>) as (keyof WorkspaceServices)[];
+
+/**
+ * The workspace's services with only `given` in them. Reading an area left
+ * out throws and names it, so a test gives what the code it runs uses, and
+ * hears when that code uses more. `printing: undefined` is a process with
+ * no app behind it.
+ */
+export function createMockServices(
+  given: Partial<WorkspaceServices> = {},
+): WorkspaceServices {
+  const services = { ...given };
+  for (const area of AREAS) {
+    if (!Object.hasOwn(given, area)) {
+      Object.defineProperty(services, area, {
+        configurable: true,
+        get: () => {
+          throw new Error(
+            `The code under test read \`services.${area}\`, which createMockServices was not given`,
+          );
+        },
+      });
+    }
+  }
+  // Every area is there now, the ones left out as getters that throw.
+  return services as WorkspaceServices;
+}

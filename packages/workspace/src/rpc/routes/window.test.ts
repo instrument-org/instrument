@@ -14,6 +14,7 @@ import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { type WorkspaceRPCContext } from "../base";
 import { window } from "./window";
 import { usePlaces } from "../../test/helpers/use-places";
+import { createMockServices } from "../../test/helpers/mock-services";
 
 let home: string;
 let decorated: string[];
@@ -39,6 +40,10 @@ afterEach(() => {
 
 async function ensure() {
   const context: WorkspaceRPCContext = {
+    hasStarted: true,
+    services: createMockServices({
+      workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    }),
     workspaceConfig: getWorkspaceConfig(),
     // The route never reads the workspace, so the cast spares the test
     // starting a workspace it would not use.

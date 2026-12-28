@@ -10,13 +10,15 @@ import { shellPath } from "../../lib/workspace-fs-layout";
 import { ChatDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
+import { createMockServices } from "../../test/helpers/mock-services";
 import { type WorkspaceRPCContext } from "../base";
 import { debug } from "./debug";
+import { type ChatId } from "../../schemas/chat-id";
 
 const sessionId = StoreId.newSessionId();
 
 let tmpDir: string;
-let chatId: ReturnType<typeof createMockChatConfigForDir>;
+let chatId: ChatId;
 
 beforeAll(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "run-bash-route-"));
@@ -32,6 +34,8 @@ afterAll(async () => {
 
 function createContext(): WorkspaceRPCContext {
   return {
+    hasStarted: true,
+    services: createMockServices(),
     workspaceConfig: getWorkspaceConfig(),
     // runBash never reads the workspace, so the cast spares the test starting
     // a workspace it would not use.

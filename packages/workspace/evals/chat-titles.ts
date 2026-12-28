@@ -67,7 +67,11 @@ import { list } from "radashi";
 import { ulid } from "ulid";
 
 import { startWorkspace } from "../src/lib/workspace-host/start-workspace";
-import { workspaceConfigOf } from "../src/lib/workspace";
+import { workspacePlacesOf } from "../src/lib/workspace-places";
+import {
+  servicesOf,
+  type WorkspaceServices,
+} from "../src/lib/workspace-services";
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
 import { ensureChat } from "../src/lib/chat/chat-records";
 import { renameChat } from "../src/lib/chat/chats";
@@ -746,11 +750,11 @@ async function NAMER({
   return title.isOk() ? title.value : null;
 }
 
-async function modelFor(uri: string, workspaceConfig: WorkspaceConfig) {
+async function modelFor(uri: string, services: WorkspaceServices) {
   const model = await fetchModel({
     captureException: report,
-    configs: workspaceConfig.getAIProviderConfigs(),
-    modelCache: workspaceConfig.modelCache,
+    configs: services.models.getAIProviderConfigs(),
+    modelCache: services.models.modelCache,
     modelURI: AIGatewayModelURI.Schema.parse(uri),
   });
   if (!model.ok) {
@@ -759,40 +763,48 @@ async function modelFor(uri: string, workspaceConfig: WorkspaceConfig) {
   return model.value;
 }
 
-async function bootWorkspace(rootDir: string): Promise<WorkspaceConfig> {
+async function bootWorkspace(rootDir: string) {
   const providerConfigs = buildProviderConfigs();
   const machineDir = path.join(rootDir, EVAL_MACHINE_DIR_NAME);
-  const config = workspaceConfigOf({
-    apps: createMemoryAppsConfig(),
-    appVersion: "0.0.0-test",
-    browser: { ...createStubBrowserConfig(), hasNoWindow: true },
-    captureException: (...args: unknown[]) => {
-      console.error("captureException", ...args);
+  const places = workspacePlacesOf(
+    {
+      appVersion: "0.0.0-test",
+      deviceId: newDeviceId(),
+      nodeExecEnv: {},
+      outputDir: rootDir,
+      pnpmBinPath: "/usr/bin/false",
+      registryDir: resolveRegistryDir(),
+      rootDir,
+      runtimeDir: path.join(rootDir, "runtime"),
+      systemSkillsDir: path.resolve(import.meta.dirname, "../system-skills"),
+      userDataDir: machineDir,
+      uvBinPath: "/usr/bin/false",
+      workFoldersDir: path.join(machineDir, "work"),
+      workspaceMachineDir: machineDir,
     },
-    deviceId: newDeviceId(),
-    getAIProviderConfigs: () => providerConfigs,
-    modelCache: noopModelCache,
-    nodeExecEnv: {},
-    ...PERSON_ALLOWS,
-    outputDir: rootDir,
-    pnpmBinPath: "/usr/bin/false",
-    registryDir: resolveRegistryDir(),
-    rootDir,
-    runtimeDir: path.join(rootDir, "runtime"),
-    systemSkillsDir: path.resolve(import.meta.dirname, "../system-skills"),
-    trashItem: () => Promise.reject(new Error("Not implemented")),
-    userDataDir: machineDir,
-    uvBinPath: "/usr/bin/false",
-    webSearch: unavailableWebSearchClient,
-    workFoldersDir: path.join(machineDir, "work"),
-    workspaceMachineDir: machineDir,
-  });
+    { isCopied: false },
+  );
   installReporter(report);
-  const { workspaceConfig } = await startWorkspace({
+  return startWorkspace({
     aiGatewayApp,
-    config,
+    places,
+    processWide: {
+      captureException: (...args: unknown[]) => {
+        console.error("captureException", ...args);
+      },
+    },
+    services: servicesOf({
+      apps: createMemoryAppsConfig(),
+      browser: { ...createStubBrowserConfig(), hasNoWindow: true },
+      hosted: { webSearch: unavailableWebSearchClient },
+      models: {
+        getAIProviderConfigs: () => providerConfigs,
+        modelCache: noopModelCache,
+      },
+      preferences: PERSON_ALLOWS,
+      trash: { trashItem: () => Promise.reject(new Error("Not implemented")) },
+    }),
   });
-  return workspaceConfig;
 }
 
 /** Opens a chat with `prompt` the way a send does: its folder, then its first message. */
@@ -833,13 +845,13 @@ async function main() {
     const rootDir = path.join(os.tmpdir(), `instrument-title-evals-${ulid()}`);
     await fs.mkdir(rootDir, { recursive: true });
     await writeWorkspaceRecord(rootDir);
-    const workspaceConfig = await bootWorkspace(rootDir);
+    const { services, workspaceConfig } = await bootWorkspace(rootDir);
     write(`${c.dim}Workspace :${c.reset} ${rootDir}\n`);
     for (const seed of SEEDS) {
       const { chatId } = await openChat(seed.ask, uri);
       await renameChat(chatId, seed.title);
     }
-    const model = await modelFor(uri, workspaceConfig);
+    const model = await modelFor(uri, services);
     const seeded = new Set(SEEDS.map((seed) => nameKey(seed.title)));
     const context: CaseContext = {
       ask: (prompt, options) => openChat(prompt, uri, options),

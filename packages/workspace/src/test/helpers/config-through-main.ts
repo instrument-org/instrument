@@ -3,11 +3,12 @@ import { MessageChannel } from "node:worker_threads";
 
 import { overPort, serveOnPort } from "../../lib/workspace-host/link";
 import {
-  configFromMain,
   type MainClient,
   mainClientOver,
   mainLinkOver,
+  processWideFromMain,
   serveMain,
+  servicesFromMain,
 } from "../../lib/workspace-host/main-contract";
 import { type FromMain } from "../../lib/workspace-host/main-contract/from-main";
 import { mainStateOf } from "../../lib/workspace-host/main-state";
@@ -27,6 +28,14 @@ import {
   type MainState,
 } from "../../lib/workspace-host/protocol";
 import { type MainAsConfig, servicesOfConfig } from "./services-of-config";
+import { type WorkspacePlaces } from "../../lib/workspace-places";
+import {
+  type ProcessWide,
+  servicesAsConfig,
+} from "../../lib/config-of-services";
+import { type WorkspaceAreas } from "../../lib/workspace-services";
+import { areasOfConfig } from "./areas-of-config";
+import { NOOP_MODEL_CACHES } from "./noop-model-caches";
 
 /** What main has beyond what every main has, read from the config it serves, as main's own leaves out what it lacks. */
 function startOf(config: MainAsConfig): FromMain["start"] {
@@ -45,14 +54,9 @@ function startOf(config: MainAsConfig): FromMain["start"] {
  * config's functions whatever main has, since Studio's main has them all,
  * so this stands in for a main whose config leaves one out.
  */
-function leaveOutWhatMainLacks<T extends object>(
-  host: T | undefined,
-  main: unknown,
-): T {
+function leaveOutWhatMainLacks<T extends object>(host: T, main: unknown): T {
   const kept: Record<string, unknown> = {};
-  // Nothing, from a test that stands in for `configFromMain` before it has
-  // a config to answer (`boot.test.ts`).
-  const members: [string, unknown][] = Object.entries(host ?? {});
+  const members: [string, unknown][] = Object.entries(host);
   for (const [name, member] of members) {
     const mains: unknown =
       typeof main === "object" && main !== null
@@ -130,14 +134,15 @@ function ownOf<
  * `config` as the workspace's host has it from a main serving it, in this
  * process over a node MessageChannel: served as main's services
  * (`servicesOfConfig`), with `services` where given, then read back through
- * `configFromMain`.
+ * `servicesFromMain` and `processWideFromMain`.
  * The host's copy of main's state is read from `config`'s own functions, the
  * browser's for each page it was asked to open, and read again after
  * each call and notice main answers, as main pushes a change to it before
  * that answer arrives. `start` says what main has beyond every main, by
  * default what `config` has. A function `config` leaves out, the host's
- * config leaves out too. Answers the host's config, its client of
- * main's services, and `close`, which closes the channel. A batch of
+ * config leaves out too. Answers what the host has, as its
+ * services and what it does process-wide and flat as its config has them;
+ * its client of main's services; and `close`, which closes the channel. A batch of
  * notices that fails to post goes to `failed`.
  */
 export function configThroughMain(
@@ -153,8 +158,10 @@ export function configThroughMain(
   },
 ): {
   close: () => void;
-  config: ReturnType<typeof configFromMain> & HostCaches;
+  config: Omit<WorkspaceConfig, keyof WorkspacePlaces>;
   main: MainClient;
+  processWide: ProcessWide;
+  services: WorkspaceAreas;
 } {
   const targets = new Set<BrowserTargetId>();
   const { pages } = config;
@@ -203,15 +210,31 @@ export function configThroughMain(
     interceptors: [rethrowWireErrors],
   });
   const main = mainClientOver(mainLinkOver(client, failed));
+  const hosts = servicesAsConfig({
+    processWide: processWideFromMain({ main, start, state }),
+    services: servicesFromMain({
+      main,
+      modelCaches: {
+        ...NOOP_MODEL_CACHES,
+        ...pick(config, ["imageModelCache", "modelCache", "videoModelCache"]),
+      },
+      start,
+      state,
+    }),
+  });
+  const asHost = ownOf(leaveOutWhatMainLacks(hosts, config), config);
   return {
     close: () => {
       channel.port1.close();
       channel.port2.close();
     },
-    config: ownOf(
-      leaveOutWhatMainLacks(configFromMain({ main, start, state }), config),
-      config,
-    ),
+    config: asHost,
     main,
+    processWide: pick(asHost, [
+      "captureException",
+      "programsWithoutSandbox",
+      "reportUnseenError",
+    ]),
+    services: areasOfConfig(asHost),
   };
 }

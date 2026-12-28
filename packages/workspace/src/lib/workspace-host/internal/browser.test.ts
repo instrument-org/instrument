@@ -13,6 +13,7 @@ import { forgetTab, noteTabCommand } from "../../tab-activity";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { nextInboxBatch } from "../../../test/helpers/inbox-batch";
+import { createMockServices } from "../../../test/helpers/mock-services";
 
 const noted = vi.hoisted(() => ({
   notePageKept: vi.fn(),
@@ -45,6 +46,10 @@ vi.mock(import("../../chat/popup-tabs"), async (original) => ({
 }));
 function browser() {
   const context: WorkspaceRPCContext = {
+    hasStarted: true,
+    services: createMockServices({
+      workspace: {} as unknown as WorkspaceRPCContext["workspaceRef"],
+    }),
     workspaceConfig: getWorkspaceConfig(),
     // Nothing here reads the actor, so the cast spares the test booting a
     // workspace machine it would not use.

@@ -285,13 +285,10 @@ export interface ToolSpec<
 > {
   name: Name;
   description:
-    | ((
-        options: {
-          chatId: ChatId;
-          model: AIGatewayModel.Type;
-        },
-        services: WorkspaceServices,
-      ) => Promise<string> | string)
+    | ((options: {
+        chatId: ChatId;
+        model: AIGatewayModel.Type;
+      }) => Promise<string> | string)
     | string;
   /**
    * What a call records on its part. Sessions on disk keep every shape it

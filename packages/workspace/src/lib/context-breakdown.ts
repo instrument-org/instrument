@@ -425,7 +425,7 @@ async function requestPieces({
   pieces.push({
     files: 0,
     kind: "tools",
-    text: await toolDefinitions(agent, chatId, model, services),
+    text: await toolDefinitions(agent, chatId, model),
   });
   return { pieces, turns };
 }
@@ -586,12 +586,11 @@ async function toolDefinitions(
   agent: AnyAgent,
   chatId: ChatId,
   model: AIGatewayModel.Type,
-  services: WorkspaceServices,
 ): Promise<string> {
   const tools = await agent.getTools();
   const definitions = await Promise.all(
     tools.map(async (tool) => {
-      const built = await tool.aiSDKTool({ chatId, model }, services);
+      const built = await tool.aiSDKTool({ chatId, model });
       const inputSchema: unknown = await asSchema(built.inputSchema).jsonSchema;
       // Typed loosely on the agent's tool list.
       const name: unknown = tool.name;

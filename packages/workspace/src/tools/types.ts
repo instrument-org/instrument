@@ -16,21 +16,15 @@ export interface AgentTool<
   TInputSchema extends z.ZodType = z.ZodType,
   TOutputSchema extends z.ZodType = z.ZodType,
 > {
-  aiSDKTool: (
-    options: {
-      model: AIGatewayModel.Type;
-      chatId: ChatId;
-    },
-    services: WorkspaceServices,
-  ) => Promise<Tool<z.output<TInputSchema>, z.output<TOutputSchema>>>;
+  aiSDKTool: (options: {
+    model: AIGatewayModel.Type;
+    chatId: ChatId;
+  }) => Promise<Tool<z.output<TInputSchema>, z.output<TOutputSchema>>>;
   description:
-    | ((
-        options: {
-          model: AIGatewayModel.Type;
-          chatId: ChatId;
-        },
-        services: WorkspaceServices,
-      ) => Promise<string> | string)
+    | ((options: {
+        model: AIGatewayModel.Type;
+        chatId: ChatId;
+      }) => Promise<string> | string)
     | string;
   execute: (
     options: {

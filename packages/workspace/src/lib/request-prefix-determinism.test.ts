@@ -178,7 +178,7 @@ async function render(has: AvailabilityServices = NO_APP): Promise<Rendered> {
   const services = createMockServices(has);
   const toolDefinitions = await Promise.all(
     (await agent.getTools()).map(async (tool) => {
-      const definition = await tool.aiSDKTool({ chatId, model }, services);
+      const definition = await tool.aiSDKTool({ chatId, model });
       return {
         description: definition.description,
         name: tool.name,

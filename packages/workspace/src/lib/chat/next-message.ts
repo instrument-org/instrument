@@ -323,10 +323,7 @@ async function suggestOnSettle(
   // is keyed on, and nothing here runs one.
   const tools: ToolSet = {};
   for (const tool of await instrumentAgent.getTools()) {
-    tools[tool.name as string] = await tool.aiSDKTool(
-      { chatId, model },
-      services,
-    );
+    tools[tool.name as string] = await tool.aiSDKTool({ chatId, model });
   }
   // The turn's own request, so its cache serves all but the instruction,
   // asked beside the chat so the answer is never part of it. Anthropic's

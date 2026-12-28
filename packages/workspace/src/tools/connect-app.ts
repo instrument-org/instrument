@@ -192,12 +192,14 @@ const connectAppCapability = defineCapability({
               slugs.includes(app) ||
               slugs.slice(0, index).some((each) => splitWay(each).app === app),
             chatId,
+            looked: {
+              personData: services.personData,
+              seenSignedIn: signedIn.has(siteOf(slug)),
+              visited,
+            },
             models: services.models,
-            personData: services.personData,
             preferences: services.preferences,
-            seenSignedIn: signedIn.has(siteOf(slug)),
             signal,
-            visited,
           });
           // Two names can be one connection's, an app and what it is set up on.
           if (
@@ -268,32 +270,25 @@ async function askFor(
   {
     beside,
     chatId,
+    looked,
     models,
-    personData,
     preferences,
-    seenSignedIn,
     signal,
-    visited,
   }: {
     /** Whether the call asks for the app another way too, whose setup a further one leaves be. */
     beside: boolean;
     /** The chat asking. */
     chatId: ChatId;
+    looked: LookedAt;
     models: Pick<ModelAccess, "getAIProviderConfigs">;
-    personData: Pick<PersonData, "browserHasSiteData">;
     preferences: Pick<PreferenceReads, "mayOfferFeedback">;
-    /** Whether the agent saw the app's site load signed in. */
-    seenSignedIn: boolean;
     /** The call's own, aborted when it is stopped. */
     signal: AbortSignal;
-    /** The hosts the chat's browser has been on, its tasks' included. */
-    visited: string[];
   },
 ): Promise<ConnectAppResult> {
   const found = await toAskFor(apps, requested, {
     beside,
-    looked: { seenSignedIn, visited },
-    personData,
+    looked,
     signal,
   });
   if ("state" in found) {
@@ -346,7 +341,7 @@ async function askFor(
   // Otherwise its row is its site's sign-in, as any web app's, and one the
   // agent saw signed in records its site alone.
   const needsPlan =
-    !seenSignedIn &&
+    !looked.seenSignedIn &&
     isXApp(manifest) &&
     !grokPlanSignedIn(models) &&
     (connected || grokPlanRefusedLately(chatId));
@@ -372,17 +367,11 @@ async function askFor(
     };
   }
   if (manifest.type === "web" && !needsPlan) {
-    const unseen = await notLookedAt(
-      personData,
-      slug,
-      manifest,
-      { seenSignedIn, visited },
-      connection,
-    );
+    const unseen = await notLookedAt(slug, manifest, looked, connection);
     if (unseen !== undefined) {
       return failure(requested, unseen);
     }
-    if (seenSignedIn) {
+    if (looked.seenSignedIn) {
       await recordSiteSeen(apps, slug, {
         by: "chat",
         manifest,
@@ -472,8 +461,10 @@ function failure(slug: string, message: string): ConnectAppResult {
   return { message, slug, state: "failure" };
 }
 
-/** What the chat knows of an app's site before it asks. */
+/** What decides whether an app's site has to be looked at before the call asks for it (`notLookedAt`). */
 interface LookedAt {
+  /** Whether the browser keeps anything for the site, where a sign-in would be. */
+  personData: Pick<PersonData, "browserHasSiteData">;
   /** Whether the agent saw the app's site load signed in. */
   seenSignedIn: boolean;
   /** The hosts the chat's browser has been on, its tasks' included. */
@@ -493,12 +484,10 @@ async function toAskFor(
   {
     beside,
     looked,
-    personData,
     signal,
   }: {
     beside: boolean;
     looked: LookedAt;
-    personData: Pick<PersonData, "browserHasSiteData">;
     signal: AbortSignal;
   },
 ): Promise<ConnectAppResult | { slug: string }> {
@@ -527,7 +516,7 @@ async function toAskFor(
     return { slug: app.slug };
   }
   if (way === "site") {
-    return toSite(apps, app, { beside, looked, personData, signal });
+    return toSite(apps, app, { beside, looked, signal });
   }
   const name = waySlug(app.slug, way);
   if ((await loadApp(name)).isOk()) {
@@ -610,12 +599,10 @@ async function toSite(
   {
     beside,
     looked,
-    personData,
     signal,
   }: {
     beside: boolean;
     looked: LookedAt;
-    personData: Pick<PersonData, "browserHasSiteData">;
     signal: AbortSignal;
   },
 ): Promise<ConnectAppResult | { slug: string }> {
@@ -648,7 +635,7 @@ async function toSite(
       url: site.url,
     };
   }
-  const unseen = await notLookedAt(personData, `${slug}.site`, site, looked);
+  const unseen = await notLookedAt(`${slug}.site`, site, looked);
   if (unseen !== undefined) {
     return failure(`${slug}.site`, unseen);
   }
@@ -666,10 +653,9 @@ async function toSite(
  * sign-in can be.
  */
 async function notLookedAt(
-  personData: Pick<PersonData, "browserHasSiteData">,
   slug: string,
   manifest: WebAppManifest,
-  { seenSignedIn, visited }: LookedAt,
+  { personData, seenSignedIn, visited }: LookedAt,
   connection?: AppConnection,
 ): Promise<string | undefined> {
   const sites = [manifest.url, ...(manifest.signIn ? [manifest.signIn] : [])];

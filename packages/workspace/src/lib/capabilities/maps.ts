@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { askMaps, mapsFlags, mapsHelper } from "../maps/ask-maps";
 import { fastestOrder } from "../maps/fastest-order";
+import { workDir } from "../work-dir";
 import { type CapabilityContext, defineCapability, type Where } from "./define";
 
 /** Where the commands are: a Mac, in a build with the helper that asks MapKit. */
@@ -464,6 +465,8 @@ export const mapsOrder = defineCapability({
       }),
     ),
     link: z.string(),
+    /** The picture of the route on a map, where one could be saved. */
+    map: z.string().optional(),
     meters: z.number(),
     minutes: z.number(),
     mode: z.string(),
@@ -509,6 +512,7 @@ export const mapsOrder = defineCapability({
     return {
       legs,
       link: routeLink(visited, mode),
+      map: await orderPicture(visited, mode, ctx),
       meters: legs.reduce((sum, { meters }) => sum + meters, 0),
       minutes: legs.reduce((sum, { minutes }) => sum + minutes, 0),
       mode,
@@ -517,7 +521,7 @@ export const mapsOrder = defineCapability({
     };
   },
   summary:
-    "The order to visit several stops in that takes the least travel, with each leg and a link that opens the whole route in Maps.",
+    "The order to visit several stops in that takes the least travel, with each leg, a link that opens the whole route in Maps, and a map of it to show in your reply.",
   surfaces: {
     cli: {
       help: "It doesn't know when a stop is open or how long it takes, and times every leg for the hour the day starts.",
@@ -525,7 +529,7 @@ export const mapsOrder = defineCapability({
     },
     script: {},
   },
-  text: ({ legs, link, meters, minutes, mode, places, timed }) =>
+  text: ({ legs, link, map, meters, minutes, mode, places, timed }) =>
     [
       `${mode}, ${timed}: ${minutes} min, ${far(meters)} in all, stops not included`,
       ...wayLines(places, (index) => {
@@ -533,6 +537,12 @@ export const mapsOrder = defineCapability({
         return leg ? ` · ${leg.minutes} min, ${far(leg.meters)}` : "";
       }),
       link,
+      ...(map === undefined
+        ? []
+        : [
+            "A map of it, its pins numbered as above, is part of the answer. The user sees it as a picture where your reply has this:",
+            `\`\`\`files\n${map}\n\`\`\``,
+          ]),
     ].join("\n"),
   where: WHERE,
 });
@@ -587,6 +597,66 @@ function routeLink(places: Place[], mode: string): string {
   return `https://maps.apple.com/directions?${query.join("&")}`;
 }
 
+/** How long an order waits for its picture: long enough to draw one, not to wait out Apple's limit. */
+const ORDER_PICTURE_MS = 15_000;
+
+/**
+ * A picture of an order of stops, or none where it can't be saved: the order
+ * is the answer. It goes in the chat's work folder wherever the shell is,
+ * since nobody asked for a file, and a map a reply shows has to last longer
+ * than a temporary folder.
+ */
+async function orderPicture(
+  places: Place[],
+  mode: string,
+  ctx: CapabilityContext,
+): Promise<string | undefined> {
+  const signals = [AbortSignal.timeout(ORDER_PICTURE_MS)];
+  if (ctx.signal) {
+    signals.push(ctx.signal);
+  }
+  try {
+    const { file } = await savePicture(
+      {
+        folder: workDir(ctx.chatId),
+        mode,
+        places: places.map(
+          ({ id, latitude, longitude }) => id ?? `${latitude},${longitude}`,
+        ),
+      },
+      { ...ctx, signal: AbortSignal.any(signals) },
+    );
+    return file;
+  } catch {
+    ctx.signal?.throwIfAborted();
+    return undefined;
+  }
+}
+
+/** Saves a map of the places, with the route through them where there is a mode. */
+async function savePicture(
+  {
+    folder,
+    ...flags
+  }: {
+    folder: string;
+    mode?: string;
+    places: string[];
+    satellite?: boolean;
+    traffic?: boolean;
+  },
+  ctx: CapabilityContext,
+) {
+  return askMaps(
+    [
+      "map",
+      ...mapsFlags({ folder: await ctx.writableFolder(folder), ...flags }),
+    ],
+    z.object({ file: z.string(), places: z.array(PlaceSchema) }),
+    ctx.signal,
+  );
+}
+
 const FolderField = z.string().min(1).default(".").meta({
   description: "The folder the PNG goes in; the current one when left out.",
 });
@@ -610,22 +680,9 @@ export const mapsPicture = defineCapability({
     mode: z.string().optional(),
     places: z.array(PlaceSchema),
   }),
-  run: async ({ folder, mode, places, satellite, traffic }, ctx) => ({
-    ...(await askMaps(
-      [
-        "map",
-        ...mapsFlags({
-          folder: await ctx.writableFolder(folder),
-          mode,
-          places,
-          satellite,
-          traffic,
-        }),
-      ],
-      z.object({ file: z.string(), places: z.array(PlaceSchema) }),
-      ctx.signal,
-    )),
-    mode,
+  run: async (picture, ctx) => ({
+    ...(await savePicture(picture, ctx)),
+    mode: picture.mode,
   }),
   summary:
     "Saves a picture of a map with a numbered pin on each place, in the order given.",

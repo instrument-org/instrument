@@ -465,7 +465,8 @@ private func savePNG(_ image: NSImage, name: String) -> String {
 }
 
 /// A map with a numbered pin on each place in the order given, and the way
-/// through them drawn where `--mode` says how it is traveled. The first place
+/// through them drawn where `--mode` says how it is traveled, but for transit,
+/// whose lines Apple doesn't give. The first place
 /// of a way is its start, whose pin has a dot, and the stops after it count
 /// from 1. A place named again, as a round trip's start is at its end, keeps
 /// its first pin.
@@ -474,7 +475,7 @@ private func savePNG(_ image: NSImage, name: String) -> String {
   let found = await places(wanted)
   let stops = wanted.map { found[$0]! }
   var lines: [MKPolyline] = []
-  if given["mode"] != nil {
+  if let mode = given["mode"], mode != "transit" {
     for (from, to) in zip(stops, stops.dropFirst()) {
       let request = directions(from: from, to: to)
       if let route = await asked({ try await MKDirections(request: request).calculate() })?

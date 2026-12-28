@@ -33,6 +33,7 @@ import {
   upgradeWorkspace,
   upgradeWorkspaceStores,
 } from "@instrument-org/workspace/upgrade";
+import { installFileChecks } from "@instrument-org/workspace/workspace-files";
 import { type StartValues } from "@instrument-org/workspace/workspace-host-protocol";
 import { app, BrowserWindow, dialog, MessageChannelMain } from "electron";
 import ms from "ms";
@@ -84,10 +85,7 @@ import {
   startWorkspaceHostAfresh,
   workspaceProcessStoppedAt,
 } from "./workspace-host";
-import {
-  prepareMainForHostProcess,
-  serveHostRuns,
-} from "./workspace-host-process";
+import { serveHostRuns } from "./workspace-host-process";
 import {
   onHostEnd,
   onHostRun,
@@ -541,8 +539,7 @@ function handleWorkspaceQuit(
 }
 
 /**
- * Has main reach the workspace in its host process
- * (`prepareMainForHostProcess`), then forks it and serves each of its runs
+ * Forks the workspace's host process and serves each of its runs
  * (`serveHostRuns`): main's services, made for each run's link, which let
  * go of what the run left on the browser's pages and the hosted limiter
  * once the link closes, with the workspace's `startValues`; and main's
@@ -550,7 +547,8 @@ function handleWorkspaceQuit(
  * windows' ports to it.
  */
 function startHostProcess({ startValues }: { startValues: () => StartValues }) {
-  prepareMainForHostProcess({
+  // For what main reads itself of the person's files, its drafts.
+  installFileChecks({
     ...CLOUD_FILE_CHECKS,
     isRefusedFile,
     requestDownload,

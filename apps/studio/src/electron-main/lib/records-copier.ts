@@ -18,9 +18,9 @@ import { clearProblemsUntil } from "./problem-reports";
 import { reportUnseenError } from "./report-unseen-error";
 import { workspaceDbFileOf } from "@instrument-org/workspace/launch";
 
-/** The copier's entry, built beside the main process's own (`electron.vite.config.ts`). */
+/** The copier's entry, one of the workspace's programs (`electron.vite.config.ts`). */
 function recordsCopierPath(): string {
-  return path.join(app.getAppPath(), "out", "main", "records-copier.js");
+  return path.join(app.getAppPath(), "out", "workspace", "records-copier.js");
 }
 
 /**

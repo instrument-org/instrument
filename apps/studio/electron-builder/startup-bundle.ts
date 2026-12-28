@@ -24,23 +24,16 @@ export type StartupBundle = {
   files: string[];
   /** Packages loaded from node_modules at runtime, imported statically on the startup path. */
   externals: string[];
-  /** The monorepo packages' modules on the startup path, by their path from the repo's root. */
-  packageModules: string[];
   /** Rendered bytes per package, largest first; the app's own code is `(app)`. */
   packages: Record<string, number>;
 };
-
-/** A bundled module's file, as a path with forward slashes. */
-function fileOfModule(id: string) {
-  return id.replace(/^\0/, "").replace(/\?.*$/, "").replaceAll("\\", "/");
-}
 
 /**
  * The package a bundled module belongs to: its npm name, the monorepo
  * package it comes from, or `(app)` for the build's own code.
  */
 function packageOfModule(id: string) {
-  const file = fileOfModule(id);
+  const file = id.replace(/^\0/, "").replace(/\?.*$/, "").replaceAll("\\", "/");
   const marker = "/node_modules/";
   const at = file.lastIndexOf(marker);
   if (at !== -1) {
@@ -56,15 +49,6 @@ function packageOfModule(id: string) {
   return "(app)";
 }
 
-/** A monorepo package's module by its path from the repo's root (`packages/<name>/...`), or undefined for any other. */
-function packageModuleOf(id: string) {
-  const file = fileOfModule(id);
-  if (file.includes("/node_modules/")) {
-    return undefined;
-  }
-  return /\/(packages\/[^/]+\/.+)$/.exec(file)?.[1];
-}
-
 /** Measures the startup path of a finished bundle. */
 export function measureStartup(
   bundle: Rolldown.OutputBundle,
@@ -78,7 +62,6 @@ export function measureStartup(
   }
   const files = new Set<string>();
   const externals = new Set<string>();
-  const packageModules = new Set<string>();
   const packages: Record<string, number> = {};
   let bytes = 0;
   const visit = (chunk: Rolldown.OutputChunk) => {
@@ -90,10 +73,6 @@ export function measureStartup(
     for (const [id, module] of Object.entries(chunk.modules)) {
       const name = packageOfModule(id);
       packages[name] = (packages[name] ?? 0) + module.renderedLength;
-      const inPackage = packageModuleOf(id);
-      if (inPackage !== undefined) {
-        packageModules.add(inPackage);
-      }
     }
     for (const css of chunk.viteMetadata?.importedCss ?? []) {
       const asset = bundle[css];
@@ -142,7 +121,6 @@ export function measureStartup(
     bytes,
     externals: [...externals].toSorted(),
     files: [...files].toSorted(),
-    packageModules: [...packageModules].toSorted(),
     packages: Object.fromEntries(
       Object.entries(packages).toSorted(([, a], [, b]) => b - a),
     ),

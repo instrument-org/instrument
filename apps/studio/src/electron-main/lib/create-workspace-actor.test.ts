@@ -30,7 +30,6 @@ vi.mock("./workspace-host", () => ({
   workspaceProcessStoppedAt: () => undefined,
 }));
 vi.mock("./workspace-host-process", () => ({
-  prepareMainForHostProcess: vi.fn(),
   serveHostRuns: () => ({ startRuns }),
 }));
 vi.mock("./upgrade-workspace", () => ({

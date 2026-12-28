@@ -1,18 +1,11 @@
 import { SerializedErrorSchema } from "@instrument-org/shared/exceptions";
 import {
   fromWireError,
-  refuseChatRecordsHere,
-  refuseHeldStoresHere,
-  refuseWorkspacePlacesHere,
   rethrowWireErrors,
   serveMain,
   stampInboxSeq,
   throwWireErrors,
 } from "@instrument-org/workspace/workspace-host-main";
-import {
-  type FileChecks,
-  installFileChecks,
-} from "@instrument-org/workspace/workspace-files";
 import {
   overPort,
   serveOnPort,
@@ -36,19 +29,6 @@ import {
 import { type AwakeTimeout, awakeTimeout } from "./awake-timeout";
 import { trackRPCForStalls } from "./main-thread-stalls";
 import { type HostRun } from "./workspace-host-runs";
-
-/**
- * Readies main for the workspace's host process, before the host is forked:
- * main refuses the chats' records, the workspace's synced stores and its
- * places, which are the host's alone. What main reads itself of the person's
- * files, for its drafts, it tells of by `fileChecks`.
- */
-export function prepareMainForHostProcess(fileChecks: FileChecks): void {
-  refuseChatRecordsHere();
-  refuseHeldStoresHere();
-  refuseWorkspacePlacesHere();
-  installFileChecks(fileChecks);
-}
 
 /**
  * How long main waits for a run of the host process to link, from the fork

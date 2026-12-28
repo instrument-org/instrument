@@ -68,7 +68,7 @@ export function appStartValues({
         workerPath: path.join(
           app.getAppPath(),
           "out",
-          "main",
+          "workspace",
           "document-text-worker.js",
         ),
       },

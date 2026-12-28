@@ -2103,8 +2103,6 @@ interface LiveState {
 
 let made: ChatRecords | undefined;
 let keptOnMain = false;
-/** Whether the workspace's host process writes and reads the records (`refuseChatRecordsHere`). */
-let keptInHost = false;
 
 /**
  * Said by a process that is not main's, where `isMainThread` is true and
@@ -2115,26 +2113,12 @@ export function keepRecordsOnMain(): void {
 }
 
 /**
- * Said by main where the workspace runs in its host process, which is then
- * the one writer and reader of the chats' records: records made here would
- * write this device's logs beside the host's.
- */
-export function refuseChatRecordsHere(): void {
-  keptInHost = true;
-}
-
-/**
  * This process's chat records, made from the workspace's places the first
  * time they are asked for, and again for places that name another
  * device. Only the main thread of the process the workspace runs in writes
  * or reads records.
  */
 export function chatRecords(): ChatRecords {
-  if (keptInHost) {
-    throw new Error(
-      "Chat records are written and read in the workspace's host process",
-    );
-  }
   if (!isMainThread || keptOnMain) {
     throw new Error("Chat records are written and read on the main thread");
   }

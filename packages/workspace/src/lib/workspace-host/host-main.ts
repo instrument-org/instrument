@@ -29,7 +29,7 @@ import { watchParent } from "./watch-parent";
  * main grants it through `process.parentPort`, and ends when main does.
  *
  * Plain Node otherwise: nothing here or below it imports Electron, which
- * the main build's guard enforces (`electron-builder/no-electron-in-workspace.ts`).
+ * its build's guard enforces (`electron-builder/no-electron-in-workspace.ts`).
  * `host-worker.ts` runs the same host in a plain Node worker thread.
  */
 

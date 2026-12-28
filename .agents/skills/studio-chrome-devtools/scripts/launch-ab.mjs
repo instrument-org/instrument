@@ -261,7 +261,7 @@ function checkBuilt(out) {
   const named = readdirSync(main).some(
     (file) =>
       file.endsWith(".js") &&
-      /previewName: "[^"]+"/.test(readFileSync(path.join(main, file), "utf8")),
+      /previewName:\s*["`][^"`]+["`]/.test(readFileSync(path.join(main, file), "utf8")),
   );
   if (!named) {
     console.error(

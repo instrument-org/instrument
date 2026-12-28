@@ -176,6 +176,29 @@ const startsTask = (sessionId: string, name: string) =>
     type: "tool-bash",
   });
 
+/** One call that starts a task for each of `tasks`, as a loop in the shell does. */
+const startsTasks = (explanation: string, tasks: Record<string, DebugTask>) => {
+  const command = Object.values(tasks)
+    .map(({ title }) => `instrument task new --name '${title}'`)
+    .join("\n");
+  return call({
+    input: { command, explanation },
+    output: {
+      command,
+      commands: ["task"],
+      durationMs: 400,
+      exitCode: 0,
+      handOffs: Object.keys(tasks).map((id) => ({
+        kind: "created" as const,
+        sessionId: StoreId.SessionSchema.parse(id),
+      })),
+      omittedBytes: 0,
+      output: "Created them. They are running now.",
+    },
+    type: "tool-bash",
+  });
+};
+
 const SHOPIFY_TASK = "ses_01M0000000000000000000TASK";
 
 /** A project's folder, whose files the work wears the icons of. */
@@ -259,6 +282,33 @@ const ENDED_TASKS: Record<string, DebugTask> = {
   },
 };
 
+/** A task per help desk, each reading its prices. */
+const PRICING_TASKS: Record<string, DebugTask> = Object.fromEntries(
+  (
+    [
+      ["Zendesk", "Suite Team is $55 per agent"],
+      ["Intercom", "Essential is $29, plus a fee per AI answer"],
+      ["Freshdesk", "Pro is $49 per agent"],
+      ["Help Scout", "Plus is $45 per user"],
+      ["Front", "Growth is $59 per seat"],
+      ["Gorgias", "Priced by ticket, about $300 a month"],
+      ["Zoho Desk", "Professional is $23 per agent"],
+      ["HubSpot", "Professional is $90 per seat"],
+      ["Kayako", "The pricing page wouldn’t load", "failed"],
+      ["Groove", "Plus is $36 per user"],
+      ["Crisp", "Essentials is $95 for the workspace"],
+    ] as const
+  ).map(([name, ended, endedAs], index): [string, DebugTask] => [
+    `ses_01M000000000000000000DESK${"ABCDEFGHJKM".charAt(index)}`,
+    {
+      ended,
+      ...(endedAs && { endedAs }),
+      script: pricesFrom(HELP_DESKS.slice(0, 1 + (index % 4))),
+      title: `${name} pricing`,
+    },
+  ]),
+);
+
 /** The work the Shopify task does while the chat waits. */
 const shopifyWork: Act[] = [
   assignment(
@@ -328,23 +378,6 @@ const longChat = (turns: number): Act[] =>
     ];
   }).flat();
 
-const THROUGH = StoreId.MessageSchema.parse("msg_01M0000000000000000000000T");
-
-const memoryNote = (count: number): DataPart => ({
-  data: {
-    forgotten: [],
-    memories: Array.from({ length: count }, (_, index) => ({
-      at: 0,
-      name: `memory-${index.toString()}`,
-      text: `Remembered thing ${index.toString()}`,
-    })),
-    more: 0,
-    sentAt: 0,
-    tells: "whole",
-    told: {},
-  },
-  type: "data-memory",
-});
 const projectNote = (instructions?: string): DataPart => ({
   data: {
     project: {
@@ -360,168 +393,6 @@ const workspaceNote = (instructions: string): DataPart => ({
   data: { file: "AGENTS.md", instructions },
   type: "data-workspaceInstructions",
 });
-const dateNote: DataPart = {
-  data: { date: "2026-11-06" },
-  type: "data-dateChange",
-};
-const gapNote: DataPart = { data: { minutes: 5640 }, type: "data-messageGap" };
-const skillsNote: DataPart = {
-  data: { names: ["launch-plans"] },
-  type: "data-skillMentions",
-};
-const clearedNote: DataPart = {
-  data: { results: 38, through: THROUGH },
-  type: "data-toolResultsCleared",
-};
-const rolloverNote: DataPart = {
-  data: { droppedMessages: 41, retainedUserMessages: 12 },
-  type: "data-contextRollover",
-};
-const limitNote: DataPart = {
-  data: { continuations: 3 },
-  type: "data-outputLimit",
-};
-const jobNote: DataPart = {
-  data: {
-    events: [
-      {
-        command: "pnpm build",
-        durationMs: 120_000,
-        exitCode: 1,
-        id: "bg_1",
-        logFilePath: "logs/bg_1.log",
-        status: "failed",
-      },
-    ],
-  },
-  type: "data-jobEvent",
-};
-
-const LONG_ASK =
-  "How does our pricing compare with Zendesk, Intercom and Freshdesk at the team size most of our customers are?\n\nI need the comparison for the pricing review on Thursday, so please check each one’s current page rather than last year’s numbers, and say which plan each of them would put a ten agent team on.";
-
-/** Notes on messages and rows, folded and not, enough to fill both margins. */
-const devNotesTurns = (name: string): Act[] => [
-  user(`What changed on ${name} since last time?`, memoryNote(2), skillsNote),
-  activity(`Looking at ${name}`),
-  browse("open https://example.com", "Opening the page", "https://example.com"),
-  notes(clearedNote),
-  readPage("get title", "Reading its title"),
-  prose(`The title of ${name} is the same, and the second section moved up.`),
-  stop(),
-];
-
-const devNotes: Act[] = [
-  ...devNotesTurns("the first page"),
-  user(LONG_ASK, dateNote, gapNote, memoryNote(5), skillsNote, limitNote),
-  notes({
-    data: { kind: "turn", text: "Stands in for the turn note." },
-    type: "data-requestNote",
-  }),
-  prose("I’ll read each one’s pricing page first."),
-  activity("Reading competitors' pricing pages"),
-  searched({
-    explanation: "Searching for current help desk prices",
-    query: "help desk pricing 2026 Zendesk Intercom Freshdesk",
-    results: [{ title: "Suite plans", url: "https://www.zendesk.com/pricing" }],
-  }),
-  notes(clearedNote, rolloverNote),
-  fetched({
-    explanation: "Reading Zendesk’s plans",
-    text: "# Suite plans\n\nSuite Team is $55 per agent a month.",
-    url: "https://www.zendesk.com/pricing",
-  }),
-  activity("Writing up the comparison"),
-  wrote({
-    content: "# Pricing against three competitors\n",
-    explanation: "Writing the comparison",
-    filePath: "pricing-comparison.md",
-  }),
-  notes(limitNote),
-  prose(
-    "We’re the cheapest at the team size most customers are: **$49** against Zendesk’s $55 and Intercom’s $74.\n\nZendesk would put a ten agent team on Suite Team, Intercom on Essential, and Freshdesk on Growth.",
-    12,
-  ),
-  notes({
-    data: { words: "Read the pricing pages and wrote the comparison" },
-    type: "data-workSummary",
-  }),
-  stop(),
-  user("", jobNote),
-  prose("The build you left running failed, so the numbers page is stale."),
-  stop(),
-  user("Check the second one again.", memoryNote(1)),
-  activity("Checking Intercom again"),
-  fetched({
-    explanation: "Reading Intercom’s plans",
-    text: "# Pricing\n\nEssential is $74 per seat a month.",
-    url: "https://www.intercom.com/pricing",
-  }),
-  notes(rolloverNote, limitNote, clearedNote, dateNote),
-  activity("Updating the comparison"),
-  edited({
-    explanation: "Correcting Intercom’s number",
-    filePath: "pricing-comparison.md",
-    newString: "| Team | $49 | $55 | $74 |",
-    oldString: "| Team | $49 | $55 | $47 |",
-  }),
-  notes(jobNote),
-  prose(
-    Array.from(
-      { length: 40 },
-      (_, index) =>
-        `Line ${index.toString()} of a reply long enough to pass the top of the window as it arrives, so the transcript has to stop following it.`,
-    ).join("\n\n"),
-    40,
-  ),
-];
-
-const manyNotes = (count: number): Act[] =>
-  Array.from({ length: count }, (_, index) => [
-    readPage(`get text --step ${index.toString()}`, "Reading the page"),
-    notes(index % 2 === 0 ? clearedNote : limitNote),
-  ]).flat();
-
-/** The crowded spots real chats reach: nine notes on a spot, 23 in a fold, and a fold of 100. */
-const devNotesCrowded: Act[] = [
-  user(
-    "Nine notes on a message.",
-    dateNote,
-    gapNote,
-    memoryNote(9),
-    skillsNote,
-    limitNote,
-    jobNote,
-    clearedNote,
-    rolloverNote,
-    { data: { continuations: 1 }, type: "data-maxSteps" } as DataPart,
-  ),
-  activity("Nine notes on one row, with the turn stopped so it stays open"),
-  ...manyNotes(9),
-  prose("Stopping here."),
-  activity("Two notes on the next row"),
-  ...manyNotes(2),
-  fail({
-    classification: "transient",
-    kind: "provider",
-    message: "The provider stopped answering.",
-  } as never),
-  user("A fold of 23."),
-  activity("Reading the first page"),
-  ...manyNotes(12),
-  activity("Reading the second page"),
-  ...manyNotes(11),
-  prose("That fold has 23 notes."),
-  stop(),
-  user("A fold of 100."),
-  activity("Reading a very long document"),
-  ...manyNotes(100),
-  prose("That fold has 100 notes."),
-];
-
-const devNotesLong: Act[] = Array.from({ length: 40 }, (_, index) =>
-  devNotesTurns(`page ${index.toString()}`),
-).flat();
 
 /**
  * The moments the transcript has to get right, each about one thing. Scrolled
@@ -1028,6 +899,19 @@ export const scenarios: DebugScenario[] = [
     tasks: ENDED_TASKS,
   },
   {
+    id: "many-tasks",
+    name: "Eleven tasks started together, one of which fails",
+    script: [
+      user(
+        "Compare our pricing with these 11 help desks, for a 10-agent team.",
+      ),
+      prose("I’ll read each company’s pricing page and compare list prices."),
+      activity("Reading 11 pricing pages"),
+      startsTasks("Starting a task for each help desk", PRICING_TASKS),
+    ],
+    tasks: PRICING_TASKS,
+  },
+  {
     id: "rating-card",
     name: "The card asking how it went",
     script: [
@@ -1130,7 +1014,6 @@ export const scenarios: DebugScenario[] = [
             tool: "notion-create-pages",
           },
         ],
-        counts: [{ count: 14, label: "rows added" }],
       }),
       prose("The database is ready, with all 14 videos in it."),
     ],
@@ -1408,7 +1291,6 @@ export const scenarios: DebugScenario[] = [
         output: "Wrote frames/ and nashville.gif\n",
       }),
       facts({
-        counts: [{ count: 24, label: "frames rendered" }],
         files: [
           { change: "created", path: "/work/nashville.gif", via: "disk" },
           { change: "read", path: "/work/chart.py", via: "command" },
@@ -1804,106 +1686,48 @@ export const scenarios: DebugScenario[] = [
     pageTurns: 20,
     script: longChat(80),
   },
-  { id: "dev-notes", name: "Developer notes", script: devNotes },
   {
-    id: "dev-notes-errors",
-    name: "Developer notes on errors",
+    id: "hidden-errors",
+    name: "Errors no card shows",
     script: [
-      user("Stopped on the way."),
-      activity("Reading the page"),
-      readPage("get text", "Reading it"),
-      fail({ kind: "aborted", message: "Aborted", reason: "manual" }),
-      user("Timed out on every attempt."),
-      fail({ kind: "aborted", message: "Aborted", reason: "timeout" }),
-      user("Retried, then answered."),
+      user("Put the August prices on the harbor page."),
       fail({
         classification: "rate-limit",
         kind: "unknown",
-        message: "Busy",
+        message: "Overloaded",
       } as never),
-      prose("Here is the whole answer."),
-      stop(),
-      user("Retried partway through the work."),
-      activity("Reading the page"),
-      readPage("get text", "Reading it"),
-      fail({
-        classification: "rate-limit",
-        kind: "unknown",
-        message: "Busy",
+      activity("Updating the prices"),
+      call({
+        input: {
+          command: "rg hydraulic harbor.html",
+          explanation: "Finding the price table",
+        },
+        output: { exitCode: 2, output: "rg: harbor.html: No such file" },
+        type: "tool-bash",
       } as never),
-      readPage("get title", "Reading its title"),
-      notes(clearedNote),
-      prose(
-        "Here is the answer, and the fold has a triangle beside its total.",
-      ),
-      stop(),
-      user("Ended on a refusal."),
-      fail({
-        classification: "usage-limit",
-        kind: "api-call",
-        message: "Over the limit",
-        name: "APICallError",
-        responseBody: '{"error":{"code":"usage-limit-exceeded"}}',
-        statusCode: 402,
-        url: "https://api.example/v1",
+      call({
+        input: {
+          command: "instrument app sheets read --sheet August | head -20",
+          explanation: "Reading the August prices",
+        },
+        output: {
+          exitCode: 0,
+          output: "",
+          ran: [
+            {
+              count: 1,
+              exitCode: 3,
+              failed: 1,
+              name: "instrument",
+              source: "instrument",
+              stderr: "Unknown option --sheet. Did you mean --tab?",
+            },
+          ],
+        },
+        type: "tool-bash",
       } as never),
-    ],
-  },
-  {
-    id: "dev-notes-crowded",
-    name: "Developer notes, crowded",
-    script: devNotesCrowded,
-  },
-  {
-    id: "dev-notes-tail",
-    name: "Developer notes running past the end",
-    script: [
-      ...Array.from({ length: 12 }, () => [
-        user("Tell me about this page."),
-        prose("It says the same thing as last time, with one more section."),
-        stop(),
-      ]).flat(),
-      user("Look at the last one."),
-      activity("Reading the last one"),
-      read({ explanation: "Reading it", filePath: "last.md" }),
-      notes(
-        dateNote,
-        gapNote,
-        limitNote,
-        clearedNote,
-        rolloverNote,
-        skillsNote,
-        jobNote,
-        memoryNote(40),
-      ),
+      prose("The August prices are on the page."),
       stop(),
     ],
   },
-  {
-    id: "dev-notes-kinds",
-    name: "Developer notes on every kind of row",
-    script: [
-      user("Plan the launch from this brief.", dateNote),
-      activity("Reading the brief"),
-      read({ explanation: "Reading the brief", filePath: "brief.pdf" }),
-      notes(limitNote),
-      startsTask(SHOPIFY_TASK, "Compare the storefront starters"),
-      notes(clearedNote),
-      chose({
-        answer: { selectedChoice: "Friday" },
-        choices: ["Friday", "Monday"],
-        explanation: "Asking which day it goes out",
-        question: "Which day should it go out?",
-      }),
-      notes(skillsNote),
-      fail({
-        classification: "transient",
-        kind: "provider",
-        message: "The provider stopped answering.",
-      } as never),
-      notes(rolloverNote),
-    ],
-    tasks: { [SHOPIFY_TASK]: taskOnly("Compare the storefront starters") },
-  },
-  { id: "dev-notes-long", name: "Developer notes, long", script: devNotesLong },
 ];

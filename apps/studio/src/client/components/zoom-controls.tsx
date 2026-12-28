@@ -1,4 +1,4 @@
-import { zoomAtom } from "@/client/atoms/zoom";
+import { zoomAtom, takeZoomPickedAsTextSizeAtom } from "@/client/atoms/zoom";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { ZOOM_LEVELS } from "@/client/lib/zoom-levels";
@@ -8,7 +8,7 @@ import { steppedZoom, ZOOM_MAX, ZOOM_MIN } from "@/shared/zoom";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ArrowCounterClockwise";
 import { MinusIcon } from "@phosphor-icons/react/Minus";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
-import { useAtom } from "jotai";
+import { useAtom, useSetAtom } from "jotai";
 import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 
 import {
@@ -163,7 +163,7 @@ export function ZoomLevelItems({
     <>
       {onFit && (
         <DropdownMenuCheckboxItem checked={isFit} onClick={onFit}>
-          Fit width
+          Fit Width
         </DropdownMenuCheckboxItem>
       )}
       {ZOOM_LEVELS.filter((level) => level >= min && level <= max).map(
@@ -389,10 +389,10 @@ export function ZoomStepperControl({
 /**
  * Transient readout of the window UI zoom ({@link zoomAtom}): a pill at the
  * top center, just under the window's bar, that appears on any zoom change (keyboard, wheel/pinch, or the settings
- * stepper) and fades out shortly after the last change, so the user gets
+ * stepper) but one picked as a text size ({@link takeZoomPickedAsTextSizeAtom}) and fades out shortly after the last change, so the user gets
  * feedback that something changed without persistent chrome. Includes a reset
  * button; hovering the pill keeps it up so the button stays reachable. Meant to
- * mount once outside the zoomed root so it stays a constant size at any zoom.
+ * mount once per window.
  *
  * Top center because that is where the eye is while the content grows, and
  * named as the app's because the same chord zooms a page when one holds the
@@ -400,6 +400,7 @@ export function ZoomStepperControl({
  */
 export function ZoomToast() {
   const [zoom, setZoom] = useAtom(zoomAtom);
+  const takePickedAsTextSize = useSetAtom(takeZoomPickedAsTextSizeAtom);
   const [visible, setVisible] = useState(false);
   // Track the last-seen value so the toast fires only on an actual change, not
   // on mount (including the persisted non-1x value applied before first paint).
@@ -407,6 +408,9 @@ export function ZoomToast() {
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
+    if (takePickedAsTextSize(zoom)) {
+      previousZoom.current = zoom;
+    }
     if (zoom === previousZoom.current) {
       return;
     }
@@ -418,21 +422,24 @@ export function ZoomToast() {
     hideTimer.current = setTimeout(() => {
       setVisible(false);
     }, ZOOM_TOAST_MS);
-    return () => {
+  }, [takePickedAsTextSize, zoom]);
+  // Apart from the effect above, so a zoom it passes over leaves a pill
+  // already up its timer.
+  useEffect(
+    () => () => {
       clearTimeout(hideTimer.current);
-    };
-  }, [zoom]);
+    },
+    [],
+  );
 
   return (
     <div
-      // oxlint-disable-next-line studio/float-outside-tab -- drawn once per window beside the zoomed root (`WindowZoomRoot`), never inside a tab
+      // oxlint-disable-next-line studio/float-outside-tab -- drawn once per window beside its root (`WindowZoomRoot`), never inside a tab
       className={cn(
         "fixed left-1/2 z-(--layer-menu) flex -translate-x-1/2 items-center gap-1 rounded-full bg-popover py-1 pr-1 pl-3 text-xs font-medium text-popover-foreground shadow-float-md transition-opacity duration-200",
         visible ? "opacity-100" : "pointer-events-none opacity-0",
       )}
-      // On-screen px, outside the zoomed root: the bar is drawn at the zoom,
-      // so its bottom edge moves with it.
-      style={{ top: stripBand(isMacOS()) * zoom + 8 }}
+      style={{ top: stripBand(isMacOS()) + 8 }}
       onMouseEnter={() => {
         clearTimeout(hideTimer.current);
       }}

@@ -1,0 +1,18 @@
+{
+  "slug": "koyfin",
+  "name": "Koyfin",
+  "tagline": "Stock research and charts.",
+  "benefit": "check your watchlists and research stocks",
+  "description": "Koyfin is financial research software: market data, charts, watchlists, dashboards, and portfolios. Reached on the web: the user signs in to koyfin.com in Instrument's browser.",
+  "domain": "koyfin.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.koyfin.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "How are my watchlists doing?",
+    "Compare these two companies",
+    "Which earnings are coming up?"
+  ]
+}

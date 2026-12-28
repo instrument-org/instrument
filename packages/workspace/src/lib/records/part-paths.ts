@@ -167,6 +167,24 @@ function mapPaths(
           ),
         },
       };
+    case "data-setupChanges":
+      return {
+        ...part,
+        data: {
+          ...part.data,
+          changes: part.data.changes.map((change) =>
+            change.folders === undefined
+              ? change
+              : {
+                  ...change,
+                  folders: {
+                    added: change.folders.added.map(map),
+                    removed: change.folders.removed.map(map),
+                  },
+                },
+          ),
+        },
+      };
     case "data-project": {
       const { project } = part.data;
       return project === null ||

@@ -11,6 +11,7 @@ import { chatRules } from "../permissions/chat-rules";
 import { roleLayout } from "../session-layout";
 import { appCommandGateHere } from "../apps/command-gate";
 import { ensureVenv } from "../venv";
+import { grantMadeFolder } from "../chat/grants";
 import { keepOriginal } from "../chat/turn-originals";
 import { type KeptAnswer } from "../original-keeping-fs";
 import { ensurePythonEnvironmentHere } from "../skill-environments";
@@ -45,7 +46,7 @@ import {
   type WireResult,
   WORKER_CONFIG_KEYS,
 } from "./protocol";
-import { chatDir, resolveChat } from "../record-folders";
+import { chatDir, deletedChats, resolveChat } from "../record-folders";
 
 /**
  * A started worker, as this half uses it: a `node:worker_threads` Worker is
@@ -57,6 +58,8 @@ export interface BashWorker {
   on(event: "message", listener: (message: FromWorker) => void): unknown;
   postMessage(message: ToWorker): void;
   ref(): void;
+  /** Ends it at once, however stuck it is. */
+  terminate(): unknown;
   unref(): void;
 }
 
@@ -98,6 +101,8 @@ interface PendingExec {
  * nothing left over from a dead worker can settle a newer one's calls.
  */
 interface WorkerInstance {
+  /** Asks the worker whether it still answers, while a command is in flight. */
+  check?: NodeJS.Timeout;
   /** Its commands' looks macOS may be asking about, each one's stop by id. */
   macosWatches: Map<string, () => void>;
   pending: Map<number, PendingExec>;
@@ -105,8 +110,20 @@ interface WorkerInstance {
   retired: boolean;
   /** Process trees the worker started whose leader it has not seen settle. */
   trees: Set<number>;
+  /** Checks in a row the worker has sent nothing between. */
+  unanswered: number;
   worker: BashWorker;
 }
+
+/**
+ * How often a worker running a command is asked whether it still answers, and
+ * how many checks in a row it may miss before it is taken for stuck: a minute
+ * in all. The most an ordinary command keeps it from answering is about a
+ * second, and the waits it makes for the sandbox end within 15. Checks are
+ * counted rather than time, so a computer that slept is not a stuck worker.
+ */
+const CHECK_EVERY_MS = 5000;
+const CHECKS_MISSED = 12;
 
 const QUITTING = "The app is quitting.";
 
@@ -191,6 +208,8 @@ export function createRemoteBash(
           signal?.removeEventListener("abort", onAbort);
           instance.pending.delete(id);
           if (instance.pending.size === 0) {
+            clearInterval(instance.check);
+            instance.check = undefined;
             instance.worker.unref();
           }
         };
@@ -222,6 +241,7 @@ export function createRemoteBash(
         // A worker with nothing in flight must not hold the process open, and
         // one with a call in flight must: an awaited result is not a handle.
         instance.worker.ref();
+        checkAnswers(instance);
         try {
           const chatId = resolveChat(options.chatId);
           instance.post({
@@ -235,6 +255,7 @@ export function createRemoteBash(
             execOptions,
             id,
             chat: chatId ? { dir: chatDir(chatId), id: chatId } : undefined,
+            deletedChats: deletedChats(),
             path: process.env.PATH,
             projects,
             stream: sink !== undefined,
@@ -306,10 +327,12 @@ function getInstance(): WorkerInstance {
     },
     retired: false,
     trees: new Set(),
+    unanswered: 0,
     worker,
   };
   worker.unref();
   worker.on("message", (message: FromWorker) => {
+    instance.unanswered = 0;
     void onMessage(instance, message);
   });
   worker.on("error", (error: Error) => {
@@ -328,6 +351,34 @@ function getInstance(): WorkerInstance {
   });
   current = instance;
   return instance;
+}
+
+/**
+ * Asks the worker whether it still answers until nothing is in flight, and
+ * replaces one that has stopped: every chat's commands wait on its one thread,
+ * and a stop is a message to that same thread.
+ */
+function checkAnswers(instance: WorkerInstance) {
+  if (instance.check) {
+    return;
+  }
+  instance.unanswered = 0;
+  instance.check = setInterval(() => {
+    if (instance.unanswered >= CHECKS_MISSED) {
+      retire(
+        instance,
+        new Error(
+          "The shell stopped answering, and every command running in it was ended. The next command starts a new shell.",
+        ),
+      );
+      void instance.worker.terminate();
+      return;
+    }
+    instance.unanswered += 1;
+    instance.post({ type: "ping" });
+  }, CHECK_EVERY_MS);
+  // The worker's own ref is what holds the process open for a command.
+  instance.check.unref();
 }
 
 /** The signal of an exec still running, by its id. */
@@ -435,6 +486,9 @@ async function onMessage(instance: WorkerInstance, message: FromWorker) {
       });
       return;
     }
+    case "pong": {
+      return;
+    }
     case "capability": {
       await runProxiedCapability(instance, message);
       return;
@@ -466,6 +520,20 @@ async function onMessage(instance: WorkerInstance, message: FromWorker) {
           answer,
           requestId: message.requestId,
           type: "keep-original-done",
+        });
+      }
+      return;
+    }
+    case "grant-made-folder": {
+      let isGranted = false;
+      try {
+        await grantMadeFolder(message.made);
+        isGranted = true;
+      } finally {
+        instance.post({
+          isGranted,
+          requestId: message.requestId,
+          type: "made-folder-done",
         });
       }
       return;

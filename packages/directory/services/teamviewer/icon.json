@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://account.teamviewer.com/Frontend/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "49f2d98f54d1613d9151288cf0db604d73c2eb23c1c7648adeab18847c3987d3",
+    "ink": {
+      "height": 1,
+      "light": 0.441,
+      "solidity": 0.983,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

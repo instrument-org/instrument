@@ -1,0 +1,18 @@
+{
+  "slug": "ditto-music",
+  "name": "Ditto Music",
+  "tagline": "Music distribution for artists.",
+  "benefit": "check your releases and earnings",
+  "description": "Ditto Music distributes music to streaming services and stores, with royalties and tools for artists and labels. Reached on the web: the user signs in to dittomusic.com in Instrument's browser.",
+  "domain": "dittomusic.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.dittomusic.com",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "Is my release live yet?",
+    "How much did I earn this month?",
+    "Where do my streams come from?"
+  ]
+}

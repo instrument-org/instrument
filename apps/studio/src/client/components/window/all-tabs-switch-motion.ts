@@ -45,8 +45,7 @@ const pageOf = (tab: string) =>
 /**
  * Where the window draws a tab group, read from the one on screen: from its
  * first side's card to its last's, the gap between two cards, and how tall
- * a side's row of tabs stands over its page, in on-screen px, and the
- * window's zoom. Another group comes up in the same place unless its side
+ * a side's row of tabs stands over its page. Another group comes up in the same place unless its side
  * panel is open where this one's is not, or the other way round.
  */
 function groupArea() {
@@ -61,35 +60,33 @@ function groupArea() {
     return undefined;
   }
   const box = first.getBoundingClientRect();
-  // A card's width on screen over its layout width is the window's zoom.
-  const zoom = box.width / first.offsetWidth;
   return {
     bottom: box.bottom,
-    gap: WINDOW_CARD_GAP * zoom,
+    gap: WINDOW_CARD_GAP,
     left: box.left,
     right: last.getBoundingClientRect().right,
-    tabsRow: TOOLBAR_HEIGHT * zoom,
+    tabsRow: TOOLBAR_HEIGHT,
     top: box.top,
-    zoom,
   };
 }
 
 /**
- * Copies the pictures under `holder` to a layer over the window and starts
- * them growing into the places their tabs will take there, the menu around
- * `holder` out of sight under them. A picture lands as tall as its side's
+ * Copies the pictures under `holder` of `sides`, the group's sides with the
+ * tabs the switch brings up, to a layer over the window and starts them
+ * growing into the places their tabs will take there, the menu around
+ * `holder` out of sight under them. Each starts from where the whole picture
+ * lies behind the card that shows part of it. A picture lands as tall as its side's
  * page, under the side's row of tabs when it has one, and as wide as that
  * makes it: the width of its side when it was taken at this size, and
  * narrower or wider, in the middle of its side, when the side was another
  * width then, so what it shows is the size the page shows it. The group's
  * area cuts what is wider. That area is the one of the group on screen,
- * `widerBy` layout px wider at its far edge, and two sides share it as
+ * `widerBy` px wider at its far edge, and two sides share it as
  * `leftWidth` says: the left side's width where the two have `room` between
- * them, both in layout px. The pictures under `holder`
+ * them. The pictures copied
  * are hidden, their copies having left. Gives back what runs the switch
- * once they are on their way. Nothing unless every side under `holder` has
- * a picture and they are of `sides`, the group's sides with the tabs the
- * switch brings up, and no pictures are growing already.
+ * once they are on their way. Nothing unless each of `sides` has a picture
+ * under `holder` and no pictures are growing already.
  */
 export function takePictures(
   holder: Element | null,
@@ -102,17 +99,17 @@ export function takePictures(
   const boxes = [
     ...(holder?.querySelectorAll<HTMLElement>(`[${TAB_PICTURE}]`) ?? []),
   ];
-  const taken = boxes.flatMap((box) => {
-    const side = sides.find(
-      (each) => each.tab === box.getAttribute(TAB_PICTURE),
-    );
-    const image = box.querySelector("img");
-    return side !== undefined && image?.currentSrc && image.naturalWidth > 0
+  const taken = sides.flatMap(({ hasTabsRow, tab }) => {
+    const box = boxes.find((each) => each.getAttribute(TAB_PICTURE) === tab);
+    const image = box?.querySelector("img");
+    return box && image?.currentSrc && image.naturalWidth > 0
       ? [
           {
+            box,
+            drawn: image.getBoundingClientRect(),
             from: box.getBoundingClientRect(),
-            hasTabsRow: side.hasTabsRow,
-            tab: side.tab,
+            hasTabsRow,
+            tab,
             height: image.naturalHeight,
             src: image.currentSrc,
             width: image.naturalWidth,
@@ -125,7 +122,6 @@ export function takePictures(
     area === undefined ||
     document.querySelector(`[${GROWING}]`) !== null ||
     taken.length === 0 ||
-    taken.length !== boxes.length ||
     taken.length !== sides.length ||
     window.matchMedia("(prefers-reduced-motion: reduce)").matches
   ) {
@@ -134,7 +130,7 @@ export function takePictures(
   const layer = document.createElement("div");
   layer.className = "pointer-events-none fixed inset-0 z-(--layer-drag)";
   layer.setAttribute(GROWING, "");
-  const right = area.right + widerBy * area.zoom;
+  const right = area.right + widerBy;
   const whole = new DOMRect(
     area.left,
     area.top,
@@ -168,10 +164,10 @@ export function takePictures(
     : "absolute";
   layer.append(plate, within);
   const room = whole.width - area.gap * (taken.length - 1);
-  const leftSide = leftWidth(room / area.zoom) * area.zoom;
+  const leftSide = leftWidth(room);
   let left = 0;
   const cards = taken.map(
-    ({ from, hasTabsRow, height, src, tab, width }, at) => {
+    ({ drawn, hasTabsRow, height, src, tab, width }, at) => {
       const side =
         taken.length === 2 ? (at === 0 ? leftSide : room - leftSide) : room;
       const top = hasTabsRow ? area.tabsRow : 0;
@@ -193,19 +189,17 @@ export function takePictures(
       image.className = "block size-full";
       card.append(image);
       within.append(card);
-      // The picture starts at the size it has beside the list, where it
-      // covers its box from the box's top left corner.
-      const scale =
-        Math.max(from.width / width, from.height / height) / (to.width / width);
+      // The picture starts at the place and size it has beside the list.
+      const scale = drawn.width / to.width;
       return {
         card,
         tab,
-        start: `translate(${(from.left - area.left - to.left).toString()}px, ${(from.top - area.top - to.top).toString()}px) scale(${scale.toString()})`,
+        start: `translate(${(drawn.left - area.left - to.left).toString()}px, ${(drawn.top - area.top - to.top).toString()}px) scale(${scale.toString()})`,
       };
     },
   );
   document.body.append(layer);
-  for (const box of boxes) {
+  for (const { box } of taken) {
     box.style.visibility = "hidden";
   }
   const menu = holder?.closest<HTMLElement>('[role="dialog"]');

@@ -80,6 +80,7 @@ describe("the app-files place", () => {
           "listed": true,
           "openUnlessClosed": [
             "Library/Caches",
+            "Library/Logs/anomaly.darkline",
             ".cache",
           ],
           "parents": [

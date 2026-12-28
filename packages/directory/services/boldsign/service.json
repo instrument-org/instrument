@@ -1,0 +1,32 @@
+{
+  "slug": "boldsign",
+  "name": "BoldSign",
+  "tagline": "Electronic signatures.",
+  "benefit": "check which documents are signed",
+  "description": "BoldSign sends documents for electronic signature and tracks who has signed, with templates and reminders.",
+  "domain": "boldsign.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "BoldSign MCP server",
+      "endpoint": "https://mcp.boldsign.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.boldsign.com",
+  "category": "notes",
+  "tier": "listed",
+  "examples": [
+    "Which documents are waiting for a signature?",
+    "Send this contract to be signed",
+    "Remind everyone who hasn’t signed"
+  ],
+  "docsUrl": "https://developers.boldsign.com/boldsign-mcp-server/overview/"
+}

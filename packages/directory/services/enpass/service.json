@@ -1,7 +1,7 @@
 {
   "slug": "enpass",
   "name": "Enpass",
-  "tagline": "Passwords kept on your own devices.",
+  "tagline": "Passwords and logins.",
   "description": "Enpass's password manager, whose vault stays on the person's devices or their own cloud storage. Added as its Chrome extension in Instrument's browser, which fills from the Enpass app on this computer.",
   "domain": "enpass.io",
   "interfaces": [

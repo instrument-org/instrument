@@ -1,4 +1,3 @@
-import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
 import { useChromeCollisionPadding } from "@/client/hooks/use-chrome-inset";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
 import { cn } from "@/client/lib/utils";
@@ -11,9 +10,9 @@ function HoverCard({
   return <HoverCardPrimitive.Root data-slot="hover-card" {...props} />;
 }
 
-/** As `PopoverContent`'s, in the layout px the content is laid out in. */
+/** As `PopoverContent`'s. */
 const AVAILABLE_HEIGHT =
-  "calc(var(--radix-hover-card-content-available-height, 100vh) / var(--content-zoom))";
+  "var(--radix-hover-card-content-available-height, 100vh)";
 
 function HoverCardContent({
   align = "center",
@@ -44,11 +43,11 @@ function HoverCardContent({
         collisionPadding={chromeCollisionPadding}
         data-slot="hover-card-content"
         sideOffset={sideOffset}
-        style={useAppZoomStyle(
+        style={
           maxHeight
             ? { ...style, maxHeight: `min(${maxHeight}, ${AVAILABLE_HEIGHT})` }
-            : style,
-        )}
+            : style
+        }
         {...props}
       />
     </HoverCardPrimitive.Portal>

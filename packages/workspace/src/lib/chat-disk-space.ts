@@ -7,7 +7,7 @@ import { type SessionHistory } from "./records/fold";
 import { filesFolderPath } from "./chat/output-folder";
 import { diskSpaceOf, isLowOnSpace } from "./disk-space";
 import { getCurrentDate } from "./get-current-date";
-import { partsAfter, rolledOverAfter } from "./last-told";
+import { partsInWindow } from "./last-told";
 import { workDir } from "./work-dir";
 
 /** Under this much free, a disk is named beside a command that failed. */
@@ -50,11 +50,7 @@ export function diskSpaceChanges(
   measured: readonly DiskSpace[],
 ): SessionMessageDataPart.DiskSpaceDataPart["disks"] {
   const toldLow = new Map<string, boolean>();
-  for (const part of partsAfter(
-    history.messages,
-    ["data-diskSpace"],
-    rolledOverAfter(history),
-  )) {
+  for (const part of partsInWindow(history, ["data-diskSpace"])) {
     for (const disk of part.data.disks) {
       toldLow.set(disk.folder, disk.low);
     }

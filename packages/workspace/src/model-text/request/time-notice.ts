@@ -2,6 +2,7 @@ import { formatDistanceStrict } from "date-fns/formatDistanceStrict";
 
 import { type Sleep } from "../../lib/awake-clock";
 import { sleptLine } from "../notes/slept-line";
+import { NOTE_TAG } from "../notes/system-note";
 
 /**
  * What a session at work for a while is told: the time, and how long the
@@ -39,8 +40,8 @@ export function timeNotice({
       ? `The user last wrote or answered a question in this chat ${waited} ago.`
       : `This scheduled run started ${waited} ago.`;
   return [
-    "<time>",
+    `<${NOTE_TAG}>`,
     `It is ${time} on ${day}. ${fact}${sleptLine(slept)}`,
-    "</time>",
+    `</${NOTE_TAG}>`,
   ].join("\n");
 }

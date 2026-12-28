@@ -1,0 +1,20 @@
+{
+  "slug": "google-business-profile",
+  "name": "Google Business Profile",
+  "tagline": "Reviews, photos, and hours.",
+  "benefit": "read your new Google reviews and draft replies",
+  "description": "A business's listing on Google Search and Maps: its hours, photos, and customer reviews. Reached on the web: the user signs in to google.com in Instrument's browser.",
+  "domain": "business.google.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://business.google.com/locations",
+  "category": "marketing",
+  "aliases": ["google my business"],
+  "family": "google",
+  "tier": "listed",
+  "examples": [
+    "Which new reviews need a reply?",
+    "What do my reviews complain about most?",
+    "Are my holiday hours set?"
+  ]
+}

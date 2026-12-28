@@ -1,5 +1,4 @@
 import { displayLocale } from "@/client/lib/display-locale";
-import { zoomAtom } from "@/client/atoms/zoom";
 import { AddressMark } from "@/client/components/window/app-chip";
 import { cn } from "@/client/lib/utils";
 import { type ChatId } from "@instrument-org/workspace/client";
@@ -63,7 +62,6 @@ export function DragLayer({
   projects: readonly Project[];
 }) {
   const drag = useAtomValue(dragAtom);
-  const zoom = useAtomValue(zoomAtom);
   const isFlashing = useAtomValue(springFlashAtom);
   const landing = drag?.landing;
   // A page's middle that opens a link held as a new tab lights nothing:
@@ -117,10 +115,10 @@ export function DragLayer({
           )}
           data-drop-lit=""
           style={{
-            height: shown.height / zoom,
-            left: shown.left / zoom,
-            top: shown.top / zoom,
-            width: shown.width / zoom,
+            height: shown.height,
+            left: shown.left,
+            top: shown.top,
+            width: shown.width,
           }}
         />
       )}
@@ -141,10 +139,10 @@ export function DragLayer({
           )}
           data-drop-ring={landing?.kind}
           style={{
-            height: ringed.height / zoom,
-            left: ringed.left / zoom,
-            top: ringed.top / zoom,
-            width: ringed.width / zoom,
+            height: ringed.height,
+            left: ringed.left,
+            top: ringed.top,
+            width: ringed.width,
           }}
         />
       )}
@@ -164,16 +162,15 @@ export function DragLayer({
  * (`BarDropLine`), gliding from gap to gap in 90ms rather than jumping.
  */
 function DropLine({ line }: { line: Rect }) {
-  const zoom = useAtomValue(zoomAtom);
   return (
     <span
       className="absolute animate-in rounded-full bg-primary transition-[left,top] duration-90 ease-out fade-in-0 motion-reduce:transition-none"
       data-drop-line=""
       style={{
-        height: line.height / zoom,
-        left: line.left / zoom,
-        top: line.top / zoom,
-        width: line.width / zoom,
+        height: line.height,
+        left: line.left,
+        top: line.top,
+        width: line.width,
       }}
     />
   );
@@ -198,7 +195,6 @@ function AtPointer({
   entries: readonly TabGroup[];
   projects: readonly Project[];
 }) {
-  const zoom = useAtomValue(zoomAtom);
   const { layoutOf } = useWindowTabs();
   const ref = useRef<HTMLDivElement>(null);
   const mode = useRef<string>(undefined);
@@ -259,15 +255,15 @@ function AtPointer({
     if (isDocked && list) {
       // Kept to the list, it gives a little as the pointer pulls away.
       const past = Math.max(dragPoint.x - list.right, 0);
-      element.style.left = `${(list.left + 8 + past * 0.3) / zoom}px`;
+      element.style.left = `${list.left + 8 + past * 0.3}px`;
       // Within the list, never over the window's corner above it.
       const top = clamp(
         dragPoint.y - drag.grab.y,
         list.top,
-        Math.max(list.bottom - element.offsetHeight * zoom, list.top),
+        Math.max(list.bottom - element.offsetHeight, list.top),
       );
-      element.style.top = `${top / zoom}px`;
-      element.style.width = `${list.width / zoom - 16}px`;
+      element.style.top = `${top}px`;
+      element.style.width = `${list.width - 16}px`;
       return;
     }
     const grab = isNative
@@ -281,13 +277,11 @@ function AtPointer({
               y: Math.min(drag.grab.y, CHIP_GRAB_PX.y),
             };
     element.style.width =
-      isGroup && !isWindow
-        ? `${list ? list.width / zoom - 16 : ROW_WIDTH_PX}px`
-        : "";
+      isGroup && !isWindow ? `${list ? list.width - 16 : ROW_WIDTH_PX}px` : "";
     keepInWindow(element, {
-      left: (dragPoint.x - grab.x) / zoom,
-      pointer: dragPoint.x / zoom,
-      top: (dragPoint.y - grab.y) / zoom,
+      left: dragPoint.x - grab.x,
+      pointer: dragPoint.x,
+      top: dragPoint.y - grab.y,
     });
   };
   useLayoutEffect(stand);

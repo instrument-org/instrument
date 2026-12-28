@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://fastspring.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.75,
+      "light": 1,
+      "solidity": 0.63,
+      "width": 0.328,
+      "x": 0.344,
+      "y": 0.125
+    },
+    "digest": "c952739c660d8c30944e024e4a9e81da999b67013aaf40229553a61bf7462b99",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

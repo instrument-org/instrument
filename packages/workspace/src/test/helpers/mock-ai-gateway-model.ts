@@ -10,6 +10,7 @@ import {
 
 export function createMockAIGatewayModel(
   options: {
+    assumesImageInput?: boolean;
     author?: string;
     /** Set it to tell two models apart, as a session that switches must. */
     canonicalId?: string;
@@ -20,6 +21,7 @@ export function createMockAIGatewayModel(
     provider?: AIProviderType;
     providerConfigId?: string;
     providerId?: string;
+    reasoning?: AIGatewayModel.Reasoning;
   } = {},
 ): AIGatewayModel.Type {
   const {
@@ -39,6 +41,7 @@ export function createMockAIGatewayModel(
   );
 
   return AIGatewayModel.Schema.parse({
+    assumesImageInput: options.assumesImageInput,
     author,
     canonicalId,
     contextLength,
@@ -50,6 +53,7 @@ export function createMockAIGatewayModel(
     },
     providerId,
     providerName: "Test Provider",
+    reasoning: options.reasoning,
     tags: ["default"],
     uri: AIGatewayModelURI.fromModel({
       author,

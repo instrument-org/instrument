@@ -40,15 +40,10 @@ export const WEB_APP_UNCHECKED = "not checked on this computer yet";
 export const WEB_APPS_UNCHECKED = `For a web app marked ${WEB_APP_UNCHECKED}, the user may already be signed in on its site in ${APP_NAME}'s browser.`;
 
 /**
- * The same for a task: where it stands, leaving what to do about it to the
- * work that needs the app.
- */
-export const WEB_APP_UNMARKED = `${WEB_APP_UNCHECKED}: the user may already be signed in on the site in ${APP_NAME}'s browser`;
-
-/**
- * The same, for the chat about to use it: nothing sees a session in the
- * browser, so the page the site loads says whether the user is signed in,
- * and a card is for a site that loads signed out.
+ * A web app with no sign-in recorded on this computer, to a chat about to use
+ * it: nothing sees a session in the browser, so the page the site loads says
+ * whether the user is signed in, and a card is for a site that loads signed
+ * out.
  */
 export const WEB_APP_NOT_SIGNED_IN = `not checked on this computer yet. Open its site in a tab and look: if it loads signed in, call ${TOOL_NAMES.connectApp} with it in \`signedIn\`, which records that and shows no card, and carry on there; if it loads signed out, ask with ${TOOL_NAMES.connectApp}`;
 
@@ -136,6 +131,29 @@ export const WEB_ACCOUNT_NOT_NAMED = `A web app marked account not named: name i
  * script's requests alike.
  */
 export const GOOGLE_ACCOUNTS_HERE = `A Google web app marked any Google account here may be signed in as any of them. Before a change in one whose account is not named, ask the user which, and name it with \`${APP_COMMAND.name} account <app> '<account>'\`. One whose address picks no account opens as whichever its account menu last picked: before a change, check the menu shows the named account and switch there if not (that switches it for the user too, so say so), and send a script's requests as that account, never a fixed one (on YouTube, \`x-goog-authuser\` is the page's \`ytcfg.get('SESSION_INDEX')\`).`;
+
+/** What a listing says of the name the user gave an app's account, which is how they mean it. */
+export function accountCalled(name: string): string {
+  return `the user calls this account "${name}"`;
+}
+
+/**
+ * What an app's guide says where the service has more accounts here, each an
+ * app of its own: a request naming only the service may mean any of them.
+ */
+export function serviceAccounts(
+  service: string,
+  accounts: { called?: string; label?: string; slug: string }[],
+): string {
+  const listed = accounts.map(({ called, label, slug }) => {
+    const said = [
+      label ?? "account not named",
+      ...(called === undefined ? [] : [accountCalled(called)]),
+    ];
+    return `${slug} (${said.join(", ")})`;
+  });
+  return `The user has ${accounts.length} ${service} accounts here, each an app of its own: ${listed.join(", ")}. Unless the user's words or the chat say which account is meant, a request about ${service} is about all of them, and so is a link in a message that says only "${service}", whichever app it goes to: to look something up, ask each connected one and say which account each answer is from. Make a change only in the account it belongs in, looking in each to find out.`;
+}
 
 /** The user's Google accounts here, named once under the list every chat starts with, and what a row marked with them asks. */
 export function googleAccountsHere(accounts: string[]): string {

@@ -1,3 +1,4 @@
+import { MARKDOWN_COPY_MARK } from "@/client/lib/clean-html";
 import {
   getFaviconUrl,
   markIconlessThisSession,
@@ -76,10 +77,12 @@ export function promptLinksPlugin() {
             Decoration.inline(link.from, link.to, { class: "prompt-link" }),
             ...(isWebPage(link.href)
               ? [
-                  Decoration.widget(link.from, () => siteIcon(link.href), {
+                  Decoration.widget(link.from, () => linkIcon(link.href), {
                     ignoreSelection: true,
                     key: `site-icon-${getFaviconUrl(link.href)}`,
-                    side: -1,
+                    // After the caret at the link's start, where a letter
+                    // typed goes.
+                    side: 1,
                   }),
                 ]
               : []),
@@ -168,13 +171,16 @@ export function linkSelectionToPasted(
  * for character: each link's words are found in it in the order the
  * formatted copy has them, and only words found are linked. Only links to
  * web pages count, and words that are their own address stay as they are.
- * Parsing the copy runs nothing in it: a parsed document has no scripts
- * running and loads nothing.
+ * A reply's own copy has its links written that way already. Parsing the
+ * copy runs nothing in it: a parsed document has no scripts running and
+ * loads nothing.
  */
 export function withCopiedLinks(text: string, html: string): string {
-  const anchors = new DOMParser()
-    .parseFromString(html, "text/html")
-    .querySelectorAll("a[href]");
+  const page = new DOMParser().parseFromString(html, "text/html");
+  if (page.querySelector(`[${MARKDOWN_COPY_MARK}]`)) {
+    return text;
+  }
+  const anchors = page.querySelectorAll("a[href]");
   let out = "";
   let at = 0;
   for (const anchor of anchors) {
@@ -305,6 +311,17 @@ function isTyping(tr: Transaction) {
     tr.getMeta("history$") === undefined &&
     tr.steps.length === 1
   );
+}
+
+/**
+ * A link's icon out of the line, in room its box keeps once it shows, since a
+ * line can break between a picture in it and the words after.
+ */
+function linkIcon(href: string) {
+  const slot = document.createElement("span");
+  slot.className = "prompt-link-icon";
+  slot.append(siteIcon(href));
+  return slot;
 }
 
 /**

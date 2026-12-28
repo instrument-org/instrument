@@ -4,14 +4,13 @@ import {
 } from "@instrument-org/workspace/electron";
 import { type WebContents, type WebFrameMain } from "electron";
 import fs from "node:fs";
-import path from "node:path";
 import { z } from "zod";
 
 import {
   canSaveKeys,
   decodeKeyFile,
-  encodeKeyFile,
   KEY_FILE_EXTENSION,
+  sealedFile,
 } from "../lib/key-file";
 import { log } from "./log";
 
@@ -365,13 +364,22 @@ export function createKeptSessionStorage(fileOf: () => string) {
     }
     return tabs.length === 0 ? undefined : savedSessionStorageText(tabs);
   };
-  // Nothing to write where what it would hold is on disk already, or there is no keyring.
-  const contentsFor = (text: string | undefined) => {
+  const writeSealed = sealedFile();
+  // Never rejects. Nothing to write where what it would hold is on disk already, or there is no keyring.
+  const write = async (targetIds: Iterable<BrowserTargetId>) => {
+    clearTimeout(timer);
+    timer = undefined;
+    const text = textFor(targetIds);
     if (text === written || !canSaveKeys()) {
-      return null;
+      return;
     }
     written = text;
-    return text === undefined ? undefined : (encodeKeyFile(text) ?? null);
+    try {
+      await writeSealed(fileOf(), text);
+    } catch (error) {
+      written = null;
+      log.warn(`Could not write the tabs' sessionStorage: ${String(error)}`);
+    }
   };
   return {
     clear: () => {
@@ -436,50 +444,10 @@ export function createKeptSessionStorage(fileOf: () => string) {
     /** Writes the storage of the targets given, a beat from now, once for every call before then. */
     writeLater: (targetIds: () => Iterable<BrowserTargetId>) => {
       timer ??= setTimeout(() => {
-        timer = undefined;
-        const contents = contentsFor(textFor(targetIds()));
-        if (contents === null) {
-          return;
-        }
-        const file = fileOf();
-        const temporary = `${file}.${String(process.pid)}.${String(Date.now())}.tmp`;
-        void (async () => {
-          if (contents === undefined) {
-            await fs.promises.rm(file, { force: true });
-            return;
-          }
-          await fs.promises.mkdir(path.dirname(file), { recursive: true });
-          await fs.promises.writeFile(temporary, contents, { mode: 0o600 });
-          await fs.promises.rename(temporary, file);
-        })().catch((error: unknown) => {
-          log.warn(
-            `Could not write the tabs' sessionStorage: ${String(error)}`,
-          );
-        });
+        void write(targetIds());
       }, WRITE_DELAY_MS);
     },
-    /** Writes the storage of the targets given at once, for a quit. */
-    writeNow: (targetIds: Iterable<BrowserTargetId>) => {
-      clearTimeout(timer);
-      timer = undefined;
-      const contents = contentsFor(textFor(targetIds));
-      if (contents === null) {
-        return;
-      }
-      try {
-        const file = fileOf();
-        if (contents === undefined) {
-          fs.rmSync(file, { force: true });
-          return;
-        }
-        const temporary = `${file}.${String(process.pid)}.tmp`;
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        // oxlint-disable-next-line studio/no-sync-write -- the quit's last write, which has to land before the process exits
-        fs.writeFileSync(temporary, contents, { mode: 0o600 });
-        fs.renameSync(temporary, file);
-      } catch (error) {
-        log.warn(`Could not write the tabs' sessionStorage: ${String(error)}`);
-      }
-    },
+    /** Writes the storage of the targets given without the beat's wait; settles once it is on disk. */
+    writeNow: write,
   };
 }

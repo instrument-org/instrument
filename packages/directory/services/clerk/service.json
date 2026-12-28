@@ -1,7 +1,7 @@
 {
   "slug": "clerk",
   "name": "Clerk",
-  "tagline": "Clerk SDK snippets for the framework in hand.",
+  "tagline": "Users and sign-in setup.",
   "benefit": "look up your users and set up sign-in",
   "description": "Clerk's MCP server signs in with the user's Clerk Dashboard account and acts as them, within their workspace role: it creates and configures applications, manages users, and sets up production instances, and it hands back SDK snippets for a task and framework. It never returns secret keys.",
   "domain": "clerk.com",

@@ -82,6 +82,7 @@ export function createTsxBashProcess({
     ref: () => {
       child.ref();
     },
+    terminate: () => child.kill("SIGKILL"),
     unref: () => {
       child.unref();
     },

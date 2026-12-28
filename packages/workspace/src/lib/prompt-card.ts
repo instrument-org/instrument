@@ -67,3 +67,18 @@ export function promptSentAt(
 ): PromptSent | undefined {
   return promptsSentOf(metadata).find((sent) => sent.fence === fence);
 }
+
+/** Whether a reply's text holds a prompt card whose Send the person has not pressed. */
+export function hasUnsentPrompt({
+  metadata,
+  text,
+}: {
+  metadata: Record<string, unknown>;
+  text: string;
+}): boolean {
+  return [...text.matchAll(MESSAGE_FENCE)].some(
+    (match, fence) =>
+      isSendablePrompt(parseMessage(match.groups?.body ?? "")) &&
+      promptSentAt(metadata, fence) === undefined,
+  );
+}

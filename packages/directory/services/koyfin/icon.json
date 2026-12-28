@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://assets.koyfin.com/favicon/apple-touch-icon_koyfin.png",
+  "license": "trademark",
+  "look": {
+    "digest": "6c524f03e87a95e83f8322b51c75ca52d22c95c037d5227f83e2a4db59b8087c",
+    "ink": {
+      "height": 1,
+      "light": 0.789,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

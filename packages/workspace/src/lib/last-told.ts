@@ -3,6 +3,7 @@ import { alphabetical } from "radashi";
 import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { type StoreId } from "../schemas/store-id";
+import { applyContextRollover } from "./apply-context-rollover";
 import { type SessionHistory } from "./records/fold";
 import { baselineInForce } from "./session-baseline";
 
@@ -68,12 +69,22 @@ export function partsAfter<T extends SessionMessagePart.DataPart["type"]>(
 }
 
 /**
- * The last message before the session's rollover boundary, as stored on the
- * session (`SessionHistory.rollover`), which a task starts with its chat's.
- * The model is sent nothing before it but the person's words.
+ * The parts of the given types the session's model still has in front of it,
+ * oldest first: those of the window a rollover left it (the one its requests
+ * are narrowed to, `applyContextRollover`), for a note measured from no
+ * baseline. A rollover carries the newest message from before its boundary
+ * with its notes and cuts those of the older ones, so whether a note is still
+ * there is never a matter of which side of the boundary its message is on.
  */
-export function rolledOverAfter(
+export function partsInWindow<T extends SessionMessagePart.DataPart["type"]>(
   history: SessionHistory,
-): StoreId.Message | undefined {
-  return history.rollover?.after;
+  types: readonly T[],
+): DataPartNamed<T>[] {
+  return partsAfter(
+    applyContextRollover({
+      messages: history.messages,
+      rolledOverAfterMessageId: history.rollover?.after,
+    }),
+    types,
+  );
 }

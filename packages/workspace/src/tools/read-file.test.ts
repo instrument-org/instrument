@@ -19,6 +19,8 @@ import {
 import { shellPath } from "../lib/workspace-fs-layout";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
+import { docxBytes } from "../test/helpers/office-bytes";
+import { pdfBytes } from "../test/helpers/pdf-bytes";
 import { pngHeaderBytes } from "../test/helpers/png-header";
 import { runTool } from "../test/helpers/run-tool";
 import { TOOLS } from "./all";
@@ -59,6 +61,7 @@ type ReadInput = {
   filePath: string;
   limit?: number;
   offset?: number;
+  pages?: string;
   region?: RegionInput;
 };
 
@@ -81,6 +84,20 @@ async function readImage(input: ReadInput, readModel = model) {
     throw new Error(`Expected an image, got ${value.state}`);
   }
   return value;
+}
+
+/** The pages of a PDF a read gave, and which of them have a picture. */
+async function readPdf(input: ReadInput, readModel = model) {
+  const value = await readValue(input, readModel);
+  if (value.state !== "exists" || value.pdf === undefined) {
+    throw new Error(`Expected a PDF, got ${value.state}`);
+  }
+  const { pages } = value.pdf;
+  return {
+    ...value,
+    pdf: value.pdf,
+    pictured: pages.flatMap(({ page, picture }) => (picture ? [page] : [])),
+  };
 }
 
 async function readText(input: ReadInput) {
@@ -147,10 +164,65 @@ afterAll(async () => {
 });
 
 describe("ReadFile", () => {
+  it("gives a Word file's text under what it is, by line or whole", async () => {
+    const filePath = await probe(
+      "notice.docx",
+      docxBytes(
+        ["Mow the green", "Rake the path"]
+          .map((text) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`)
+          .join(""),
+      ),
+    );
+    const value = await readText({ filePath });
+    // A build that knows nothing of `office` shows this alone, as a whole file.
+    expect(value).toMatchObject({
+      content: "Mow the green\nRake the path",
+      hasMoreLines: false,
+      offset: 1,
+      totalLines: 2,
+    });
+    const shown = ReadFile.toModelOutput({
+      input: { explanation: "read", filePath },
+      output: value,
+      toolCallId: "1",
+    });
+    expect(shown.type === "text" && shown.value).toMatch(
+      /^Word file: `\.\/notice\.docx`, its whole text\..*\n\nMow the green\n/,
+    );
+    expect((await readText({ filePath, offset: 2 })).content).toBe(
+      "[Line 1 is not here.]\nRake the path",
+    );
+    expect(
+      (await read({ filePath, pages: "two" }))._unsafeUnwrapErr().message,
+    ).toContain('"two" doesn\'t');
+  });
+
   it("lists a directory's entries instead of reading it", async () => {
     expect(await readValue({ filePath: "./a-folder" })).toMatchObject({
       entries: ["built-in.ts", "external-module.ts"],
       state: "is-directory",
+    });
+  });
+
+  it("says how many entries a folder has past the ones it lists", async () => {
+    const folder = path.join(fixturesPath, "many");
+    await fs.mkdir(folder);
+    await Promise.all(
+      Array.from({ length: 201 }, (_, i) =>
+        fs.writeFile(path.join(folder, `${i}.txt`), ""),
+      ),
+    );
+    const output = await readValue({ filePath: "./many" });
+    expect(
+      TOOLS.ReadFile.toModelOutput({
+        input: { explanation: "read", filePath: "./many" },
+        output,
+        toolCallId: "call",
+      }),
+    ).toMatchObject({
+      value: expect.stringContaining(
+        "(Showing the first 200 of 201 entries. `ls` in bash lists them all.)",
+      ),
     });
   });
 
@@ -215,7 +287,7 @@ describe("ReadFile", () => {
     // content that is already saved and replayed on every later turn.
     const filePath = await probe(
       "long-line-probe.txt",
-      `${"a".repeat(1999)}🙈${"b".repeat(50)}\n`,
+      `${"a".repeat(1999)}🙈${"b".repeat(60_000)}\n`,
     );
     const { content } = await readText({ filePath });
     expect(Buffer.from(content, "utf8").toString("utf8")).toStrictEqual(
@@ -224,12 +296,24 @@ describe("ReadFile", () => {
     expect(content.split("\n")[0]).toBe("a".repeat(1999));
   });
 
+  it("shows a paragraph kept on one long line whole", async () => {
+    const paragraph = "word ".repeat(2000).trim();
+    const filePath = await probe(
+      "journal-probe.md",
+      `# Monday\n${paragraph}\n`,
+    );
+    expect(await readText({ filePath })).toMatchObject({
+      content: `# Monday\n${paragraph}\n`,
+      hasMoreLines: false,
+    });
+  });
+
   it("says a line was cut on a line of its own, never in the file's text", async () => {
     // A marker inside the line read as part of it: a model copying what it
     // read wrote the `...` back into JSON and CSV.
     const filePath = await probe(
       "cut-line-probe.json",
-      `{\n  "data": "${"x".repeat(2400)}"\n}\n`,
+      `{\n  "data": "${"x".repeat(60_000)}"\n}\n`,
     );
     const value = await readText({ filePath });
     expect(value.content.split("\n")[1]).toBe(`  "data": "${"x".repeat(1989)}`);
@@ -247,7 +331,7 @@ describe("ReadFile", () => {
       <content>
          1→{
          2→  "data": "<1989 x>
-      [line 2 is 2KB; only its first 2000 characters are shown above]
+      [line 2 is 59KB; only its first 2000 characters are shown above]
          3→}
          4→
       </content>"
@@ -393,12 +477,14 @@ describe("ReadFile", () => {
       noAudioOrVideo: await mediaLine(
         MEDIA_FEATURES.filter((f) => f !== "inputAudio" && f !== "inputVideo"),
       ),
+      onlyPictures: await mediaLine(["inputImage", "inputText", "tools"]),
       textOnly: await mediaLine(["inputText", "outputText", "tools"]),
     }).toMatchInlineSnapshot(`
       {
-        "everyMedium": "- You can read images, PDFs, audio files, and video files by using this tool.",
-        "noAudioOrVideo": "- You can read images and PDFs by using this tool. This model cannot take audio files or video files as input, in any format: get at what they hold with other tools instead, such as a transcript of audio or the extracted text of a PDF.",
-        "textOnly": "- This model cannot take images, PDFs, audio files, or video files as input, in any format: get at what they hold with other tools instead, such as a transcript of audio or the extracted text of a PDF.",
+        "everyMedium": "- You can read images, audio files, video files, PDFs, and Word, PowerPoint and Excel files by using this tool. Open a PDF here to answer from it: you get its text and a picture of each page, up to 20 at a time. Open a .docx, .pptx or .xlsx here first, before any skill or script, to answer from it: one read gives its text with tables, tracked changes, comments, text boxes, speaker notes, formulas, cell colors and what is hidden, and says what it left out.",
+        "noAudioOrVideo": "- You can read images, PDFs, and Word, PowerPoint and Excel files by using this tool. Open a PDF here to answer from it: you get its text and a picture of each page, up to 20 at a time. Open a .docx, .pptx or .xlsx here first, before any skill or script, to answer from it: one read gives its text with tables, tracked changes, comments, text boxes, speaker notes, formulas, cell colors and what is hidden, and says what it left out. This model cannot take audio files or video files as input, in any format: get at what they hold with other tools instead, such as a transcript of audio.",
+        "onlyPictures": "- You can read images, PDFs, and Word, PowerPoint and Excel files by using this tool. Open a PDF here to answer from it: you get its text and a picture of each page, up to 20 at a time. Open a .docx, .pptx or .xlsx here first, before any skill or script, to answer from it: one read gives its text with tables, tracked changes, comments, text boxes, speaker notes, formulas, cell colors and what is hidden, and says what it left out. This model cannot take audio files or video files as input, in any format: get at what they hold with other tools instead, such as a transcript of audio.",
+        "textOnly": "- You can read the text of PDFs and Word, PowerPoint and Excel files by using this tool. Open a .docx, .pptx or .xlsx here first, before any skill or script, to answer from it: one read gives its text with tables, tracked changes, comments, text boxes, speaker notes, formulas, cell colors and what is hidden, and says what it left out. This model cannot take images, audio files, or video files as input, in any format: get at what they hold with other tools instead, such as a transcript of audio.",
       }
     `);
   });
@@ -508,6 +594,15 @@ describe("ReadFile", () => {
 
       const value = await readImage({ filePath: "./mislabeled.jpg" });
       expect(value.mimeType).toBe("image/png");
+    }, 60_000);
+
+    it("shows an iPhone's HEIC photo as a format models take", async () => {
+      const heic = path.join(
+        import.meta.dirname,
+        "../../fixtures/assets/photo.heic",
+      );
+      const filePath = await probe("photo.heic", await fs.readFile(heic));
+      expect((await readImage({ filePath })).mimeType).toBe("image/png");
     }, 60_000);
 
     it("refuses an image whose bytes cannot be decoded", async () => {
@@ -728,9 +823,110 @@ describe("ReadFile", () => {
   });
 
   describe("PDFs, audio and video", () => {
-    it("refuses a PDF that stops before its end marker", async () => {
-      // A PDF goes out as media with nothing but a size cap in front of it, so
-      // a truncated one bricks a session exactly the way a truncated image did.
+    const pagesOf = (count: number) =>
+      Array.from({ length: count }, (_, index) => `Plot ${index + 1}`);
+    const pagesTo = (first: number, last: number) =>
+      Array.from({ length: last - first + 1 }, (_, index) => first + index);
+    /** The first thing a model reads of what a read gave. */
+    const modelText = (
+      output: Parameters<typeof ReadFile.toModelOutput>[0]["output"],
+    ) => {
+      const shown = ReadFile.toModelOutput({
+        input: { activity: "", explanation: "", filePath: "" },
+        output,
+        toolCallId: "call",
+      });
+      const [first] = shown.type === "content" ? shown.value : [];
+      return first?.type === "text" ? first.text : shown.type;
+    };
+    it.each([
+      { pages: undefined, pictured: pagesTo(1, 20) },
+      { pages: "12", pictured: [12] },
+      { pages: "3,5,24-30", pictured: [3, 5, 24, 25, 26] },
+      { pages: "5-", pictured: pagesTo(5, 24) },
+    ])(
+      "pictures the pages a read of pages $pages asks for",
+      async ({ pages, pictured }) => {
+        const filePath = await probe(
+          "allotment.pdf",
+          pdfBytes({ pages: pagesOf(26) }),
+        );
+        const value = await readPdf({ filePath, pages });
+        expect(value.pictured).toEqual(pictured);
+        expect(value.content).toMatch(
+          new RegExp(`Page ${pictured[0]} .*\\nPlot ${pictured[0]}\\b`),
+        );
+      },
+    );
+
+    it("gives a model that takes no pictures the text", async () => {
+      const filePath = await probe(
+        "words.pdf",
+        pdfBytes({ pages: pagesOf(2) }),
+      );
+      const value = await readPdf(
+        { filePath },
+        createMockAIGatewayModel({
+          features: ["inputText", "outputText", "tools"],
+        }),
+      );
+      expect(value.pictured).toEqual([]);
+      expect(value.content).toContain("Plot 2");
+    });
+
+    it("magnifies a region of one page, in the pixels of its picture", async () => {
+      const filePath = await probe("zoom.pdf", pdfBytes({ pages: pagesOf(2) }));
+      const region = { x1: 60, x2: 360, y1: 100, y2: 300 };
+      const value = await readImage({ filePath, pages: "2", region });
+      expect(value).toMatchObject({ pdfPage: 2, region });
+      expect(modelText(value)).toMatchInlineSnapshot(
+        `"PDF file: \`./zoom.pdf\`, page 2 of 2 -- region (60,100)-(360,300) of the 1344x896 image, magnified to 1344x896."`,
+      );
+      expect(
+        (await read({ filePath, pages: "1-2", region }))._unsafeUnwrapErr()
+          .message,
+      ).toContain("name that page alone");
+    });
+
+    it.each([
+      {
+        file: { pages: pagesOf(3) },
+        name: "past its end",
+        pages: "9",
+        message: "`./refused.pdf` has 3 pages, so there is no page 9.",
+      },
+      {
+        file: { pages: pagesOf(3) },
+        name: "by no number",
+        pages: "last",
+        message:
+          '`pages` names pages by number, as "3", "11-20" or "3,5,8-10", and "last" doesn\'t.',
+      },
+      {
+        file: { locked: true, pages: ["x"] },
+        name: "of a locked file",
+        message:
+          "`./refused.pdf` is locked with a password. Ask the user for the password, then unlock a copy with `darkline decrypt` and read that.",
+      },
+    ])("refuses pages $name, saying why", async ({ file, message, pages }) => {
+      const filePath = await probe("refused.pdf", pdfBytes(file));
+      expect((await read({ filePath, pages }))._unsafeUnwrapErr().message).toBe(
+        message,
+      );
+    });
+
+    it("shows what there is of a PDF without its end marker, and says so", async () => {
+      const whole = pdfBytes({ pages: pagesOf(2) });
+      const filePath = await probe(
+        "cut-short.pdf",
+        whole.subarray(0, whole.byteLength - 8),
+      );
+      const value = await readPdf({ filePath });
+      expect(value.pdf).toMatchObject({ endMissing: true, pageCount: 2 });
+      expect(modelText(value)).toContain("cut short or damaged");
+    });
+
+    it("refuses a PDF no page can be found in", async () => {
       const filePath = await probe(
         "truncated.pdf",
         "%PDF-1.7\n1 0 obj<</Type/Catalog>>endobj\n",
@@ -1022,6 +1218,51 @@ describe("toModelOutput", () => {
       });
     },
   );
+
+  it("says which pages of a PDF are shown and how to see the others", () => {
+    const pagesText = (
+      pages: Partial<{ endMissing: boolean }> & {
+        firstPage: number;
+        lastPage: number;
+        pageCount: number;
+      },
+    ) => {
+      const shown = ReadFile.toModelOutput({
+        input: { explanation: "read", filePath: "./f" },
+        output: {
+          base64Data: "abc123",
+          filePath: "./f",
+          mimeType: "application/pdf",
+          modifiedAt: 0,
+          state: "pdf",
+          ...pages,
+        },
+        toolCallId: "123",
+      });
+      const [first] = shown.type === "content" ? shown.value : [];
+      return first?.type === "text" ? first.text : undefined;
+    };
+
+    // The text a model reads, kept so review shows a change to it.
+    expect({
+      first: pagesText({ firstPage: 1, lastPage: 10, pageCount: 26 }),
+      later: pagesText({ firstPage: 12, lastPage: 12, pageCount: 26 }),
+      noEnd: pagesText({
+        endMissing: true,
+        firstPage: 1,
+        lastPage: 2,
+        pageCount: 2,
+      }),
+      whole: pagesText({ firstPage: 1, lastPage: 1, pageCount: 1 }),
+    }).toMatchInlineSnapshot(`
+      {
+        "first": "PDF file: \`./f\`.",
+        "later": "PDF file: \`./f\`.",
+        "noEnd": "PDF file: \`./f\`.",
+        "whole": "PDF file: \`./f\`.",
+      }
+    `);
+  });
 
   const imageText = (
     output: Partial<{

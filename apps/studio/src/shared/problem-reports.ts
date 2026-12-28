@@ -1,4 +1,5 @@
 import { ExceptionEventSchema } from "@instrument-org/shared/exceptions";
+import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { z } from "zod";
 
 /** The most exception events one report carries. */
@@ -67,6 +68,11 @@ export const REPORT_NOTE_MAX_LENGTH = 5000;
 
 /** One report as it is sent: the body of `POST /reports`. */
 export const ReportInputSchema = z.object({
+  /** Which answer the person pressed, by its id, where the app asked them a question. */
+  answer: z
+    .string()
+    .regex(/^[a-z-]{1,40}$/)
+    .optional(),
   /**
    * The id of the report this answers, when the team asked the person about
    * one: the service puts it with that report, and takes an id it doesn't
@@ -189,8 +195,9 @@ export type FeedbackDescription = {
 };
 
 /**
- * A problem from an earlier session waiting in Help until it is sent or
- * dismissed. Repeats of one fingerprint are counted rather than listed.
+ * A problem waiting in Help until it is sent or dismissed: a crash or hang,
+ * or an error the person could not have seen (`reportUnseenError`). Repeats
+ * of one fingerprint are counted rather than listed.
  */
 export const PendingProblemSchema = z.object({
   count: z.number().int().min(1),
@@ -198,8 +205,25 @@ export const PendingProblemSchema = z.object({
   events: z.array(ExceptionEventSchema).optional(),
   fingerprint: z.string(),
   firstAt: z.number(),
-  kind: z.enum(["crash", "hang"]),
+  kind: z.enum(["crash", "error", "hang"]),
   lastAt: z.number(),
+  /** Whether the report went on its own, so Help offers no way to send one. */
+  sent: z.boolean().optional(),
+  /** What Help says of an `error`, which can name a chat and is never sent. */
+  shown: z
+    .object({
+      body: z.string(),
+      /** The chat to look at, which Help offers to open. */
+      chatId: ChatIdSchema.optional(),
+      /** The chat it is about, named on a line of its own under the title. */
+      chatTitle: z.string().optional(),
+      /** Whether it helps the person once the report went on its own: something to do, or to not be caught out by. */
+      evenIfSent: z.boolean().optional(),
+      /** What is wrong until it works again, when Help drops it (`clearProblemsUntil`). */
+      until: z.enum(["chats-sync"]).optional(),
+      title: z.string(),
+    })
+    .optional(),
   /** Whether the app only slowed down, running on. */
   slowOnly: z.boolean().optional(),
   title: z.string(),

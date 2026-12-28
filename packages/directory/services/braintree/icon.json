@@ -1,0 +1,25 @@
+{
+  "source": "thesvg",
+  "path": "icons/braintree/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "darkInk": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.577,
+      "width": 0.875,
+      "x": 0.063,
+      "y": 0
+    },
+    "digest": "2a86d8f314250994c4e4249a734b554230d9d11718332a8ad7413c676aff5d7d",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.577,
+      "width": 0.875,
+      "x": 0.063,
+      "y": 0
+    }
+  }
+}

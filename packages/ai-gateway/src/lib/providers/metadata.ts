@@ -124,10 +124,11 @@ const PROVIDER_METADATA = {
     },
     // Added by signing in with a Grok or X account, never with a key.
     canAddManually: false,
-    description: "Grok models through your eligible Grok or X subscription",
+    description: "Grok models through your own paid Grok or X subscription",
     name: "Grok",
     // Searches with xAI's hosted `web_search` and `x_search` tools, and draws
     // with Grok Imagine.
+    quirks: { supportsMultipartToolResults: true },
     tags: ["imageGeneration", "videoGeneration", "webSearch"],
     type: "grok-account",
     url: addRef("https://grok.com"),
@@ -336,6 +337,7 @@ const PROVIDER_METADATA = {
     },
     description: "Grok models from xAI",
     name: "xAI Grok",
+    quirks: { supportsMultipartToolResults: true },
     tags: ["imageGeneration", "videoGeneration", "webSearch"],
     type: "x-ai",
     url: addRef("https://x.ai"),

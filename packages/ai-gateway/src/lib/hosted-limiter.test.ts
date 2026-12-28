@@ -56,7 +56,11 @@ function limiterWith(limits: HostedLimits) {
   const ask = (
     name: string,
     key: string,
-    options: { lane?: "agent" | "priority"; signal?: AbortSignal } = {},
+    options: {
+      ahead?: boolean;
+      lane?: "agent" | "priority";
+      signal?: AbortSignal;
+    } = {},
   ) =>
     limiter.acquire({ key, ...options }).then((release) => {
       order.push(name);
@@ -108,6 +112,26 @@ describe("HostedLimiter", () => {
     }
 
     expect(order).toEqual(["busy", "a1", "b1", "c1", "a2", "a3"]);
+  });
+
+  it("sends a chat's own requests before its tasks', still one turn a chat", async () => {
+    const { ask, order, release } = limiterWith({
+      maxInFlight: 2,
+      perMinute: 300,
+    });
+    void ask("busy", "other");
+    void ask("task1", "a");
+    void ask("task2", "a");
+    void ask("b1", "b");
+    void ask("reply1", "a", { ahead: true });
+    void ask("reply2", "a", { ahead: true });
+    await settle();
+
+    for (const name of ["busy", "reply1", "b1", "reply2", "task1"]) {
+      await release(name);
+    }
+
+    expect(order).toEqual(["busy", "reply1", "b1", "reply2", "task1", "task2"]);
   });
 
   it("puts the priority lane ahead of every waiting chat", async () => {

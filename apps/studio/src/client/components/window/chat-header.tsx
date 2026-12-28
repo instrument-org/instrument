@@ -104,8 +104,7 @@ export function ChatHeader({
       {bookmarkEditor}
       <div
         className={cn(
-          "group/head @container/head flex h-10 w-full min-w-0 shrink-0 items-center gap-x-2 bg-background",
-          top ? "pr-1.5" : "pr-3",
+          "group/head @container/head flex h-10 w-full min-w-0 shrink-0 items-center gap-x-2 bg-background pr-1.5",
           top?.lead ? "pl-0" : "pl-4",
           top && PANE_TOP_ROW,
           className,
@@ -216,8 +215,7 @@ function ChatHeading({
     { kind: "link", title: chat.title, url: chatAddressOf(chat.id) },
     { isOff: chatRename.isEditing, tab: tabId },
   );
-  // The title's width as renaming begins, which the field opens at, read
-  // in layout px (offsetWidth, not a rect) since the app scales with CSS zoom.
+  // The title's width as renaming begins, which the field opens at.
   const [titleButton, setTitleButton] = useState<HTMLButtonElement | null>(
     null,
   );

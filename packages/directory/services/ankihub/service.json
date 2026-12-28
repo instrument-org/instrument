@@ -1,0 +1,18 @@
+{
+  "slug": "ankihub",
+  "name": "AnkiHub",
+  "tagline": "Shared Anki decks that stay up to date.",
+  "benefit": "check your decks and updates",
+  "description": "AnkiHub lets people share and improve Anki flashcard decks together, with updates that sync to Anki. Reached on the web: the user signs in to ankihub.net in Instrument's browser.",
+  "domain": "ankihub.net",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.ankihub.net",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Which decks do I follow?",
+    "What changed in my deck this week?",
+    "Find cards about this topic"
+  ]
+}

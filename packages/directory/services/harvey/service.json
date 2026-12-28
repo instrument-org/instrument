@@ -1,0 +1,18 @@
+{
+  "slug": "harvey",
+  "name": "Harvey",
+  "tagline": "AI for law firms and legal teams.",
+  "benefit": "work with your legal documents",
+  "description": "Harvey is legal AI for law firms and in-house teams: research, contract analysis, document review, and drafting. Reached on the web: the user signs in to harvey.ai in Instrument's browser.",
+  "domain": "harvey.ai",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.harvey.ai",
+  "category": "research",
+  "tier": "listed",
+  "examples": [
+    "Summarize this contract",
+    "Which clauses are unusual here?",
+    "Find my recent work on this matter"
+  ]
+}

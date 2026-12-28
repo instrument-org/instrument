@@ -69,6 +69,7 @@ function ShortcutGuideContent({
   return (
     <DialogContent
       className="grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0"
+      closesForLink
       maxWidth="56rem"
       onExitComplete={onExitComplete}
     >

@@ -2,7 +2,11 @@ import {
   HANDOFF_NOTES_FOLDER_NAME,
   isInterruptedByClosing,
 } from "../../constants";
-import { withoutWww, MARKDOWN_EXTENSIONS } from "@instrument-org/shared";
+import {
+  shownName,
+  withoutWww,
+  MARKDOWN_EXTENSIONS,
+} from "@instrument-org/shared";
 import { z } from "zod";
 
 import { type SessionMessage } from "../../schemas/session/message";
@@ -16,6 +20,7 @@ import { isToolPart } from "../is-tool-part";
 import { isUnmadeImage } from "../unmade-image";
 import { isUnmadeVideo } from "../unmade-video";
 import { imageModelOf } from "./image-models";
+import { type StepError, stepErrorOf } from "./step-error";
 import { type InstructionsChange } from "./instructions-changes";
 
 /** Where a tool call has got to. */
@@ -74,6 +79,8 @@ export interface StepPart {
   couldnt?: string;
   /** The app closed on the call while it ran. */
   appClosed?: true;
+  /** What went wrong in it, for the count under its reply. */
+  error?: StepError;
   explanation?: string;
   /** The file a file tool's call names, whoever's it is (`personFileOf`). */
   file?: string;
@@ -339,17 +346,12 @@ function couldntOf(part: SessionMessagePart.ToolPart): string | undefined {
   if (part.type === "tool-ask_permission" && blockedOf(part)) {
     return part.input.kind === "app"
       ? `Couldn’t use ${part.input.target}`
-      : `Couldn’t open ${nameOf(part.input.target)}`;
+      : `Couldn’t open ${shownName(part.input.target)}`;
   }
   return part.type === "tool-read_file" &&
     part.output.state === "does-not-exist"
-    ? `Couldn’t find ${nameOf(part.output.filePath)}`
+    ? `Couldn’t find ${shownName(part.output.filePath)}`
     : undefined;
-}
-
-/** A path's last name, however its slashes run. */
-function nameOf(path: string): string {
-  return path.split(/[/\\]/).findLast((name) => name !== "") ?? path;
 }
 
 /**
@@ -455,11 +457,16 @@ function toolStep(
       : undefined;
   const blocked = blockedOf(part);
   const couldnt = couldntOf(part);
+  const error = stepErrorOf(part, {
+    blocked: blocked !== undefined,
+    failed: status === "failed",
+  });
   const video = askedVideoOf(part);
   return {
     ...(activity && { activity }),
     ...(blocked && { blocked }),
     ...(couldnt !== undefined && { couldnt }),
+    ...(error && { error }),
     ...(explanation && { explanation }),
     ...(file !== undefined && { file }),
     ...(imageModels && { imageModels }),

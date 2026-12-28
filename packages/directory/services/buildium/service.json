@@ -1,0 +1,18 @@
+{
+  "slug": "buildium",
+  "name": "Buildium",
+  "tagline": "Rent, leases, and tenants.",
+  "benefit": "see who owes rent and which leases end soon",
+  "description": "Property management software: tenants, leases, and rent. Each company's own address is <company>.managebuilding.com. Reached on the web: the user signs in to managebuilding.com in Instrument's browser.",
+  "domain": "managebuilding.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://signin.managebuilding.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Who is late on rent?",
+    "Which leases end in the next 60 days?",
+    "Which repair requests are open?"
+  ]
+}

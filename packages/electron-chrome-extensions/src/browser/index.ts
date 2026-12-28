@@ -20,6 +20,7 @@ import { ExtensionRouter, HandlerCallback, HandlerOptions } from './router'
 import { readLoadedExtensionManifest } from './manifest'
 import { PermissionsAPI } from './api/permissions'
 import { resolvePartition } from './partition'
+import { guardOffscreenDocuments } from './offscreen-guard'
 
 function checkVersion() {
   const electronVersion = process.versions.electron
@@ -161,6 +162,7 @@ export class ElectronChromeExtensions extends EventEmitter {
       windows: new WindowsAPI(this.ctx),
     }
 
+    guardOffscreenDocuments(session)
     this.listenForExtensions()
     this.sendTabStates()
     this.prependPreload(opts.modulePath)

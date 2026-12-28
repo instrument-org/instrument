@@ -311,7 +311,7 @@ export async function revokeSession(
  * server, as one made with the sign-in copied does: ending it on the server
  * would sign that workspace out too.
  */
-function sessionHeldElsewhere(token: string): boolean {
+async function sessionHeldElsewhere(token: string): Promise<boolean> {
   // `INSTRUMENT_SHARED_SESSION`, read in development builds only: an instance
   // studio-drive started on application data of its own with the
   // developer's sign-in copied in, which no registry here names.
@@ -320,18 +320,19 @@ function sessionHeldElsewhere(token: string): boolean {
   }
   const userDataDir = getUserDataDir();
   const origin = platformApiOrigin();
-  return listWorkspaces({ resolved: getResolvedWorkspace(), userDataDir }).some(
-    (listing) =>
-      !listing.isResolved &&
-      readBearerTokensIn(keysDirOf(userDataDir, listing))[origin] === token,
+  const held = await Promise.all(
+    listWorkspaces({ resolved: getResolvedWorkspace(), userDataDir })
+      .filter((listing) => !listing.isResolved)
+      .map((listing) => readBearerTokensIn(keysDirOf(userDataDir, listing))),
   );
+  return held.some((tokens) => tokens[origin] === token);
 }
 
 export async function signOut() {
   const token = getToken();
   // A session another workspace shares stays alive for it; this workspace
   // only forgets it.
-  if (token && !sessionHeldElsewhere(token)) {
+  if (token && !(await sessionHeldElsewhere(token))) {
     await revokeSession(token);
   }
   // This server's sign-in alone: another server's is kept for when the app

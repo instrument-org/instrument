@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type StoreId } from "../../schemas/store-id";
 import { describeMessageError } from "../describe-message-error";
@@ -99,6 +100,10 @@ export function taskSlices(
     }));
     const last = run.findLast((message) => message.role === "assistant");
     const finishedInIt = (finishedAtOf(last) ?? Infinity) <= cut;
+    // The model finishes a message before the calls it made have run.
+    const ranPast = steps.some(
+      (each) => each.run === index && each.began <= cut && each.ended > cut,
+    );
     // An error the step in flight met after the send ended the next stretch.
     const ending = endingOf(kept, finishedInIt);
     // A call still running at a send is of both stretches: the earlier keeps
@@ -121,10 +126,11 @@ export function taskSlices(
         endedAt: new Date(Math.min(cut, Math.max(...kept.map(lastWrittenAt)))),
         ...(ending.failed && { failed: true as const }),
         ...(files.length > 0 && {
-          files: files.map((path) => path.split(/[/\\]/).at(-1) ?? path),
+          files: files.map((path) => shownName(path)),
         }),
         from: first.id,
-        ...(next !== undefined && !finishedInIt && { handedOn: true as const }),
+        ...(next !== undefined &&
+          (!finishedInIt || ranPast) && { handedOn: true as const }),
         ...(ending.line !== undefined && { line: ending.line }),
         ...(sites.length > SITES_NAMED && {
           moreSites: sites.length - SITES_NAMED,

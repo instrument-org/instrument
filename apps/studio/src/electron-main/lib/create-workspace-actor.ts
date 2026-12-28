@@ -30,11 +30,15 @@ import {
 } from "@/electron-main/browser-view/page-dialogs";
 import { personHistory } from "@/electron-main/browser-view/person-history";
 import { lookUpSentLinkTitles } from "@/electron-main/browser-view/link-titles";
-import { applyDraftOpsInMain } from "@/electron-main/drafts/serve-drafts";
+import {
+  applyDraftOpsInMain,
+  saveUnsavedDrafts,
+} from "@/electron-main/drafts/serve-drafts";
 import { startAppSignInChecks } from "@/electron-main/lib/app-sign-in-check";
 import { guideStepOf } from "@/electron-main/browser-view/page-guides";
 import { hostedLimiter } from "@/electron-main/lib/hosted-limiter";
 import { recordPlatformRefusal } from "@/electron-main/lib/platform-refusals";
+import { reportUnseenError } from "@/electron-main/lib/report-unseen-error";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import {
   getWorkspaceFeatures,
@@ -88,17 +92,20 @@ import {
 } from "@/electron-main/windows/finish-before-leaving";
 import { getForegroundWindow } from "@/electron-main/windows/foreground";
 import { scheduledChatsQuitStops } from "@/electron-main/schedules/start-schedules";
+import { getResourcePath } from "@/electron-main/lib/resource-path";
 import { is } from "@electron-toolkit/utils";
 import { aiGatewayApp } from "@instrument-org/ai-gateway";
 import createHtmlToMarkdownWorker from "@instrument-org/workspace/html-to-markdown-worker?nodeWorker";
+import createOfficeTextWorker from "@instrument-org/workspace/office-text-worker?nodeWorker";
+import createPdfPagesWorker from "@instrument-org/workspace/pdf-pages-worker?nodeWorker";
 import {
   attachChats,
   BACKGROUND_PROCESS_TEARDOWN_MS,
   closeAllAgentBrowserSessions,
   type DeviceId,
   ensurePythonBase,
+  keptDeletions,
   killAllBackgroundProcesses,
-  linkDarklineIfInstalled,
   linkOfficeIfInstalled,
   loadChatIndex,
   localRecordsLayout,
@@ -107,6 +114,8 @@ import {
   setBashWorkerFactory,
   stopBashWorker,
   setHtmlToMarkdownWorkerFactory,
+  setOfficeTextWorkerFactory,
+  setPdfWorker,
   setWorkspaceInFront,
   startRecordArrivals,
   nextMessageSettingChanged,
@@ -118,6 +127,7 @@ import {
   workspaceMachine,
   workspaceRouter,
   registerInstalledApps,
+  removeUnusedSkillEnvironments,
 } from "@instrument-org/workspace/electron";
 import { call } from "@orpc/server";
 import { app, BrowserWindow, dialog, shell } from "electron";
@@ -128,7 +138,7 @@ import { createActor, fromPromise } from "xstate";
 
 import { getBrowserViewManager } from "../browser-view/manager";
 import { flushKeptState } from "../stores/workspace/kept-state";
-import { writeSessionCookiesNow } from "../browser-view/session-cookies";
+import { writeSessionCookies } from "../browser-view/session-cookies";
 import { searchWeb } from "../platform-api/web-search";
 import { pagePictures, pdfOfPage } from "./print-preview";
 import { printSilently } from "./print-silently";
@@ -224,6 +234,11 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   warmBashWorker();
   // Pages web_fetch reads turn into Markdown in a thread, under a time limit.
   setHtmlToMarkdownWorkerFactory(createHtmlToMarkdownWorker);
+  setOfficeTextWorkerFactory(createOfficeTextWorker);
+  setPdfWorker({
+    start: createPdfPagesWorker,
+    wasmPath: getResourcePath("vendor", "pdfium.wasm"),
+  });
   registerInstalledApps(findInstalledMacApps);
 
   // Before anything opens a chat or a synced store: the workspace's records
@@ -242,7 +257,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // Read before the actor publishes the workspace config, which every use of
   // the chat index needs, so each one after it answers from memory.
   await timeBootStep("loadChatIndex", () =>
-    loadChatIndex(localRecordsLayout(workspaceMachineDir()).chatsDir),
+    loadChatIndex(localRecordsLayout(workspaceMachineDir()).chatsDir, {
+      kept: keptDeletions(workspaceDbFileOf(workspaceMachineDir())),
+    }),
   );
 
   const browserViewManager = getBrowserViewManager();
@@ -359,6 +376,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       printing: { pagePictures, pdfOfPage, printSilently },
       pnpmBinPath: getPNPMBinPath(),
       reportPlatformRefusal: recordPlatformRefusal,
+      reportUnseenError,
       refreshExpiredCredentials: async (providerConfigId) => {
         await Promise.all([
           refreshExpiredTokens(providerConfigId),
@@ -380,9 +398,19 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         : UNPACKAGED_SYSTEM_SKILLS_DIR,
       requestDownload,
       ...CLOUD_FILE_CHECKS,
+      // oxlint-disable-next-line no-restricted-properties -- only chat records and work folders, which are in folders nothing syncs
       trashItem: (pathToTrash) => shell.trashItem(pathToTrash),
       trashItemUndoably: (at) => trashJournaled(at, { onlyById: true }),
       putBackFromTrash: putBackJournaled,
+      documentReader: {
+        wasmPath: getResourcePath("vendor", "pdfium.wasm"),
+        workerPath: path.join(
+          app.getAppPath(),
+          "out",
+          "main",
+          "document-text-worker.js",
+        ),
+      },
       uvBinPath: getUvBinPath(),
       uutilsDir: getUutilsDir(),
       uutilsOutsideSandbox: true,
@@ -441,7 +469,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // skills appear in the shell for the first command after this lands. What
   // the runtime folder replaced goes once its skills are in place, the `bin`
   // links having been made before the workspace started.
-  prepareBundledSkills(workspaceConfig)
+  const skillsPrepared = prepareBundledSkills(workspaceConfig);
+  skillsPrepared
     .catch((error: unknown) => {
       logger.warn("Could not prepare the bundled skills", error);
     })
@@ -449,6 +478,15 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     .catch((error: unknown) => {
       logger.warn("Could not remove the former runtime folders", error);
     });
+  // Only where they were prepared: a skill missing from the folder would
+  // read as one no longer installed.
+  skillsPrepared.then(
+    () =>
+      removeUnusedSkillEnvironments().catch((error: unknown) => {
+        logger.warn("Could not remove unused skill environments", error);
+      }),
+    () => undefined,
+  );
   // In the background too, so the first chart or spreadsheet a chat makes
   // finds its packages already there. Until it lands, `python` has what
   // `pip` installed; offline, the next chat's first Python use tries again.
@@ -461,9 +499,6 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // installed, since a launch may have made the `bin/` links anew.
   linkOfficeIfInstalled().catch((error: unknown) => {
     logger.warn("Could not link soffice", error);
-  });
-  linkDarklineIfInstalled().catch((error: unknown) => {
-    logger.warn("Could not link darkline", error);
   });
 
   // The window a quit's question hangs from: none while the app runs behind
@@ -573,8 +608,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           // the last moments goes to disk here: the tab groups and status
           // too, where the teardown ran out before the copier's last send.
           flushKeptState();
+          saveUnsavedDrafts();
           writeTabGroupsFileNow();
-          writeSessionCookiesNow();
           writeDeviceStatusClosed();
           app.exit(quitExitCode());
         },
@@ -638,6 +673,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           await killAllBackgroundProcesses().catch(noop);
           stopBashWorker();
           stopRecordArrivals();
+          // Encrypted, which takes a turn the exit doesn't have. The pages
+          // are closed by now, so no site changes a cookie after this.
+          await writeSessionCookies();
           // Last, so what the agents wrote as they stopped is on disk: every
           // chat's records are landed and synced before the process goes.
           await chatRecords()

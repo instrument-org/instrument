@@ -23,6 +23,7 @@ import {
   putOnScreen,
 } from "@/electron-main/windows/on-screen";
 import { setTrafficLightForZoom } from "@/electron-main/windows/traffic-lights";
+import { noteMadeAt } from "@/electron-main/windows/window-bounds";
 import { WINDOW_CARD_GAP } from "@/shared/constants";
 import { app, BrowserWindow } from "electron";
 
@@ -64,11 +65,20 @@ export function showEarlyWindow() {
   applyNativeThemeFromPreferences();
   const id = launchWindowIds().at(-1) ?? FIRST_APP_WINDOW_ID;
   const remembered = rememberedStateOf(id);
-  const window = new BrowserWindow(
-    appWindowOptions(id, { bounds: remembered.bounds, isSpare: false }),
-  );
-  early = { id, taken: false, window };
   const zoom = getAppZoom();
+  const options = appWindowOptions(id, {
+    bounds: remembered.bounds,
+    isSpare: false,
+  });
+  const window = new BrowserWindow({
+    ...options,
+    // The launch page's zoom from its first frame, and the one the app's page
+    // comes up at over it: a zoom set as a page commits can reach the page
+    // before it, which would show for a frame at two sizes.
+    webPreferences: { ...options.webPreferences, zoomFactor: zoom },
+  });
+  noteMadeAt(window, remembered.bounds);
+  early = { id, taken: false, window };
   // Drawn in the window's shape, and draggable, until its page loads.
   loadLaunchPage(window, { id, zoom });
   try {

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.lawhub.org/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "3655af8c4d01aecc55cb2150f7ac7facd1efd6c023ddb276570a4302281fb136",
+    "ink": {
+      "height": 1,
+      "light": 0.094,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -5,7 +5,7 @@ import {
 } from "./transcript-message";
 import { type TurnStep } from "./turns-of";
 import { type WorkCard } from "./work-card";
-import { withoutWww } from "@instrument-org/shared";
+import { shownName, withoutWww } from "@instrument-org/shared";
 
 /** The most pictures the strip under a card's newest shows, the newest among them. */
 const STRIP_SHOWN = 6;
@@ -163,7 +163,7 @@ function imagesFace(
   const place = newest?.path && placeOf(newest.path);
   const caption = {
     meta: images.length > 1 ? `${images.length.toString()} images` : "Opened",
-    title: newest?.path ? baseName(newest.path) : "An image",
+    title: newest?.path ? shownName(newest.path) : "An image",
   };
   if (!place) {
     return { ...caption, view: "images/opening" };
@@ -202,7 +202,7 @@ function generatedFace(
   return place
     ? {
         picture: pictureOf(place, newest.modifiedAt),
-        title: newest.path ? baseName(newest.path) : "An image",
+        title: newest.path ? shownName(newest.path) : "An image",
         view: "generated/picture",
       }
     : { title: "Generating the image", view: "generated/generating" };
@@ -226,7 +226,7 @@ function filesFace(
         : "Updated";
   const caption = {
     ...(meta && { meta }),
-    title: path ? baseName(path) : "A file",
+    title: path ? shownName(path) : "A file",
   };
   if (path && isPagePath(path)) {
     return {
@@ -281,8 +281,6 @@ function shownBy<K extends StepShows["kind"]>(
   });
 }
 
-const baseName = (path: string) => path.split(/[/\\]/).pop() ?? path;
-
 function hostOf(url: string | undefined): string | undefined {
   if (url === undefined) {
     return undefined;
@@ -291,7 +289,7 @@ function hostOf(url: string | undefined): string | undefined {
     const { hostname, pathname } = new URL(url);
     // A file's address has no host, so it goes by its file's name.
     return hostname === ""
-      ? baseName(decodeURIComponent(pathname)) || undefined
+      ? decodeURIComponent(pathname).split("/").at(-1) || undefined
       : withoutWww(hostname);
   } catch {
     return url;

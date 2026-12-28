@@ -1,3 +1,4 @@
+import { shownName, displayHostPath } from "@instrument-org/shared";
 import { fileLine } from "@/client/components/toast-leads";
 import { openProjectDetails } from "@/client/atoms/project-details-modal";
 import { refreshProjects } from "@/client/hooks/use-refresh-projects-on-change";
@@ -6,7 +7,7 @@ import { Button } from "@/client/components/ui/button";
 import { WindowContext } from "@/client/components/window/context";
 import { useScreenLink } from "@/client/hooks/use-screen-link";
 import { computerFolderOptions } from "@/client/lib/live-computer-folder";
-import { displayPath, folderLabel } from "@/client/lib/path-utils";
+import { displayPath } from "@/client/lib/path-utils";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -191,7 +192,7 @@ export function ProjectPageParts({
               <PathRow
                 key={path}
                 kind="folder"
-                name={folderLabel(path)}
+                name={shownName(path)}
                 onOpenBeside={onOpenBeside}
                 path={path}
                 title={displayPath(path)}
@@ -288,7 +289,7 @@ function MissingFolder({
     details.folder === undefined
       ? shown === undefined
         ? details.hints?.folderName
-        : `~/${shown}`
+        : displayHostPath(`~/${shown}`, undefined)
       : displayPath(details.folder);
   return (
     <section
@@ -451,7 +452,7 @@ function ProjectFiles({
     open: () => {
       onOpenBeside(href);
     },
-    title: folderLabel(folder),
+    title: shownName(folder),
   });
   const listing = useQuery(
     computerFolderOptions({ id: WINDOW_ID, path: folder }, { follow: true }),

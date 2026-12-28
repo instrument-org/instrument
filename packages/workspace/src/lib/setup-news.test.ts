@@ -58,6 +58,18 @@ const skill = (name: string, file = "SKILL.md") =>
   path.join(SKILLS_FOLDER_NAME, name, file);
 
 describe("setupTouchesBetween", () => {
+  it("names the workspace's own instructions once their text changes", async () => {
+    await write(PROJECT_FILE_NAME, "Be brief\n");
+    const before = await snapshotSetup();
+    await write("notes.md");
+    expect(setupTouchesBetween(before, await snapshotSetup())).toEqual([]);
+
+    await write(PROJECT_FILE_NAME, "Be kind\n");
+    expect(setupTouchesBetween(before, await snapshotSetup())).toEqual([
+      { existedBefore: true, kind: "instructions", name: "workspace" },
+    ]);
+  });
+
   it("names each item added, changed or removed, by whether it was there", async () => {
     await write(skill("tidy"));
     await write(skill("stale"));

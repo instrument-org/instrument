@@ -1,5 +1,5 @@
-// Says which pinned downloads (the Darkline and LibreOffice builds, and the
-// speech models with the licenses they are passed on under) are missing from
+// Says which pinned downloads (the LibreOffice builds, and the speech
+// models with the licenses they are passed on under) are missing from
 // Instrument's download mirror. The app falls back to the original host for
 // a missing one, so this warns rather than fails. The "Sync download mirror"
 // workflow uploads what it lists (`--json` prints each missing file's
@@ -10,10 +10,6 @@
 
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import {
-  DARKLINE_ARTIFACTS,
-  darklineDownloadUrls,
-} from "../src/lib/darkline/manifest";
 import { OFFICE_MANIFEST } from "../src/lib/office/manifest.generated";
 import { officeDownloadUrls } from "../src/lib/office/manifest";
 import {
@@ -52,9 +48,6 @@ function modelLicense(id: SpeechModelId, file: string): Pinned {
 }
 
 const downloads = [
-  ...Object.values(DARKLINE_ARTIFACTS).map((artifact) =>
-    pinned(darklineDownloadUrls(artifact), artifact.sha256),
-  ),
   ...Object.values(OFFICE_MANIFEST.artifacts).map((artifact) =>
     pinned(officeDownloadUrls(artifact), artifact.sha256),
   ),

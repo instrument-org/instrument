@@ -140,6 +140,8 @@ export interface BackgroundRunHandle {
    * process wrote anything.
    */
   hasStreamedOutput: () => boolean;
+  /** Lines to end the output with once the run is over, given its final output. */
+  readonly linesAfter?: (output: string) => string[];
   /** Compares final shell output with all live subprocess output by content. */
   matchesStreamedOutput: (output: string) => boolean;
   /** The programs the run started, by pid: those running, and those ended. */
@@ -801,6 +803,7 @@ export function startBackgroundRun({
   callerSignal,
   command,
   explanation,
+  linesAfter,
   run,
 }: {
   /** Cancels the run until it is promoted; typically the tool call's signal. */
@@ -808,6 +811,8 @@ export function startBackgroundRun({
   command: string;
   /** The calling tool's `explanation`, carried onto the record if it promotes. */
   explanation?: string;
+  /** Lines the output ends with once the run is over, if it promotes. */
+  linesAfter?: (output: string) => string[];
   run: (options: { signal: AbortSignal }) => Promise<{
     exitCode: number;
     output: string;
@@ -907,6 +912,7 @@ export function startBackgroundRun({
     },
     explanation,
     hasStreamedOutput: () => streamedAnything,
+    linesAfter,
     matchesStreamedOutput: (output) => {
       if (!streamedAnything) {
         return output === "";
@@ -1082,6 +1088,13 @@ function finish({
   } else {
     record.exitCode = outcome.exitCode;
     appendFinalOutput({ output: outcome.output, record });
+  }
+  const linesAfter =
+    record.handle.linesAfter?.("output" in outcome ? outcome.output : "") ?? [];
+  if (linesAfter.length > 0) {
+    const text = `${linesAfter.join("\n")}\n`;
+    record.buffer.write(text);
+    void record.logWriter.write(text);
   }
 
   record.logWriter.close();

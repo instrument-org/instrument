@@ -1,0 +1,18 @@
+{
+  "slug": "alldata",
+  "name": "ALLDATA",
+  "tagline": "Repair information for auto shops.",
+  "benefit": "look up repair procedures and specs",
+  "description": "ALLDATA provides automakers’ repair procedures, diagrams, and maintenance information for repair shops. Reached on the web: the user signs in to alldata.com in Instrument's browser.",
+  "domain": "alldata.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.alldata.com",
+  "category": "cars",
+  "tier": "listed",
+  "examples": [
+    "What’s the torque spec for this part?",
+    "Find the brake procedure for this car",
+    "What does this trouble code mean?"
+  ]
+}

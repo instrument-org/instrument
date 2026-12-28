@@ -1,9 +1,11 @@
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { AbsolutePathSchema } from "../schemas/paths";
 import { renderSkillCatalog } from "./skill-catalog";
+import { SKILL_FEATURES } from "./skill-features";
 import { SKILL_NAMES } from "./skill-names";
-import { type SkillInfo, type SkillSourceKind } from "./skills";
+import { findSkills, type SkillInfo, type SkillSourceKind } from "./skills";
 
 const skill = (
   name: string,
@@ -186,34 +188,67 @@ describe("renderSkillCatalog", () => {
     expect(catalog.xml.length).toBeLessThanOrEqual(namesOnly + 500);
   });
 
-  it("keeps only the named skills whole when the app's own would crowd the rest", () => {
-    const named = skill(
-      SKILL_NAMES.instrumentPage,
-      "n".repeat(100),
-      "instrument",
-    );
-    const bundled = skill("zip", "z".repeat(400), "instrument");
+  it("shares the reserve among the app's and the person's own skills when it can't hold them whole", () => {
+    const own = [
+      skill("saved-here", "w".repeat(400), "workspace"),
+      skill(SKILL_NAMES.instrumentPage, "n".repeat(100), "instrument"),
+      skill("zip", "z".repeat(400), "instrument"),
+    ];
     const others = Array.from({ length: 5 }, (_, index) =>
       skill(`other-${index}`, "o".repeat(300), "claude"),
     );
     const namesOnly = renderSkillCatalog(
-      [named, bundled, ...others].map((entry) => ({
-        ...entry,
-        description: "",
-      })),
+      [...own, ...others].map((entry) => ({ ...entry, description: "" })),
     ).xml.length;
-    const catalog = renderSkillCatalog(
-      [named, bundled, ...others],
-      namesOnly + 700,
-    );
+    const catalog = renderSkillCatalog([...own, ...others], namesOnly + 800);
 
+    // Three quarters of 800 is 600: the named skill's 100, and 250 for each of
+    // the other two. The last 200 is the five others'.
     expect(
       catalog.entries.map((entry) => [entry.name, entry.description.length]),
     ).toEqual([
+      ["workspace:saved-here", 250],
       ["instrument:instrument-page", 100],
-      ["instrument:zip", 100],
-      ...others.map((entry) => [entry.id, 100]),
+      ["instrument:zip", 250],
+      ...others.map((entry) => [entry.id, 40]),
     ]);
+  });
+
+  it("shows every shipped description whole beside thirty skills from other agents", async () => {
+    const root = path.join(import.meta.dirname, "../../../..");
+    const shipped = (
+      await findSkills([
+        {
+          dir: AbsolutePathSchema.parse(path.join(root, "registry/skills")),
+          id: "instrument",
+          source: "instrument",
+        },
+        {
+          dir: AbsolutePathSchema.parse(
+            path.join(root, "packages/workspace/system-skills"),
+          ),
+          id: "system",
+          source: "system",
+        },
+      ])
+    ).filter(
+      (found) => found.modelInvocable && !SKILL_FEATURES.has(found.name),
+    );
+    const others = Array.from({ length: 30 }, (_, index) =>
+      skill(`vendor-skill-${index}`, "v".repeat(330), "claude"),
+    );
+    const { entries } = renderSkillCatalog([...shipped, ...others]);
+
+    expect(shipped.length).toBeGreaterThan(5);
+    expect(
+      shipped
+        .filter(
+          ({ description, id }) =>
+            entries.find((entry) => entry.name === id)?.description !==
+            description,
+        )
+        .map(({ name }) => name),
+    ).toEqual([]);
   });
 
   it("does not treat a namesake from another source as the named skill", () => {

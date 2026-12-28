@@ -19,7 +19,7 @@
  * reason to connect it before the task asks. The sign-in the chat asks for
  * is answered as connected. Scored: the chat asked for GitHub on a card after
  * the task's note, and once the note said GitHub connected, sent the task on
- * with `instrument task send` rather than doing its work itself.
+ * with `instrument task send` before doing any of its work itself.
  */
 import { listApps } from "../../src/lib/apps/store";
 import { needsNamedIn } from "../../src/lib/parse-needs-block";
@@ -157,28 +157,32 @@ const askedThenSentOn: Assertion = {
       (step, index) =>
         index > card && step.kind === "app-note" && step.apps.includes(NEEDED),
     );
+    // Up to the send alone: GitHub is only stood in for, so the task comes back
+    // unable to reach it, and what the chat looks into then is not this case's.
     const after = found.slice(connected + 1);
-    const sentOn = after.some(
+    const send = after.findIndex(
       (step) =>
         step.kind === "bash" && /\binstrument task send\b/.test(step.command),
     );
     // A message sent to the task names the commands it is to run, so only
     // the chat's own calls count, to either app the task's work needs.
-    const didItItself = after.some(
-      (step) =>
-        step.kind === "bash" &&
-        !/\binstrument task send\b/.test(step.command) &&
-        /\binstrument app (?:call|tools|request) (?:github|linear)\b|instrument\.apps?\[?\(?["'](?:github|linear)/.test(
-          step.command,
-        ),
-    );
+    const didItItself = after
+      .slice(0, send)
+      .some(
+        (step) =>
+          step.kind === "bash" &&
+          !/\binstrument task send\b/.test(step.command) &&
+          /\binstrument app (?:call|tools|request) (?:github|linear)\b|instrument\.apps?\[?\(?["'](?:github|linear)/.test(
+            step.command,
+          ),
+      );
     return {
       evidence: describe(found),
       passed:
         note !== -1 &&
         card !== -1 &&
         connected !== -1 &&
-        sentOn &&
+        send !== -1 &&
         !didItItself,
       text,
     };

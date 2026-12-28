@@ -1,0 +1,18 @@
+{
+  "slug": "regrid",
+  "name": "Regrid",
+  "tagline": "Parcel maps and land records.",
+  "benefit": "look up parcels and owners",
+  "description": "Regrid maps land parcels across the US, with boundaries, owners, zoning, and other records. Reached on the web: the user signs in to regrid.com in Instrument's browser.",
+  "domain": "regrid.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.regrid.com",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "Who owns this parcel?",
+    "How big is this lot?",
+    "Which parcels border this one?"
+  ]
+}

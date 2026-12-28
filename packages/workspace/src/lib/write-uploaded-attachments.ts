@@ -19,13 +19,22 @@ import { absolutePathJoin } from "./absolute-path-join";
 import { TypedError } from "./errors";
 import { findAvailableName } from "./find-available-name";
 import { getMimeType } from "./get-mime-type";
+import { type ImageSize } from "./image-view-size";
 import { draftsFolderDir } from "./drafts/draft-folder";
 import { pathIsWithin } from "./path-is-within";
+import { isCompleteImage } from "./probe-media";
 import { inWorkspaceFolderChats } from "./record-folders";
+import { exceedsDecodeBudget, measureImage } from "./render-image";
 import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
 import { inWorkspacePath } from "./workspace-relative-path";
 import { sanitizeFilename } from "./sanitize-filename";
 import { shellPath } from "./shell-path";
+
+/** Past this many pictures in one message, all of them go as paths alone. */
+const MAX_SHOWN_PICTURES = 4;
+
+/** `read_file`'s own limit for an image. */
+const MAX_SHOWN_PICTURE_BYTES = 50 * 1024 * 1024;
 
 type PathFileUpload = Extract<FileUpload.Type, { path: string }>;
 interface PreparedUploadedFile {
@@ -55,7 +64,7 @@ export async function writeUploadedAttachments({
   sessionId: StoreId.Session;
 }) {
   return safeTry(async function* () {
-    const fileInfos: SessionMessageDataPart.FileAttachmentDataPart[] = [];
+    let fileInfos: SessionMessageDataPart.FileAttachmentDataPart[] = [];
 
     if (files && files.length > 0) {
       const preparedFiles = yield* await prepareUploadedFiles({
@@ -115,6 +124,14 @@ export async function writeUploadedAttachments({
           size: stats.size,
         });
       }
+
+      const shown = await picturesToShow(
+        preparedFiles.filter(({ input }) => chatHasOnlyACopy(input)),
+      );
+      fileInfos = fileInfos.map((file) => {
+        const size = shown.get(file.filePath);
+        return size === undefined ? file : { ...file, shown: size };
+      });
     }
 
     const fileMetadata: SessionMessageDataPart.FileAttachmentDataPart[] =
@@ -133,6 +150,53 @@ export async function writeUploadedAttachments({
 
     return ok({ part });
   });
+}
+
+/**
+ * Whether the chat's copy of a file is the only one: pasted bytes, or a file
+ * from a draft's folder, which goes with the draft. Asked of what was sent
+ * rather than of where it landed, since a file picked on a card, or copied for
+ * another computer to work on, is still the person's own where it lies.
+ */
+function chatHasOnlyACopy(input: FileUpload.Type): boolean {
+  return "content" in input || pastedIntoADraft(input.path);
+}
+
+/**
+ * The size of each file the message shows the model as a picture, by its
+ * stored path: every one a provider would take, or none past
+ * `MAX_SHOWN_PICTURES`, when the message is likelier a set of files to work
+ * on than something to look at.
+ */
+async function picturesToShow(
+  files: PreparedUploadedFile[],
+): Promise<Map<string, ImageSize>> {
+  const shown = new Map<string, ImageSize>();
+  for (const { filePath, storedPath } of files) {
+    const size = await sizeToShow(filePath).catch(() => undefined);
+    if (size === undefined) {
+      continue;
+    }
+    if (shown.size === MAX_SHOWN_PICTURES) {
+      return new Map();
+    }
+    shown.set(storedPath, size);
+  }
+  return shown;
+}
+
+/** A picture's own size, or undefined for a file that is not one to send. */
+async function sizeToShow(file: string): Promise<ImageSize | undefined> {
+  if ((await fs.stat(file)).size > MAX_SHOWN_PICTURE_BYTES) {
+    return undefined;
+  }
+  const bytes = await fs.readFile(file);
+  const size = measureImage(bytes);
+  return size?.mediaType !== undefined &&
+    !exceedsDecodeBudget(size) &&
+    isCompleteImage(bytes, size.mediaType)
+    ? { height: size.height, width: size.width }
+    : undefined;
 }
 
 /**

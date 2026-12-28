@@ -3,7 +3,7 @@ import {
   type AgentCompletionNotificationMode,
   getWorkspacePreferences,
 } from "@/electron-main/stores/workspace/preferences";
-import { NOTIFICATION_SOUNDS } from "@instrument-org/shared";
+import { shownName, NOTIFICATION_SOUNDS } from "@instrument-org/shared";
 import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import {
   FILES_FENCE,
@@ -28,8 +28,12 @@ import {
 import { call, type InferRouterOutputs } from "@orpc/server";
 import { isScheduledRunUnderWay } from "@/electron-main/schedules/runs-under-way";
 import { isAppInFront } from "@/electron-main/windows/app-in-front";
+import {
+  SEND_KEYS_TITLE,
+  sendKeyTitle,
+} from "@instrument-org/shared/key-address-copy";
 import { app, BrowserWindow, Notification, powerMonitor } from "electron";
-import { sleep } from "radashi";
+import { sleep, unique } from "radashi";
 
 import { createChatNotifications } from "./chat-notifications";
 import { deleteNotice, saveNotice } from "./mac-native";
@@ -105,7 +109,7 @@ export function cardNotice(
     return ask.here && ask.printing === undefined
       ? {
           buttons: false,
-          line: `Print “${ask.file.split(/[\\/]/).pop() ?? ask.file}”?`,
+          line: `Print “${shownName(ask.file)}”?`,
         }
       : undefined;
   }
@@ -114,15 +118,8 @@ export function cardNotice(
     return ask.answerable && line ? { buttons: false, line } : undefined;
   }
   if (ask.kind === "sign-in") {
-    const names = ask.apps.map(({ name }) => name);
     return ask.here && ask.answerable
-      ? {
-          buttons: false,
-          line:
-            names.length <= 2
-              ? `Connect ${LIST.format(names)}`
-              : `Connect ${names.length} apps`,
-        }
+      ? { buttons: false, line: signInLine(ask.apps) }
       : undefined;
   }
   if (ask.kind === "pick") {
@@ -155,6 +152,23 @@ export function cardNotice(
         line: `Waiting for you on ${siteOf(ask.page?.url) ?? "this page"}`,
       };
   }
+}
+
+/** What a sign-in card asks for: the apps to connect, or only for keys to go further. */
+function signInLine(apps: Extract<Ask, { kind: "sign-in" }>["apps"]): string {
+  // An app and a further connection of it are a row each, under one name.
+  const names = unique(
+    apps.flatMap(({ hosts, name }) => (hosts === undefined ? [name] : [])),
+  );
+  const [only] = apps;
+  if (names.length === 0 && only?.hosts !== undefined) {
+    return apps.length === 1
+      ? sendKeyTitle({ app: only.name, hosts: only.hosts })
+      : SEND_KEYS_TITLE;
+  }
+  return names.length <= 2
+    ? `Connect ${LIST.format(names)}`
+    : `Connect ${names.length} apps`;
 }
 
 /** The first card this computer can answer, which the chat waits on. */
@@ -297,6 +311,7 @@ export function showAgentCompletionTestNotification() {
 export function startAgentCompletionNotifications({
   canRevealChat,
   deviceId,
+  onFinished,
   revealChat,
   whenPhone,
   workspaceConfig,
@@ -306,6 +321,8 @@ export function startAgentCompletionNotifications({
   canRevealChat: () => boolean;
   /** This computer, which its notices to a phone are filed under. */
   deviceId: DeviceId;
+  /** Hears each chat that came to rest without anyone stopping it. */
+  onFinished: () => void;
   /**
    * What a click on a notification does. Supplied by the caller: which window
    * a chat is shown in is the app's business, and reaching the modules that
@@ -637,6 +654,9 @@ export function startAgentCompletionNotifications({
         for await (const event of chatSettles({
           maxBuffered: MAX_BUFFERED_COMPLETION_EVENTS,
         })) {
+          if (event.by === undefined) {
+            onFinished();
+          }
           await showNotification(event);
         }
       } catch (error) {

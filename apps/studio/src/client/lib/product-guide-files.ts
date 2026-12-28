@@ -224,6 +224,7 @@ function megabytes(bytes: number) {
 }
 
 function count(value: number) {
+  // oxlint-disable-next-line studio/display-locale -- the agent reads it, in a file made at build time
   return value.toLocaleString("en-US");
 }
 

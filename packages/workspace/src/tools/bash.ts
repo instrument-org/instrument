@@ -20,9 +20,14 @@ import {
 } from "../lib/apps/guide-hand-off";
 import { ampersandUse } from "../lib/background-ampersand";
 import { disksAfterFailure } from "../lib/chat-disk-space";
+import { appWaitLines } from "../model-text/notes/app-wait-line";
+import { appBesideLines } from "../model-text/notes/app-beside-line";
+import { withAppBesides } from "../lib/apps/kept-files";
 import { connectionDropLine } from "../model-text/notes/connection-drop-line";
+import { hiddenErrorLines } from "../model-text/notes/hidden-error-model-text";
 import { UNSHOWN_REFUSALS_LEAD } from "../model-text/notes/unshown-refusals-model-text";
 import { diskSpaceLine } from "../model-text/notes/disk-space-model-text";
+import { AppWaitSchema } from "../schemas/app-wait";
 import { ConnectionDropSchema } from "../schemas/connection-drop";
 import { DiskSpaceSchema } from "../schemas/disk-space";
 import {
@@ -82,6 +87,10 @@ import {
   withCommandRuns,
 } from "../lib/shell-commands/command-runs";
 import {
+  hiddenErrors,
+  HiddenErrorSchema,
+} from "../lib/shell-commands/hidden-errors";
+import {
   type HandOff,
   HandOffSchema,
   withHandOffs,
@@ -113,9 +122,12 @@ import { workDir, writeOwnWorkFile } from "../lib/work-dir";
 import {
   interruptedByUser,
   interruptibleWait,
+  MESSAGE_GRACE_MS,
+  MIN_YIELD_MS,
   type WaitInterrupt,
 } from "../lib/wait-interrupts";
 import { awakeMs } from "../lib/awake-clock";
+import { appWaitsSince } from "../lib/apps/app-pace";
 import { dropsBetween } from "../lib/connection-drops";
 
 /**
@@ -124,7 +136,6 @@ import { dropsBetween } from "../lib/connection-drops";
  * that costs a second call to wait out.
  */
 const DEFAULT_YIELD_MS = ms("2 minutes");
-const MIN_YIELD_MS = 250;
 /**
  * Beyond this, holding a tool call open is worse than polling. Chosen to still
  * cover a cold dependency install inline, the longest thing a foreground call
@@ -155,13 +166,6 @@ function formatBytes(bytes: number) {
   }
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
-
-/**
- * How long a command a message interrupted still gets to finish on its own
- * before it moves to the background. Long enough for an `fg` the same message
- * ended to answer for itself, rather than being promoted as a second process.
- */
-const MESSAGE_GRACE_MS = 1000;
 
 /**
  * Resolves with the run's outcome, with `"still-running"` once `yieldMs` has
@@ -276,6 +280,8 @@ const bashOutputSchema = z.object({
    * non-zero ran, so the failure reads as the connection's.
    */
   connectionDrops: z.array(ConnectionDropSchema).optional(),
+  /** The app calls that waited before they were sent while the command ran. */
+  appWaits: z.array(AppWaitSchema).optional(),
   /** Absent when the command was still running when the call returned. */
   exitCode: z.number().optional(),
   /** The cards the call's commands raised for the person to answer, by their ids. */
@@ -299,6 +305,19 @@ const bashOutputSchema = z.object({
    */
   unshownRefusals: z.array(z.string()).optional(),
   /**
+   * The call's other commands that failed where its output does not show
+   * their error, and how many more failed past those.
+   */
+  hiddenErrors: z
+    .object({ failed: z.array(HiddenErrorSchema), more: z.number().int() })
+    .optional(),
+  /**
+   * What the call's apps sent besides the data they answered with, where its
+   * output does not show it: files saved here, words beside a structured
+   * result, and a guide the model had not read.
+   */
+  appBesides: z.array(z.string()).optional(),
+  /**
    * The call's agent-browser commands that failed where its output does not
    * show their error, and how many more failed past those.
    */
@@ -309,9 +328,9 @@ const bashOutputSchema = z.object({
     })
     .optional(),
   /**
-   * What the agent-browser commands a script of the call ran had to say
-   * past their own output, which the script read: who else used a tab, a
-   * popup a page opened.
+   * What the call's agent-browser commands had to say past their own output,
+   * where the call's output does not show it: who else used a tab, a popup a
+   * page opened, a check only the user can complete.
    */
   browserNews: z.array(z.string()).optional(),
   /**
@@ -442,10 +461,6 @@ const bashCapability = defineCapability({
         "Run the command as an administrator, outside the sandbox: only for a change only an administrator can make (the time zone, a system setting, installing for every user). The user sees the exact command on a card, allows it, then answers the system's own password prompt. Your turn ends with the call, and their answer wakes you. Never put sudo in the command or ask for a password.",
     }),
     command: z.string().meta({ description: "The bash command to run" }),
-    counts: z.string().optional().meta({
-      description:
-        'When the command works through many things, what each one that succeeds counts as, a plural phrase in the past tense: "rows added". Instrument does the counting, and the user watches it rise on the step.',
-    }),
     yieldMs: z
       .number()
       .optional()
@@ -544,7 +559,6 @@ const bashCapability = defineCapability({
         });
         openStepFacts({
           chatId,
-          label: input.counts,
           messageId,
           sessionId,
           step: partId,
@@ -556,6 +570,7 @@ const bashCapability = defineCapability({
         const handOffs: HandOff[] = [];
         const asks: string[] = [];
         const appGuides: RecordedAppGuide[] = [];
+        const appBesides: string[] = [];
         const commandRuns = new CommandRuns();
         const windowPictures: WindowPictures = {};
         let stderr = "";
@@ -568,18 +583,22 @@ const bashCapability = defineCapability({
           callerSignal: signal,
           command: input.command,
           explanation: input.explanation,
+          linesAfter: (output) =>
+            browserFollowUp.takeNews(truncateMiddle(output).content),
           run: async ({ signal: runSignal }) => {
             try {
               const result = await withCommandRuns(commandRuns, () =>
                 withHandOffs(handOffs, () =>
                   withRaisedAsks(asks, () =>
                     withAppGuideHandOffs(appGuides, () =>
-                      withBrowserFollowUp(browserFollowUp, () =>
-                        withWindowPictures(windowPictures, () =>
-                          bash.exec(input.command, {
-                            joinOutput: true,
-                            signal: runSignal,
-                          }),
+                      withAppBesides(appBesides, () =>
+                        withBrowserFollowUp(browserFollowUp, () =>
+                          withWindowPictures(windowPictures, () =>
+                            bash.exec(input.command, {
+                              joinOutput: true,
+                              signal: runSignal,
+                            }),
+                          ),
                         ),
                       ),
                     ),
@@ -623,7 +642,9 @@ const bashCapability = defineCapability({
           const { omittedBytes, text } = handle.buffer.drain();
           // What the command collected before it moved: a card it raised
           // ends the turn, a hand-off counts, as for a call that finished.
-          const browserNews = browserFollowUp.takeNews();
+          const browserNews = browserFollowUp.takeNews(
+            truncateMiddle(text).content,
+          );
           void handle.completion.then(
             () => settleFacts(text),
             () => settleFacts(text),
@@ -675,7 +696,12 @@ const bashCapability = defineCapability({
           interrupt.signal,
         );
         if (outcome === "interrupted") {
-          outcome = await raceYield(handle.completion, MESSAGE_GRACE_MS);
+          const windowLeftMs = () =>
+            Math.max(0, yieldMs - (performance.now() - startedAt));
+          outcome = await raceYield(
+            handle.completion,
+            Math.min(MESSAGE_GRACE_MS, windowLeftMs()),
+          );
           if (outcome === "still-running") {
             const promoted = promoteBackgroundProcess({
               handle,
@@ -691,10 +717,7 @@ const bashCapability = defineCapability({
             // One that cannot move to the background (the cap, a closing
             // session) stays in the foreground for the rest of its window, as if
             // no message had come.
-            outcome = await raceYield(
-              handle.completion,
-              Math.max(0, yieldMs - (performance.now() - startedAt)),
-            );
+            outcome = await raceYield(handle.completion, windowLeftMs());
           }
         }
         const durationMs = awakeMs(startedOnClock, Date.now());
@@ -731,7 +754,7 @@ const bashCapability = defineCapability({
         // closed selects folded, as the snapshot a call ends with does.
         const output = browserFollowUp.foldOwnSnapshots(outcome.output);
 
-        const { truncated } = truncateMiddle(output);
+        const { content: shownOutput, truncated } = truncateMiddle(output);
 
         let spillFilePath: undefined | z.output<typeof RelativePathSchema>;
         if (truncated) {
@@ -746,6 +769,7 @@ const bashCapability = defineCapability({
         const unshownRefusals = [
           ...new Set(commandRuns.rows().flatMap((row) => row.refused ?? [])),
         ].filter((refusal) => !outcome.output.includes(refusal));
+        const hidden = hiddenErrors(commandRuns.rows(), outcome.output);
         const [pageAfter, tabPlace] = await Promise.all([
           browserFollowUp.take(signal),
           browserFollowUp.takePlace(signal),
@@ -768,7 +792,7 @@ const bashCapability = defineCapability({
           windowPictures.last === undefined
             ? undefined
             : await imagePreview(windowPictures.last, signal);
-        const browserNews = browserFollowUp.takeNews();
+        const browserNews = browserFollowUp.takeNews(shownOutput);
         const browserSkill =
           commands.includes(AGENT_BROWSER_COMMAND.name) ||
           browserFollowUp.scripted
@@ -790,6 +814,10 @@ const bashCapability = defineCapability({
           outcome.exitCode === 0
             ? []
             : dropsBetween(startedOnClock, Date.now());
+        const appWaits = appWaitsSince(sessionId, startedOnClock);
+        const unshownBesides = [...new Set(appBesides)].filter(
+          (line) => !outcome.output.includes(line),
+        );
 
         return ok({
           ...(guidesShown.length > 0 ? { appGuides: guidesShown } : {}),
@@ -800,6 +828,8 @@ const bashCapability = defineCapability({
           commands,
           ...(diskSpace.length > 0 ? { diskSpace } : {}),
           ...(connectionDrops.length > 0 ? { connectionDrops } : {}),
+          ...(appWaits.length > 0 ? { appWaits } : {}),
+          ...(unshownBesides.length > 0 ? { appBesides: unshownBesides } : {}),
           durationMs,
           exitCode: outcome.exitCode,
           ...(handOffs.length > 0 ? { handOffs } : {}),
@@ -812,6 +842,7 @@ const bashCapability = defineCapability({
           ...ran(),
           ...(outcome.exitCode !== 0 && stderr ? { stderr } : {}),
           ...(unshownRefusals.length > 0 ? { unshownRefusals } : {}),
+          ...(hidden.failed.length > 0 ? { hiddenErrors: hidden } : {}),
           ...(screenshot ? { screenshot } : {}),
           spillFilePath,
           ...(tabPlace ? { tabPlace } : {}),
@@ -970,6 +1001,9 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
       ...(output.unshownRefusals
         ? ["", UNSHOWN_REFUSALS_LEAD, ...output.unshownRefusals]
         : []),
+      ...(output.hiddenErrors
+        ? ["", ...hiddenErrorLines(output.hiddenErrors)]
+        : []),
       ...(failures
         ? [
             "",
@@ -988,6 +1022,8 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
       ...(output.connectionDrops
         ? ["", connectionDropLine(output.connectionDrops)]
         : []),
+      ...(output.appBesides ? ["", ...appBesideLines(output.appBesides)] : []),
+      ...(output.appWaits ? ["", ...appWaitLines(output.appWaits)] : []),
     ];
     // Ahead of the page, since whether the user sees it is what a reply
     // about it turns on.

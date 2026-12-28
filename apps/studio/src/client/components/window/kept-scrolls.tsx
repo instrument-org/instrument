@@ -10,6 +10,8 @@ import {
 import { type TabView } from "@/shared/tabs";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 
+import { ScreenVisitContext } from "./screen-visit";
+
 /**
  * Where each group tab's screen was scrolled as another tab came up, and at
  * what address, for each of the tab's visits.
@@ -46,7 +48,7 @@ export function KeptScrolls({
   children: ReactNode;
   /** Where the tab stands. */
   href: string;
-  /** Whether the screen at this address goes back to where it was left; one that opens at its end keeps nothing. */
+  /** Whether the screen at this address goes back to where it was left here; a chat keeps its reader's place itself (`kept-transcripts.ts`). */
   isKept?: boolean;
   /** Whether the screen is on screen, rather than kept drawn behind another. */
   isShown?: boolean;
@@ -85,7 +87,12 @@ export function KeptScrolls({
     const offsets = new Map<Element, { left: number; top: number }>();
     const onScroll = (event: Event) => {
       const { target } = event;
-      if (!(target instanceof Element)) {
+      // A transcript's position has one writer, which keeps its reader's place
+      // itself (`kept-transcripts.ts`).
+      if (
+        !(target instanceof Element) ||
+        target.hasAttribute("data-transcript")
+      ) {
         return;
       }
       const left = offsets.get(target);
@@ -164,7 +171,9 @@ export function KeptScrolls({
   }, [tabId, visitId]);
   return (
     <div className="contents" ref={rootRef}>
-      {children}
+      <ScreenVisitContext value={{ tabId, visitId }}>
+        {children}
+      </ScreenVisitContext>
     </div>
   );
 }

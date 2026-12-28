@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.databricks.com/en-website-assets/icons/icon-144x144.png",
+  "license": "trademark",
+  "look": {
+    "digest": "e704c399abbbb7f672702d45acd1c74850b954af8d247933169e9153628369ca",
+    "ink": {
+      "height": 0.953,
+      "light": 0,
+      "solidity": 0.364,
+      "width": 0.891,
+      "x": 0.063,
+      "y": 0.031
+    }
+  }
+}

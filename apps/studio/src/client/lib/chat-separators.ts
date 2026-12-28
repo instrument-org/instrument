@@ -6,7 +6,7 @@ import {
   type TranscriptMessage,
   type WrittenOn,
 } from "@instrument-org/workspace/client";
-import { format } from "date-fns/format";
+import { dayOfYear, timeOfDay, weekday } from "@/client/lib/date-words";
 import { isSameDay } from "date-fns/isSameDay";
 
 import { modelsAnswering, type ModelUsage } from "./models-answered";
@@ -203,19 +203,14 @@ export function separatorDayLabel(date: Date, now: Date): string {
     return "Yesterday";
   }
   if (daysAgo < 7) {
-    return format(date, "EEEE");
+    return weekday(date, "long");
   }
-  return format(
-    date,
-    date.getFullYear() === now.getFullYear()
-      ? "EEE, MMM d"
-      : "EEE, MMM d, yyyy",
-  );
+  return dayOfYear(date, now, { weekday: "short" });
 }
 
 /** The separator's time of day, as the clock shows it. */
 export function separatorTimeLabel(date: Date): string {
-  return format(date, "p");
+  return timeOfDay(date);
 }
 
 function isGap(before: Date, after: Date): boolean {

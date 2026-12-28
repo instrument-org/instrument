@@ -167,46 +167,70 @@ describe("linkMenuRows", () => {
 });
 
 describe("linkMenuRows over a file or folder", () => {
-  // On a Mac a file's apps are listed and it can be shared; elsewhere the
-  // system's file manager shows it and no menu shares.
+  // On a Mac a file's apps are listed and it can be shared; elsewhere no
+  // menu shares.
   const ON_MAC = { opensWith: true, shares: true };
-  const ELSEWHERE = { showsInFiles: true };
   const WINDOWS_WORDS = {
     info: "Properties",
-    showInFiles: "Show in File Explorer",
+    showInFileManager: "Show in File Explorer",
+    showInFiles: "Show in Files",
     trash: "Move to Recycle Bin",
   };
+  const MAC_WORDS = {
+    info: "Info",
+    showInFileManager: "Show in Finder",
+    showInFiles: "Show in Files",
+    trash: "Move to Trash",
+  };
+  // Inside Files itself, showing a thing where it is means the system's file
+  // manager, so that is the one row; anywhere else there is a row for each.
+  const IN_FILES = new Set(["listing", "place"]);
+  const shownBy = (surface: string, words: typeof MAC_WORDS) =>
+    IN_FILES.has(surface)
+      ? {
+          can: { showsInFiles: true },
+          words: { ...words, showInFiles: words.showInFileManager },
+        }
+      : { can: { showsInFileManager: true, showsInFiles: true }, words };
 
   // Every surface over every system in one snapshot, so a row out of
   // order on one surface reads against the same row on the others.
   it("lists one order on every surface", () => {
     expect(
       Object.fromEntries(
-        Object.entries(FILE_SURFACES).flatMap(([surface, can]) => [
-          [
-            `${surface} on a Mac`,
-            menuOf("file", { ...can, ...ON_MAC }, { noun: "item" }),
-          ],
-          [
-            `${surface} elsewhere`,
-            menuOf(
-              "file",
-              { ...can, ...ELSEWHERE },
-              { noun: "item", words: WINDOWS_WORDS },
-            ),
-          ],
-        ]),
+        Object.entries(FILE_SURFACES).flatMap(([surface, can]) => {
+          const mac = shownBy(surface, MAC_WORDS);
+          const windows = shownBy(surface, WINDOWS_WORDS);
+          return [
+            [
+              `${surface} on a Mac`,
+              menuOf(
+                "file",
+                { ...can, ...ON_MAC, ...mac.can },
+                { noun: "item", words: mac.words },
+              ),
+            ],
+            [
+              `${surface} elsewhere`,
+              menuOf(
+                "file",
+                { ...can, ...windows.can },
+                { noun: "item", words: windows.words },
+              ),
+            ],
+          ];
+        }),
       ),
     ).toMatchInlineSnapshot(`
       {
-        "link elsewhere": "Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, | Preview, Properties, | Add to Bookmarks, Copy Path, Show in File Explorer",
-        "link on a Mac": "Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, | Open With, | Preview, Info, | Add to Bookmarks, Copy Path, Show in Files, Share…",
+        "link elsewhere": "Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, | Preview, Properties, | Add to Bookmarks, Copy Path, Show in Files, Show in File Explorer",
+        "link on a Mac": "Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, | Open With, | Preview, Info, | Add to Bookmarks, Copy Path, Show in Files, Show in Finder, Share…",
         "listing elsewhere": "Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, | Move to Recycle Bin, | Rename, Cut, Copy, Duplicate, Preview, Properties, | Add to Bookmarks, Copy Path, Show in File Explorer",
-        "listing on a Mac": "Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, | Open With, | Move to Trash, | Rename, Cut, Copy, Duplicate, Preview, Info, | Add to Bookmarks, Copy Path, Share…",
+        "listing on a Mac": "Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, | Open With, | Move to Trash, | Rename, Cut, Copy, Duplicate, Preview, Info, | Add to Bookmarks, Copy Path, Show in Finder, Share…",
         "place elsewhere": "Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, | Copy, Properties, | Add to Bookmarks, Copy Path, Show in File Explorer",
-        "place on a Mac": "Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, | Open With, | Copy, Info, | Add to Bookmarks, Copy Path, Share…",
-        "tab elsewhere": "Copy, Properties, | Copy Path, Show in File Explorer",
-        "tab on a Mac": "Open With, | Copy, Info, | Copy Path, Show in Files, Share…",
+        "place on a Mac": "Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group, | Open With, | Copy, Info, | Add to Bookmarks, Copy Path, Show in Finder, Share…",
+        "tab elsewhere": "Copy, Properties, | Copy Path, Show in Files, Show in File Explorer",
+        "tab on a Mac": "Open With, | Copy, Info, | Copy Path, Show in Files, Show in Finder, Share…",
       }
     `);
   });

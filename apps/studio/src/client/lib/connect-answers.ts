@@ -33,12 +33,15 @@ export type AfterSignInPage = Exclude<
  */
 export interface SignInTaker {
   isActive: () => boolean;
-  onFinish: () => void;
+  /** With `asksDefaultModel`, the default model is still to be asked for. */
+  onFinish: (asksDefaultModel: boolean) => void;
   onNext: (next: AfterSignInPage) => void;
 }
 
 /** One answer the window says, and how to go through its connect again. */
 export interface ConnectAnswer {
+  /** A plan's, ready: the window asks for the default model after saying it. */
+  asksDefaultModel?: boolean;
   id: number;
   provider: ConnectProvider;
   result: ConnectResult;

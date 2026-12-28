@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.smud.org/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "d53e2f280d3fc06a3695da58e931727aa59a304e88a41158e6cd758d4f591e4c",
+    "ink": {
+      "height": 0.844,
+      "light": 1,
+      "solidity": 0.528,
+      "width": 0.844,
+      "x": 0.078,
+      "y": 0.078
+    }
+  }
+}

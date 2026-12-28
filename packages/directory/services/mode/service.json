@@ -1,0 +1,18 @@
+{
+  "slug": "mode",
+  "name": "Mode",
+  "tagline": "Reports and dashboards from SQL.",
+  "benefit": "find reports and read results",
+  "description": "Mode is a data analysis platform that combines SQL, Python, R, and visual reports. Reached on the web: the user signs in to mode.com in Instrument's browser.",
+  "domain": "mode.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.mode.com",
+  "category": "data",
+  "tier": "listed",
+  "examples": [
+    "Find the weekly sales report",
+    "What does this query do?",
+    "Which reports did my team change this week?"
+  ]
+}

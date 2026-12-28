@@ -285,7 +285,7 @@ describe("a Mac app the directory has scripts for", () => {
         Counters on your Mac.
           app-scripts Tickmark
         auth: Tickmark on this Mac: No sign-in: macOS asks once whether Instrument may control Tickmark.
-        set up: instrument app new tickmark --name 'Tickmark' --local tickmark --runtime bundled, then ask with connect_app: Instrument's own way into Tickmark, which the user allows on the card once the steps below are done.
+        set up: connect_app with "tickmark", with nothing to set up first. By hand: instrument app new tickmark --name 'Tickmark' --local tickmark --runtime bundled, then ask with connect_app: Instrument's own way into Tickmark, which the user allows on the card once the steps below are done.
         steps the user takes first, in order:
           1. Install Tickmark. (done once the app com.example.tickmark is installed)
         limits: Tickmark opens when a chat uses it.

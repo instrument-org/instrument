@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { GenericAppIcon } from "@/client/components/icons/generic-app-icon";
 import { targetOfAddress } from "@/shared/bookmark-address";
 import { PageFavicon } from "@/client/components/favicon";
@@ -29,7 +30,6 @@ import { type ComponentProps, type ComponentType, type ReactNode } from "react";
 import { AppIcon, SignInBadge } from "./app-icon";
 import { FileMark } from "./file-mark";
 import { FolderMark } from "./folder-mark";
-import { segmentsOf } from "@/shared/window/host-path";
 import { matchScreen } from "@/shared/window/window-href";
 
 /**
@@ -301,7 +301,7 @@ export function AddressMark({
       <FileMark
         className={cn("size-4", className)}
         hostPath={target.path}
-        name={segmentsOf(target.path).at(-1) ?? target.path}
+        name={shownName(target.path)}
       />
     );
   }

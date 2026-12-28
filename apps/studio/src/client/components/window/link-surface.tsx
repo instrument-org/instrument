@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import {
   destinationsOf,
   type OpenDestination,
@@ -19,7 +20,6 @@ import { clickOpensOfTarget, clickPlaceOf } from "@/shared/window/beside-chat";
 import { WindowContext } from "./context";
 import { useGroupTab } from "./group-tab";
 import { askedFromTab, type OpenAsk } from "./open-ask";
-import { segmentsOf } from "@/shared/window/host-path";
 import { type LinkTarget, linkTargetOf } from "./link-address";
 import { setMenuLink } from "./menu-link";
 
@@ -71,8 +71,8 @@ export function LinkSurface({
   /**
    * A link to a file's rows, as every link to a file has them
    * (`FILE_SURFACES.link`): a link's wording, the file's path to copy, and
-   * Preview, Info, Show in Files and Share where it is, named by the link's
-   * words.
+   * Preview, Info, Show in Files, the system's file manager and Share where
+   * it is, named by the link's words.
    */
   const fileDestinations = (
     file: LinkedFile,
@@ -96,7 +96,7 @@ export function LinkSurface({
           ),
           bookmarkRow(
             async () => ({
-              title: named ?? segmentsOf(file.path).at(-1) ?? file.path,
+              title: named ?? shownName(file.path),
               url: fileAddressOf(file.path, { isFolder: file.isFolder }),
             }),
             { isLink: true },
@@ -112,6 +112,7 @@ export function LinkSurface({
           info: runs.info !== undefined,
           previews: runs.preview !== undefined,
           shares: runs.share !== undefined,
+          showsInFileManager: runs.showInFileManager !== undefined,
         },
         { noun: "link", words: fileRowWords() },
       ),

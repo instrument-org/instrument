@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://cdn.landr.com/accounts/images/whitelabel/landr/dark/apple-touch-icon.png?v=dLn6e7bpqR",
+  "license": "trademark",
+  "look": {
+    "digest": "e0d5a7338763eff960f05946c2a03d4c8afb0df1dfc5436b6bb578416a708cb7",
+    "ink": {
+      "height": 1,
+      "light": 0.135,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

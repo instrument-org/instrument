@@ -1,7 +1,7 @@
 {
   "slug": "mermaid-chart",
   "name": "Mermaid Chart",
-  "tagline": "Mermaid diagrams, validated and rendered before they ship.",
+  "tagline": "Check and render Mermaid diagrams.",
   "benefit": "check and render your Mermaid diagrams",
   "description": "Mermaid Chart's MCP server validates a Mermaid diagram and renders it, searches the icon sets a diagram can draw from, and reads the syntax reference for the diagram type in hand. Every tool needs a Mermaid account; the free Basic tier is enough.",
   "domain": "mermaidchart.com",

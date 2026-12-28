@@ -118,7 +118,7 @@ async function deleteProject(
       undo: () => {
         deletedHere.delete(project.id);
         mutations.restore({ projectId: project.id }).catch((error: unknown) => {
-          couldNot("Couldn’t put the project back", error);
+          couldNot("Couldn’t restore the project", error);
         });
         void putBackFromTrash(folder, choice.folderName, chats);
       },
@@ -193,7 +193,7 @@ async function putBackFromTrash(
     try {
       await rpcClient.files.undo.call({ journalId: folder });
     } catch (error) {
-      toast.error("Couldn’t put the folder back", {
+      toast.error("Couldn’t restore the folder", {
         cause: error,
         description: spokenMessage(error, ["CANNOT_UNDO", "NOTHING_TO_UNDO"]),
         line:
@@ -220,7 +220,7 @@ async function putBackFromTrash(
   if (failed.length > 0) {
     toast.error(
       failed.length === 1
-        ? "Couldn’t put the chat back"
+        ? "Couldn’t restore the chat"
         : `Couldn’t put ${failed.length.toLocaleString(displayLocale)} chats back`,
       {
         cause: failed[0]?.error,

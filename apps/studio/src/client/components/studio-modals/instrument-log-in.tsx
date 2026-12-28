@@ -9,6 +9,7 @@ import {
 } from "@/client/components/setup/kit/setup-page";
 import { TermsFooter } from "@/client/components/terms-footer";
 import { Button } from "@/client/components/ui/button";
+import { useIsDefaultElsewhere } from "@/client/hooks/use-is-default-elsewhere";
 import { useInstrumentConnect } from "@/client/hooks/use-connect";
 import { type ConnectResult } from "@/client/hooks/use-connect-flow";
 import { useConnectedPlans } from "@/client/hooks/use-connected-plans";
@@ -136,7 +137,11 @@ export function InstrumentSignInCheck({
   onNext,
   result,
 }: {
-  onFinish: () => void;
+  /**
+   * With `asksDefaultModel`, the sign-in brought models that new chats don't
+   * start on, so the default is still to be asked for.
+   */
+  onFinish: (asksDefaultModel: boolean) => void;
   onNext: (next: AfterSignInPage) => void;
   result: ConnectResult;
 }) {
@@ -152,6 +157,7 @@ export function InstrumentSignInCheck({
     }),
   );
   const hasOwnAI = useHasOwnAI();
+  const isDefaultElsewhere = useIsDefaultElsewhere();
 
   // Decided once: starting a trial or subscribing on the website changes
   // the status, and the pages that follow are theirs to finish.
@@ -160,7 +166,8 @@ export function InstrumentSignInCheck({
     next === undefined &&
     status.isFetchedAfterMount &&
     !status.isFetching &&
-    hasOwnAI !== undefined
+    hasOwnAI !== undefined &&
+    isDefaultElsewhere !== undefined
   ) {
     setNext(
       nextAfterInstrumentSignIn({
@@ -182,11 +189,18 @@ export function InstrumentSignInCheck({
         { ...result, hasPlan: hasPlan(status.data) },
         "instrument",
       );
-      onFinish();
+      onFinish(
+        isDefaultElsewhere === true &&
+          hasPlan(status.data) &&
+          // The rest came for what a free account has, not for its models.
+          (result.purpose === undefined ||
+            result.purpose === "models" ||
+            result.purpose === "account"),
+      );
     } else {
       onNext({ ...next, status: status.data });
     }
-  }, [next, onFinish, onNext, result, status.data]);
+  }, [isDefaultElsewhere, next, onFinish, onNext, result, status.data]);
   return null;
 }
 

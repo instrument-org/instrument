@@ -1219,10 +1219,22 @@ export async function assertRenderable(cdp) {
   }
 }
 
+/** A rect of the page's as a screenshot's `clip`, which is in the window's px: the app zooms its page. */
+export async function clipOf(cdp, rect, pad = 0) {
+  const zoom = await evaluate(cdp, "window.api?.pageZoom?.() ?? 1");
+  return {
+    height: (rect.height + pad * 2) * zoom,
+    scale: 1,
+    width: (rect.width + pad * 2) * zoom,
+    x: Math.max(0, rect.x - pad) * zoom,
+    y: Math.max(0, rect.y - pad) * zoom,
+  };
+}
+
 /**
- * Cropping happens browser-side: `clip` is measured in CSS pixels and the
- * capture already applies the device scale factor, so `scale` stays 1 and the
- * file comes out at native resolution. That is the whole reason to crop here
+ * Cropping happens browser-side: {@link clipOf} takes a rect to what `clip` is
+ * measured in and the capture already applies the device scale factor, so
+ * `scale` stays 1 and the file comes out at native resolution. That is the whole reason to crop here
  * rather than after the fact -- converting a screenshot's device pixels back to
  * the CSS pixels a rect is measured in is where this usually goes wrong.
  *
@@ -1243,13 +1255,7 @@ export async function capture(cdp, file, { pad = 0, selector, text } = {}) {
 
   if (selector || text) {
     const rect = await rectFor(cdp, targetOf({ selector, text }));
-    parameters.clip = {
-      height: rect.height + pad * 2,
-      scale: 1,
-      width: rect.width + pad * 2,
-      x: Math.max(0, rect.x - pad),
-      y: Math.max(0, rect.y - pad),
-    };
+    parameters.clip = await clipOf(cdp, rect, pad);
   }
 
   const { data } = await cdp.send("Page.captureScreenshot", parameters);

@@ -17,6 +17,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 type App = {
   eval: (source: string) => Promise<unknown>;
   press: (key: string) => Promise<unknown>;
+  rpc: (route: string, input: unknown) => Promise<unknown>;
   type: (text: string) => Promise<unknown>;
 };
 type Args = {
@@ -57,6 +58,29 @@ type Look = z.output<typeof LookSchema>;
 
 // The inspector socket is closed however the run ends: one left open keeps
 // studio-drive's process alive after a failed step.
+/** What has the keyboard, as the window tells it. */
+const KeyboardSchema = z.object({
+  /** Whether it is in something a person can see. */
+  isShown: z.boolean(),
+  /** `nothing`, a page by its tag, or an element of the window's by its name. */
+  place: z.string(),
+  /** Which side of the group on screen it is in, if either. */
+  side: z.number().nullable(),
+  /** What the element holds, when it is a field. */
+  text: z.string(),
+});
+type Keyboard = z.output<typeof KeyboardSchema>;
+
+const PagePointSchema = z.object({
+  guest: z.number(),
+  targetId: z.string(),
+  /** A point of the page no part of the window covers, in the page's own px; null when there is none. */
+  point: z.object({ x: z.number(), y: z.number() }).nullable(),
+});
+
+/** How long main and the pool may take to hand the keyboard back after an agent's last press, in ms. */
+const AGENT_TAIL_MS = 700;
+
 export default async (app: App, args: Args) => {
   let socket: WebSocket | undefined;
   try {
@@ -73,25 +97,27 @@ async function drive(
   args: Args,
   opened: (socket: WebSocket) => void,
 ) {
-  // A window with no renderer never answers an eval, which would hold the run
-  // until tab-drive's own deadline with no word of where it stopped.
+  // A window with no renderer never answers an eval, and a page that goes as a
+  // key reaches it never answers the key, which would hold the run until
+  // tab-drive's own deadline with no word of where it stopped.
+  const answered = <T>(asked: Promise<T>, what: string) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    return Promise.race([
+      asked.finally(() => {
+        clearTimeout(timer);
+      }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(`the window did not answer: ${what}`));
+        }, 30_000);
+      }),
+    ]);
+  };
   const app: App = {
-    ...appAsGiven,
-    eval: (source) => {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      return Promise.race([
-        appAsGiven.eval(source).finally(() => {
-          clearTimeout(timer);
-        }),
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(() => {
-            reject(
-              new Error(`the window did not answer: ${source.slice(0, 120)}`),
-            );
-          }, 30_000);
-        }),
-      ]);
-    },
+    eval: (source) => answered(appAsGiven.eval(source), source.slice(0, 120)),
+    press: (key) => answered(appAsGiven.press(key), key),
+    rpc: (route, input) => answered(appAsGiven.rpc(route, input), route),
+    type: (text) => answered(appAsGiven.type(text), text),
   };
   const [target] = z
     .array(z.object({ webSocketDebuggerUrl: z.string() }))
@@ -168,9 +194,22 @@ async function drive(
     window.__tabDrive = { errors: [] };
     addEventListener("error", (e) => __tabDrive.errors.push(e.message));
     addEventListener("unhandledrejection", (e) => __tabDrive.errors.push(String(e.reason)));
+    __tabDrive.heard = [];
+    addEventListener("keydown", (e) => __tabDrive.heard.push("the window"), true);
     return 1;
   })()`);
   await hearErrors();
+  // Which pages hear a key, from the line each logs (`PAGE` in tab-drive.ts).
+  await inMain(`(() => {
+    const { app, webContents } = process.mainModule ? process.mainModule.require("electron") : require("electron");
+    globalThis.__tabDriveHeard = [];
+    const listen = (contents) => contents.on("console-message", ({ message }) => {
+      if (message.startsWith("tab-drive heard ")) __tabDriveHeard.push(contents.getURL().replace(/^.*\\?x=/, "p"));
+    });
+    webContents.getAllWebContents().forEach(listen);
+    app.on("web-contents-created", (_, contents) => listen(contents));
+    return 1;
+  })()`);
 
   // The group on screen as state has it and as the window draws it. Pages
   // are named by their `?x=` tag, so `p12` is the twelfth page opened.
@@ -279,6 +318,118 @@ async function drive(
     }
   };
 
+  const keyboard = async (): Promise<Keyboard> =>
+    KeyboardSchema.parse(
+      JSON.parse(
+        z.string().parse(
+          await app.eval(`(() => {
+        const el = document.activeElement;
+        if (!el || el === document.body) return JSON.stringify({ isShown: false, place: "nothing", side: null, text: "" });
+        if (el.tagName === "WEBVIEW") {
+          return JSON.stringify({ isShown: el.hasAttribute("data-page-on-screen"), place: el.getURL().replace(/^.*\\?x=/, "p"), side: null, text: "" });
+        }
+        const side = el.closest("[data-group-side]");
+        return JSON.stringify({
+          isShown: el.checkVisibility({ visibilityProperty: true }) && !el.closest("[inert]"),
+          place: (el.getAttribute("role") || el.tagName.toLowerCase()) + " " + (el.getAttribute("aria-label") || el.textContent.slice(0, 30)),
+          side: side && side.closest("[data-group-up]") ? Number(side.getAttribute("data-group-side")) : null,
+          text: el.value ?? (el.isContentEditable ? el.textContent : ""),
+        });
+      })()`),
+        ),
+      ),
+    );
+
+  // Types a key no part of the app has a use for, and says who heard it: a
+  // page by its tag, or the window. The key goes where the browser process
+  // has the keyboard, which the window's own focused element can be wrong
+  // about.
+  const typedInto = async (): Promise<string> => {
+    const heard = async () =>
+      z
+        .array(z.string())
+        .parse([
+          ...z
+            .array(z.string())
+            .parse(await inMain("__tabDriveHeard.splice(0)")),
+          ...z
+            .array(z.string())
+            .parse(await app.eval("__tabDrive.heard.splice(0)")),
+        ]);
+    await heard();
+    // Whether it was heard is what counts, and the page may go without
+    // answering it.
+    await Promise.race([
+      app.press("F20").catch(() => null),
+      sleep(3000 * pace),
+    ]);
+    const end = Date.now() + 1000 * pace;
+    for (;;) {
+      const by = await heard();
+      if (by.length > 0) return by.join(" and ");
+      if (Date.now() > end) return "nothing";
+      await sleep(20);
+    }
+  };
+
+  // A page by its tag, and where in it a press can land.
+  const pageAt = async (name: string) =>
+    PagePointSchema.nullable().parse(
+      JSON.parse(
+        z.string().parse(
+          await app.eval(`(() => {
+        const view = [...document.querySelectorAll("webview")].find((each) => {
+          try { return each.getURL().endsWith("?x=" + ${J(name.slice(1))}); } catch { return false; }
+        });
+        if (!view) return "null";
+        const r = view.getBoundingClientRect();
+        let point = null;
+        for (const [fx, fy] of [[0.5, 0.8], [0.2, 0.8], [0.8, 0.8], [0.5, 0.95], [0.5, 0.5]]) {
+          const x = r.left + r.width * fx;
+          const y = r.top + r.height * fy;
+          if (document.elementFromPoint(x, y) === view) { point = { x: Math.round(x - r.left), y: Math.round(y - r.top) }; break; }
+        }
+        return JSON.stringify({ guest: view.getWebContentsId(), point, targetId: view.getAttribute("partition").replace(/^.*:/, "") });
+      })()`),
+        ),
+      ),
+    );
+
+  // A press of the person's, sent through main to the page or the window
+  // (`null`) it is in: one sent over CDP leaves the browser process's
+  // keyboard where it was, which a real press moves.
+  const personPresses = (
+    guest: null | number,
+    { x, y }: { x: number; y: number },
+  ) =>
+    inMain(`(() => {
+      const { BrowserWindow, webContents } = process.mainModule ? process.mainModule.require("electron") : require("electron");
+      const contents = ${J(guest)} === null ? BrowserWindow.getAllWindows()[0].webContents : webContents.fromId(${J(guest)});
+      const at = { button: "left", clickCount: 1, x: ${x}, y: ${y} };
+      contents.sendInputEvent({ ...at, type: "mouseMove" });
+      contents.sendInputEvent({ ...at, type: "mouseDown" });
+      contents.sendInputEvent({ ...at, type: "mouseUp" });
+      return 1;
+    })()`);
+
+  // Where in the window an element a person can press is, and undefined when
+  // it is not there or something covers it.
+  const pointOf = async (element: string) =>
+    z
+      .object({ x: z.number(), y: z.number() })
+      .optional()
+      .parse(
+        (await app.eval(`(() => {
+        const el = ${element};
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        const x = Math.round(r.left + r.width / 2);
+        const y = Math.round(r.top + r.height / 2);
+        const hit = document.elementFromPoint(x, y);
+        return hit && (el.contains(hit) || hit.contains(el)) ? { x, y } : null;
+      })()`)) ?? undefined,
+      );
+
   let page = Date.now() % 1e6;
   const seen = (l: Look) => ({ focused: l.focused, sides: l.sides });
   // Types the next page's address into the focused address field.
@@ -301,12 +452,63 @@ async function drive(
   const was = (b: Look, l: Look) => `${J(seen(b))} -> ${J(seen(l))}`;
   const tabsOf = (l: Look) => l.sides.flatMap((s) => s.tabs);
 
+  // The pages an agent can press in without the person being in them: the ones
+  // up across the split, and the ones behind another tab.
+  const pagesAcross = (l: Look) =>
+    l.sides.flatMap((side, i) =>
+      i !== l.focused && side.up?.startsWith("p") ? [side.up] : [],
+    );
+  const pagesBehind = (l: Look) =>
+    l.sides.flatMap((side) =>
+      side.tabs.filter((tab) => tab !== side.up && tab.startsWith("p")),
+    );
+
+  // Presses an agent is making while the next step plays.
+  let agentAtWork: Promise<void> | undefined;
+  const agentPresses = async (name: string | undefined) => {
+    const at = name === undefined ? null : await pageAt(name);
+    if (!at) return false;
+    try {
+      await app.rpc("debug.drive.pressAsAgent", {
+        targetId: at.targetId,
+        x: 60,
+        y: 100,
+      });
+      return true;
+    } catch (error) {
+      // A page can close or load under a press, as it can under an agent's.
+      if (args.progress) {
+        fs.appendFileSync(
+          args.progress,
+          `agent's press refused: ${String(error)}\n`,
+        );
+      }
+      return false;
+    }
+  };
+
+  // A new tab is there to be typed in, so it is waited for to have the
+  // keyboard, and a tab that never gets it is a finding.
+  const newTabWithoutKeyboard = async (): Promise<Broken | undefined> => {
+    const l = await settle();
+    const end = Date.now() + 2000 * pace;
+    for (;;) {
+      const now = await keyboard();
+      if (now.isShown && (now.side === null || now.side === l.focused))
+        return undefined;
+      if (Date.now() > end)
+        return broke("keyboardOnShow", `${J(now)} in ${J(seen(l))}`);
+      await sleep(50);
+    }
+  };
+
   // Each step returns undefined when it does not apply to what is on screen,
   // else the rules it broke.
   const STEPS: Record<string, (before: Look) => Promise<Broken | undefined>> = {
     newTab: async () => {
       if ((await menu("New Tab")) !== "ok") return undefined;
-      await settle();
+      const lost = await newTabWithoutKeyboard();
+      if (lost) return lost;
       const l = await go();
       return l.sides[l.focused]?.up === `p${page}`
         ? []
@@ -315,7 +517,8 @@ async function drive(
     split: async (b) => {
       if (b.sides.length > 1 || (await menu("New Tab in Split")) !== "ok")
         return undefined;
-      await settle();
+      const lost = await newTabWithoutKeyboard();
+      if (lost) return lost;
       const l = await go();
       return l.sides.length === 2 && l.sides[l.focused]?.up === `p${page}`
         ? []
@@ -458,6 +661,92 @@ async function drive(
       if (l.floats === 0) return undefined;
       return l.covered.length ? broke("nothingUnderPage", J(l.covered)) : [];
     },
+    agentBehind: async (b) =>
+      (await agentPresses(pagesBehind(b)[0])) ? [] : undefined,
+    agentAcross: async (b) =>
+      (await agentPresses(pagesAcross(b)[0])) ? [] : undefined,
+    // An agent that goes on pressing in those pages while the next step
+    // plays, which may bring up the page it is pressing in.
+    agentMeanwhile: (b) => {
+      const pages = [...pagesAcross(b), ...pagesBehind(b)].slice(0, 2);
+      if (pages.length === 0 || agentAtWork) return Promise.resolve(undefined);
+      agentAtWork = (async () => {
+        for (let i = 0; i < 8; i++) {
+          await agentPresses(pages[i % pages.length]);
+          await sleep(120);
+        }
+      })();
+      return Promise.resolve([]);
+    },
+    pressPage: async (b) => {
+      const up = b.sides[b.focused]?.up ?? "";
+      const at = up.startsWith("p") ? await pageAt(up) : null;
+      if (!at?.point) return undefined;
+      await personPresses(at.guest, at.point);
+      return [];
+    },
+    pressAcross: async (b) => {
+      const [across] = pagesAcross(b);
+      const at = across === undefined ? null : await pageAt(across);
+      if (!at?.point) return undefined;
+      await personPresses(at.guest, at.point);
+      const l = await settle();
+      return J(seen(l)) === J({ ...seen(b), focused: 1 - b.focused })
+        ? []
+        : broke("focusSide", was(b, l));
+    },
+    pressAddress: async (b) => {
+      const at = await pointOf(
+        `document.querySelector('[data-group-up] [data-group-side="${b.focused}"] input[aria-label="Search or enter address"]')?.closest(".cursor-text")`,
+      );
+      if (!at) return undefined;
+      await personPresses(null, at);
+      await sleep(100 * pace);
+      await app.type("kb");
+      return [];
+    },
+    // The button that hides and shows the sidebar, in the left side's row.
+    pressButton: async (b) => {
+      const at =
+        b.focused === 0
+          ? await pointOf(
+              `[...document.querySelectorAll('button[aria-label$=" the sidebar"]')].find((each) => each.checkVisibility())`,
+            )
+          : undefined;
+      if (!at) return undefined;
+      await personPresses(null, at);
+      return [];
+    },
+    pressReload: async (b) => {
+      const at = await pointOf(
+        `document.querySelector('[data-group-up] [data-group-side="${b.focused}"] button[aria-label="Reload"]:not([disabled])')`,
+      );
+      if (!at) return undefined;
+      await personPresses(null, at);
+      await sleep(300);
+      return [];
+    },
+    pressTab: async (b) => {
+      const side = b.sides[b.focused];
+      const other = side?.tabs.findIndex((tab) => tab !== side.up) ?? -1;
+      if (other === -1) return undefined;
+      const at = await pointOf(
+        `document.querySelectorAll('[data-group-up] [data-group-side="${b.focused}"] [data-group-tabs] [data-tab-key]')[${other}]`,
+      );
+      if (!at) return undefined;
+      await personPresses(null, at);
+      const l = await settle();
+      return l.sides[l.focused]?.up === side?.tabs[other]
+        ? []
+        : broke("frontComesUp", was(b, l));
+    },
+    blankTab: async (b) => {
+      if ((await menu("New Tab")) !== "ok") return undefined;
+      const l = await settle();
+      return tabsOf(l).length === tabsOf(b).length + 1
+        ? []
+        : broke("frontComesUp", was(b, l));
+    },
     groupAndBack: async (b) => {
       if (b.groups < 2 || (await menu("Next Tab Group")) !== "ok")
         return undefined;
@@ -495,6 +784,75 @@ async function drive(
     return bad;
   };
 
+  // What is wrong with where the keyboard is after a step, by what the step
+  // does with it.
+  const PRESSES_ELSEWHERE = new Set([
+    "agentAcross",
+    "agentBehind",
+    "agentMeanwhile",
+    "pressButton",
+    "pressReload",
+  ]);
+  const PRESSES_IN_PAGE = new Set(["pressAcross", "pressPage"]);
+  const wrongWithKeyboard = (
+    name: string,
+    before: Keyboard,
+    now: Keyboard,
+    l: Look,
+  ): Broken => {
+    const up = l.sides[l.focused]?.up ?? "";
+    const detail = `${J(before)} -> ${J(now)} with ${up} up`;
+    const isPage = (place: string) => /^p\d+$/.test(place);
+    if (
+      !now.isShown ||
+      (now.side !== null && now.side !== l.focused) ||
+      (isPage(now.place) && now.place !== up)
+    )
+      return broke("keyboardOnShow", detail);
+    if (
+      PRESSES_ELSEWHERE.has(name) &&
+      before.isShown &&
+      (now.place !== before.place || now.text !== before.text)
+    )
+      return broke("keyboardKept", detail);
+    if (
+      (PRESSES_IN_PAGE.has(name) && now.place !== up) ||
+      (name === "pressAddress" &&
+        !(now.place.endsWith("enter address") && now.text.startsWith("kb")))
+    )
+      return broke("keyboardFollowsPress", detail);
+    if (isPage(before.place) && isPage(up) && name !== "pressAddress") {
+      return now.place === up || name === "typeOverPage"
+        ? []
+        : broke("keyboardInPageUp", detail);
+    }
+    return [];
+  };
+
+  // The keyboard settles over a few round trips between the window, main and
+  // the pages, so what is wrong is looked at again until it is right or two
+  // seconds pass; then a key is typed.
+  const checkKeyboard = async (name: string, before: Keyboard, l: Look) => {
+    const end = Date.now() + 2000 * pace;
+    for (;;) {
+      const now = await keyboard();
+      const wrong = wrongWithKeyboard(name, before, now, l);
+      if (wrong.length === 0) {
+        const heard = await typedInto();
+        const want = /^p\d+$/.test(now.place) ? now.place : "the window";
+        if (heard === want) return [];
+        if (Date.now() > end)
+          return broke(
+            "keyboardOnShow",
+            `the window has it in ${now.place}, and a key typed went to ${heard}`,
+          );
+      } else if (Date.now() > end) {
+        return wrong;
+      }
+      await sleep(100);
+    }
+  };
+
   // A sequence's first page, opened through the window's own open: a new
   // group's screen has the keyboard in a box only some of the time, and an
   // address typed with nothing focused opens the keyboard shortcuts with its
@@ -525,6 +883,7 @@ async function drive(
 
   let sequences = 0;
   let steps = 0;
+  const stepCounts: Record<string, number> = {};
   // Each sequence starts in a new group with one page, and closes what it
   // made afterward so the next starts the same way.
   const play = async (names: string[]) => {
@@ -548,13 +907,25 @@ async function drive(
     await openFirst();
     const story: string[] = [];
     let bad: Broken = [];
+    let hadKeyboard = await keyboard();
+    let reached = 0;
     for (const name of names) {
+      reached++;
       const before = await settle();
       const step = STEPS[name];
       if (!step) continue;
+      // With an agent pressing, the keyboard may be away as it is read.
+      if (!agentAtWork) hadKeyboard = await keyboard();
+      const working = agentAtWork;
       const broken = await step(before);
+      if (working) {
+        await working;
+        agentAtWork = undefined;
+      }
       if (broken === undefined) continue;
       steps++;
+      stepCounts[name] = (stepCounts[name] ?? 0) + 1;
+      if (working || name.startsWith("agent")) await sleep(AGENT_TAIL_MS);
       const after = await settle();
       if (args.progress) {
         fs.appendFileSync(
@@ -563,9 +934,17 @@ async function drive(
         );
       }
       bad = [...broken, ...always(after)];
-      story.push(`${name} ${J(seen(after))}`);
+      // While an agent is still pressing the keyboard may be away for a moment.
+      if (bad.length === 0 && !agentAtWork) {
+        bad = await checkKeyboard(name, hadKeyboard, after);
+      }
+      story.push(
+        `${name} ${J(seen(after))} keyboard in ${(await keyboard()).place}`,
+      );
       if (bad.length) break;
     }
+    await agentAtWork;
+    agentAtWork = undefined;
     for (let i = 0; i < 12; i++) {
       const l = await look();
       if (l.groups <= 2 && tabsOf(l).length <= 1) break;
@@ -573,7 +952,7 @@ async function drive(
       await sleep(60);
       if ((await settle()).g !== l.g) break;
     }
-    return { bad, story };
+    return { bad, reached, story };
   };
 
   const started = Date.now();
@@ -581,6 +960,7 @@ async function drive(
     socket.close();
     return {
       ...extra,
+      played: stepCounts,
       seconds: Math.round((Date.now() - started) / 1000),
       sequences,
       steps,
@@ -600,19 +980,30 @@ async function drive(
   const found: Record<string, unknown> = {};
   const until = Date.now() + args.seconds * 1000;
   let seed = args.seed;
+  // Most steps need a second tab or side, so each sequence opens with some,
+  // and an agent works in the background about as often as a person moves.
+  const MORE_OFTEN = [
+    "agentAcross",
+    "agentBehind",
+    "agentMeanwhile",
+    "agentMeanwhile",
+    "pressAddress",
+  ];
+  const sequenceOf = fc
+    .tuple(
+      fc.constantFrom(["newTab"], ["split"], ["newTab", "split"], []),
+      fc.array(fc.constantFrom(...Object.keys(STEPS), ...MORE_OFTEN), {
+        maxLength: 9,
+        minLength: 4,
+      }),
+    )
+    .map(([opening, rest]) => [...opening, ...rest]);
   while (Date.now() < until && Object.keys(found).length < 3) {
-    const names =
-      fc.sample(
-        fc.array(fc.constantFrom(...Object.keys(STEPS)), {
-          maxLength: 9,
-          minLength: 4,
-        }),
-        { numRuns: 1, seed },
-      )[0] ?? [];
+    const names = fc.sample(sequenceOf, { numRuns: 1, seed })[0] ?? [];
     const first = await play(names);
     const rule = first.bad[0]?.rule;
     if (rule && !found[rule]) {
-      let shortest = names;
+      let shortest = names.slice(0, first.reached);
       let last = first;
       for (
         let i = shortest.length - 1;

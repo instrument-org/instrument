@@ -11,36 +11,56 @@ import { captureException } from "./capture-exception";
 let base: string | undefined;
 
 /**
- * The channel URL for a file on this computer.
- *
- * `version` is the caller's claim about which bytes the reference is for: the
- * file's mtime, when the caller listed or watched the file, earns an immutable
- * response, and any other value is answered `no-store`. A caller that never
- * learned an mtime still wants a value here, since the query string is the
- * only thing separating two references to one path, and the renderer reuses a
- * decoded image across elements by URL alone whatever the response said.
+ * The channel's address for a file on this computer, naming no version of it:
+ * for asking whether the file is there, or reading it once. A picture shown
+ * from it would keep its first bytes after the file is written over
+ * ({@link getComputerFileUrl}), unless something watches the file and loads
+ * each version, as the Markdown editor does (`followPictureFile`).
  *
  * "" only in the window before {@link resolveComputerFileBase} completes, or
  * if it failed, which is already reported.
  */
-export function getComputerFileUrl({
-  hostPath,
-  version,
-}: {
-  hostPath: string;
-  version?: number | string;
-}): string {
+export function getComputerFileAddress(hostPath: string): string {
   if (base === undefined) {
     return "";
   }
   // Per segment, so the separators survive and a `?` or `#` in a name does not
   // start the query or the fragment. A Windows path's separators are turned
   // into the URL's, and its drive letter becomes the first segment.
-  const encodedPath = segmentsOf(hostPath).map(encodeURIComponent).join("/");
-  const url = `${base}/${encodedPath}`;
-  return version === undefined
-    ? url
-    : `${url}?version=${encodeURIComponent(version)}`;
+  return `${base}/${segmentsOf(hostPath).map(encodeURIComponent).join("/")}`;
+}
+
+/** The version of a file nothing writes over: a copy the app kept of one. */
+export const KEPT_COPY = "kept";
+
+/**
+ * The channel URL to show a file on this computer from.
+ *
+ * `version` is the caller's claim about which bytes the reference is for: the
+ * file's mtime, when the caller listed or watched the file, earns an immutable
+ * response, and any other value is answered `no-store`. It is required, since
+ * the query string is the only thing separating two references to one path, and
+ * the renderer reuses a decoded image across elements by URL alone whatever
+ * the response said, so a picture with none keeps its first bytes after the
+ * file is written over. A caller that never learned an mtime names what its
+ * reference is as of (the turn, the minute), or {@link KEPT_COPY}.
+ *
+ * "" where {@link getComputerFileAddress} is.
+ */
+export function getComputerFileUrl({
+  hostPath,
+  version,
+}: {
+  hostPath: string;
+  version: number | string;
+}): string {
+  const url = getComputerFileAddress(hostPath);
+  return url && `${url}?version=${encodeURIComponent(version)}`;
+}
+
+/** The version a channel URL names, or "" for one that names none. */
+export function versionOfComputerFileUrl(url: string): string {
+  return URL.parse(url)?.searchParams.get("version") ?? "";
 }
 
 /**
@@ -64,13 +84,14 @@ export function getComputerThumbnailUrl({
   size: 64 | 512 | 1024;
   /** The app's theme, which a page, Markdown or code file is drawn in. */
   theme: "dark" | "light";
-  version?: number | string;
+  /** Which bytes it is a picture of, as {@link getComputerFileUrl} has it. */
+  version: number | string;
 }): string {
   const url = getComputerFileUrl({ hostPath, version });
   if (!url) {
     return "";
   }
-  return `${url}${url.includes("?") ? "&" : "?"}thumbnail=${size}&theme=${theme}${isListed ? "&listed" : ""}`;
+  return `${url}&thumbnail=${size}&theme=${theme}${isListed ? "&listed" : ""}`;
 }
 
 /**
@@ -87,7 +108,7 @@ export function getRemoteImageUrl({
   hostPath: string;
   src: string;
 }): string {
-  const url = getComputerFileUrl({ hostPath });
+  const url = getComputerFileAddress(hostPath);
   return url ? `${url}?remote-image=${encodeURIComponent(src)}` : "";
 }
 

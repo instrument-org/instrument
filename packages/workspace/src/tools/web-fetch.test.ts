@@ -1,8 +1,5 @@
-import mockFs from "mock-fs";
-// Loaded ahead of mock-fs, which hides node_modules from the tool's own
-// `import()` of the converter.
-import "../lib/html-to-markdown/html-markdown";
 import fs from "node:fs/promises";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { clearCachedPages } from "../lib/web-fetch-cache";
@@ -14,6 +11,8 @@ import {
   createMockChatConfig,
   MOCK_WORKSPACE_DIRS,
 } from "../test/helpers/mock-chat-config";
+import { resetMockWorkspace } from "../test/helpers/mock-workspace-files";
+import { MOCK_WORKSPACE_ROOT } from "../test/helpers/mock-workspace-root";
 import { runTool } from "../test/helpers/run-tool";
 import { WebFetch } from "./web-fetch";
 
@@ -21,6 +20,8 @@ const model = createMockAIGatewayModel();
 const chatId = createMockChatConfig(ChatIdSchema.parse("web-fetch-test"), {
   model,
 });
+
+const workFolder = path.join(MOCK_WORKSPACE_DIRS.work, chatId);
 
 function render({
   siteGuide,
@@ -65,7 +66,6 @@ describe("WebFetch model output", () => {
 
   afterEach(() => {
     clearCachedPages();
-    mockFs.restore();
     vi.unstubAllGlobals();
   });
 
@@ -109,7 +109,7 @@ describe("WebFetch model output", () => {
 
   it("returns the first 20,000 characters when no size was asked for", async () => {
     const page = "p".repeat(60_000);
-    mockFs({ [MOCK_WORKSPACE_DIRS.work]: { [chatId]: {} } });
+    await resetMockWorkspace({ [workFolder]: {} });
     vi.stubGlobal(
       "fetch",
       vi.fn(
@@ -137,9 +137,7 @@ describe("WebFetch model output", () => {
   it("saves the full fetched page with where it came from", async () => {
     const page = `visible start ${"x".repeat(100)} full tail`;
     const partId = StoreId.newPartId();
-    mockFs({
-      [MOCK_WORKSPACE_DIRS.work]: { [chatId]: {} },
-    });
+    await resetMockWorkspace({ [workFolder]: {} });
     vi.stubGlobal(
       "fetch",
       vi.fn(() => {
@@ -177,12 +175,13 @@ describe("WebFetch model output", () => {
   });
 
   it("saves nothing through a link in the chat's work folder", async () => {
-    mockFs({
-      "/elsewhere": {},
-      [MOCK_WORKSPACE_DIRS.work]: {
-        [chatId]: { ".tool-output": mockFs.symlink({ path: "/elsewhere" }) },
-      },
-    });
+    const elsewhere = path.join(MOCK_WORKSPACE_ROOT, "elsewhere");
+    await resetMockWorkspace({ [elsewhere]: {}, [workFolder]: {} });
+    await fs.symlink(
+      elsewhere,
+      path.join(workFolder, ".tool-output"),
+      "junction",
+    );
     vi.stubGlobal(
       "fetch",
       vi.fn(
@@ -205,19 +204,18 @@ describe("WebFetch model output", () => {
       errorMessage: expect.stringContaining("symbolic link"),
       state: "failure",
     });
-    expect(await fs.readdir("/elsewhere")).toEqual([]);
+    expect(await fs.readdir(elsewhere)).toEqual([]);
   });
 });
 
 describe("WebFetch failures", () => {
   afterEach(() => {
     clearCachedPages();
-    mockFs.restore();
     vi.unstubAllGlobals();
   });
 
   async function fetchFailing(response: Response): Promise<string> {
-    mockFs({ [MOCK_WORKSPACE_DIRS.work]: { [chatId]: {} } });
+    await resetMockWorkspace({ [workFolder]: {} });
     vi.stubGlobal(
       "fetch",
       vi.fn(() => response),
@@ -293,10 +291,46 @@ describe("WebFetch failures", () => {
   });
 });
 
+describe("a page's charset", () => {
+  afterEach(() => {
+    clearCachedPages();
+    vi.unstubAllGlobals();
+  });
+
+  // 0xE9 is "é" in windows-1252 and no character at all in UTF-8.
+  it.each([
+    ["text/html", '<meta charset="windows-1252">', "Menu: é"],
+    [
+      "text/html",
+      '<meta http-equiv="Content-Type" content="text/html; charset=windows-1252">',
+      "Menu: é",
+    ],
+    ["text/html; charset=windows-1252", '<meta charset="utf-8">', "Menu: é"],
+    ["text/plain", '<meta charset="windows-1252">', "Menu: \uFFFD"],
+  ])("of %s with %s", async (contentType, meta, expected) => {
+    await resetMockWorkspace({ [workFolder]: {} });
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(
+        new Response(Buffer.from(`${meta}<p>Menu: \u00E9</p>`, "latin1"), {
+          headers: { "content-type": contentType },
+        }),
+      ),
+    );
+    const result = await runTool(WebFetch, {
+      chatId,
+      input: { url: "https://93.184.216.34/menu" },
+      model,
+      partId: StoreId.newPartId(),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const output = result._unsafeUnwrap();
+    expect(output.state === "success" && output.text).toContain(expected);
+  });
+});
+
 describe("WebFetch page cache", () => {
   afterEach(() => {
     clearCachedPages();
-    mockFs.restore();
     vi.unstubAllGlobals();
   });
 
@@ -308,7 +342,7 @@ describe("WebFetch page cache", () => {
       maxCharacters?: number;
     } = {},
   ) {
-    mockFs({ [MOCK_WORKSPACE_DIRS.work]: { [chatId]: {} } });
+    await resetMockWorkspace({ [workFolder]: {} });
     const fetchSpy = vi.fn(response);
     vi.stubGlobal("fetch", fetchSpy);
     const run = async (input: Record<string, unknown>) => {
@@ -414,12 +448,11 @@ describe("WebFetch page cache", () => {
 describe("WebFetch addresses", () => {
   afterEach(() => {
     clearCachedPages();
-    mockFs.restore();
     vi.unstubAllGlobals();
   });
 
   async function fetchFrom(url: string, fetchSpy: ReturnType<typeof vi.fn>) {
-    mockFs({ [MOCK_WORKSPACE_DIRS.work]: { [chatId]: {} } });
+    await resetMockWorkspace({ [workFolder]: {} });
     vi.stubGlobal("fetch", fetchSpy);
     const result = await runTool(WebFetch, {
       input: { url },
@@ -458,12 +491,11 @@ describe("WebFetch addresses", () => {
 describe("WebFetch links", () => {
   afterEach(() => {
     clearCachedPages();
-    mockFs.restore();
     vi.unstubAllGlobals();
   });
 
   async function markdownOf(html: string) {
-    mockFs({ [MOCK_WORKSPACE_DIRS.work]: { [chatId]: {} } });
+    await resetMockWorkspace({ [workFolder]: {} });
     vi.stubGlobal(
       "fetch",
       vi.fn(

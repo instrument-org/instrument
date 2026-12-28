@@ -32,6 +32,7 @@ import { type ChatId } from "../../src/schemas/chat-id";
 import { type SessionMessageDataPart } from "../../src/schemas/session/message-data-part";
 import { StoreId } from "../../src/schemas/store-id";
 import { type Assertion, defineEval } from "../harness";
+import { bashCall } from "../lib/seed-chat-history";
 import { fail, pass, said, treeSessions } from "./handoff";
 
 type Context = Parameters<Assertion["check"]>[0];
@@ -46,6 +47,8 @@ export async function seed(
   at: Date,
   text: string,
   extra: (messageId: StoreId.Message) => SessionMessagePart.Type[] = () => [],
+  /** What the reply's request measured, and the model that counted it. */
+  measured?: { inputTokens: number; modelId: string },
 ) {
   const id = StoreId.newMessageId();
   const textPart = {
@@ -73,46 +76,31 @@ export async function seed(
             createdAt: at,
             finishReason: "stop" as const,
             finishedAt: at,
-            modelId: "seeded",
+            modelId: measured?.modelId ?? "seeded",
             providerId: "seeded",
             sessionId,
+            ...(measured && {
+              usage: {
+                inputTokenDetails: {
+                  cacheReadTokens: undefined,
+                  cacheWriteTokens: undefined,
+                  noCacheTokens: undefined,
+                },
+                inputTokens: measured.inputTokens,
+                outputTokenDetails: {
+                  reasoningTokens: undefined,
+                  textTokens: undefined,
+                },
+                outputTokens: 100,
+                totalTokens: measured.inputTokens + 100,
+              },
+            }),
           },
           parts,
           role: "assistant" as const,
         };
   (await ChatWrites.saveMessageWithParts(message, chatId))._unsafeUnwrap();
   return id;
-}
-
-/** A finished bash call, as the records keep one. */
-function bashCall(
-  messageId: StoreId.Message,
-  sessionId: StoreId.Session,
-  at: Date,
-  command: string,
-  output: string,
-): SessionMessagePart.Type {
-  return {
-    input: { command, explanation: "running it", yieldMs: 10_000 },
-    metadata: {
-      createdAt: at,
-      endedAt: at,
-      id: StoreId.newPartId(),
-      messageId,
-      sessionId,
-    },
-    output: {
-      command,
-      commands: [command.split(" ")[0] ?? command],
-      durationMs: 4000,
-      exitCode: 0,
-      omittedBytes: 0,
-      output,
-    },
-    state: "output-available",
-    toolCallId: `call-${StoreId.newPartId()}`,
-    type: "tool-bash",
-  };
 }
 
 /** The ids of the chats each case seeded, for the link check. */

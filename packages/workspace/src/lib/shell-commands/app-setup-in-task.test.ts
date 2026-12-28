@@ -14,10 +14,7 @@ import { recordConnection } from "../apps/connection";
 import { readAppGuide, loadApp } from "../apps/store";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createAppCommand } from "./app";
-import {
-  APP_SETUP_IS_THE_CHATS,
-  APPS_ARE_THE_CHATS,
-} from "../../model-text/commands/app-command";
+import { APP_SETUP_IS_THE_CHATS } from "../../model-text/commands/app-command";
 
 // The checks that ask a server or a registry answer "can't tell", so no test
 // reaches the network.
@@ -156,13 +153,15 @@ describe("app setup from a task", () => {
     expect(task.stdout).not.toMatch(/app new|connect_app/);
 
     const chat = await app("chat", ["catalog", "linear"]);
-    expect(chat.stdout).toContain("set up: instrument app new linear");
+    expect(chat.stdout).toContain('connect_app with "linear"');
   });
 
   it("says a missing or unconnected app is the chat's to set up", async () => {
     const missing = await app("task", ["tools", "nowhere"]);
     expect(missing.exitCode).toBe(1);
-    expect(missing.stderr).toContain(APPS_ARE_THE_CHATS);
+    expect(missing.stderr).toBe(
+      'instrument app: No app is "nowhere". `instrument app list` lists the apps set up here. Where the work needs it: name "nowhere" in the needs fence that ends your last message.\n',
+    );
 
     await chatSetsUp("task-unconnected");
     const unconnected = await app("task", [
@@ -173,7 +172,9 @@ describe("app setup from a task", () => {
     ]);
     expect(unconnected.exitCode).toBe(1);
     expect(unconnected.stderr).toMatchInlineSnapshot(`
-      "instrument app: "task-unconnected" is not connected. Setting up and connecting apps is the chat's. End your last message with a needs fence naming the app and what it needs (set up, connected, or changed); the chat does it and sends you on.
+      "instrument app: "task-unconnected" has no API connected.
+      Also: https://example.com in a tab, where the user may be signed in. Once it loads, before anything else there, a sign-in included, record what you saw with \`instrument app site task-unconnected signed-in\` or \`signed-out\`.
+      Name "task-unconnected" in the needs fence that ends your last message.
       "
     `);
     expect(unconnected.stderr).not.toMatch(/connect_app|app test/);
@@ -184,7 +185,12 @@ describe("app setup from a task", () => {
       "GET",
       "/me",
     ]);
-    expect(chat.stderr).toContain("instrument app test");
+    expect(chat.stderr).toMatchInlineSnapshot(`
+      "instrument app: "task-unconnected" has no API connected.
+      Also: https://example.com in a tab, where the user may be signed in. Once it loads, before anything else there, a sign-in included, record what you saw with \`instrument app site task-unconnected signed-in\` or \`signed-out\`.
+      To connect its API: write its guide first, \`instrument app guide task-unconnected <<'EOF'\` with the whole guide on stdin, then connect_app with "task-unconnected".
+      "
+    `);
   });
 });
 
@@ -217,7 +223,7 @@ describe("app documents from a task", () => {
     const task = await app("task", args);
     expect(task.exitCode).toBe(1);
     expect(task.stderr).toMatchInlineSnapshot(`
-      "instrument app: "task-docs" needs a key from the user. Setting up and connecting apps is the chat's. End your last message with a needs fence naming the app and what it needs (set up, connected, or changed); the chat does it and sends you on.
+      "instrument app: "task-docs" needs a key from the user. Name "task-docs" in the needs fence that ends your last message.
       "
     `);
 

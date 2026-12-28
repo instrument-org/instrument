@@ -1,0 +1,18 @@
+{
+  "slug": "lawhub",
+  "name": "LawHub",
+  "tagline": "Official LSAT practice.",
+  "benefit": "check your PrepTests and scores",
+  "description": "LawHub, from the Law School Admission Council, has official LSAT practice tests and tools for applying to law school. Reached on the web: the user signs in to lawhub.org in Instrument's browser.",
+  "domain": "lawhub.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.lawhub.org",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Which PrepTests have I taken?",
+    "How have my scores changed?",
+    "What should I practice next?"
+  ]
+}

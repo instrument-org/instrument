@@ -42,6 +42,11 @@ export function getDesiredGuestSurfaces(): [
   return [...desiredSurfaces];
 }
 
+/** Whether an agent asked for the size the target's guest lays out at. */
+export function hasDesiredGuestSurface(targetId: BrowserTargetId): boolean {
+  return desiredSurfaces.has(targetId);
+}
+
 /**
  * What the target's guest is laid out at right now, or null before the renderer
  * has reported. Answers the window-dimension probe agent-browser makes, which

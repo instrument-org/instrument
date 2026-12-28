@@ -7,11 +7,13 @@ export function StripPopover({
   align,
   children,
   className,
+  sideOffset,
   style,
 }: {
   align: "end" | "start";
   children: ReactNode;
   className?: string;
+  sideOffset?: number;
   style?: CSSProperties;
 }) {
   return (
@@ -23,10 +25,16 @@ export function StripPopover({
         "rounded-lg border p-0 font-mono text-[11px] shadow-xl select-text",
         className,
       )}
+      // The panel itself takes the keyboard, not its first button: left on
+      // nothing, the keyboard goes to the chat's composer, which closes it.
       onOpenAutoFocus={(event) => {
         event.preventDefault();
+        if (event.currentTarget instanceof HTMLElement) {
+          event.currentTarget.focus({ preventScroll: true });
+        }
       }}
       side="top"
+      sideOffset={sideOffset}
       style={style}
     >
       {children}

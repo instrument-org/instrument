@@ -1,4 +1,3 @@
-import { cssZoomOf } from "@/client/lib/middle-truncate";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { RailMegaphoneIcon } from "@/client/components/icons/rail-megaphone-icon";
 import { useTheme } from "@/client/components/theme-provider";
@@ -293,10 +292,7 @@ export function CaptureLayer() {
             if (swipe && !swipe.thrown) {
               setSwipe({
                 ...swipe,
-                dx: Math.max(
-                  0,
-                  (event.clientX - swipe.from) / cssZoomOf(event.currentTarget),
-                ),
+                dx: Math.max(0, event.clientX - swipe.from),
               });
             }
           }}
@@ -421,21 +417,21 @@ export function CaptureLayer() {
                         void copyImage(thumbnail);
                       }}
                     >
-                      Copy image
+                      Copy Image
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() => {
                         void copyCaptureText(thumbnail, "agent");
                       }}
                     >
-                      Copy for an agent
+                      Copy for an Agent
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() => {
                         void copyCaptureText(thumbnail, "path");
                       }}
                     >
-                      Copy path
+                      Copy Path
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>

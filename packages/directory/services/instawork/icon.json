@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://s.instawork.com/static/favicon/apple-touch-icon.dc5a226baa3d.png",
+  "license": "trademark",
+  "look": {
+    "digest": "d79e056430cc2cd5931ed418d74b75bb26be094bdf5d6a3a764ed10aeb23fcaf",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.97,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

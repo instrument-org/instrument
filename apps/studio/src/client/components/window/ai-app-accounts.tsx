@@ -21,7 +21,6 @@ import {
   CONNECT_NAMES,
   connectLine,
   connectPageCopy,
-  GROK_CONNECT_COPY,
 } from "@/client/lib/connect-copy";
 import { toast } from "@/client/lib/toast";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
@@ -292,6 +291,8 @@ function usePlan({
   const start = (where: SignInDestinationOrLink, accountId?: string) => {
     signIn.start({
       accountId,
+      // One signed in to again leaves the default where it was.
+      asksDefaultModel: accountId === undefined,
       openPage,
       slug,
       where: where === "app" && !browser ? "external" : where,
@@ -446,11 +447,7 @@ function planAnswer(
     const title = connectPageCopy(outcome, provider)?.title;
     return title === undefined
       ? undefined
-      : `${title}. ${
-          provider === "grok"
-            ? GROK_CONNECT_COPY.requirement
-            : `${APP_NAME} only works with paid ${CONNECT_NAMES[provider]} plans.`
-        }`;
+      : `${title}. ${APP_NAME} only works with paid ${CONNECT_NAMES[provider]} plans.`;
   }
   return connectLine(outcome, provider);
 }

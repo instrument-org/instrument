@@ -172,7 +172,7 @@ describe("lists in the reply box", () => {
       "a long item that wraps onto a second line in this narrow box",
     );
     const item = document.querySelectorAll<HTMLElement>(".prompt-editor p")[1];
-    expect(item?.classList.contains("prompt-list-line")).toBe(true);
+    expect(item?.classList.contains("message-list-line")).toBe(true);
     const text = item?.firstChild;
     if (!item || !text) {
       throw new Error("the second item is not drawn");

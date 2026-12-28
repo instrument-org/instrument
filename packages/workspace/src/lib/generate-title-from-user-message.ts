@@ -31,7 +31,7 @@ import {
   isGatewayConnectFailure,
   isNonRetryableGatewayError,
 } from "./gateway-response-body";
-import { TASK_NAME_MAX_OUTPUT_TOKENS } from "./llm-token-limits";
+import { SHORT_ANSWER_MAX_OUTPUT_TOKENS } from "./llm-token-limits";
 import { truncateAtWordBoundary } from "./sanitize-model-text";
 import { textForMessage } from "./text-for-message";
 
@@ -197,7 +197,7 @@ export function generateTitleFromUserMessage({
           withRejected: rejected !== undefined,
           withReply: reply !== undefined,
         }),
-        maxOutputTokens: TASK_NAME_MAX_OUTPUT_TOKENS,
+        maxOutputTokens: SHORT_ANSWER_MAX_OUTPUT_TOKENS,
         model: aiSDKModel,
         prompt: userMessage,
         // Eight words off the top of a message the user already wrote is not
@@ -543,10 +543,10 @@ function buildSystemPrompt({
 
         A title you would keep can still misspell a name in it, because the opening was dictated or typed in a hurry. When a later message or the reply spells a person, product, place or app in the title differently, answer with the current title with only that name spelled as they spell it, every other word as it was, in place of KEEP. A later message that is nothing but the name is that correction. "Set up Fetchly price alerts", where a later message and the reply spell it Fechly, is answered Set up Fechly price alerts.
 
-        "Dinner ideas", answered with a lentil soup recipe → KEEP
-        "Fixing the leaking kitchen faucet", answered with steps to replace its cartridge → KEEP
-        "Photo IMG_2207", answered by reading it as a parking ticket and filling in the appeal → Parking ticket appeal
-        "Python list sorting", answered with how to sort a list in JavaScript → Sorting a list in JavaScript
+        "Dinner ideas", answered with a lentil soup recipe \u2192 KEEP
+        "Fixing the leaking kitchen faucet", answered with steps to replace its cartridge \u2192 KEEP
+        "Photo IMG_2207", answered by reading it as a parking ticket and filling in the appeal \u2192 Parking ticket appeal
+        "Python list sorting", answered with how to sort a list in JavaScript \u2192 Sorting a list in JavaScript
 
         Only when you rename does the answer follow the rules above.
         </current_title>`}`
@@ -583,33 +583,33 @@ function buildSystemPrompt({
   // to fit any task in the list.
   const examples = dedent`
     <examples>
-    "wat images are in here\n\nFolders attached by user: ~/Downloads" → Images in the Downloads folder
-    "what is in here\n\nFolders attached by user: ~/Library/Mobile Documents/com~apple~CloudDocs/Downloads" → Contents of iCloud Drive Downloads
-    "go through this and tell me what's safe to delete\n\nFolders attached by user: ~/Documents/Old Projects" → What's safe to delete in Old Projects
-    "pull the totals out of these into one sheet\n\nFiles attached by user: march-invoices.pdf, april-invoices.pdf" → Invoice totals from March and April
-    "are there duplicates in this?\n\nFiles attached by user: contacts-export.csv" → Duplicates in the contacts export
-    "clean this up and cut it to a page\n\nFiles attached by user: cover letter draft.docx" → Cover letter cut to one page
-    "stitch these together and drop the audio\n\nFiles attached by user: clip-1.mov, clip-2.mov" → Two clips stitched without audio
-    "summarize this for the board meeting thursday\n\nFiles attached by user: q3-report.pdf" → Q3 report for the board meeting
-    "is this a fair price for it\n\nOpen when sent:\n- 2019 Honda Civic EX, 42k miles (craigslist.org), on screen" → Price check on a 2019 Honda Civic EX
-    "compare this one to the cheaper model\n\nOpen when sent:\n- Sony WH-1000XM6 Wireless Headphones (bestbuy.com), on screen\n- Inbox (mail.google.com)" → Sony WH-1000XM6 vs. the cheaper model
-    "what's a good lentil soup recipe\n\nOpen when sent:\n- Inbox (mail.google.com), on screen" → Lentil soup recipe
-    "what's the best portable monitor for travel right now" → Best portable monitor for travel
-    "make me a birthday card for my dad, he sails" → Sailing birthday card for dad
-    "build me something to track when I water my plants" → Plant watering tracker app
-    "why is my disk still full after emptying the trash" → Why the disk is still full
-    "hey" →
-    "test" →
-    "hey\n\nOpen when sent:\n- Inbox (mail.google.com), on screen" →
+    "wat images are in here\n\nFolders attached by user: ~/Downloads" \u2192 Images in the Downloads folder
+    "what is in here\n\nFolders attached by user: ~/Library/Mobile Documents/com~apple~CloudDocs/Downloads" \u2192 Contents of iCloud Drive Downloads
+    "go through this and tell me what's safe to delete\n\nFolders attached by user: ~/Documents/Old Projects" \u2192 What's safe to delete in Old Projects
+    "pull the totals out of these into one sheet\n\nFiles attached by user: march-invoices.pdf, april-invoices.pdf" \u2192 Invoice totals from March and April
+    "are there duplicates in this?\n\nFiles attached by user: contacts-export.csv" \u2192 Duplicates in the contacts export
+    "clean this up and cut it to a page\n\nFiles attached by user: cover letter draft.docx" \u2192 Cover letter cut to one page
+    "stitch these together and drop the audio\n\nFiles attached by user: clip-1.mov, clip-2.mov" \u2192 Two clips stitched without audio
+    "summarize this for the board meeting thursday\n\nFiles attached by user: q3-report.pdf" \u2192 Q3 report for the board meeting
+    "is this a fair price for it\n\nOpen when sent:\n- 2019 Honda Civic EX, 42k miles (craigslist.org), on screen" \u2192 Price check on a 2019 Honda Civic EX
+    "compare this one to the cheaper model\n\nOpen when sent:\n- Sony WH-1000XM6 Wireless Headphones (bestbuy.com), on screen\n- Inbox (mail.google.com)" \u2192 Sony WH-1000XM6 vs. the cheaper model
+    "what's a good lentil soup recipe\n\nOpen when sent:\n- Inbox (mail.google.com), on screen" \u2192 Lentil soup recipe
+    "what's the best portable monitor for travel right now" \u2192 Best portable monitor for travel
+    "make me a birthday card for my dad, he sails" \u2192 Sailing birthday card for dad
+    "build me something to track when I water my plants" \u2192 Plant watering tracker app
+    "why is my disk still full after emptying the trash" \u2192 Why the disk is still full
+    "hey" \u2192
+    "test" \u2192
+    "hey\n\nOpen when sent:\n- Inbox (mail.google.com), on screen" \u2192
     </examples>
 
     <too_short>
     Each of these drops the detail that would tell it apart from its neighbors in a list. The longer one is the better title.
-    "Wikipedia link navigation" → "Navigate five linked Wikipedia pages"
-    "Documents folder contents" → "Images and PDFs in Documents"
-    "PDF conversion" → "Lease agreement as markdown"
-    "Photo edits" → "Scanned receipts cropped and straightened"
-    "Video" → "Rotating red square video"
+    "Wikipedia link navigation" \u2192 "Navigate five linked Wikipedia pages"
+    "Documents folder contents" \u2192 "Images and PDFs in Documents"
+    "PDF conversion" \u2192 "Lease agreement as markdown"
+    "Photo edits" \u2192 "Scanned receipts cropped and straightened"
+    "Video" \u2192 "Rotating red square video"
     </too_short>`;
 
   return dedent`

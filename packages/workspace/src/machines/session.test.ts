@@ -6,8 +6,8 @@ import {
 import { type AIGatewayModel } from "@instrument-org/ai-gateway";
 import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
-import mockFs from "mock-fs";
 import { ok, ResultAsync } from "neverthrow";
+import fs from "node:fs/promises";
 import path from "node:path";
 import { noop, pick } from "radashi";
 import {
@@ -31,6 +31,7 @@ import {
 import { setupAgent } from "../agents/create-agent";
 import { instrumentAgent } from "../agents/instrument";
 import { type AnyAgent } from "../agents/types";
+import { joinHostedLine } from "../lib/hosted-line";
 import {
   killSessionBackgroundProcesses,
   listBackgroundProcesses,
@@ -54,6 +55,7 @@ import {
   createMockChatConfig,
   MOCK_WORKSPACE_DIRS,
 } from "../test/helpers/mock-chat-config";
+import { resetMockWorkspace } from "../test/helpers/mock-workspace-files";
 import { sessionToShorthand } from "../test/helpers/session-to-shorthand";
 import { type WhenDoneSend } from "../lib/chat/when-done";
 import {
@@ -72,6 +74,12 @@ import { type WorkspaceActorRef } from "./workspace";
 vi.mock(import("ulid"));
 vi.mock(import("../lib/get-current-date"));
 vi.mock(import("dugite"));
+// Shorter than the product's, so a command a message moves to the background
+// goes there without a real wait.
+vi.mock(import("../lib/wait-interrupts"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  MESSAGE_GRACE_MS: 100,
+}));
 vi.mock(import("execa"), () => ({
   execa: vi.fn(),
 }));
@@ -99,7 +107,10 @@ function createManualModelStream() {
 }
 
 describe("sessionMachine", () => {
-  const chatFolder = "pj-test";
+  // A chat of each case's own: one case's last writes can land after it ends,
+  // and would be read back as the next one's messages.
+  let caseNumber = 0;
+  let chatFolder = "";
 
   /**
    * Runs the session as a chat's, where a question goes on a card; a task's
@@ -119,8 +130,8 @@ describe("sessionMachine", () => {
   function userMessage(
     text: string,
     sessionId: StoreId.Session = defaultSessionId,
+    messageId: StoreId.Message = StoreId.newMessageId(),
   ): SessionMessage.UserWithParts {
-    const messageId = StoreId.newMessageId();
     return {
       id: messageId,
       metadata: { createdAt: mockDate, sessionId },
@@ -267,11 +278,7 @@ describe("sessionMachine", () => {
   });
 
   afterEach(async () => {
-    // The chat's records stay folded in memory for as long as anything holds
-    // the chat, so letting go of it is what keeps one case's messages out of
-    // the next, which all of them write into the same session.
     await chatRecords().close(ChatIdSchema.parse(chatFolder));
-    mockFs.restore();
     vi.restoreAllMocks();
   });
 
@@ -414,6 +421,18 @@ describe("sessionMachine", () => {
       );
   }
 
+  /** How each turn a chat's records on disk hold ended, oldest first. */
+  async function writtenEnds(chatId: ChatId) {
+    const { sessions } = await foldChatInFolder(
+      path.join(MOCK_WORKSPACE_DIRS.chats, chatId),
+    );
+    return sessions.flatMap(({ turnRecords = [] }) =>
+      turnRecords.flatMap((record) =>
+        record.t === "turnEnded" ? [record.how] : [],
+      ),
+    );
+  }
+
   async function createAndRunTestMachine(
     options: Parameters<typeof createActorAndTask>[0],
   ) {
@@ -421,19 +440,16 @@ describe("sessionMachine", () => {
     return runTestMachine(result);
   }
 
-  beforeEach(() => {
-    mockFs({
-      [MOCK_WORKSPACE_DIRS.chats]: { [chatFolder]: {} },
-      [MOCK_WORKSPACE_DIRS.work]: {
-        [chatFolder]: {
-          "image.png": mockFs.load(
-            path.resolve(
-              import.meta.dirname,
-              "../../fixtures/assets/image.png",
-            ),
-          ),
-          "test.txt": "Hello, world!",
-        },
+  beforeEach(async () => {
+    caseNumber += 1;
+    chatFolder = `pj-test-${caseNumber}`;
+    await resetMockWorkspace({
+      [path.join(MOCK_WORKSPACE_DIRS.chats, chatFolder)]: {},
+      [path.join(MOCK_WORKSPACE_DIRS.work, chatFolder)]: {
+        "image.png": await fs.readFile(
+          path.resolve(import.meta.dirname, "../../fixtures/assets/image.png"),
+        ),
+        "test.txt": "Hello, world!",
       },
     });
   });
@@ -581,10 +597,61 @@ describe("sessionMachine", () => {
     });
     await runTestMachine(result);
     stop();
-    // Its messages and its agent, and nothing of the session itself: a
-    // session's own records are its header, where its context was reset, who
-    // stopped it and what it was told, and a turn writes none of those.
-    expect([...kinds].toSorted()).toEqual(["agent", "messages"]);
+    // Its messages, its agent, and its begin and end.
+    expect([...kinds].toSorted()).toEqual(["agent", "messages", "session"]);
+  });
+
+  it("writes that a turn began before its first request, and that it ended before its session is done", async () => {
+    const result = await createActorAndTask({
+      aiSDKModel: new MockLanguageModelV4({
+        doStream: async () => {
+          atRequest = await turns();
+          return {
+            rawCall: { rawPrompt: null, rawSettings: {} },
+            stream: simulateReadableStream({ chunks: [...finishChunks] }),
+          };
+        },
+      }),
+    });
+    const turns = async (): Promise<string[]> =>
+      (await ChatReads.turns(result))
+        ._unsafeUnwrap()
+        .map(({ ended, message, standing }) =>
+          [message, standing, ended?.how].join(" ").trim(),
+        );
+    let atRequest: string[] = [];
+    let atDone: ReturnType<typeof writtenEnds> | undefined;
+    const unsubscribe = publisher.subscribe("session.done", (payload) => {
+      if (payload.id === result.chatId) {
+        atDone ??= writtenEnds(result.chatId);
+      }
+    });
+
+    await runTestMachine(result);
+    unsubscribe();
+
+    expect(atRequest).toEqual([`${defaultQueuedMessage.id} atWork`]);
+    expect(await atDone).toEqual(["finished"]);
+    expect(await turns()).toEqual([`${defaultQueuedMessage.id} over finished`]);
+  });
+
+  it("writes that a turn finished though its message's id sorts after its reply's, as one a computer with a clock ahead wrote does", async () => {
+    const id = StoreId.MessageSchema.parse(`msg_${"7".padEnd(26, "Z")}`);
+    const result = await createActorAndTask({
+      chunkSets: [finishChunks],
+      queuedMessages: [userMessage("What do ferns need?", undefined, id)],
+    });
+    await runTestMachine(result);
+    expect(await writtenEnds(result.chatId)).toEqual(["finished"]);
+  });
+
+  it("writes that a turn whose requests all fail ended so", async () => {
+    const result = await createActorAndTask({
+      baseLLMRetryDelayMs: 0,
+      chunkSets: [],
+    });
+    await runTestMachine(result);
+    expect(await writtenEnds(result.chatId)).toEqual(["failed"]);
   });
 
   it("writes no reply when stopped as its agent starts", async () => {
@@ -604,6 +671,7 @@ describe("sessionMachine", () => {
           </user>
         </session>"
       `);
+    expect(await writtenEnds(result.chatId)).toEqual(["stopped"]);
   });
 
   it("keeps a message stopped before its turn starts unanswered, and says whose stop it was", async () => {
@@ -777,6 +845,7 @@ describe("sessionMachine", () => {
       timeout: 1000,
     });
     expect(agentRef.getSnapshot().status).toBe("stopped");
+    expect(await writtenEnds(result.chatId)).toEqual(["stopped"]);
   });
 
   // A turn stopped outright leaves nothing of the agent to write what its
@@ -908,6 +977,7 @@ describe("sessionMachine", () => {
         ask.kind === "question" ? ask.question : ask.kind,
       ),
     ).toEqual(["What would you like to do next?"]);
+    expect(await writtenEnds(result.chatId)).toEqual(["card"]);
   });
 
   /** Why each reply a session's turn cut off was cut off, oldest first. */
@@ -1073,16 +1143,47 @@ describe("sessionMachine", () => {
     expect(
       reply?.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])),
     ).toEqual(["Half of the answer"]);
+    expect(await writtenEnds(result.chatId)).toEqual(["stopped"]);
   });
 
   it("retries a request that times out, each attempt cut off for the timeout", async () => {
+    const clock = new SimulatedClock();
     const chunkTimeoutMs = 200;
-    const session = await createAndRunTestMachine({
+    let asked = 0;
+    const result = await createActorAndTask({
+      actorOptions: { clock },
+      aiSDKModel: new MockLanguageModelV4({
+        doStream: () => {
+          asked += 1;
+          const chunks = asked === 3 ? readFileChunks : finishChunks;
+          return Promise.resolve({
+            rawCall: { rawPrompt: null, rawSettings: {} },
+            stream:
+              asked <= 2
+                ? createManualModelStream().stream
+                : simulateReadableStream<Part>({
+                    chunks: [...chunks, streamFinishChunk],
+                  }),
+          });
+        },
+      }),
       baseLLMRetryDelayMs: 0,
-      chunkSets: [readFileChunks, readFileChunks, readFileChunks, finishChunks],
-      initialChunkDelaysMs: [chunkTimeoutMs * 2, chunkTimeoutMs * 2, 1, 1],
       llmRequestChunkTimeoutMs: chunkTimeoutMs,
     });
+    result.actor.start();
+    for (const attempt of [1, 2]) {
+      await vi.waitFor(() => {
+        // Lets the retry's delay of nothing pass.
+        clock.increment(0);
+        expect(asked).toBe(attempt);
+      });
+      clock.increment(chunkTimeoutMs);
+    }
+    await vi.waitFor(() => {
+      clock.increment(0);
+      expect(asked).toBeGreaterThanOrEqual(3);
+    });
+    const session = await runTestMachine(result);
     // Cut off by its request timing out, which nobody asked for.
     expect(abortReasons(session)).toEqual(["timeout", "timeout"]);
 
@@ -1102,6 +1203,50 @@ describe("sessionMachine", () => {
         "<text state="done">I'm done.</text>",
       ]
     `);
+  });
+
+  it("starts a request's allowed silence once it leaves the app's own line", async () => {
+    const clock = new SimulatedClock();
+    const chunkTimeoutMs = 100;
+    let asked = 0;
+    const result = await createActorAndTask({
+      actorOptions: { clock },
+      aiSDKModel: new MockLanguageModelV4({
+        doStream: () => {
+          asked += 1;
+          return Promise.resolve({
+            rawCall: { rawPrompt: null, rawSettings: {} },
+            stream: createManualModelStream().stream,
+          });
+        },
+      }),
+      llmRequestChunkTimeoutMs: chunkTimeoutMs,
+    });
+    const leaveLine = joinHostedLine(result.sessionId);
+    result.actor.start();
+    await vi.waitFor(() => {
+      expect(asked).toBe(1);
+    });
+    const agentRef = result.actor.getSnapshot().context.agentRef;
+    if (!agentRef) {
+      throw new Error("Expected agent ref");
+    }
+    const isStreaming = () =>
+      agentRef.getSnapshot().matches({ LLMStreaming: "Streaming" });
+
+    clock.increment(chunkTimeoutMs);
+    clock.increment(chunkTimeoutMs - 1);
+    expect(isStreaming()).toBe(true);
+
+    leaveLine();
+    clock.increment(chunkTimeoutMs - 1);
+    expect(isStreaming()).toBe(true);
+    clock.increment(1);
+    expect(isStreaming()).toBe(false);
+
+    result.actor.send({ type: "stop" });
+    clock.increment(REQUEST_ABORT_BACKSTOP_MS);
+    await waitFor(result.actor, (state) => state.status === "done");
   });
 
   // A request held up past its backstop is left behind still running, and the
@@ -1408,6 +1553,7 @@ describe("sessionMachine", () => {
           "<error>This action was stopped by you.</error>",
         ]
       `);
+      expect(await writtenEnds(result.chatId)).toEqual(["stopped"]);
     });
 
     // What waits behind a turn the person stops is kept but not run: a
@@ -1468,7 +1614,7 @@ describe("sessionMachine", () => {
           "<assistant finishReason="stop" tokens="13" model="mock-model-id" provider="instrument">",
           "<step-start step="1" />",
           "<tool tool="write_file" state="output-error" callId="test-call-2">",
-          "<error>This action was interrupted by a newer message from the user, and may not have finished.</error>",
+          "<error>This action was interrupted by a newer message, and may not have finished.</error>",
           "<user>",
           "<text>Make it about a submarine captain instead.</text>",
           "<data-modelChange from="mock-model-id" to="switched-model-id" />",
@@ -1477,6 +1623,7 @@ describe("sessionMachine", () => {
           "<text state="done">I'm done.</text>",
         ]
       `);
+      expect(await writtenEnds(result.chatId)).toEqual(["stopped", "finished"]);
     });
 
     // A message sent while the agent is inside a tool call is written into

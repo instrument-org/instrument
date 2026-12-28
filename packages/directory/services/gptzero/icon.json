@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.gptzero.me/logo192.png",
+  "license": "trademark",
+  "look": {
+    "digest": "2db230a9f95c1ed73e459ab500a312fefba803effd2cdba7e2b87979401c4cdc",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

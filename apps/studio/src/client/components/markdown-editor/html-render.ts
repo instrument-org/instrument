@@ -16,6 +16,7 @@
 //   that structure from the plugin's node decorations.
 // - A source popover: clicking a rendered node (or its "HTML" tab) edits that
 //   node's source, and only that node's.
+import { shownName } from "@instrument-org/shared";
 import {
   BLOCKED_IMAGE_CHIP_CLASS,
   fileImageNotLoadedReason,
@@ -33,7 +34,6 @@ import {
   shift,
   size,
 } from "@floating-ui/dom";
-import { cssZoomOf } from "@/client/lib/middle-truncate";
 import { mountFloat, placeFloat } from "./placement";
 import { type Node as PMNode } from "@milkdown/kit/prose/model";
 import {
@@ -641,10 +641,9 @@ export function openSourcePopover(
     }
   };
   const float = mountFloat(box, anchor, commit);
-  const zoom = cssZoomOf(box);
   const fit = () => {
     area.style.height = "auto";
-    area.style.height = `${Math.min(area.scrollHeight + 2, (window.innerHeight * 0.5) / zoom)}px`;
+    area.style.height = `${Math.min(area.scrollHeight + 2, window.innerHeight * 0.5)}px`;
   };
   fit();
   // Kept inside the window as it opens and as the source grows: on the side
@@ -657,7 +656,7 @@ export function openSourcePopover(
         shift({ crossAxis: true, padding: 8 }),
         size({
           apply({ availableHeight }) {
-            box.style.maxHeight = `${Math.max(availableHeight / zoom, 120)}px`;
+            box.style.maxHeight = `${Math.max(availableHeight, 120)}px`;
           },
           padding: 8,
         }),
@@ -837,7 +836,7 @@ export function createHtmlView({
       if (hostPath === undefined) {
         continue;
       }
-      const name = hostPath.split(/[/\\]/).at(-1) ?? hostPath;
+      const name = shownName(hostPath);
       const missing = el(
         "span",
         "md-html-image-missing",

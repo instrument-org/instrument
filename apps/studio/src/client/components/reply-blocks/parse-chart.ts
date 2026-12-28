@@ -1,3 +1,4 @@
+import { type CopiedChart } from "@/client/lib/clean-html";
 import { displayLocale } from "@/client/lib/display-locale";
 import { type ParsedTable, parseTable } from "./parse-body";
 import { parseValue } from "./parse-value";
@@ -253,3 +254,21 @@ export const formatValue = (
 /** A value with its unit around it and a minus sign before both, for a value read off the scale. */
 export const withUnit = (text: string, unit: Unit) =>
   `${/^[-\u2212]/.test(text) ? "\u2212" : ""}${unit.prefix}${text.replace(/^[-\u2212]/, "")}${unit.suffix}`;
+
+/** A chart's title and its table, each value as its label shows it, for `cleanHtml` to copy in place of the drawing. */
+export const copiedChart = ({ labels, series, table, title, unit }: Chart) =>
+  JSON.stringify({
+    rows: [
+      table.head.map((cell) => plainTextOf(cell)),
+      ...labels.map((label, row) => [
+        label,
+        ...series.map(({ decimals, texts, values }) => {
+          const value = values[row] ?? null;
+          return value === null
+            ? ""
+            : formatValue(texts[row] ?? "", value, unit, decimals);
+        }),
+      ]),
+    ],
+    title,
+  } satisfies CopiedChart);

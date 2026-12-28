@@ -1,0 +1,18 @@
+{
+  "slug": "tailor-brands",
+  "name": "Tailor Brands",
+  "tagline": "Logos and business formation.",
+  "benefit": "check your business setup and brand",
+  "description": "Tailor Brands helps people start a business: forming an LLC, logos, a website, and other business tasks. Reached on the web: the user signs in to tailorbrands.com in Instrument's browser.",
+  "domain": "tailorbrands.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://studio.tailorbrands.com",
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "What’s left to set up my LLC?",
+    "Download my logo files",
+    "Which subscriptions do I have?"
+  ]
+}

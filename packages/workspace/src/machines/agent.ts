@@ -18,8 +18,10 @@ import { type AnyAgent } from "../agents/types";
 import { createAssignEventError } from "../lib/assign-event-error";
 import { ChatReads } from "../lib/chat-reads";
 import { ChatWrites } from "../lib/chat-writes";
+import { turnOutcome } from "../lib/chat/turn-outcome";
 import { getCurrentDate } from "../lib/get-current-date";
 import { getErrorAction } from "../lib/get-error-action";
+import { inHostedLineSince } from "../lib/hosted-line";
 import { MAX_RETRY_AFTER_MS, retryDelayMs } from "../lib/provider-retry";
 import { isToolPart } from "../lib/is-tool-part";
 import { logUnhandledEvent } from "../lib/log-unhandled-event";
@@ -206,9 +208,32 @@ export const agentMachine = setup({
       );
     }),
 
-    landRecords: fromPromise<void, { chatId: ChatId }>(({ input }) =>
-      ChatWrites.landed(input.chatId),
-    ),
+    /**
+     * Writes that the turn ended, and how, from what it replied, then waits
+     * for everything it wrote to land.
+     */
+    endTurn: fromPromise<
+      void,
+      {
+        error: unknown;
+        sessionId: StoreId.Session;
+        chatId: ChatId;
+        wasStopped: boolean;
+      }
+    >(async ({ input: { chatId, sessionId, ...ended } }) => {
+      const here = chatRecords().device;
+      const turns = await ChatReads.turns({ chatId, sessionId });
+      const turn = turns.unwrapOr([]).findLast(({ device }) => device === here);
+      const written = await ChatWrites.turnEnded(
+        chatId,
+        sessionId,
+        turnOutcome({ ...ended, replies: turn?.replies ?? [] }),
+      );
+      await ChatWrites.landed(chatId);
+      if (written.isErr()) {
+        throw new Error(written.error.message);
+      }
+    }),
 
     llmRequestLogic,
 
@@ -235,10 +260,17 @@ export const agentMachine = setup({
       void,
       {
         agent: AnyAgent;
+        parentMessageId: StoreId.Message;
         sessionId: StoreId.Session;
         chatId: ChatId;
       }
     >(async ({ input, signal }) => {
+      const began = await ChatWrites.turnBegan(input.chatId, input.sessionId, {
+        after: input.parentMessageId,
+      });
+      if (began.isErr()) {
+        throw new Error(began.error.message);
+      }
       return input.agent.onStart({
         sessionId: input.sessionId,
         signal,
@@ -466,7 +498,7 @@ export const agentMachine = setup({
       /** Messages waiting for the next point between steps; see `steer`. */
       steeringMessages: SessionMessage.UserWithParts[];
       stepCount: number;
-      /** Set when a stop, rather than an error or the end of the turn, ends the run. */
+      /** Set when a stop, or an error no attempt after it can fix, ends the run. */
       stopReason?: StopReason;
       chatId: ChatId;
       toolCallQueue: SessionMessagePart.ToolPartInputAvailable[];
@@ -479,6 +511,8 @@ export const agentMachine = setup({
        * answered by the same request again.
        */
       refusedForSize: boolean;
+      /** A stop ended the turn, rather than one that came as it was finishing. */
+      wasStopped: boolean;
     },
     events: {} as AgentMachineEvent,
     input: {} as {
@@ -515,6 +549,7 @@ export const agentMachine = setup({
     stepCount: 0,
     chatId: input.chatId,
     toolCallQueue: [],
+    wasStopped: false,
   }),
   id: "agent",
   initial: "Starting",
@@ -556,6 +591,7 @@ export const agentMachine = setup({
       // with no reason, by an error-driven finish.
       actions: assign({
         stopReason: ({ event }) => event.reason ?? "manual",
+        wasStopped: true,
       }),
       target: ".Finishing",
     },
@@ -622,7 +658,10 @@ export const agentMachine = setup({
         // `MaybeExecutingToolCalls` routes to `Finishing` once they are done.
         stop: {
           actions: enqueueActions(({ context, enqueue, event }) => {
-            enqueue.assign({ stopReason: event.reason ?? "manual" });
+            enqueue.assign({
+              stopReason: event.reason ?? "manual",
+              wasStopped: true,
+            });
             for (const id of context.runningToolCallActorIds) {
               enqueue.sendTo(id, { reason: event.reason, type: "stop" });
             }
@@ -664,22 +703,27 @@ export const agentMachine = setup({
               stopReason: context.stopReason,
               chatId: context.chatId,
             }),
-            onDone: "LandingRecords",
-            onError: { actions: "assignEventError", target: "LandingRecords" },
+            onDone: "EndingTurn",
+            onError: { actions: "assignEventError", target: "EndingTurn" },
             src: "finalizeDanglingToolCalls",
           },
         },
         /**
-         * The turn is over once what it wrote is in the chat's files, so
-         * everything that hears `agent.done` (the session's end, and the
-         * wake, retitle and unread mark it starts) reads all of it.
+         * The turn is over once its end and all it wrote are in the chat's
+         * files, so everything that hears `agent.done` (the session's end,
+         * and the wake, retitle and unread mark it starts) reads all of it.
          */
-        LandingRecords: {
+        EndingTurn: {
           invoke: {
-            input: ({ context }) => ({ chatId: context.chatId }),
+            input: ({ context }) => ({
+              error: context.error,
+              sessionId: context.sessionId,
+              chatId: context.chatId,
+              wasStopped: context.wasStopped,
+            }),
             onDone: "#agent.Done",
-            onError: "#agent.Done",
-            src: "landRecords",
+            onError: { actions: "assignEventError", target: "#agent.Done" },
+            src: "endTurn",
           },
         },
         MaybeFinalizingDanglingToolCalls: {
@@ -693,7 +737,7 @@ export const agentMachine = setup({
                 !context.partsLeftBehind &&
                 context.stopReason === undefined &&
                 context.toolCallQueue.length === 0,
-              target: "LandingRecords",
+              target: "EndingTurn",
             },
             { target: "FinalizingDanglingToolCalls" },
           ],
@@ -831,7 +875,10 @@ export const agentMachine = setup({
       on: {
         stop: {
           actions: [
-            assign({ stopReason: ({ event }) => event.reason ?? "manual" }),
+            assign({
+              stopReason: ({ event }) => event.reason ?? "manual",
+              wasStopped: true,
+            }),
             ({ context, event }) => {
               context.requestStop?.abort(event.reason ?? "manual");
             },
@@ -852,21 +899,31 @@ export const agentMachine = setup({
             stop: {
               actions: assign({
                 stopReason: ({ event }) => event.reason ?? "manual",
+                wasStopped: true,
               }),
             },
           },
         },
         Streaming: {
           after: {
-            llmRequestChunkTimeoutMs: {
-              actions: [
-                assign({ retryable: true }),
-                ({ context }) => {
-                  context.requestStop?.abort("timeout");
-                },
-              ],
-              target: "Aborting",
-            },
+            llmRequestChunkTimeoutMs: [
+              {
+                // Still in the app's own line, so no provider has gone quiet.
+                guard: ({ context }) =>
+                  inHostedLineSince(context.sessionId) !== undefined,
+                reenter: true,
+                target: "Streaming",
+              },
+              {
+                actions: [
+                  assign({ retryable: true }),
+                  ({ context }) => {
+                    context.requestStop?.abort("timeout");
+                  },
+                ],
+                target: "Aborting",
+              },
+            ],
           },
           on: {
             // Starts the chunk timeout over.
@@ -1032,6 +1089,7 @@ export const agentMachine = setup({
       invoke: {
         input: ({ context }) => ({
           agent: context.agent,
+          parentMessageId: context.parentMessageId,
           sessionId: context.sessionId,
           chatId: context.chatId,
         }),

@@ -459,9 +459,18 @@ export function CaptureEditor({ capture }: { capture: Capture }) {
     >
       <DialogContent
         className="flex flex-col gap-0 p-0"
+        edits={changed ? "unsaved" : undefined}
         maxHeight="56rem"
         maxWidth="84rem"
         onKeyDown={(event) => {
+          // A key pressed in the question about discarding is that dialog's,
+          // though React hands it on here.
+          if (
+            !(event.target instanceof Node) ||
+            !event.currentTarget.contains(event.target)
+          ) {
+            return;
+          }
           if (commandKeyHeld(event) && event.key === "z") {
             event.preventDefault();
             undo();
@@ -563,21 +572,21 @@ export function CaptureEditor({ capture }: { capture: Capture }) {
                     void copy();
                   }}
                 >
-                  Copy image
+                  Copy Image
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => {
                     void copyText("agent");
                   }}
                 >
-                  Copy for an agent
+                  Copy for an Agent
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => {
                     void copyText("path");
                   }}
                 >
-                  Copy path
+                  Copy Path
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

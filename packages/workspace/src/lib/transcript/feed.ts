@@ -80,20 +80,60 @@ export type InstructionsChangesByMessage = ReadonlyMap<
 const TURNS_PER_PAGE = 8;
 
 /**
+ * Where the last `turns` turns of `messages` before `upTo` start, or further up
+ * where a turn holding one of `through` does.
+ */
+function pageStart(
+  messages: readonly (Parameters<typeof opensTurn>[0] & {
+    id: StoreId.Message;
+  })[],
+  {
+    through = [],
+    turns = TURNS_PER_PAGE,
+    upTo = messages.length,
+  }: { through?: readonly StoreId.Message[]; turns?: number; upTo?: number },
+): number {
+  const wanted = new Set(through);
+  const first =
+    wanted.size === 0 ? -1 : messages.findIndex(({ id }) => wanted.has(id));
+  let start = upTo;
+  let opened = 0;
+  let isWhole = false;
+  while (
+    start > 0 &&
+    (opened < turns || (first !== -1 && (start > first || !isWhole)))
+  ) {
+    start--;
+    const message = messages[start];
+    isWhole = message !== undefined && opensTurn(message);
+    if (isWhole) {
+      opened++;
+    }
+  }
+  return start;
+}
+
+/**
  * The messages of the last `turns` turns of `messages` (a whole session, oldest
  * first), up to `before` when it is given, and how many are left above them.
+ * With `through`, as many more turns as it takes to have those messages.
  */
 export function lastTurnsOf(
   messages: readonly SessionMessage.WithParts[],
   {
     before,
+    chatId,
     sessionId,
-    turns = TURNS_PER_PAGE,
+    through,
+    turns,
     writtenOn,
   }: {
     before?: StoreId.Message;
+    /** The chat read, whose own moves between projects are not told as news. */
+    chatId?: ChatId | undefined;
     /** The session read, whose own turns `olderTurns` counts; every turn without it. */
     sessionId?: StoreId.Session;
+    through?: readonly StoreId.Message[];
     turns?: number;
     writtenOn?: WrittenOnByMessage;
   } = {},
@@ -103,15 +143,7 @@ export function lastTurnsOf(
       ? messages.length
       : messages.findIndex((message) => message.id === before);
   const upTo = end === -1 ? messages.length : end;
-  let start = upTo;
-  let opened = 0;
-  while (start > 0 && opened < turns) {
-    start--;
-    const message = messages[start];
-    if (message && opensTurn(message)) {
-      opened++;
-    }
-  }
+  const start = pageStart(messages, { through, turns, upTo });
   let olderTurns = 0;
   for (const message of messages.slice(0, start)) {
     if (
@@ -121,7 +153,7 @@ export function lastTurnsOf(
       olderTurns++;
     }
   }
-  const changes = instructionsChanges(messages);
+  const changes = instructionsChanges(messages, chatId);
   return {
     hasOlder: start > 0,
     messages: messages.slice(start, upTo).flatMap((message) => {
@@ -137,22 +169,16 @@ export function lastTurnsOf(
 
 /**
  * `feed` down to the page a reader is first sent, its last `TURNS_PER_PAGE`
- * turns, with the turns it drops counted above it as `lastTurnsOf` counts
- * them for `sessionId`. The same object when it holds no more than that.
+ * turns and as many more as it takes to have `through`, with the turns it
+ * drops counted above it as `lastTurnsOf` counts them for `sessionId`. The same
+ * object when it holds no more than that.
  */
 export function lastPageOf(
   feed: TranscriptFeed,
   sessionId: StoreId.Session,
+  through: readonly StoreId.Message[] = [],
 ): TranscriptFeed {
-  let start = feed.messages.length;
-  let opened = 0;
-  while (start > 0 && opened < TURNS_PER_PAGE) {
-    start--;
-    const message = feed.messages[start];
-    if (message && opensTurn(message)) {
-      opened++;
-    }
-  }
+  const start = pageStart(feed.messages, { through });
   if (start === 0) {
     return feed;
   }
@@ -182,12 +208,13 @@ export class TranscriptProjection {
 
   /**
    * `sessionId` is the session read, whose own turns the first page counts
-   * above it, and `chatId` its chat, without which no file is known to be the
-   * person's.
+   * above it, `chatId` its chat, without which no file is known to be the
+   * person's, and `through` messages the first page reaches back to.
    */
   constructor(
     private readonly sessionId?: StoreId.Session,
     private readonly chatId?: ChatId,
+    private readonly through: readonly StoreId.Message[] = [],
   ) {}
 
   /** The first thing a reader is sent. */
@@ -196,7 +223,9 @@ export class TranscriptProjection {
     writtenOn?: WrittenOnByMessage,
   ): TranscriptFeedEvent {
     const feed = lastTurnsOf(messages, {
+      chatId: this.chatId,
       sessionId: this.sessionId,
+      through: this.through,
       writtenOn,
     });
     this.sent.clear();

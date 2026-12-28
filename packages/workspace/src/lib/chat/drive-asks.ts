@@ -24,7 +24,12 @@ import { recordAction } from "../actions/log";
 import { recordAnswer } from "../actions/read";
 import { appEventOf } from "../apps/changed";
 import { appChanged } from "../apps/changed";
-import { readConnection, recordConnection } from "../apps/connection";
+import { isSameRow, rowAsk } from "../apps/card-row";
+import {
+  readConnection,
+  recordConnection,
+  recordHostsAnswered,
+} from "../apps/connection";
 import { signInProgress } from "../apps/sign-in-group";
 import { signInsSettled } from "../../model-text/notes/sign-in-progress-model-text";
 import { ChatReads } from "../chat-reads";
@@ -67,9 +72,11 @@ import {
   changeAsk,
   chatAskStates,
   computerName,
+  dismissAsk,
   releaseQuestions,
   thisDevice,
 } from "./asks";
+import { askLine } from "../choose-call";
 import { isWorking } from "./activity";
 import { listChatIds } from "./chat-records";
 import { chatAskStatesOf } from "./chats";
@@ -191,7 +198,7 @@ async function step(
     // A question written past was answered in that message, which the call
     // records for the card to say.
     if (state.replied && ask.kind === "question") {
-      await markAnsweredInReply(chatId, ask);
+      await markClosedUnanswered(chatId, ask, { inReply: true });
     }
     return close(chatId, ask.id, { kind: "left" }, undefined, true);
   }
@@ -254,17 +261,19 @@ async function step(
   ) {
     // Not now from another device: this computer turns down every app on
     // the card not connected or turned down already, as read now, as its
-    // own Not now does, and the card settles. A Grok plan row is turned
-    // down on the card alone (`refreshSignIn`), never on X's connection.
+    // own Not now does, and the card settles. Turning down a row asking for
+    // a Grok plan, or for an app's key to go to further addresses, leaves the
+    // app connected: the addresses are kept as turned down beside its
+    // connection, and the plan on the card alone (`refreshSignIn`).
     for (const app of (await signInProgress(ask.apps)) ?? []) {
       if (app.standing !== "connected" && app.standing !== "declined") {
-        if (app.plan === undefined) {
+        if (app.hosts !== undefined) {
+          await recordHostsAnswered(app.slug, app.hosts, "declined");
+        } else if (app.plan === undefined) {
           await recordConnection(app.slug, { status: "declined" });
         }
-        await appChanged(app.slug, {
-          event: "declined",
-          ...(app.plan && { plan: app.plan }),
-        });
+        const { slug, ...asked } = rowAsk(app);
+        await appChanged(slug, { event: "declined", ...asked });
       }
     }
     return refreshSignIn(chatId, ask.id, undefined, workspaceRef);
@@ -569,10 +578,14 @@ async function writeOntoCall(
   }
 }
 
-/** Writes onto a question's call that the person's message in the chat answered it. */
-async function markAnsweredInReply(
+/**
+ * Writes onto a question's call how its card closed with no answer on it: the
+ * person's message in the chat answered it, or the agent took it down.
+ */
+async function markClosedUnanswered(
   chatId: ChatId,
   ask: Extract<AskRecord, { kind: "question" }>,
+  how: { inReply: true } | { withdrawn: true },
 ): Promise<void> {
   const [asker] = ask.askers;
   if (asker === undefined) {
@@ -590,7 +603,7 @@ async function markAnsweredInReply(
       part.state === "output-available" &&
       "asked" in part.output &&
       part.output.answer === undefined
-        ? { ...part, output: { ...part.output, inReply: true as const } }
+        ? { ...part, output: { ...part.output, ...how } }
         : part,
   );
   if (written.isErr()) {
@@ -1089,15 +1102,14 @@ export async function refreshSignIn(
   }
   const { ask } = state;
   const taken = ask.stage.is === "taken" ? ask.stage.answer : undefined;
-  // A Grok plan row's decline is kept on the card, never on X's own
-  // connection, which is its site's: Not now from any device (the ask
-  // taken) turns it down, and so does the event of the plan turned down.
+  // The decline of a row asking for a Grok plan, or for a key to go to
+  // further addresses, is read from the card, since the app itself stays
+  // connected: Not now from any device (the ask taken) turns it down, and
+  // so does the event of the same row turned down.
   const asked = ask.apps.map((app) =>
-    app.plan !== undefined &&
+    (app.plan !== undefined || app.hosts !== undefined) &&
     (taken !== undefined ||
-      (event?.event === "declined" &&
-        event.plan === app.plan &&
-        event.slug === app.slug))
+      (event?.event === "declined" && isSameRow(event, app)))
       ? { ...app, standing: "declined" as const }
       : app,
   );
@@ -1113,7 +1125,11 @@ export async function refreshSignIn(
     );
   }
   const card = ask.apps.length > 1 || ask.notOnCard !== undefined;
-  if (event?.event === "failed" || !signInsSettled(progress)) {
+  // News of the app that no row here asked about (its key saved again, with
+  // a card up for a further address) moves the rows and is not their answer.
+  const answer =
+    event && progress.some((app) => isSameRow(app, event)) ? event : undefined;
+  if (answer?.event === "failed" || !signInsSettled(progress)) {
     // Rows that did not change write nothing, so nothing goes round again.
     const wrote = await write(chatId, ask.id, ({ ask: now }) =>
       now.kind === "sign-in" &&
@@ -1122,9 +1138,9 @@ export async function refreshSignIn(
         ? { ...now, apps: progress }
         : undefined,
     );
-    if (event?.event === "failed") {
+    if (answer?.event === "failed") {
       await wakeChatForApp(
-        [event],
+        [answer],
         workspaceRef,
         chatId,
         card ? { signIns: progress } : {},
@@ -1132,18 +1148,18 @@ export async function refreshSignIn(
     }
     return wrote;
   }
-  const others = progress.filter((app) => app.slug !== event?.slug);
+  const others = progress.filter(
+    (app) => answer === undefined || !isSameRow(app, answer),
+  );
   const events = [
-    ...(event ? [event] : []),
+    ...(answer ? [answer] : []),
     ...(await Promise.all(
-      others.map((app) =>
-        app.standing === "connected"
-          ? connectedEvent(app.slug, ask.askedAt, app.plan)
-          : appEventOf(app.slug, {
-              event: "declined",
-              ...(app.plan && { plan: app.plan }),
-            }),
-      ),
+      others.map((app) => {
+        const { slug, ...told } = rowAsk(app);
+        return app.standing === "connected"
+          ? connectedEvent(slug, ask.askedAt, told)
+          : appEventOf(slug, { event: "declined", ...told });
+      }),
     )),
   ];
   return write(chatId, ask.id, ({ ask: now }) =>
@@ -1172,7 +1188,8 @@ type AppEventLine = SessionMessageDataPart.AppEventDataPart["events"][number];
 
 /**
  * An app's connection told as the event that made it, as `announceConnected`
- * tells it; for a row asking for the Grok plan, the plan signing in. The
+ * tells it; for a row asking for the Grok plan, the plan signing in, and for
+ * one asking for its key to go to further addresses, that it may. The
  * other sites its sign-in left cookies on go with it only when that sign-in
  * came after the card asked (`since`), as an app signed in earlier on a card
  * of several apps did, whose own event woke nothing; an earlier sign-in's
@@ -1181,10 +1198,10 @@ type AppEventLine = SessionMessageDataPart.AppEventDataPart["events"][number];
 async function connectedEvent(
   slug: string,
   since: Date,
-  plan: "grok" | undefined,
+  asked: Omit<ReturnType<typeof rowAsk>, "slug">,
 ): Promise<AppEventLine> {
-  if (plan !== undefined) {
-    return appEventOf(slug, { event: "connected", plan });
+  if (asked.plan !== undefined || asked.hosts !== undefined) {
+    return appEventOf(slug, { event: "connected", ...asked });
   }
   const connection = await readConnection(slug);
   const { signInCookieSites, ...told } = await appEventOf(slug, {
@@ -1222,6 +1239,39 @@ export async function declineSignInAsk(
   if (state.ask.device === thisDevice()) {
     await driveAsks(chatId, workspaceRef);
   }
+}
+
+/**
+ * Takes one of the chat's questions down unanswered, as its agent asks once
+ * what happened since has settled it, waking nobody, and answers the
+ * question. One with an answer given, or that no longer waits on the person,
+ * is refused. Only the question's own computer writes its call, so another's
+ * closes there saying no more than that it had no answer.
+ */
+export async function withdrawQuestion(
+  chatId: ChatId,
+  askId: string,
+): Promise<string> {
+  const state = (await chatAskStates(chatId)).find(
+    ({ ask }) => ask.kind === "question" && ask.id === askId,
+  );
+  if (state?.ask.kind !== "question") {
+    throw new Error(`No question of yours has the id ${askId}.`);
+  }
+  const { ask, live, pending } = state;
+  if (pending !== undefined || ask.stage.is === "taken") {
+    throw new Error(
+      "The user already answered that question. Their answer reaches you as a message of its own.",
+    );
+  }
+  if (!live) {
+    throw new Error("That question is no longer up.");
+  }
+  await dismissAsk(chatId, askId);
+  if (ask.device === thisDevice()) {
+    await markClosedUnanswered(chatId, ask, { withdrawn: true });
+  }
+  return askLine(ask.questions.map((question) => ({ question })));
 }
 
 /**

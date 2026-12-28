@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://winston-app-production-public.s3.amazonaws.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.5,
+      "light": 0,
+      "solidity": 0.571,
+      "width": 0.719,
+      "x": 0.141,
+      "y": 0.25
+    },
+    "digest": "870c9d0e9adf5c49625e24e945edf9189805a070d7cf01d3a3a2916318082a01",
+    "ink": {
+      "height": 1,
+      "light": 0.783,
+      "solidity": 0.798,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

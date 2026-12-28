@@ -6,12 +6,13 @@ import {
 } from "@/client/drafts/new-chat-box";
 import { hasWaitingWords } from "@/client/drafts/settle-words";
 import { holdsSomething } from "@/shared/drafts";
-import { draftsAtom } from "@/client/drafts/store";
+import { createDraftAtom, draftsAtom } from "@/client/drafts/store";
 import { type AppPlace } from "@/client/atoms/window";
 import { focusChatComposer } from "@/client/lib/keyboard-home";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { useStore } from "jotai";
 import { type ComponentProps } from "react";
+import { ulid } from "ulid";
 import { type useAppTabs, type placeOfHref } from "./app-tabs";
 import {
   chatOfTab,
@@ -39,6 +40,8 @@ export function useShellWays({
   askToCloseGroups,
   askToCloseSide,
   askToCloseTab,
+  defaultModelChoice,
+  defaultModelURI,
   discardDraft,
   groups,
   place,
@@ -57,6 +60,8 @@ export function useShellWays({
   askToCloseGroups: Closes["askToCloseGroups"];
   askToCloseSide: Closes["askToCloseSide"];
   askToCloseTab: Closes["askToCloseTab"];
+  defaultModelChoice: Shell["defaultModelChoice"];
+  defaultModelURI: Shell["defaultModelURI"];
   discardDraft: Shell["discardDraft"];
   groups: ReturnType<typeof useTabGroupActions>;
   place: ReturnType<typeof placeOfHref>;
@@ -152,6 +157,26 @@ export function useShellWays({
       lightTab(tab);
     }
   };
+  const startChatWith = (words: string) => {
+    const now = Date.now();
+    const id = ulid();
+    store.set(createDraftAtom, { createdAt: now, id, updatedAt: now, words });
+    const group = groups.make({ href: newChatHref(id), project: null });
+    const tab = store
+      .get(windowTabsAtom)
+      .tabs.find((each) => each.group === group);
+    if (tab !== undefined && defaultModelURI !== undefined) {
+      startChat(
+        id,
+        {
+          modelChoice: defaultModelChoice,
+          modelURI: defaultModelURI,
+          prompt: words,
+        },
+        tab.id,
+      );
+    }
+  };
   const shellWays = useSteadyCallbacks<
     Pick<
       Shell,
@@ -178,6 +203,7 @@ export function useShellWays({
       | "showDraft"
       | "showGroup"
       | "startChat"
+      | "startChatWith"
     >
   >({
     closeGroup: (group) => {
@@ -247,6 +273,7 @@ export function useShellWays({
     },
     showGroup,
     startChat,
+    startChatWith,
   });
   return shellWays;
 }

@@ -1,0 +1,18 @@
+{
+  "slug": "podium",
+  "name": "Podium",
+  "tagline": "Reviews, texts, and payments for local shops.",
+  "benefit": "answer customer messages and check reviews",
+  "description": "Podium helps local businesses talk with customers: one inbox for texts and web chats, review requests, and payments. Reached on the web: the user signs in to podium.com in Instrument's browser.",
+  "domain": "podium.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.podium.com",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "Which customers are waiting for a reply?",
+    "What did our newest reviews say?",
+    "Which payments are still open?"
+  ]
+}

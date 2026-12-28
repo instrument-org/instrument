@@ -4,7 +4,7 @@
  */
 export const OFFICE_COMMAND = {
   description:
-    "Word, PowerPoint and Excel files through LibreOffice (about 300 MB, downloaded on first use): `office render <file>` writes a PDF and a PNG per page to read, `office recalc <file.xlsx>` computes formulas and lists errors, `office convert <file> --to <ext>` converts. `soffice` runs too.",
+    "Word, PowerPoint and Excel files through LibreOffice (about 300 MB, downloaded on first use): `office render <file>` writes a PDF and a PNG per page to read, `office recalc <file.xlsx>` works out every formula, writes the results into the file with the rest left as it was, and lists errors, `office convert <file> --to <ext>` converts. `soffice` runs too.",
   name: "office",
 } as const;
 
@@ -15,12 +15,13 @@ export const SOFFICE_COMMAND = {
 } as const;
 
 export const OFFICE_USAGE = `Usage:
-  office render <file> [--pages <n|n-m|none>] [--out <dir>]
+  office render <file>... [--pages <n|n-m|none>] [--out <dir>]
       PDF beside the file, and <name>-pages/page-N.png (at most 30 pages).
       .docx .doc .odt .rtf .pptx .ppt .odp .xlsx .xls .ods
-  office recalc <file.xlsx> [--check]
-      Computes every formula and writes the values into the file; --check only reports.
-  office convert <file> --to <ext> [--out <dir>]
+  office recalc <file.xlsx>... [--check]
+      Computes every formula, writes the values into the file and nothing else, and lists
+      each saved value that was out of date; --check only reports.
+  office convert <file>... --to <ext> [--out <dir>]
       Into the current folder unless --out. csv writes one file per sheet.
 A render shows what LibreOffice draws, which is close to but not exactly what Word, PowerPoint or Excel draw.
 `;

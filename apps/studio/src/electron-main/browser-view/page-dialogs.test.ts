@@ -66,6 +66,21 @@ describe("page dialogs", () => {
     expect(onChange).toHaveBeenCalledTimes(2);
   });
 
+  it("shows only so much of a page's message", () => {
+    const dialogs = createPageDialogs(vi.fn());
+    dialogs.add(
+      {
+        kind: "alert",
+        message: "a".repeat(1_000_000),
+        site: "example.com",
+        targetId: tab,
+      },
+      7,
+      vi.fn(),
+    );
+    expect(dialogs.list()[0]?.message).toBe(`${"a".repeat(4000)}…`);
+  });
+
   it("cancels what a guest was waiting on when it goes", () => {
     const dialogs = createPageDialogs(vi.fn());
     const reply = vi.fn();

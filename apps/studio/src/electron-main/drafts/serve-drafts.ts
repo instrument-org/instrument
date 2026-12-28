@@ -15,9 +15,10 @@ import {
   runningDevicesFolder,
   whenWorkspaceHasPhone,
 } from "@instrument-org/workspace/electron";
-import { BrowserWindow, ipcMain, shell } from "electron";
+import { BrowserWindow, ipcMain } from "electron";
 
 import { logger } from "../lib/electron-logger";
+import { trashAndLocate } from "../lib/trash-journaled";
 import { createDraftStore } from "./draft-store";
 import { createNewTabDrafts } from "./new-tab-drafts";
 
@@ -51,20 +52,31 @@ function getStore() {
   return STORE;
 }
 
+/** Writes the drafts that could not be written yet, as the app quits. */
+export function saveUnsavedDrafts() {
+  STORE?.saveUnsaved();
+}
+
 /**
  * Opens the drafts in the workspace's `.instrument/drafts/` and watches them, once the
  * workspace has a folder: at launch, or once setup's first step places it.
  */
-export function openDrafts(deviceId: DeviceId) {
+export function openDrafts(
+  deviceId: DeviceId,
+  { onDiskFull }: { onDiskFull: () => void },
+) {
   if (STORE) {
     return;
   }
   STORE = createDraftStore({
     deviceId,
-    moveToTrash: (target) => shell.trashItem(target),
+    moveToTrash: async (target, { mayPrompt }) => {
+      await trashAndLocate(target, { mayPrompt });
+    },
     onChange: (snapshot) => {
       tell(shown(snapshot));
     },
+    onDiskFull,
     rootDir: getWorkspaceFolder(),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });
@@ -131,7 +143,7 @@ export function applyDraftOpsInMain(ops: DraftOp[]): void {
  * their history: clearing what can be reopened is not throwing a draft away.
  */
 export function keepDraftsNamedIn(value: unknown): void {
-  NEW_TAB_DRAFTS?.keepNamedIn(value);
+  NEW_TAB_DRAFTS?.keepNamedIn(value, getStore().snapshot().drafts);
 }
 
 function tell(snapshot: DraftsSnapshot) {

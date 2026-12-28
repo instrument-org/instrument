@@ -1,0 +1,19 @@
+{
+  "slug": "texas-gas-service",
+  "name": "Texas Gas Service",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your gas bills and usage",
+  "description": "Texas Gas Service is a natural gas utility in Texas. A signed-in person has their bills, payment history, and gas usage. Reached on the web: the user signs in to texasgasservice.com in Instrument's browser.",
+  "domain": "texasgasservice.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.texasgasservice.com",
+  "signIn": "https://www.texasgasservice.com/login",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "When is my gas bill due?",
+    "How much gas did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

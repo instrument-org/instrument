@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.cloudresearch.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "3fc88edbb27b46008143c9dbdb6780bd6ccc895db2b4df10b1f29eadb4d706ed",
+    "ink": {
+      "height": 1,
+      "light": 0.333,
+      "solidity": 0.712,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

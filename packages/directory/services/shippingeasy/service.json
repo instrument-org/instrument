@@ -1,0 +1,18 @@
+{
+  "slug": "shippingeasy",
+  "name": "ShippingEasy",
+  "tagline": "Shipping labels for online stores.",
+  "benefit": "check orders ready to ship",
+  "description": "ShippingEasy prints discounted shipping labels for online stores and tracks orders and customers. Reached on the web: the user signs in to shippingeasy.com in Instrument's browser.",
+  "domain": "shippingeasy.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.shippingeasy.com",
+  "category": "stores",
+  "tier": "listed",
+  "examples": [
+    "Which orders are ready to ship?",
+    "Which shipments are late?",
+    "What did I spend on postage this month?"
+  ]
+}

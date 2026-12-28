@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://app.jobtread.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.672,
+      "light": 0.998,
+      "solidity": 0.754,
+      "width": 0.672,
+      "x": 0.172,
+      "y": 0.172
+    },
+    "digest": "223d3cd1ce232cd0cbbc4ca3d84b047434d5847f949cca72070282325363d985",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

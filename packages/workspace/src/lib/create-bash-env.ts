@@ -39,7 +39,9 @@ import { BOOKMARKS_COMMAND } from "../model-text/commands/bookmarks-command";
 import { SETTINGS_COMMAND } from "../model-text/commands/settings-command";
 import { createSettingsCommand } from "./shell-commands/settings";
 import { MESSAGE_COMMAND } from "../model-text/commands/message-command";
+import { QUESTION_COMMAND } from "../model-text/commands/question-command";
 import { createMessageCommand } from "./shell-commands/message";
+import { createQuestionCommand } from "./shell-commands/question";
 import { createBookmarksCommand } from "./shell-commands/bookmarks";
 import { CHATS_COMMAND, createChatsCommand } from "./shell-commands/chats";
 import {
@@ -73,6 +75,8 @@ import { createActivityCommand } from "./shell-commands/activity";
 import { createLocationCommand } from "./shell-commands/location";
 import { LOCATION_COMMAND } from "../model-text/commands/location-command";
 import { ACTIVITY_COMMAND } from "../model-text/commands/activity-command";
+import { DOCUMENTS_COMMAND } from "../model-text/commands/documents-command";
+import { createDocumentsCommand } from "./shell-commands/documents";
 import { createDuCommand } from "./shell-commands/du";
 import { createFfmpegCommand, FFMPEG_COMMAND } from "./shell-commands/ffmpeg";
 import {
@@ -91,7 +95,7 @@ import {
 import { downloadedOffice } from "./office/install";
 import { createDarklineCommand } from "./shell-commands/darkline";
 import { DARKLINE_COMMAND } from "../model-text/commands/darkline-command";
-import { downloadedDarkline } from "./darkline/install";
+import { DARKLINE_PATH } from "./darkline";
 import {
   createFfprobeCommand,
   FFPROBE_COMMAND,
@@ -195,7 +199,9 @@ import { type ChatId } from "../schemas/chat-id";
 import { type WalkBudget } from "./walk-budget";
 import { roleLayout } from "./session-layout";
 import { SANDBOX_MAX_BYTES, shellFs } from "./shell-fs";
+import { grantMadeFolder } from "./chat/grants";
 import { keepOriginal } from "./chat/turn-originals";
+import { WINDOW_ID } from "../schemas/window-id";
 import { type KeepOriginal } from "./original-keeping-fs";
 
 /**
@@ -568,6 +574,12 @@ const ALL_CUSTOM_COMMAND_DEFS: CustomCommandDef[] = [
     name: DARKLINE_COMMAND.name,
   },
   {
+    description: DOCUMENTS_COMMAND.description,
+    factory: ({ layout }) => createDocumentsCommand(layout),
+    listInDescription: true,
+    name: DOCUMENTS_COMMAND.name,
+  },
+  {
     description: OFFICE_COMMAND.description,
     factory: ({ chatId }) => createOfficeCommand(chatId),
     listInDescription: true,
@@ -695,7 +707,7 @@ const ALL_CUSTOM_COMMAND_DEFS: CustomCommandDef[] = [
 const COMMAND_PROGRAMS: Record<string, (chatId: ChatId) => string | undefined> =
   {
     [AGENT_BROWSER_COMMAND.name]: agentBrowserPath,
-    [DARKLINE_COMMAND.name]: () => downloadedDarkline()?.program,
+    [DARKLINE_COMMAND.name]: () => DARKLINE_PATH,
     [FFMPEG_COMMAND.name]: () => FFMPEG_PATH,
     [FFPROBE_COMMAND.name]: () => FFPROBE_PATH,
     [GIT_COMMAND.name]: () => gitBinaryPath(),
@@ -1033,6 +1045,9 @@ export async function createLocalBashEnv({
   const changedNotes = new Set<string>();
   // Refusals heard during one exec are told to the agent after its output.
   const { fs, homeWalkBudget, listings, refusals } = await shellFs(layout, {
+    ...(chatId !== WINDOW_ID && {
+      grantMade: (folder: string) => grantMadeFolder({ chatId, path: folder }),
+    }),
     // A session's writes keep what they replace for its turn's Undo; on the
     // shell's own thread, `keepOriginal` hands them to the main one.
     keep: async (before: Parameters<KeepOriginal>[0]) => {
@@ -1109,6 +1124,7 @@ export async function createLocalBashEnv({
       { ...LOCATION_COMMAND, command: createLocationCommand(scope) },
       { ...SETTINGS_COMMAND, command: createSettingsCommand(scope) },
       { ...MESSAGE_COMMAND, command: createMessageCommand(scope) },
+      { ...QUESTION_COMMAND, command: createQuestionCommand(scope) },
       { ...CHATS_COMMAND, command: createChatsCommand(scope) },
       { ...PROJECTS_COMMAND, command: createProjectsCommand(scope) },
       {
@@ -1123,7 +1139,7 @@ export async function createLocalBashEnv({
       { ...COMPUTERS_COMMAND, command: createComputersCommand(scope) },
       { ...TASK_COMMAND, command: createTaskCommand(scope) },
     ]
-      // A command with nothing this role may run (a task's `task`) is left
+      // A command with nothing this role may run (a task's `computers`) is left
       // out of the listing, and says why when it is called anyway.
       .map((each) => ({
         ...each,
@@ -1252,7 +1268,9 @@ export async function createLocalBashEnv({
       }
     },
     // A redirect into a folder that does not exist fails, as in bash, rather
-    // than making the folder on the disk.
+    // than making the folder on the disk, and so do `touch`, `tee`, `cp` and
+    // `mv`.
+    commandsCreateDirectories: false,
     redirectCreatesDirectories: false,
   });
 

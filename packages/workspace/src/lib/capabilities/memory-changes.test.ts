@@ -130,4 +130,33 @@ describe("a turn's memory changes", () => {
     expect(await said("discount")).toBe("10% at most.");
     expect(await said("team-size")).toBe("12 agents.");
   });
+
+  it("corrects and forgets a memory the person named themselves, and undoes it", async () => {
+    const name = "My allergies";
+    await saveMemory(memoryDir(), { name, text: "Peanuts." });
+    const corrected = await turn(
+      `instrument memory save '${name}' 'Peanuts and shellfish.'`,
+    );
+    expect(await said(name)).toBe("Peanuts and shellfish.");
+
+    const forgotten = await turn(`instrument memory forget '${name}'`);
+    expect(await said(name)).toBeUndefined();
+
+    for (const [change] of [forgotten, corrected]) {
+      await undoMemoryChanges([
+        { memory: change!.memory!, name: change!.name },
+      ]);
+    }
+    expect(await said(name)).toBe("Peanuts.");
+  });
+
+  it("asks for a slug to name a new memory", async () => {
+    const bash = await createLocalBashEnv({ ...own, role: "chat" });
+    const { stderr } = await withTurnContext(
+      { id: own.chatId, sessionId: own.sessionId },
+      () => bash.exec("instrument memory save 'My allergies' 'Peanuts.'"),
+    );
+    expect(stderr).toContain("lowercase words joined by hyphens");
+    expect(await said("My allergies")).toBeUndefined();
+  });
 });

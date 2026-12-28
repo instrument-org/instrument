@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   filterShellOutput,
+  maskFor,
   shellSpelledSlashedPaths,
 } from "./filter-shell-output";
 
@@ -73,8 +74,22 @@ PATH=/c/a;/c/Program Files/b;/d/c
     { output: "https://github.com/o/r.git" },
     { output: "Cloning into 'r'... see https://example.com/help@2x.png" },
     { output: "✓ All tests passed\n" },
+    { output: "https://example.com?email=sam@example.com" },
+    { output: "https://example.com:8080#to=sam@example.com" },
+    { output: "host=db\nusername=app\npassword=local-dev\n" },
   ])("leaves $output without credentials untouched", ({ output }) => {
     expect(filterShellOutput(output)).toBe(output);
+  });
+
+  it.each([
+    ["git", "username=***\npassword=***\n"],
+    ["/usr/bin/git", "username=***\npassword=***\n"],
+    ["/opt/bin/git-credential-store", "username=***\npassword=***\n"],
+    ["digit", "username=sam\npassword=ghp_secretToken\n"],
+  ])("masks what %s prints as a credential", (program, expected) => {
+    expect(maskFor(program)("username=sam\npassword=ghp_secretToken\n")).toBe(
+      expected,
+    );
   });
 
   it("drops the debugger's lines and keeps the command's own newlines", () => {

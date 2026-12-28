@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://cdn-cashy-static-assets.marq.com/app/webroot/favicons/apple_touch_icon_marq.png",
+  "license": "trademark",
+  "look": {
+    "digest": "b5b1a9af76e49a9ef9aeb48920011355b7eb98a0e427f87372369ebf5b9e8634",
+    "ink": {
+      "height": 0.656,
+      "light": 1,
+      "solidity": 0.595,
+      "width": 0.766,
+      "x": 0.109,
+      "y": 0.172
+    }
+  }
+}

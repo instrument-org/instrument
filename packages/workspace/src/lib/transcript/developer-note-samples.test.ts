@@ -6,7 +6,6 @@ import { SessionMessageDataPart } from "../../schemas/session/message-data-part"
 import { SessionMessagePart } from "../../schemas/session/message-part";
 import { StoreId } from "../../schemas/store-id";
 import { DATA_PART_SAMPLES } from "./developer-note-samples";
-import { developerNotesWithBodies } from "./developer-notes";
 
 const sessionId = StoreId.newSessionId();
 const NAMES = SessionMessageDataPart.NameSchema.options;
@@ -74,12 +73,6 @@ function sessionsWith(name: (typeof NAMES)[number]) {
   return { with: session(true), without: session(false) };
 }
 
-/** The text a session's user turns carry, in the request's own words. */
-const heardIn = (messages: SessionMessage.WithParts[]) =>
-  SessionMessage.toUIMessages(messages).flatMap((one) =>
-    one.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])),
-  );
-
 describe("every data part", () => {
   it.each(NAMES)("%s's sample is what its schema reads", (name) => {
     expect(
@@ -97,21 +90,6 @@ describe("every data part", () => {
       expect(told.filter((note) => !note.part)).toEqual([]);
     },
   );
-
-  it.each(NAMES)("%s has a card for whatever reaches the model", (name) => {
-    const { with: withPart, without } = sessionsWith(name);
-    const before = heardIn(without);
-    const notes = heardIn(withPart).filter(
-      (text) => !before.includes(text) && !text.includes("user_message"),
-    );
-    const { bodies } = developerNotesWithBodies(withPart, { sessionId });
-    const cards = [...bodies.values()]
-      .filter((body) => body.wasSent)
-      .map((body) => body.text);
-    for (const note of notes) {
-      expect(cards).toContain(note);
-    }
-  });
 });
 
 interface OldShape {

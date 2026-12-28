@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://app.workato.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.594,
+      "light": 1,
+      "solidity": 0.488,
+      "width": 0.75,
+      "x": 0.125,
+      "y": 0.203
+    },
+    "digest": "bce05cc9332e00fd2e94be5fe4d52ce4fab7c64f4382b37782bfa42c42c6b1b5",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

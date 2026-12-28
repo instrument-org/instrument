@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { profileMismatch } from "./check-provisioning-profile";
+import {
+  profileMismatch,
+  ungrantedEntitlements,
+} from "./check-provisioning-profile";
 
 const entitlements = (appId: string) => ({
   "com.apple.application-identifier": appId,
@@ -27,5 +30,26 @@ describe("profileMismatch", () => {
     [null, "it names no App ID and team"],
   ])("refuses %j", (profile, reason) => {
     expect(profileMismatch(profile, "com.oldhabit.instrument")).toBe(reason);
+  });
+});
+
+describe("ungrantedEntitlements", () => {
+  const STORE = "com.apple.developer.ubiquity-kvstore-identifier";
+
+  it.each([
+    ["under a wildcard", { [STORE]: "TEAM123456.app" }, "TEAM123456.*", []],
+    ["of another team", { [STORE]: "OTHER.app" }, "TEAM123456.*", [STORE]],
+    ["not granted at all", { [STORE]: "TEAM123456.app" }, undefined, [STORE]],
+    [
+      "granted one of its two values",
+      { [STORE]: ["TEAM123456.app", "other"] },
+      ["TEAM123456.app"],
+      [STORE],
+    ],
+    ["any app may make", { "com.apple.security.cs.allow-jit": true }, "", []],
+  ])("answers a claim %s", (_, claimed, grant, expected) => {
+    expect(ungrantedEntitlements(claimed, { [STORE]: grant })).toEqual(
+      expected,
+    );
   });
 });

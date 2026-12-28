@@ -1,0 +1,18 @@
+{
+  "slug": "mymind",
+  "name": "mymind",
+  "tagline": "A private place for notes, bookmarks, and images.",
+  "benefit": "find things you saved without sorting them",
+  "description": "mymind keeps notes, bookmarks, images, quotes, highlights, and articles in one private place and sorts them on its own, so a person finds them by searching. Reached on the web: the user signs in to mymind.com in Instrument's browser.",
+  "domain": "mymind.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://access.mymind.com",
+  "category": "notes",
+  "tier": "listed",
+  "examples": [
+    "What did I save this week?",
+    "Find the quotes I saved",
+    "Save this page to my mind"
+  ]
+}

@@ -54,7 +54,7 @@ import { tabNamed } from "@/shared/window/tab-model";
 import { closedTabsOf } from "@/shared/window/closed-entry";
 import { MenuBarActions } from "./menu-bar-actions";
 import { pickAskOf } from "./open-ask";
-import { sidebarPeekAtom, useHeldChordHints } from "./held-chord-hints";
+import { useHeldChordHints } from "./held-chord-hints";
 import { PlanSignInsWindow } from "./plan-sign-in";
 import { useSiteSignInsEnd } from "./site-sign-in";
 import { useSignInLanding } from "./use-sign-in-landing";
@@ -114,7 +114,10 @@ import { useChatChrome } from "./use-chat-chrome";
 import { KeepSidebar } from "./keep-sidebar";
 import { useListedDrafts } from "./use-listed-drafts";
 import { useRowElement } from "./use-row-element";
-import { useSidePanelRoom } from "./use-side-panel-room";
+import {
+  useSidePanelRoom,
+  useSidePanelRoomAtStart,
+} from "./use-side-panel-room";
 import { useSweepRestoredDrafts } from "./use-sweep-restored-drafts";
 import { useNewTabReads, useComputerPlacesReadAgain } from "./use-window-reads";
 import { useWindowCloses } from "./use-window-closes";
@@ -144,9 +147,7 @@ export function WindowShell({
   useHeldChordHints();
   useMoveChatStarsToBookmarks();
   const [isSidebarOpen, setSidebarOpen] = useAtom(sidebarOpenAtom);
-  // Holding the group modifier slides a closed sidebar out over the content
-  // for its numbers, and letting go puts it back, leaving it closed.
-  const isPeekHeld = useAtomValue(sidebarPeekAtom);
+  useSidePanelRoomAtStart(isSidebarOpen);
   const groupUp = useRouterState({
     select: (routerState) => groupOfHref(routerState.location.href),
   });
@@ -232,10 +233,10 @@ export function WindowShell({
     setDefaultModelChoice,
   ] = useDefaultModelURI();
   const drafts = useAtomValue(draftsAtom);
-  const { rowElement, setRowElement } = useRowElement();
+  const { setRowElement } = useRowElement();
   const [browser, setBrowser] = useState<BrowserTabsHandle | null>(null);
   const windowTabs = useWindowTabs();
-  useSidePanelRoom({ groupUp, isSidebarOpen, rowElement, windowTabs });
+  useSidePanelRoom({ groupUp, isSidebarOpen, windowTabs });
   // Every screen a group's tab stands on is walked by a router of its own.
   useGroupTabRouters(windowTabs.allTabs, windowTabs.screenMoved);
 
@@ -489,6 +490,8 @@ export function WindowShell({
     askToCloseGroups,
     askToCloseSide,
     askToCloseTab,
+    defaultModelChoice,
+    defaultModelURI,
     discardDraft,
     groups,
     place,
@@ -551,6 +554,7 @@ export function WindowShell({
     sendContext: contexts.sendContext,
     sentWords: (chatId) => sent.get(chatId)?.words,
     projects,
+    startingIds,
   };
 
   return (
@@ -560,7 +564,8 @@ export function WindowShell({
           <PageOpenContext value={ways.openPage}>
             <WindowFrame
               aside={
-                <>
+                // An app's menu there can start a chat, as the shell does.
+                <ShellContext value={shell}>
                   <SidePanelRail
                     group={groupUp}
                     isOpen={sidePanel.isOpen}
@@ -575,25 +580,21 @@ export function WindowShell({
                         onClose={() => {
                           sidePanel.setOpen(false);
                         }}
-                        onDismiss={sidePanel.dismissFloat}
                       />
                     )}
                   </AnimatePresence>
-                </>
+                </ShellContext>
               }
               corner={<WindowCorner />}
               hasBar={false}
               rail={
                 <SidebarRail
-                  isOpen={isSidebarOpen || isPeekHeld}
-                  isPeeking={isPeekHeld && !isSidebarOpen}
+                  isOpen={isSidebarOpen}
                   label="Resize the sidebar"
                   onCollapse={() => {
                     setSidebarOpen(false);
                   }}
-                  // Over the content for a look, it needs the window's ground
-                  // under it.
-                  panelClassName="border-r-0 bg-transparent data-peek:bg-ground"
+                  panelClassName="border-r-0 bg-transparent"
                   widthAtom={sidebarWidthAtom}
                 >
                   {/* The sidebar's History lists the window's closed tabs and

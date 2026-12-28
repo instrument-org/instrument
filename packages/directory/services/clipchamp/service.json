@@ -1,0 +1,19 @@
+{
+  "slug": "clipchamp",
+  "name": "Clipchamp",
+  "tagline": "Microsoft’s video editor.",
+  "benefit": "edit videos and add captions",
+  "description": "Clipchamp is Microsoft’s online video editor: recording, templates, stock footage, AI voiceovers, and automatic captions. Personal accounts sign in at app.clipchamp.com; work and school accounts have a sign-in of their own. Reached on the web: the user signs in to clipchamp.com in Instrument's browser.",
+  "domain": "clipchamp.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.clipchamp.com",
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "Which video projects do I have?",
+    "Add captions to my last video",
+    "Start a slideshow from these photos"
+  ],
+  "aliases": ["Microsoft Clipchamp"]
+}

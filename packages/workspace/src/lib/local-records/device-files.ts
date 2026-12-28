@@ -32,13 +32,14 @@ export function syncedKind(domain: SyncedDomain): CopiedKind {
   };
 }
 
-/** The activity log's month files, whose lines stand alone and merge. */
+/** The activity log's month files, whose lines stand alone and merge, and which a person clears. */
 export const ACTIVITY_KIND: CopiedKind = {
   covers: (name) => MONTH_FILE.test(name),
   diverged: "merge",
   folder: ACTIVITY_FOLDER,
   id: "activity",
   isOwn: (name) => MONTH_FILE.test(name),
+  losesLines: true,
 };
 
 const SYNCED_KINDS = new Map(

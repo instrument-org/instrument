@@ -20,6 +20,7 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 /** Stands in for the seconds LibreOffice takes, and what it writes. */
 const soffice = vi.hoisted(() => ({
   during: undefined as (() => Promise<void>) | undefined,
+  exported: undefined as Uint8Array | undefined,
 }));
 vi.mock(import("../office/install"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -38,8 +39,13 @@ vi.mock(import("../office/run"), async (importOriginal) => ({
     const to = args[args.indexOf("--convert-to") + 1] ?? "";
     const outDir = args[args.indexOf("--outdir") + 1] ?? "";
     const input = args.at(-1) ?? "";
+    if (path.basename(input).startsWith("broken")) {
+      return { exitCode: 1, stderr: "no", stdout: "" } as never;
+    }
     const target = path.join(outDir, `${path.parse(input).name}.${to}`);
-    await fs.copyFile(input, target);
+    await (soffice.exported
+      ? fs.writeFile(target, soffice.exported)
+      : fs.copyFile(input, target));
     await soffice.during?.();
     return { exitCode: 0, stderr: "", stdout: "" } as never;
   },
@@ -110,6 +116,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   soffice.during = undefined;
+  soffice.exported = undefined;
   await fs.rm(docs, { force: true, recursive: true });
   await fs.mkdir(docs);
 });
@@ -129,4 +136,59 @@ it("writes nothing over a workbook saved while LibreOffice ran", async () => {
     "office: budget.xlsx was changed while it was being recalculated, so nothing was written; run it again.
     "
   `);
+});
+
+it("lists each saved value it corrected", async () => {
+  const total = (value: number) =>
+    workbook(`<row r="1"><c r="A1"><f>4850+24150</f><v>${value}</v></c></row>`);
+  await fs.writeFile(path.join(docs, "budget.xlsx"), total(28_600));
+  soffice.exported = total(29_000);
+  const result = await run("office recalc budget.xlsx");
+  expect(result.stdout).toMatchInlineSnapshot(`
+    "✓ budget.xlsx  1 formula recalculated, 1 saved value was out of date, values written, the rest of the file left as it was
+      Budget!A1  28600 -> 29000
+    "
+  `);
+});
+
+it("recalculates every file named, going on past one that fails", async () => {
+  for (const name of ["april.xlsx", "broken.xlsx", "may.xlsx"]) {
+    await fs.writeFile(path.join(docs, name), workbook(FORMULA));
+  }
+  const result = await run("office recalc *.xlsx --check");
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toMatchInlineSnapshot(`
+    "✓ april.xlsx  1 formula recalculated, nothing written (--check)
+    ✓ may.xlsx  1 formula recalculated, nothing written (--check)
+    "
+  `);
+  expect(result.stderr).toMatchInlineSnapshot(`
+    "office: broken.xlsx: LibreOffice could not open the workbook (exit 1):
+    no
+    "
+  `);
+});
+
+it("does nothing when one of the files named is not there", async () => {
+  await fs.writeFile(path.join(docs, "april.xlsx"), workbook(FORMULA));
+  const result = await run("office recalc april.xlsx mya.xlsx");
+  expect(result.stdout).toBe("");
+  expect(result.stderr).toMatchInlineSnapshot(`
+    "office: mya.xlsx: no such file
+    "
+  `);
+});
+
+it("refuses two files whose converted copy would have one name", async () => {
+  await fs.mkdir(path.join(docs, "old"));
+  await fs.writeFile(path.join(docs, "budget.xlsx"), workbook(FORMULA));
+  await fs.writeFile(path.join(docs, "old", "budget.xlsx"), workbook(FORMULA));
+  const result = await run(
+    "office convert budget.xlsx old/budget.xlsx --to pdf",
+  );
+  expect(result.exitCode).toBe(2);
+  expect(result.stderr.split("\n")[0]).toMatchInlineSnapshot(
+    `"office: budget.xlsx and old/budget.xlsx would both be written to budget.pdf; run them apart, each with its own --out"`,
+  );
+  expect(await fs.readdir(docs)).not.toContain("budget.pdf");
 });

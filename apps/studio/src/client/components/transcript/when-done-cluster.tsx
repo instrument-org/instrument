@@ -11,9 +11,10 @@ import { keptByIdAtom, useKeptById, withKept } from "@/client/lib/kept-by-id";
 import { useAtomValue, useStore } from "jotai";
 import { selectAtom } from "jotai/utils";
 import { isEqual } from "radashi";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { z } from "zod";
 
+import { ClippedText } from "../clipped-text";
 import { Button } from "../ui/button";
 import {
   DropdownMenu,
@@ -48,8 +49,8 @@ const OUTLINE =
 
 /**
  * The words typed into each waiting message open in place, by its id, kept
- * with the window so a reload, a renderer crash included, opens it again with
- * them. Removed on Save and Cancel, and as the edit goes any other way.
+ * with the window so the box opens again with them when the chat is drawn
+ * again, after a switch of tabs or a reload. Removed on Save and Cancel.
  */
 const editsAtom = keptByIdAtom(
   WINDOW_KEPT_FILE,
@@ -68,7 +69,8 @@ const keptEditIdsAtom = selectAtom(
  * The messages the person sent to go once the agent is done, at the chat's
  * end: outlined and unfilled, their words in the outline's teal, since
  * nothing has read them, packed together
- * under one Sends when done, since they go to the agent together.
+ * under one Sends when done, since they go to the agent together. A long one
+ * is cut, so the work it waits on stays in view.
  */
 export function WhenDoneCluster({
   actions,
@@ -103,6 +105,7 @@ export function WhenDoneCluster({
               }
             }}
             prompt={message.prompt}
+            takesCaret={editing === message.id}
           />
         ) : (
           <WhenDoneBubble
@@ -214,7 +217,7 @@ function WhenDoneBubble({
       </div>
       <div
         className={cn(
-          "max-w-[80%] rounded-2xl rounded-br-md border-[1.5px] border-dashed bg-background px-[12.5px] py-[6.5px] text-[15px] leading-5.5 break-words whitespace-pre-wrap text-brand-500 dark:text-brand-300",
+          "max-w-[80%] rounded-2xl rounded-br-md border-[1.5px] border-dashed bg-background px-[12.5px] py-[6.5px] text-[15px] leading-5.5 text-brand-500 dark:text-brand-300",
           OUTLINE,
         )}
         // The bubble's own menu, as its ⋯ opens it, unless words in it are
@@ -232,7 +235,13 @@ function WhenDoneBubble({
           setMenuOpen(true);
         }}
       >
-        {message.prompt}
+        <ClippedText
+          isCentered
+          keptAs={`when-done:${message.id}`}
+          linePx={22}
+          lines={4}
+          text={message.prompt}
+        />
       </div>
     </div>
   );
@@ -244,29 +253,28 @@ function EditWhenDone({
   onCancel,
   onSave,
   prompt,
+  takesCaret,
 }: {
   id: string;
   onCancel: () => void;
   onSave: (prompt: string) => void;
   prompt: string;
+  /** Whether the person just opened it, rather than the chat being drawn again with it open. */
+  takesCaret: boolean;
 }) {
   const [kept, keep] = useKeptById(editsAtom, id);
   const [words, setWords] = useState(kept ?? prompt);
-  // Gone with the message once it is sent, or with the chat; a reload
-  // unmounts nothing.
-  const store = useStore();
-  useEffect(
-    () => () => {
-      store.set(editsAtom, (all) => withKept(all, id, undefined));
-    },
-    [id, store],
-  );
   const boxRef = useRef<HTMLTextAreaElement>(null);
   // Opens with the caret after the words, to add to them.
-  useEffect(() => {
+  const placeCaret = useEffectEvent(() => {
     const box = boxRef.current;
-    box?.focus();
-    box?.setSelectionRange(box.value.length, box.value.length);
+    if (box && takesCaret) {
+      box.focus();
+      box.setSelectionRange(box.value.length, box.value.length);
+    }
+  });
+  useEffect(() => {
+    placeCaret();
   }, []);
   return (
     <div className="flex w-full flex-col items-end gap-2 pb-2">

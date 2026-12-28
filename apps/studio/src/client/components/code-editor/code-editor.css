@@ -176,18 +176,35 @@
   border-bottom: 1.5px solid
     color-mix(in oklab, var(--brand-500) 55%, transparent);
 }
+/* The badge is out of the line, in room kept for it, so a wrapped line never
+   breaks between it and the code it marks. */
+.code-editor .cm-ask-slot {
+  position: relative;
+  padding-left: 19px;
+}
+/* The empty pictures CodeMirror puts on either side of a widget, for the caret. */
+.code-editor .cm-widgetBuffer:has(+ .cm-ask-slot),
+.code-editor .cm-ask-slot + .cm-widgetBuffer {
+  position: absolute;
+}
+/* A word joiner, which keeps the slot at the end of a line too. */
+.code-editor .cm-ask-slot::before {
+  content: "\2060";
+}
 .code-editor .cm-ask-badge {
-  display: inline-grid;
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  display: grid;
   place-items: center;
   width: 16px;
   height: 16px;
-  margin-left: 3px;
   border-radius: 999px;
   background: var(--brand-600);
   color: white;
   font: 600 10px/1 var(--font-sans);
   font-variant-numeric: tabular-nums;
-  vertical-align: 0.1em;
   user-select: none;
 }
 .dark .code-editor .cm-ask-badge {

@@ -90,9 +90,7 @@ export function stripIndexAt(
     typeof except === "string"
       ? key === except
       : key !== undefined && except.includes(key);
-  const { left: listLeft, width: listWidth } = list.getBoundingClientRect();
-  // On screen px from layout px, which differ by the window's zoom.
-  const zoom = listWidth / list.offsetWidth;
+  const listLeft = list.getBoundingClientRect().left;
   // A tab in a row that scrolls stands where the scroll has moved it, which
   // its offset leaves out.
   const scrolledBy = (element: HTMLElement) => {
@@ -118,9 +116,7 @@ export function stripIndexAt(
     const standsAt = held && index > heldTo ? left - slot : left;
     const past =
       held && index < heldAt ? -TAKES_PLACE_PAST_PX : TAKES_PLACE_PAST_PX;
-    return (
-      !isHeld(key) && clientX > listLeft + (standsAt + width / 2 + past) * zoom
-    );
+    return !isHeld(key) && clientX > listLeft + standsAt + width / 2 + past;
   });
   const others = tabs.filter((tab) => !isHeld(tab.id));
   const at = others.findIndex((tab) => tab.id === before.at(-1)?.key);

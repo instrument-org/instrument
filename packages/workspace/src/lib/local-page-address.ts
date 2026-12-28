@@ -1,9 +1,10 @@
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { reachOf } from "./permissions/rules";
 import {
   classifyHostPath,
   otherFolders,
+  shellPath,
+  unsandboxedOperandRefusal,
   type WorkspaceFsLayout,
 } from "./workspace-fs-layout";
 
@@ -42,7 +43,8 @@ export function agentPathOfFileUrl(
  * The agent's path for a file on this computer, or null when the agent could
  * not read that file with its own tools: outside every folder it reaches,
  * kept from it by the rules, or reached through a symlink that leaves its
- * folder.
+ * folder or leads somewhere the rules keep from it. The home folder is one
+ * mount, so a link from an open folder in it to a closed one leaves nothing.
  */
 export function agentPathOfHostFile(
   layout: WorkspaceFsLayout,
@@ -51,7 +53,7 @@ export function agentPathOfHostFile(
   const found = classifyHostPath(layout, hostPath);
   return found === null ||
     found.escapes ||
-    reachOf(layout.rules, hostPath, "read").level !== "allow"
+    unsandboxedOperandRefusal(layout, shellPath(hostPath), "read") !== undefined
     ? null
     : found.shellPath;
 }

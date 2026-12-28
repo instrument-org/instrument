@@ -34,8 +34,7 @@ import { LookedAtContent } from "./window/looked-at-content";
  * The block-relative top of the table, or of a row in it.
  *
  * `offsetTop` rather than a pair of bounding rects, which is what the controls
- * need: the value is written straight back as a `top`, and under the app's own
- * `zoom` a rect is in on-screen pixels while `top` is read as layout ones. The
+ * need: the value is written straight back as a `top`. The
  * table sits at the block's origin -- the frame has no box of its own to offset
  * it -- so a row measured against the table lands in the same coordinates the
  * block positions from.
@@ -87,10 +86,8 @@ const isCutOff = (frame: HTMLElement, table: HTMLTableElement) => {
   }
   const scrolls = frame.scrollWidth - frame.clientWidth > 1;
   const shown = scrolls ? frame.clientWidth : table.offsetWidth;
-  // The window in layout px, under the app's zoom, less the panel's margins.
-  const zoom = frame.getBoundingClientRect().width / frame.offsetWidth || 1;
-  const room =
-    window.innerWidth / zoom - 2 * TOOLBAR_HEIGHT - LOOK_CONTENT_SIDES;
+  // The window, less the panel's margins.
+  const room = window.innerWidth - 2 * TOOLBAR_HEIGHT - LOOK_CONTENT_SIDES;
   return Math.min(naturalWidth(table), room) > shown + OPEN_GAIN;
 };
 
@@ -570,7 +567,7 @@ export const MarkdownTable = ({
                 copyTable("table");
               }}
             >
-              Copy table
+              Copy Table
             </DropdownMenuItem>
             {TABLE_COPY_ALTERNATES.map(({ format, label }) => (
               <DropdownMenuItem
@@ -609,7 +606,7 @@ export const MarkdownTable = ({
                 copyRow("table");
               }}
             >
-              Copy row
+              Copy Row
             </DropdownMenuItem>
             {TABLE_COPY_ALTERNATES.map(({ format, label }) => (
               <DropdownMenuItem

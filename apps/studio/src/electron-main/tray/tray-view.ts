@@ -30,6 +30,8 @@ export type TraySection = {
 export type TraySchedules = {
   /** This computer, which runs the schedules that name it. */
   here: DeviceId;
+  /** What run times are written in (`systemDisplayLocale`). */
+  locale: string;
   /** The name another computer goes by, once it is known. */
   nameOf: (device: DeviceId) => string | undefined;
   now: number;
@@ -49,11 +51,7 @@ function workingSection(list: Chat[]): TraySection[] {
     {
       chats: newest.slice(0, WORKING_ROWS).map((chat) => ({
         id: chat.id,
-        line: (
-          chat.ownStep ??
-          chat.runningTasks[0]?.step ??
-          chat.latest?.text
-        )?.split("\n")[0],
+        line: (chat.ownStep ?? chat.latest?.text)?.split("\n")[0],
         title: chat.title,
       })),
       label: "Working",
@@ -85,7 +83,7 @@ function askOfLastRun(chat: Chat, now: number): string | undefined {
  */
 function scheduledSection(
   list: Chat[],
-  { here, nameOf, now }: TraySchedules,
+  { here, locale, nameOf, now }: TraySchedules,
 ): TraySection[] {
   const waiting: TraySection["chats"] = [];
   const coming: { next: number; row: TraySection["chats"][number] }[] = [];
@@ -102,7 +100,7 @@ function scheduledSection(
     } else if (next === undefined) {
       paused.push({ id, line: "Paused", title });
     } else {
-      const words = runTimeWords(next, now);
+      const words = runTimeWords(next, now, locale);
       const elsewhere =
         schedule.runsOn === here ? undefined : nameOf(schedule.runsOn);
       const line = elsewhere === undefined ? words : `${words} on ${elsewhere}`;

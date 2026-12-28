@@ -1,7 +1,9 @@
+import { HAS_DEVELOPER_STRIP } from "@/client/atoms/developer-strip";
 import { sidebarOpenAtom } from "@/client/atoms/tab-groups";
 import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { Button } from "@/client/components/ui/button";
+import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
 import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { useWindowDragPress } from "@/client/hooks/use-window-drag-press";
 import { useSidebarAlert } from "@/client/hooks/use-sidebar-alert";
@@ -50,10 +52,27 @@ function useIsUnreadInSidebar(): boolean {
 }
 
 /**
+ * The errors counted beside the version in the sidebar's foot
+ * (`DeveloperVersion`): none outside developer mode, or in a build whose band
+ * along the window's foot counts them whether the sidebar is out or away.
+ */
+function useSidebarErrorCount(): number {
+  const isDeveloperMode = useDeveloperMode();
+  const isCounted = isDeveloperMode && !HAS_DEVELOPER_STRIP;
+  const { data } = useQuery(
+    rpcClient.utils.live.exceptions.experimental_liveOptions({
+      enabled: isCounted,
+    }),
+  );
+  return isCounted ? (data?.total ?? 0) : 0;
+}
+
+/**
  * Puts the sidebar of tab groups away and brings it back. While it is away
  * the button carries one dot for what waits in it (an amber pill in its top
  * row or foot, the ?'s red dot, a chat's unread dot), in that thing's color,
- * so opening it shows what the dot meant. On a Mac a press on it that moves
+ * so opening it shows what the dot meant. In developer mode it also counts
+ * the app's errors, in the opposite corner so neither hides the other. On a Mac a press on it that moves
  * moves the window, as the strip around it does.
  */
 function InboxToggle() {
@@ -63,11 +82,17 @@ function InboxToggle() {
   // dot still; only one that arrives while it is away springs in.
   const { dotRef, haloRef } = useDotArrival(alert !== null);
   const label = isOpen ? "Hide the sidebar" : "Show the sidebar";
+  const errorCount = useSidebarErrorCount();
+  const showsErrors = !isOpen && errorCount > 0;
   const windowDrag = useWindowDragPress();
   return (
     <ToolbarTooltip chord="toggleSidebar" label={label}>
       <Button
-        aria-label={label}
+        aria-label={
+          showsErrors
+            ? `${label}, ${errorCount} ${errorCount === 1 ? "error" : "errors"}`
+            : label
+        }
         className="relative size-7 shrink-0 rounded-md text-muted-foreground/70"
         data-sidebar-toggle=""
         onClick={(event) => {
@@ -81,6 +106,11 @@ function InboxToggle() {
         variant="ghost-toolbar"
       >
         <SidebarSimpleIcon className="size-4" />
+        {showsErrors && (
+          <span className="pointer-events-none absolute right-0 bottom-0 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-warning-500 px-0.75 text-[9px] leading-none font-bold text-white tabular-nums ring-2 ring-background">
+            {errorCount}
+          </span>
+        )}
         {!isOpen && alert && (
           <>
             <span

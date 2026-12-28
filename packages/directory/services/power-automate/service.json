@@ -1,0 +1,20 @@
+{
+  "slug": "power-automate",
+  "name": "Power Automate",
+  "tagline": "Flows and approvals.",
+  "benefit": "check your flows and pending approvals",
+  "description": "Microsoft's automation tool: the flows a person made or shares, and approvals waiting on them. Reached on the web: the user signs in to microsoft.com in Instrument's browser.",
+  "domain": "make.powerautomate.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://make.powerautomate.com",
+  "category": "automation",
+  "aliases": ["microsoft flow", "microsoft power automate"],
+  "family": "microsoft",
+  "tier": "listed",
+  "examples": [
+    "Which flows failed this week?",
+    "Which approvals are waiting on me?",
+    "What does this flow do?"
+  ]
+}

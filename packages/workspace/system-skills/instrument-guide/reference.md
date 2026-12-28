@@ -11,7 +11,7 @@ Link a page or a row as `[Label](instrument://settings/<name>)`, with the name i
 How Instrument looks, notifications, suggested messages, and dictation: its microphone, language and sounds.
 
 - **Theme** (`theme`): Choose your preferred color scheme. You can change it.
-- **Zoom** (`zoom`): Make everything in the app larger or smaller. You can change it.
+- **Text size** (`zoom`): Make everything in the app larger or smaller. You can change it.
 - **Search engine** (`search-engine`): Used when you search from the address bar. You can change it.
 - **Suggest searches** (`suggest-searches`): What you type in the address bar is sent to your search engine as you type.
 - **Notify when tasks finish** (`notifications`): Show a desktop notification when a task finishes. You can change it. On it: Send a test notification (`test-notification`).
@@ -45,7 +45,7 @@ The AI models Instrument can use: your ChatGPT, Claude or Grok subscription, or 
 - **Add an AI provider** (`add-provider`): Use a model with your own key.
 - **ChatGPT account** (`chatgpt-account`): Use your ChatGPT Plus or Pro subscription.
 - **Claude account** (`claude-account`): Use your Claude subscription.
-- **Grok account** (`grok-account`): Use your eligible Grok or X subscription here.
+- **Grok account** (`grok-account`): Use your own paid Grok or X subscription here.
 
 ### Apps (`apps`)
 
@@ -110,7 +110,7 @@ Which version of Instrument you have, updates, what it sends when something goes
 - **Open source** (`open-source`): View the source, and the licenses of what it ships with. On it: View source on GitHub (`view-source`), Third-party licenses (`third-party-licenses`).
 - **Diagnostic log** (`diagnostic-log`): A log on this computer to send with a problem report. On it: View log (`view-log`).
 - **Send error reports automatically** (`send-error-reports`): Send crash and error reports without asking. Chats never are.
-- **Ask for feedback** (`offer-feedback`): Instrument asks how a chat went, and offers to report a problem. You can change it.
+- **Ask for feedback** (`offer-feedback`): Instrument asks how it’s working for you, and offers to report a problem. You can change it.
 - **Help count active users** (`count-active-users`): A daily count of the copies of Instrument in use, without anything that identifies you.
 
 ### Labs (`labs`)

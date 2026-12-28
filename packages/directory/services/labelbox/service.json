@@ -1,0 +1,32 @@
+{
+  "slug": "labelbox",
+  "name": "Labelbox",
+  "tagline": "Data labeling for AI.",
+  "benefit": "check your labeling projects",
+  "description": "Labelbox is a platform for labeling and reviewing data used to train and evaluate AI models: datasets, projects, and labels.",
+  "domain": "labelbox.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Labelbox MCP server",
+      "endpoint": "https://api.labelbox.com/v1/agent-tools/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.labelbox.com",
+  "category": "ai",
+  "tier": "listed",
+  "examples": [
+    "How far along is this project?",
+    "Which labels need review?",
+    "Which datasets do we have?"
+  ],
+  "docsUrl": "https://docs.labelbox.com/horizon/guides/labelbox-mcp"
+}

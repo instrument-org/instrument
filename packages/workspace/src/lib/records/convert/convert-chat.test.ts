@@ -387,6 +387,11 @@ describe("convertChat", () => {
           "app": "0.0.0-test",
           "chat": "every-kind",
           "createdAt": 2026-10-14T12:00:00.000Z,
+          "deletion": {
+            "keeps": {
+              "dev_AAAAAAAA": 16,
+            },
+          },
           "earlierVersions": Map {},
           "forked": false,
           "id": "ses_01K7A000000000000000000001",

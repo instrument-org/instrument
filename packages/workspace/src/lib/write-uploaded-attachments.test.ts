@@ -22,6 +22,12 @@ import {
 
 const CONTENT = "a photo, as far as the record is concerned";
 
+/** A whole one-pixel PNG. */
+const PICTURE = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  "base64",
+);
+
 let root: string;
 let recordDir: ChatDir;
 /** The message each case attaches its files to. */
@@ -65,7 +71,10 @@ async function attach(files: FileUpload.Type[], { copied = false } = {}) {
 
 // Writes `content` at `filePath` and describes it the way the composer does
 // for a file the person pointed at.
-async function writeSourceFile(filePath: string, content = CONTENT) {
+async function writeSourceFile(
+  filePath: string,
+  content: Buffer | string = CONTENT,
+) {
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   await fs.writeFile(filePath, content);
   return FileUpload.Schema.parse({
@@ -78,7 +87,7 @@ async function writeSourceFile(filePath: string, content = CONTENT) {
 
 // What the composer sends for bytes that came in without a file behind them:
 // an image off the clipboard.
-function pastedFile(filename: string, content = CONTENT) {
+function pastedFile(filename: string, content: Buffer | string = CONTENT) {
   return FileUpload.Schema.parse({
     content: Buffer.from(content).toString("base64"),
     filename,
@@ -359,5 +368,90 @@ describe("writeUploadedAttachments", () => {
         path.join(messageId, "photo.jpg"),
       ].toSorted(),
     );
+  });
+
+  describe("pictures shown to the model", () => {
+    const whole = { height: 1, width: 1 };
+
+    beforeEach(() => {
+      setWorkspaceConfig({
+        ...getWorkspaceConfig(),
+        rootDir: WorkspaceDirSchema.parse(path.join(root, "workspace")),
+      });
+    });
+
+    /** Which of the attached files are shown, by name. */
+    async function shownOf(
+      files: FileUpload.Type[],
+      options?: { copied: boolean },
+    ) {
+      const attached = await attach(files, options);
+      return Object.fromEntries(
+        attached.map(({ filename, shown }) => [filename, shown]),
+      );
+    }
+
+    it("shows a picture the chat has the only copy of", async () => {
+      const inDraft = await writeSourceFile(
+        path.join(
+          root,
+          "workspace",
+          ".instrument",
+          "drafts",
+          "2026-10-17",
+          "dropped.png",
+        ),
+        PICTURE,
+      );
+      const files = [pastedFile("pasted.png", PICTURE), inDraft];
+
+      const expected = { "dropped.png": whole, "pasted.png": whole };
+      await expect(shownOf(files)).resolves.toEqual(expected);
+      // Copied for another computer to run the turn, it is still the chat's own.
+      messageId = StoreId.newMessageId();
+      await expect(shownOf(files, { copied: true })).resolves.toEqual(expected);
+    });
+
+    it("names the person's own file by path alone, copied or not", async () => {
+      const file = await writeSourceFile(
+        path.join(outsideDir, "photo.png"),
+        PICTURE,
+      );
+
+      await expect(shownOf([file])).resolves.toEqual({
+        "photo.png": undefined,
+      });
+      await expect(shownOf([file], { copied: true })).resolves.toEqual({
+        "photo.png": undefined,
+      });
+    });
+
+    it("leaves out a picture cut short and a file that is not one", async () => {
+      await expect(
+        shownOf([
+          pastedFile("cut.png", PICTURE.subarray(0, -20)),
+          pastedFile("page.png"),
+          pastedFile("whole.png", PICTURE),
+        ]),
+      ).resolves.toEqual({
+        "cut.png": undefined,
+        "page.png": undefined,
+        "whole.png": whole,
+      });
+    });
+
+    it("shows four pictures and none of five", async () => {
+      const pictures = (count: number) =>
+        Array.from({ length: count }, (_, index) =>
+          pastedFile(`${index}.png`, PICTURE),
+        );
+
+      expect(Object.values(await shownOf(pictures(4)))).toEqual(
+        Array(4).fill(whole),
+      );
+      expect(Object.values(await shownOf(pictures(5)))).toEqual(
+        Array(5).fill(undefined),
+      );
+    });
   });
 });

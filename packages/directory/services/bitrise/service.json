@@ -1,0 +1,32 @@
+{
+  "slug": "bitrise",
+  "name": "Bitrise",
+  "tagline": "Builds and tests for mobile apps.",
+  "benefit": "check your app builds",
+  "description": "Bitrise builds, tests, and releases mobile apps, with workflows, logs, and build caching.",
+  "domain": "bitrise.io",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Bitrise MCP server",
+      "endpoint": "https://mcp.bitrise.io/",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.bitrise.io",
+  "category": "developer",
+  "tier": "listed",
+  "examples": [
+    "Did the last build pass?",
+    "Why did this build fail?",
+    "Which builds take the longest?"
+  ],
+  "docsUrl": "https://docs.bitrise.io/bitrise-platform/ai/bitrise-mcp"
+}

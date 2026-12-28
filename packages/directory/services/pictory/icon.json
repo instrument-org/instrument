@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.pictory.ai/logo192.png",
+  "license": "trademark",
+  "look": {
+    "digest": "2478e6a5fd2e98aace72ea2311b3b0d21aafb43458b4c496396595eee15a1724",
+    "ink": {
+      "height": 0.906,
+      "light": 1,
+      "solidity": 0.389,
+      "width": 1,
+      "x": 0,
+      "y": 0.047
+    }
+  }
+}

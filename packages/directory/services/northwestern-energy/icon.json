@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.northwesternenergy.com/ResourcePackages/ST/library/img/favicon/android-icon-192x192.png",
+  "license": "trademark",
+  "look": {
+    "digest": "d8fc79728885ce84956ba30c96f56403024982016ae2d05f6ddab89924e2d4e4",
+    "ink": {
+      "height": 0.984,
+      "light": 0,
+      "solidity": 0.421,
+      "width": 0.984,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

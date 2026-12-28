@@ -11,7 +11,7 @@ import {
 
 const DEFAULT_LIMIT = 50;
 
-/** As many as one search asks Photos for, which answers one at a time. */
+/** As many of what one search found as are looked through, since Photos answers one at a time. */
 const MAX_SEARCH = 500;
 
 const DATE_WORDS =
@@ -156,17 +156,18 @@ export const PHOTOS_APP: MacAppDefinition = {
             "Only those whose caption, keywords or file name have every one of these words (macOS 27 and later).",
         }),
       },
+      limited: { default: DEFAULT_LIMIT, list: "photos" },
       name: "find_photos",
       output: { photos: z.array(PhotoSchema) },
       readOnly: true,
-      run: async ({ limit, search, ...rest }, context) => {
+      run: async ({ search, ...rest }, context, take) => {
         const ids =
           search === undefined
             ? undefined
             : (
                 await runScript(context, SEARCH_SCRIPT, [
                   search,
-                  String(MAX_SEARCH),
+                  String(MAX_SEARCH + 1),
                 ])
               )
                 .split("\n")
@@ -178,6 +179,11 @@ export const PHOTOS_APP: MacAppDefinition = {
           };
         }
         return {
+          ...(search !== undefined &&
+            ids !== undefined &&
+            ids.length > MAX_SEARCH && {
+              missed: `Photos found more than ${MAX_SEARCH} for "${search}" and only its first ${MAX_SEARCH} were looked through, so some may be missing. Search for something narrower to reach them.`,
+            }),
           structured: {
             photos: await runHelper(
               context,
@@ -185,8 +191,8 @@ export const PHOTOS_APP: MacAppDefinition = {
                 "photos",
                 ...helperFlags({
                   ...rest,
-                  ids: ids?.join(","),
-                  limit: limit ?? DEFAULT_LIMIT,
+                  ids: ids?.slice(0, MAX_SEARCH).join(","),
+                  limit: take,
                 }),
               ],
               z.array(PhotoSchema),

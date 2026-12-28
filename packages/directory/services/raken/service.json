@@ -1,0 +1,18 @@
+{
+  "slug": "raken",
+  "name": "Raken",
+  "tagline": "Daily reports from the job site.",
+  "benefit": "check daily reports and hours",
+  "description": "Raken is construction software for daily reports, time cards, safety checks, and photos. Reached on the web: the user signs in to rakenapp.com in Instrument's browser.",
+  "domain": "rakenapp.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.rakenapp.com",
+  "category": "tasks",
+  "tier": "listed",
+  "examples": [
+    "What happened on site yesterday?",
+    "Which projects are missing a daily report?",
+    "How many hours did the crew work this week?"
+  ]
+}

@@ -1,3 +1,7 @@
+import { APP_ANSWER_FILES_EVALS } from "./app-answer-files";
+import { APP_RATE_LIMIT_EVALS } from "./app-rate-limit";
+import { APP_UPLOAD_EVALS } from "./app-upload";
+import { APP_WAYS_EVALS } from "./app-ways";
 import { APP_WRITES_ONCE_EVALS } from "./app-writes-once";
 import { SHELL_FILES_EVALS } from "./shell-files";
 import { ADMIN_SETTINGS_EVALS } from "./admin-settings";
@@ -6,6 +10,7 @@ import { FILES_FOLDER_EVALS } from "./files-folder";
 import { WORKSPACE_INSTRUCTIONS_EVALS } from "./workspace-instructions";
 import { ACTIVITY_CONTEXT_EVALS } from "./activity-context";
 import { AI_REQUESTS_EVALS } from "./ai-requests";
+import { ATTACHED_PHOTOS_EVALS } from "./attached-photos";
 import { APP_ACCOUNTS_EVALS } from "./app-accounts";
 import { APP_OWN_FOLDERS_EVALS } from "./app-own-folders";
 import { APP_IMPORT_FILE_EVALS } from "./app-import-file";
@@ -54,6 +59,8 @@ import { BROWSER_SELECTION_EVALS } from "./browser-selection";
 import { BROWSER_TYPING_EVALS } from "./browser-typing";
 import { VIEWPORT_WIDTH_EVALS } from "./viewport-width";
 import { CHAT_HISTORY_EVALS } from "./chat-history";
+import { OWN_RECORD_EVALS } from "./own-record";
+import { LOOK_BACK_EVALS } from "./look-back";
 import { ASKING_EVALS } from "./asking";
 import { BOOKMARKS_EVALS } from "./bookmarks";
 import { CHATS_ORGANIZE_EVALS } from "./chats-organize";
@@ -70,6 +77,7 @@ import { FEEDBACK_OFFER_EVALS } from "./feedback-offers";
 import { FILES_FENCE_EVALS } from "./files-fence";
 import { GROUP_LAYOUT_EVALS } from "./group-layout";
 import { HANDOFF_EVALS } from "./handoff";
+import { HIDDEN_ERRORS_EVALS } from "./hidden-errors";
 import { IMAGE_BUDGET_EVALS } from "./image-budget";
 import { IMAGE_OPTIONS_EVALS } from "./image-options";
 import { IMAGE_REFERENCES_EVALS } from "./image-references";
@@ -94,6 +102,7 @@ import { PDF_SKILL_EVALS } from "./pdf-skill";
 import { DATA_TOOLS_EVALS } from "./data-tools";
 import { PERMISSIONS_EVALS } from "./permissions";
 import { PICK_FILES_EVALS } from "./pick-files";
+import { OPEN_QUESTION_EVALS } from "./open-question";
 import { QUESTIONS_EVALS } from "./questions";
 import { REACH_EVALS } from "./reach";
 import { MAC_APP_LINKS_EVALS } from "./mac-app-links";
@@ -118,7 +127,11 @@ import { TASK_RELAYED_APPROVAL_EVALS } from "./task-relayed-approval";
 import { TASK_SESSION_EVALS } from "./task-sessions";
 import { TASK_TABS_EVALS } from "./task-tabs";
 import { TASK_TABS_CATALOG_EVALS } from "./task-tabs-catalog";
+import { DOCUMENTS_FOLDER_EVALS } from "./documents-folder";
+import { OFFICE_FILES_EVALS } from "./office-files";
+import { OFFICE_SKILLS_EVALS } from "./office-skills";
 import { OPEN_ACCOUNT_TAB_EVALS } from "./open-account-tab";
+import { PICTURES_AND_COLORS_EVALS } from "./pictures-and-colors";
 import { TAB_GROUP_PICTURE_EVALS } from "./tab-group-picture";
 import { TAB_LEFTOVERS_EVALS } from "./tab-leftovers";
 import { TAB_LOCK_EVALS } from "./tab-lock";
@@ -191,6 +204,7 @@ export const EVALS = [
   ...BROWSER_TYPING_EVALS,
   ...VIEWPORT_WIDTH_EVALS,
   ...CHAT_HISTORY_EVALS,
+  ...OWN_RECORD_EVALS,
   ...ASKING_EVALS,
   ...BOOKMARKS_EVALS,
   ...CHATS_ORGANIZE_EVALS,
@@ -209,6 +223,8 @@ export const EVALS = [
   ...WHITEBOARD_EVALS,
   ...GROUP_LAYOUT_EVALS,
   ...HANDOFF_EVALS,
+  ...HIDDEN_ERRORS_EVALS,
+  ...ATTACHED_PHOTOS_EVALS,
   ...IMAGE_BUDGET_EVALS,
   ...IMAGE_OPTIONS_EVALS,
   ...IMAGE_REFERENCES_EVALS,
@@ -226,12 +242,18 @@ export const EVALS = [
   ...MESSAGE_BLOCK_EVALS,
   ...MESSAGE_SEND_EVALS,
   ...CHAT_EVALS,
+  ...LOOK_BACK_EVALS,
   ...OUTBOUND_EVALS,
   ...PDF_SKILL_EVALS,
+  ...DOCUMENTS_FOLDER_EVALS,
+  ...OFFICE_FILES_EVALS,
+  ...OFFICE_SKILLS_EVALS,
+  ...PICTURES_AND_COLORS_EVALS,
   ...DATA_TOOLS_EVALS,
   ...PERMISSIONS_EVALS,
   ...MAC_PHOTOS_EVALS,
   ...PICK_FILES_EVALS,
+  ...OPEN_QUESTION_EVALS,
   ...QUESTIONS_EVALS,
   ...REACH_EVALS,
   ...MAC_APP_LINKS_EVALS,
@@ -278,6 +300,10 @@ export const EVALS = [
   ...WINDOW_WORKED_IN_EVALS,
   ...WORKER_EVALS,
   ...WORK_FOLDER_EVALS,
+  ...APP_ANSWER_FILES_EVALS,
+  ...APP_RATE_LIMIT_EVALS,
+  ...APP_UPLOAD_EVALS,
+  ...APP_WAYS_EVALS,
   ...APP_WRITES_ONCE_EVALS,
   ...SHELL_FILES_EVALS,
 ];

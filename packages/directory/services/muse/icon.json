@@ -5,13 +5,13 @@
   "look": {
     "cutoutInk": {
       "height": 0.531,
-      "light": 0.081,
+      "light": 0.08,
       "solidity": 0.508,
       "width": 0.781,
       "x": 0.109,
       "y": 0.234
     },
-    "digest": "c2bcaf83d3e82e29069c4e66a11be97b33bcc85f861e7594eb91314b1965d6b2",
+    "digest": "b2d945e175021756420b258dc83efe74e91e6db740979582e039d05a4e9b12ee",
     "ink": {
       "height": 1,
       "light": 0.851,

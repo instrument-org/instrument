@@ -1,0 +1,19 @@
+{
+  "slug": "yelp-for-business",
+  "name": "Yelp for Business",
+  "tagline": "Reviews, messages, and leads.",
+  "benefit": "read your new reviews and draft replies",
+  "description": "The owner's side of a business's Yelp page: reviews, messages, and leads. Reached on the web: the user signs in to biz.yelp.com in Instrument's browser.",
+  "domain": "biz.yelp.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://biz.yelp.com/login",
+  "category": "marketing",
+  "aliases": ["yelp business"],
+  "tier": "listed",
+  "examples": [
+    "Which new reviews need a reply?",
+    "Which messages are unanswered?",
+    "How many leads came in this month?"
+  ]
+}

@@ -2,10 +2,12 @@
 // leaving mid-sign-in ends nothing, so the plan check and the default model
 // still run in main, and the answer goes to the window's toast
 // (`ConnectAnswers`). A surface still up takes its own answer.
+import { defaultModelModalAtom } from "@/client/atoms/default-model-modal";
 import { ConnectAnswers } from "@/client/components/studio-modals/connect-answers";
 import { renderWithDefaultStore } from "@/tests/render";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { getDefaultStore } from "jotai";
 import { type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -64,6 +66,7 @@ import {
 
 afterEach(() => {
   vi.clearAllMocks();
+  getDefaultStore().set(defaultModelModalAtom, null);
 });
 
 /** A surface's hook, with the query cache the Claude and Grok ones read. */
@@ -104,7 +107,10 @@ const PROVIDERS = [
 ] as const;
 
 /** A surface's hook and the window's answers, with the sign-in pressed. */
-function press(entry: (typeof PROVIDERS)[number]) {
+function press(
+  entry: (typeof PROVIDERS)[number],
+  input?: { asksDefaultModel: boolean },
+) {
   const signIn = held();
   const check = held();
   entry.signIn.mockReturnValue(signIn.promise);
@@ -113,7 +119,7 @@ function press(entry: (typeof PROVIDERS)[number]) {
   const surface = renderSurface(entry.useSurface);
   let started!: Promise<unknown>;
   act(() => {
-    started = surface.result.current.start(undefined);
+    started = surface.result.current.start(input);
   });
   return { check, signIn, started, surface };
 }
@@ -151,6 +157,28 @@ describe.each(PROVIDERS)("$provider's connect", (entry) => {
       entry.provider,
     ]);
   });
+
+  it.each([true, false])(
+    "asks for the default model in the place of a surface that would have: %s",
+    async (asksDefaultModel) => {
+      const { check, signIn, surface } = press(entry, { asksDefaultModel });
+      surface.unmount();
+      await act(async () => {
+        signIn.resolve(entry.signedIn);
+        await Promise.resolve();
+      });
+      await act(async () => {
+        check.resolve({ outcome: { kind: "ready" } });
+        await Promise.resolve();
+      });
+      await waitFor(() => {
+        expect(toast).toHaveBeenCalledOnce();
+      });
+      expect(
+        getDefaultStore().get(defaultModelModalAtom)?.connection.kind,
+      ).toBe(asksDefaultModel ? "sign-in" : undefined);
+    },
+  );
 
   it("keeps checking the plan when the surface leaves during the check", async () => {
     const { check, signIn, surface } = press(entry);

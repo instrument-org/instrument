@@ -10,20 +10,27 @@ const site = (slug: string, manifest: AppManifest, name = "Our app") =>
 
 describe("suggestableSite", () => {
   it.each([
-    ["clio", web("https://app.clio.com/nc/"), "app.clio.com"],
     [
-      "clio",
+      "casebook",
+      web("https://app.casebook.example.com/nc/"),
+      "app.casebook.example.com",
+    ],
+    [
+      "casebook",
       {
         auth: { kind: "oauth" },
         type: "mcp",
-        url: "https://mcp.clio.com/mcp",
+        url: "https://mcp.casebook.example.com/mcp",
       } satisfies AppManifest,
-      "clio.com",
+      "casebook.example.com",
     ],
     // Listed, by its slug or by its address.
     ["linear", web("https://linear.app"), undefined],
     ["our-issues", web("https://linear.app"), undefined],
     ["twitter", web("https://twitter.com"), undefined],
+    // Co-ops share a vendor's site, each listed or not by its own host on it.
+    ["our-co-op", web("https://mtemc.smarthub.coop/ui/"), undefined],
+    ["our-co-op", web("https://city.smarthub.coop/ui/"), "city.smarthub.coop"],
     // Only this computer or its network reaches it.
     ["wiki", web("https://wiki/home"), undefined],
     ["nas", web("https://nas.local"), undefined],
@@ -41,8 +48,11 @@ describe("suggestableSite", () => {
   });
 
   it("takes any address on a listed app's site as listed", () => {
-    // Every address of the whole directory takes seconds; a spread of it does.
-    const some = getAppCatalog().filter((_, index) => index % 25 === 0);
+    // Each address is checked against the whole directory, so a set number of
+    // entries keeps the time from growing with its square.
+    const catalog = getAppCatalog();
+    const step = Math.floor(catalog.length / 25);
+    const some = catalog.filter((_, index) => index % step === 0);
     const suggested = some.flatMap(({ domain }) =>
       ["", "www.", "app.", "api.", "acme."].filter(
         (prefix) =>

@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/google-tag-manager/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "b644b72831589bc30a0453f83de7a5dcd5a6b98526883ca2596dd316a22feaa5",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.597,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

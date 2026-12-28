@@ -24,6 +24,14 @@ import { removeChatsDir } from "../test/helpers/remove-chats-dir";
 
 const model = createMockAIGatewayModel();
 
+// Shorter than the product's, so a command that outlives one need not run long.
+const TEST_GRACE_MS = 1000;
+vi.mock(import("../lib/wait-interrupts"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  MESSAGE_GRACE_MS: 1000,
+  MIN_YIELD_MS: 250,
+}));
+
 // A command naming RAISE raises a card and hands work to a task as its
 // first act, as an `instrument` command in a script does, then runs on.
 const raised = vi.hoisted(() => ({
@@ -327,6 +335,26 @@ describe(
       expect(succeeded.stderr).toBeUndefined();
     });
 
+    it("names once the error a loop threw away each time, though the call exited 0", async ({
+      env: { bash },
+    }) => {
+      const output = await bash(
+        "mkdir here; for i in 1 2 3; do rg --files here gone 2>/dev/null | head -1; done",
+        30_000,
+      );
+      expect(output.exitCode).toBe(0);
+      expect(output.hiddenErrors).toEqual({
+        failed: [
+          {
+            error: expect.stringMatching(/^rg: gone: .*\(os error 2\)$/),
+            exitCode: 2,
+            name: "rg",
+          },
+        ],
+        more: 0,
+      });
+    });
+
     it("ends the next call's result with a background process that crashed, told once", async ({
       env: { bash, chatRoot },
     }) => {
@@ -440,7 +468,7 @@ describe(
         [
           `setTimeout(() => {`,
           `  console.log("remote: https://user:tok3n@example.com/repo.git");`,
-          `  console.log("password=hunter2");`,
+          `  console.log("protocol=https\\npassword=hunter2");`,
           `}, 100);`,
           "setInterval(() => {}, 1000);",
           "",
@@ -538,6 +566,19 @@ describe(
       expect(result.processId).toBeUndefined();
       expect(result.exitCode).toBe(0);
       expect(result.output).toContain("quick");
+    }, 30_000);
+
+    it("moves a command a message arrived for no later than its window ends", async ({
+      env: { bash, sessionId },
+    }) => {
+      const running = bash("sleep 30", 300);
+      setTimeout(() => {
+        interruptWaits(sessionId, { from: "user" });
+      }, 100);
+      const moved = await running;
+
+      expect(moved.movedForMessageFrom).toBe("user");
+      expect(moved.durationMs).toBeLessThan(TEST_GRACE_MS);
     }, 30_000);
 
     // Between two programs the bytes go through an OS pipe, so the live view

@@ -1,3 +1,4 @@
+import { systemDisplayLocale } from "./system-country";
 import { openPathOnComputer } from "@/electron-main/lib/open-path";
 import { checkoutRoot, worktreeName } from "@/electron-main/lib/worktree-name";
 import {
@@ -15,6 +16,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+import { capturedPixels } from "./captured-pixels";
 import { isPng, readCaptureText, withCaptureText } from "./capture-png";
 
 /**
@@ -140,7 +142,7 @@ export async function takeCapture(
   context: CaptureContext,
 ): Promise<Capture> {
   const image = await contents.capturePage();
-  const size = image.getSize();
+  const size = capturedPixels(image);
   const scale =
     context.viewport.width > 0 ? size.width / context.viewport.width : 1;
   const meta: CaptureMeta = {
@@ -163,8 +165,8 @@ export async function takeCapture(
     takenAt: Date.now(),
     theme: context.theme,
     window: {
-      height: Math.round(context.viewport.height),
-      width: Math.round(context.viewport.width),
+      height: Math.round(context.viewport.height * context.zoom),
+      width: Math.round(context.viewport.width * context.zoom),
     },
     ...(context.workspace && { workspace: context.workspace }),
     zoom: context.zoom,
@@ -329,6 +331,7 @@ export async function restoreCapture(name: string) {
 export async function finishTrashingCapture(name: string) {
   for (const [, held] of trashPairs(name)) {
     try {
+      // oxlint-disable-next-line no-restricted-properties -- captures are in the home folder's .instrument, which nothing syncs
       await shell.trashItem(held);
     } catch {
       // Already gone, or already sent.
@@ -350,6 +353,7 @@ async function sweepTrashed() {
       try {
         const stat = await fs.stat(file);
         if (Date.now() - stat.ctimeMs > TRASHED_GRACE_MS) {
+          // oxlint-disable-next-line no-restricted-properties -- captures are in the home folder's .instrument, which nothing syncs
           await shell.trashItem(file);
         }
       } catch {
@@ -380,7 +384,7 @@ export async function captureAgentNote(name: string) {
     ].filter(Boolean);
     lines.push(
       "",
-      `Taken: ${new Date(meta.takenAt).toLocaleString()}`,
+      `Taken: ${new Date(meta.takenAt).toLocaleString(systemDisplayLocale())}`,
       `Build: ${build.version} ${build.env}${checkout.length > 0 ? ` (${checkout.join(", ")})` : ""}`,
       `Screen: ${meta.screen}${meta.chatTitle ? `, chat "${meta.chatTitle}"` : ""}${meta.chatId ? ` (id ${meta.chatId})` : ""}`,
       `Window: ${meta.window.width} × ${meta.window.height} at ${Math.round(meta.zoom * 100)}% zoom, ${meta.theme} theme, ${meta.os.platform} ${meta.os.release} ${meta.os.arch}`,

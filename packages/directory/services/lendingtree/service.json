@@ -1,0 +1,18 @@
+{
+  "slug": "lendingtree",
+  "name": "LendingTree",
+  "tagline": "Loan and insurance offers.",
+  "benefit": "check your offers and credit score",
+  "description": "LendingTree compares offers for loans, mortgages, credit cards, and insurance, with a free credit score. Reached on the web: the user signs in to lendingtree.com in Instrument's browser.",
+  "domain": "lendingtree.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.lendingtree.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "Which offers do I have?",
+    "Which loan costs the least overall?",
+    "What changed on my credit score?"
+  ]
+}

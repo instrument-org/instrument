@@ -168,6 +168,7 @@ describe("the copier's process", { timeout: 60_000 }, () => {
     );
     const folderLog = dataDir("chats", CHAT, log);
     fs.mkdirSync(dataDir("chats"), { recursive: true });
+    fs.writeFileSync(dataDir("workspace.json"), "{}");
     fs.mkdirSync(path.dirname(localLog), { recursive: true });
     const { current } = startCopier();
 

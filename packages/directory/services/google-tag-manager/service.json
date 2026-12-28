@@ -1,0 +1,20 @@
+{
+  "slug": "google-tag-manager",
+  "name": "Google Tag Manager",
+  "tagline": "Website tags, triggers, and containers.",
+  "benefit": "check which tags run on your site",
+  "description": "Google's tool for the measurement and ad tags on a website: containers, tags, triggers, and the versions published. Reached on the web: the user signs in to google.com in Instrument's browser.",
+  "domain": "tagmanager.google.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://tagmanager.google.com",
+  "category": "marketing",
+  "aliases": ["gtm"],
+  "family": "google",
+  "tier": "listed",
+  "examples": [
+    "Which tags are in my container?",
+    "What changed in the last published version?",
+    "Which tags have no trigger?"
+  ]
+}

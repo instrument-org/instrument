@@ -14,7 +14,10 @@ import {
   type ReasoningEffort,
   type VideoModelCache,
 } from "@instrument-org/ai-gateway";
-import { type CaptureExceptionFunction } from "@instrument-org/shared";
+import {
+  type CaptureContext,
+  type CaptureExceptionFunction,
+} from "@instrument-org/shared";
 
 import { type HistoryAction } from "./lib/actions/schema";
 import { type AppSettings } from "./lib/app-settings";
@@ -317,13 +320,15 @@ export {
  */
 export interface WorkspaceAppsConfig {
   connections: AppConnectionStore;
-  /** Take an app's credential, tokens, and connection away, and tell the UI. */
-  disconnect: (slug: string) => Promise<void>;
+  /** Take away an app's keys, tokens and connection on this computer; `disconnectApp` says so. */
+  forget: (slug: string) => Promise<void>;
   /**
    * The app's stored keys, each with the origin it was saved for. The
-   * workspace sends a key only to that origin.
+   * workspace sends a key only to the addresses `keyOrigins` gives for it.
    */
   getCredentials: (slug: string) => Promise<StoredAppKey[]>;
+  /** The slug of every app a key, tokens or a connection is stored for on this computer. */
+  storedFor: () => Promise<string[]>;
   /**
    * Present in the desktop app: backs OAuth MCP apps with the app's encrypted
    * store. Optional so headless and test contexts run without sign-in. The
@@ -758,6 +763,26 @@ export interface WorkspaceConfig {
   hostedLimiter?: HostedLimiter;
   /** Told about each hosted request our platform refused (no plan, a spent window). */
   reportPlatformRefusal?: ReportPlatformRefusal;
+  /**
+   * Told of an error as bad as a crash that the person has no sign of.
+   * `shown` is what the app says of it to them, which can name a chat and is
+   * never sent; without it they are told nothing. It says nothing of a
+   * report, which the app adds. `evenIfSent` is for what helps them where
+   * the report goes on its own; the rest is then left unsaid.
+   */
+  reportUnseenError?: (
+    error: Error,
+    about: {
+      context?: CaptureContext;
+      shown?: {
+        body: string;
+        chatId?: ChatId;
+        chatTitle?: string;
+        evenIfSent?: boolean;
+        title: string;
+      };
+    },
+  ) => Promise<void>;
   registryDir: AbsolutePath;
   rootDir: WorkspaceDir;
   /**
@@ -818,13 +843,18 @@ export interface WorkspaceConfig {
   trashItemUndoably?: (path: AbsolutePath) => Promise<null | string>;
   /** Puts back what `trashItemUndoably` moved, by its id; throws with why it can't. */
   putBackFromTrash?: (id: string) => Promise<void>;
+  /**
+   * The built worker that reads documents (`document-text/worker.ts`) and the
+   * PDFium it uses. Absent, the worker runs from source (tests, scripts).
+   */
+  documentReader?: { wasmPath: string; workerPath: string };
   // Path to the bundled `uv` binary (escape hatch for python/pip/uv commands).
   uvBinPath: AbsolutePath;
   // The bundled uutils binaries (`coreutils`, `find`, `xargs`, `diffutils`,
   // `grep`) that answer the shell's GNU text commands natively; absent, those
   // commands stay the shell's own.
   uutilsDir?: AbsolutePath;
-  // Whether a uutils call the reviewed rules allow runs outside the native
+  // Whether a uutils or sed call the reviewed rules allow runs outside the native
   // sandbox (`shell-commands/unsandboxed-uutils.ts`). Off, every call runs
   // sandboxed, which is what a test gets unless it asks.
   uutilsOutsideSandbox?: boolean;

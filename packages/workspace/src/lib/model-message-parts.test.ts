@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { pngHeaderBytes } from "../test/helpers/png-header";
 import { filterUnsupportedMedia } from "./filter-unsupported-media";
-import { limitModelImages } from "./limit-model-images";
+import { limitModelMedia } from "./limit-model-media";
 import { mapModelMessageParts } from "./model-message-parts";
 import { normalizeModelImages } from "./normalize-model-images";
 
@@ -431,7 +431,7 @@ describe("decoding media", () => {
     const decoded = await bytesDecodedWhile(async () => {
       const filtered = await filterUnsupportedMedia({ messages, model });
       const normalized = await normalizeModelImages({ messages: filtered });
-      await limitModelImages(normalized);
+      await limitModelMedia(normalized);
     });
 
     expect(decoded).toBe(2 * screenshot.byteLength);

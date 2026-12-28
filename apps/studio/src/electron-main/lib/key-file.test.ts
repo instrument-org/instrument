@@ -1,4 +1,3 @@
-import Store from "@/electron-main/stores/store";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -16,164 +15,180 @@ vi.mock("@electron-toolkit/utils", () => ({ is: { dev: false } }));
 vi.mock("electron", () => ({
   default: {},
   safeStorage: {
-    decryptString: (buffer: Buffer) => {
+    decryptStringAsync: (buffer: Buffer) => {
       decryptions.count += 1;
-      if (!encryption.available) {
-        throw new Error("Encryption is not available");
-      }
       const text = buffer.toString("utf8");
-      if (!text.startsWith("ours:")) {
-        throw new Error(
-          "Error while decrypting the ciphertext provided to safeStorage.decryptString.",
-        );
-      }
-      return text.slice("ours:".length);
+      return text.startsWith("ours:")
+        ? Promise.resolve({
+            result: text.slice("ours:".length),
+            shouldReEncrypt: false,
+          })
+        : Promise.reject(new Error("Error while decrypting the ciphertext"));
     },
-    encryptString: (text: string) => Buffer.from(`ours:${text}`, "utf8"),
-    isEncryptionAvailable: () => encryption.available,
+    encryptStringAsync: (text: string) =>
+      encryption.available
+        ? Promise.resolve(Buffer.from(`ours:${text}`, "utf8"))
+        : Promise.reject(new Error("Error while encrypting the text")),
   },
 }));
 
-const { keyFileDeserializer, keyFileSerializer, requireSavableKeys } =
-  await import("./key-file");
-
 type Shape = { token?: string };
 
-describe("an unreadable key file", () => {
-  let dir = "";
-  const log = { error: vi.fn() };
+const log = { error: vi.fn() };
+let dir = "";
+const file = () => path.join(dir, "keys.json.enc");
+const encrypted = (text: string) => Buffer.from(text).toString("base64");
 
-  const open = () =>
-    new Store<Shape>({
-      cwd: dir,
-      deserialize: keyFileDeserializer<Shape>({
-        fallback: () => ({}),
-        log,
-        lost: "its sign-ins",
-        name: "the test store",
-        parse: (json) => json as Shape,
-      }),
-      fileExtension: "json.enc",
-      name: "keys",
-      serialize: keyFileSerializer({ dir: () => dir, log, name: "keys" }),
-    });
-
-  const file = () => path.join(dir, "keys.json.enc");
-
-  beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), "key-file-"));
-    decryptions.count = 0;
-    encryption.available = true;
-    log.error.mockClear();
+/** A launch: the modules loaded fresh, the keyring asked for, then the store on the file. */
+async function launch() {
+  vi.resetModules();
+  const keys = await import("./key-file");
+  const stores = await import("@/electron-main/stores/store");
+  await keys.openKeyring([file()]);
+  stores.rememberStoreReads(() => keys.canSaveKeys());
+  const store = new stores.default<Shape>({
+    cwd: dir,
+    deserialize: keys.keyFileDeserializer<Shape>({
+      fallback: () => ({}),
+      log,
+      lost: "its sign-ins",
+      name: "the test store",
+      parse: (json) => json as Shape,
+    }),
+    fileExtension: "json.enc",
+    name: "keys",
+    ...keys.keyFileWriter({ dir: () => dir, log, name: "keys" }),
   });
-  afterEach(() => {
-    fs.rmSync(dir, { force: true, recursive: true });
+  /** Ends the launch as the process's exit does: what is waiting is written, synchronously. */
+  const quit = async () => {
+    await new Promise(setImmediate);
+    stores.flushStoreWrites();
+  };
+  return { ...keys, quit, store };
+}
+
+const asides = () =>
+  fs.readdirSync(dir).filter((name) => name.includes(".unreadable-"));
+
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "key-file-"));
+  decryptions.count = 0;
+  encryption.available = true;
+  log.error.mockClear();
+});
+afterEach(() => {
+  fs.rmSync(dir, { force: true, recursive: true });
+});
+
+describe("a key file", () => {
+  it("reads back on the next launch, through the write a quit makes", async () => {
+    const first = await launch();
+    first.store.set("token", "t1");
+    first.store.set("token", "t2");
+    expect(first.store.get("token")).toBe("t2");
+    await first.quit();
+
+    expect(fs.readFileSync(file(), "utf8")).toBe(
+      encrypted('ours:{"token":"t2"}'),
+    );
+    expect((await launch()).store.get("token")).toBe("t2");
+    expect(asides()).toEqual([]);
+    expect(log.error).not.toHaveBeenCalled();
   });
 
-  it("logs once and stops decrypting it on every read", () => {
-    fs.writeFileSync(file(), Buffer.from("theirs:{}").toString("base64"));
-    const store = open();
+  it("reads and saves after more values than it keeps encrypted", async () => {
+    const { quit, store } = await launch();
+    for (let at = 0; at < 30; at += 1) {
+      store.set("token", `t${at.toString()}`);
+      await quit();
+      expect(store.get("token")).toBe(`t${at.toString()}`);
+    }
+    // Two values in turn, the first of them never long out of use.
+    for (let at = 0; at < 12; at += 1) {
+      store.set("token", "back");
+      await quit();
+      expect(store.get("token")).toBe("back");
+      store.set("token", `u${at.toString()}`);
+      await quit();
+    }
+    store.set("token", "back");
+    await quit();
+    expect(store.get("token")).toBe("back");
+    expect((await launch()).store.get("token")).toBe("back");
+    expect(asides()).toEqual([]);
+  });
 
+  it("that can't be decrypted logs once, and is kept beside what a save writes over it", async () => {
+    const theirs = encrypted('theirs:{"token":"t0"}');
+    fs.writeFileSync(file(), theirs);
+    const { quit, store } = await launch();
     for (let read = 0; read < 50; read += 1) {
       expect(store.get("token")).toBeUndefined();
     }
-
     expect(log.error).toHaveBeenCalledTimes(1);
     expect(log.error.mock.calls[0]?.[0]).toMatch(
       /^Can't read the test store, so its sign-ins read as gone/,
     );
     expect(decryptions.count).toBe(1);
-  });
-
-  it("is kept beside the file a save writes over it with, which reads back", () => {
-    const theirs = Buffer.from('theirs:{"token":"t0"}').toString("base64");
-    fs.writeFileSync(file(), theirs);
-    const store = open();
-    store.get("token");
     expect(fs.readFileSync(file(), "utf8")).toBe(theirs);
 
     store.set("token", "t1");
+    await quit();
     store.set("token", "t2");
+    await quit();
 
     expect(store.get("token")).toBe("t2");
-    const asides = fs
-      .readdirSync(dir)
-      .filter((name) => /^keys\.json\.enc\.unreadable-\d+$/.test(name));
-    expect(asides).toHaveLength(1);
-    expect(fs.readFileSync(path.join(dir, asides[0] ?? ""), "utf8")).toBe(
+    expect(asides()).toHaveLength(1);
+    expect(fs.readFileSync(path.join(dir, asides()[0] ?? ""), "utf8")).toBe(
       theirs,
     );
-  });
-
-  it("keeps no copy of a file that decodes", () => {
-    open().set("token", "t1");
-    open().set("token", "t2");
-
-    expect(fs.readdirSync(dir)).toEqual(["keys.json.enc"]);
-  });
-
-  it("is read again once the file changes", () => {
-    fs.writeFileSync(file(), Buffer.from("theirs:{}").toString("base64"));
-    const store = open();
-    store.get("token");
-
-    fs.writeFileSync(
-      file(),
-      Buffer.from('ours:{"token":"t2"}').toString("base64"),
-    );
-
-    expect(store.get("token")).toBe("t2");
-  });
-
-  it("reads a file again once encryption becomes available", () => {
-    open().set("token", "kept");
-    encryption.available = false;
-    const store = open();
-    expect(store.get("token")).toBeUndefined();
-    encryption.available = true;
-    expect(store.get("token")).toBe("kept");
   });
 
   // A launch that cannot reach the keyring reads every sign-in as gone, and
   // the person signs in again or turns a provider off. That save has nothing
   // to encrypt with, and must not take the file a launch with the keyring
   // wrote.
-  it("keeps what the file holds when a save comes with no keyring", () => {
-    open().set("token", "kept");
-    const encrypted = fs.readFileSync(file(), "utf8");
+  it("keeps what it holds when a save comes with no keyring", async () => {
+    const first = await launch();
+    first.store.set("token", "kept");
+    await first.quit();
+    const before = fs.readFileSync(file(), "utf8");
+
     encryption.available = false;
-    const store = open();
+    const without = await launch();
+    expect(without.store.get("token")).toBeUndefined();
+    without.store.set("token", "typed without a keyring");
+    await without.quit();
+    expect(fs.readFileSync(file(), "utf8")).toBe(before);
 
-    store.set("token", "typed without a keyring");
-
-    expect(fs.readFileSync(file(), "utf8")).toBe(encrypted);
     encryption.available = true;
-    expect(store.get("token")).toBe("kept");
+    expect((await launch()).store.get("token")).toBe("kept");
   });
 
-  it("refuses a save with no keyring, and a removal only where there is something to remove", () => {
+  it("refuses a save with no keyring, and a removal only where there is something to remove", async () => {
     const at = { dir: () => dir, name: "keys" };
     encryption.available = false;
-    expect(() => requireSavableKeys(at)).toThrow(/keyring/);
-    expect(() => requireSavableKeys({ ...at, removes: true })).not.toThrow();
-
-    encryption.available = true;
-    open().set("token", "kept");
-    expect(() => requireSavableKeys(at)).not.toThrow();
-    encryption.available = false;
-    expect(() => requireSavableKeys({ ...at, removes: true })).toThrow(
+    const without = await launch();
+    expect(() => without.requireSavableKeys(at)).toThrow(/keyring/);
+    fs.rmSync(file(), { force: true });
+    expect(() =>
+      without.requireSavableKeys({ ...at, removes: true }),
+    ).not.toThrow();
+    fs.writeFileSync(file(), encrypted("ours:{}"));
+    expect(() => without.requireSavableKeys({ ...at, removes: true })).toThrow(
       /keyring/,
     );
+
+    encryption.available = true;
+    const { requireSavableKeys } = await launch();
+    expect(() => requireSavableKeys(at)).not.toThrow();
   });
 
-  it("throws rather than answer empty when a save with no keyring can't read the file", () => {
-    open().set("token", "kept");
+  it("throws rather than answer empty when a save with no keyring can't read it", async () => {
     encryption.available = false;
-    const serialize = keyFileSerializer({
-      dir: () => dir,
-      log: { error: vi.fn() },
-      name: "keys",
-    });
+    const { keyFileWriter } = await launch();
+    fs.writeFileSync(file(), encrypted("ours:{}"));
+    const { serialize } = keyFileWriter({ dir: () => dir, log, name: "keys" });
     vi.spyOn(fs, "readFileSync").mockImplementationOnce(() => {
       throw Object.assign(new Error("EBUSY: resource busy"), { code: "EBUSY" });
     });
@@ -182,12 +197,17 @@ describe("an unreadable key file", () => {
       /EBUSY/,
     );
   });
+});
 
-  it("writes an empty file where there is none and no keyring", () => {
-    encryption.available = false;
+describe("sealedFile", () => {
+  it("writes the last text asked for, and a removal wins over a write still being encrypted", async () => {
+    const { sealedFile } = await launch();
+    const write = sealedFile();
+    const at = path.join(dir, "made", "cookies.json.enc");
+    await Promise.all([write(at, "one"), write(at, "two")]);
+    expect(fs.readFileSync(at, "utf8")).toBe(encrypted("ours:two"));
 
-    open().set("token", "typed without a keyring");
-
-    expect(fs.readFileSync(file(), "utf8")).toBe("");
+    await Promise.all([write(at, "three"), write(at, undefined)]);
+    expect(fs.readdirSync(path.dirname(at))).toEqual([]);
   });
 });

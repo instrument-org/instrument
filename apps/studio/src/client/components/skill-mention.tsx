@@ -44,7 +44,9 @@ export function SkillMention({
     return (
       <Tooltip>
         <TooltipTrigger asChild>
-          <span className={SKILL_TOKEN_CLASS_NAME}>{label}</span>
+          <span className={cn(SKILL_TOKEN_CLASS_NAME, "text-wrap")}>
+            {label}
+          </span>
         </TooltipTrigger>
         <TooltipContent>
           This skill is no longer available in this workspace.
@@ -55,7 +57,7 @@ export function SkillMention({
 
   const link = (
     <SkillLink
-      className={cn(SKILL_TOKEN_CLASS_NAME, "hover:underline")}
+      className={cn(SKILL_TOKEN_CLASS_NAME, "text-wrap hover:underline")}
       name={name}
       tabIndex={tabIndex}
     >

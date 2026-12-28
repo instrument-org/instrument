@@ -68,11 +68,6 @@ export function joinHostPath(base: string, ...below: string[]) {
   return [base.replace(/[/\\]+$/, ""), ...names].join(separatorOf(base));
 }
 
-/** What a thing is called: the last name along its path, whichever way the path is spelled. */
-export function nameOf(hostPath: string) {
-  return segmentsOf(hostPath).at(-1) ?? hostPath;
-}
-
 /**
  * Where a path on this computer sits under a root, as the browser spells a
  * prefix (with slashes, whatever the computer); null when it is not under it.

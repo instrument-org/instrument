@@ -70,13 +70,14 @@ export function openWorkspaceDb(
  * The served workspace's database, opened on first use, or none where there
  * is nowhere to keep one (tests and scripts with no `workspaceDbFile`) or
  * opening it failed, which is reported once and leaves it closed for the
- * rest of the process.
+ * rest of the process. A launch step that runs before the workspace's config
+ * is published names its `file`.
  */
-function workspaceDb(): DatabaseSync | undefined {
-  if (!hasWorkspaceConfig()) {
-    return undefined;
-  }
-  const file = getWorkspaceConfig().workspaceDbFile;
+function workspaceDb(
+  file: string | undefined = hasWorkspaceConfig()
+    ? getWorkspaceConfig().workspaceDbFile
+    : undefined,
+): DatabaseSync | undefined {
   if (!file) {
     return undefined;
   }
@@ -92,7 +93,7 @@ function workspaceDb(): DatabaseSync | undefined {
   try {
     const { database, movedAside } = openWorkspaceDb(file);
     if (movedAside) {
-      getWorkspaceConfig().captureException(
+      captureOrWarn(
         new Error(`Moved aside a workspace.db SQLite could not read`),
       );
     }
@@ -118,14 +119,15 @@ export function closeWorkspaceDb(): void {
  * and answers with what the module reads them through, once per open
  * database. None where there is no database, or where `setUp` threw, which
  * is reported and leaves that module's tables alone for as long as the
- * database stays open.
+ * database stays open. Takes the database's file before the workspace's
+ * config names it.
  */
 export function workspaceTables<T>(
   setUp: (database: DatabaseSync) => T,
-): () => T | undefined {
+): (file?: string) => T | undefined {
   const made = new WeakMap<DatabaseSync, { value: T } | null>();
-  return () => {
-    const database = workspaceDb();
+  return (file) => {
+    const database = workspaceDb(file);
     if (!database) {
       return undefined;
     }
@@ -203,5 +205,14 @@ function report(what: string, error: unknown): void {
     return;
   }
   reported = true;
-  getWorkspaceConfig().captureException(new Error(what, { cause: error }));
+  captureOrWarn(new Error(what, { cause: error }));
+}
+
+/** Reports a failure of the database, to the log alone before the workspace's config is published. */
+export function captureOrWarn(error: unknown): void {
+  if (hasWorkspaceConfig()) {
+    getWorkspaceConfig().captureException(error);
+  } else {
+    console.warn(error);
+  }
 }

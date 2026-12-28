@@ -193,7 +193,7 @@ describe("createAgentBrowserCommand", () => {
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toMatch(/^# agent-browser in Instrument\n/);
-    expect(result.stdout).toContain("## The core loop");
+    expect(result.stdout).toContain("## Reading a page");
   });
 
   it("prints one of the guide's references alone with --ref", async () => {
@@ -2115,6 +2115,46 @@ describe("agent-browser routing", () => {
     });
   });
 
+  it.each([
+    {
+      command: "agent-browser open https://x.example >/dev/null",
+      inOutput: 0,
+      page: "https://shop.example.com/cart",
+    },
+    {
+      command: "agent-browser open https://x.example | cut -c1-60",
+      inOutput: 0,
+      page: "https://www.amazon.com/checkpoint?token=1",
+    },
+    {
+      command: "agent-browser open https://x.example",
+      inOutput: 1,
+      page: "https://shop.example.com/cart",
+    },
+  ])(
+    "keeps a check only the user can complete for the end of the call unless its output shows it: $command",
+    async ({ command: script, inOutput, page }) => {
+      await answerAgentBrowser({ exitCode: 0, stderr: "", stdout: "ok\n" });
+      const targetId = browserTargetOf(StoreId.newTabId());
+      noteTabCommand({ tabId: targetId, targetId }, { chatId, sessionId });
+      const config = getWorkspaceConfig();
+      config.answerTabAsk = () => Promise.resolve({ error: "no window" });
+      config.browser.humanCheck = () =>
+        Promise.resolve({ reason: "challenge", url: page });
+      const followUp = new BrowserFollowUp();
+
+      const { stdout } = await withBrowserFollowUp(followUp, () =>
+        chain(`${script}; agent-browser eval 1`),
+      );
+
+      const note = `The page in tab ${targetId} on ${new URL(page).host} asks for a human-verification check. Only the user can get past it, in the tab: do not retry, solve or work around it.`;
+      expect(stdout.split(note)).toHaveLength(inOutput + 1);
+      expect(followUp.takeNews(stdout)).toEqual(
+        inOutput === 1 ? [] : [expect.stringContaining(note)],
+      );
+    },
+  );
+
   /** What each run was given after the session it is on. */
   async function ranOnSession() {
     return (await agentBrowserRuns()).map((run) =>
@@ -2236,7 +2276,7 @@ describe("agent-browser routing", () => {
       event("Network.loadingFailed", { errorText: "net::ERR_FAILED" });
       await page;
       expect(await snapshots()).toBe(1);
-      expect(followUp.takeNews()).toEqual([
+      expect(followUp.takeNews("")).toEqual([
         "Failed after your last change: POST /save (no response).",
       ]);
     });
@@ -2326,6 +2366,7 @@ describe("agent-browser routing", () => {
         ["AGENT_BROWSER_INIT_SCRIPTS", "/Users/sam/secrets/hook.js"],
         ["AGENT_BROWSER_EXTENSIONS", "/Users/sam/ext"],
         ["AGENT_BROWSER_ENGINE", "firefox"],
+        ["AGENT_BROWSER_OBSERVE", "1"],
       ],
     );
 
@@ -2340,6 +2381,7 @@ describe("agent-browser routing", () => {
     expect(env.AGENT_BROWSER_INIT_SCRIPTS).toBeUndefined();
     expect(env.AGENT_BROWSER_EXTENSIONS).toBeUndefined();
     expect(env.AGENT_BROWSER_ENGINE).toBeUndefined();
+    expect(env.AGENT_BROWSER_OBSERVE).toBeUndefined();
     expect(env.AGENT_BROWSER_PROVIDER).toBe("instrument");
     expect(env.AGENT_BROWSER_PLUGINS).not.toContain("evil");
   });

@@ -11,7 +11,11 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createDraftStore, PHONE_DRAFTS_RECHECK_MS } from "./draft-store";
+import {
+  createDraftStore,
+  PHONE_DRAFTS_RECHECK_MS,
+  UNSAVED_RETRY_MS,
+} from "./draft-store";
 
 vi.mock("../lib/electron-logger", () => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
@@ -28,9 +32,12 @@ const DAY = Date.parse("2026-10-19T12:00:00.000Z");
 let root: string;
 /** Where the test's Trash is, outside the workspace. */
 let trashDir: string;
+/** Whether each move to the Trash could have macOS ask the person, by name. */
+let mayPromptFor: Record<string, boolean>;
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "draft-store-"));
+  mayPromptFor = {};
   trashDir = fs.mkdtempSync(path.join(os.tmpdir(), "draft-store-trash-"));
 });
 
@@ -57,13 +64,16 @@ const draft = (id: string, more: Partial<Draft> = {}): Draft => ({
 /** A store over the test's folder, with every snapshot it sent. */
 async function open() {
   const told: DraftsSnapshot[] = [];
+  const onDiskFull = vi.fn<() => void>();
   const store = createDraftStore({
     deviceId: "dev_here",
-    moveToTrash: (target) => {
+    moveToTrash: (target, { mayPrompt }) => {
+      mayPromptFor[path.basename(target)] = mayPrompt;
       fs.renameSync(target, path.join(trashDir, path.basename(target)));
       return Promise.resolve();
     },
     onChange: (snapshot) => told.push(snapshot),
+    onDiskFull,
     rootDir: root,
     timeZone: "UTC",
   });
@@ -73,7 +83,7 @@ async function open() {
     seq += 1;
     store.apply({ client: "window", ops, seq });
   };
-  return { apply, store, told };
+  return { apply, onDiskFull, store, told };
 }
 
 /** Every file under the workspace, by its path there. */
@@ -155,6 +165,7 @@ describe("a window's ops", () => {
 
     expect(tree()).toEqual([]);
     expect(trashed()).toEqual(["image.png"]);
+    expect(mayPromptFor).toEqual({ "image.png": true });
   });
 
   it("write the asks moved into a draft, and read them back after a relaunch", async () => {
@@ -738,6 +749,32 @@ describe("a sync engine's conflict copy", () => {
 
     expect(fs.existsSync(copy)).toBe(false);
     expect(store.snapshot().drafts).toEqual([]);
+    expect(trashed()).toEqual(["DRAFT 2.md"]);
+    expect(
+      fs.readFileSync(path.join(trashDir, "DRAFT 2.md"), "utf8"),
+    ).toContain("theirs");
+    expect(fs.existsSync(path.dirname(copy))).toBe(false);
+  });
+
+  it("goes to the Trash when it arrives after the draft was sent, and never shows as a draft meanwhile", async () => {
+    const { apply, store, told } = await open();
+    apply({ draft: draft("a", { words: "mine" }), type: "create" });
+    apply({ at: DAY, chatId: CHAT, id: "a", type: "claim", words: "mine" });
+    const theirs = read().replace("mine", "theirs");
+    apply({ id: "a", messageId: "m1", type: "sent" });
+    apply({ id: "a", type: "finish" });
+    await store.reconcile();
+
+    const copy = path.join(path.dirname(fileOf()), "DRAFT 2.md");
+    fs.mkdirSync(path.dirname(copy), { recursive: true });
+    fs.writeFileSync(copy, theirs);
+    told.length = 0;
+    await store.reconcile();
+    await store.reconcile();
+
+    expect(told.flatMap((snapshot) => snapshot.drafts)).toEqual([]);
+    expect(trashed()).toEqual(["DRAFT 2.md"]);
+    expect(tree()).toEqual([]);
   });
 });
 
@@ -822,6 +859,82 @@ describe("a paste into a draft", () => {
       ).rejects.toThrow();
     },
   );
+
+  it("leaves nothing behind when the disk fills partway through it, and says the disk is full", async () => {
+    const { apply, onDiskFull, store } = await open();
+    apply({ draft: draft("d6", { words: "see this" }), type: "create" });
+    vi.spyOn(fs.promises, "writeFile").mockImplementationOnce((file) => {
+      fs.writeFileSync(file as string, "not re");
+      return Promise.reject(
+        Object.assign(new Error("ENOSPC: no space left"), { code: "ENOSPC" }),
+      );
+    });
+    const paste = () =>
+      store.stage({
+        content: PNG,
+        draftId: "d6",
+        itemId: "a",
+        name: "a.png",
+      });
+
+    await expect(paste()).rejects.toThrow("ENOSPC");
+    expect(tree()).toEqual([".instrument/drafts/2026-10-19/DRAFT.md"]);
+    expect(onDiskFull).toHaveBeenCalledOnce();
+
+    expect(path.basename((await paste()).path)).toBe("a.png");
+  });
+
+  it("is under its own name only once whole, and what a crash left of one is gone at the next launch", async () => {
+    const { apply, store } = await open();
+    apply({ draft: draft("d7", { words: "see this" }), type: "create" });
+    const folder = path.dirname(fileOf());
+    const write = fs.promises.writeFile;
+    let left: string[] = [];
+    vi.spyOn(fs.promises, "writeFile").mockImplementationOnce(
+      async (file, data) => {
+        await write(file, "not re");
+        left = fs.readdirSync(folder).filter((name) => name !== "DRAFT.md");
+        await write(file, data);
+      },
+    );
+    await store.stage({
+      content: PNG,
+      draftId: "d7",
+      itemId: "a",
+      name: "a.png",
+    });
+    expect(left).toHaveLength(1);
+    expect(left).not.toContain("a.png");
+
+    fs.writeFileSync(path.join(folder, left[0] ?? ""), "not re");
+    const next = await open();
+    expect(next.store.snapshot().drafts[0]?.words).toBe("see this");
+    expect(fs.readdirSync(folder).toSorted()).toEqual(["DRAFT.md", "a.png"]);
+  });
+
+  it("takes another name when a file takes its own while it is written", async () => {
+    const { apply, store } = await open();
+    apply({ draft: draft("d8", { words: "see this" }), type: "create" });
+    const folder = path.dirname(fileOf());
+    const write = fs.promises.writeFile;
+    vi.spyOn(fs.promises, "writeFile").mockImplementationOnce(
+      async (file, data) => {
+        fs.writeFileSync(path.join(folder, "a.png"), "the person's own");
+        await write(file, data);
+      },
+    );
+    const { path: at } = await store.stage({
+      content: PNG,
+      draftId: "d8",
+      itemId: "a",
+      name: "a.png",
+    });
+
+    expect(path.basename(at)).toBe("a 2.png");
+    expect(fs.readFileSync(path.join(folder, "a.png"), "utf8")).toBe(
+      "the person's own",
+    );
+  });
 
   it("goes with its draft even when the draft was thrown away before it said so", async () => {
     const { apply, store } = await open();
@@ -957,6 +1070,7 @@ describe("a draft's folder as what goes with it", () => {
     await store.trash({ draftId: "a", path: dropped });
 
     expect(trashed()).toEqual(["quote.pdf"]);
+    expect(mayPromptFor).toEqual({ "quote.pdf": true });
     expect(fs.existsSync(outside)).toBe(true);
     expect(fs.existsSync(fileOf())).toBe(true);
   });
@@ -996,6 +1110,7 @@ describe("a draft's folder as what goes with it", () => {
 
     expect(tree()).toEqual([]);
     expect(trashed()).toEqual(["late.pdf"]);
+    expect(mayPromptFor).toEqual({ "late.pdf": false });
   });
 
   it("gives a draft taken back the person again, folder and all", async () => {
@@ -1120,6 +1235,48 @@ describe("a file the app wrote into a draft's folder", () => {
   });
 });
 
+describe("a draft that could not be written", () => {
+  it("is written again until it is saved, with its latest words", async () => {
+    const { apply, told } = await open();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      // A file where the drafts folder goes, so none can be made in it.
+      const inTheWay = path.join(root, ".instrument");
+      fs.writeFileSync(inTheWay, "");
+      apply({ draft: draft("a", { words: "First" }), type: "create" });
+      apply({ at: DAY, id: "a", set: { words: "Second" }, type: "update" });
+      vi.advanceTimersByTime(UNSAVED_RETRY_MS);
+      expect(tree()).toEqual([".instrument"]);
+
+      fs.rmSync(inTheWay);
+      vi.advanceTimersByTime(UNSAVED_RETRY_MS);
+
+      expect(read()).toContain("Second");
+      expect(told.at(-1)?.drafts).toMatchObject([
+        { folder: path.dirname(fileOf()), words: "Second" },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says the disk is full once, however often it is tried again", async () => {
+    const { apply, onDiskFull } = await open();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const writes = vi.spyOn(fs, "writeFileSync").mockImplementation(() => {
+        throw Object.assign(new Error("no space left"), { code: "ENOSPC" });
+      });
+      apply({ draft: draft("a", { words: "First" }), type: "create" });
+      vi.advanceTimersByTime(3 * UNSAVED_RETRY_MS);
+      expect(writes.mock.calls.length).toBeGreaterThan(1);
+      expect(onDiskFull).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("discarding", () => {
   it("moves a draft's whole folder to the Trash, and its words with it", async () => {
     const { apply, store } = await open();
@@ -1129,6 +1286,7 @@ describe("discarding", () => {
     await store.discard(["a"]);
 
     expect(trashed()).toEqual(["2026-10-19"]);
+    expect(mayPromptFor).toEqual({ "2026-10-19": false });
     expect(
       fs.readFileSync(path.join(trashDir, "2026-10-19", "DRAFT.md"), "utf8"),
     ).toContain("Left behind");

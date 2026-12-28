@@ -9,7 +9,7 @@ import { noteSignedOut } from "@/electron-main/lib/notices";
 import { workspaceKeysDir } from "@/electron-main/lib/get-workspace-folder";
 import {
   keyFileDeserializer,
-  keyFileSerializer,
+  keyFileWriter,
   KEY_FILE_EXTENSION,
   KEY_STORE_NAMES,
 } from "@/electron-main/lib/key-file";
@@ -25,8 +25,8 @@ import Store from "@/electron-main/stores/store";
 import {
   createHash,
   createPublicKey,
-  type JsonWebKey,
   randomBytes,
+  type webcrypto,
   randomUUID,
   verify,
 } from "node:crypto";
@@ -374,7 +374,7 @@ function getStore(): Store<StoreShape> {
       }),
       fileExtension: KEY_FILE_EXTENSION,
       name: KEY_STORE_NAMES.chatgptAccount,
-      serialize: keyFileSerializer({
+      ...keyFileWriter({
         dir: workspaceKeysDir,
         log,
         name: KEY_STORE_NAMES.chatgptAccount,
@@ -1105,7 +1105,7 @@ async function validateIdToken(
     "RSA-SHA256",
     Buffer.from(`${headerPart}.${payloadPart}`),
     // A JWKS entry, which is the JWK shape node's key import reads.
-    createPublicKey({ format: "jwk", key: jwk as JsonWebKey }),
+    createPublicKey({ format: "jwk", key: jwk as webcrypto.JsonWebKey }),
     Buffer.from(signaturePart, "base64url"),
   );
   if (!valid) {

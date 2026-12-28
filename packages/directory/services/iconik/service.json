@@ -1,0 +1,18 @@
+{
+  "slug": "iconik",
+  "name": "iconik",
+  "tagline": "A media library for video teams.",
+  "benefit": "find footage and review comments",
+  "description": "iconik organizes video, audio, and images for teams across cloud and local storage, with search, review, and approval. Reached on the web: the user signs in to iconik.io in Instrument's browser.",
+  "domain": "iconik.io",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.iconik.io",
+  "category": "files",
+  "tier": "listed",
+  "examples": [
+    "Find clips from last month’s shoot",
+    "Which videos are waiting for approval?",
+    "What’s in this collection?"
+  ]
+}

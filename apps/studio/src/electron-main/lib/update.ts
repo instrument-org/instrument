@@ -177,6 +177,10 @@ export function createStudioAppUpdater({
         provider: "generic",
         updaterCacheDirName: APP_UPDATER_CACHE_DIR_NAME,
         url: ELECTRON_UPDATER_FEED,
+        // The download server answers 400 to a request for several ranges of
+        // an AppImage, and the updater then downloads the whole file. It takes
+        // several of a Mac's zip, which has far more of them.
+        useMultipleRangeRequest: os.platform() !== "linux",
       });
     },
     downloadUpdate: () => autoUpdater.downloadUpdate(downloadToken),

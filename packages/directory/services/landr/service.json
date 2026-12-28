@@ -1,0 +1,18 @@
+{
+  "slug": "landr",
+  "name": "LANDR",
+  "tagline": "Mastering and releasing music.",
+  "benefit": "check your masters and releases",
+  "description": "LANDR offers AI mastering, music distribution, samples, plugins, and collaboration for musicians. Reached on the web: the user signs in to landr.com in Instrument's browser.",
+  "domain": "landr.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.landr.com",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "Which tracks have I mastered?",
+    "Is my release live yet?",
+    "How much did my music earn?"
+  ]
+}

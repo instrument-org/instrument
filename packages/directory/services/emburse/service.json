@@ -1,0 +1,18 @@
+{
+  "slug": "emburse",
+  "name": "Emburse",
+  "tagline": "Expense reports and travel spending.",
+  "benefit": "check expense reports and receipts",
+  "description": "Emburse is expense management software: expense reports, receipts, company cards, and invoices. Reached on the web: the user signs in to emburse.com in Instrument's browser.",
+  "domain": "emburse.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.emburse.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "Which expenses haven’t I submitted?",
+    "Was my last report approved?",
+    "Which receipts are missing?"
+  ]
+}

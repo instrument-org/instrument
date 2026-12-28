@@ -1,0 +1,18 @@
+{
+  "slug": "i-drive-safely",
+  "name": "I Drive Safely",
+  "tagline": "Driver’s ed and traffic school.",
+  "benefit": "check your course progress",
+  "description": "I Drive Safely offers online driver’s education, defensive driving, and traffic school courses. Reached on the web: the user signs in to idrivesafely.com in Instrument's browser.",
+  "domain": "idrivesafely.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.idrivesafely.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "How much of my course is left?",
+    "When is my course due?",
+    "Has my certificate been sent?"
+  ]
+}

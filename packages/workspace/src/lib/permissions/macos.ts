@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import os from "node:os";
 import nodePath from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -10,6 +11,7 @@ import { type Asker, type AskingCall, recordAsk } from "../chat/asks";
 import { listFolder } from "../chat/folder-look";
 import { scriptedApps } from "../mac-apps/bundled-apps";
 import { getWorkspaceConfig } from "../workspace-config";
+import { isOtherAppsContainer } from "./account-can-write";
 import { type MacApp } from "./apps";
 import { ABOVE_REPLY_BOX } from "../screen-words";
 
@@ -200,16 +202,29 @@ export function macosRefusedFolders(): string[] {
 
 /**
  * The card a folder macOS refused takes: one the person can open from the
- * card, or one only Full Disk Access opens (Mail's or Messages' folder, an
- * app's container), which Instrument never asks for, so its card offers no
- * way in.
+ * card (another app's container among them), or one only Full Disk Access
+ * opens (Mail's or Messages' folder, an Apple app's container), which
+ * Instrument never asks for, so its card offers no way in.
  */
 export function macosRefusalStatus(
   hostPath: string,
 ): "macos-private" | "macos-refused" {
-  return macosGuardedRoot(hostPath) === undefined
-    ? "macos-private"
-    : "macos-refused";
+  return macosGuardedRoot(hostPath) !== undefined ||
+    isOtherAppsContainer(hostPath)
+    ? "macos-refused"
+    : "macos-private";
+}
+
+/**
+ * Where to look to tell whether macOS lets the app into `folder`: a
+ * sandboxed app's container lists to anyone, and macOS guards the `Data`
+ * folder in it.
+ */
+function containerData(folder: string): string {
+  const data = nodePath.posix.join(folder, "Data");
+  return /\/Library\/Containers\/[^/]+$/.test(folder) && existsSync(data)
+    ? data
+    : folder;
 }
 
 /**
@@ -222,7 +237,7 @@ export async function lookAsTheApp(
   folder: string,
   onAsking: () => Promise<void>,
 ): ReturnType<typeof listFolder> {
-  const look = listFolder(folder).then((looked) => {
+  const look = listFolder(containerData(folder)).then((looked) => {
     if (looked === "open" || looked === "system") {
       noteMacosFolderAnswer(folder, looked === "open" ? "allowed" : "denied");
     }

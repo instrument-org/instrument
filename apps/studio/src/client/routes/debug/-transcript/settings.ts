@@ -26,8 +26,6 @@ export const autoScrollAtom = atomWithStorage(
   true,
 );
 
-export const developerModeAtom = atom(false);
-
 /**
  * Whether the transcript arrives a step at a time, or is simply there.
  *

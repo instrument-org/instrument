@@ -154,6 +154,7 @@ describe("FolderSync", () => {
     arrivingTotal: 5,
     downloads: 4,
     failed: [],
+    folderMissing: false,
     heldUp: false,
     lookedOnce: true,
     toSend: 0,

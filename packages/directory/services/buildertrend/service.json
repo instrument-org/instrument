@@ -1,0 +1,19 @@
+{
+  "slug": "buildertrend",
+  "name": "Buildertrend",
+  "tagline": "Home building schedules and daily logs.",
+  "benefit": "check your job schedule and daily logs",
+  "description": "Construction management for home builders and remodelers: schedules, daily logs, and estimates. Reached on the web: the user signs in to buildertrend.net in Instrument's browser.",
+  "domain": "buildertrend.net",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://buildertrend.net",
+  "category": "tasks",
+  "aliases": ["builder trend"],
+  "tier": "listed",
+  "examples": [
+    "What’s on the schedule this week?",
+    "What did yesterday’s daily logs say?",
+    "Which estimates are still open?"
+  ]
+}

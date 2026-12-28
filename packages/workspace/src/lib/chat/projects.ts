@@ -13,6 +13,7 @@ import {
 } from "../instructions-file";
 import { pathIsWithin } from "../path-is-within";
 import { validateFolderName } from "../project-folder-name";
+import { replaceTextFile } from "../rewrite-file";
 import { type SyncedStore } from "../synced-store/synced-store";
 import { utcStamp } from "../utc-stamp";
 import { getWorkspaceConfig } from "../workspace-config";
@@ -807,7 +808,7 @@ async function writeInstructionsFile(
     await fs.promises.rm(file, { force: true });
     return;
   }
-  await fs.promises.writeFile(file, `${wanted}\n`);
+  await replaceTextFile(file, `${wanted}\n`);
 }
 
 /** Whether there is a folder at `folder`, following a link to one. */

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.harvey.ai/logo512.png",
+  "license": "trademark",
+  "look": {
+    "digest": "56e2edb8d12d85c6f452fba27517848f66773367416c1ab18a13bfbef3556ec3",
+    "ink": {
+      "height": 1,
+      "light": 0.165,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

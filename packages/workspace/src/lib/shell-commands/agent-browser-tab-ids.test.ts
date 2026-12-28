@@ -5,7 +5,7 @@ import {
   listsTab,
   newTabLine,
   onlyTabToClose,
-  tabNewOf,
+  pageOpenOf,
   tabOutputOf,
   windowTabIdArgIndex,
   withTabIds,
@@ -171,26 +171,30 @@ describe("listsTab", () => {
   });
 });
 
-describe("tabNewOf", () => {
-  it("takes --new out, which agent-browser does not know, and says it was there", () => {
-    expect(tabNewOf(["tab", "new", "--new", "https://example.com/"])).toEqual({
-      args: ["tab", "new", "https://example.com/"],
-      fresh: true,
+describe("pageOpenOf", () => {
+  it.each([
+    {
+      args: ["tab", "new", "--new", "https://example.com/"],
+      kept: ["tab", "new", "https://example.com/"],
+    },
+    {
+      args: ["open", "--here", "https://example.com/"],
+      kept: ["open", "https://example.com/"],
+    },
+  ])("takes the flag out of $args and gives the address", ({ args, kept }) => {
+    expect(pageOpenOf(args)).toEqual({
+      args: kept,
       url: "https://example.com/",
     });
   });
 
-  it.each([
-    {
-      args: ["tab", "new", "https://example.com/"],
-      url: "https://example.com/",
-    },
-    { args: ["--json", "tab", "new", "https://example.com/"], url: undefined },
-  ])("offers $url to reuse from $args", ({ args, url }) => {
-    expect(tabNewOf(args)?.url).toBe(url);
+  it("gives no address where the invocation has more than that", () => {
+    const args = ["--json", "tab", "new", "https://example.com/"];
+
+    expect(pageOpenOf(args)).toEqual({ args });
   });
 
   it("reads no other command", () => {
-    expect(tabNewOf(["open", "--new", "https://example.com/"])).toBeUndefined();
+    expect(pageOpenOf(["read", "https://example.com/"])).toBeUndefined();
   });
 });

@@ -1,7 +1,7 @@
 import {
-  APP_NAME,
-  folderNameFromPath,
+  shownName,
   parentSegmentFromPath,
+  APP_NAME,
 } from "@instrument-org/shared";
 import { dedent } from "radashi";
 
@@ -32,7 +32,7 @@ export function buildFoldersText({
   }[];
   intro: string;
 }) {
-  const displayNames = folders.map((folder) => folderNameFromPath(folder.path));
+  const displayNames = folders.map((folder) => shownName(folder.path));
   const nameCounts = new Map<string, number>();
   for (const name of displayNames) {
     nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);

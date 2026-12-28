@@ -37,7 +37,7 @@ export function ChatLineIcon({
   return (
     <span
       className={cn(
-        "grid size-4 shrink-0 place-items-center text-faint-foreground [&>svg:not([class*='size-'])]:size-4",
+        "flex size-4 shrink-0 items-center justify-center text-faint-foreground [&>svg:not([class*='size-'])]:size-4",
         className,
       )}
     >

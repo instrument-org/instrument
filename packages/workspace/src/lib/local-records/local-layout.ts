@@ -24,7 +24,11 @@ import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
  *   changed in the workspace folder while this one changed it too;
  * - `removed/<id>/`, the local copy of a chat another device trashed, moved
  *   here whole, put back if the chat comes back to the workspace folder and
- *   dropped a month after it went.
+ *   dropped a month after it went, unless most chats went with it or the
+ *   workspace folder is missing;
+ * - `unlisted/<id>`, an empty file saying the workspace folder stopped
+ *   listing the chat along with most of the others, which no person did: the
+ *   chat stays, and nothing of it is sent until the folder lists it again.
  */
 export function localRecordsLayout(machineDir: string) {
   const root = path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.records);
@@ -36,5 +40,6 @@ export function localRecordsLayout(machineDir: string) {
     trashedDir: path.join(root, "trashed"),
     trashedFromFolderDir: path.join(root, "trashed-from-folder"),
     removedDir: path.join(root, "removed"),
+    unlistedDir: path.join(root, "unlisted"),
   };
 }

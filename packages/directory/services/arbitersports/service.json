@@ -1,0 +1,18 @@
+{
+  "slug": "arbitersports",
+  "name": "ArbiterSports",
+  "tagline": "Referee assignments and school sports.",
+  "benefit": "check your game assignments",
+  "description": "ArbiterSports manages school sports and officials: game assignments, schedules, availability, eligibility, and payments. Reached on the web: the user signs in to arbitersports.com in Instrument's browser.",
+  "domain": "arbitersports.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.arbitersports.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Which games am I assigned to?",
+    "Which assignments do I need to accept?",
+    "Have I been paid for last week?"
+  ]
+}

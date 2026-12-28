@@ -23,7 +23,7 @@ export const AGENT_SETTINGS = {
   zoom: {
     changeable: true,
     detail: `How large everything in ${APP_NAME} is. Pages in its browser have a zoom of their own.`,
-    title: "Zoom",
+    title: "Text size",
   },
   notifications: {
     changeable: true,
@@ -97,7 +97,7 @@ export const AGENT_SETTINGS = {
   },
   "offer-feedback": {
     changeable: true,
-    detail: `${APP_NAME} now and then asks how a chat went, and a chat may offer to send a problem to the team. Nothing is sent without the user's yes.`,
+    detail: `${APP_NAME} now and then asks how a chat went, or how the user would feel without ${APP_NAME} on a card at the sidebar's foot, and a chat may offer to send a problem to the team. A chat is never sent without the user's yes; an answer on the sidebar's card is sent as it is pressed.`,
     title: "Ask for feedback",
   },
   "keep-history": {

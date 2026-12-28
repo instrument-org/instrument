@@ -4,7 +4,7 @@ import {
   KEY_FILE_EXTENSION,
   KEY_STORE_NAMES,
   keyFileDeserializer,
-  keyFileSerializer,
+  keyFileWriter,
   requireSavableKeys,
 } from "@/electron-main/lib/key-file";
 import { type StoredAppKey } from "@instrument-org/workspace/electron";
@@ -25,6 +25,7 @@ const AppCredentialsStoreSchema = z
       .record(
         z.string(),
         z.object({
+          hosts: z.array(z.string()).optional(),
           origin: z.string().min(1),
           savedAt: z.number().optional(),
           value: z.string(),
@@ -56,7 +57,7 @@ const getAppCredentialsStore = (): Store<AppCredentialsStore> => {
       }),
       fileExtension: KEY_FILE_EXTENSION,
       name: KEY_STORE_NAMES.appCredentials,
-      serialize: keyFileSerializer({
+      ...keyFileWriter({
         dir: workspaceKeysDir,
         log: logger,
         name: KEY_STORE_NAMES.appCredentials,
@@ -86,6 +87,13 @@ export function getAppCredentials(slug: string): StoredAppKey[] {
             },
           ]
         : [],
+  );
+}
+
+/** The slug of every app with a key here. */
+export function appsWithCredentials(): string[] {
+  return Object.keys(getAppCredentialsStore().get("credentials")).map(
+    (record) => record.split("/", 1)[0] ?? record,
   );
 }
 

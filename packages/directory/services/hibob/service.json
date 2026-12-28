@@ -1,0 +1,19 @@
+{
+  "slug": "hibob",
+  "name": "HiBob",
+  "tagline": "HR, time off, and team profiles.",
+  "benefit": "check time off and people details",
+  "description": "HiBob, known as Bob, is an HR platform: employee profiles, time off, payroll, onboarding, and performance reviews. Reached on the web: the user signs in to hibob.com in Instrument's browser.",
+  "domain": "hibob.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.hibob.com",
+  "category": "tasks",
+  "aliases": ["Bob HR"],
+  "tier": "listed",
+  "examples": [
+    "How many vacation days do I have left?",
+    "Who’s out this week?",
+    "Which onboarding tasks are open?"
+  ]
+}

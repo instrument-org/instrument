@@ -7,9 +7,8 @@ import { mapModelMessageParts } from "./model-message-parts";
 
 type MediaCategory = "audio" | "file" | "image" | "video";
 
-const MEDIA_LABELS: Record<MediaCategory, string> = {
+const MEDIA_LABELS: Record<Exclude<MediaCategory, "file">, string> = {
   audio: "Audio",
-  file: "File",
   image: "Image",
   video: "Video",
 };
@@ -20,6 +19,16 @@ const MEDIA_FEATURE_MAP: Record<MediaCategory, AIGatewayModel.ModelFeatures> = {
   image: "inputImage",
   video: "inputVideo",
 };
+
+/**
+ * A PDF is in a chat only where an earlier build read it for a model that
+ * takes the file itself. `read_file` shows any model its pages.
+ */
+const PDF_NOTE = dedent`
+  <system_note>
+  PDF file left out: this model does not take the file itself. Read it again with \`read_file\`, which gives its text and, where the model sees pictures, its pages.
+  </system_note>
+`;
 
 /**
  * Replace media a model cannot read with a note saying so.
@@ -51,7 +60,9 @@ export function filterUnsupportedMedia({
   });
 }
 
-function createReplacementText(mediaCategory: MediaCategory): string {
+function createReplacementText(
+  mediaCategory: Exclude<MediaCategory, "file">,
+): string {
   return dedent`
     <system_note>
     ${MEDIA_LABELS[mediaCategory]} file removed - your model lacks ${mediaCategory} input capability.
@@ -87,6 +98,9 @@ function maybeCreateReplacementText(
   }
 
   if (!model.features.includes(MEDIA_FEATURE_MAP[mediaCategory])) {
+    if (mediaCategory === "file") {
+      return PDF_NOTE;
+    }
     return createReplacementText(mediaCategory);
   }
 

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.scribbr.com/apple-touch-icon-180x180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "cad8229b22f7a978b1213e239dc682328ce67b9e61100421b04bf475e6225c6e",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.999,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

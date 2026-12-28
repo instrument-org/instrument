@@ -1,4 +1,4 @@
-import { folderLabel } from "@/client/lib/path-utils";
+import { shownName } from "@instrument-org/shared";
 import { type SessionMessageDataPart } from "@instrument-org/workspace/client";
 import { FolderIcon } from "@phosphor-icons/react/Folder";
 
@@ -19,7 +19,7 @@ export function FolderChangesNote({
   const [detached] = data.removed;
 
   if (detached && data.removed.length === 1) {
-    changes.push(`removed ${folderLabel(detached.path)}`);
+    changes.push(`removed ${shownName(detached.path)}`);
   } else if (data.removed.length > 1) {
     changes.push(`removed ${data.removed.length} folders`);
   }

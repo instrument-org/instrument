@@ -85,6 +85,7 @@ describe("currentSetupStep", () => {
     ).toMatchInlineSnapshot(`
       [
         "folder",
+        "text-size",
         "choose-ai",
         "model",
         "apps",
@@ -103,6 +104,7 @@ describe("currentSetupStep", () => {
     ).toMatchInlineSnapshot(`
       [
         "folder",
+        "text-size",
         "choose-ai",
         "free-account",
         "model",
@@ -129,6 +131,7 @@ describe("currentSetupStep", () => {
       [
         "welcome-back",
         "folder",
+        "text-size",
         "free-account",
         "model",
         "apps",
@@ -155,17 +158,23 @@ describe("currentSetupStep", () => {
   // before the quit. Setup picks up at the step the person quit on.
   it.each<[string, Partial<SetupFacts>, SetupRecord, null | string]>([
     ["quit on the first page", {}, EMPTY, "folder"],
-    ["quit after placing the folder", PLACED, answered("folder"), "choose-ai"],
+    ["quit after placing the folder", PLACED, answered("folder"), "text-size"],
+    [
+      "quit after the text size",
+      PLACED,
+      answered("folder", "text-size"),
+      "choose-ai",
+    ],
     [
       "quit after connecting ChatGPT",
       { ...PLACED, hasUsableAI: true },
-      answered("folder"),
+      answered("folder", "text-size"),
       "free-account",
     ],
     [
       "quit after signing in with Google, before a plan",
       { ...PLACED, hasInstrumentAccount: true, hasUsableAI: true },
-      answered("folder"),
+      answered("folder", "text-size"),
       "choose-ai",
     ],
     [
@@ -176,25 +185,32 @@ describe("currentSetupStep", () => {
         hasInstrumentPlan: true,
         hasUsableAI: true,
       },
-      answered("folder"),
+      answered("folder", "text-size"),
       "model",
     ],
     [
       "quit on the apps",
       { ...PLACED, hasUsableAI: true },
-      answered("folder", "free-account", "model"),
+      answered("folder", "text-size", "free-account", "model"),
       "apps",
     ],
     [
       "quit on notifications",
       { ...PLACED, hasUsableAI: true },
-      answered("folder", "free-account", "model", "apps"),
+      answered("folder", "text-size", "free-account", "model", "apps"),
       "notifications",
     ],
     [
       "quit on the look",
       { ...PLACED, hasUsableAI: true },
-      answered("folder", "free-account", "model", "apps", "notifications"),
+      answered(
+        "folder",
+        "text-size",
+        "free-account",
+        "model",
+        "apps",
+        "notifications",
+      ),
       "look",
     ],
     [
@@ -202,6 +218,7 @@ describe("currentSetupStep", () => {
       { ...PLACED, hasUsableAI: true },
       answered(
         "folder",
+        "text-size",
         "free-account",
         "model",
         "apps",
@@ -241,36 +258,36 @@ describe("currentSetupStep", () => {
         testedBefore: true,
       },
       answered("welcome-back"),
-      "free-account",
+      "text-size",
     ],
     [
       "a beta tester signed out of everything",
       { ...PLACED, hasChats: true, testedBefore: true },
-      answered("welcome-back"),
+      answered("welcome-back", "text-size"),
       "choose-ai",
     ],
     [
       "a release user's chats on a second computer",
       { ...PLACED, hasChats: true, hasUsableAI: true },
       EMPTY,
-      "free-account",
+      "text-size",
     ],
     [
       "lost every AI before finishing",
       PLACED,
-      answered("folder", "free-account", "model"),
+      answered("folder", "text-size", "free-account", "model"),
       "choose-ai",
     ],
     [
       "notifications off macOS",
       { ...PLACED, hasUsableAI: true, notificationsAskable: false },
-      answered("folder", "free-account", "model", "apps"),
+      answered("folder", "text-size", "free-account", "model", "apps"),
       "look",
     ],
     [
       "folder kept in app data for now",
       { hasUsableAI: true, hasWorkspace: true },
-      answered("folder", "free-account", "model", "apps"),
+      answered("folder", "text-size", "free-account", "model", "apps"),
       "notifications",
     ],
   ])("%s", (_name, facts, record, expected) => {
@@ -284,16 +301,24 @@ describe("currentSetupStep", () => {
       hasInstrumentAccount: true,
       hasUsableAI: true,
     };
-    expect(currentSetupStep(withAccount, EMPTY)).toBe("choose-ai");
-    expect(
-      currentSetupStep({ ...withAccount, hasInstrumentPlan: true }, EMPTY),
-    ).toBe("model");
-    expect(
-      currentSetupStep({ ...withAccount, isCheckingPlan: true }, EMPTY),
-    ).toBe("model");
-    expect(currentSetupStep({ ...PLACED, hasUsableAI: true }, EMPTY)).toBe(
-      "free-account",
+    expect(currentSetupStep(withAccount, answered("text-size"))).toBe(
+      "choose-ai",
     );
+    expect(
+      currentSetupStep(
+        { ...withAccount, hasInstrumentPlan: true },
+        answered("text-size"),
+      ),
+    ).toBe("model");
+    expect(
+      currentSetupStep(
+        { ...withAccount, isCheckingPlan: true },
+        answered("text-size"),
+      ),
+    ).toBe("model");
+    expect(
+      currentSetupStep({ ...PLACED, hasUsableAI: true }, answered("text-size")),
+    ).toBe("free-account");
   });
 
   it("skips choosing AI for an Instrument account beside a key or subscription of its own", () => {
@@ -305,7 +330,7 @@ describe("currentSetupStep", () => {
           hasOwnAI: true,
           hasUsableAI: true,
         },
-        EMPTY,
+        answered("text-size"),
       ),
     ).toBe("model");
   });
@@ -421,16 +446,19 @@ describe("after finishing", () => {
     expect(isEveryStepAnswered(skipped, "darwin")).toBe(true);
   });
 
-  it("never brings the apps step back to someone who finished before it", () => {
-    const { apps: _added, ...older } = finished.answered;
-    const record = { ...finished, answered: older };
-    const facts = { ...PLACED, hasUsableAI: true };
-    expect(currentSetupStep(facts, record)).toBeNull();
-    expect(isNewStepOnly(facts, record)).toBe(false);
-    // So boot doesn't wait on the slow facts for it either.
-    expect(isEveryStepAnswered(record, "darwin")).toBe(true);
-    expect(isEveryStepAnswered({ answered: older }, "darwin")).toBe(false);
-  });
+  it.each(["apps", "text-size"] as const)(
+    "never brings the %s step to someone who finished before it",
+    (step) => {
+      const { [step]: _added, ...older } = finished.answered;
+      const record = { ...finished, answered: older };
+      const facts = { ...PLACED, hasUsableAI: true };
+      expect(currentSetupStep(facts, record)).toBeNull();
+      expect(isNewStepOnly(facts, record)).toBe(false);
+      // So boot doesn't wait on the slow facts for it either.
+      expect(isEveryStepAnswered(record, "darwin")).toBe(true);
+      expect(isEveryStepAnswered({ answered: older }, "darwin")).toBe(false);
+    },
+  );
 
   it("never brings Welcome back once finished", () => {
     const { "welcome-back": _added, ...older } = finished.answered;
@@ -466,6 +494,7 @@ describe("the record", () => {
           "look": "2026-12-05T12:00:00.000Z",
           "model": "2026-10-01T00:00:00.000Z",
           "notifications": "2026-12-05T12:00:00.000Z",
+          "text-size": "2026-12-05T12:00:00.000Z",
           "welcome-back": "2026-12-05T12:00:00.000Z",
         },
         "finishedAt": "2026-12-05T12:00:00.000Z",
@@ -496,17 +525,17 @@ describe("placing a first launch's workspace", () => {
     expect(currentSetupStep(OPENED, EMPTY)).toBe("welcome-back");
   });
 
-  it("goes on to choosing AI, past Welcome back and the folder", () => {
+  it("goes on to the text size, past Welcome back and the folder", () => {
     expect(currentSetupStep(OPENED, answeredByPlacing(EMPTY, AT))).toBe(
-      "choose-ai",
+      "text-size",
     );
     // Back from there greets them, as any tester's Back does; the folder,
     // placed, is never asked again.
-    expect(stepBefore(OPENED, answeredByPlacing(EMPTY, AT), "choose-ai")).toBe(
+    expect(stepBefore(OPENED, answeredByPlacing(EMPTY, AT), "text-size")).toBe(
       "welcome-back",
     );
     expect(
-      stepBefore(PLACED, answeredByPlacing(EMPTY, AT), "choose-ai"),
+      stepBefore(PLACED, answeredByPlacing(EMPTY, AT), "text-size"),
     ).toBeNull();
   });
 
@@ -575,7 +604,13 @@ describe("setupStateFrom", () => {
         skipped,
       }).step;
     }
-    expect(seen).toEqual(["model", "apps", "notifications", "look"]);
+    expect(seen).toEqual([
+      "text-size",
+      "model",
+      "apps",
+      "notifications",
+      "look",
+    ]);
   });
 });
 
@@ -605,7 +640,7 @@ describe("stepBefore", () => {
 
   it("goes back to an answered step that would ask again", () => {
     const keyOnly = { ...PLACED, hasUsableAI: true };
-    const record = answered("free-account");
+    const record = answered("text-size", "free-account");
     expect(stepBefore(keyOnly, record, "model")).toBe("free-account");
     expect(
       currentSetupStep(keyOnly, unansweredStep(record, "free-account")),

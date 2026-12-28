@@ -418,7 +418,14 @@ function streamStep({
           }
         }
         throwIfStopped();
-        let session = startOn(plan, replay?.onto, persistent, slot, shape);
+        let session = startOn(
+          plan,
+          replay?.onto,
+          persistent,
+          slot,
+          shape,
+          parentKey !== undefined,
+        );
         let onTranscript = replay?.onto !== undefined;
         try {
           await runStep(session, async () => {
@@ -456,6 +463,7 @@ function streamStep({
             persistent,
             slot,
             shape,
+            parentKey !== undefined,
           );
           const text = session;
           await runStep(text, () => {
@@ -466,14 +474,18 @@ function streamStep({
           // starts on nothing would fail on a transcript too.
           reportReplayProblem(
             "Claude Code did not start on the history written for it",
-            { claudeCode: executablePath, messages: rest.length },
-            error,
+            {
+              cause: error,
+              data: { claudeCode: executablePath, messages: rest.length },
+              leftOut: false,
+              sessionId: key,
+            },
           );
         }
         const lost =
           onTranscript &&
           persistent !== undefined &&
-          (await lostHistory(configDir, executablePath, replay, session));
+          (await lostHistory(shape, key, replay, session));
         if (lost) {
           // The next step starts over from our own records, as text, rather
           // than going on from a conversation with a hole in it.
@@ -578,6 +590,7 @@ function startOn(
   persistent: string | undefined,
   slot: string | undefined,
   shape: SessionShape,
+  isBranch: boolean,
 ) {
   const open = (
     planned: TranscriptStart,
@@ -602,6 +615,7 @@ function startOn(
           start.kind === "fork"
           ? { claudeSessionId, start: { ...start, kind: "read" } }
           : undefined,
+      isBranch,
     );
     if (persistent !== undefined) {
       sessions.set(created.key, created);
@@ -676,8 +690,8 @@ let passesOverHistory = false;
 
 /** Whether Claude Code answered without some of the history it was given. */
 async function lostHistory(
-  configDir: string | undefined,
-  executablePath: string,
+  { configDir, executablePath }: SessionShape,
+  sessionId: string | undefined,
   replay: Replay | undefined,
   { forkPoint, transcript }: ClaudeCodeSession,
 ) {
@@ -705,8 +719,9 @@ async function lostHistory(
   reportReplayProblem(
     "Claude Code left out part of the history written for it",
     {
-      ...read,
-      claudeCode: executablePath,
+      data: { ...read, claudeCode: executablePath },
+      leftOut: true,
+      sessionId,
     },
   );
   return true;

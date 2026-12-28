@@ -1,0 +1,18 @@
+{
+  "slug": "avalara",
+  "name": "Avalara",
+  "tagline": "Sales tax calculation and returns.",
+  "benefit": "check your returns and tax settings",
+  "description": "Avalara automates sales tax: rates at checkout, returns, exemption certificates, and registrations. Reached on the web: the user signs in to avalara.com in Instrument's browser.",
+  "domain": "avalara.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.avalara.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "Which returns are due this month?",
+    "Where do we owe sales tax?",
+    "Which exemption certificates expire soon?"
+  ]
+}

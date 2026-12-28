@@ -14,6 +14,7 @@
   "interfaces": [],
   "home": "https://login.salesforce.com",
   "category": "sales",
+  "aliases": ["sales cloud", "service cloud"],
   "tier": "listed",
   "examples": [
     "Which opportunities close this month?",

@@ -1,10 +1,7 @@
 // Where this menu lands is a measured claim about two boxes -- the plus and the
 // menu standing on it -- and jsdom has no layout to measure, so an assertion
-// there would only be reading back the props. The zoom cases matter for the same
-// reason twice over: the rects Radix positions against are on-screen px while the
-// menu is laid out in its own, and only a real browser tells those apart.
+// there would only be reading back the props.
 import { PaperclipIcon } from "@phosphor-icons/react/Paperclip";
-import { createStore } from "jotai";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -13,7 +10,6 @@ import { page, userEvent } from "vitest/browser";
 // resolve the alias to this module and every access downstream then reads as an
 // error type.
 import { renderInBrowser } from "../../tests/render-browser";
-import { zoomAtom } from "../atoms/zoom";
 import { ComposerAddMenu, type ComposerMenuView } from "./composer-add-menu";
 
 const noop = () => {
@@ -59,7 +55,7 @@ const menuBox = () => box('[data-slot="dropdown-menu-content"]');
 const plusBox = () => box('[aria-label="Add to this prompt"]');
 
 // floating-ui rounds what it places onto the device pixel grid, so a number
-// asked for in layout px lands within half a device px of it. Anything the
+// asked for lands within half a device px of it. Anything the
 // placement gets wrong is out by whole px.
 const ROUNDING = 0.5;
 const offBy = (actual: number, expected: number) => Math.abs(actual - expected);
@@ -78,35 +74,6 @@ describe("ComposerAddMenu in a browser", () => {
       expect(offBy(plus.top - menu.bottom, GAP)).toBeLessThanOrEqual(ROUNDING);
     });
   });
-
-  // Zoom is where this goes wrong quietly: the menu is portalled out of the
-  // zoomed tree and re-applies zoom to itself, so a width or a gap handed to
-  // Radix in the wrong one of the two spaces still looks right at 1x.
-  it.each([1.5, 0.75])(
-    "holds the gap and the width at %sx zoom",
-    async (zoom) => {
-      const store = createStore();
-      store.set(zoomAtom, zoom);
-      await renderInBrowser(
-        <div style={{ zoom }}>
-          <Composer top={400} />
-        </div>,
-        { store },
-      );
-
-      await vi.waitFor(() => {
-        const plus = plusBox();
-        const menu = menuBox();
-        expect(offBy(menu.width, MENU_WIDTH * zoom)).toBeLessThanOrEqual(
-          ROUNDING,
-        );
-        expect(offBy(menu.left, plus.left)).toBeLessThanOrEqual(ROUNDING);
-        expect(offBy(plus.top - menu.bottom, GAP * zoom)).toBeLessThanOrEqual(
-          ROUNDING,
-        );
-      });
-    },
-  );
 });
 
 describe("a chat's plus", () => {
@@ -205,7 +172,7 @@ describe("a chat's plus", () => {
     await open();
     await userEvent.click(page.getByRole("menuitem", { name: "Apps" }));
     await userEvent.click(
-      page.getByRole("menuitem", { name: "Connect an app…" }),
+      page.getByRole("menuitem", { name: "Connect an App…" }),
     );
     expect(onOpenApps).toHaveBeenCalledOnce();
   });

@@ -96,12 +96,12 @@ export function OmniList({
     // tree would go under it whatever their z-index.
     <PopoverContent
       align="start"
-      className="w-[calc(var(--radix-popper-anchor-width)/var(--content-zoom))] overflow-y-auto p-1 shadow-float-lg scroll-fade-none"
+      className="w-(--radix-popper-anchor-width) overflow-y-auto p-1 shadow-float-lg scroll-fade-none"
       // A press on the tab strip puts the rows away rather than moving the
       // window (`globals.css`).
       data-no-window-drag
       id={id}
-      maxHeight="calc(60vh / var(--content-zoom))"
+      maxHeight="60vh"
       // The keyboard stays in the field, which reads the arrows and Escape.
       onCloseAutoFocus={(event) => {
         event.preventDefault();

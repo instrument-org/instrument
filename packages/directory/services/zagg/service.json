@@ -1,0 +1,18 @@
+{
+  "slug": "zagg",
+  "name": "ZAGG",
+  "tagline": "Phone cases and screen protectors.",
+  "benefit": "check orders and warranties",
+  "description": "ZAGG sells phone cases, screen protectors, and keyboards, with a warranty for registered products. Reached on the web: the user signs in to zagg.com in Instrument's browser.",
+  "domain": "zagg.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://account.zagg.com",
+  "category": "shopping",
+  "tier": "listed",
+  "examples": [
+    "Where is my order?",
+    "Is my screen protector still under warranty?",
+    "Start a replacement claim"
+  ]
+}

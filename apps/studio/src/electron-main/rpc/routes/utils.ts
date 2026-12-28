@@ -41,18 +41,11 @@ import {
   openAppLink,
 } from "@/electron-main/rpc/routes/app-links";
 import { publisher } from "@/electron-main/rpc/publisher";
-import {
-  isAppWindow,
-  isOnlyAppWindow,
-} from "@/electron-main/windows/app-window";
+import { isOnlyAppWindow } from "@/electron-main/windows/app-window";
 import { getAppZoom } from "@/electron-main/stores/workspace/window-state";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { macStartWindowDrag } from "@/electron-main/lib/mac-native";
-import { syncCaptionOverlay } from "@/electron-main/windows/caption-buttons";
-import {
-  setTrafficLightForZoom,
-  setTrafficLightsShown,
-} from "@/electron-main/windows/traffic-lights";
+import { setTrafficLightsShown } from "@/electron-main/windows/traffic-lights";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { THIRD_PARTY_LICENSES_DIR_NAME } from "@/shared/third-party-licenses";
 import { ExceptionEventSchema } from "@instrument-org/shared/exceptions";
@@ -484,25 +477,6 @@ const exceptionEvents = base
   .output(z.array(ExceptionEventSchema))
   .handler(() => [...listSessionExceptionEvents()]);
 
-// The renderer owns the app zoom (CSS `zoom`); it reports the current level so
-// the main process can keep the system's window buttons centered in the band of
-// chrome above the UI, whose visual height scales with that zoom. One setting
-// shared by every window, and each window reports it for itself as it hears
-// of the change.
-const syncZoom = base
-  .input(z.object({ zoom: z.number() }))
-  .handler(({ context, input }) => {
-    const window = getCallingWindow(context.webContentsId);
-    setTrafficLightForZoom(
-      window,
-      input.zoom,
-      window && isAppWindow(window) ? WINDOW_CARD_GAP : 0,
-    );
-    if (window && isAppWindow(window)) {
-      syncCaptionOverlay(window, input.zoom);
-    }
-  });
-
 // The macOS traffic lights of the window that asked, shown while its sidebar
 // is out and hidden while it is put away.
 const showTrafficLights = base
@@ -570,9 +544,9 @@ const events = {
 let exceptionsVersion = 0;
 
 const live = {
-  // How many problems were captured since this process started, every
-  // capture of a fingerprint counted, for the developer indicator, and a
-  // version that moves with each change, at which its list reads the events
+  // How many distinct problems were captured since this process started, as
+  // many as the list has rows, for the developer indicator, and a version
+  // that moves with each change, at which its list reads the events
   // themselves (`exceptionEvents`). An event carries its stack and up to 100
   // breadcrumbs, tens of kilobytes, so the list is not sent on each capture.
   // The store also keeps earlier sessions', for reports.
@@ -582,10 +556,7 @@ const live = {
       yield* liveRead({
         changes: [publisher.subscribe("exceptions.updated", { signal })],
         read: () => ({
-          total: listSessionExceptionEvents().reduce(
-            (sum, event) => sum + event.count,
-            0,
-          ),
+          total: listSessionExceptionEvents().length,
           version: (exceptionsVersion += 1),
         }),
       });
@@ -873,6 +844,5 @@ export const utils = {
   showFolderPicker,
   showTrafficLights,
   startWindowDrag,
-  syncZoom,
   chatWorkFolderPath,
 };

@@ -1,0 +1,18 @@
+{
+  "slug": "trust-and-will",
+  "name": "Trust & Will",
+  "tagline": "Wills and trusts online.",
+  "benefit": "check your estate plan",
+  "description": "Trust & Will creates wills, trusts, and other estate planning documents online. Reached on the web: the user signs in to trustandwill.com in Instrument's browser.",
+  "domain": "trustandwill.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.trustandwill.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "What’s left to finish my will?",
+    "Who did I name as guardian?",
+    "What do I need to sign this?"
+  ]
+}

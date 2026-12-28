@@ -1,13 +1,20 @@
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { chatFor } from "../test/helpers/chat-record";
-import { chatModelURI, chatSchedule, setChatModel } from "./chat-settings";
+import {
+  chatModelURI,
+  chatModelURIElsewhere,
+  chatSchedule,
+  setChatModel,
+} from "./chat-settings";
 import { ChatWrites } from "./chat-writes";
 import { chatDir, sessionOfChat } from "./record-folders";
+import { chatRecords } from "./records/chat-records";
 import { parseRecordFileName } from "./records/file-names";
+import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { DeviceIdSchema } from "../schemas/device-id";
 
 const GLM = AIGatewayModelURI.Schema.parse(
@@ -59,6 +66,68 @@ describe("the chat's model", () => {
     )._unsafeUnwrap();
 
     expect(await chatModelURI(chatId)).toBeUndefined();
+  });
+
+  describe("chosen on another computer", () => {
+    /** The chat's model, chosen for a connection of another computer's. */
+    async function chosenThere() {
+      const chatId = await chatFor();
+      const sessionId = sessionOfChat(chatId);
+      if (!sessionId) {
+        throw new Error("expected the chat's session");
+      }
+      const device = DeviceIdSchema.parse("dev_0THERMAC");
+      const line = {
+        at: new Date().toISOString(),
+        device,
+        field: "model",
+        seq: 0,
+        session: sessionId,
+        t: "set",
+        value: OPUS,
+      };
+      await fs.writeFile(
+        path.join(chatDir(chatId), `settings.${device}.jsonl`),
+        `${JSON.stringify(line)}\n`,
+      );
+      await chatRecords().catchUp(chatId);
+      return chatId;
+    }
+
+    // Only what a route reads.
+    const OPENROUTER_HERE = {
+      cacheIdentifier: "here",
+      id: "here",
+      type: "openrouter",
+    } as unknown as ReturnType<
+      ReturnType<typeof getWorkspaceConfig>["getAIProviderConfigs"]
+    >[number];
+    const config = getWorkspaceConfig();
+    afterEach(() => {
+      setWorkspaceConfig(config);
+    });
+
+    it.each([
+      { cached: [], reads: GLM },
+      // Its models are still to come, and may have it.
+      { cached: undefined, reads: OPUS },
+    ])(
+      "reads as $reads with its kind of connection here listing $cached",
+      async ({ cached, reads }) => {
+        setWorkspaceConfig({
+          ...config,
+          defaultModelURI: () => Promise.resolve(GLM),
+          getAIProviderConfigs: () => [OPENROUTER_HERE],
+          modelCache: { ...config.modelCache, read: () => cached },
+        });
+        const chatId = await chosenThere();
+
+        expect(await chatModelURI(chatId)).toBe(reads);
+        expect(await chatModelURIElsewhere(chatId)).toBe(
+          reads === OPUS ? undefined : OPUS,
+        );
+      },
+    );
   });
 });
 

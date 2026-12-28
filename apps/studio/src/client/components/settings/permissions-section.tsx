@@ -1,4 +1,5 @@
 import {
+  shownName,
   APP_NAME,
   SANDBOX_OFF_URL,
   WINDOWS_SANDBOX_URL,
@@ -54,7 +55,7 @@ import {
   SelectValue,
 } from "@/client/components/ui/select";
 import { useComputerVolumes } from "@/client/components/window/computer-volumes";
-import { isInside, nameOf } from "@/shared/window/host-path";
+import { isInside } from "@/shared/window/host-path";
 import { displayPath } from "@/client/lib/path-utils";
 import { privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { isLinux, isMacOS, isWindows } from "@/client/lib/utils";
@@ -247,7 +248,7 @@ export function PermissionsSection() {
         variant="settings"
         end={
           <LevelSelect
-            label={nameOf(folder.path)}
+            label={shownName(folder.path)}
             level={folder.level}
             onRemove={remove}
             onSelect={(level) => {
@@ -291,7 +292,7 @@ export function PermissionsSection() {
         <Alert role="note" variant="note">
           <InfoIcon />
           <p>
-            {`On Windows, ${APP_NAME}’s built-in tools follow this list, but programs the agent runs, including its Python and Node scripts, can reach any file you can.`}{" "}
+            {`On Windows, ${APP_NAME}’s built-in tools follow this list, but programs it runs, including its Python and Node scripts, can reach any file you can.`}{" "}
             <Button asChild variant="inline-link">
               <ExternalLink
                 addReferral={false}
@@ -650,7 +651,9 @@ function EveryChatCanUse({
                 <FoldersIcon />
               </SettingsRowIcon>
             ),
-            name: "Caches",
+            name: places.caches.some((each) => each.includes("/Logs/"))
+              ? "Caches and logs"
+              : "Caches",
             path: places.caches[0] ?? "",
             status:
               appFiles === "never" ? LEVEL_LABELS.never : "Always allowed",
@@ -701,13 +704,12 @@ function EveryChatCanUse({
             {isWindows() ? (
               <p>
                 {listed
-                  ? "Programs run by the agent can see file names in Other apps’ files, and in a folder set to Ask first when you’ve allowed a folder inside it. Opening a file still requires your permission."
-                  : "Programs run by the agent can see file names in a folder set to Ask first when you’ve allowed a folder inside it. Opening a file still requires your permission."}
+                  ? `Programs run by ${APP_NAME} can see file names in Other apps’ files, and in a folder set to Ask first when you’ve allowed a folder inside it. Opening a file still requires your permission.`
+                  : `Programs run by ${APP_NAME} can see file names in a folder set to Ask first when you’ve allowed a folder inside it. Opening a file still requires your permission.`}
               </p>
             ) : listed ? (
               <p>
-                Programs run by the agent can see file names, sizes and dates in
-                Other apps’ files. Opening a file requires your permission.
+                {`Programs run by ${APP_NAME} can see file names, sizes and dates in Other apps’ files. Opening a file requires your permission.`}
               </p>
             ) : null}
           </SettingsCardPart>

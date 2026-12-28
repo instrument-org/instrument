@@ -3,7 +3,7 @@ import {
   fetchAISDKModel,
   providerOptionsForModel,
 } from "@instrument-org/ai-gateway";
-import { APP_NAME } from "@instrument-org/shared";
+import { shownName, APP_NAME } from "@instrument-org/shared";
 import { generateText } from "ai";
 import { group, unique } from "radashi";
 
@@ -49,8 +49,6 @@ const EXPLANATIONS_PER_TURN = 24;
 /** How many of each kind of fact are named. */
 const FACTS_NAMED = 6;
 const TOOLS_NAMED_PER_APP = 5;
-
-const baseName = (path: string) => path.split(/[/\\]/).pop() ?? path;
 
 function clip(text: string, length: number): string {
   const flat = text.replaceAll(/\s+/g, " ").trim();
@@ -159,7 +157,7 @@ function factLines(turn: Turn, taskTitles: readonly string[]): string[] {
     ]),
   )
     .filter((path) => !isHandoffNotesPath(path))
-    .map(baseName);
+    .map(shownName);
   const failed = steps.filter((step) => step.status === "failed").length;
   const named = (label: string, items: readonly string[], separator = ", ") =>
     items.length > 0

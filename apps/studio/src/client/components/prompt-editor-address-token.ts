@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { isWebPage } from "@/shared/open-target";
 import { findPaths } from "@/client/lib/path-text";
 import { tidyLink } from "@/client/lib/tidy-link";
@@ -31,9 +32,7 @@ export function addressToken(text: string, platform: string): HTMLElement {
     token.title = shown;
     token.append(
       pathIconOf(typedFileName(path.path)),
-      shown.length > TOKEN_MIN_LENGTH
-        ? (shown.split(/[\\/]/u).findLast(Boolean) ?? shown)
-        : shown,
+      shown.length > TOKEN_MIN_LENGTH ? shownName(shown) : shown,
     );
     return token;
   }

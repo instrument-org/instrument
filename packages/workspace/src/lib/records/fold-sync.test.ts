@@ -10,6 +10,7 @@ import {
   wholeLines,
 } from "./fake-sync";
 import { type SettingChange } from "./chat-records";
+import { isDeleted } from "./deletion";
 import { type DeviceId } from "./device-id";
 import {
   logFileName,
@@ -225,7 +226,10 @@ describe("the fold, over a fake sync engine", { timeout: 30_000 }, () => {
           messageIdsOf(model),
         );
         expect(session.updatedAt.getTime()).toBe(model.updatedAt);
-        expect(session.settings).toEqual(settingsOf(settings, session.id));
+        expect(session.settings).toEqual({
+          ...settingsOf(settings, session.id),
+          ...archivedIn(model, settings, session.id),
+        });
         if (!session.forked) {
           expect(written(session)).toEqual(expectedOf(model));
         }
@@ -268,6 +272,31 @@ describe("the fold, over a fake sync engine", { timeout: 30_000 }, () => {
     // Both cases came up, so neither half of the check passed by default.
     expect(forks).toBeGreaterThan(5);
     expect(handOffs).toBeGreaterThan(5);
+  });
+
+  it("has the chat deleted exactly when its deletes had read everything that keeps it listed", () => {
+    let deleted = 0;
+    let listed = 0;
+    forEachSeed(SEEDS, (seed) => {
+      const { files, sessions, settings } = simulated(seed);
+      for (const session of foldChat(filesOf(files)).sessions) {
+        const model = sessions.get(session.id);
+        const expected = model ? deletedIn(model, settings, session.id) : false;
+        expect(isDeleted(session)).toBe(expected);
+        // Only the chat's own session says anything of it.
+        expect(session.deletion === undefined).toBe(
+          model?.parent !== undefined,
+        );
+        if (expected) {
+          deleted += 1;
+        } else if (session.deletion?.deletes) {
+          listed += 1;
+        }
+      }
+    });
+    // Both answers came up for chats somebody had deleted.
+    expect(deleted).toBeGreaterThan(5);
+    expect(listed).toBeGreaterThan(5);
   });
 
   it("never throws, whatever the files hold or are named", () => {
@@ -326,6 +355,62 @@ function messageIdsOf(model: SessionModel | undefined): StoreId.Message[] {
     .toSorted();
 }
 
+/**
+ * Whether the session's chat is deleted, from the records each device that
+ * deleted it had, where the fold goes by the numbers its `delete` gives.
+ */
+function deletedIn(
+  { events, retracted }: SessionModel,
+  settings: SettingRecord[],
+  session: StoreId.Session,
+): boolean {
+  const deletes = events.flatMap(({ had, record }) =>
+    record.t === "delete" ? [{ had, over: record.archived.at }] : [],
+  );
+  if (deletes.length === 0) {
+    return false;
+  }
+  const { archived } = settingsOf(settings, session);
+  return (
+    events.every(
+      ({ id, record }) =>
+        deletes.some(({ had }) => had.has(id)) ||
+        !(
+          record.t === "putBack" ||
+          (record.t === "message" &&
+            record.message.role === "user" &&
+            !retracted.has(record.message.id))
+        ),
+    ) &&
+    (archived?.value !== false ||
+      deletes.some(({ over }) => over >= archived.at))
+  );
+}
+
+/** The session's `archived` line as it reads, where it has one: one a delete wrote is not the person's. */
+function archivedIn(
+  { events }: SessionModel,
+  settings: SettingRecord[],
+  session: StoreId.Session,
+) {
+  const { archived } = settingsOf(settings, session);
+  return (
+    archived && {
+      archived: {
+        ...archived,
+        value:
+          archived.value === true &&
+          !events.some(
+            ({ record }) =>
+              record.t === "delete" &&
+              record.archived.wrote &&
+              record.archived.at.getTime() === archived.at.getTime(),
+          ),
+      },
+    }
+  );
+}
+
 /** What a session's own records come to, written the generator's way. */
 function expectedOf(model: SessionModel) {
   return {
@@ -338,12 +423,15 @@ function expectedOf(model: SessionModel) {
     rollover: model.rollover,
     sites: model.sites,
     stopped: model.stopped,
+    turnRecords: model.turnRecords.filter(
+      ({ turn }) => !model.retracted.has(turn),
+    ),
   };
 }
 
 function written(session: FoldedSession) {
-  const { messages, rollover, sites, stopped } = session;
-  return { messages, rollover, sites, stopped };
+  const { messages, rollover, sites, stopped, turnRecords = [] } = session;
+  return { messages, rollover, sites, stopped, turnRecords };
 }
 
 /** The winning setting of each field: settled titles first, then the newest, then the larger device id. */

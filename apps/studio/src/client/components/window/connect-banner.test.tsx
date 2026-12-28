@@ -1,3 +1,4 @@
+import { listedApp } from "@/tests/listed-app";
 import { renderWithProviders } from "@/tests/render";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
@@ -8,7 +9,7 @@ import { signInsDueAtom } from "./use-connect-from-directory";
 
 const { mocks } = vi.hoisted(() => ({
   mocks: {
-    apps: vi.fn<() => Promise<unknown>>(),
+    apps: vi.fn<() => Promise<{ apps: object[] }>>(),
     connectBannerAt: vi.fn<() => Promise<unknown>>(),
     connectBannerFailed: vi.fn<(input: object) => Promise<unknown>>(),
     connectBannerShown: vi.fn<(input: object) => Promise<unknown>>(),
@@ -61,7 +62,10 @@ vi.mock("@/client/rpc/client", async () => {
         live: {
           list: {
             experimental_liveOptions: () => ({
-              queryFn: mocks.apps,
+              queryFn: async () => {
+                const { apps } = await mocks.apps();
+                return { apps: apps.map(listedApp) };
+              },
               queryKey: ["apps"],
             }),
           },

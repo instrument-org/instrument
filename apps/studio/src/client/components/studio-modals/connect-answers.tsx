@@ -1,3 +1,4 @@
+import { openDefaultModelModal } from "@/client/atoms/default-model-modal";
 import { openLogin } from "@/client/atoms/login-modal";
 import { InstrumentSignInCheck } from "@/client/components/studio-modals/instrument-log-in";
 import {
@@ -11,11 +12,12 @@ import { useEffect, useRef } from "react";
 /**
  * Says each connect answer no surface on screen took, whichever surface
  * started it and whether or not that surface is still up: a plan's in a
- * toast, and an Instrument sign-in that went through by reading the
- * account, then the signed-in toast or the log-in dialog opened on the page
- * the account needs next (the plans, or billing's notice). A log-in dialog
- * showing the sign-in takes that answer in place while it is open. Mounted
- * once beside the app-wide modals, so answers wait while setup is up.
+ * toast, then the default model where that surface would have asked for it,
+ * and an Instrument sign-in that went through by reading the account, then
+ * the signed-in toast or the log-in dialog opened on the page the account
+ * needs next (the plans, or billing's notice). A log-in dialog showing the
+ * sign-in takes that answer in place while it is open. Mounted once beside
+ * the app-wide modals, so answers wait while setup is up.
  */
 export function ConnectAnswers() {
   const answers = useConnectAnswers();
@@ -26,6 +28,12 @@ export function ConnectAnswers() {
         told.current.add(answer.id);
         settleAnswer(answer.id);
         showConnectToast(answer.result, answer.provider, answer.retry);
+        if (answer.asksDefaultModel && answer.result.outcome.kind === "ready") {
+          openDefaultModelModal({
+            kind: "sign-in",
+            provider: answer.provider,
+          });
+        }
       }
     }
   }, [answers]);
@@ -42,10 +50,12 @@ function InstrumentAnswer({ answer }: { answer: ConnectAnswer }) {
   const { id, result, taker } = answer;
   return (
     <InstrumentSignInCheck
-      onFinish={() => {
+      onFinish={(asksDefaultModel) => {
         settleAnswer(id);
         if (taker?.isActive()) {
-          taker.onFinish();
+          taker.onFinish(asksDefaultModel);
+        } else if (asksDefaultModel) {
+          openDefaultModelModal({ kind: "sign-in", provider: "instrument" });
         }
       }}
       onNext={(next) => {

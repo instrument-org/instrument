@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { featuresAtom } from "@/client/atoms/features";
 import { pastedAddressInField } from "@/client/lib/pasted-address";
 import { hasRunLeft } from "@/client/lib/schedule-times";
@@ -6,19 +7,14 @@ import { SystemThemeIcon } from "@/client/components/icons/system-theme-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { RelativeTime } from "@/client/components/relative-time";
-import { chatNotesAtom } from "@/client/atoms/chat-notes";
 import { bookmarkedChatsAtom, keptPathsAtom } from "@/client/bookmarks/store";
-import { createDraftAtom } from "@/client/drafts/store";
 import { InstrumentGlyph } from "@/client/components/wordmark";
 import { AddressMark } from "@/client/components/window/app-chip";
-import { useTabsAtom } from "@/client/components/window/window-tabs";
-import { draftOfTab } from "@/shared/window/tab-model";
-import { newChatHref } from "@/shared/window/window-href";
-import { ulid } from "ulid";
 import { type CloseChord } from "@/client/atoms/tab-navigation-block";
 import {
   commandMenuAllTabsAtom,
   commandMenuBackAtom,
+  commandMenuEscapeAtom,
   commandMenuOpenAtom,
   commandMenuMovingTabAtom,
   commandMenuPageAtom,
@@ -114,10 +110,6 @@ import { useRestartToUpdate } from "@/client/components/update-status-indicator"
 import { ProjectMark } from "@/client/components/window/project-mark";
 import { useModalBack } from "@/client/hooks/use-modal-back";
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
-import {
-  developerStripHiddenAtom,
-  toggleDeveloperStrip,
-} from "@/client/atoms/developer-strip";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import {
   locateTypedPath,
@@ -134,7 +126,6 @@ import { typedAddress } from "@/client/lib/typed-address";
 import { cn } from "@/client/lib/utils";
 import {
   bareAddress,
-  folderNameOf,
   isSearchWords,
   pastSearches,
 } from "@/shared/window/omnibar-match";
@@ -184,6 +175,10 @@ import { TabsIcon } from "@phosphor-icons/react/Tabs";
 import { WrenchIcon } from "@phosphor-icons/react/Wrench";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import {
+  type AccountFace,
+  AccountIcon,
+} from "@/client/components/window/account-mark";
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import {
   type KeyboardEvent,
@@ -198,7 +193,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { displayHostPath } from "@instrument-org/shared";
+import { parentSegmentFromPath, displayHostPath } from "@instrument-org/shared";
 import { toast } from "@/client/lib/toast";
 import { showChatsInPanel } from "@/client/components/window/chats-ask";
 import { fileUrlOf } from "@/shared/file-url";
@@ -421,9 +416,6 @@ export function useCommandMenuRows({
   const bookmarkedChats = useAtomValue(bookmarkedChatsAtom);
   const keptPaths = useAtomValue(keptPathsAtom);
   const bookmarkedUrls = new Set(bookmarkPages.map((page) => page.url));
-  const createDraft = useSetAtom(createDraftAtom);
-  const tabsAtom = useTabsAtom();
-  const store = useStore();
   const picks = useSearchPicks({ enabled: active });
   const showChatGroup = useShowChatGroup();
   const { allTabs, select: selectTab } = useWindowTabs();
@@ -466,9 +458,7 @@ export function useCommandMenuRows({
   const toggleDevTools = useMutation(
     rpcClient.debug.toggleDevTools.mutationOptions(),
   );
-  const isStripHidden = useAtomValue(developerStripHiddenAtom);
   const pageBehind = useAtomValue(commandMenuPageAtom);
-  const [isChatNotesOn, setIsChatNotesOn] = useAtom(chatNotesAtom);
   const setAllTabs = useSetAtom(commandMenuAllTabsAtom);
   const setReleaseChannel = useMutation(
     rpcClient.preferences.setReleaseChannel.mutationOptions(),
@@ -616,22 +606,6 @@ export function useCommandMenuRows({
               setDeveloperMode.mutate({ enabled: false });
               toast("Developer mode off");
             },
-          },
-          {
-            icon: <WrenchIcon />,
-            id: "toggle-chat-notes",
-            label: isChatNotesOn ? "Turn Off Chat Notes" : "Turn On Chat Notes",
-            run: () => {
-              setIsChatNotesOn(!isChatNotesOn);
-            },
-          },
-          {
-            icon: <WrenchIcon />,
-            id: "toggle-developer-strip",
-            label: isStripHidden
-              ? "Show Developer Strip"
-              : "Hide Developer Strip",
-            run: toggleDeveloperStrip,
           },
           {
             icon: <WrenchIcon />,
@@ -899,7 +873,7 @@ export function useCommandMenuRows({
   }));
 
   // Each row of Settings, beside its page's name, found once the words have three letters and each
-  // starts a word of its title, so a short or partial word doesn't bring up
+  // starts a word of its title or of its other words, so a short or partial word doesn't bring up
   // a row of every page. It opens Settings at the row.
   const typedWords = words.toLowerCase().split(/\s+/).filter(Boolean);
   const hasThreeLetters = typedWords.join("").length >= 3;
@@ -916,17 +890,24 @@ export function useCommandMenuRows({
           shownSettingsTabs.includes(entry.tab) &&
           drawsEntry(entry, { developerMode, features }),
       )
-        .filter((entry) => startsWordsOf(entry.title))
+        .filter(
+          (entry) =>
+            startsWordsOf(entry.title) ||
+            ("otherWords" in entry && startsWordsOf(entry.otherWords)),
+        )
         .map((entry) => ({
-          detail: settingsTabTitle(entry.tab),
-          icon: <ScreenMark name="settings" />,
-          id: `setting-${entry.id}`,
-          label: entry.title,
-          run: () => {
-            openSettings({
-              setting: "mark" in entry ? entry.mark : entry.id,
-              tab: entry.tab,
-            });
+          otherWords: "otherWords" in entry ? entry.otherWords : undefined,
+          row: {
+            detail: settingsTabTitle(entry.tab),
+            icon: <ScreenMark name="settings" />,
+            id: `setting-${entry.id}`,
+            label: entry.title,
+            run: () => {
+              openSettings({
+                setting: "mark" in entry ? entry.mark : entry.id,
+                tab: entry.tab,
+              });
+            },
           },
         }));
 
@@ -1002,30 +983,13 @@ export function useCommandMenuRows({
       );
     })();
   };
-  // A chat started with the words, as a new tab's box starts one: in a tab
-  // group of its own, sent on the default model. With no default model
-  // yet, the words wait in the new chat's box.
   const startChatItem: Item = {
     icon: <InstrumentGlyph className="size-3.5" />,
     id: "start-chat",
     label: "Start a chat",
     ranges: null,
     run: () => {
-      const createdAt = Date.now();
-      const id = ulid();
-      createDraft({ createdAt, id, updatedAt: createdAt, words });
-      openScreen(newChatHref(id), "newGroup");
-      const tab = store
-        .get(tabsAtom)
-        .tabs.find((each) => draftOfTab(each) === id);
-      const modelURI = shell.defaultModelURI;
-      if (tab !== undefined && modelURI !== undefined) {
-        shell.startChat(
-          id,
-          { modelChoice: shell.defaultModelChoice, modelURI, prompt: words },
-          tab.id,
-        );
-      }
+      shell.startChatWith(words);
     },
     type: "item",
   };
@@ -1194,10 +1158,11 @@ export function useCommandMenuRows({
       words: foldWords(projectAsk.name),
     },
     {
-      entries: [...appsBySlug]
-        .filter(([slug]) =>
-          installed.data?.apps.some((app) => app.slug === slug),
-        )
+      entries: (installed.data?.apps ?? [])
+        .flatMap(({ slug }) => {
+          const app = appsBySlug.get(slug);
+          return app === undefined ? [] : [[slug, app] as const];
+        })
         .map(([slug, app]) => ({
           id: `app:${slug}`,
           name: app.title ?? app.name,
@@ -1288,7 +1253,10 @@ export function useCommandMenuRows({
     // still put the command first.
     {
       entries: settingsEntryRows.map(
-        (row): Named<ItemOf> => ({
+        ({ otherWords, row }): Named<ItemOf> => ({
+          ...(otherWords === undefined
+            ? {}
+            : { also: { atBest: MATCH_STEPS.inside, name: otherWords } }),
           id: row.id,
           name: row.label,
           value: (ranges) => ({ ...row, ranges, type: "item" }),
@@ -1376,7 +1344,7 @@ export function useCommandMenuRows({
     label:
       archivedCount === 1
         ? "1 archived chat"
-        : `${archivedCount.toLocaleString()} archived chats`,
+        : `${archivedCount.toLocaleString(displayLocale)} archived chats`,
     ranges: null,
     run: () => {
       showChatsInPanel({ place: "archived", search: words });
@@ -1579,12 +1547,19 @@ export function useCommandMenuRows({
 
   function appItem(
     slug: string,
-    app: { icon?: string | undefined; name: string; site: string | undefined },
+    app: {
+      face?: AccountFace | undefined;
+      icon?: string | undefined;
+      name: string;
+      site: string | undefined;
+    },
     ranges: null | number[],
   ): Item {
     return {
       icon: (
-        <AppIcon icon={app.icon} name={app.name} site={app.site} size="sm" />
+        <AccountIcon face={app.face}>
+          <AppIcon icon={app.icon} name={app.name} site={app.site} size="sm" />
+        </AccountIcon>
       ),
       id: `app:${slug}`,
       label: app.name,
@@ -1708,7 +1683,7 @@ export function useCommandMenuRows({
     ranges: null | number[],
   ): Item {
     return {
-      detail: folderNameOf(file.path),
+      detail: parentSegmentFromPath(file.path),
       icon: <FilePicture hostPath={file.path} name={file.name} />,
       id: `file:${file.path}`,
       isBookmarked: keptPaths.has(file.path),
@@ -2358,6 +2333,7 @@ export function CommandMenu(picks: CommandMenuPicks) {
         // Held by its top, so the field stays put as the list under it grows
         // and shrinks.
         className="top-[12%] translate-y-0 overflow-hidden rounded-2xl p-0 motion-safe:transition-[max-width] motion-safe:ease-out"
+        closesForLink
         // Every tab group with the one picked beside the list takes more room.
         maxWidth={allTabs ? "60rem" : "40rem"}
         // Escape goes back where there is a list to go back to. Read as it
@@ -2366,10 +2342,10 @@ export function CommandMenu(picks: CommandMenuPicks) {
         onEscapeKeyDown={(event) => {
           if (
             store.get(commandMenuOpenAtom) &&
-            store.get(commandMenuBackAtom)
+            store.get(commandMenuEscapeAtom)
           ) {
             event.preventDefault();
-            store.set(commandMenuBackAtom);
+            store.set(commandMenuEscapeAtom);
           }
         }}
         showCloseButton={false}
@@ -2476,7 +2452,7 @@ function CommandMenuBody({
             value={search}
           />
           <CommandMenuList
-            className="max-h-[min(30rem,calc(100vh/var(--content-zoom)-132px))]"
+            className="max-h-[min(30rem,calc(100vh-132px))]"
             held={held}
             isBang={isBang}
             itemClassName="py-2"
@@ -2528,7 +2504,6 @@ function ResultRows({
     getScrollElement: () => parentRef.current,
     // Rows on the first render, before the scroller is measured.
     initialRect: { height: 512, width: 0 },
-    // Layout px, not the on-screen rect: the menu sits inside CSS `zoom`.
     measureElement: (el) => el.offsetHeight,
     overscan: 8,
   });

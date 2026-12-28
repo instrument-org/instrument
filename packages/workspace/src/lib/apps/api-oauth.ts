@@ -1,4 +1,3 @@
-import { TOOL_NAMES } from "../../tools/name";
 import {
   exchangeAuthorization,
   refreshAuthorization,
@@ -22,7 +21,10 @@ import {
   performAppRequest,
 } from "./request";
 import { webInsteadUrl } from "./site";
-import { webInsteadCommand } from "./web-instead";
+import {
+  signInAgain,
+  siteInstead,
+} from "../../model-text/commands/app-ways-model-text";
 
 /**
  * Sign-in for an API app (`type: "api"`, `auth: { kind: "oauth" }`), with the
@@ -43,10 +45,7 @@ export class SignInNeededError extends Error {
     { manifest, slug }: { manifest: ApiAppManifest; slug: string },
     options?: ErrorOptions,
   ) {
-    super(
-      `This app needs the user to sign in again. Ask with ${TOOL_NAMES.connectApp}; if that sign-in fails or is refused, sign in on the web instead: \`${webInsteadCommand(slug, webInsteadUrl(slug, manifest))}\`, then ${TOOL_NAMES.connectApp}.`,
-      options,
-    );
+    super(signInAgain(slug, webInsteadUrl(slug, manifest)), options);
   }
 }
 
@@ -59,8 +58,9 @@ class RefreshFailedError extends Error {
     { manifest, slug }: { manifest: ApiAppManifest; slug: string },
     options: ErrorOptions & { cause: unknown },
   ) {
+    const site = webInsteadUrl(slug, manifest);
     super(
-      `Refreshing ${slug}'s sign-in failed: ${describeMcpFailure(options.cause)}. Signing in again does not change this. Try again in a minute; if it keeps failing, sign in on the web instead: \`${webInsteadCommand(slug, webInsteadUrl(slug, manifest))}\`, then ${TOOL_NAMES.connectApp}.`,
+      `Refreshing ${slug}'s sign-in failed: ${describeMcpFailure(options.cause)}. Signing in again does not change this. Try again in a minute${site === undefined ? "" : `; if it keeps failing, ${siteInstead(slug, site)}`}.`,
       options,
     );
   }
@@ -199,8 +199,9 @@ async function apiAccessToken(
   if (client === undefined) {
     // With no client a new sign-in cannot start either, so the web is all
     // that is left.
+    const site = webInsteadUrl(slug, manifest);
     throw new Error(
-      `The directory no longer has a sign-in client for ${manifest.url}, so "${slug}" can neither refresh its sign-in nor start a new one. Sign in on the web instead: \`${webInsteadCommand(slug, webInsteadUrl(slug, manifest))}\`, then ${TOOL_NAMES.connectApp}.`,
+      `The directory no longer has a sign-in client for ${manifest.url}, so "${slug}" can neither refresh its sign-in nor start a new one.${site === undefined ? "" : ` For this, ${siteInstead(slug, site)}.`}`,
     );
   }
   if (refreshToken === undefined) {

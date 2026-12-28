@@ -4,7 +4,7 @@ import {
   KEY_FILE_EXTENSION,
   KEY_STORE_NAMES,
   keyFileDeserializer,
-  keyFileSerializer,
+  keyFileWriter,
   requireSavableKeys,
 } from "@/electron-main/lib/key-file";
 import {
@@ -69,7 +69,7 @@ function getStore(): Store<AppOAuthStoreShape> {
       }),
       fileExtension: KEY_FILE_EXTENSION,
       name: KEY_STORE_NAMES.appOAuth,
-      serialize: keyFileSerializer({
+      ...keyFileWriter({
         dir: workspaceKeysDir,
         log: logger,
         name: KEY_STORE_NAMES.appOAuth,
@@ -143,6 +143,11 @@ export const appOAuthStore: McpOAuthStore = {
     return Promise.resolve();
   },
 };
+
+/** The slug of every app with a sign-in's artifacts here. */
+export function appsWithOAuth(): string[] {
+  return Object.keys(getStore().get("flows"));
+}
 
 /** Drop every stored OAuth artifact for an app (used on disconnect). */
 export function clearAppOAuth(slug: string): void {

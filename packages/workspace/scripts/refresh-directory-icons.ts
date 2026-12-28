@@ -1,6 +1,6 @@
 /**
  * Fetches the directory's bundled icons from the sources each service's
- * `icon.json` pins, and writes its `icon.svg` or `icon.png` beside it, in the
+ * `icon.json` pins, and writes its `icon.svg` or `icon.webp` beside it, in the
  * service's folder under `directory/`.
  *
  * Each SVG is cleaned of anything that could run or reach out (scripts, event
@@ -8,10 +8,10 @@
  * viewBox, and, when the collection draws the mark separately for a dark
  * background or the mark is one color a theme's ground would swallow,
  * carries both halves behind a `prefers-color-scheme` switch. A
- * PNG is kept as fetched once it is square and at least 128px. A file that
- * comes out the same is left alone, and an icon whose folder has no
- * `icon.json` is removed, so a run with nothing upstream changed changes
- * nothing.
+ * PNG that is square and at least 128px is kept as a lossless WebP of the
+ * same pixels. A file that comes out the same is left alone, and an icon
+ * whose folder has no `icon.json` is removed, so a run with nothing upstream
+ * changed changes nothing.
  *
  * The contact sheet draws every icon on a light and a dark plate at the
  * sizes the app uses, so a review approves pictures rather than paths. It is
@@ -24,7 +24,9 @@
  *   pnpm --filter @instrument-org/workspace script:refresh-directory-icons --sheet <file.html> [--only <slug>,<slug>]
  */
 
+import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
@@ -43,7 +45,7 @@ import {
 import { themeHalves } from "./lib/icon-contrast";
 
 /** A service's icon file of a kind, in its folder. */
-function iconFile(slug: string, kind: "png" | "svg"): string {
+function iconFile(slug: string, kind: "svg" | "webp"): string {
   return path.join(DIRECTORY_DIR, slug, `icon.${kind}`);
 }
 const PNG_SIGNATURE = Buffer.from([
@@ -56,6 +58,10 @@ const PNG_SIGNATURE = Buffer.from([
  */
 const APP_STORE_ARTWORK_SIZE = 128;
 const CONCURRENCY = 8;
+const ICON_WEBP_SCRIPT = path.resolve(
+  import.meta.dirname,
+  "../../../apps/studio/scripts/icon-webp.ts",
+);
 /** Elements that run, reach out, or only describe the file. */
 const DROPPED_ELEMENTS = String.raw`script|foreignObject|metadata|title|desc|sodipodi:[\w-]+|inkscape:[\w-]+`;
 
@@ -84,6 +90,14 @@ async function main(sheetPath: string): Promise<number> {
 
   const failures: string[] = [];
   let written = 0;
+  const write = async (slug: string, kind: "svg" | "webp", bytes: Buffer) => {
+    if (await writeIfChanged(slug, { bytes, kind })) {
+      written += 1;
+      console.log(`wrote ${slug}/icon.${kind}`);
+    }
+  };
+  const pngs = await fs.mkdtemp(path.join(os.tmpdir(), "directory-icons-"));
+  const pngSlugs: string[] = [];
   await forEachLimited(entries, CONCURRENCY, async ([slug, entry]) => {
     try {
       const icon = await buildIcon(entry);
@@ -91,9 +105,11 @@ async function main(sheetPath: string): Promise<number> {
       if ("error" in check) {
         throw new Error(check.error);
       }
-      if (await writeIfChanged(slug, icon)) {
-        written += 1;
-        console.log(`wrote ${slug}/icon.${icon.kind}`);
+      if (icon.kind === "svg") {
+        await write(slug, "svg", icon.bytes);
+      } else {
+        await fs.writeFile(path.join(pngs, `${slug}.png`), icon.bytes);
+        pngSlugs.push(slug);
       }
     } catch (error) {
       failures.push(
@@ -101,6 +117,19 @@ async function main(sheetPath: string): Promise<number> {
       );
     }
   });
+  // A program of its own: Playwright's types would bring Electron's into
+  // this package.
+  execFileSync(process.execPath, [ICON_WEBP_SCRIPT, pngs], {
+    stdio: "inherit",
+  });
+  for (const slug of pngSlugs) {
+    await write(
+      slug,
+      "webp",
+      await fs.readFile(path.join(pngs, `${slug}.webp`)),
+    );
+  }
+  await fs.rm(pngs, { force: true, recursive: true });
 
   if (!only) {
     for (const slug of directorySlugs()) {
@@ -397,10 +426,10 @@ function themedSvg(light: string, dark: string): string {
 
 async function writeIfChanged(
   slug: string,
-  icon: { bytes: Buffer; kind: "png" | "svg" },
+  icon: { bytes: Buffer; kind: "svg" | "webp" },
 ): Promise<boolean> {
   const target = iconFile(slug, icon.kind);
-  const other = iconFile(slug, icon.kind === "svg" ? "png" : "svg");
+  const other = iconFile(slug, icon.kind === "svg" ? "webp" : "svg");
   await fs.rm(other, { force: true });
   const existing = await fs.readFile(target).catch(() => undefined);
   if (existing?.equals(icon.bytes)) {
@@ -446,7 +475,7 @@ async function contactSheet(
   for (const [slug, entry] of Object.entries(manifest)) {
     const file = await findFile(slug);
     const src = file
-      ? `data:${file.kind === "svg" ? "image/svg+xml" : "image/png"};base64,${file.bytes.toString("base64")}`
+      ? `data:${file.kind === "svg" ? "image/svg+xml" : "image/webp"};base64,${file.bytes.toString("base64")}`
       : "";
     const plates = (["light", "dark"] as const)
       .map(
@@ -484,8 +513,8 @@ figcaption{margin-top:6px;color:#555}
 
 async function findFile(
   slug: string,
-): Promise<undefined | { bytes: Buffer; kind: "png" | "svg" }> {
-  for (const kind of ["svg", "png"] as const) {
+): Promise<undefined | { bytes: Buffer; kind: "svg" | "webp" }> {
+  for (const kind of ["svg", "webp"] as const) {
     const bytes = await fs
       .readFile(iconFile(slug, kind))
       .catch(() => undefined);

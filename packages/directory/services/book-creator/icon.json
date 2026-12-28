@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://bookcreator.com/wp-content/uploads/2018/08/cropped-512-180x180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "e13288048d259e6d5e7791ede8efafd4ff5990487493c541870f0c815692ad2b",
+    "ink": {
+      "height": 1,
+      "light": 0.544,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

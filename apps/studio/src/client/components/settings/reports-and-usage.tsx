@@ -298,8 +298,10 @@ function AutomaticErrorReports() {
 }
 
 /**
- * Whether the agent may offer, on a card in a chat, to send the team a problem
- * it found. Turned off from the card itself, so this is where it comes back.
+ * Whether the app may ask for feedback: the agent's offer to send the team a
+ * problem it found, a chat's card asking how it went, and the question at the
+ * sidebar's foot. The agent's offer is also turned off from its own card, so
+ * this is where it comes back.
  */
 function FeedbackOffers() {
   const { data: preferences } = useQuery(
@@ -314,8 +316,8 @@ function FeedbackOffers() {
   );
   return (
     <SettingsSwitchRow
-      // copy: neil
-      description={`${APP_NAME} occasionally asks how a chat went, and offers to send a report if something breaks. Nothing is sent without your approval.`}
+      // copy: jeremy
+      description={`${APP_NAME} occasionally asks how it’s working for you, and offers to send a report if something breaks. Your chats are never sent without your approval.`}
       title="Ask for feedback"
       {...settingAnchor("offer-feedback")}
     >

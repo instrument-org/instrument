@@ -1,6 +1,9 @@
 export type { AIGatewayApp } from "./app";
 export { aiGatewayApp } from "./app";
-export { CLIENT_SESSION_ID_HEADER } from "./constants";
+export {
+  CLIENT_SESSION_ID_HEADER,
+  CLIENT_TURN_SESSION_ID_HEADER,
+} from "./constants";
 export { providerOptionsForModel } from "./lib/ai-sdk-provider-options";
 export * from "./lib/decision-model";
 export type { TypedError as AIGatewayTypedError } from "./lib/errors";
@@ -23,7 +26,10 @@ export {
   claudeCodeEnvironment,
   setClaudeCodeSystemProxy,
 } from "./lib/providers/claude-account/environment";
-export { setClaudeReplayProblemReporter } from "./lib/providers/claude-account/replay-problems";
+export {
+  type ClaudeReplayProblem,
+  setClaudeReplayProblemReporter,
+} from "./lib/providers/claude-account/replay-problems";
 export { closeClaudeAccountSessions } from "./lib/providers/claude-account/language-model";
 export {
   CLAUDE_WEB_SEARCH_TOOL_NAME,
@@ -73,6 +79,7 @@ export {
   makesImages,
   makesVideo,
 } from "./lib/providers/metadata";
+export { takesMediaInToolResults } from "./lib/takes-media-in-tool-results";
 export type {
   ImageGenerationProviderType,
   VideoGenerationProviderType,

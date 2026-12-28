@@ -1,0 +1,18 @@
+{
+  "slug": "tapcheck",
+  "name": "Tapcheck",
+  "tagline": "On-demand access to earned pay.",
+  "benefit": "check your available pay and transfers",
+  "description": "Tapcheck gives employees access to pay they have earned before payday, connected to their employer’s payroll. Reached on the web: the user signs in to tapcheck.com in Instrument's browser.",
+  "domain": "tapcheck.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.tapcheck.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "How much can I transfer today?",
+    "When was my last transfer?",
+    "How much will my next paycheck be?"
+  ]
+}

@@ -101,7 +101,17 @@ vi.mock("@/client/hooks/use-connected-plans", () => ({
 vi.mock("./use-plan-connect", () => ({
   usePlanConnect: () => ({ phase: () => "idle", start: mocks.startPlan }),
 }));
-vi.mock("./use-own-apps", () => ({ useOwnApps: mocks.ownApps }));
+vi.mock("./use-own-apps", () => ({
+  // Every record has a look; the cases say only what they are about.
+  useOwnApps: () =>
+    (mocks.ownApps() as { record?: object }[]).map((app) => ({
+      ...app,
+      record: app.record && {
+        look: { color: "#007fc3", isChosen: false },
+        ...app.record,
+      },
+    })),
+}));
 vi.mock("./apps-by-slug", () => ({ useAppsBySlug: () => new Map() }));
 vi.mock("./use-app-test", () => ({
   useAppTest: () => ({ isPending: false, mutate: vi.fn() }),
@@ -251,7 +261,7 @@ describe("an AI service's site card", () => {
     expect(mocks.startPlan).toHaveBeenCalledWith("chatgpt", { where: "app" });
   });
 
-  it("says a Grok account has no SuperGrok plan, with nothing to press", async () => {
+  it("says a Grok account has no paid plan, with nothing to press", async () => {
     mocks.service.mockResolvedValue({
       benefit: "search your past chats",
       name: "Grok",
@@ -276,7 +286,7 @@ describe("an AI service's site card", () => {
     mocks.standing.mockReturnValue("no-plan");
     const card = await openCard("https://grok.com/", "Grok");
     expect(
-      within(card).getByText("Your account has no SuperGrok plan."),
+      within(card).getByText("Your account has no Plus or Premium plan."),
     ).toBeTruthy();
     expect(within(card).getByText("Search your past chats.")).toBeTruthy();
     expect(within(card).queryByRole("button", { name: "Sign in" })).toBeNull();

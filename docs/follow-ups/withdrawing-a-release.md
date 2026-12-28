@@ -1,6 +1,6 @@
 # Whether a release can be withdrawn
 
-**Status:** open · **Check after:** 2026-12-24, or the first release whose publish job has the "Keep the feeds this release replaces" step · **Last checked:** never
+**Status:** closed 2026-12-24: every release since 3.1.8-beta.0 kept its feeds, and the workflow lists them going back · **Last checked:** 2026-12-24
 
 ## What we're waiting to learn
 
@@ -18,3 +18,7 @@ The publish job keeps the feeds a release replaces in the bucket's `feeds/before
 - **The run without `apply` fails:** fix the workflow.
 
 Running it with `apply` is never part of this check.
+
+## Result
+
+3.1.7, the first release with the step, kept nothing though the step showed green, since it carries `continue-on-error`; `b4688af8be` fixed it the same day. The 12 releases since kept every feed they wrote and each Windows channel's Setup, read from the job logs rather than the step's status. The workflow ran for 3.1.16 without `apply` and listed all 15 feeds going back to 3.1.15. Putting them back has never been tried.

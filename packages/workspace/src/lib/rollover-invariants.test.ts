@@ -37,7 +37,7 @@ const PNG =
 const SEEING = ["inputText", "outputText", "tools", "inputImage"] as const;
 
 const MODELS = {
-  // 800 usable tokens: warns at 680, exhausted at 800.
+  // 800 usable tokens: room is made at 680, exhausted at 800.
   small: createMockAIGatewayModel({
     canonicalId: "small-model-id",
     contextLength: 1000,
@@ -68,7 +68,7 @@ const MEASURE: Record<ModelKey, number> = {
   stepped: 1000,
 };
 
-/** Fractions of the measure a step reports: room, warn, summary step, exhausted. */
+/** Fractions of the measure a step reports: room to spare, where room is made, exhausted. */
 const LOADS = [0.2, 0.6, 0.88, 0.95, 1.05, 1.5] as const;
 
 /** Characters past the 40,000 a rollover carries of the person's words. */
@@ -1041,7 +1041,9 @@ class Driver {
       this.fail(op, "newest-user-text", `${marker} is not in the request`);
     }
 
-    const notice = texts.find((text) => text.includes("<context-rollover>"));
+    const notice = texts.find((text) =>
+      text.includes("continued in a fresh window"),
+    );
     if (notice !== undefined) {
       // The boundary's step, or for a boundary at the person's messages the
       // step just before them.

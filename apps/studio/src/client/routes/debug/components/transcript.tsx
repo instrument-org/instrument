@@ -34,8 +34,6 @@ import {
   ChatIdSchema,
   type ChildTask,
   getToolNameByType,
-  type DeveloperNote,
-  type DeveloperNoteBody,
   latestStepIn,
   type PersonFiles,
   PersonFilesReader,
@@ -90,7 +88,6 @@ import { type DebugScenario, scenarios } from "../-transcript/scenarios";
 import {
   arrivalAtom,
   autoScrollAtom,
-  developerModeAtom,
   rateAtom,
   replayAtom,
   showsBottomEdgeAtom,
@@ -363,7 +360,7 @@ function taskRecordsAt({
         start: at,
         task,
       });
-      const step = latestStepIn(messages);
+      const step = latestStepIn(messages, task.title);
       const createdAt = messages[0]?.metadata.createdAt ?? startedAt;
       records.push({
         ...known,
@@ -726,7 +723,6 @@ function Viewer({ scenario }: { scenario: Playable }) {
   const [index, setIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [speed, setSpeed] = useAtom(speedAtom);
-  const [isDeveloperMode, setIsDeveloperMode] = useAtom(developerModeAtom);
   const [autoScrolls, setAutoScrolls] = useAtom(autoScrollAtom);
   const [showsBottomEdge, setShowsBottomEdge] = useAtom(showsBottomEdgeAtom);
   const [shownMs, setShownMs] = useState<number>();
@@ -912,7 +908,6 @@ function Viewer({ scenario }: { scenario: Playable }) {
                         frame={onScreen}
                         frameIndex={shown}
                         frames={frames}
-                        isDeveloperMode={isDeveloperMode}
                         pageTurns={scenario.pageTurns}
                         tasks={tasks}
                         videos={scenario.videos}
@@ -1084,12 +1079,6 @@ function Viewer({ scenario }: { scenario: Playable }) {
                 setReplays(next);
               }}
             />
-            <Toggle
-              checked={isDeveloperMode}
-              id="transcript-developer-mode"
-              label="Dev mode"
-              onChange={setIsDeveloperMode}
-            />
             {/* Both of these are about watching frames land, and nothing lands
               when the transcript is simply there. */}
             {replays && (
@@ -1209,7 +1198,6 @@ function FrameTranscript({
   frame,
   frameIndex,
   frames,
-  isDeveloperMode,
   pageTurns,
   tasks,
   videos,
@@ -1222,7 +1210,6 @@ function FrameTranscript({
   frame: Frame;
   frameIndex: number;
   frames: Frame[];
-  isDeveloperMode: boolean;
   pageTurns: number | undefined;
   tasks: DebugTasks;
   videos: DebugScenario["videos"];
@@ -1279,26 +1266,6 @@ function FrameTranscript({
   const sessionId = frame.messages[0]?.metadata.sessionId;
   // Going for a while by now, or ended after its turn did.
   const [startedAgo] = useState(() => Date.now() - 40_000);
-  const [noteRead, setNoteRead] = useState<{
-    bodies: Record<string, DeveloperNoteBody>;
-    notes: DeveloperNote[];
-  }>({ bodies: {}, notes: [] });
-  useEffect(() => {
-    if (!isDeveloperMode || !sessionId) {
-      return;
-    }
-    let isCurrent = true;
-    void rpcClient.workspace.debug.developerNotes
-      .call({ messages: [...frame.messages], sessionId })
-      .then((read) => {
-        if (isCurrent) {
-          setNoteRead(read);
-        }
-      });
-    return () => {
-      isCurrent = false;
-    };
-  }, [frame.messages, isDeveloperMode, sessionId]);
   const records = useMemo((): TranscriptRecords => {
     const parts = frame.messages.flatMap((message) => message.parts);
     return {
@@ -1311,7 +1278,6 @@ function FrameTranscript({
             ),
           }))
         : [],
-      developerNotes: noteRead,
       hostPathOf: standInHostPath,
       parts,
       videos: (videos ?? [])
@@ -1342,7 +1308,6 @@ function FrameTranscript({
     frame.messages,
     frameIndex,
     frames.length,
-    noteRead,
     personFiles,
     sessionId,
     startedAgo,
@@ -1361,7 +1326,6 @@ function FrameTranscript({
             chatEnd={{ isWaiting: false }}
             chatId={chat ?? DEBUG_CHAT}
             hasOlder={from > 0}
-            isDeveloperMode={isDeveloperMode}
             isLoadingOlder={isLoadingOlder}
             isRunning={frame.isAgentRunning}
             messages={messages}

@@ -116,9 +116,8 @@ import { type PageRow } from "./page-rows";
 import { useComposerAsks } from "./staged-asks";
 import { glintingNewChatTabsAtom, useWindowTabs } from "./window-tabs";
 
-/** Where a new tab's box stops growing: a share of the window's height, in layout px. */
-const NEW_TAB_COMPOSER_MAX_HEIGHT =
-  "min(400px, calc(100vh / var(--app-zoom) * 0.45))";
+/** Where a new tab's box stops growing: a share of the window's height. */
+const NEW_TAB_COMPOSER_MAX_HEIGHT = "min(400px, 45vh)";
 
 /**
  * A new chat, written in its tab group: the room a chat would have, with the
@@ -334,7 +333,11 @@ export function NewChatView({
     }
     const bound = drafts.find((entry) => entry.id === boundId);
     const isSentElsewhere =
-      bound !== undefined && isOnItsWay(bound) && sentHere.current !== bound.id;
+      bound !== undefined &&
+      isOnItsWay(bound) &&
+      sentHere.current !== bound.id &&
+      // Sent by the window as it opened this tab (`startChatWith`).
+      !shell.startingIds.has(bound.id);
     if (bound !== undefined && !isSentElsewhere) {
       return;
     }
@@ -430,7 +433,7 @@ export function NewChatView({
     mutationFn: (project: Project) =>
       rpcClient.workspace.projects.restore.call({ projectId: project.id }),
     onError: (error, project) => {
-      toast.error("Couldn’t put the project back", {
+      toast.error("Couldn’t restore the project", {
         cause: error,
         line: project.name,
       });

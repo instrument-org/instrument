@@ -1,3 +1,4 @@
+import { listedApp } from "@/tests/listed-app";
 import { describe, expect, it } from "vitest";
 
 import { isUsableOnSite, websiteOfApp, websiteOfService } from "./app-website";
@@ -90,7 +91,7 @@ describe("websiteOfApp", () => {
       "https://chatgpt.com",
     ],
   ] as const)("%s", (_, app, website) => {
-    expect(websiteOfApp(app)).toBe(website);
+    expect(websiteOfApp(listedApp(app))).toBe(website);
   });
 });
 
@@ -166,6 +167,7 @@ describe("isUsableOnSite", () => {
   ] as const)("%s: %s", (_, type, connection, expected) => {
     expect(
       isUsableOnSite({
+        connectedHere: false,
         connection: { ...connection, status: "needs-sign-in", updatedAt: 3 },
         status: "needs-sign-in",
         type,

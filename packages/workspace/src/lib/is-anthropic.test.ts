@@ -96,4 +96,51 @@ describe("addCacheControlToMessages on Auto resolving to Claude", () => {
       ]
     `);
   });
+
+  it.each([
+    { expected: ["system", "tool", "assistant", "user"], systems: 1 },
+    { expected: ["system", "system", "tool", "user"], systems: 2 },
+  ])(
+    "marks the kept call's result and four messages at most, with $systems system message(s)",
+    ({ expected, systems }) => {
+      const messages: ModelMessage[] = [
+        ...Array.from({ length: systems }, () => ({
+          content: "system",
+          role: "system" as const,
+        })),
+        ...["kept", "later"].flatMap((toolCallId): ModelMessage[] => [
+          {
+            content: [
+              { input: {}, toolCallId, toolName: "bash", type: "tool-call" },
+            ],
+            role: "assistant",
+          },
+          {
+            content: [
+              {
+                output: { type: "text", value: toolCallId },
+                toolCallId,
+                toolName: "bash",
+                type: "tool-result",
+              },
+            ],
+            role: "tool",
+          },
+        ]),
+        { content: [{ text: "reply", type: "text" }], role: "assistant" },
+        { content: [{ text: "second", type: "text" }], role: "user" },
+      ];
+
+      const marked = addCacheControlToMessages({
+        keptThroughCall: "kept",
+        messages,
+        model: auto({ sourceModelId: "anthropic/claude-haiku-5.5" }),
+      }).filter((message) =>
+        JSON.stringify(message).includes('"cacheControl"'),
+      );
+
+      expect(marked.map((message) => message.role)).toEqual(expected);
+      expect(JSON.stringify(marked)).toContain('"value":"kept"');
+    },
+  );
 });

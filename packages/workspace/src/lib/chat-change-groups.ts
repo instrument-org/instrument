@@ -98,6 +98,6 @@ export function chatChangesByChat(
 }
 
 /** The chats a turn's changes name, each once, in the order first changed. */
-export function chatsChanged(changes: readonly ChatChange[]): ChatId[] {
+function chatsChanged(changes: readonly ChatChange[]): ChatId[] {
   return [...new Set(changes.map((change) => change.chat))];
 }

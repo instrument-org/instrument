@@ -1,3 +1,4 @@
+import { titleCutName } from "@/client/lib/title-cut-name";
 import { displayLocale } from "@/client/lib/display-locale";
 import { useDecisionModelAvailable } from "@/client/hooks/use-decision";
 import { FieldKeys } from "@/client/components/field-keys";
@@ -9,6 +10,8 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { Skeleton } from "@/client/components/ui/skeleton";
+import { AccountIcon } from "@/client/components/window/account-mark";
+import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
 import { AppIcon, SignInBadge } from "@/client/components/window/app-icon";
 import {
   appCategoryGroups,
@@ -262,6 +265,7 @@ export function AppsHome({
   const asksMeaning =
     canAskMeaning === true && typed.length >= MEANING_MIN_LENGTH && !isFound;
   const settled = useDebouncedValue(typed, 300);
+  const appsBySlug = useAppsBySlug();
   const byMeaning = useQuery(
     rpcClient.apps.catalogByMeaning.queryOptions({
       enabled: asksMeaning && settled === typed,
@@ -275,7 +279,7 @@ export function AppsHome({
     ? (byMeaning.data ?? []).filter((entry) => !shownSlugs.has(entry.slug))
     : [];
   const connectTyped = () => {
-    ask(`Connect ${typed}`, { from });
+    ask(`Connect ${typed}`, { from, isTyped: true });
     setQuery("");
   };
   const connectOnPage = useConnectOnPage();
@@ -375,10 +379,11 @@ export function AppsHome({
       entry?: CatalogEntry,
     ): Row =>
     (isLast) => {
-      const isConnected = app.status === "connected";
+      const isConnected = app.connectedHere;
       const isUnchecked = isUncheckedWebApp(app);
       const isOnSite = isUsableOnSite(app);
       const count = shown.count ?? 1;
+      const drawn = count > 1 ? undefined : appsBySlug.get(app.slug);
       return (
         <AppRow
           end={
@@ -394,16 +399,20 @@ export function AppsHome({
           href={`/apps/${app.slug}`}
           icon={
             <span className="relative inline-flex">
-              <AppIcon
-                className="size-10"
-                icon={app.icon ?? entry?.icon}
-                name={app.name}
-                plate
-                site={
-                  app.site ??
-                  (entry === undefined ? undefined : `https://${entry.domain}`)
-                }
-              />
+              <AccountIcon face={drawn?.face} size={18}>
+                <AppIcon
+                  className="size-10"
+                  icon={app.icon ?? entry?.icon}
+                  name={app.name}
+                  plate
+                  site={
+                    app.site ??
+                    (entry === undefined
+                      ? undefined
+                      : `https://${entry.domain}`)
+                  }
+                />
+              </AccountIcon>
               {isOnSite && <SignInBadge />}
             </span>
           }
@@ -421,7 +430,9 @@ export function AppsHome({
                     ? "Using the website"
                     : waitingLine(app)
           }
-          name={app.name}
+          name={
+            app.look.name === undefined ? app.name : (drawn?.title ?? app.name)
+          }
           onPress={() => {
             onOpenApp(app.slug);
           }}
@@ -923,8 +934,7 @@ export function useDirectory() {
   );
   // Connected and added first, since theirs are the fronts worth opening;
   // the ones still being set up follow, each saying what it waits for.
-  const isUsable = (app: App) =>
-    app.status === "connected" || isUncheckedWebApp(app) || isUsableOnSite(app);
+  const isUsable = (app: App) => isUsableApp(app) || isUsableOnSite(app);
   const own = [
     ...apps.filter((app) => isUsable(app)),
     ...apps.filter((app) => !isUsable(app)),
@@ -966,8 +976,8 @@ export function useDirectory() {
   );
   // An AI whose plan is signed in is the person's app though its site never
   // connected, as the side panel's apps have it (`useOwnApps`); one with an
-  // app of its service here is that app's tile. It comes after the usable
-  // apps, since it is usable, and before the ones still being set up.
+  // app of its service here is that app's tile. It stands by its use among
+  // the usable apps, before the ones still being set up.
   const plans = useConnectedPlans();
   const plansOnly = (byCategory.get("ai") ?? NO_ENTRIES).filter((entry) => {
     const plan = planOfApp(entry);
@@ -979,9 +989,14 @@ export function useDirectory() {
   });
   const appTiles = ownTiles(own);
   const waitingAt = appTiles.findIndex(({ app }) => !isUsable(app));
-  const tiles: OwnTile[] = [
+  const usable: OwnTile[] = [
     ...appTiles.slice(0, waitingAt === -1 ? appTiles.length : waitingAt),
     ...plansOnly.map((plan) => ({ plan })),
+  ];
+  const scoreOf = (tile: OwnTile) =>
+    list?.use[("app" in tile ? tile.app : tile.plan).slug] ?? 0;
+  const tiles: OwnTile[] = [
+    ...usable.toSorted((a, b) => scoreOf(b) - scoreOf(a)),
     ...(waitingAt === -1 ? [] : appTiles.slice(waitingAt)),
   ];
   return {
@@ -1180,6 +1195,9 @@ function OwnLine({
 function OwnCell({ onOpen, tile }: { onOpen: () => void; tile: OwnTile }) {
   const app = "app" in tile ? tile.app : undefined;
   const face = tileFace(tile);
+  // One tile stands for all of a service's accounts, with none's mark on it.
+  const own = useAppsBySlug().get(face.slug);
+  const drawn = own?.shared === true ? undefined : own;
   const press = useAppPress({
     name: face.name,
     onOpen,
@@ -1202,20 +1220,26 @@ function OwnCell({ onOpen, tile }: { onOpen: () => void; tile: OwnTile }) {
       onPointerDown={(event) => {
         pressShortcut(event, press.shortcut);
       }}
+      onPointerEnter={titleCutName}
       type="button"
     >
       <span className="relative inline-flex">
-        <AppIcon
-          className={cn("size-10", waiting !== undefined && "opacity-50")}
-          icon={face.icon}
-          name={face.name}
-          plate
-          site={face.site}
-        />
+        <AccountIcon face={drawn?.face} size={18}>
+          <AppIcon
+            className={cn("size-10", waiting !== undefined && "opacity-50")}
+            icon={face.icon}
+            name={face.name}
+            plate
+            site={face.site}
+          />
+        </AccountIcon>
         {isOnSite && <SignInBadge />}
       </span>
       {waiting === undefined ? (
-        <span className="block max-w-full truncate px-0.5 text-[11px] leading-tight text-muted-foreground">
+        <span
+          data-cell-name
+          className="block max-w-full truncate px-0.5 text-[11px] leading-tight text-muted-foreground"
+        >
           {face.name}
         </span>
       ) : (
@@ -1472,7 +1496,7 @@ const READY_CARD_GROUND = {
 function searchOwn(own: App[], typed: string): App[] {
   const words = typed.toLowerCase().split(/\s+/).filter(Boolean);
   return own.filter((app) => {
-    const haystack = [app.name, app.slug, app.site, app.account]
+    const haystack = [app.name, app.slug, app.site, app.account, app.look.name]
       .join(" ")
       .toLowerCase();
     return words.every((word) => haystack.includes(word));
@@ -1495,8 +1519,11 @@ function ownTiles(own: App[]) {
   return tiles;
 }
 
-function signedInLine(app: Pick<App, "type"> & { authKind?: string }) {
-  return app.type === "web" || app.authKind === "oauth"
+function signedInLine(
+  app: Pick<App, "status" | "type"> & { authKind?: string },
+) {
+  return app.status === "connected" &&
+    (app.type === "web" || app.authKind === "oauth")
     ? "Signed in"
     : "Connected";
 }

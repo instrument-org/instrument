@@ -476,11 +476,7 @@ async function fetchTextual({
     return { error: unsupportedContentMessage(mime), ok: false };
   }
 
-  const body = await readBoundedText(
-    response,
-    MAX_RESPONSE_BYTES,
-    charsetFrom(contentType),
-  );
+  const body = await readBoundedText(response, MAX_RESPONSE_BYTES);
   if (!body.ok) {
     return body;
   }
@@ -605,6 +601,18 @@ function charsetFrom(contentType: string): string | undefined {
   return match?.[1]?.trim().replaceAll(/^["']|["']$/g, "") || undefined;
 }
 
+/**
+ * The charset an HTML page names in a `<meta>` tag, which browsers look for in
+ * its first 1,024 bytes when the response names none.
+ * https://html.spec.whatwg.org/multipage/parsing.html#prescan-a-byte-stream-to-determine-its-encoding
+ */
+function charsetInMeta(bytes: Uint8Array): string | undefined {
+  const head = new TextDecoder("latin1").decode(bytes.subarray(0, 1024));
+  const named = /<meta\s[^>]*?charset\s*=\s*["']?\s*([\w-]+)/i.exec(head)?.[1];
+  // A tag that could be read as ASCII is not in UTF-16, whatever it says.
+  return named && /^utf-?16/i.test(named) ? undefined : named;
+}
+
 function decodeBytes(bytes: Uint8Array, charset: string | undefined): string {
   if (charset) {
     try {
@@ -624,11 +632,7 @@ async function failureBody(response: Response): Promise<string | undefined> {
     void response.body?.cancel();
     return undefined;
   }
-  const body = await readBoundedText(
-    response,
-    MAX_ERROR_BODY_BYTES,
-    charsetFrom(contentType),
-  );
+  const body = await readBoundedText(response, MAX_ERROR_BODY_BYTES);
   if (!body.ok) {
     return undefined;
   }
@@ -726,7 +730,6 @@ function parseHttpUrl(raw: string): undefined | URL {
 async function readBoundedText(
   response: Response,
   maxBytes: number,
-  charset: string | undefined,
 ): Promise<{ error: string; ok: false } | { ok: true; text: string }> {
   if (!response.body) {
     return { error: "Response had no body.", ok: false };
@@ -755,6 +758,10 @@ async function readBoundedText(
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
+  const contentType = response.headers.get("content-type") ?? "";
+  const charset =
+    charsetFrom(contentType) ??
+    (isHtmlMime(mimeType(contentType)) ? charsetInMeta(bytes) : undefined);
   return { ok: true, text: decodeBytes(bytes, charset) };
 }
 

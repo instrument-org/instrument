@@ -9,7 +9,7 @@ type MemoryRow = SessionMessageDataPart.MemoryDataPart["memories"][number];
 /**
  * Tells the agent what it remembers about the user: the whole of memory the
  * first time, and after that what was saved, corrected, or forgotten since
- * it was last told. Each memory is its name and first line; the name is what
+ * it was last told. Each memory is its name and what it says; the name is what
  * `instrument memory show` and `instrument memory save` take and what a link to the memory
  * carries, so the note names each one rather than leaving the agent to list
  * them again to find it.

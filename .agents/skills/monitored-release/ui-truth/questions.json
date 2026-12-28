@@ -649,15 +649,15 @@
   {
     "id": 42,
     "question": "How do I send the Instrument team feedback about a chat?",
-    "answer": "The Feedback button at the end of the chat's top bar, after its title, sends feedback about that chat; a narrow top bar leaves it out. Send Feedback… is also in the chat's menu and the Help menu, Send feedback is under the box in Help, and /feedback or /bug in the reply box opens the same dialog. A tab group with no chat has no Feedback button.",
+    "answer": "Feedback, at the foot of the sidebar beside History and Help, is about the chat in front (a narrow sidebar leaves it out). Send Feedback… is in the chat's menu and the Help menu, Send feedback is under the box in Help, and /feedback or /bug in the reply box opens the same dialog. The chat's top bar has no Feedback button.",
     "readOff": [
       {
-        "file": "apps/studio/src/client/components/window/feedback-button.tsx",
-        "text": "Send feedback at the end of a chat's head"
+        "file": "apps/studio/src/client/components/window/chat-actions.tsx",
+        "text": "label: \"Send Feedback…\""
       },
       {
-        "file": "apps/studio/src/client/components/window/feedback-button.tsx",
-        "text": "@max-xl/head:hidden"
+        "file": "apps/studio/src/client/lib/app-commands.ts",
+        "text": "BUG_COMMAND_ALIASES = [\"bug\", \"report\"]"
       }
     ]
   },
@@ -893,7 +893,7 @@
   {
     "id": 54,
     "question": "Can I get to my apps from a new browser tab?",
-    "answer": "Yes: the browser's start page opens on an Apps line above Frequently visited, every app set up, A to Z; pressing one opens its site, or its page in Instrument where it has none, and the Apps heading opens the Apps page. The side panel's Web section (Browse the web) lists the same Frequently visited sites.",
+    "answer": "Yes: the browser's start page opens on an Apps line above Frequently visited, every app set up, the most used first; pressing one opens its site, or its page in Instrument where it has none, and the Apps heading opens the Apps page. The side panel's Web section (Browse the web) lists the same Frequently visited sites.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/web-start.tsx",

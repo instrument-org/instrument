@@ -29,8 +29,9 @@ afterEach(() => {
 
 /**
  * Runs the pointer's own page script in this document, its frames drawn by
- * hand, and gives the dart's scale after each. `glints` counts the glint
- * running on the dart, and `dart` reads where it is and whether it shows.
+ * hand, and gives the dart's scale after each. `idling` counts the glint and
+ * the endless float running on the dart, and `dart` reads where it is and
+ * whether it shows.
  */
 function drawPointer() {
   vi.useFakeTimers();
@@ -43,14 +44,22 @@ function drawPointer() {
   });
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   // jsdom has no animations, which the press's ring is.
-  let glints = 0;
+  const idling = { floats: 0, glints: 0 };
   Object.assign(Element.prototype, {
-    animate(this: Element) {
-      const change = this.tagName === "rect" ? 1 : 0;
-      glints += change;
+    animate(
+      this: Element,
+      frames: Keyframe[],
+      { iterations }: KeyframeAnimationOptions,
+    ) {
+      const isGlint = this.tagName === "rect";
+      const isFloat =
+        iterations === Infinity && frames.some((frame) => "rotate" in frame);
+      idling.glints += Number(isGlint);
+      idling.floats += Number(isFloat);
       return {
         cancel: () => {
-          glints -= change;
+          idling.glints -= Number(isGlint);
+          idling.floats -= Number(isFloat);
         },
       };
     },
@@ -118,7 +127,7 @@ function drawPointer() {
     const pose = shadow?.querySelector("svg")?.parentElement;
     return Number(/scale\((.+)\)/.exec(pose?.style.transform ?? "")?.[1]);
   };
-  return { dart, frame, glints: () => glints, mouse, press, typeKey };
+  return { dart, frame, idling, mouse, press, typeKey };
 }
 
 it.each([17, 50, 400])(
@@ -133,24 +142,24 @@ it.each([17, 50, 400])(
   },
 );
 
-it("passes light through the dart only while it rests between acts", async () => {
-  const { frame, glints, mouse, press } = drawPointer();
+it("floats the dart and passes light through it only while it rests between acts", async () => {
+  const { frame, idling, mouse, press } = drawPointer();
   await press();
   await vi.advanceTimersByTimeAsync(5000);
   // Held down, as in a drag, it is not at rest.
-  expect(glints()).toBe(0);
+  expect(idling).toEqual({ floats: 0, glints: 0 });
   await mouse("mouseReleased", 100, 100);
-  expect(glints()).toBe(0);
+  expect(idling).toEqual({ floats: 0, glints: 0 });
   await vi.advanceTimersByTimeAsync(1000);
-  expect(glints()).toBe(1);
+  expect(idling).toEqual({ floats: 1, glints: 1 });
   void mouse("mouseMoved", 300, 100);
   await vi.advanceTimersByTimeAsync(0);
-  expect(glints()).toBe(0);
+  expect(idling).toEqual({ floats: 0, glints: 0 });
   for (let i = 0; i < 40; i++) {
     frame(17);
   }
   await vi.advanceTimersByTimeAsync(1000);
-  expect(glints()).toBe(1);
+  expect(idling).toEqual({ floats: 1, glints: 1 });
 });
 
 it.each([

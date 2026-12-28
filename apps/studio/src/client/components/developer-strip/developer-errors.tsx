@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { openSettings } from "@/client/atoms/settings-modal";
 import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
@@ -98,7 +99,7 @@ export function DeveloperErrors() {
       <StripPopover
         align="end"
         className="flex h-105 w-190 font-sans"
-        style={{ maxWidth: "calc(90vw / var(--content-zoom))" }}
+        style={{ maxWidth: "90vw" }}
       >
         <ErrorsPanel
           label={label}
@@ -121,7 +122,8 @@ export function DeveloperErrors() {
   );
 }
 
-function ErrorsPanel({
+/** The errors as a list beside the whole of the one picked. */
+export function ErrorsPanel({
   label,
   onViewLog,
   version,
@@ -199,14 +201,14 @@ function ErrorsPanel({
                   variant="destructive"
                 >
                   <TrashIcon />
-                  Clear all errors
+                  Clear All Errors
                 </DropdownMenuItem>
                 {onViewLog && (
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onSelect={onViewLog}>
                       <FileTextIcon />
-                      Open diagnostic log
+                      Open Diagnostic Log
                     </DropdownMenuItem>
                   </>
                 )}
@@ -368,7 +370,7 @@ function ErrorDetail({ event, now }: { event: ExceptionEvent; now: number }) {
             {recentBreadcrumbs(event).map((crumb, index) => (
               <div className="flex gap-3 py-0.5" key={index}>
                 <span className="shrink-0 text-muted-foreground">
-                  {new Date(crumb.timestamp).toLocaleTimeString()}
+                  {new Date(crumb.timestamp).toLocaleTimeString(displayLocale)}
                 </span>
                 <span
                   className="min-w-0 truncate text-foreground/80"

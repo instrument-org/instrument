@@ -40,7 +40,14 @@
   ],
   "macBundleIds": ["com.microsoft.OneDrive", "com.microsoft.OneDrive-mac"],
   "category": "files",
-  "aliases": ["sharepoint", "excel", "word", "powerpoint"],
+  "aliases": [
+    "sharepoint",
+    "excel",
+    "word",
+    "powerpoint",
+    "office 365",
+    "microsoft office"
+  ],
   "family": "microsoft",
   "tier": "featured",
   "rank": 38,

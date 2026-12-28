@@ -1,0 +1,18 @@
+{
+  "slug": "shipbob",
+  "name": "ShipBob",
+  "tagline": "Warehousing and shipping for stores.",
+  "benefit": "check orders and warehouse stock",
+  "description": "ShipBob stores and ships products for online brands from its warehouses: orders, inventory, returns, and billing. Reached on the web: the user signs in to shipbob.com in Instrument's browser.",
+  "domain": "shipbob.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://web.shipbob.com",
+  "category": "stores",
+  "tier": "listed",
+  "examples": [
+    "Which orders are delayed?",
+    "Which products are running low?",
+    "What did fulfillment cost this month?"
+  ]
+}

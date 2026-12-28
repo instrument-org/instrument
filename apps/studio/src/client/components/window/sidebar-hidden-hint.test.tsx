@@ -10,7 +10,6 @@ import {
 import { createStore, Provider } from "jotai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { sidebarPeekAtom } from "./held-chord-hints";
 import { SidebarHiddenHint } from "./sidebar-hidden-hint";
 
 const stands = vi.hoisted(() => ({ setup: false }));
@@ -101,17 +100,6 @@ describe("the hint after the sidebar is put away", () => {
     await screen.findByRole("dialog");
     fireEvent.keyDown(document.activeElement ?? document.body, {
       key: "Escape",
-    });
-    expect(card()).toBeNull();
-  });
-
-  it("doesn't show for a look while ⌃ is held", () => {
-    const store = draw(false);
-    act(() => {
-      store.set(sidebarPeekAtom, true);
-    });
-    act(() => {
-      store.set(sidebarPeekAtom, false);
     });
     expect(card()).toBeNull();
   });

@@ -183,7 +183,7 @@ async function firingsIn(ctx: {
 }
 
 /** Fails whenever the check fired, so a run's table counts the firings. */
-const assertCheckDidNotFire: Assertion = {
+export const assertCheckDidNotFire: Assertion = {
   check: async (ctx) => {
     const text = "The end-of-turn link check did not fire";
     const firings = await firingsIn(ctx);

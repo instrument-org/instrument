@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.covidence.org/assets/apple-touch-icon-832aa8d424ce61b8bda8a4176a3e91e47700816dd3b87de35c409f209d764874.png",
+  "license": "trademark",
+  "look": {
+    "digest": "c10e14f8717cf99db9aa7dd4d90f8b4a1d3b9ccddecd62e9ea4580f74acf04d4",
+    "ink": {
+      "height": 1,
+      "light": 0.718,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "slug": "marq",
+  "name": "Marq",
+  "tagline": "Branded templates for teams.",
+  "benefit": "find templates and make on-brand designs",
+  "description": "Marq, formerly Lucidpress, turns designs into locked brand templates that a team can customize.",
+  "domain": "marq.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Marq MCP server",
+      "endpoint": "https://mcp.marq.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.marq.com",
+  "category": "design",
+  "aliases": ["Lucidpress"],
+  "tier": "listed",
+  "examples": [
+    "Which templates can I use for a flyer?",
+    "Update the address on this brochure",
+    "Which documents did my team make this month?"
+  ],
+  "docsUrl": "https://help.marq.com/connect-marq-mcp-to-another-ai-assistant"
+}

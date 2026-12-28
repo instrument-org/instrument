@@ -1,7 +1,7 @@
 {
   "slug": "browserbase",
   "name": "Browserbase",
-  "tagline": "A cloud browser driven by describing the step, not the selector.",
+  "tagline": "Web tasks in a cloud browser.",
   "benefit": "run web tasks in a cloud browser",
   "description": "Browserbase runs headless browsers in the cloud. Its MCP server drives one through act, observe, and extract, so a page is worked in the words of what to do rather than in selectors that break.",
   "domain": "browserbase.com",

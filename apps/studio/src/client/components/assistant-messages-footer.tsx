@@ -1,5 +1,6 @@
 import {
   type ChatId,
+  type ReplyError,
   type SessionMessage,
   type SessionMessagePart,
   type TranscriptPart,
@@ -8,9 +9,11 @@ import { FileTextIcon } from "@phosphor-icons/react/FileText";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 
+import { useTabDeveloperMode } from "../hooks/use-developer-mode";
 import { useDropToFit } from "../hooks/use-drop-to-fit";
 
 import { formatDuration } from "../lib/format-time";
+import { logger } from "../lib/logger";
 import { useSameIconSites } from "../lib/same-icon-sites";
 import { modelsAnswering } from "../lib/models-answered";
 import { MESSAGE_FOOTER_ICON_SIZE, SHARED } from "../lib/styles";
@@ -18,11 +21,13 @@ import { cn } from "../lib/utils";
 import { rpcClient } from "../rpc/client";
 import { BranchFromReply } from "./branch-from-reply";
 import { RateReply } from "./rate-reply";
+import { ReplyErrors } from "./reply-errors";
 import { UndoReplyFiles } from "./undo-reply-files";
 import { CopyButton } from "./copy-button";
 import { Favicon } from "./favicon";
 import { ModelUsageChip, TooltipRow } from "./model-usage-chip";
 import { RelativeTime } from "./relative-time";
+import { replyHtml } from "./reply-html";
 import { SourceLink } from "./source-link";
 import { useReleaseAutoScroll } from "./transcript-scroll-context";
 import { Button } from "./ui/button";
@@ -56,6 +61,8 @@ interface AssistantMessagesFooterProps {
   messages: readonly (SessionMessage.Assistant & {
     parts: readonly (SessionMessagePart.Type | TranscriptPart)[];
   })[];
+  /** What went wrong behind the reply that no card says, which developer mode counts. */
+  errors?: readonly ReplyError[] | undefined;
   /** Starts a new chat from this reply; absent where the transcript can't branch, such as a task's. */
   onBranch?: () => Promise<void>;
 }
@@ -63,6 +70,7 @@ interface AssistantMessagesFooterProps {
 export function AssistantMessagesFooter({
   alwaysVisible = false,
   chatId,
+  errors = [],
   isTurnLive = false,
   messages,
   onBranch,
@@ -78,6 +86,7 @@ export function AssistantMessagesFooter({
     slot: slotRef,
   });
   const releaseAutoScroll = useReleaseAutoScroll();
+  const countsErrors = useTabDeveloperMode() && errors.length > 0;
   const { data: ratedReplies } = useQuery(
     rpcClient.workspace.chats.live.ratedReplies.experimental_liveOptions({
       input: chatId === undefined ? skipToken : { id: chatId },
@@ -154,7 +163,21 @@ export function AssistantMessagesFooter({
     }, [messages]);
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(messageText);
+    // Written within the press, its HTML to follow: a clipboard write that
+    // waits for anything first is no longer the person's.
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          "text/html": replyHtml(messageText).then(
+            (html) => new Blob([html], { type: "text/html" }),
+          ),
+          "text/plain": new Blob([messageText], { type: "text/plain" }),
+        }),
+      ]);
+    } catch (error) {
+      logger.error("Copying the reply as formatted text failed", error);
+      await navigator.clipboard.writeText(messageText);
+    }
   };
 
   // The message that recorded the files the reply handed over, which Undo
@@ -175,6 +198,13 @@ export function AssistantMessagesFooter({
     SOURCE_ICONS_SHOWN,
   );
 
+  // On each part of the row rather than the row, since the errors' count stays
+  // up while the rest waits for the pointer.
+  const onHover =
+    alwaysVisible || sources.length > 0 || rating !== undefined
+      ? "opacity-100"
+      : "opacity-0 group-hover/assistant-turn:opacity-100";
+
   return (
     <>
       <Collapsible
@@ -193,17 +223,20 @@ export function AssistantMessagesFooter({
             // `invisible` rather than an opacity of nought: a turn still being
             // written should not answer a click or a tab stop, and the row is
             // only here to hold the height.
-            isTurnLive
-              ? "invisible"
-              : alwaysVisible || sources.length > 0 || rating !== undefined
-                ? "opacity-100"
-                : "opacity-0 group-hover/assistant-turn:opacity-100",
+            isTurnLive && "invisible",
           )}
           ref={rowRef}
         >
+          {countsErrors && (
+            <ReplyErrors
+              chatId={chatId}
+              errors={errors}
+              sessionId={messages.at(-1)?.metadata.sessionId}
+            />
+          )}
           {/* The negative margins cancel the buttons' own padding so their icons
               still sit on the row's outer edges, not inset from them. */}
-          <div className="-mx-1 flex items-center">
+          <div className={cn("-mx-1 flex items-center", onHover)}>
             <Tooltip>
               <TooltipTrigger asChild>
                 <CopyButton
@@ -226,7 +259,10 @@ export function AssistantMessagesFooter({
               <RateReply chatId={chatId} messageId={ratedId} rating={rating} />
             )}
           </div>
-          <div className="relative flex min-w-0 flex-1" ref={slotRef}>
+          <div
+            className={cn("relative flex min-w-0 flex-1", onHover)}
+            ref={slotRef}
+          >
             <div
               className="flex w-max items-center gap-2.5 text-xs whitespace-nowrap text-faint-foreground"
               ref={detailsRef}
@@ -334,7 +370,7 @@ export function AssistantMessagesFooter({
             handedOver && (
               // At the far end, apart from Copy and Branch: the one button
               // here that changes files.
-              <div className="-mr-1 shrink-0">
+              <div className={cn("-mr-1 shrink-0", onHover)}>
                 <UndoReplyFiles chatId={chatId} messageId={handedOver.id} />
               </div>
             )}

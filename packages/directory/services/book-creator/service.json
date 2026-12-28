@@ -1,0 +1,18 @@
+{
+  "slug": "book-creator",
+  "name": "Book Creator",
+  "tagline": "Books made by students.",
+  "benefit": "find your class’s books",
+  "description": "Book Creator is where teachers and students make digital books with text, pictures, audio, and video. Reached on the web: the user signs in to bookcreator.com in Instrument's browser.",
+  "domain": "bookcreator.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.bookcreator.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Which books did students make this week?",
+    "Who hasn’t started their book?",
+    "Suggest a book project for my class"
+  ]
+}

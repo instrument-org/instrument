@@ -1,0 +1,19 @@
+{
+  "slug": "servicetitan",
+  "name": "ServiceTitan",
+  "tagline": "Calls, dispatch, jobs, and invoices.",
+  "benefit": "check the dispatch board and job reports",
+  "description": "ServiceTitan runs a trades business such as plumbing, heating, or electrical work: call booking, the dispatch board, jobs, invoices, and reports. A person signs in with the account their company gave them. Reached on the web: the user signs in to servicetitan.com in Instrument's browser.",
+  "domain": "servicetitan.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://go.servicetitan.com",
+  "category": "sales",
+  "aliases": ["service titan"],
+  "tier": "listed",
+  "examples": [
+    "Which jobs are on the dispatch board today?",
+    "Which technicians are free this afternoon?",
+    "How did this week’s sales compare to last week’s?"
+  ]
+}

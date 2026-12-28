@@ -128,6 +128,30 @@ describe("createOpenRouterLanguageModel", () => {
     `);
   });
 
+  it("asks a chat model that draws for pictures, and no other", async () => {
+    const { fetch, seen } = bodyCapture();
+    const languageModel = await createOpenRouterLanguageModel({
+      chat: createOpenRouter({ apiKey: "test", fetch }),
+      config: openrouterConfig,
+      drawsPictures: (modelId) => modelId === "google/gemini-3-pro-image",
+      workspaceServerURL,
+    });
+    const modalitiesFor = async (modelId: string) => {
+      await expect(
+        languageModel(modelId).doGenerate({
+          prompt: [{ content: [{ text: "hi", type: "text" }], role: "user" }],
+        }),
+      ).rejects.toThrow();
+      return seen.body?.modalities;
+    };
+
+    expect(await modalitiesFor("google/gemini-3-pro-image")).toEqual([
+      "image",
+      "text",
+    ]);
+    expect(await modalitiesFor("google/gemini-3.8-flash")).toBeUndefined();
+  });
+
   it("sends the app attribution the chat path sends", async () => {
     const { fetch, seen } = bodyCapture();
     vi.stubGlobal("fetch", fetch);

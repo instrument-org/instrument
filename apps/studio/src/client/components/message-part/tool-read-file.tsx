@@ -1,8 +1,8 @@
+import { shownName } from "@instrument-org/shared";
 import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { type SessionMessagePart } from "@instrument-org/workspace/client";
 
 import { useShowChatFile } from "../../hooks/use-show-chat-file";
-import { filenameFromFilePath } from "../../lib/path-utils";
 import { FileTypeIcon } from "../extend/file-system-icons";
 import { IconButton } from "../icon-button";
 import { ImageWithFallback } from "../image-with-fallback";
@@ -58,6 +58,32 @@ export function ToolReadFile({ part }: { part: ReadFilePart }) {
       return <StepSentence>That file isn’t there anymore.</StepSentence>;
     }
     case "exists": {
+      const pictures =
+        output.pdf?.pages.flatMap(({ page, picture }) =>
+          picture ? [{ page, picture }] : [],
+        ) ?? [];
+      if (pictures.length > 0) {
+        return (
+          <ReadFileCard
+            filePath={output.filePath}
+            modifiedAt={output.modifiedAt}
+          >
+            <div className="flex max-h-96 flex-col items-center gap-3 overflow-y-auto scroll-fade-y">
+              {pictures.map(({ page, picture }) => (
+                <img
+                  alt={`Page ${page}`}
+                  className="h-auto max-w-full shrink-0 rounded-lg border border-border"
+                  height={picture.height}
+                  key={page}
+                  loading="lazy"
+                  src={`data:${picture.mimeType};base64,${picture.base64Data}`}
+                  width={picture.width}
+                />
+              ))}
+            </div>
+          </ReadFileCard>
+        );
+      }
       return (
         <FileToolCard
           content={output.content}
@@ -68,15 +94,15 @@ export function ToolReadFile({ part }: { part: ReadFilePart }) {
     }
     case "image": {
       const src = `data:${output.mimeType};base64,${output.base64Data}`;
-      const filename = filenameFromFilePath(output.filePath);
-      const { region } = output;
+      const filename = shownName(output.filePath);
+      const { pdfPage, region } = output;
       return (
         <ReadFileCard
           filePath={output.filePath}
           modifiedAt={output.modifiedAt}
           note={
             region
-              ? `zoomed to (${region.x1},${region.y1})-(${region.x2},${region.y2})`
+              ? `${pdfPage === undefined ? "" : `page ${pdfPage}, `}zoomed to (${region.x1},${region.y1})-(${region.x2},${region.y2})`
               : undefined
           }
           openOnContentClick
@@ -149,7 +175,7 @@ function ReadFileCard({
   note?: string;
   openOnContentClick?: boolean;
 }) {
-  const filename = filenameFromFilePath(filePath);
+  const filename = shownName(filePath);
   const showChatFile = useShowChatFile();
 
   const handleExpand = () => {

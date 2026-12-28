@@ -24,6 +24,7 @@ import {
 } from "@/shared/sandbox-off";
 import { modelNameFromURI, readModelURI } from "@instrument-org/ai-gateway";
 import {
+  shownName,
   APP_FLAVOR,
   APP_NAME,
   BROWSER_SANDBOX_OFF_URL,
@@ -33,6 +34,7 @@ import {
   type DiskSpace,
   diskSpaceOf,
   isLowOnSpace,
+  isOutOfSpace,
 } from "@instrument-org/workspace/disk-space";
 import {
   nativeSandboxOff,
@@ -40,7 +42,6 @@ import {
 } from "@instrument-org/workspace/electron";
 import { app } from "electron";
 import fs from "node:fs";
-import path from "node:path";
 
 import { createScopedLogger } from "./electron-logger";
 import { gpuFallbackAt } from "./gpu-drawing";
@@ -101,7 +102,7 @@ const INSTALL_DAY_DAYS = 30;
  * The UTC day this copy was installed (`YYYY-MM-DD`), from when its data
  * folder was made, or null where the file system doesn't keep that.
  */
-function installedDay(): null | string {
+export function installedDay(): null | string {
   try {
     const { birthtimeMs } = fs.statSync(app.getPath("userData"));
     return birthtimeMs > 0
@@ -236,30 +237,46 @@ export function fetchNotices(): Promise<void> {
 
 /** How often the disks are measured again: cheap, and space goes slowly. */
 const DISK_CHECK_MS = 10 * 60 * 1000;
+/** How often once one is low, so it is soon called full, and soon not. */
+const LOW_DISK_CHECK_MS = 30 * 1000;
+
+let diskTimer: NodeJS.Timeout | undefined;
 
 /**
- * Asks at launch and then every `pollAfter` seconds, and again when the
- * window comes back after the answer has gone stale. Measures the disks
- * holding the workspace and its chats' work folders at launch and every few
- * minutes, for the notice that one is almost full (`noteDiskSpace`).
+ * Measures the disks holding the workspace and its chats' work folders for
+ * the notice that one is almost full or full (`noteDiskSpace`), and again
+ * later. Called as well when a save to the workspace finds no room
+ * (`saveFailed`), which can be minutes before the next look and with space
+ * still shown as free.
  */
-export function startNotices() {
-  const checkDisks = async () => {
-    // A first launch has no workspace folder until setup's folder step
-    // places it; the next check measures it.
-    if (getWorkspaceRun().kind === "unplaced") {
-      return;
-    }
+export async function checkDisks({ saveFailed = false } = {}): Promise<void> {
+  clearTimeout(diskTimer);
+  // A first launch has no workspace folder until setup's folder step
+  // places it; the next check measures it.
+  if (getWorkspaceRun().kind !== "unplaced") {
     try {
       noteDiskSpace(
         await diskSpaceOf([getWorkspaceFolder(), workspaceWorkFoldersDir()]),
+        { saveFailed },
       );
     } catch (error) {
       log.warn("Could not measure the disks", error);
     }
-  };
+  }
+  clearTimeout(diskTimer);
+  diskTimer = setTimeout(
+    () => void checkDisks(),
+    getNoticesStore().store.diskLow ? LOW_DISK_CHECK_MS : DISK_CHECK_MS,
+  ).unref();
+}
+
+/**
+ * Asks at launch and then every `pollAfter` seconds, and again when the
+ * window comes back after the answer has gone stale. Starts the disk checks
+ * too ({@link checkDisks}).
+ */
+export function startNotices() {
   void checkDisks();
-  setInterval(() => void checkDisks(), DISK_CHECK_MS).unref();
 
   const schedule = () => {
     clearTimeout(pollTimer);
@@ -305,7 +322,11 @@ export function listNotices(now = Date.now()): BellNotice[] {
   }
   const { chatsLeftBehind, diskLow, startedOver } = getNoticesStore().store;
   if (diskLow) {
-    all.push(diskLowNotice(diskLow));
+    all.push(
+      diskLow.full === undefined
+        ? diskLowNotice(diskLow)
+        : diskFullNotice(diskLow.full.at),
+    );
   }
   if (chatsLeftBehind) {
     all.push(chatsLeftBehindNotice(chatsLeftBehind));
@@ -364,6 +385,13 @@ export function updateCard(): null | {
   };
 }
 
+/** Whether the What's new card was opened or closed in this launch. */
+export function updateCardClosedSinceLaunch(): boolean {
+  const { marks, updated } = getNoticesStore().store;
+  const closedAt = updated && marks[updatedNoticeId(updated)]?.dismissedAt;
+  return closedAt !== undefined && closedAt >= Date.parse(LAUNCHED_AT);
+}
+
 /**
  * The notice for an install the person asked for that came back on the
  * version it was replacing, which the app makes itself.
@@ -374,12 +402,12 @@ function installFailedNotice({
   to,
 }: NonNullable<NoticesStore["installFailed"]>): Omit<BellNotice, "seen"> {
   return {
-    body: `You're still on version ${from}.`,
+    body: `You’re still on version ${from}.`,
     id: `install-failed-${to}-${at}`,
     kind: "update",
     publishedAt: new Date(at).toISOString(),
     severity: "important",
-    title: `Version ${to} didn't install`,
+    title: `Version ${to} didn’t install`,
   };
 }
 
@@ -503,13 +531,13 @@ function signedOutNotice({
   return {
     action: { label: "Sign in again", setting: type, settings: "Providers" },
     body: isDefault
-      ? `${signIn} to keep using ${model ?? `${name}'s models`}.`
-      : `${signIn} to use ${label ? "its" : `${name}'s`} models.`,
+      ? `${signIn} to keep using ${model ?? `${name}’s models`}.`
+      : `${signIn} to use ${label ? "its" : `${name}’s`} models.`,
     id: `signed-out-${id}-${at.toString()}`,
     kind: "account",
     publishedAt: new Date(at).toISOString(),
     severity: isDefault ? "critical" : "info",
-    title: `You're signed out of ${name}`,
+    title: `You’re signed out of ${name}`,
   };
 }
 
@@ -585,16 +613,16 @@ function chatsLeftBehindNotice({
   return {
     body:
       count > 1
-        ? `${count.toString()} chats couldn't be upgraded and aren't in your list yet. Nothing was lost, and ${APP_NAME} will try again the next time it opens.`
-        : `One chat couldn't be upgraded and isn't in your list yet. Nothing was lost, and ${APP_NAME} will try again the next time it opens.`,
+        ? `${count.toString()} chats couldn’t be upgraded and aren’t in your list yet. Nothing was lost, and ${APP_NAME} will try again the next time it opens.`
+        : `One chat couldn’t be upgraded and isn’t in your list yet. Nothing was lost, and ${APP_NAME} will try again the next time it opens.`,
     id: `chats-left-behind-${count.toString()}-${at}`,
     kind: "announcement",
     publishedAt: new Date(at).toISOString(),
     severity: "important",
     title:
       count > 1
-        ? "Some chats couldn't be upgraded"
-        : "One chat couldn't be upgraded",
+        ? "Some chats couldn’t be upgraded"
+        : "One chat couldn’t be upgraded",
   };
 }
 
@@ -609,12 +637,12 @@ function startedOverNotice({
 }: NonNullable<NoticesStore["startedOver"]>): Omit<BellNotice, "seen"> {
   const { trash } = osConventionsFor(process.platform);
   return {
-    body: `${APP_NAME} couldn't find your chats in “${path.basename(dir)}”, so it started fresh there. If you deleted its .instrument folder by mistake, quit ${APP_NAME}, put the folder back from the ${trash}, and open ${APP_NAME} again.`,
+    body: `${APP_NAME} couldn’t find your chats in “${shownName(dir)}”, so it started fresh there. If you deleted its .instrument folder by mistake, quit ${APP_NAME}, put the folder back from the ${trash}, and open ${APP_NAME} again.`,
     id: `started-over-${at}`,
     kind: "announcement",
     publishedAt: new Date(at).toISOString(),
     severity: "important",
-    title: "Your chats weren't in your folder",
+    title: "Your chats weren’t in your folder",
   };
 }
 
@@ -639,7 +667,7 @@ function diskLowNotice({
   return {
     ...(storage && { action: { label: "Manage Storage", url: storage } }),
     ask: {
-      label: "Find what's taking up space",
+      label: "Find what’s taking up space",
       prompt:
         "My disk is almost full. Find what's taking up the most space on this computer and suggest what I could safely remove.",
     },
@@ -653,28 +681,63 @@ function diskLowNotice({
 }
 
 /**
+ * A disk the app writes to is full, so nothing it saves is kept: messages,
+ * drafts, settings. This one notice says so for all of them. Critical, so it
+ * toasts, stays until closed, and goes once there is room. It offers no chat
+ * to find what is taking up space, since that chat could not be saved.
+ */
+function diskFullNotice(fullAt: number): Omit<BellNotice, "seen"> {
+  const storage = STORAGE_SETTINGS[process.platform];
+  return {
+    ...(storage && { action: { label: "Manage Storage", url: storage } }),
+    body: `${APP_NAME} can’t save your work until you free up space. If you quit before then, you could lose what you just wrote.`,
+    id: `disk-full-${fullAt}`,
+    kind: "announcement",
+    publishedAt: new Date(fullAt).toISOString(),
+    severity: "critical",
+    title: "Your disk is full",
+  };
+}
+
+/**
  * Records the disks the app writes to as just measured: the lowest one that
  * is low on space, or none once every one has room again. A disk counted
- * low stays low until it has twice the line free (`isLowOnSpace`).
+ * low stays low until it has twice the line free (`isLowOnSpace`), and one
+ * counted full until it has clearly more than then (`isOutOfSpace`). With
+ * `saveFailed`, the first disk, the workspace's, is full whatever it says.
  */
-export function noteDiskSpace(disks: readonly DiskSpace[]): void {
+export function noteDiskSpace(
+  disks: readonly DiskSpace[],
+  { saveFailed = false } = {},
+): void {
   const held = getNoticesStore().store.diskLow;
-  const low = disks
-    .filter((disk) => isLowOnSpace(disk, held !== undefined))
-    .toSorted((a, b) => a.free - b.free)
-    .at(0);
+  const low = saveFailed
+    ? disks.at(0)
+    : disks
+        .filter((disk) => isLowOnSpace(disk, held !== undefined))
+        .toSorted((a, b) => a.free - b.free)
+        .at(0);
   if (low === undefined) {
     if (held) {
       getNoticesStore().delete("diskLow");
     }
     return;
   }
-  if (held?.free === low.free && held.total === low.total) {
+  const isFull = saveFailed || isOutOfSpace(low, held?.full?.free);
+  const full = isFull
+    ? (held?.full ?? { at: Date.now(), free: low.free })
+    : undefined;
+  if (
+    held?.free === low.free &&
+    held.total === low.total &&
+    held.full?.at === full?.at
+  ) {
     return;
   }
   getNoticesStore().set("diskLow", {
     at: held?.at ?? Date.now(),
     free: low.free,
+    ...(full && { full }),
     total: low.total,
   });
 }

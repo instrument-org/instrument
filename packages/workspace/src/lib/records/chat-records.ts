@@ -2,39 +2,26 @@ import fs from "node:fs/promises";
 import { type Stopper } from "../../schemas/stop-notice";
 import path from "node:path";
 import { isMainThread } from "node:worker_threads";
-import { isEqual, noop } from "radashi";
+import { isEqual, noop, sleep } from "radashi";
 
 import {
   CUT_OFF_TOOL_CALL_ERROR_TEXT,
   INTERRUPTED_TOOL_CALL_ERROR_TEXT,
 } from "../../constants";
-import { type ChatId } from "../../schemas/chat-id";
+import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import {
   type AnswerGiven,
   type AnswerRef,
-  type AskAnswer,
   type AskRecord,
 } from "../../schemas/ask";
-import {
-  type DeviceAnswer,
-  type DeviceAnswerGiven,
-  type DeviceAsk,
-} from "../../schemas/device-ask";
-import {
-  type ChecklistTick,
-  type FoldedTick,
-  tickKey,
-} from "../../schemas/checklist-tick";
-import {
-  cardEditKey,
-  type FoldedCardEdit,
-  type MessageCardEdit,
-} from "../../schemas/message-card-edit";
+import { type DeviceAnswer, type DeviceAsk } from "../../schemas/device-ask";
+import { type ChecklistTick } from "../../schemas/checklist-tick";
+import { type MessageCardEdit } from "../../schemas/message-card-edit";
 import { type Session } from "../../schemas/session";
 import { type SessionMessage } from "../../schemas/session/message";
 import { SessionMessagePart } from "../../schemas/session/message-part";
 import { type StoreId } from "../../schemas/store-id";
-import { isDeveloperNotePart } from "../data-part-visibility";
+import { startsTurn } from "../chat/starts-turn";
 import { getCurrentDate } from "../get-current-date";
 import { isToolPart } from "../is-tool-part";
 import { publisher } from "../../rpc/publisher";
@@ -47,32 +34,36 @@ import { type DeviceId } from "./device-id";
 import { writingChatRecords } from "./installed-records";
 
 export { installChatRecords, writingChatRecords } from "./installed-records";
-import { settingsFileName, parseRecordFileName } from "./file-names";
 import {
-  ChatFold,
-  type FoldedChat,
-  type FoldedSettings,
-  type FoldedSession,
-} from "./fold";
+  logFileName,
+  settingsFileName,
+  parseRecordFileName,
+} from "./file-names";
+import { ChatFold, type FoldedChat, type FoldedSession } from "./fold";
 import {
+  headerRecord,
+  type LogHeader,
   type LogWriter,
-  type SettingsWriter,
   openLog,
   openSettingsFile,
+  ownLog,
+  readMoreThan,
+  withSeen,
 } from "./open-log";
 import { keepOwnLogCursor, ownLogCursor } from "./own-log-cursors";
 import { type LoadBlob, partToRecord } from "./part-blobs";
 import { localPart, portablePart } from "./part-paths";
 import {
+  lineWithSeq,
   type LogRecord,
-  type SettingField,
+  messageToRecord,
+  recordLine,
   type SettingRecord,
-  type SessionHeader,
 } from "./record";
-import { type Unsequenced } from "./record-writer";
-import { inRunOrder } from "./run-order";
+import { type LogCursor, tailHash, type Unsequenced } from "./record-writer";
+import { type TurnOutcome } from "./recorded-turns";
 import { sessionOf } from "./session-of";
-import { newestTurnOf, type SessionStop, standingStop } from "./standing-stop";
+import { sessionTurns } from "./session-turns";
 
 /**
  * A chat's records as this process writes and reads them: one service per
@@ -80,16 +71,16 @@ import { newestTurnOf, type SessionStop, standingStop } from "./standing-stop";
  * settings files.
  *
  * Each chat it has open is folded once from its folder, and kept current
- * by its own appends. A write is queued in the same tick it is asked for,
- * so a read right after it sees it, and lands in the fold once its line is
- * in the file; until then it is pending. Reads are the fold with the
- * pending writes over it, plus what the running turn holds in memory and
- * never writes (`live`).
+ * by its own appends. A write is folded in the same tick it is asked for,
+ * as the line about to be appended, at the place that line will have, so a
+ * read right after sees it and landing changes nothing. A read is the fold,
+ * plus what the running turn holds in memory and never writes (`live`).
  *
  * - A write's promise settles once its line is in the file, and for a
  *   commit point (a user message, a tool call about to run or done, a
- *   finished step) once the file is synced too. A write that fails is
- *   dropped from what reads see, and its promise rejects with why.
+ *   finished step) once the file is synced too. One that fails rejects with
+ *   why, and whatever reads or writes the chat next waits for it to be
+ *   folded again from its files, with what is still queued over them.
  * - A chat is held in memory while anything pins it (`open`), and a few
  *   more stay after their last release, the least recently used going
  *   first. One with writes under way or a turn in memory always stays.
@@ -153,7 +144,7 @@ export interface Live {
 
 /** A chat as one read found it, for the views to be drawn from. */
 export interface ChatRead {
-  /** The fold, with the writes still on their way to disk over it. */
+  /** The fold, the writes still on their way to disk in it. */
   chat: FoldedChat;
   /** Each session's running turn. */
   live: ReadonlyMap<StoreId.Session, LiveTurn>;
@@ -190,6 +181,10 @@ export interface ChatRecordsOptions {
   now?: () => Date;
   /** Told of what fails where no caller is waiting: a sweep's writes, a sync on the way out. */
   onError?: (error: unknown) => void;
+  /** Told once of each damaged file, or place in one, of a chat's records that could not be read. None tells `onError`. */
+  onUnread?: (error: Error, chatId: ChatId) => void;
+  /** The longest a chat rests between folds after writes that failed (`REFOLD_REST`). */
+  refoldRestMs?: number;
   /**
    * The workspace's folder on this computer, which a part's paths into it
    * are kept by their place in (`part-paths.ts`). None keeps every path as
@@ -217,44 +212,62 @@ const KEEP_UNPINNED = 32;
 /** About what four of the longest chats' records come to. */
 const KEEP_UNPINNED_BYTES = 32 * 1024 * 1024;
 
-type LogBody = Unsequenced<Exclude<LogRecord, SessionHeader>>;
+/**
+ * How long a chat rests once it has been folded again before a write that
+ * failed has it folded once more, by how long that took. A disk that stays
+ * full fails every write a turn makes, and folding a long chat takes tens of
+ * milliseconds: this keeps it to a tenth of the time.
+ */
+const REFOLD_REST = 9;
 
-interface Queued<T> {
-  ticket: number;
-  value: T;
-}
-
-/** What is queued for a session and not yet in the fold. */
-interface PendingSession {
-  /** The newest `at` of its queued log records, in ms. */
-  at: number;
-  header?: Queued<SessionStart & { app: string; at: Date }>;
-  settings: Map<SettingField, Queued<Unsequenced<SettingRecord>>>;
-  messages: Map<StoreId.Message, Queued<SessionMessage.Type>>;
-  parts: Map<StoreId.Part, Queued<SessionMessagePart.Type>>;
-  retracted: Map<StoreId.Message, number>;
-  rollover?: Queued<NonNullable<FoldedSession["rollover"]>>;
-  sites?: Queued<string[]>;
-  stopped?: Queued<SessionStop>;
-  asks: Map<string, Queued<AskRecord>>;
-  deviceAsks: Map<string, Queued<DeviceAsk>>;
-  /** By ticket, in the order they were queued. */
-  deviceAnswers: Map<number, DeviceAnswerGiven>;
-  /** By ticket, in the order they were queued. */
-  answers: Map<number, AskAnswer>;
-  /** By item (`tickKey`), the newest standing. */
-  ticks: Map<string, Queued<FoldedTick>>;
-  /** By card (`cardEditKey`), the newest standing. */
-  cardEdits: Map<string, Queued<FoldedCardEdit>>;
-}
+/** The longest that rest is, which the chat's reads and writes wait for. */
+const REFOLD_REST_MS = 1000;
 
 /** One file this process appends to, and how far its writes reach. */
-interface FileState<W> {
+interface OwnFile {
   /** Where the newest write to the file ended. */
   end: number;
-  /** The file's name, once it is known: a log's is chosen as it opens. */
-  name?: string;
-  writer: Promise<W>;
+  /** Whether it is open, when the lines queued for it have the `seq` they are written with. */
+  isOpen: boolean;
+  /** The file's name: for a log still being opened, the one it is to be. */
+  name: string;
+  /** The `seq` of the next record queued for it, never given twice. */
+  nextSeq: number;
+  writer: Promise<Pick<LogWriter, "appendLines" | "commit">>;
+}
+
+/** A line queued for a file and folded, until it is in the file or its write failed. */
+interface QueuedLine {
+  /** The bytes the record names as blobs, written before it. */
+  blobs?: ReadonlyMap<string, Uint8Array>;
+  file: OwnFile;
+  line: string;
+  /** A part as its writer has it, for an update of it before it lands. */
+  part?: SessionMessagePart.Type;
+  seq: number;
+}
+
+/** A record to queue, and what goes with its line. */
+interface RecordToQueue extends Pick<QueuedLine, "blobs" | "part"> {
+  body: Unsequenced<LogRecord | SettingRecord>;
+  /** Says what the record changed, as it is queued and where its write fails: the session, unless told. */
+  changed?: () => void;
+}
+
+interface QueueOptions {
+  /** Whether the file is synced once the lines are in it. */
+  commit?: boolean;
+  /** Whether nothing is said as they are queued, for one the caller announces once it is synced. */
+  quietly?: boolean;
+}
+
+/** A file found to be other than its queued lines were folded for (`#refold`). */
+interface MovedFile {
+  file: OwnFile;
+  /** The header queued for a log that begins with another. */
+  first?: QueuedLine;
+  name: string;
+  nextSeq: number;
 }
 
 interface OpenChat {
@@ -263,10 +276,19 @@ interface OpenChat {
   chains: Map<string, Promise<unknown>>;
   dir: string;
   fold: ChatFold;
+  /** What `outdated` was as the fold began to be read from the files. */
+  foldedAt: number;
   id: ChatId;
-  logs: Map<StoreId.Session, FileState<LogWriter>>;
-  settings?: FileState<SettingsWriter>;
-  pending: Map<StoreId.Session, PendingSession>;
+  logs: Map<StoreId.Session, OwnFile>;
+  settings?: OwnFile;
+  /** How often a fold of the chat was left other than its files, by a write it holds that failed. */
+  outdated: number;
+  /** In the order they were queued. */
+  queue: Set<QueuedLine>;
+  /** The chat being folded again from its files (`#refold`). */
+  refolding?: Promise<void>;
+  /** When a write that failed may have it folded again, on `performance.now()`'s clock. */
+  refoldFrom: number;
   /**
    * Sessions whose log this device opens again before its next write to it,
    * since another device's records of them were folded in after it opened.
@@ -280,6 +302,7 @@ interface ChatEntry {
   lastUsed: number;
   open?: OpenChat;
   pins: number;
+  /** The chat being folded, until it is. */
   ready?: Promise<OpenChat>;
   /** Calls queued behind the chat's first fold. */
   waiting: number;
@@ -301,16 +324,17 @@ export class ChatRecords {
   readonly #keepUnpinned: number;
   readonly #keepUnpinnedBytes: number;
   #live = new Map<ChatId, Map<StoreId.Session, LiveState>>();
-  /** Each line begun inside a record that a fold reported, by folder, file and byte. */
-  readonly #midRecordReported = new Set<string>();
   readonly #now: () => Date;
   readonly #onError: (error: unknown) => void;
+  readonly #onUnread: (error: Error, chatId: ChatId) => void;
+  readonly #refoldRestMs: number;
   /** Chats being trashed, which take no reads or writes (`refuse`). */
   #refused = new Set<ChatId>();
   /** Chats whose interrupted calls this process has settled. */
   #swept = new Set<ChatId>();
   #throttles = new Map<string, LiveThrottle>();
-  #ticket = 0;
+  /** What `onUnread` was told of, by folder, file and what was wrong. */
+  readonly #unreadTold = new Set<string>();
   #uses = 0;
   readonly #workspaceRoot: string | undefined;
 
@@ -323,6 +347,8 @@ export class ChatRecords {
     keepUnpinnedBytes = KEEP_UNPINNED_BYTES,
     now = getCurrentDate,
     onError = noop,
+    onUnread = onError,
+    refoldRestMs = REFOLD_REST_MS,
     workspaceRoot,
   }: ChatRecordsOptions) {
     this.#workspaceRoot = workspaceRoot;
@@ -334,33 +360,61 @@ export class ChatRecords {
     this.#keepUnpinnedBytes = keepUnpinnedBytes;
     this.#now = now;
     this.#onError = onError;
+    this.#onUnread = onUnread;
+    this.#refoldRestMs = refoldRestMs;
   }
 
   /**
    * A fold that reads a part's paths into the workspace and the chat's
-   * record folder (`dir`) as this computer's, and reports each line it
-   * folds that begins inside a record, once per process: a read of the chat
-   * handed bytes from the middle of a line, which loses that record.
+   * record folder (`dir`) as this computer's, and reports what of the chat
+   * it could not read, once per process: a line that begins inside a record
+   * (a read handed bytes from the middle of one), which loses that record,
+   * and a log with no header of its own, which loses the whole log. A header
+   * another build wrote in a shape of its own is no damage.
    */
   #newFold(dir: string): ChatFold {
     const root = this.#workspaceRoot;
     return new ChatFold({
       onMidRecord: (name, offset) => {
-        const key = `${dir}\0${name}\0${offset}`;
-        if (this.#midRecordReported.has(key)) {
-          return;
-        }
-        this.#midRecordReported.add(key);
-        this.#onError(
-          new Error(
-            `Chat records: ${path.basename(dir)}/${name} has a line at byte ${offset} that begins inside a record, which was not read`,
-          ),
+        this.#tellUnread(
+          dir,
+          `Chat records: ${name} has a line at byte ${offset} that begins inside a record, which was not read`,
         );
+      },
+      onRefused: (name, reason) => {
+        if (reason !== "unknown-session-header") {
+          this.#tellUnread(
+            dir,
+            `Chat records: ${name} was not read, ${reason}`,
+          );
+        }
       },
       ...(root !== undefined && {
         readPart: (part) => localPart(part, root, dir),
       }),
     });
+  }
+
+  async #foldFiles(dir: string): Promise<ChatFold> {
+    const fold = this.#newFold(dir);
+    for (const name of await recordFiles(dir)) {
+      fold.add(name, await fs.readFile(path.join(dir, name)), 0);
+    }
+    return fold;
+  }
+
+  #tellUnread(dir: string, message: string): void {
+    const key = `${dir}\0${message}`;
+    if (this.#unreadTold.has(key)) {
+      return;
+    }
+    this.#unreadTold.add(key);
+    const chatId = ChatIdSchema.safeParse(path.basename(dir));
+    if (chatId.success) {
+      this.#onUnread(new Error(message), chatId.data);
+    } else {
+      this.#onError(new Error(message));
+    }
   }
 
   /** Folds the chat if it is not yet, and keeps it until released. */
@@ -394,7 +448,7 @@ export class ChatRecords {
     this.#stopThrottles(chatId);
     const entry = this.#chats.get(chatId);
     this.#chats.delete(chatId);
-    const chat = entry && (entry.open ?? (await entry.ready?.catch(noop)));
+    const chat = entry && (await onceFolded(entry));
     if (chat) {
       await settled(chat);
       await this.#commitAll(chat);
@@ -425,7 +479,7 @@ export class ChatRecords {
     this.#chats.clear();
     await Promise.all(
       entries.map(async (entry) => {
-        const chat = entry.open ?? (await entry.ready?.catch(noop));
+        const chat = await onceFolded(entry);
         if (chat) {
           await settled(chat);
           await this.#commitAll(chat);
@@ -441,7 +495,7 @@ export class ChatRecords {
    */
   async landed(chatId: ChatId): Promise<void> {
     const entry = this.#chats.get(chatId);
-    const chat = entry && (entry.open ?? (await entry.ready?.catch(noop)));
+    const chat = entry && (await onceFolded(entry));
     if (chat) {
       await Promise.allSettled(chat.writes);
     }
@@ -449,11 +503,11 @@ export class ChatRecords {
 
   /**
    * Whether the chat has records written here that are not yet in its
-   * files: a read of it then has them over what its files say.
+   * files, or failed to be: a read of it is then not what its files say.
    */
   isWriting(chatId: ChatId): boolean {
     const chat = this.#chats.get(chatId)?.open;
-    return chat !== undefined && chat.pending.size > 0;
+    return chat !== undefined && (chat.writes.size > 0 || isStale(chat));
   }
 
   /**
@@ -464,13 +518,15 @@ export class ChatRecords {
     return this.#chats.get(chatId)?.open?.fold.readTo();
   }
 
-  /** The chat as it stands: its fold with what is pending over it, and its running turns. */
+  /** The chat as it stands: its fold, and its running turns. */
   read(chatId: ChatId): Promise<ChatRead> {
     return this.#with(chatId, (chat) => ({
-      chat: withPending(chat.fold.chat(), chat.pending, chat.id, this.device),
+      chat: chat.fold.chat(),
       live: this.#liveOf(chatId),
-      load: (name) => fs.readFile(blobPath(chat.dir, name)),
-      loadPromptly: (name) =>
+      load: async (name) =>
+        queuedBlob(chat, name) ?? fs.readFile(blobPath(chat.dir, name)),
+      loadPromptly: async (name) =>
+        queuedBlob(chat, name) ??
         readBlobPromptly(chat.dir, name, BLOB_READ_PROMPTLY_MS),
     }));
   }
@@ -486,9 +542,9 @@ export class ChatRecords {
    * One that went keeps what was folded of it: a sync engine evicting a file
    * to a placeholder takes it away until it is read again, and what it held
    * is still the chat's. This device's own files are its writes' to keep
-   * current, but for one the fold never read and no log here is open on,
-   * which the copier took in from the workspace folder (a restore), folded
-   * whole. Answers whether the chat was held.
+   * current, but for one the fold has nothing of, which the copier took in
+   * from the workspace folder (a restore) or put back with a chat it had
+   * moved aside, folded whole. Answers whether the chat was held.
    *
    * A session that changed has this device's log of it opened again before
    * the next write to it, behind the writes already queued, so a log that
@@ -496,40 +552,24 @@ export class ChatRecords {
    * (`openLog`).
    */
   async catchUp(chatId: ChatId): Promise<boolean> {
-    const chat = this.#chats.get(chatId)?.open;
+    // Its first fold may have read a file before all of it had arrived.
+    const entry = this.#chats.get(chatId);
+    if (entry && !entry.open) {
+      await entry.ready?.catch(noop);
+    }
+    const chat = entry?.open;
     if (!chat || this.#disposed) {
       return false;
     }
     const before = new Map(
       chat.fold.chat().sessions.map((session) => [session.id, session]),
     );
-    const others = (await recordFiles(chat.dir)).filter((name) => {
-      const parsed = parseRecordFileName(name);
-      if (parsed?.device !== this.device) {
-        return true;
-      }
-      // This device's file that arrived behind its writes' back (the copier
-      // taking it in): one the fold never read and no log here is open on.
-      return (
-        chat.fold.cursor(name).offset === 0 &&
-        (parsed.copy !== undefined ||
-          parsed.kind !== "log" ||
-          !chat.logs.has(parsed.session))
-      );
-    });
-    let refold = false;
-    for (const name of others) {
-      if (refold) {
-        break;
-      }
-      refold = (await grownInto(chat, name)) === "replaced";
-    }
-    if (refold) {
-      const fold = this.#newFold(chat.dir);
-      for (const name of await recordFiles(chat.dir)) {
-        fold.add(name, await fs.readFile(path.join(chat.dir, name)), 0);
-      }
-      chat.fold = fold;
+    // Again where the chat was folded anew meanwhile: that fold may have read
+    // a file before all of it had arrived.
+    let fold: ChatFold | undefined;
+    while (fold !== chat.fold) {
+      fold = chat.fold;
+      await this.#readOthers(chat);
     }
     for (const session of chat.fold.chat().sessions) {
       if (before.get(session.id) !== session && chat.logs.has(session.id)) {
@@ -537,6 +577,42 @@ export class ChatRecords {
       }
     }
     return true;
+  }
+
+  /**
+   * Reads what grew of the files this device does not write into the chat's
+   * fold, and answers once no other fold of the chat is under way.
+   */
+  async #readOthers(chat: OpenChat): Promise<void> {
+    const others = (await recordFiles(chat.dir)).filter((name) => {
+      const parsed = parseRecordFileName(name);
+      if (parsed?.device !== this.device) {
+        return true;
+      }
+      // This device's file that arrived behind its writes' back (the copier
+      // taking it in, or putting back a folder it had moved aside): one the
+      // fold has nothing of, unless a log is still being opened here, whose
+      // first lines are queued.
+      return (
+        chat.fold.cursor(name).offset === 0 &&
+        (parsed.copy !== undefined ||
+          parsed.kind !== "log" ||
+          chat.logs.get(parsed.session)?.isOpen !== false)
+      );
+    });
+    let refold = false;
+    for (const name of others) {
+      if (refold) {
+        break;
+      }
+      refold =
+        (await inTurn(chat, name, () => grownInto(chat, name))) === "replaced";
+    }
+    // One under way may have read the file before it was replaced.
+    await chat.refolding?.catch(noop);
+    if (refold) {
+      await this.#refold(chat);
+    }
   }
 
   /**
@@ -570,26 +646,12 @@ export class ChatRecords {
   /** Writes a session's header; false for a session the chat already has. */
   #start(chatId: ChatId, start: SessionStart): Promise<boolean> {
     return this.#with(chatId, (chat) => {
-      if (knows(chat, start.id)) {
+      if (chat.fold.has(start.id)) {
         return false;
       }
-      const ticket = this.#nextTicket();
-      const at = this.#now();
-      const pending = pendingOf(chat, start.id);
-      pending.at = Math.max(pending.at, at.getTime());
-      pending.header = { ticket, value: { ...start, app: this.#app, at } };
+      const { writer } = this.#logFile(chat, start.id, start);
       recordChanged(chat.id, "session");
-      const file = this.#logFile(chat, start.id);
-      const started = file.writer
-        .then(() => caughtUp(chat, file))
-        .finally(() => {
-          unhold(chat, start.id, (session) => {
-            if (session.header?.ticket === ticket) {
-              delete session.header;
-            }
-          });
-        });
-      return this.#track(chat, started).then(() => true);
+      return this.#track(chat, writer.then(noop)).then(() => true);
     });
   }
 
@@ -599,7 +661,12 @@ export class ChatRecords {
     );
   }
 
-  /** A message and its parts, which every read sees together. */
+  /**
+   * A message and its parts, which every read sees together: one write to
+   * the log, so one that fails (a full disk, a picture that could not be
+   * kept) leaves nothing of the message rather than a message without its
+   * words.
+   */
   appendMessageWithParts(
     chatId: ChatId,
     { parts, ...message }: SessionMessage.WithParts,
@@ -615,15 +682,19 @@ export class ChatRecords {
           `Parts ${strays.map((part) => part.metadata.id).join(", ")} are not message ${message.id}'s`,
         );
       }
-      // One sync after the last line, since the message and its parts are one commit.
-      const commit =
-        isCommitMessage(message) || parts.some((part) => isCommitPart(part));
-      return Promise.all([
-        this.#message(chat, message, commit && parts.length === 0),
-        ...parts.map((part, index) =>
-          this.#part(chat, part, commit && index === parts.length - 1),
-        ),
-      ]).then(noop);
+      return this.#logTogether(
+        chat,
+        message.metadata.sessionId,
+        [
+          this.#messageRecord(chat, message),
+          ...parts.map((part) => this.#partRecord(chat, part)),
+        ],
+        {
+          commit:
+            isCommitMessage(message) ||
+            parts.some((part) => isCommitPart(part)),
+        },
+      );
     });
   }
 
@@ -689,35 +760,23 @@ export class ChatRecords {
     if (messages.length === 0) {
       return Promise.resolve();
     }
-    return this.#with(chatId, (chat) => {
-      const at = this.#now();
-      return this.#log(chat, sessionId, {
-        at,
-        changed: () => {
-          for (const id of messages) {
-            recordMessageChanged(chat.id, { id, removed: true, sessionId });
-          }
-        },
-        hold: (session, ticket) => {
-          for (const id of messages) {
-            session.retracted.set(id, ticket);
-          }
-          return (held) => {
+    return this.#with(chatId, (chat) =>
+      this.#logTogether(chat, sessionId, [
+        {
+          body: {
+            t: "retract",
+            at: this.#now(),
+            messages,
+            ...(edited !== undefined && { edited }),
+          },
+          changed: () => {
             for (const id of messages) {
-              if (held.retracted.get(id) === ticket) {
-                held.retracted.delete(id);
-              }
+              recordMessageChanged(chat.id, { id, removed: true, sessionId });
             }
-          };
+          },
         },
-        record: () => ({
-          t: "retract",
-          at,
-          messages,
-          ...(edited !== undefined && { edited }),
-        }),
-      });
-    });
+      ]),
+    );
   }
 
   /**
@@ -731,27 +790,15 @@ export class ChatRecords {
     usableTokens?: number,
     windows?: Session.RolloverWindows,
   ): Promise<void> {
-    const value = {
-      after,
-      ...(usableTokens !== undefined && { usableTokens }),
-      ...(windows !== undefined && { windows }),
-    };
-    return this.#with(chatId, (chat) => {
-      const at = this.#now();
-      return this.#log(chat, sessionId, {
-        at,
-        changed: () => recordChanged(chat.id, "session"),
-        hold: (session, ticket) => {
-          session.rollover = { ticket, value };
-          return (held) => {
-            if (held.rollover?.ticket === ticket) {
-              delete held.rollover;
-            }
-          };
-        },
-        record: () => ({ t: "rollover", at, ...value }),
-      });
-    });
+    return this.#with(chatId, (chat) =>
+      this.#log(chat, sessionId, {
+        t: "rollover",
+        at: this.#now(),
+        after,
+        ...(usableTokens !== undefined && { usableTokens }),
+        ...(windows !== undefined && { windows }),
+      }),
+    );
   }
 
   /**
@@ -776,12 +823,7 @@ export class ChatRecords {
     } = {},
   ): Promise<void> {
     return this.#with(chatId, (chat) => {
-      const read = withPending(
-        chat.fold.chat(),
-        chat.pending,
-        chat.id,
-        this.device,
-      ).sessions.find(({ id }) => id === sessionId);
+      const read = foldedSession(chat, sessionId);
       if (
         read &&
         (sessionOf(read).stoppedBy === by ||
@@ -794,28 +836,93 @@ export class ChatRecords {
         return undefined;
       }
       const at = asked ?? this.#now();
-      const turn =
-        read && endsTurn
-          ? newestTurnOf(this.device, read.messages, read.writtenBy)
-          : undefined;
-      const stop = { at, by, ...(turn === undefined ? {} : { turn }) };
+      const turn = endsTurn
+        ? sessionTurns(chat.fold.chat(), sessionId).findLast(
+            ({ device }) => device === this.device,
+          )?.message
+        : undefined;
       return this.#log(chat, sessionId, {
+        t: "stop",
         at,
-        changed: () => recordChanged(chat.id, "session"),
-        hold: (session, ticket) => {
-          session.stopped = {
-            ticket,
-            value: { ...stop, device: this.device },
-          };
-          return (held) => {
-            if (held.stopped?.ticket === ticket) {
-              delete held.stopped;
-            }
-          };
-        },
-        record: () => ({ t: "stop", ...stop }),
+        by,
+        ...(turn === undefined ? {} : { turn }),
       });
     });
+  }
+
+  /**
+   * That a turn of this device's began in the session, for what `after`, the
+   * message it answers up to, brought: the message that started a turn last
+   * by then, which a Try again names once more. `ask` is the turn ask it
+   * runs for, where the message doesn't say.
+   *
+   * Not a commit point: the message is already synced, and the turn's first
+   * finished step or call syncs the same file. A power cut before that
+   * leaves the message with no turn, which is as far as it had got.
+   */
+  turnBegan(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    { after, ask }: { after: StoreId.Message; ask?: string | undefined },
+  ): Promise<void> {
+    return this.#with(chatId, (chat) => {
+      const read = foldedSession(chat, sessionId);
+      const messages = read?.messages ?? [];
+      const opener = messages
+        .slice(0, messages.findIndex(({ id }) => id === after) + 1)
+        .findLast(startsTurn);
+      // Another device's notes name an ask of that device.
+      const askedOf =
+        opener?.role === "user" &&
+        read?.writtenBy.get(opener.id) === this.device
+          ? opener.metadata.turnAsk
+          : undefined;
+      const runsFor = ask ?? askedOf;
+      return this.#log(chat, sessionId, {
+        t: "turnBegan",
+        at: this.#now(),
+        turn: opener?.id ?? after,
+        ...(runsFor === undefined ? {} : { ask: runsFor }),
+      });
+    });
+  }
+
+  /**
+   * That this device's turn of the session ended, and how. Nothing where it
+   * has none open, so whatever ends a turn can say so without asking whether
+   * something else already did.
+   *
+   * A commit point, once per turn: nothing after it syncs the file, and a
+   * turn whose end a power cut took reads as cut off, which tells a chat
+   * that a task it was told had finished did not.
+   */
+  turnEnded(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    how: TurnOutcome,
+  ): Promise<void> {
+    return this.#with(chatId, (chat) =>
+      this.#endTurn(chat, sessionId, how, { commit: true }),
+    );
+  }
+
+  #endTurn(
+    chat: OpenChat,
+    sessionId: StoreId.Session,
+    how: TurnOutcome,
+    { commit }: { commit: boolean },
+  ): Promise<void> | undefined {
+    const last = foldedSession(chat, sessionId)?.turnRecords?.findLast(
+      ({ device }) => device === this.device,
+    );
+    return last?.t === "turnBegan"
+      ? this.#log(
+          chat,
+          sessionId,
+          { t: "turnEnded", at: this.#now(), how, turn: last.turn },
+          { commit },
+        )
+      : undefined;
   }
 
   /** The hosts the session's browser has been on, the whole list. */
@@ -824,22 +931,9 @@ export class ChatRecords {
     sessionId: StoreId.Session,
     visited: string[],
   ): Promise<void> {
-    return this.#with(chatId, (chat) => {
-      const at = this.#now();
-      return this.#log(chat, sessionId, {
-        at,
-        changed: () => recordChanged(chat.id, "session"),
-        hold: (session, ticket) => {
-          session.sites = { ticket, value: visited };
-          return (held) => {
-            if (held.sites?.ticket === ticket) {
-              delete held.sites;
-            }
-          };
-        },
-        record: () => ({ t: "sites", at, visited }),
-      });
-    });
+    return this.#with(chatId, (chat) =>
+      this.#log(chat, sessionId, { t: "sites", at: this.#now(), visited }),
+    );
   }
 
   /** Something this device asks another device to do, whole, as it has it now. */
@@ -848,22 +942,9 @@ export class ChatRecords {
     sessionId: StoreId.Session,
     ask: DeviceAsk,
   ): Promise<void> {
-    return this.#with(chatId, (chat) => {
-      const at = this.#now();
-      return this.#log(chat, sessionId, {
-        at,
-        changed: () => recordChanged(chat.id, "session"),
-        hold: (session, ticket) => {
-          session.deviceAsks.set(ask.id, { ticket, value: ask });
-          return (held) => {
-            if (held.deviceAsks.get(ask.id)?.ticket === ticket) {
-              held.deviceAsks.delete(ask.id);
-            }
-          };
-        },
-        record: () => ({ t: "deviceAsk", at, ask }),
-      });
-    });
+    return this.#with(chatId, (chat) =>
+      this.#log(chat, sessionId, { t: "deviceAsk", at: this.#now(), ask }),
+    );
   }
 
   /** This device's answer to an ask that names it, written once, before it acts. */
@@ -872,21 +953,13 @@ export class ChatRecords {
     sessionId: StoreId.Session,
     answer: DeviceAnswer,
   ): Promise<void> {
-    return this.#with(chatId, (chat) => {
-      const at = this.#now();
-      const value: DeviceAnswerGiven = { ...answer, at, device: this.device };
-      return this.#log(chat, sessionId, {
-        at,
-        changed: () => recordChanged(chat.id, "session"),
-        hold: (session, ticket) => {
-          session.deviceAnswers.set(ticket, value);
-          return (held) => {
-            held.deviceAnswers.delete(ticket);
-          };
-        },
-        record: () => ({ t: "deviceAnswer", at, ...answer }),
-      });
-    });
+    return this.#with(chatId, (chat) =>
+      this.#log(chat, sessionId, {
+        t: "deviceAnswer",
+        at: this.#now(),
+        ...answer,
+      }),
+    );
   }
 
   /** An ask whole, as this device, the one it belongs to, has it now. */
@@ -895,22 +968,9 @@ export class ChatRecords {
     sessionId: StoreId.Session,
     ask: AskRecord,
   ): Promise<void> {
-    return this.#with(chatId, (chat) => {
-      const at = this.#now();
-      return this.#log(chat, sessionId, {
-        at,
-        changed: () => recordChanged(chat.id, "session"),
-        hold: (session, ticket) => {
-          session.asks.set(ask.id, { ticket, value: ask });
-          return (held) => {
-            if (held.asks.get(ask.id)?.ticket === ticket) {
-              held.asks.delete(ask.id);
-            }
-          };
-        },
-        record: () => ({ t: "ask", at, ask }),
-      });
-    });
+    return this.#with(chatId, (chat) =>
+      this.#log(chat, sessionId, { t: "ask", at: this.#now(), ask }),
+    );
   }
 
   /**
@@ -925,24 +985,8 @@ export class ChatRecords {
     let ref: AnswerRef | undefined;
     await this.#with(chatId, (chat) => {
       const at = this.#now();
-      const value: AskAnswer = { ...answer, at, device: this.device };
       ref = { at, device: this.device };
-      return this.#log(chat, sessionId, {
-        at,
-        changed: () => recordChanged(chat.id, "session"),
-        hold: (session, ticket) => {
-          session.answers.set(ticket, value);
-          return (held) => {
-            held.answers.delete(ticket);
-          };
-        },
-        record: () => ({
-          t: "answer",
-          at,
-          ask: answer.ask,
-          given: answer.given,
-        }),
-      });
+      return this.#log(chat, sessionId, { t: "answer", at, ...answer });
     });
     if (ref === undefined) {
       throw new Error(`No answer was written to chat ${chatId}`);
@@ -951,53 +995,25 @@ export class ChatRecords {
   }
 
   /** The person ticking or unticking an item of a task list in a reply. */
-  async tick(
+  tick(
     chatId: ChatId,
     sessionId: StoreId.Session,
     tick: ChecklistTick,
   ): Promise<void> {
-    await this.#with(chatId, (chat) => {
-      const at = this.#now();
-      const key = tickKey(tick);
-      return this.#log(chat, sessionId, {
-        at,
-        changed: () => recordChanged(chat.id, "session"),
-        hold: (session, ticket) => {
-          session.ticks.set(key, { ticket, value: { ...tick, at } });
-          return (held) => {
-            if (held.ticks.get(key)?.ticket === ticket) {
-              held.ticks.delete(key);
-            }
-          };
-        },
-        record: () => ({ t: "tick", at, ...tick }),
-      });
-    });
+    return this.#with(chatId, (chat) =>
+      this.#log(chat, sessionId, { t: "tick", at: this.#now(), ...tick }),
+    );
   }
 
   /** The person editing a message card in a reply, or reverting it. */
-  async cardEdit(
+  cardEdit(
     chatId: ChatId,
     sessionId: StoreId.Session,
     edit: MessageCardEdit,
   ): Promise<void> {
-    await this.#with(chatId, (chat) => {
-      const at = this.#now();
-      const key = cardEditKey(edit);
-      return this.#log(chat, sessionId, {
-        at,
-        changed: () => recordChanged(chat.id, "session"),
-        hold: (session, ticket) => {
-          session.cardEdits.set(key, { ticket, value: { ...edit, at } });
-          return (held) => {
-            if (held.cardEdits.get(key)?.ticket === ticket) {
-              held.cardEdits.delete(key);
-            }
-          };
-        },
-        record: () => ({ t: "cardEdit", at, ...edit }),
-      });
-    });
+    return this.#with(chatId, (chat) =>
+      this.#log(chat, sessionId, { t: "cardEdit", at: this.#now(), ...edit }),
+    );
   }
 
   /**
@@ -1012,46 +1028,111 @@ export class ChatRecords {
   ): Promise<void> {
     return this.#with(chatId, (chat) => {
       requireSession(chat, sessionId);
-      const current =
-        chat.pending.get(sessionId)?.settings.get(change.field)?.value ??
-        foldedSession(chat, sessionId)?.settings[change.field];
+      const current = foldedSession(chat, sessionId)?.settings[change.field];
       if (current && isEqual(current.value, change.value)) {
         return undefined;
       }
-      const ticket = this.#nextTicket();
-      const record: Unsequenced<SettingRecord> = {
+      return this.#set(chat, {
         ...change,
         // Newer than the value it replaces, even when that one came from a
         // computer whose clock runs ahead, or the fold keeps the old one.
-        at: new Date(
-          Math.max(
-            this.#now().getTime(),
-            current ? current.at.getTime() + 1 : 0,
-          ),
-        ),
-        device: this.device,
+        at: newerThan(this.#now(), current?.at),
         session: sessionId,
-        t: "set",
-      };
-      pendingOf(chat, sessionId).settings.set(change.field, {
-        ticket,
-        value: record,
       });
-      recordChanged(chat.id, "session");
-      const file = this.#settingsFile(chat);
-      const written = this.#append(chat, "settings", file, () => record, false);
-      return this.#track(
-        chat,
-        this.#landed(chat, sessionId, written, {
-          changed: () => recordChanged(chat.id, "session"),
-          release: (held) => {
-            if (held.settings.get(change.field)?.ticket === ticket) {
-              held.settings.delete(change.field);
-            }
-          },
-        }),
-      );
     });
+  }
+
+  /** Queues a line for this device's settings file. */
+  #set(
+    chat: OpenChat,
+    setting: SettingChange & Pick<SettingRecord, "at" | "session">,
+    options?: QueueOptions,
+  ): Promise<void> {
+    return this.#queue(
+      chat,
+      "settings",
+      this.#settingsFile(chat),
+      [{ body: { ...setting, device: this.device, t: "set" } }],
+      options,
+    );
+  }
+
+  /**
+   * That the person deleted the chat, in its own session's log, with what
+   * this device had read of the session: every write here landed, every file
+   * caught up on, and what that comes to taken in the tick the record is
+   * queued. A message or a put back that comes in after it is one the delete
+   * had not read, and keeps the chat listed (`deletion.ts`).
+   *
+   * Resolves once the line is synced, and rejects where it was not written,
+   * so the chat is deleted when this says so and not before. The `archived`
+   * line it names, which older builds go by, is written after it: where that
+   * one fails the chat is deleted all the same.
+   */
+  async deleted(chatId: ChatId, sessionId: StoreId.Session): Promise<void> {
+    await this.landed(chatId);
+    await this.catchUp(chatId);
+    await this.#with(chatId, async (chat) => {
+      const standing = foldedSession(chat, sessionId)?.settings.archived;
+      const at = this.#now();
+      const archived =
+        standing?.value === true
+          ? { at: standing.at, wrote: false }
+          : { at: newerThan(at, standing?.at), wrote: true };
+      const read = chat.fold.seqsRead(sessionId);
+      await this.#log(
+        chat,
+        sessionId,
+        { t: "delete", at, archived, read },
+        { commit: true, quietly: true },
+      );
+      if (archived.wrote) {
+        await this.#archive(chat, sessionId, { at: archived.at, value: true });
+      }
+    });
+  }
+
+  /**
+   * That the person put the deleted chat back, in its own session's log,
+   * then an `archived` line for older builds unless the person had archived
+   * the chat before it was deleted. Resolves once the record is synced, and
+   * rejects where it was not written.
+   */
+  async putBack(chatId: ChatId, sessionId: StoreId.Session): Promise<void> {
+    await this.landed(chatId);
+    await this.catchUp(chatId);
+    await this.#with(chatId, async (chat) => {
+      const standing = foldedSession(chat, sessionId)?.settings.archived;
+      const named = foldedSession(chat, sessionId)?.deletion?.deletes;
+      const at = this.#now();
+      await this.#log(
+        chat,
+        sessionId,
+        { t: "putBack", at },
+        { commit: true, quietly: true },
+      );
+      if (standing?.value !== true) {
+        // A delete whose own line is still on its way here is named all the same.
+        const past = newerThan(at, named?.archivedAt);
+        await this.#archive(chat, sessionId, {
+          at: newerThan(past, standing?.at),
+          value: false,
+        });
+      }
+    });
+  }
+
+  /** Writes the `archived` line of a delete or a put back, reporting one that fails. */
+  async #archive(
+    chat: OpenChat,
+    sessionId: StoreId.Session,
+    { at, value }: { at: Date; value: boolean },
+  ): Promise<void> {
+    await this.#set(
+      chat,
+      { at, field: "archived", session: sessionId, value },
+      { commit: true, quietly: true },
+    ).catch(this.#onError);
   }
 
   /**
@@ -1157,27 +1238,29 @@ export class ChatRecords {
     message: SessionMessage.Type,
     commit: boolean,
   ): Promise<void> {
-    const sessionId = message.metadata.sessionId;
-    const at = this.#now();
-    return this.#log(chat, sessionId, {
-      at,
+    return this.#logTogether(
+      chat,
+      message.metadata.sessionId,
+      [this.#messageRecord(chat, message)],
+      { commit },
+    );
+  }
+
+  #messageRecord(chat: OpenChat, message: SessionMessage.Type): RecordToQueue {
+    const { sessionId } = message.metadata;
+    return {
+      body: {
+        t: "message",
+        at: this.#now(),
+        message: messageToRecord(message),
+      },
       changed: () =>
         recordMessageChanged(chat.id, {
           id: message.id,
           removed: false,
           sessionId,
         }),
-      commit,
-      hold: (session, ticket) => {
-        session.messages.set(message.id, { ticket, value: message });
-        return (held) => {
-          if (held.messages.get(message.id)?.ticket === ticket) {
-            held.messages.delete(message.id);
-          }
-        };
-      },
-      record: () => ({ t: "message", at, message }),
-    });
+    };
   }
 
   #part(
@@ -1185,207 +1268,389 @@ export class ChatRecords {
     part: SessionMessagePart.Type,
     commit: boolean,
   ): Promise<void> {
-    const { id, messageId, sessionId } = part.metadata;
-    const at = this.#now();
-    return this.#log(chat, sessionId, {
-      ...(!isDeveloperNotePart(part) && { at }),
+    return this.#logTogether(
+      chat,
+      part.metadata.sessionId,
+      [this.#partRecord(chat, part)],
+      { commit },
+    );
+  }
+
+  #partRecord(chat: OpenChat, part: SessionMessagePart.Type): RecordToQueue {
+    const { messageId, sessionId } = part.metadata;
+    const { blobs, part: kept } = partToRecord(
+      this.#workspaceRoot === undefined
+        ? part
+        : portablePart(part, this.#workspaceRoot, chat.dir),
+    );
+    return {
+      blobs,
+      body: { t: "part", at: this.#now(), part: kept },
       changed: () =>
         recordMessageChanged(chat.id, {
           id: messageId,
           removed: false,
           sessionId,
         }),
-      commit,
-      hold: (session, ticket) => {
-        session.parts.set(id, { ticket, value: part });
-        return (held) => {
-          if (held.parts.get(id)?.ticket === ticket) {
-            held.parts.delete(id);
-          }
-        };
-      },
-      record: async () => ({
-        t: "part",
-        at,
-        part: await partToRecord(
-          this.#workspaceRoot === undefined
-            ? part
-            : portablePart(part, this.#workspaceRoot, chat.dir),
-          (bytes, mediaType) => writeBlob(chat.dir, bytes, mediaType),
-        ),
-      }),
-    });
+      part,
+    };
   }
 
-  /**
-   * Queues a record for a session's log: held as pending in this tick,
-   * announced, appended in call order, and let go once the fold has it or
-   * the write failed.
-   */
+  /** Queues a record for this device's log of a session. */
   #log(
     chat: OpenChat,
     sessionId: StoreId.Session,
-    {
-      at,
-      changed,
-      commit = false,
-      hold,
-      record,
-    }: {
-      /** When the session was last active, for a record that says it was. */
-      at?: Date;
-      changed: () => void;
-      commit?: boolean;
-      hold: (
-        session: PendingSession,
-        ticket: number,
-      ) => (held: PendingSession) => void;
-      record: () => LogBody | Promise<LogBody>;
-    },
+    body: Unsequenced<LogRecord>,
+    options?: QueueOptions,
   ): Promise<void> {
-    requireSession(chat, sessionId);
-    const pending = pendingOf(chat, sessionId);
-    if (at !== undefined) {
-      pending.at = Math.max(pending.at, at.getTime());
-    }
-    const release = hold(pending, this.#nextTicket());
-    changed();
-    const file = this.#logFile(chat, sessionId);
-    const written = this.#append(
-      chat,
-      `log ${sessionId}`,
-      file,
-      record,
-      commit,
-    );
-    return this.#track(
-      chat,
-      this.#landed(chat, sessionId, written, { changed, release }),
-    );
+    return this.#logTogether(chat, sessionId, [{ body }], options);
   }
 
-  /** Lets a pending record go once its write settled, saying so again when it failed. */
-  async #landed(
+  /** Queues records for this device's log of a session, all of them written or none. */
+  #logTogether(
     chat: OpenChat,
     sessionId: StoreId.Session,
-    written: Promise<void>,
-    {
-      changed,
-      release,
-    }: { changed: () => void; release: (held: PendingSession) => void },
+    records: readonly RecordToQueue[],
+    options?: QueueOptions,
   ): Promise<void> {
-    try {
-      await written;
-    } catch (error) {
-      unhold(chat, sessionId, release);
-      changed();
-      throw error;
-    }
-    unhold(chat, sessionId, release);
+    const file = this.#logFile(chat, sessionId);
+    return this.#queue(chat, `log ${sessionId}`, file, records, options);
   }
 
   /**
-   * Appends to a file behind every record queued for it before, making each
-   * ready (its blobs written) in turn, and resolves once the line is in the
-   * file and the fold, and synced when it is a commit point.
+   * Folds records in this tick, at the places their lines will have, and
+   * announces them; then appends the lines in one write behind every one
+   * queued for the file before them, the blobs of them all written first.
+   * Resolves once the lines are in the file, and synced when they are a
+   * commit point; where any of that fails, none of them is still queued. A
+   * record that would not read back has all of them refused.
    */
-  #append<R>(
+  #queue(
     chat: OpenChat,
     key: string,
-    file: FileState<{
-      append(record: R): Promise<number>;
-      commit(): Promise<void>;
-    }>,
-    record: () => Promise<R> | R,
-    commit: boolean,
+    file: OwnFile,
+    records: readonly RecordToQueue[],
+    { commit = false, quietly = false }: QueueOptions = {},
   ): Promise<void> {
-    const queued = (chat.chains.get(key) ?? Promise.resolve()).then(
+    const lines: QueuedLine[] = [];
+    // Whether any was still queued.
+    const drop = () => {
+      const dropped = lines.filter((line) => chat.queue.delete(line));
+      if (dropped.length > 0) {
+        chat.outdated += 1;
+      }
+      return dropped.length > 0;
+    };
+    for (const { body, blobs, part } of records) {
+      const queued = queueLine(chat, file, body, {
+        ...(blobs && { blobs }),
+        ...(part && { part }),
+      });
+      if (!queued) {
+        drop();
+        return Promise.reject(
+          new Error(
+            `This ${body.t} record would not read back from ${file.name}`,
+          ),
+        );
+      }
+      lines.push(queued);
+    }
+    const changed = () => {
+      for (const record of records) {
+        if (record.changed) {
+          record.changed();
+        } else {
+          recordChanged(chat.id, "session");
+        }
+      }
+    };
+    if (!quietly) {
+      changed();
+    }
+    const appended = (chat.chains.get(key) ?? Promise.resolve()).then(
       async () => {
         const writer = await file.writer;
-        // Not awaited, so the records queued behind it go in the same burst.
-        return { writer, written: writer.append(await record()) };
+        for (const { blobs } of lines) {
+          for (const [name, bytes] of blobs ?? []) {
+            await writeBlob(chat.dir, name, bytes);
+          }
+        }
+        // Not awaited, so the records queued behind them go in the same burst.
+        return { writer, written: writer.appendLines(lines) };
       },
     );
-    chat.chains.set(key, queued.catch(noop));
-    return queued.then(async ({ writer, written }) => {
-      await written;
-      await caughtUp(chat, file);
-      if (commit && this.#fsync) {
-        await writer.commit();
+    chat.chains.set(key, appended.catch(noop));
+    const land = async () => {
+      try {
+        const { writer, written } = await appended;
+        await written;
+        await caughtUp(chat, file);
+        for (const line of lines) {
+          chat.queue.delete(line);
+        }
+        if (commit && this.#fsync) {
+          await writer.commit();
+        }
+      } catch (error) {
+        // Lines in the file that could not be synced are still read.
+        if (drop()) {
+          changed();
+        }
+        throw error;
       }
-    });
+    };
+    return this.#track(chat, land());
   }
 
-  #logFile(chat: OpenChat, sessionId: StoreId.Session): FileState<LogWriter> {
+  /**
+   * Folds the chat again from its files, with every line still queued over
+   * them, and puts that fold in place of the one it has. `moved` is a file
+   * that turned out to be another than its queued lines were folded for,
+   * which are given their places anew.
+   */
+  async #refold(chat: OpenChat, moved?: MovedFile): Promise<void> {
+    while (chat.refolding) {
+      if (!moved) {
+        return chat.refolding;
+      }
+      await chat.refolding.catch(noop);
+    }
+    const started = performance.now();
+    chat.refolding = this.#foldAgain(chat, moved)
+      .catch((error: unknown) => {
+        delete chat.refolding;
+        chat.outdated += 1;
+        throw error;
+      })
+      .finally(() => {
+        const now = performance.now();
+        chat.refoldFrom =
+          now + Math.min((now - started) * REFOLD_REST, this.#refoldRestMs);
+      });
+    return chat.refolding;
+  }
+
+  async #foldAgain(chat: OpenChat, moved?: MovedFile): Promise<void> {
+    // A write that fails from here on may be in no file as it was read.
+    const { dir, outdated } = chat;
+    const fold = await this.#foldFiles(dir);
+    // And what the other fold was handed meanwhile, until there is nothing.
+    const read = new Map<string, number>();
+    for (;;) {
+      const behind = [...chat.fold.readTo()].find(
+        ([name, offset]) =>
+          fold.cursor(name).offset < offset && read.get(name) !== offset,
+      );
+      if (!behind) {
+        break;
+      }
+      const [name, offset] = behind;
+      read.set(name, offset);
+      await grownInto({ dir, fold }, name);
+    }
+    // From here on in one tick, so every write is in one fold or the other.
+    if (moved) {
+      moved.file.name = moved.name;
+      if (moved.first) {
+        chat.queue.delete(moved.first);
+      }
+    }
+    // A file still being opened may have more in it than when its lines were
+    // given their places, so they go after what is read of it now.
+    const nextSeq = (name: string) =>
+      Math.max(fold.nextSeq(name), name === moved?.name ? moved.nextSeq : 0);
+    for (const queued of chat.queue) {
+      const { file } = queued;
+      if (!file.isOpen) {
+        queued.seq = nextSeq(file.name);
+        queued.line = lineWithSeq(queued.line, queued.seq);
+      }
+      fold.queue(file.name, queued.line);
+    }
+    for (const file of [moved?.file, chat.settings, ...chat.logs.values()]) {
+      if (file && !file.isOpen) {
+        file.nextSeq = nextSeq(file.name);
+      }
+    }
+    chat.fold = fold;
+    chat.foldedAt = outdated;
+    delete chat.refolding;
+  }
+
+  /**
+   * This device's log of a session, opened by the first write to it. Which
+   * log that is and the next `seq` in it are taken from what the chat's fold
+   * has read, in this tick, so a write is folded where its line will be.
+   * `openLog` then goes by the files themselves, and where it comes to
+   * another log, or finds more in it, the queued lines are placed anew.
+   * `start` is what a session the chat does not have yet begins with.
+   */
+  #logFile(
+    chat: OpenChat,
+    sessionId: StoreId.Session,
+    start?: SessionStart,
+  ): OwnFile {
     const existing = chat.logs.get(sessionId);
     if (existing && !chat.reopen.has(sessionId)) {
       return existing;
     }
     chat.reopen.delete(sessionId);
-    // Opened again once what was queued for the log it had has landed, so
-    // its header says this device's newest records of the session were read.
-    // Taken now: the write about to be queued waits on this, so it must not
-    // be among what this waits on.
-    const queued = new Set(chat.writes);
-    const behind =
-      existing &&
-      (chat.chains.get(`log ${sessionId}`) ?? Promise.resolve())
-        .then(() => Promise.allSettled(queued))
-        .then(() => caughtUp(chat, existing))
-        .catch(noop);
-    const header = behind ? undefined : this.#header(chat, sessionId);
-    const file: FileState<LogWriter> = {
+    const said = this.#header(chat, sessionId, start);
+    const { highest, newest } = chat.fold.logsOf(sessionId, this.device);
+    // Where this device left its last log, which may have been put back
+    // since as an older copy, or be gone: then that is where it goes on from.
+    const left = ownLogCursor(chat.id, sessionId);
+    const last = left && ownLog(left.name, said);
+    const isBehind =
+      last !== undefined &&
+      left !== undefined &&
+      left.cursor.size > chat.fold.cursor(left.name).offset;
+    const continues = isBehind
+      ? withSeen(said.continues, { [last.stem]: left.cursor.lastSeq })
+      : said.continues;
+    const header = { ...said, ...(continues && { continues }) };
+    const carriesOn =
+      newest?.header !== undefined &&
+      !(
+        isBehind &&
+        last.generation >= (ownLog(newest.name, said)?.generation ?? 0)
+      ) &&
+      !readMoreThan(header, newest.header);
+    const name = carriesOn
+      ? newest.name
+      : logFileName(
+          sessionId,
+          this.device,
+          Math.max(highest, last?.generation ?? 0) + 1,
+        );
+    // Opened again once what was queued for the log it had has landed, or two
+    // writers would be at one file. Taken now: the write about to be queued
+    // waits on this, so it must not be among what this waits on.
+    const behind = existing && Promise.allSettled(chat.writes);
+    const file: OwnFile = {
       end: 0,
-      writer: Promise.resolve(behind)
-        .then(() => {
-          // Where this device last left the log, read once what was queued
-          // for it has landed, so one put back as an older copy is not
-          // written on top of.
-          const last = ownLogCursor(chat.id, sessionId);
-          return openLog({
-            dir: chat.dir,
-            header: header ?? this.#header(chat, sessionId),
-            ...(last && { last }),
-            // Kept once the lines are on disk, so the row never says more
-            // than a crash leaves of the file.
-            onCommit: (cursor) => {
-              if (file.name !== undefined) {
-                keepOwnLogCursor(chat.id, sessionId, file.name, cursor);
-              }
-            },
-            onWrite: (bytes, offset) => {
-              wrote(chat, file, bytes, offset);
-            },
-          });
-        })
-        .then(async (writer) => {
-          file.name = path.basename(writer.path);
-          // A log this opened was started with its header before its name was known.
-          await caughtUp(chat, file);
-          return writer;
-        }),
+      isOpen: false,
+      name,
+      nextSeq: 0,
+      writer: Promise.resolve(behind).then(() =>
+        this.#openLog(chat, sessionId, { carriesOn, file, first, header }),
+      ),
     };
-    file.writer.catch(() => {
+    file.writer.catch(noop);
+    chat.logs.set(sessionId, file);
+    // One that carries on in a log not in its file yet has a header too, or
+    // its lines would have none if the write that starts that log failed.
+    const first =
+      carriesOn && chat.fold.cursor(name).offset > 0
+        ? undefined
+        : queueLine(chat, file, headerRecord(header));
+    if (carriesOn) {
+      file.nextSeq = chat.fold.nextSeq(name);
+    }
+    return file;
+  }
+
+  /**
+   * Opens the log `file` stands for, `first` being the header queued for one
+   * that is not in its file yet. Where the files say another log, or more in
+   * it than was read, its queued lines are placed anew before any is written.
+   */
+  async #openLog(
+    chat: OpenChat,
+    sessionId: StoreId.Session,
+    {
+      carriesOn,
+      file,
+      first,
+      header,
+    }: {
+      carriesOn: boolean;
+      file: OwnFile;
+      first: QueuedLine | undefined;
+      header: LogHeader;
+    },
+  ): Promise<LogWriter> {
+    try {
+      // Where this device last left the log, read once what was queued for it
+      // has landed, so one put back as an older copy is not written on top of.
+      const last = ownLogCursor(chat.id, sessionId);
+      const writer = await openLog({
+        dir: chat.dir,
+        fileRead: (name) => chat.fold.fileRead(name),
+        header,
+        ...(last && { last }),
+        // Kept once the lines are on disk, so the row never says more
+        // than a crash leaves of the file.
+        onCommit: (cursor) => {
+          keepOwnLogCursor(chat.id, sessionId, file.name, cursor);
+        },
+        // Its header comes before which log it is.
+        onWrite: (bytes, offset) => {
+          if (file.isOpen) {
+            wrote(chat, file, bytes, offset);
+          }
+        },
+      });
+      const name = path.basename(writer.path);
+      const { lastSeq, tailHash: hash } = writer.cursor();
+      const isAsFolded =
+        name === file.name &&
+        (first && !carriesOn
+          ? hash === tailHash(Buffer.from(first.line))
+          : isAsRead(chat, file, { lastSeq }));
+      if (!isAsFolded) {
+        // The header stays queued until then: a fold already on its way
+        // reads nothing of a log's lines without one.
+        await this.#refold(chat, {
+          file,
+          ...(first && { first }),
+          name,
+          nextSeq: lastSeq + 1,
+        });
+      } else if (first) {
+        chat.queue.delete(first);
+        if (!carriesOn) {
+          wrote(chat, file, Buffer.from(first.line), 0);
+        }
+      }
+      file.isOpen = true;
+      return writer;
+    } catch (error) {
       // Opened again by the next write, rather than failing every one after.
       if (chat.logs.get(sessionId) === file) {
         chat.logs.delete(sessionId);
       }
-    });
-    chat.logs.set(sessionId, file);
-    return file;
+      if (first && chat.queue.delete(first)) {
+        chat.outdated += 1;
+        recordChanged(chat.id, "session");
+      }
+      throw error;
+    }
   }
 
-  #settingsFile(chat: OpenChat): FileState<SettingsWriter> {
+  #settingsFile(chat: OpenChat): OwnFile {
     if (chat.settings) {
       return chat.settings;
     }
-    const file: FileState<SettingsWriter> = {
+    const name = settingsFileName(this.device);
+    const file: OwnFile = {
       end: 0,
-      name: settingsFileName(this.device),
+      isOpen: false,
+      name,
+      nextSeq: chat.fold.nextSeq(name),
       writer: openSettingsFile(chat.dir, this.device, {
         onWrite: (bytes, offset) => {
           wrote(chat, file, bytes, offset);
         },
+      }).then(async (writer) => {
+        const found = writer.cursor();
+        if (!isAsRead(chat, file, found)) {
+          const nextSeq = found.lastSeq + 1;
+          await this.#refold(chat, { file, name, nextSeq });
+        }
+        file.isOpen = true;
+        return writer;
       }),
     };
     file.writer.catch(() => {
@@ -1398,25 +1663,28 @@ export class ChatRecords {
   }
 
   /** What this device's log of a session says first. */
-  #header(chat: OpenChat, sessionId: StoreId.Session) {
-    const queued = chat.pending.get(sessionId)?.header?.value;
-    const folded = foldedSession(chat, sessionId);
-    const start: SessionStart | undefined =
-      queued ?? (folded && startOf(folded));
-    if (!start) {
+  #header(
+    chat: OpenChat,
+    sessionId: StoreId.Session,
+    start: SessionStart | undefined,
+  ): LogHeader {
+    const known = foldedSession(chat, sessionId);
+    const said = start ?? (known && startOf(known));
+    if (!said) {
       throw new Error(`Chat ${chat.id} has no session ${sessionId}`);
     }
     const continues = chat.fold.continuesFor(sessionId);
     return {
       app: this.#app,
+      at: this.#now(),
       chat: chat.id,
-      createdAt: start.createdAt,
+      createdAt: said.createdAt,
       device: this.device,
-      id: start.id,
-      ...(start.parent !== undefined && { parent: start.parent }),
-      ...(start.forkedAt !== undefined && { forkedAt: start.forkedAt }),
-      ...(start.handle !== undefined && { handle: start.handle }),
-      ...(start.startedAs !== undefined && { startedAs: start.startedAs }),
+      id: said.id,
+      ...(said.parent !== undefined && { parent: said.parent }),
+      ...(said.forkedAt !== undefined && { forkedAt: said.forkedAt }),
+      ...(said.handle !== undefined && { handle: said.handle }),
+      ...(said.startedAs !== undefined && { startedAs: said.startedAs }),
       ...(Object.keys(continues).length > 0 && { continues }),
     };
   }
@@ -1424,7 +1692,7 @@ export class ChatRecords {
   /**
    * Runs `run` on the chat in this tick when it is folded and nothing is
    * queued behind its fold, and behind the fold otherwise, in call order
-   * either way.
+   * either way. After a write that failed it is folded again first.
    */
   #with<T>(
     chatId: ChatId,
@@ -1438,9 +1706,10 @@ export class ChatRecords {
     }
     const entry = this.#entry(chatId);
     entry.lastUsed = ++this.#uses;
-    if (entry.open && entry.waiting === 0) {
+    const { open } = entry;
+    if (open && !isStale(open) && entry.waiting === 0) {
       try {
-        return Promise.resolve(run(entry.open));
+        return Promise.resolve(run(open));
       } catch (error) {
         return Promise.reject(
           error instanceof Error ? error : new Error(String(error)),
@@ -1448,16 +1717,26 @@ export class ChatRecords {
       }
     }
     if (!entry.ready) {
-      const ready = this.#load(chatId, entry);
+      const ready = open ? this.#asFiled(open) : this.#load(chatId, entry);
       entry.ready = ready;
-      // Folded again by the next call, rather than failing every one after.
-      ready.catch(() => {
-        if (entry.ready === ready) {
-          delete entry.ready;
-        }
-      });
+      const done = () => {
+        delete entry.ready;
+      };
+      ready.then(done, done);
     }
     return this.#behind(entry, entry.ready, run);
+  }
+
+  /** The chat once its fold holds no write that failed, folded again when it may be (`REFOLD_REST`). */
+  async #asFiled(chat: OpenChat): Promise<OpenChat> {
+    while (isStale(chat)) {
+      const wait = chat.refoldFrom - performance.now();
+      if (wait > 0) {
+        await sleep(wait);
+      }
+      await this.#refold(chat);
+    }
+    return chat;
   }
 
   /**
@@ -1496,18 +1775,18 @@ export class ChatRecords {
 
   async #load(chatId: ChatId, entry: ChatEntry): Promise<OpenChat> {
     const dir = this.#dirOf(chatId);
-    const fold = this.#newFold(dir);
-    for (const name of await recordFiles(dir)) {
-      fold.add(name, await fs.readFile(path.join(dir, name)), 0);
-    }
+    const fold = await this.#foldFiles(dir);
     const chat: OpenChat = {
       catchingUp: new Map(),
       chains: new Map(),
       dir,
       fold,
+      foldedAt: 0,
       id: chatId,
       logs: new Map(),
-      pending: new Map(),
+      outdated: 0,
+      queue: new Set(),
+      refoldFrom: 0,
       reopen: new Set(),
       writes: new Set(),
     };
@@ -1523,10 +1802,11 @@ export class ChatRecords {
   /**
    * Settles what a process of this device's that is gone left in flight in
    * each session: the calls in its newest reply that never finished, as
-   * interrupted, and the reply itself, as cut off. Another device's are its
-   * own to settle, since that device may still be at work. Once the replies
-   * are settled it names their sessions on `sessions.cutOff`, which is how
-   * a chat hears of a task a crash ended (`lib/chat/wake.ts`).
+   * interrupted, the reply itself, as cut off, and the turn, as ended by
+   * that. Another device's are its own to settle, since that device may
+   * still be at work. Once they are settled it names their sessions on
+   * `sessions.cutOff`, which is how a chat hears of a task a crash ended
+   * (`lib/chat/wake.ts`).
    */
   #sweep(chat: OpenChat): void {
     const now = this.#now();
@@ -1594,6 +1874,16 @@ export class ChatRecords {
         cutOff.push(session.id);
       }
     }
+    for (const { id } of chat.fold.chat().sessions) {
+      // One a power cut takes is written again at the next open.
+      const ended = this.#endTurn(chat, id, "cutOff", { commit: false });
+      if (ended) {
+        settling.push(ended.catch(this.#onError));
+        if (!cutOff.includes(id)) {
+          cutOff.push(id);
+        }
+      }
+    }
     if (cutOff.length > 0) {
       void Promise.all(settling).then(() => {
         publisher.publish("sessions.cutOff", {
@@ -1617,7 +1907,6 @@ export class ChatRecords {
           entry.pins === 0 &&
           entry.waiting === 0 &&
           entry.open.writes.size === 0 &&
-          entry.open.pending.size === 0 &&
           !this.#live.has(chatId),
       )
       .toSorted(([, a], [, b]) => b.lastUsed - a.lastUsed);
@@ -1728,11 +2017,6 @@ export class ChatRecords {
       }
     }
   }
-
-  #nextTicket(): number {
-    this.#ticket += 1;
-    return this.#ticket;
-  }
 }
 
 interface LiveState {
@@ -1780,6 +2064,11 @@ export function chatRecords(): ChatRecords {
   return made;
 }
 
+/** `at`, or just past `other` where that is as late: a computer's clock may run ahead of this one's. */
+function newerThan(at: Date, other: Date | undefined): Date {
+  return new Date(Math.max(at.getTime(), other ? other.getTime() + 1 : 0));
+}
+
 /** Whether a message is one whose line is synced once written. */
 function isCommitMessage(message: SessionMessage.Type): boolean {
   return (
@@ -1798,77 +2087,54 @@ function isCommitPart(part: SessionMessagePart.Type): boolean {
   );
 }
 
-function pendingOf(chat: OpenChat, sessionId: StoreId.Session): PendingSession {
-  const existing = chat.pending.get(sessionId);
-  if (existing) {
-    return existing;
-  }
-  const session: PendingSession = {
-    answers: new Map(),
-    asks: new Map(),
-    at: 0,
-    cardEdits: new Map(),
-    settings: new Map(),
-    messages: new Map(),
-    parts: new Map(),
-    retracted: new Map(),
-    deviceAnswers: new Map(),
-    deviceAsks: new Map(),
-    ticks: new Map(),
-  };
-  chat.pending.set(sessionId, session);
-  return session;
-}
-
-function unhold(
-  chat: OpenChat,
-  sessionId: StoreId.Session,
-  release: (held: PendingSession) => void,
-): void {
-  const session = chat.pending.get(sessionId);
-  if (!session) {
-    return;
-  }
-  release(session);
-  if (!isQueued(session)) {
-    chat.pending.delete(sessionId);
-  }
-}
-
 /**
- * Whether anything of a session is still queued, by every kind of record
- * `PendingSession` keeps, so a kind added there has to be named here and a
- * read never loses one still on its way.
+ * Folds a record at the end of one of this device's files, with the next
+ * `seq` there, and queues it; nothing for one that would not read back.
  */
-function isQueued(session: PendingSession): boolean {
-  const queued = {
-    answers: session.answers.size > 0,
-    asks: session.asks.size > 0,
-    cardEdits: session.cardEdits.size > 0,
-    header: session.header !== undefined,
-    messages: session.messages.size > 0,
-    parts: session.parts.size > 0,
-    retracted: session.retracted.size > 0,
-    rollover: session.rollover !== undefined,
-    settings: session.settings.size > 0,
-    sites: session.sites !== undefined,
-    stopped: session.stopped !== undefined,
-    deviceAnswers: session.deviceAnswers.size > 0,
-    deviceAsks: session.deviceAsks.size > 0,
-    ticks: session.ticks.size > 0,
-  } satisfies Record<Exclude<keyof PendingSession, "at">, boolean>;
-  return Object.values(queued).some(Boolean);
+function queueLine(
+  chat: OpenChat,
+  file: OwnFile,
+  body: Unsequenced<LogRecord | SettingRecord>,
+  more: Pick<QueuedLine, "blobs" | "part"> = {},
+): QueuedLine | undefined {
+  const seq = file.nextSeq;
+  const line = recordLine({ ...body, seq });
+  if (!chat.fold.queue(file.name, line)) {
+    return undefined;
+  }
+  file.nextSeq += 1;
+  const queued = { ...more, file, line, seq };
+  chat.queue.add(queued);
+  return queued;
 }
 
-function knows(chat: OpenChat, sessionId: StoreId.Session): boolean {
-  return (
-    chat.pending.get(sessionId)?.header !== undefined ||
-    foldedSession(chat, sessionId) !== undefined
-  );
+/** Whether the last line of one of this device's files, as opened, is the last the chat's fold has read of it. */
+function isAsRead(
+  chat: OpenChat,
+  file: OwnFile,
+  { lastSeq }: Pick<LogCursor, "lastSeq">,
+): boolean {
+  return lastSeq === (chat.fold.fileRead(file.name)?.lastSeq ?? -1);
+}
+
+/** The bytes of a blob a queued record names, which may not be written yet. */
+function queuedBlob(chat: OpenChat, name: string): Uint8Array | undefined {
+  for (const { blobs } of chat.queue) {
+    const bytes = blobs?.get(name);
+    if (bytes) {
+      return bytes;
+    }
+  }
+  return undefined;
+}
+
+/** Whether the chat's fold may hold a write that failed, or lack what one left in its file. */
+function isStale({ foldedAt, outdated }: OpenChat): boolean {
+  return outdated > foldedAt;
 }
 
 function requireSession(chat: OpenChat, sessionId: StoreId.Session): void {
-  if (!knows(chat, sessionId)) {
+  if (!chat.fold.has(sessionId)) {
     throw new Error(`Chat ${chat.id} has no session ${sessionId}`);
   }
 }
@@ -1929,12 +2195,6 @@ function asCutOff(
       };
 }
 
-/** The parts of a folded session by id, built once per folded session. */
-const partIndexes = new WeakMap<
-  FoldedSession,
-  Map<string, SessionMessagePart.Type>
->();
-
 /**
  * The part as it stands: the write still on its way to disk, then the turn's
  * own memory, then the fold. In that order because each is newer than the one
@@ -1945,43 +2205,25 @@ const partIndexes = new WeakMap<
 function currentPart(
   chat: OpenChat,
   live: ReadonlyMap<StoreId.Session, LiveState> | undefined,
-  ids: { partId: StoreId.Part; sessionId: StoreId.Session },
+  { partId, sessionId }: { partId: StoreId.Part; sessionId: StoreId.Session },
 ): SessionMessagePart.Type | undefined {
-  const queued = chat.pending.get(ids.sessionId)?.parts.get(ids.partId);
-  if (queued) {
-    return queued.value;
-  }
-  const arriving = live?.get(ids.sessionId)?.parts.get(ids.partId);
-  if (arriving) {
-    return arriving;
-  }
-  const session = foldedSession(chat, ids.sessionId);
-  if (!session) {
-    return undefined;
-  }
-  let index = partIndexes.get(session);
-  if (!index) {
-    index = new Map(
-      session.messages.flatMap((message) =>
-        message.parts.map((part) => [part.metadata.id, part] as const),
-      ),
-    );
-    partIndexes.set(session, index);
-  }
-  return index.get(ids.partId);
+  return (
+    [...chat.queue].findLast(({ part }) => part?.metadata.id === partId)
+      ?.part ??
+    live?.get(sessionId)?.parts.get(partId) ??
+    chat.fold.part(sessionId, partId)
+  );
 }
 
 /** Folds a write's bytes past where the fold stopped; a write that starts past that is left for a catch-up. */
 function wrote(
   chat: OpenChat,
-  file: FileState<unknown>,
+  file: OwnFile,
   bytes: Uint8Array,
   offset: number,
 ): void {
   file.end = Math.max(file.end, offset + bytes.length);
-  if (file.name !== undefined) {
-    chat.fold.add(file.name, bytes, offset);
-  }
+  chat.fold.add(file.name, bytes, offset);
 }
 
 /**
@@ -1990,62 +2232,60 @@ function wrote(
  * and `replaced` when the bytes last folded of it are no longer where they
  * were, whatever its size.
  */
-function grownInto(
-  chat: OpenChat,
+async function grownInto(
+  chat: Pick<OpenChat, "dir" | "fold">,
   name: string,
 ): Promise<"grew" | "kept" | "replaced"> {
-  const previous = chat.catchingUp.get(name) ?? Promise.resolve();
-  const next = previous.then(async () => {
-    const start = chat.fold.cursor(name).offset;
-    const tail = chat.fold.tail(name);
-    let handle: fs.FileHandle;
-    try {
-      handle = await fs.open(path.join(chat.dir, name), "r");
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        "code" in error &&
-        error.code === "ENOENT"
-      ) {
-        return "kept";
-      }
-      throw error;
+  const start = chat.fold.cursor(name).offset;
+  const tail = chat.fold.tail(name);
+  let handle: fs.FileHandle;
+  try {
+    handle = await fs.open(path.join(chat.dir, name), "r");
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return "kept";
     }
-    try {
-      const { size } = await handle.stat();
-      if (size < start) {
-        return "replaced";
-      }
-      const from = start - tail.length;
-      const bytes = Buffer.alloc(size - from);
-      await handle.read(bytes, 0, bytes.length, from);
-      if (!bytes.subarray(0, tail.length).equals(tail)) {
-        return "replaced";
-      }
-      if (size === start) {
-        return "kept";
-      }
-      chat.fold.add(name, bytes, from);
-      return "grew";
-    } finally {
-      await handle.close();
+    throw error;
+  }
+  try {
+    const { size } = await handle.stat();
+    if (size < start) {
+      return "replaced";
     }
-  });
+    const from = start - tail.length;
+    const bytes = Buffer.alloc(size - from);
+    await handle.read(bytes, 0, bytes.length, from);
+    if (!bytes.subarray(0, tail.length).equals(tail)) {
+      return "replaced";
+    }
+    if (size === start) {
+      return "kept";
+    }
+    chat.fold.add(name, bytes, from);
+    return "grew";
+  } finally {
+    await handle.close();
+  }
+}
+
+/** Runs a read of a file into the chat's fold behind those of it under way. */
+function inTurn<T>(
+  chat: OpenChat,
+  name: string,
+  read: () => Promise<T>,
+): Promise<T> {
+  const next = (chat.catchingUp.get(name) ?? Promise.resolve()).then(read);
   chat.catchingUp.set(name, next.catch(noop));
   return next;
 }
 
 /** Reads the file into the fold from where the fold stopped, when its writes reach past that. */
-async function caughtUp(
-  chat: OpenChat,
-  file: FileState<unknown>,
-): Promise<void> {
+async function caughtUp(chat: OpenChat, file: OwnFile): Promise<void> {
   const { name } = file;
-  if (name === undefined || chat.fold.cursor(name).offset >= file.end) {
+  if (chat.fold.cursor(name).offset >= file.end) {
     return;
   }
-  const previous = chat.catchingUp.get(name) ?? Promise.resolve();
-  const next = previous.then(async () => {
+  await inTurn(chat, name, async () => {
     const start = chat.fold.cursor(name).offset;
     const handle = await fs.open(path.join(chat.dir, name), "r");
     try {
@@ -2060,8 +2300,14 @@ async function caughtUp(
       await handle.close();
     }
   });
-  chat.catchingUp.set(name, next.catch(noop));
-  await next;
+}
+
+/** The chat an entry holds, once the calls waiting for it to be folded have run and queued their writes. */
+async function onceFolded(entry: ChatEntry): Promise<OpenChat | undefined> {
+  if (!entry.open || entry.waiting > 0) {
+    await entry.ready?.catch(noop);
+  }
+  return entry.open;
 }
 
 async function settled(chat: OpenChat): Promise<void> {
@@ -2081,257 +2327,6 @@ async function recordFiles(dir: string): Promise<string[]> {
     }
     throw error;
   }
-}
-
-/** The fold with what is queued over it, sessions only queued so far included. */
-function withPending(
-  chat: FoldedChat,
-  pending: ReadonlyMap<StoreId.Session, PendingSession>,
-  chatId: ChatId,
-  device: DeviceId,
-): FoldedChat {
-  if (pending.size === 0) {
-    return chat;
-  }
-  const sessions = new Map(
-    chat.sessions.map((session) => [session.id, session]),
-  );
-  for (const [sessionId, queued] of pending) {
-    const base =
-      sessions.get(sessionId) ??
-      (queued.header && startedSession(chatId, queued.header.value));
-    if (base) {
-      sessions.set(sessionId, overlaid(base, queued, device));
-    }
-  }
-  return {
-    sessions: [...sessions.values()].toSorted((a, b) => byId(a.id, b.id)),
-  };
-}
-
-function startedSession(
-  chatId: ChatId,
-  {
-    app,
-    at,
-    createdAt,
-    forkedAt,
-    handle,
-    id,
-    parent,
-    startedAs,
-  }: SessionStart & {
-    app: string;
-    at: Date;
-  },
-): FoldedSession {
-  return {
-    app,
-    chat: chatId,
-    createdAt,
-    earlierVersions: new Map(),
-    forked: false,
-    replacedBaselines: [],
-    ...(forkedAt !== undefined && { forkedAt }),
-    ...(handle !== undefined && { handle }),
-    id,
-    messages: [],
-    ...(parent !== undefined && { parent }),
-    settings: {},
-    ...(startedAs !== undefined && { startedAs }),
-    updatedAt: at,
-    writtenBy: new Map(),
-  };
-}
-
-function overlaid(
-  session: FoldedSession,
-  queued: PendingSession,
-  device: DeviceId,
-): FoldedSession {
-  const messages = new Map(
-    session.messages.map((message) => [message.id, message]),
-  );
-  const writtenBy = new Map(session.writtenBy);
-  for (const { value } of queued.messages.values()) {
-    messages.set(value.id, {
-      ...value,
-      parts: messages.get(value.id)?.parts ?? [],
-    });
-    writtenBy.set(value.id, device);
-  }
-  const partsByMessage = new Map<StoreId.Message, SessionMessagePart.Type[]>();
-  for (const { value } of queued.parts.values()) {
-    const list = partsByMessage.get(value.metadata.messageId) ?? [];
-    list.push(value);
-    partsByMessage.set(value.metadata.messageId, list);
-  }
-  for (const [messageId, parts] of partsByMessage) {
-    const message = messages.get(messageId);
-    if (!message) {
-      continue;
-    }
-    const merged = new Map(
-      message.parts.map((part) => [part.metadata.id, part]),
-    );
-    for (const part of parts) {
-      merged.set(part.metadata.id, part);
-      writtenBy.set(part.metadata.id, device);
-    }
-    messages.set(messageId, {
-      ...message,
-      parts: [...merged.values()].toSorted((a, b) =>
-        byId(a.metadata.id, b.metadata.id),
-      ),
-    });
-  }
-  for (const id of queued.retracted.keys()) {
-    for (const part of messages.get(id)?.parts ?? []) {
-      writtenBy.delete(part.metadata.id);
-    }
-    messages.delete(id);
-    writtenBy.delete(id);
-  }
-  let settings = session.settings;
-  for (const { value } of queued.settings.values()) {
-    settings = withSetting(settings, value);
-  }
-  const { stopped: _stopped, ...rest } = session;
-  const asked = deviceAsksOverlaid(session, queued);
-  const ordered = inRunOrder(
-    [...messages.values()].toSorted((a, b) => byId(a.id, b.id)),
-    { deviceAsks: asked.deviceAsks ?? session.deviceAsks, writtenBy },
-  );
-  const stops = [
-    ...(session.stops ?? []).filter(
-      (stop) => !queued.stopped || stop.device !== device,
-    ),
-    ...(queued.stopped ? [queued.stopped.value] : []),
-  ];
-  const stopped = standingStop(stops, ordered, writtenBy);
-  return {
-    ...rest,
-    settings,
-    messages: ordered,
-    ...(queued.rollover && { rollover: queued.rollover.value }),
-    ...(queued.sites && { sites: queued.sites.value }),
-    ...(stopped && { stopped }),
-    ...(stops.length > 0 && { stops }),
-    ...asksOverlaid(session, queued),
-    ...asked,
-    ...ticksOverlaid(session, queued),
-    ...cardEditsOverlaid(session, queued),
-    updatedAt: new Date(Math.max(session.updatedAt.getTime(), queued.at)),
-    writtenBy,
-  };
-}
-
-/** A session's asks and answers with this device's queued ones over them. */
-function asksOverlaid(
-  session: FoldedSession,
-  queued: PendingSession,
-): Pick<FoldedSession, "answers" | "asks"> {
-  if (queued.asks.size === 0 && queued.answers.size === 0) {
-    return {};
-  }
-  const asks = new Map((session.asks ?? []).map((ask) => [ask.id, ask]));
-  for (const { value } of queued.asks.values()) {
-    asks.set(value.id, value);
-  }
-  return {
-    answers: [...(session.answers ?? []), ...queued.answers.values()],
-    asks: [...asks.values()],
-  };
-}
-
-/** A session's device asks and answers with this device's queued ones over them. */
-function deviceAsksOverlaid(
-  session: FoldedSession,
-  queued: PendingSession,
-): Pick<FoldedSession, "deviceAnswers" | "deviceAsks"> {
-  if (queued.deviceAsks.size === 0 && queued.deviceAnswers.size === 0) {
-    return {};
-  }
-  const asks = new Map((session.deviceAsks ?? []).map((ask) => [ask.id, ask]));
-  for (const { value } of queued.deviceAsks.values()) {
-    asks.set(value.id, value);
-  }
-  return {
-    deviceAnswers: [
-      ...(session.deviceAnswers ?? []),
-      ...queued.deviceAnswers.values(),
-    ],
-    deviceAsks: [...asks.values()],
-  };
-}
-
-/** A session's ticks with this device's queued ones over them. */
-function ticksOverlaid(
-  session: FoldedSession,
-  queued: PendingSession,
-): Pick<FoldedSession, "ticks"> {
-  if (queued.ticks.size === 0) {
-    return {};
-  }
-  const ticks = new Map(
-    (session.ticks ?? []).map((tick) => [tickKey(tick), tick]),
-  );
-  for (const [key, { value }] of queued.ticks) {
-    ticks.delete(key);
-    ticks.set(key, value);
-  }
-  return { ticks: [...ticks.values()] };
-}
-
-/** A session's card edits with this device's queued ones over them. */
-function cardEditsOverlaid(
-  session: FoldedSession,
-  queued: PendingSession,
-): Pick<FoldedSession, "cardEdits"> {
-  if (queued.cardEdits.size === 0) {
-    return {};
-  }
-  const edits = new Map(
-    (session.cardEdits ?? []).map((edit) => [cardEditKey(edit), edit]),
-  );
-  for (const [key, { value }] of queued.cardEdits) {
-    edits.delete(key);
-    edits.set(key, value);
-  }
-  return { cardEdits: [...edits.values()] };
-}
-
-function withSetting(
-  settings: FoldedSettings,
-  setting: Unsequenced<SettingRecord>,
-): FoldedSettings {
-  switch (setting.field) {
-    case "archived":
-      return { ...settings, archived: setting };
-    case "choice":
-      return { ...settings, choice: setting };
-    case "computer":
-      return { ...settings, computer: setting };
-    case "model":
-      return { ...settings, model: setting };
-    case "starred":
-      return { ...settings, starred: setting };
-    case "title":
-      return { ...settings, title: setting };
-    case "project":
-      return { ...settings, project: setting };
-    case "schedule":
-      return { ...settings, schedule: setting };
-    case "unread":
-      return { ...settings, unread: setting };
-  }
-}
-
-function byId(a: string, b: string): number {
-  if (a === b) {
-    return 0;
-  }
-  return a < b ? -1 : 1;
 }
 
 /** How many bytes of its files a fold has read. */

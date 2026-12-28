@@ -1,5 +1,4 @@
 import {
-  cssZoomOf,
   fitMiddle,
   fontOf,
   layoutWidth,
@@ -375,9 +374,8 @@ export function FoldingTrail({
         const nameWidth = name ? layoutWidth(name) : 0;
         const gap =
           markOf && name
-            ? (name.getBoundingClientRect().left -
-                markOf.getBoundingClientRect().right) /
-              cssZoomOf(name)
+            ? name.getBoundingClientRect().left -
+              markOf.getBoundingClientRect().right
             : 0;
         return {
           gap,

@@ -104,7 +104,7 @@ test("the row copy survives the pointer crossing the gap to reach it", async () 
   // answers.
   await page.getByRole("button", { name: "Copy row" }).click();
   await expect
-    .element(page.getByRole("menuitem", { name: "Copy row" }))
+    .element(page.getByRole("menuitem", { name: "Copy Row" }))
     .toBeVisible();
 });
 

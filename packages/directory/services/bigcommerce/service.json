@@ -1,0 +1,19 @@
+{
+  "slug": "bigcommerce",
+  "name": "BigCommerce",
+  "tagline": "Store orders, products, and customers.",
+  "benefit": "check your orders and products",
+  "description": "Runs an online store: orders, products, and customers. Reached on the web: the user signs in to bigcommerce.com in Instrument's browser.",
+  "domain": "bigcommerce.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://login.bigcommerce.com",
+  "category": "stores",
+  "aliases": ["big commerce"],
+  "tier": "listed",
+  "examples": [
+    "Which orders haven’t shipped?",
+    "What sold best this week?",
+    "Which products are out of stock?"
+  ]
+}

@@ -1,5 +1,6 @@
 import { offerNewWindowTask } from "@/electron-main/lib/new-window-task";
 import { isSetupUp } from "@/electron-main/lib/setup-state";
+import { askToSkipSetup, canSkipSetup } from "@/electron-main/lib/skip-setup";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
 import {
@@ -26,6 +27,7 @@ import {
 import { SCREENS } from "@/shared/instrument-screens";
 import { createAppWindowMenu } from "./app-window";
 import { createOtherWindowMenu } from "./other-window";
+import { createMenuRebuilder } from "./rebuild-menu";
 import {
   isMenuItemAnswered,
   menuActionsOf,
@@ -34,26 +36,34 @@ import {
 } from "./surface-answers";
 import { setMenuUpdateReady } from "./utils";
 
+const applicationMenu = createMenuRebuilder({
+  apply: (template: MenuItemConstructorOptions[]) => {
+    Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+    publisher.publish("menu.updated", null);
+  },
+  read: readApplicationMenu,
+});
+
 export function createApplicationMenu(): void {
-  updateApplicationMenu();
+  applicationMenu.now();
 
   app.on("browser-window-focus", () => {
-    updateApplicationMenu();
+    applicationMenu.soon();
   });
   app.on("browser-window-blur", () => {
-    updateApplicationMenu();
+    applicationMenu.soon();
   });
 
   void publisher.subscribe("window.focus-changed", () => {
-    updateApplicationMenu();
+    applicationMenu.soon();
   });
 
   void publisher.subscribe("preferences.updated", () => {
-    updateApplicationMenu();
+    applicationMenu.soon();
   });
 
   void publisher.subscribe("setup.updated", () => {
-    updateApplicationMenu();
+    applicationMenu.soon();
   });
 
   // Find, Print, Info and the rest gray out where the focused window's side
@@ -61,7 +71,7 @@ export function createApplicationMenu(): void {
   onCommandsAnswered((webContentsId) => {
     const window = BrowserWindow.getFocusedWindow() ?? getAppWindow();
     if (window?.webContents.id === webContentsId) {
-      updateApplicationMenu();
+      applicationMenu.soon();
     }
   });
 
@@ -71,7 +81,7 @@ export function createApplicationMenu(): void {
     const now = JSON.stringify([canMergeWindows(), canReopenClosedAppWindow()]);
     if (now !== offered) {
       offered = now;
-      updateApplicationMenu();
+      applicationMenu.soon();
     }
   });
 
@@ -90,7 +100,7 @@ export function createApplicationMenu(): void {
 
   void publisher.subscribe("updates.status", ({ status }) => {
     if (setMenuUpdateReady(status.type === "downloaded")) {
-      updateApplicationMenu();
+      applicationMenu.soon();
     }
   });
 }
@@ -100,11 +110,22 @@ export function createApplicationMenu(): void {
  * focused on macOS, the menu bar still belongs to the app. While setup is up
  * the app behind it is out of reach, so the menu is the minimal one.
  */
-function updateApplicationMenu(): void {
+function readApplicationMenu(): {
+  key: string;
+  made: MenuItemConstructorOptions[];
+} {
   const focusedWindow = BrowserWindow.getFocusedWindow();
+  const openWindows = getAppWindows().toSorted((a, b) => a.id - b.id);
+  const recentlyClosed = recentlyClosedOf(focusedWindow ?? getAppWindow());
   const template: MenuItemConstructorOptions[] = [
     ...((focusedWindow && !isAppWindow(focusedWindow)) || isSetupUp()
-      ? createOtherWindowMenu()
+      ? createOtherWindowMenu({
+          skipSetup: canSkipSetup()
+            ? () => {
+                void askToSkipSetup();
+              }
+            : undefined,
+        })
       : createAppWindowMenu({
           canMerge: canMergeWindows(),
           canReopenClosed: canReopenClosedAppWindow(),
@@ -118,17 +139,15 @@ function updateApplicationMenu(): void {
           openHelp: () => {
             openAppScreen(SCREENS.help.href);
           },
-          openWindows: getAppWindows()
-            .toSorted((a, b) => a.id - b.id)
-            .map((window) => ({
-              focus: () => {
-                window.show();
-                window.focus();
-              },
-              isFocused: window === focusedWindow,
-              title: window.getTitle(),
-            })),
-          recentlyClosed: recentlyClosedOf(focusedWindow ?? getAppWindow()),
+          openWindows: openWindows.map((window) => ({
+            focus: () => {
+              window.show();
+              window.focus();
+            },
+            isFocused: window === focusedWindow,
+            title: window.getTitle(),
+          })),
+          recentlyClosed,
           reopenEntry: (entry) => {
             const window = focusedWindow ?? getAppWindow();
             if (window) {
@@ -153,7 +172,18 @@ function updateApplicationMenu(): void {
         })),
   ];
 
-  const menu = Menu.buildFromTemplate(template);
-  Menu.setApplicationMenu(menu);
-  publisher.publish("menu.updated", null);
+  return {
+    // The rows as they read, and what their clicks act on. An icon goes with
+    // its row's label, and is an image that says nothing here.
+    key: JSON.stringify(
+      [
+        template,
+        focusedWindow?.id,
+        openWindows.map(({ id }) => id),
+        recentlyClosed,
+      ],
+      (name, value: unknown) => (name === "icon" ? undefined : value),
+    ),
+    made: template,
+  };
 }

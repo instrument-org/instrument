@@ -15,7 +15,7 @@ import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { PushPinIcon } from "@phosphor-icons/react/PushPin";
 import { useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useRef } from "react";
 
 import { chatListOptions } from "./chat-list-query";
 import { activityLabel, byNewestChat, hasWords, type Project } from "./chats";
@@ -77,10 +77,15 @@ function useProjectEntries(): ProjectEntry[] {
  * page, pinned to the sidebar or taken out of it by its pin, and the way to
  * make another.
  */
-export function ProjectsPage() {
+export function ProjectsPage({
+  onSearch,
+  q: search,
+}: {
+  onSearch: (q: string) => void;
+  q: string;
+}) {
   const shell = useShell();
   const entries = useProjectEntries();
-  const [search, setSearch] = useState("");
   const found = entries.filter(({ project }) =>
     hasWords(search, [project.name]),
   );
@@ -121,7 +126,7 @@ export function ProjectsPage() {
                   aria-label="Search projects"
                   className="h-11 w-full rounded-xl border-0 bg-card pr-24 pl-11 text-[15px] shadow-xs transition-shadow outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-brand-500/30 dark:bg-input/30"
                   onChange={(event) => {
-                    setSearch(event.target.value);
+                    onSearch(event.target.value);
                   }}
                   onKeyDown={(event) => {
                     if (event.nativeEvent.isComposing) {
@@ -136,7 +141,7 @@ export function ProjectsPage() {
                     if (search === "") {
                       leaveField(event.currentTarget);
                     } else {
-                      setSearch("");
+                      onSearch("");
                     }
                   }}
                   placeholder="Search projects"
@@ -150,7 +155,7 @@ export function ProjectsPage() {
               <NoSearchResults
                 className="mt-10"
                 onClear={() => {
-                  setSearch("");
+                  onSearch("");
                 }}
                 words={search}
               />

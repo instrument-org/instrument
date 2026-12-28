@@ -1,0 +1,18 @@
+{
+  "slug": "clicktime",
+  "name": "ClickTime",
+  "tagline": "Timesheets and project hours.",
+  "benefit": "check and fill in your timesheet",
+  "description": "ClickTime is timesheet software for teams: hours by project and client, budgets, time off, and expenses. Reached on the web: the user signs in to clicktime.com in Instrument's browser.",
+  "domain": "clicktime.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.clicktime.com",
+  "category": "tasks",
+  "tier": "listed",
+  "examples": [
+    "Is my timesheet complete this week?",
+    "Which projects are over budget?",
+    "Who hasn’t submitted a timesheet?"
+  ]
+}

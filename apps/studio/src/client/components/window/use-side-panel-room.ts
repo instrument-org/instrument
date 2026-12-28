@@ -1,10 +1,12 @@
-import { zoomAtom } from "@/client/atoms/zoom";
-import { useAtomValue, useSetAtom } from "jotai";
+import { usePageZoom } from "@/client/lib/page-zoom";
+import { useAtomValue, useSetAtom, useStore } from "jotai";
+import { useHydrateAtoms } from "jotai/utils";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import {
   sidebarWidthAtom,
   sidePanelWidthAtom,
 } from "@/client/atoms/tab-groups";
+import { WINDOW_CARD_GAP } from "@/shared/constants";
 import { type useWindowTabs } from "./window-tabs";
 import {
   sidePanelRoomOf,
@@ -12,6 +14,8 @@ import {
   splitOpensBesidePanel,
 } from "./side-panel";
 import {
+  heldBackAtom,
+  holdBackAtom,
   sidePanelRoomAtomOf,
   sidePanelRoomChangedAtom,
   sidesFitAtomOf,
@@ -19,15 +23,35 @@ import {
   takePanelPickAcross,
 } from "./side-panel-state";
 
+/** The width a group and its side panel share: the window past the sidebar, less the ground on both sides of the card. */
+function roomPastSidebar(sidebarWidth: number) {
+  return window.innerWidth - sidebarWidth - 2 * WINDOW_CARD_GAP;
+}
+
+/**
+ * Decides the side panel's room as the window is first rendered, so a window
+ * too narrow for the panel opens without it. Called before anything reads
+ * the room (`useSidePanel`); `useSidePanelRoom` decides from then on.
+ */
+export function useSidePanelRoomAtStart(isSidebarOpen: boolean) {
+  const sidebarWidth = useAtomValue(sidebarWidthAtom);
+  const panelWidth = useAtomValue(sidePanelWidthAtom);
+  const room = roomPastSidebar(isSidebarOpen ? sidebarWidth : 0);
+  useHydrateAtoms([
+    [sidePanelRoomAtomOf(1), sidePanelRoomOf(room, panelWidth, 1)],
+    [sidePanelRoomAtomOf(2), sidePanelRoomOf(room, panelWidth, 2)],
+    [sidesFitAtomOf(1), sidesFitBesidePanel(room, panelWidth, 1)],
+    [sidesFitAtomOf(2), sidesFitBesidePanel(room, panelWidth, 2)],
+  ]);
+}
+
 export function useSidePanelRoom({
   groupUp,
   isSidebarOpen,
-  rowElement,
   windowTabs,
 }: {
   groupUp: string | undefined;
   isSidebarOpen: boolean;
-  rowElement: HTMLDivElement | null;
   windowTabs: ReturnType<typeof useWindowTabs>;
 }) {
   const sidebarWidth = useAtomValue(sidebarWidthAtom);
@@ -45,14 +69,17 @@ export function useSidePanelRoom({
   // whatever caused it, even one the person showed. A split opening in the
   // group up puts its panel away for good where each side would get less
   // than a group of one side keeps beside it, unless the split is a pick
-  // from the panel itself. The room is all the
-  // window has past the sidebar, in the app's own px, counted from the
+  // from the panel itself. The sidebar hiding brings back only a panel the
+  // sidebar took the room of as it opened; any other is held back in the
+  // group up, which takes the room, until the window is wide enough for the
+  // panel and the sidebar both. The room is all the
+  // window has past the sidebar, counted from the
   // sidebar's width rather than measured, so neither its slide nor the
   // panel's moves it, and the panel coming or going never changes the room
   // that decides it. Each time, the room is kept for a group of the other
   // count of sides as well, so a group of that count coming up draws its
   // panel in or out at once, with nothing left to decide after it is drawn.
-  const zoom = useAtomValue(zoomAtom);
+  const zoom = usePageZoom();
   const groupUpSides =
     groupUp === undefined ? 1 : windowTabs.layoutOf(groupUp).sides.length;
   const otherSides = groupUpSides === 1 ? 2 : 1;
@@ -60,18 +87,19 @@ export function useSidePanelRoom({
   const setOtherSidePanelRoom = useSetAtom(sidePanelRoomAtomOf(otherSides));
   const setSidesFit = useSetAtom(sidesFitAtomOf(groupUpSides));
   const setOtherSidesFit = useSetAtom(sidesFitAtomOf(otherSides));
+  const store = useStore();
+  const holdBack = useSetAtom(holdBackAtom);
+  const setHeldBack = useSetAtom(heldBackAtom);
+  // Whether the panel is out of the way because the sidebar opened.
+  const sidebarTookRoom = useRef(false);
+  /** Whether the room as last decided shows the group up's panel beside it. */
+  const isRoomy = () =>
+    store.get(sidePanelRoomAtomOf(groupUpSides)) &&
+    store.get(sidesFitAtomOf(groupUpSides));
   // The room as last read, by a resize or as the layout settled.
   const sidePanelRoomRead = useRef<boolean>(undefined);
   const readSidePanelRoom = useEffectEvent(() => {
-    if (!rowElement) {
-      return undefined;
-    }
-    const style = getComputedStyle(rowElement);
-    const room =
-      window.innerWidth / zoom -
-      (isSidebarOpen ? sidebarWidth : 0) -
-      Number.parseFloat(style.marginLeft) -
-      Number.parseFloat(style.marginRight);
+    const room = roomPastSidebar(isSidebarOpen ? sidebarWidth : 0);
     return {
       fits: sidesFitBesidePanel(room, sidePanelWidth, groupUpSides),
       hasRoom: sidePanelRoomOf(room, sidePanelWidth, groupUpSides),
@@ -83,8 +111,16 @@ export function useSidePanelRoom({
   const isSidesResizing = useAtomValue(sidesResizingAtom);
   const decideSidePanelRoom = useEffectEvent((isCrossing: boolean) => {
     const read = readSidePanelRoom();
-    if (read === undefined || isSidesResizing) {
+    if (isSidesResizing) {
       return;
+    }
+    const besideSidebar = roomPastSidebar(sidebarWidth);
+    if (
+      store.get(heldBackAtom).size > 0 &&
+      sidePanelRoomOf(besideSidebar, sidePanelWidth, groupUpSides) &&
+      sidesFitBesidePanel(besideSidebar, sidePanelWidth, groupUpSides)
+    ) {
+      setHeldBack(new Set<string>());
     }
     setSidesFit(read.fits);
     setOtherSidesFit(read.otherFits);
@@ -97,11 +133,14 @@ export function useSidePanelRoom({
       sidePanelRoomChanged({ hasRoom: read.hasRoom, sides: groupUpSides });
     }
     sidePanelRoomRead.current = read.hasRoom;
+    if (isRoomy()) {
+      sidebarTookRoom.current = false;
+    }
   });
   // As the window opens and as the app zooms, the room decides outright.
   useEffect(() => {
     decideSidePanelRoom(false);
-  }, [rowElement, zoom]);
+  }, [zoom]);
   useEffect(() => {
     const resized = () => {
       decideSidePanelRoom(true);
@@ -112,21 +151,37 @@ export function useSidePanelRoom({
     };
   }, []);
   const sidebarWasOpen = useRef(isSidebarOpen);
+  /** Decides for the sidebar having opened or closed, once no gutter is dragged. Answers whether it had. */
+  const sidebarMoved = useEffectEvent(() => {
+    if (isSidesResizing || sidebarWasOpen.current === isSidebarOpen) {
+      return false;
+    }
+    sidebarWasOpen.current = isSidebarOpen;
+    const wasRoomy = isRoomy();
+    const { fits, hasRoom } = readSidePanelRoom();
+    const makesRoom = !wasRoomy && fits && hasRoom;
+    if (
+      makesRoom &&
+      !sidebarTookRoom.current &&
+      groupUp !== undefined &&
+      windowTabs.groupOwn[groupUp]?.sidePanel === true
+    ) {
+      holdBack(groupUp);
+    }
+    decideSidePanelRoom(true);
+    if (isSidebarOpen && wasRoomy && !isRoomy()) {
+      sidebarTookRoom.current = true;
+    }
+    return true;
+  });
   // Before the frame the sidebar's slide starts on, so a panel that trades
   // places with it starts its own slide on that frame too.
   useLayoutEffect(() => {
-    if (sidebarWasOpen.current !== isSidebarOpen) {
-      sidebarWasOpen.current = isSidebarOpen;
-      decideSidePanelRoom(true);
-    }
+    sidebarMoved();
   }, [isSidebarOpen]);
   const putAwayForSplit = useEffectEvent((group: string) => {
     const read = readSidePanelRoom();
-    if (
-      read !== undefined &&
-      !read.opensSplit &&
-      windowTabs.groupOwn[group]?.sidePanel === true
-    ) {
+    if (!read.opensSplit && windowTabs.groupOwn[group]?.sidePanel === true) {
       windowTabs.setGroupOwn(group, { sidePanel: undefined });
     }
   });
@@ -147,7 +202,7 @@ export function useSidePanelRoom({
   }, [groupUp, groupUpSides]);
   const wasSidesResizing = useRef(isSidesResizing);
   useEffect(() => {
-    if (wasSidesResizing.current && !isSidesResizing) {
+    if (wasSidesResizing.current && !isSidesResizing && !sidebarMoved()) {
       decideSidePanelRoom(true);
     }
     wasSidesResizing.current = isSidesResizing;
@@ -157,10 +212,8 @@ export function useSidePanelRoom({
   // once.
   useEffect(() => {
     const read = readSidePanelRoom();
-    sidePanelRoomRead.current = read?.hasRoom;
-    if (read) {
-      setSidesFit(read.fits);
-      setOtherSidesFit(read.otherFits);
-    }
-  }, [rowElement, setOtherSidesFit, setSidesFit, sidePanelWidth, sidebarWidth]);
+    sidePanelRoomRead.current = read.hasRoom;
+    setSidesFit(read.fits);
+    setOtherSidesFit(read.otherFits);
+  }, [setOtherSidesFit, setSidesFit, sidePanelWidth, sidebarWidth]);
 }

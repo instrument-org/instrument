@@ -3,10 +3,13 @@ import { type SessionMessageDataPart } from "../schemas/session/message-data-par
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { type ToldDigests } from "../schemas/told";
+import { listProjects } from "./chat/projects";
 import { baselineRecorded, partsAfter } from "./last-told";
 import { type SetupChange } from "./setup-changes";
 import { type SetupSnapshot, snapshotSetup } from "./setup-snapshot";
+import { instructionsDigest } from "./transcript/instructions-changes";
 import { getWorkspaceConfig } from "./workspace-config";
+import { readWorkspaceInstructions } from "./workspace-instructions";
 
 /**
  * The kinds the agent is told about here. Memories, projects and apps have
@@ -128,6 +131,47 @@ export async function skillsToldByTurn(
       return [key, now[key] ?? null];
     }),
   );
+}
+
+/**
+ * What the session's own turn left the instructions it wrote as, for the
+ * turn's `data-setupChanges` part to carry (`instructionsChanges` reads it):
+ * each project's by its id, and the workspace's own. Only ones it wrote,
+ * and none that cannot be read just now.
+ */
+export async function instructionsToldByTurn(changes: SetupChange[]): Promise<{
+  projects?: Record<string, string>;
+  workspaceInstructions?: string;
+}> {
+  const wrote = new Set(
+    changes.flatMap(({ change, id, instructions }) =>
+      instructions && change !== "removed" ? [id] : [],
+    ),
+  );
+  const projects =
+    wrote.size === 0
+      ? []
+      : (await listProjects()).filter(
+          ({ id, instructionsNotRead }) =>
+            wrote.has(id) && !instructionsNotRead,
+        );
+  const workspace = changes.some(({ kind }) => kind === "instructions")
+    ? await readWorkspaceInstructions()
+    : undefined;
+  return {
+    ...(projects.length > 0 && {
+      projects: Object.fromEntries(
+        projects.map(({ id, instructions }) => [
+          id,
+          instructionsDigest(instructions),
+        ]),
+      ),
+    }),
+    ...(workspace &&
+      !workspace.notAtHand && {
+        workspaceInstructions: instructionsDigest(workspace.instructions),
+      }),
+  };
 }
 
 function changesBetween(

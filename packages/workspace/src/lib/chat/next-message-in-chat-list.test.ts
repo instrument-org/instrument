@@ -141,7 +141,11 @@ async function followed() {
 }
 
 /** A finished reply, after the person's message; answers with its id. */
-async function agentSays(chatId: ChatId, sessionId: StoreId.Session) {
+async function agentSays(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+  text: string,
+) {
   const createdAt = new Date();
   const id = StoreId.newMessageId();
   const saved = await ChatWrites.saveMessageWithParts(
@@ -164,7 +168,7 @@ async function agentSays(chatId: ChatId, sessionId: StoreId.Session) {
             messageId: id,
             sessionId,
           },
-          text: "Here are two.",
+          text,
           type: "text",
         },
       ],
@@ -179,14 +183,14 @@ async function agentSays(chatId: ChatId, sessionId: StoreId.Session) {
 }
 
 /** A chat with a reply it has settled on, which a window shows unless told not to. */
-async function settledChat({ inWindow = true } = {}) {
+async function settledChat({ inWindow = true, says = "Here are two." } = {}) {
   const chatId = await chatFor(StoreId.newSessionId());
   await writtenIn(chatId);
   const sessionId = sessionOfChat(chatId);
   if (!sessionId) {
     throw new Error("The chat has no session");
   }
-  const reply = await agentSays(chatId, sessionId);
+  const reply = await agentSays(chatId, sessionId, says);
   if (inWindow) {
     stop.signal.addEventListener("abort", watchNextMessage(chatId));
   }
@@ -239,6 +243,24 @@ it("asks nothing for a chat neither a window nor a phone shows", async () => {
   await vi.waitFor(() => {
     expect(said).toHaveBeenCalledWith(
       expect.stringContaining("shows no suggestions: no window"),
+    );
+  });
+
+  expect(generateText).not.toHaveBeenCalled();
+  said.mockRestore();
+});
+
+it("asks nothing while the reply's prompt card waits for its Send", async () => {
+  const { settles } = await settledChat({
+    says: "Here it is.\n\n```message\n---\nmessage: prompt\n---\nPlan the garden.\n```",
+  });
+  const said = vi.spyOn(console, "info").mockReturnValue();
+  vi.mocked(generateText).mockClear();
+
+  settles();
+  await vi.waitFor(() => {
+    expect(said).toHaveBeenCalledWith(
+      expect.stringContaining("shows no suggestions: a prompt card"),
     );
   });
 

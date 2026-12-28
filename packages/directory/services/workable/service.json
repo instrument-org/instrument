@@ -1,0 +1,18 @@
+{
+  "slug": "workable",
+  "name": "Workable",
+  "tagline": "Open jobs, candidates, and interviews.",
+  "benefit": "review candidates for your open jobs",
+  "description": "Recruiting and HR software: open jobs, candidates, and interviews. Reached on the web: the user signs in to workable.com in Instrument's browser.",
+  "domain": "workable.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://workable.com/signin",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Who applied this week?",
+    "Which candidates need a reply?",
+    "Which jobs are still open?"
+  ]
+}

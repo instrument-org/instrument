@@ -1,0 +1,20 @@
+{
+  "slug": "peoples-gas-florida",
+  "name": "Peoples Gas Florida",
+  "tagline": "Bills, payments, and autopay.",
+  "benefit": "find your gas bills and payments",
+  "description": "Peoples Gas Florida is a natural gas utility in Florida. A signed-in person has their bills, payments, and autopay settings. Reached on the web: the user signs in to peoplesgas.com in Instrument's browser.",
+  "domain": "peoplesgas.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.peoplesgas.com",
+  "signIn": "https://account.tecoenergy.com/",
+  "category": "home",
+  "aliases": ["teco peoples gas"],
+  "tier": "listed",
+  "examples": [
+    "When is my gas bill due?",
+    "How does this bill compare with last month's?",
+    "Is autopay on for my account?"
+  ]
+}

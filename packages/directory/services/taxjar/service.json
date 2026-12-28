@@ -1,0 +1,18 @@
+{
+  "slug": "taxjar",
+  "name": "TaxJar",
+  "tagline": "Sales tax reports and filing.",
+  "benefit": "check sales tax by state",
+  "description": "TaxJar calculates sales tax, tracks where a business owes it, and files returns. Reached on the web: the user signs in to taxjar.com in Instrument's browser.",
+  "domain": "taxjar.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.taxjar.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "How much sales tax did we collect last month?",
+    "Where do we need to register?",
+    "Which returns are due next?"
+  ]
+}

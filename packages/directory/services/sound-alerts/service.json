@@ -1,0 +1,18 @@
+{
+  "slug": "sound-alerts",
+  "name": "Sound Alerts",
+  "tagline": "Sounds and alerts for streams.",
+  "benefit": "check your stream alerts",
+  "description": "Sound Alerts adds sounds, alerts, overlays, and a chatbot to livestreams. Reached on the web: the user signs in to soundalerts.com in Instrument's browser.",
+  "domain": "soundalerts.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.soundalerts.com",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "Which sounds do viewers play most?",
+    "Which alerts are on?",
+    "What tips came in last stream?"
+  ]
+}

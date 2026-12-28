@@ -48,7 +48,7 @@ const FILE_EXTENSION = ".md";
 /** How long a memory's name may be. A name is a slug saying what it is about. */
 const MEMORY_NAME_MAX = 48;
 /** How much one memory may hold. A memory is a fact, not a document. */
-const MEMORY_TEXT_MAX = 2000;
+export const MEMORY_TEXT_MAX = 2000;
 
 /**
  * How long a memory's file may take to read. `Memory/` is the person's,
@@ -69,6 +69,7 @@ export class MemoryNotAtHand extends Error {
   }
 }
 
+/** A name for a new memory. A file the person named themselves can have any other. */
 export const MemoryNameSchema = z
   .string()
   .min(1)
@@ -166,7 +167,7 @@ export async function putBackMemories(
 ): Promise<void> {
   const { putBackFromTrash } = getWorkspaceConfig();
   if (!putBackFromTrash) {
-    throw new Error("Those memories can't be put back.");
+    throw new Error("Those memories can’t be restored.");
   }
   const outcomes = await Promise.allSettled(
     memories.map(async (memory) => {
@@ -288,22 +289,23 @@ export function memoryHeadline(text: string): string {
 }
 
 /**
- * One memory by name, or nothing when there is no such file. A name the
- * schema refuses is no memory either, before it reaches the path: the name
- * is joined onto the folder, and only a slug stays inside it. Throws
+ * One memory by name, or nothing when there is no such file. A person names
+ * the files they write as they like, so any name a file in the folder can
+ * have is read, and one that would lead out of it is no memory. Throws
  * {@link MemoryNotAtHand} for a file not on this computer to read at once.
  */
 export async function readMemory(
   dir: AbsolutePath,
   name: string,
 ): Promise<Memory | undefined> {
-  if (!MemoryNameSchema.safeParse(name).success) {
+  const fileName = fileNamed(name);
+  if (!fileName) {
     return undefined;
   }
   try {
     return await readMemoryFile(
       dir,
-      `${name}${FILE_EXTENSION}`,
+      fileName,
       await readMemoryRecords(dir),
       MEMORY_READ_MS,
     );
@@ -322,7 +324,10 @@ export async function saveMemory(
   dir: AbsolutePath,
   { chat, name, text }: { chat?: Memory["chat"]; name: string; text: string },
 ): Promise<{ memory: Memory; replaced: boolean }> {
-  const parsedName = MemoryNameSchema.parse(name);
+  const fileName = fileNamed(name);
+  if (!fileName) {
+    throw new Error(`"${name}" is not a name a memory can have.`);
+  }
   const body = text.trim();
   if (!body) {
     throw new Error("A memory needs some text.");
@@ -335,7 +340,6 @@ export async function saveMemory(
   // To the second, as the store says it, so the memory handed back is the
   // one a read gives.
   const at = Math.floor(Date.now() / 1000) * 1000;
-  const fileName = `${parsedName}${FILE_EXTENSION}`;
   const filePath = path.join(dir, fileName);
   // Built from the file as it is when written: front matter in it that this
   // build does not know, left by the person or another program, stays.
@@ -345,7 +349,7 @@ export async function saveMemory(
   // it on the main thread, so a file not read here at once is not written.
   await readTextPromptly(filePath, MEMORY_READ_MS).catch((error: unknown) => {
     if (error instanceof FileNotAtHand) {
-      throw new MemoryNotAtHand(parsedName);
+      throw new MemoryNotAtHand(name);
     }
   });
   rewriteFileSync(filePath, (held) => {
@@ -363,7 +367,7 @@ export async function saveMemory(
     memory: {
       at,
       ...(chat ? { chat } : {}),
-      name: parsedName,
+      name,
       path: filePath,
       text: body,
     },
@@ -387,6 +391,18 @@ async function refuseLinked(
       code: "ELOOP",
     });
   }
+}
+
+/**
+ * The file a memory by this name is in, or nothing for a name no file in the
+ * memory folder can have. The name is joined onto the folder, so one with a
+ * path in it, which could lead out of it, has none.
+ */
+function fileNamed(name: string): string | undefined {
+  const fileName = `${name}${FILE_EXTENSION}`;
+  return isMemoryFileName(fileName) && path.basename(fileName) === fileName
+    ? fileName
+    : undefined;
 }
 
 /** Whether a name in the memory folder is a memory's: Markdown, and not hidden. */

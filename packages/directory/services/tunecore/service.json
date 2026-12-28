@@ -1,0 +1,19 @@
+{
+  "slug": "tunecore",
+  "name": "TuneCore",
+  "tagline": "Your music in online stores.",
+  "benefit": "check your releases and royalties",
+  "description": "TuneCore distributes music to stores and streaming services and collects royalties and publishing income. Reached on the web: the user signs in to tunecore.com in Instrument's browser.",
+  "domain": "tunecore.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://web.tunecore.com/dashboard",
+  "signIn": "https://web.tunecore.com/login",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "How much did I earn this month?",
+    "Which song gets the most streams?",
+    "Is my new release live yet?"
+  ]
+}

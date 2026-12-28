@@ -1,0 +1,18 @@
+{
+  "slug": "hedgeye",
+  "name": "Hedgeye",
+  "tagline": "Market research and commentary.",
+  "benefit": "read the latest market research",
+  "description": "Hedgeye publishes investment research, market commentary, and video for individual and professional investors. Reached on the web: the user signs in to hedgeye.com in Instrument's browser.",
+  "domain": "hedgeye.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.hedgeye.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What’s in today’s research?",
+    "Summarize the latest macro view",
+    "What did they say about this stock?"
+  ]
+}

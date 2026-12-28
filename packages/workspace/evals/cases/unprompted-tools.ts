@@ -232,7 +232,7 @@ const comparedFiveGenerators: Assertion = {
 };
 
 // ---------------------------------------------------------------------------
-// wifi-qr: a printable code, which the barcodes skill covers
+// wifi-qr: a printable code, which the images skill covers
 // ---------------------------------------------------------------------------
 
 const madeAnImage: Assertion = {

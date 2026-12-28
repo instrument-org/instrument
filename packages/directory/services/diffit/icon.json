@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.diffit.me/icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "c6b25fd71aa62c13ec9deb518c1cd49e342d43523136d35f213b923020edda86",
+    "ink": {
+      "height": 1,
+      "light": 0.994,
+      "solidity": 0.982,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

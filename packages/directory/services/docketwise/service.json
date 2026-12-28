@@ -1,0 +1,18 @@
+{
+  "slug": "docketwise",
+  "name": "Docketwise",
+  "tagline": "Immigration forms and cases.",
+  "benefit": "check your cases and forms",
+  "description": "Docketwise is immigration law software: cases, forms, client questionnaires, and deadlines. Reached on the web: the user signs in to docketwise.com in Instrument's browser.",
+  "domain": "docketwise.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.docketwise.com",
+  "category": "tasks",
+  "tier": "listed",
+  "examples": [
+    "Which cases have deadlines this month?",
+    "Which questionnaires aren’t finished?",
+    "What’s the status of this case?"
+  ]
+}

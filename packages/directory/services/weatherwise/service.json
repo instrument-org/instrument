@@ -1,0 +1,18 @@
+{
+  "slug": "weatherwise",
+  "name": "WeatherWise",
+  "tagline": "Detailed weather radar.",
+  "benefit": "check the radar for your area",
+  "description": "WeatherWise is a free weather radar viewer with high-resolution radar, satellite, and storm data. It opens without an account. Reached on the web at web.weatherwise.app in Instrument's browser.",
+  "domain": "weatherwise.app",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://web.weatherwise.app",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Is a storm heading my way?",
+    "Show the radar for my area",
+    "Are there any warnings near me?"
+  ]
+}

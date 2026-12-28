@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://id.cebroker.com/assets/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "4d5c3682b1edc8bbe986363c81433f8e280515c56d7690518b604f6d879dc215",
+    "ink": {
+      "height": 1,
+      "light": 0.183,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

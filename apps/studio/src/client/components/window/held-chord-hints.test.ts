@@ -102,32 +102,23 @@ describe("createModifierHold", () => {
     expect(seen).toEqual(["groups", undefined]);
   });
 
-  it("keeps the group numbers up through a press in the peeked sidebar until the modifier is let go", () => {
-    const keys = hold();
-    keys.keydown(key("Meta"));
-    vi.advanceTimersByTime(500);
-    keys.pointerdown({ isInPeek: true });
-    keys.keydown(key("Control"));
-    vi.advanceTimersByTime(500);
-    keys.pointerdown({ isInPeek: true });
-    keys.pointerdown({ isInPeek: true });
-    expect(seen).toEqual(["tabs", undefined, "groups"]);
-    keys.keyup();
-    keys.pointerdown({ isInPeek: true });
-    expect(seen).toEqual(["tabs", undefined, "groups", undefined]);
-  });
-
-  it("keeps the group numbers up through group chords until the modifier is let go", () => {
-    const keys = hold();
-    keys.keydown(key("Control"));
-    vi.advanceTimersByTime(500);
-    keys.keydown(key("2", { ctrlKey: true }));
-    keys.keyup({ key: "2" });
-    keys.groupChord();
-    expect(seen).toEqual(["groups"]);
-    keys.keyup({ key: "Control" });
-    expect(seen).toEqual(["groups", undefined]);
-  });
+  it.each([
+    { chord: { ctrlKey: true }, isMac: true, modifier: "Control" },
+    { chord: { altKey: true }, isMac: false, modifier: "Alt" },
+  ])(
+    "keeps the group numbers up through group chords until $modifier is let go",
+    ({ chord, isMac, modifier }) => {
+      const keys = hold(isMac);
+      keys.keydown(key(modifier));
+      vi.advanceTimersByTime(500);
+      keys.keydown(key("2", chord));
+      keys.keyup({ key: "2" });
+      keys.groupChord();
+      expect(seen).toEqual(["groups"]);
+      keys.keyup({ key: modifier });
+      expect(seen).toEqual(["groups", undefined]);
+    },
+  );
 
   it("lets a quick group chord show nothing, and a tab chord end the tab numbers", () => {
     const keys = hold();
@@ -142,62 +133,11 @@ describe("createModifierHold", () => {
     expect(seen).toEqual(["tabs", undefined]);
   });
 
-  describe("peeking the sidebar", () => {
-    let peeks: boolean[];
-    const peekHold = (isMac = true) =>
-      createModifierHold({
-        isMac,
-        onChange: (hint, peeking) => {
-          seen.push(hint);
-          peeks.push(peeking);
-        },
-      });
-    beforeEach(() => {
-      peeks = [];
-    });
-
-    it("peeks for a group hold begun outside a text field, and stops on release", () => {
-      const keys = peekHold();
-      keys.keydown(key("Control"), { isTyping: false });
-      vi.advanceTimersByTime(500);
-      keys.keyup({ key: "Control" });
-      expect(peeks).toEqual([true, false]);
-    });
-
-    it.each([
-      { case: "a text field has focus", options: { isTyping: true } },
-      { case: "where the key landed is unknown", options: undefined },
-    ])("shows the group numbers without a peek when $case", ({ options }) => {
-      const keys = peekHold();
-      keys.keydown(key("Control"), options);
-      vi.advanceTimersByTime(500);
-      expect(seen).toEqual(["groups"]);
-      expect(peeks).toEqual([false]);
-    });
-
-    it("never peeks for the tab numbers", () => {
-      const keys = peekHold();
-      keys.keydown(key("Meta"), { isTyping: false });
-      vi.advanceTimersByTime(500);
-      expect(peeks).toEqual([false]);
-    });
-
-    it("peeks for Alt off a Mac", () => {
-      const keys = peekHold(false);
-      keys.keydown(key("Alt"), { isTyping: false });
-      vi.advanceTimersByTime(500);
-      keys.keydown(key("3", { altKey: true }));
-      keys.pointerdown();
-      expect(seen).toEqual(["groups", undefined]);
-      expect(peeks).toEqual([true, false]);
-    });
-  });
-
   // Off a Mac, Alt over a link is the start of an Alt-click, whose line the
   // link's tooltip shows instead.
   it("shows no group numbers for Alt held on an item an Alt-click opens outside", () => {
     const keys = hold(false);
-    keys.keydown(key("Alt"), { isOnOutsideItem: true, isTyping: false });
+    keys.keydown(key("Alt"), { isOnOutsideItem: true });
     vi.advanceTimersByTime(1000);
     expect(seen).toEqual([]);
   });

@@ -1,4 +1,4 @@
-import { CHAT_VARIABLE } from "../../constants";
+import { CHAT_VARIABLE, FOLDER_VARIABLES } from "../../constants";
 import { INSTRUMENT_COMMAND } from "./instrument-command";
 
 /**
@@ -13,6 +13,12 @@ export const CHATS_COMMAND = {
     "The user's chats: their history turn by turn, which need them, and rename, archive, file, mark read or stop them.",
   word: "chats",
 } as const;
+
+/** The chat's own records, as its shell spells the folder. */
+export const OWN_RECORD_FOLDER = `"$${FOLDER_VARIABLES.chats}/$${CHAT_VARIABLE}"`;
+
+/** What `chats history` ends with, so a search that finds nothing is not read as nothing kept. */
+export const THIS_CHAT_LEFT_OUT = `This chat is not in the list. Everything said and done in it, what each command printed included, is in ${OWN_RECORD_FOLDER}.`;
 
 /** Why a task's `instrument chats` does nothing: the chat organizes, from what the task reports. */
 export const CHATS_ARE_THE_CHATS =

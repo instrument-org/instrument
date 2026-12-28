@@ -61,6 +61,7 @@ export type LinkMenuRowId =
   | "rename"
   | "saveAs"
   | "share"
+  | "showInFileManager"
   | "showInFiles"
   | "showPackageContents"
   | "trash";
@@ -105,6 +106,8 @@ export interface LinkSurface {
   savesAs?: boolean;
   /** Hands it to the system's share menu. */
   shares?: boolean;
+  /** Shows a file or folder in the system's file manager, where `showsInFiles` shows it in the window's own Files. */
+  showsInFileManager?: boolean;
   /** Shows a file or folder in the folder it is in. */
   showsInFiles?: boolean;
 }
@@ -117,12 +120,15 @@ export interface LinkSurface {
  */
 export interface FileRowWords {
   info: string;
+  showInFileManager: string;
   showInFiles: string;
   trash: string;
 }
 
 const MAC_WORDS: FileRowWords = {
   info: "Info",
+  // oxlint-disable-next-line studio/no-os-words -- a Mac's words
+  showInFileManager: "Show in Finder",
   showInFiles: "Show in Files",
   trash: "Move to Trash",
 };
@@ -355,6 +361,14 @@ export function linkMenuRows(
           },
           ...(isFile && surface.showsInFiles
             ? [{ id: "showInFiles" as const, label: words.showInFiles }]
+            : []),
+          ...(isFile && surface.showsInFileManager
+            ? [
+                {
+                  id: "showInFileManager" as const,
+                  label: words.showInFileManager,
+                },
+              ]
             : []),
           ...((isFile || kind === "web") && surface.shares
             ? [{ id: "share" as const, label: "Share…" }]

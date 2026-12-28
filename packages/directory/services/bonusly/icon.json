@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://cdn.prod.website-files.com/6425b3d54d3c387fd91bef98/663c92e293852101fda7ba28_webclip.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.469,
+      "light": 1,
+      "solidity": 0.576,
+      "width": 0.531,
+      "x": 0.234,
+      "y": 0.266
+    },
+    "digest": "d485dd4ccc3a2f149cb59e4f62b61515d2895842d266394932e50ba14d5bfd22",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -263,7 +263,7 @@ export class SimulatedFiles {
       readFile: (file: string, encoding?: BufferEncoding) =>
         this.#read(() => {
           refuseRead(file);
-          return fs.readFileSync(file, encoding);
+          return fs.readFileSync(file, { encoding });
         }),
       readdir: (
         dir: string,

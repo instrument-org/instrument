@@ -1,0 +1,93 @@
+diff --git a/packages/just-bash/src/Bash.ts b/packages/just-bash/src/Bash.ts
+--- a/packages/just-bash/src/Bash.ts
++++ b/packages/just-bash/src/Bash.ts
+@@ -750,7 +750,9 @@ export class Bash {
+ 
+   private async execInScope(
+     commandLine: string,
+-    options: (ExecOptions & { newShell?: boolean }) | undefined,
++    options:
++      | (ExecOptions & { exportEnv?: boolean; newShell?: boolean })
++      | undefined,
+     executionScope: ExecutionScope,
+     execDepth: number,
+     parentSignal: AbortSignal | undefined,
+@@ -842,13 +844,14 @@ export class Bash {
+       }
+ 
+       // Decide which variables the new shell exports to its children. Only
+-      // the host API and new shells treat `env` as the environment; internal
+-      // callers such as `env` and `time` pass the full variable map and keep
++      // the host API, new shells and `env` treat `env` as the environment;
++      // internal callers such as `time` pass the full variable map and keep
+       // the caller's export set, including prefix exports (`FOO=x time ...`).
+       // The set is always copied so an `export` in one exec does not leak
+       // into later ones. Only valid names can be exported: nested sh/bash
+       // passes positional parameters ("0", "#", "1") through env.
+-      const exportsEnv = !callerState || effectiveOptions.newShell;
++      const exportsEnv =
++        !callerState || effectiveOptions.newShell || effectiveOptions.exportEnv;
+       const exportedVars =
+         replaceEnv && exportsEnv
+           ? new Set<string>()
+diff --git a/packages/just-bash/src/commands/env/env.test.ts b/packages/just-bash/src/commands/env/env.test.ts
+--- a/packages/just-bash/src/commands/env/env.test.ts
++++ b/packages/just-bash/src/commands/env/env.test.ts
+@@ -118,3 +118,19 @@ describe("env/printenv host isolation", () => {
+     expect(result.stdout).not.toContain("/usr/local/bin");
+   });
+ });
++
++describe("what env starts", () => {
++  it.each([
++    ["env FOO=bar sh -c 'echo $FOO'", "bar\n"],
++    ["env FOO=bar sh -c 'sh -c \"echo \\$FOO\"'", "bar\n"],
++    ["env -i FOO=bar sh -c 'echo $FOO'", "bar\n"],
++    ["export FOO=a; env FOO=bar sh -c 'echo $FOO'; echo $FOO", "bar\na\n"],
++    ["export FOO=a; env -u FOO sh -c 'echo ${FOO-none}'", "none\n"],
++    ["FOO=a; env X=1 sh -c 'echo ${FOO-none}'", "none\n"],
++    ["FOO=a env X=1 sh -c 'echo $FOO$X'", "a1\n"],
++    ["FOO=a; env | grep -c ^FOO", "0\n"],
++  ])("%s", async (command, stdout) => {
++    const bash = new Bash();
++    expect(await bash.exec(command)).toMatchObject({ stderr: "", stdout });
++  });
++});
+diff --git a/packages/just-bash/src/commands/env/env.ts b/packages/just-bash/src/commands/env/env.ts
+--- a/packages/just-bash/src/commands/env/env.ts
++++ b/packages/just-bash/src/commands/env/env.ts
+@@ -74,7 +74,10 @@ export const envCommand: RuntimeCommand = {
+     if (ignoreEnv) {
+       newEnv = new Map(setVars);
+     } else {
+-      newEnv = new Map(ctx.env);
++      // What a program gets is the exported variables, never all the shell's.
++      newEnv = ctx.exportedEnv
++        ? new Map(Object.entries(ctx.exportedEnv))
++        : new Map(ctx.env);
+       // Unset variables
+       for (const name of unsetVars) {
+         newEnv.delete(name);
+@@ -118,6 +121,7 @@ export const envCommand: RuntimeCommand = {
+       cwd: ctx.cwd,
+       env: mapToRecord(newEnv),
+       replaceEnv: true,
++      exportEnv: true,
+       stdin: latin1FromBytes(ctx.stdin),
+       // ctx.stdin is already byte-shaped — forward verbatim.
+       stdinKind: "bytes",
+diff --git a/packages/just-bash/src/types.ts b/packages/just-bash/src/types.ts
+--- a/packages/just-bash/src/types.ts
++++ b/packages/just-bash/src/types.ts
+@@ -116,6 +116,11 @@ export interface CommandExecOptions {
+    * Useful for implementing `env -i` semantics safely without shell prefixes.
+    */
+   replaceEnv?: boolean;
++  /**
++   * Export every variable in `env` to what the command starts, as `env`
++   * does: its variables are its child's environment.
++   */
++  exportEnv?: boolean;
+   /**
+    * Initialize a nested shell's environment, as `sh`/`bash` do. Implies `replaceEnv`: `env`
+    * is the child's environment, so its keys are exported, and the shell

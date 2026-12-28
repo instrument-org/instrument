@@ -26,6 +26,7 @@ import { prepareModelMessages, TRANSIENT } from "../prepare-model-messages";
 import { turnRequest } from "../turn-request";
 import { isAnthropic } from "../is-anthropic";
 import { runningDevicesFolder } from "../local-records/held-copies";
+import { hasUnsentPrompt } from "../prompt-card";
 import { workspaceHasPhone } from "../records/device-file";
 import { getWorkspaceConfig } from "../workspace-config";
 import { type Chat, chatIsWorking } from "./chats";
@@ -224,7 +225,7 @@ function noteNoSuggestions(chatId: ChatId, why: string) {
  * its last reply ran on and with that reply's own request as the prefix, so
  * the provider's cache serves all of it but the instruction. Nothing is
  * asked when the person stopped the turn, a card or question waits on them,
- * or the reply failed; the model answers nothing when no next message is
+ * the reply holds a prompt card not yet sent, or the reply failed; the model answers nothing when no next message is
  * plain. Kept in memory on this computer, as what it shows at the moment, and
  * written into its `chat-list.json` for a phone (`nextMessagesOfRow`).
  */
@@ -282,6 +283,13 @@ async function suggestOnSettle(
   const model = reply?.metadata.aiGatewayModel;
   if (!reply || !model || reply.metadata.error !== undefined) {
     noteNoSuggestions(chatId, "the reply failed");
+    return;
+  }
+  // Its Send starts the chat, which the agent can't do when asked to.
+  if (
+    reply.parts.some((part) => part.type === "text" && hasUnsentPrompt(part))
+  ) {
+    noteNoSuggestions(chatId, "a prompt card waits on the person");
     return;
   }
   const signal = AbortSignal.timeout(30_000);

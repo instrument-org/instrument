@@ -1,11 +1,21 @@
-import { installKeyboardHome, setHomeFocus } from "@/client/lib/keyboard-home";
+import {
+  installKeyboardHome,
+  isPersonInPage,
+  setHomeFocus,
+} from "@/client/lib/keyboard-home";
 import { PAGE_ON_SCREEN } from "@/client/lib/keyboard-place";
+import { setPagePool } from "@/client/lib/page-keyboard";
 import { renderInBrowser } from "@/tests/render-browser";
+import { browserTargetOf, StoreId } from "@instrument-org/workspace/client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { useSideCaret } from "./use-side-caret";
+
+// The page every group but the chat shows.
+const pageTab = StoreId.newTabId();
+const pageUp = browserTargetOf(pageTab);
 
 // A page's guest, drawn on the body away from the tab that shows it.
 let guest: HTMLElement;
@@ -106,7 +116,8 @@ function Window({ first, prefix }: { first: string; prefix: string }) {
   useSideCaret({
     cardRef,
     hasKeyboard: true,
-    isCaretOnOtherSide: () => false,
+    isCaretOnOtherSide: () =>
+      document.activeElement?.closest("[data-other-side]") != null,
     isPressed,
     shown: group,
   });
@@ -125,9 +136,13 @@ function Window({ first, prefix }: { first: string; prefix: string }) {
         </div>
       ))}
       <input aria-label="Address" />
+      <div data-other-side="">
+        <input aria-label="Other side's address" />
+      </div>
       <div
         data-group-side="0"
         data-keyboard=""
+        data-page-tab={group === "chat" ? undefined : pageTab}
         data-tab-up={`${prefix}-${group}`}
         ref={cardRef}
       >
@@ -178,6 +193,26 @@ it("goes back to the folder or the page, whichever the tab was last worked from"
   await go("chat");
   await go("folder");
   expect(at()).toBe("Row");
+});
+
+it("makes a page theirs that an agent's press put the keyboard in before they came to it", async () => {
+  await renderInBrowser(<Window first="chat" prefix="agent" />);
+  await frames(4);
+  setPagePool({
+    count: () => 1,
+    guestOf: () => guest,
+    guests: () => [[pageUp, guest]],
+    isShownInSlot: () => guest.hasAttribute(PAGE_ON_SCREEN),
+    readyGuestOf: () => guest,
+  });
+  // Put away, a page still becomes the active element at an agent's press.
+  guest.focus();
+  document
+    .querySelector<HTMLElement>('[role="button"][aria-label="page"]')
+    ?.click();
+  await frames(4);
+  expect(at()).toBe("page");
+  expect(isPersonInPage(guest)).toBe(true);
 });
 
 it("goes back to a page that was pressed, which only blurs the window", async () => {
@@ -235,6 +270,27 @@ it("follows a group that comes up with no press, as a link or a chord brings one
     ?.click();
   await frames(4);
   expect(at()).toBe("Reply");
+});
+
+it("leaves the other side's address field while its suggestions are open", async () => {
+  await renderInBrowser(<Window first="chat" prefix="suggestions" />);
+  await frames(4);
+  document
+    .querySelector<HTMLElement>('[aria-label="Other side\'s address"]')
+    ?.focus();
+  // What Radix marks the window with while the suggestions are up, which
+  // close as the field loses the caret.
+  const mark = document.createElement("span");
+  mark.setAttribute("data-radix-focus-guard", "");
+  document.body.append(mark);
+  try {
+    document
+      .querySelector<HTMLElement>('[role="button"][aria-label="page"]')
+      ?.click();
+    await expect.poll(at, { timeout: 1000 }).toBe("page");
+  } finally {
+    mark.remove();
+  }
 });
 
 it("keeps the keyboard when the row of the group already up is pressed", async () => {

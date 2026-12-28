@@ -1,36 +1,24 @@
 <div align="center">
-  <a href="https://instrument.work/?utm_source=github-readme&utm_content=instrument">
-    <img src=".github/assets/readme-banner.png" width="100%" alt="Instrument: AI for everyday work" />
-  </a>
-  <br />
-  <br />
+  <a href="https://instrument.work/?utm_source=github-readme&utm_content=icon"><img src=".github/assets/readme-icon.png" width="80" alt="Instrument app icon" /></a>
+  <h1>The best AI workspace for everyday work</h1>
+  <p>Instrument puts your ChatGPT, Claude or Grok subscription to use in hundreds of apps, and stores every chat and memory as plain text files on your computer.</p>
+  <p><a href="https://instrument.work/download?utm_source=github-readme&utm_content=download"><img src=".github/assets/readme-download.png" width="416" alt="Download for Mac, Windows and Linux" /></a></p>
   <p>
-    <a href="https://instrument.work/download?utm_source=github-readme&utm_content=instrument"><img alt="Download for Mac, Windows and Linux" src="https://img.shields.io/badge/Download-Mac%20%C2%B7%20Windows%20%C2%B7%20Linux-0e7869?style=for-the-badge&labelColor=0a4a42&color=0e7869" /></a>
-    <a href="https://instrument.work/discord"><img alt="Discord" src="https://img.shields.io/badge/Discord-Join-0e7869?style=for-the-badge&labelColor=0a4a42&color=0e7869&logo=discord&logoColor=white" /></a>
-    <a href="LICENSE"><img alt="Apache 2.0 license" src="https://img.shields.io/badge/License-Apache%202.0-0e7869?style=for-the-badge&labelColor=0a4a42&color=0e7869" /></a>
-    <a href="https://github.com/instrument-org/instrument/commits/main"><img alt="Commits" src="https://img.shields.io/github/commit-activity/t/instrument-org/instrument?style=for-the-badge&labelColor=0a4a42&color=0e7869&label=Commits" /></a>
-  </p>
-  <p>
-    <a href="https://instrument.work/?utm_source=github-readme&utm_content=instrument">Website</a> ·
-    <a href="https://instrument.work/download?utm_source=github-readme&utm_content=instrument">Download</a> ·
-    <a href="https://instrument.work/whats-new">What's new</a> ·
-    <a href="https://instrument.work/discord">Discord</a> ·
+    <a href="https://instrument.work/?utm_source=github-readme&utm_content=website">Website</a> ·
+    <a href="https://instrument.work/whats-new?utm_source=github-readme&utm_content=whats-new">What's new</a> ·
+    <a href="https://instrument.work/discord?utm_source=github-readme&utm_content=discord">Discord</a> ·
     <a href="https://github.com/instrument-org/instrument/discussions">Discussions</a>
   </p>
 </div>
 
-## The best AI workspace for everyday work
-
-Instrument puts your ChatGPT, Claude or Grok subscription to use in hundreds of apps, and stores every chat and memory as plain text files on your computer.
-
 <table>
   <tr>
-    <td width="50%"><img src=".github/assets/readme-native-files.webp" alt="Instrument with a chat about a Fidelity 1099 beside the Downloads folder" /></td>
-    <td width="50%"><img src=".github/assets/readme-native-verizon.webp" alt="Instrument in the dark theme with a chat that got a Verizon late fee taken off" /></td>
+    <td width="50%"><a href="https://instrument.work/?utm_source=github-readme&utm_content=screenshot-files"><img src=".github/assets/readme-native-files.webp" alt="Instrument with a chat about a Fidelity 1099 beside the Downloads folder" /></a></td>
+    <td width="50%"><a href="https://instrument.work/?utm_source=github-readme&utm_content=screenshot-websites"><img src=".github/assets/readme-native-verizon.webp" alt="Instrument in the dark theme with a chat that got a Verizon late fee taken off" /></a></td>
   </tr>
   <tr>
-    <td><b>The Finder your Mac should have shipped with.</b><br />Chat with your files, and view them in the Files pane.</td>
-    <td><b>Open websites right beside your work.</b><br />Your Chrome extensions and passkeys work too.</td>
+    <td valign="top"><b>“Add the numbers from my Fidelity 1099 to my tax spreadsheet.”</b><br />Chat with your files, and view them in the Files pane.</td>
+    <td valign="top"><b>“I paid this on Nov 3. Get the late fee taken off.”</b><br />Open websites right beside your work. Your Chrome extensions and passkeys work too.</td>
   </tr>
 </table>
 
@@ -52,11 +40,11 @@ Once a day, Instrument adds one to a count of copies in use, the same way [Brave
 
 Instrument sends a problem report only when you press Send, unless you've turned on automatic error reports.
 
-The app also gets its updates, news, app directory and model settings from our servers, and Instrument's own AI, web search and dictation go through them. The [privacy policy](https://instrument.work/privacy) covers the rest.
+The app also gets its updates, news, app directory and model settings from our servers, and Instrument's own AI, web search and dictation go through them. The [privacy policy](https://instrument.work/privacy?utm_source=github-readme&utm_content=privacy) covers the rest.
 
 ## Community
 
-Forking Instrument or using the code as a reference? [Join the Instrument Discord](https://instrument.work/discord) to talk with the team and other builders about what you're making.
+Forking Instrument or using the code as a reference? [Join the Instrument Discord](https://instrument.work/discord?utm_source=github-readme&utm_content=community) to talk with the team and other builders about what you're making.
 
 ## Support and feedback
 

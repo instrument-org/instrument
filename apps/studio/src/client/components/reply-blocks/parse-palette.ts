@@ -18,7 +18,7 @@ const ENTRY = new RegExp(
   String.raw`^(?:[-*+]\s+|\d+[.)]\s+)?(\*\*|__)?(?<label>[^:*_]+?)(?::\1|\1:|:)\s+` +
     String.raw`\x60?(?<color>${COLOR})\x60?` +
     String.raw`(?:\s+on\s+\x60?(?<background>${COLOR})\x60?)?` +
-    String.raw`(?:\s*\((?<note>[^()]+)\)|\s+[—–-]\s+(?<dash>.+))?$`,
+    String.raw`(?:\s*\((?<note>[^()]+)\)|\s+[\u2014\u2013-]\s+(?<dash>.+))?$`,
   "iu",
 );
 

@@ -1,0 +1,19 @@
+{
+  "slug": "dropbox-sign",
+  "name": "Dropbox Sign",
+  "tagline": "Signature requests and templates.",
+  "benefit": "see who still has to sign",
+  "description": "Dropbox's electronic signatures, once called HelloSign: documents sent for signature and templates. Reached on the web: the user signs in to sign.dropbox.com in Instrument's browser.",
+  "domain": "sign.dropbox.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.hellosign.com",
+  "category": "notes",
+  "aliases": ["hellosign"],
+  "tier": "listed",
+  "examples": [
+    "Who hasn’t signed yet?",
+    "Which documents are waiting for me to sign?",
+    "Which templates do I have?"
+  ]
+}

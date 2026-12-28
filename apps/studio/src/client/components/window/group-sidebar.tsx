@@ -1,3 +1,7 @@
+import { HAS_DEVELOPER_STRIP } from "@/client/atoms/developer-strip";
+import { featuresAtom } from "@/client/atoms/features";
+import { DeveloperVersion } from "@/client/components/developer-strip/developer-version";
+import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
 import { openProjectDetails } from "@/client/atoms/project-details-modal";
 import { openSettings } from "@/client/atoms/settings-modal";
 import {
@@ -5,8 +9,6 @@ import {
   SIDEBAR_WIDTH_MAX,
   SIDEBAR_WIDTH_MIN,
 } from "@/client/atoms/tab-groups";
-import { zoomAtom } from "@/client/atoms/zoom";
-import { layoutMoveInZoom } from "@/client/lib/motion";
 import { NetworkStatusIndicator } from "@/client/components/network-status/network-status-pill";
 import { type RailBounds } from "@/client/components/studio-sidebar-rail";
 import {
@@ -17,6 +19,7 @@ import {
 import { UpdateStatusIndicator } from "@/client/components/update-status-indicator";
 import { useInlineRename } from "@/client/hooks/use-inline-rename";
 import { useLiveUser } from "@/client/hooks/use-live-user";
+import { useDropToFit } from "@/client/hooks/use-drop-to-fit";
 import { useScreenLink } from "@/client/hooks/use-screen-link";
 import { useWindowDragPress } from "@/client/hooks/use-window-drag-press";
 import { Input } from "@/client/components/ui/input";
@@ -59,7 +62,6 @@ import {
   useState,
 } from "react";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
-import { cssZoomOf } from "@/client/lib/middle-truncate";
 
 import { GroupRowMenu, type GroupRowMenuActions } from "./group-row-menu";
 import { HelpButton } from "./help-button";
@@ -84,6 +86,8 @@ import { starterNoteAtom } from "./starter-note";
 import { StarterNoteCard } from "./starter-note-card";
 import { useDeleteProject } from "./use-delete-project";
 import { NoticeToasts } from "@/client/components/help/notices";
+import { FeedbackButton } from "./feedback-button";
+import { FeedbackQuestionCard } from "./feedback-question-card";
 import { WhatsNewCard } from "./whats-new-card";
 import { projectColor } from "./project-colors";
 import { projectTint } from "./project-tint";
@@ -173,7 +177,7 @@ export function sidebarBounds(width: number): RailBounds {
  * pinned groups under a Pinned heading while there are any, a plain line, New, and the loose groups under it, newest
  * first, among them the dashed well of a project unpinned while this window
  * had groups in it, until its last group closes; at its foot, the account,
- * the update pill, History and Help. A row dragged within
+ * the update pill, Feedback, History and Help. A row dragged within
  * the list lands where it is let go, in a well, pinned among the pinned
  * rows, or loose under New, which moves its row and files no chat; one dragged out goes
  * to a window of its own or to another window's list (`pressGroupRow`). A
@@ -761,7 +765,7 @@ export function GroupSidebar({
             </GroupList>
           </ToolbarTooltipProvider>
         </div>
-        <WhatsNewCard />
+        <WhatsNewCard otherwise={<FeedbackQuestionCard />} />
         {/* The foot, the account, set off from the groups by its one line. */}
         <div className="flex shrink-0 flex-col border-t border-border/60">
           <SidebarFoot />
@@ -1018,12 +1022,10 @@ function useGroupUpInView(
       }
       const shown = list.getBoundingClientRect();
       const at = row.getBoundingClientRect();
-      // On-screen px from the rects, layout px for scrollTop.
-      const zoom = cssZoomOf(list);
       if (at.top < shown.top) {
-        list.scrollTop -= (shown.top - at.top) / zoom;
+        list.scrollTop -= shown.top - at.top;
       } else if (at.bottom > shown.bottom) {
-        list.scrollTop += (at.bottom - shown.bottom) / zoom;
+        list.scrollTop += at.bottom - shown.bottom;
       }
     });
     return () => {
@@ -1109,7 +1111,6 @@ function ListItem({
 }) {
   const isPresent = useIsPresent();
   const isReduced = useReducedMotion() === true;
-  const zoom = useAtomValue(zoomAtom);
   return (
     <motion.div
       // The gap above it opens and closes with it, so nothing moves by the
@@ -1136,7 +1137,6 @@ function ListItem({
       inert={!isPresent}
       layout="position"
       layoutDependency={pinnedKey}
-      {...(zoom === 1 ? {} : { transformTemplate: layoutMoveInZoom(zoom) })}
       // The room opens here, and the row fades in on its own inner box
       // (`chat-arrive`): the two on one box would fight over its opacity,
       // and the row would dip back as the room finished opening.
@@ -1386,6 +1386,7 @@ export function GroupRow({
   // The tab the row is named for, whose own items lead its menu; none where
   // the row goes by the group's name.
   const lead = sides && !isNamedDraft ? leadTabOf(sides, held) : undefined;
+  const isTimeShown = useAtomValue(featuresAtom).chat_times === true;
   // The lead chat being renamed in the row, in place of its title.
   const [renamingChat, setRenamingChat] = useState<ChatId>();
   const tabCount = sides?.flatMap((side) => side.tabs).length ?? 0;
@@ -1415,6 +1416,7 @@ export function GroupRow({
       held={held}
       isCloseShown={isCloseShown}
       isOnScreen={isUp}
+      isTimeShown={isTimeShown}
       name={name}
       nameField={
         naming.isEditing ? (
@@ -1679,14 +1681,27 @@ function MacSidebarTop() {
   );
 }
 
+/** What the sidebar's foot leaves out when it runs short of room. */
+const FOOT_DROPS = ["[data-foot-feedback]"];
+
 /**
  * The sidebar's foot: the person signed in, or Settings when nobody is,
  * either opening Settings and each a link to it as well (`useScreenLink`),
  * though on a Mac a press on it that moves drags the window, not the link;
- * then an update that needs seeing to, History and Help, whose corner the window's notices toast from. The space around them moves the window, as the top
+ * with a released build's version under it in developer mode (`DeveloperVersion`);
+ * then an update that needs seeing to, Feedback, History and Help, whose corner the window's notices toast from. The space around them moves the window, as the top
  * row's does.
  */
 function SidebarFoot() {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const accountRef = useRef<HTMLDivElement>(null);
+  const accountNeedRef = useRef<HTMLSpanElement>(null);
+  useDropToFit({
+    content: accountNeedRef,
+    dropOrder: FOOT_DROPS,
+    row: rowRef,
+    slot: accountRef,
+  });
   const { data: user, isPending } = useLiveUser();
   const settings = useScreenLink(SCREENS.settings.href, {
     open: () => {
@@ -1695,50 +1710,72 @@ function SidebarFoot() {
     title: SCREENS.settings.title,
   });
   const windowDrag = useWindowDragPress();
+  const isDeveloperMode = useDeveloperMode();
+  const showsVersion = isDeveloperMode && !HAS_DEVELOPER_STRIP;
+  // The name makes room under it for the version.
+  const nameClass = cn(
+    "min-w-0 truncate text-[13px] font-medium",
+    showsVersion && "-translate-y-[7px]",
+  );
   return (
-    <div className="relative flex h-11 shrink-0 items-center gap-1 pl-2 [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]">
-      <button
-        className="flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1.5 text-left hover:bg-foreground/5"
-        {...settings}
-        {...(windowDrag.isOn
-          ? {
-              onClick: (event: React.MouseEvent<HTMLElement>) => {
-                if (!windowDrag.endedInDrag(event)) {
-                  settings.onClick(event);
-                }
-              },
-              onPointerDown: windowDrag.onPointerDown,
-              onPointerMove: windowDrag.onPointerMove,
-            }
-          : {})}
-        type="button"
-      >
-        {user ? (
-          <>
-            <Avatar className="size-6 rounded-md">
-              <AvatarImage alt="" src={user.image ?? undefined} />
-              <AvatarFallback className="rounded-md text-[10px]">
-                {getInitials(user.name)}
-              </AvatarFallback>
-            </Avatar>
-            <span className="min-w-0 truncate text-[13px] font-medium">
-              {user.name}
-            </span>
-          </>
-        ) : (
-          !isPending && (
+    <div
+      className="relative flex h-11 shrink-0 items-center gap-1 pl-2 [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]"
+      ref={rowRef}
+    >
+      <div className="relative min-w-0 flex-1" ref={accountRef}>
+        <button
+          className="relative flex h-9 w-full items-center gap-1.5 rounded-lg px-1.5 text-left hover:bg-foreground/5"
+          {...settings}
+          {...(windowDrag.isOn
+            ? {
+                onClick: (event: React.MouseEvent<HTMLElement>) => {
+                  if (!windowDrag.endedInDrag(event)) {
+                    settings.onClick(event);
+                  }
+                },
+                onPointerDown: windowDrag.onPointerDown,
+                onPointerMove: windowDrag.onPointerMove,
+              }
+            : {})}
+          type="button"
+        >
+          {/* The room the account keeps: its picture and the start of a name,
+            so a long name is cut short before Feedback goes. */}
+          <span
+            aria-hidden
+            className={cn(
+              "pointer-events-none invisible absolute left-0 h-0",
+              showsVersion ? "w-40" : "w-28",
+            )}
+            ref={accountNeedRef}
+          />
+          {user ? (
             <>
-              <span className="grid size-6 shrink-0 place-items-center text-muted-foreground">
-                <GearSixIcon className="size-4" />
-              </span>
-              <span className="min-w-0 truncate text-[13px] font-medium">
-                Settings
-              </span>
+              <Avatar className="size-6 rounded-md">
+                <AvatarImage alt="" src={user.image ?? undefined} />
+                <AvatarFallback className="rounded-md text-[10px]">
+                  {getInitials(user.name)}
+                </AvatarFallback>
+              </Avatar>
+              <span className={nameClass}>{user.name}</span>
             </>
-          )
+          ) : (
+            !isPending && (
+              <>
+                <span className="grid size-6 shrink-0 place-items-center text-muted-foreground">
+                  <GearSixIcon className="size-4" />
+                </span>
+                <span className={nameClass}>Settings</span>
+              </>
+            )
+          )}
+        </button>
+        {showsVersion && (
+          <DeveloperVersion className="absolute bottom-0.5 left-8 max-w-[calc(100%-2rem)]" />
         )}
-      </button>
+      </div>
       <UpdateStatusIndicator />
+      <FeedbackButton />
       <HistoryButton />
       <HelpButton />
       <NoticeToasts />

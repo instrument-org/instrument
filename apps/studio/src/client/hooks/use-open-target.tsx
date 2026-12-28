@@ -14,13 +14,14 @@ import {
 } from "@/client/components/window/open-ask";
 import { GroupTabContext } from "@/client/components/window/group-tab";
 import { useShowRightClickMenu } from "@/client/components/window/right-click-menu";
-import { segmentsOf } from "@/shared/window/host-path";
 import { fileInfoAtAtom, lookAtAtom } from "@/client/components/window/look-at";
 import { chatOfHref, matchScreen } from "@/shared/window/window-href";
 import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
 import { copyableOf, isWebPage, type OpenTarget } from "@/shared/open-target";
 import {
   fileRowWords,
+  hasFilesView,
+  revealInFileManager,
   shareFiles,
   showInFolder,
 } from "@/client/lib/show-in-files";
@@ -48,12 +49,12 @@ import {
   linkMenuRows,
   type LinkSurface,
 } from "@/shared/link-menu";
-import { isInstrumentAddress } from "@instrument-org/shared";
+import { shownName, isInstrumentAddress } from "@instrument-org/shared";
 import { safe } from "@orpc/client";
 import { useStore } from "jotai";
 import { useContext } from "react";
 import { toast } from "@/client/lib/toast";
-import { getComputerFileUrl } from "@/client/lib/computer-file-url";
+import { getComputerFileAddress } from "@/client/lib/computer-file-url";
 import {
   fileAbsenceAt,
   fileNotHereLine,
@@ -571,9 +572,10 @@ function placeRuns(
 /**
  * What the rows a file or folder has on any menu outside Files do, by where
  * it is on this computer (`where`, worked out when a row is picked): Preview
- * over the window, Info at its corner, Show in Files, Copy Path and, on a
- * Mac, Share. Only in a window with places of its own, where the panel and
- * the card are drawn.
+ * over the window, Info at its corner, Show in Files, the system's file
+ * manager where the window has Files of its own, Copy Path and, on a Mac,
+ * Share. Preview and Info only in a window with places of its own, where the
+ * panel and the card are drawn.
  */
 export function useFileRowRuns() {
   const store = useStore();
@@ -596,15 +598,13 @@ export function useFileRowRuns() {
               found === undefined
                 ? undefined
                 : await fileAbsenceAt(
-                    getComputerFileUrl({ hostPath: found }),
+                    getComputerFileAddress(found),
                     AbortSignal.timeout(FILE_ABSENCE_ASK_MS),
                   ).catch(() => undefined);
             toast.error(fileNotHereLine(absent), { cause: error });
           });
       },
     });
-    const nameOf = (hostPath: string) =>
-      segmentsOf(hostPath).at(-1) ?? hostPath;
     return {
       copy: act((hostPath) => navigator.clipboard.writeText(hostPath)),
       ...(appWindow
@@ -616,14 +616,19 @@ export function useFileRowRuns() {
               store.set(
                 lookAtAtom,
                 kind === "folder"
-                  ? { folder: { hostPath, name: nameOf(hostPath) }, kind }
-                  : { kind, tab: { hostPath, name: nameOf(hostPath) } },
+                  ? { folder: { hostPath, name: shownName(hostPath) }, kind }
+                  : { kind, tab: { hostPath, name: shownName(hostPath) } },
               );
             }),
           }
         : {}),
       ...(isMacOS()
         ? { share: act((hostPath) => shareFiles([hostPath])) }
+        : {}),
+      ...(hasFilesView()
+        ? {
+            showInFileManager: act((hostPath) => revealInFileManager(hostPath)),
+          }
         : {}),
       showInFiles: act((hostPath) => showInFolder(hostPath, { kind })),
     };
@@ -696,7 +701,7 @@ function useTargetBookmarkRow() {
           throw new Error(`No file on this computer at ${target.path}`);
         }
         return {
-          title: title ?? segmentsOf(hostPath).at(-1) ?? hostPath,
+          title: title ?? shownName(hostPath),
           url: fileAddressOf(
             isFolder ? hostPath.replace(/[\\/]$/, "") : hostPath,
             {
@@ -985,12 +990,16 @@ function useDestinationsFor(): (
         ...(fileRows.info ? { info: fileRows.info } : {}),
         ...(fileRows.preview ? { preview: fileRows.preview } : {}),
         ...(fileRows.share ? { share: fileRows.share } : {}),
+        ...(fileRows.showInFileManager
+          ? { showInFileManager: fileRows.showInFileManager }
+          : {}),
         ...(fileRows.showInFiles ? { showInFiles: fileRows.showInFiles } : {}),
       });
       const shows = {
         info: runs.info !== undefined,
         previews: runs.preview !== undefined,
         shares: runs.share !== undefined,
+        showsInFileManager: runs.showInFileManager !== undefined,
         showsInFiles: true,
       };
       if (!openPathOnSurface) {

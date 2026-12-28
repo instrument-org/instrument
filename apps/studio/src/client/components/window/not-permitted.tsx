@@ -1,10 +1,9 @@
+import { shownName } from "@instrument-org/shared";
 import { FileSystemFolderGlyph } from "@/client/components/extend/file-system-icons";
 import { Button } from "@/client/components/ui/button";
 import { rpcClient } from "@/client/rpc/client";
 import { type ComputerRefusal } from "@instrument-org/workspace/client";
 import { useMutation } from "@tanstack/react-query";
-
-import { segmentsOf } from "@/shared/window/host-path";
 
 /**
  * The folder the system would not let this app read, and what can be done
@@ -29,7 +28,7 @@ export function NotPermitted({
   // The folder that refused, which is one above this when the account cannot
   // pass through it.
   const shut = refusal.refusedBy ?? refusal.path;
-  const name = segmentsOf(shut).at(-1) ?? shut;
+  const name = shownName(shut);
   const choose = useMutation({
     mutationFn: () =>
       rpcClient.utils.showFolderPicker.call({

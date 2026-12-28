@@ -1,0 +1,18 @@
+{
+  "slug": "destiny-item-manager",
+  "name": "Destiny Item Manager",
+  "tagline": "Gear and loadouts for Destiny 2.",
+  "benefit": "check your gear and loadouts",
+  "description": "Destiny Item Manager is a free, fan-made tool for Destiny 2 that shows and moves a player’s gear and builds loadouts. It signs in with Bungie. Reached on the web: the user signs in to destinyitemmanager.com in Instrument's browser.",
+  "domain": "destinyitemmanager.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.destinyitemmanager.com",
+  "category": "games",
+  "tier": "listed",
+  "examples": [
+    "Which weapons should I keep?",
+    "Which loadouts do I have?",
+    "What’s in my vault?"
+  ]
+}

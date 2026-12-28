@@ -11,20 +11,7 @@ import {
 } from "./app-address";
 import { siteOf } from "./same-site";
 
-// An app's `id` is its identity everywhere (the `app` command, the connection
-// record, the credential store, the UI), so keep it to a safe, predictable
-// set.
-export const AppSlugSchema = z
-  .string()
-  .min(1)
-  .max(64)
-  .regex(
-    /^[a-z0-9][a-z0-9-]*$/,
-    "Slug must be lowercase letters, digits, and hyphens",
-  )
-  .brand("AppSlug");
-
-export type AppSlug = z.output<typeof AppSlugSchema>;
+export { type AppSlug, AppSlugSchema } from "../../schemas/app-slug";
 
 // What the service calls one of its keys ("Application key"), where an app
 // takes several.
@@ -401,7 +388,7 @@ export function packageName(spec: string, runtime: "node" | "python"): string {
 // way in waits on a sign-in client of the vendor's approving (Google Drive,
 // Zoom) or that has none at all. No credential and no tools: connected means
 // the user said they are signed in, and a task works the site in a tab.
-const WebAppManifestSchema = z.strictObject({
+export const WebAppManifestSchema = z.strictObject({
   account: AccountSchema,
   // The page the sign-in opens, when it is not where the work happens.
   signIn: z

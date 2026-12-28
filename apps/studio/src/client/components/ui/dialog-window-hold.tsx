@@ -39,11 +39,13 @@ export function useDialogWindowState({
 /**
  * Tab chords dismiss a dialog only when its Escape handler permits it, or
  * run `answer` in its place where the dialog gives a close chord an answer
- * of its own.
+ * of its own. With `closesForLink`, something a link opens closes it too,
+ * without asking the Escape handler.
  */
 export function useDialogWindowHold(
   onEscapeKeyDown?: (event: KeyboardEvent) => void,
   answer?: ChordAnswer,
+  closesForLink = false,
 ) {
   const dialog = useContext(DialogWindowContext);
   const isActiveTab = useIsActiveTab();
@@ -52,6 +54,11 @@ export function useDialogWindowHold(
     key: dialog?.key,
     ancestors: dialog?.ancestors,
     ...(answer && { answers: [answer] }),
+    ...(closesForLink && {
+      closeForLink: () => {
+        dialog?.onOpenChange(false);
+      },
+    }),
     onClose: () => {
       const event = new KeyboardEvent("keydown", {
         key: "Escape",

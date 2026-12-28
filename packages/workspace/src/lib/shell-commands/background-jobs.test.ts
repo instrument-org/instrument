@@ -21,6 +21,13 @@ import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
 
 const model = createMockAIGatewayModel();
 
+// Shorter than the product's, so a program that never ends is sent to the
+// background without a real wait.
+vi.mock(import("../wait-interrupts"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  MIN_YIELD_MS: 250,
+}));
+
 /**
  * Drives the job commands the way the agent reaches them: as shell commands
  * inside a real `bash` call, against a real subprocess.

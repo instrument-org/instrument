@@ -14,7 +14,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { callRpc, waitForDriveHandle, waitIdle } from "../studio-app.mjs";
+import { callRpc, clipOf, waitForDriveHandle, waitIdle } from "../studio-app.mjs";
 import { describeNode, findNodes, indexTree, outline, placeOf, ROLES } from "./ax.mjs";
 import { parseChord } from "./keys.mjs";
 import { describeLook, menuLines } from "./look.mjs";
@@ -1462,15 +1462,7 @@ export function createWords(app, config = {}) {
       const { data } = await cdp.send("Page.captureScreenshot", {
         format: "png",
         fromSurface: true,
-        ...(clip && {
-          clip: {
-            height: clip.height + pad * 2,
-            scale: 1,
-            width: clip.width + pad * 2,
-            x: Math.max(0, clip.x - pad),
-            y: Math.max(0, clip.y - pad),
-          },
-        }),
+        ...(clip && { clip: await clipOf(cdp, clip, pad) }),
       });
       writeFileSync(out, Buffer.from(data, "base64"));
       return out;
@@ -1543,7 +1535,8 @@ export function createWords(app, config = {}) {
     step(`size ${width}x${height}`, async () => {
       await rpc("debug.drive.resize", { height, width });
       await settle();
-      return evaluate("({ width: innerWidth, height: innerHeight })");
+      // In the window's px, as it was asked for: the app zooms its page.
+      return evaluate("(({ api }, at = (px) => Math.round(px * (api?.pageZoom?.() ?? 1))) => ({ width: at(innerWidth), height: at(innerHeight) }))(window)");
     });
 
   /** @word goto(address, { newTab }): opens an app address (/chats, instrument://settings) in the tab up */

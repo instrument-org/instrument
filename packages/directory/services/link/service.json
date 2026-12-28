@@ -1,0 +1,18 @@
+{
+  "slug": "link",
+  "name": "Link",
+  "tagline": "Saved cards and online purchases.",
+  "benefit": "check your purchases and saved cards",
+  "description": "Link, from Stripe, saves payment details for faster checkout and shows purchases and subscriptions paid with it. Reached on the web: the user signs in to link.com in Instrument's browser.",
+  "domain": "link.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.link.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What did I buy this month?",
+    "Which subscriptions am I paying for?",
+    "Which cards are saved?"
+  ]
+}

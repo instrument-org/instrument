@@ -74,6 +74,7 @@ const config: KnipConfig = {
         "clang", // Xcode toolchain that links the Mac helper's native module
         "swiftc", // Xcode toolchain that builds the keychain check helper, one architecture at a time
         "lipo", // Joins the keychain check helper's architectures into one binary
+        "strip", // Takes the symbols out of packaged programs: Xcode's on macOS, binutils' on Linux (electron-builder/strip-symbols.ts)
         "plutil", // macOS tool that names the dev Electron clone (scripts/dev-supervisor.ts)
         "pgrep", // Finds WindowServer and a dev run's processes (scripts/window-server.ts, scripts/dev-supervisor.ts)
         "tail",

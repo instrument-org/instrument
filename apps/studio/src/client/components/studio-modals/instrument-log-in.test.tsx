@@ -52,6 +52,9 @@ vi.mock("@/client/rpc/client", async () => ({
     },
     claudeAccount: { live: { status: live("claude", () => account.claude) } },
     grokAccount: { live: { status: live("grok", () => ({ accounts: [] })) } },
+    preferences: {
+      live: { storedDefaultModelURI: live("defaultModel", () => null) },
+    },
     providerConfig: { live: { list: live("keys", () => account.keys) } },
   }),
 }));

@@ -7,6 +7,7 @@ import { App } from "./app";
 import { featuresAtom } from "./atoms/features";
 import { FileSystemIconSpriteSheet } from "./components/extend/file-system-icons";
 import { AppWindow } from "./components/window/app-window";
+import { chatUpAtom } from "./components/window/window-tabs";
 import { initBeforeLeaving } from "./lib/before-leaving";
 import { initBrowserNavigationNotices } from "./lib/browser-navigation-notices";
 import { initBrowserPool } from "./lib/browser-pool";
@@ -14,10 +15,12 @@ import { initExceptionCapture } from "./lib/capture-exception";
 import { installFocusRing } from "./lib/focus-ring";
 import { firstAnswers } from "./lib/first-answers";
 import { initWheelZoom } from "./lib/page-chords";
+import { installPageZoom } from "./lib/page-zoom";
 import { initNetworkStatusForwarding } from "./lib/network-status-forwarding";
 import { reportClosedRPCPort } from "./lib/report-closed-rpc-port";
 import { watchLayoutShifts } from "./lib/layout-shifts";
 import { watchScrollFades } from "./lib/scroll-fades";
+import { watchSlowChatOpens } from "./lib/slow-chat-opens";
 import { watchSlowFrames } from "./lib/slow-frames";
 import { initDebugRpcBridge } from "./lib/debug-rpc-bridge";
 import { initStudioDrive } from "./lib/studio-drive";
@@ -29,6 +32,7 @@ declare global {
 }
 
 initExceptionCapture();
+installPageZoom();
 initBeforeLeaving();
 initDebugRpcBridge();
 initNetworkStatusForwarding();
@@ -80,6 +84,10 @@ function start() {
     watchLayoutShifts();
     const frames = watchSlowFrames();
     const store = getDefaultStore();
+    watchSlowChatOpens({
+      chatUp: () => store.get(chatUpAtom),
+      subscribe: (onChange) => store.sub(chatUpAtom, onChange),
+    });
     const profileWhenFlagged = () => {
       frames.setProfiling(store.get(featuresAtom).frame_profiler === true);
     };

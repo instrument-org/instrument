@@ -35,8 +35,8 @@ const {
 } = vi.hoisted(() => ({
   // The accounts the workspace's apps are signed in as; apps are not ready while it is empty.
   appAccounts: [] as string[],
-  // The workspace's chats, and the record folder `chatDir` gives for any of them.
-  chats: { dir: "", ids: [] as string[] },
+  // The workspace's chats, the deleted ones apart, and the record folder `chatDir` gives for any of them.
+  chats: { deleted: [] as string[], dir: "", ids: [] as string[] },
   electronApp: { isPackaged: true },
   preferences: { sendErrorReportsAutomatically: false },
   publish: vi.fn(),
@@ -79,6 +79,7 @@ vi.mock("@instrument-org/workspace/electron", () => ({
     return chats.dir;
   },
   chatIds: () => chats.ids,
+  deletedChats: () => chats.deleted,
   chatSessions: () => Promise.resolve([]),
   chatStartedWithApp: () => Promise.resolve(undefined),
   listMemories: () => Promise.resolve([]),
@@ -680,6 +681,69 @@ describe("problem reports", () => {
     ).rejects.toThrow("Check your connection and try again.");
   });
 
+  // What Help says of an error can name a chat, which a report never does.
+  it("never sends what Help says of an error", async () => {
+    const send = vi.fn((_url: string, _init: RequestInit) =>
+      Promise.resolve(Response.json({ id: "r1" })),
+    );
+    vi.stubGlobal("fetch", send);
+    const problem = {
+      details: "details",
+      fingerprint: "error:f1",
+      kind: "error" as const,
+      lastAt: 5,
+      shown: { body: "Check the reply in “Trip to Oslo”.", title: "Missed" },
+      title: "History left out",
+    };
+
+    expect(await reports.sendAutomatically(problem)).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+
+    preferences.sendErrorReportsAutomatically = true;
+    expect(await reports.sendAutomatically(problem)).toBe(true);
+    const body = send.mock.calls[0]?.[1].body;
+    expect(body).toContain("History left out");
+    expect(body).not.toContain("Oslo");
+  });
+
+  it("keeps a sent problem that still helps the person, and sends it once", async () => {
+    const send = vi.fn(() => Promise.resolve(Response.json({ id: "r1" })));
+    vi.stubGlobal("fetch", send);
+    const problem = {
+      details: "details",
+      kind: "error" as const,
+      lastAt: 5,
+      title: "It broke",
+    };
+    reports.addPendingProblem({
+      ...problem,
+      fingerprint: "error:helps",
+      shown: {
+        body: "Chats may be missing.",
+        evenIfSent: true,
+        title: "Chats aren’t syncing",
+        until: "chats-sync",
+      },
+    });
+    reports.addPendingProblem({
+      ...problem,
+      fingerprint: "error:does-not",
+      shown: { body: "Some may be missing.", title: "Part of a chat" },
+    });
+    preferences.sendErrorReportsAutomatically = true;
+
+    await reports.sendPendingAutomatically();
+    await reports.sendPendingAutomatically();
+
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(reports.listPendingProblems()).toMatchObject([
+      { fingerprint: "error:helps", sent: true },
+    ]);
+
+    reports.clearProblemsUntil("chats-sync");
+    expect(reports.listPendingProblems()).toEqual([]);
+  });
+
   it("holds a problem back from sending automatically while the account is unknown", async () => {
     const send = vi.fn();
     vi.stubGlobal("fetch", send);
@@ -729,12 +793,17 @@ describe("feedback", () => {
     ).toEqual(["slow read", "chats.get failed: gone"]);
   });
 
-  it("leaves the chat's id out of the diagnostics sent without the chat", async () => {
+  it("leaves the chat's id, and a deleted chat's, out of the diagnostics sent without the chat", async () => {
     // The id's brand, since the module that parses one is mocked here.
     const chatId = "2026-11-17-give-me-five-names-for-zbe0" as ChatId;
     chats.dir = fs.mkdtempSync(path.join(os.tmpdir(), "feedback-chat-"));
     chats.ids = [chatId];
-    stored.events = [crashEvent(THROW, `Couldn’t open ${chatId}`)];
+    // Undated, so nothing but the list says it is a chat's.
+    const deletedId = "allotment-shed-2";
+    chats.deleted = [deletedId];
+    stored.events = [
+      crashEvent(THROW, `Couldn’t open ${chatId} after ${deletedId}`),
+    ];
     try {
       const described = await reports.describeFeedback(chatId);
       const about = (item: typeof described.diagnostics | undefined) =>
@@ -745,9 +814,11 @@ describe("feedback", () => {
       expect(JSON.stringify(described.diagnostics.events)).toContain(chatId);
       expect(about(withoutChat)).toContain("startedWith");
       expect(JSON.stringify(withoutChat)).not.toContain(chatId);
+      expect(JSON.stringify(withoutChat)).not.toContain(deletedId);
       expect(JSON.stringify(withoutChat?.events)).toContain("[other chat]");
     } finally {
       fs.rmSync(chats.dir, { force: true, recursive: true });
+      chats.deleted = [];
       chats.dir = "";
       chats.ids = [];
       stored.events = [];

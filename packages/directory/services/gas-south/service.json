@@ -1,0 +1,19 @@
+{
+  "slug": "gas-south",
+  "name": "Gas South",
+  "tagline": "Bills, payments, and autopay.",
+  "benefit": "find your gas bills and payments",
+  "description": "Gas South is a natural gas provider in Georgia. A signed-in person has their bills, payment history, and autopay settings. Reached on the web: the user signs in to gassouth.com in Instrument's browser.",
+  "domain": "gassouth.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://manage.gassouth.com",
+  "signIn": "https://manage.gassouth.com/login/",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "When is my gas bill due?",
+    "How does this bill compare with last month's?",
+    "Is autopay on for my account?"
+  ]
+}

@@ -45,12 +45,6 @@ export function runtimeLayout(runtimeDir: string) {
      */
     config: path.join(runtimeDir, "config"),
     /**
-     * Darkline, the PDF command line, which the app downloads on the first
-     * `darkline` call and native commands only read: one folder per version
-     * (`darkline/install.ts`).
-     */
-    darkline: path.join(runtimeDir, "darkline"),
-    /**
      * The speech models dictation reads with on this computer, which the
      * person downloads (`electron-main/dictation/model-download.ts`).
      */

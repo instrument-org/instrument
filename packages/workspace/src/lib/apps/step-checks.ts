@@ -98,6 +98,11 @@ export function stepsTakenAmong(
   );
 }
 
+/** Whether only the person's word says a step is done, with nothing to check it by. */
+export function isTakenOnTrust(step: AppStep): boolean {
+  return step.check === undefined;
+}
+
 /** Whether a check passes here. One that cannot be answered, or that fails to run, does not. */
 async function checkPasses(
   check: StepCheck,

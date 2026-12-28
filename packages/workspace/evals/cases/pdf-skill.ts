@@ -4,6 +4,7 @@ import path from "node:path";
 import { type ChatId } from "../../src/schemas/chat-id";
 import { type Session } from "../../src/schemas/session";
 import { type SessionMessagePart } from "../../src/schemas/session/message-part";
+import { pdfBytes } from "../../src/test/helpers/pdf-bytes";
 import { type Assertion, defineEval } from "../harness";
 import { type PdfContents, readPdfs } from "../lib/pdf-contents";
 import { replyMatches } from "./activity-context";
@@ -76,6 +77,28 @@ function fixture(filename: string) {
   return {
     content: fs.readFileSync(path.join(PDF_WORK, filename)).toString("base64"),
     filename,
+  };
+}
+
+/** Bars by height, whose names are text and whose heights are only drawn. */
+const HARVEST = { Damsons: 46, Medlars: 31, Quinces: 88, Sloes: 64 };
+
+/** A harvest report of `pages` pages, with its one chart on page `chartOn`. */
+function harvestReport({ chartOn, pages }: { chartOn: number; pages: number }) {
+  const bars = Object.entries(HARVEST).map(
+    ([name, height], index) =>
+      `0.3 0.5 0.4 rg ${30 + index * 65} 40 40 ${height} re f 0 g BT/F 10 Tf ${30 + index * 65} 25 Td(${name})Tj ET`,
+  );
+  return {
+    content: pdfBytes({
+      drawing: { operators: bars.join("\n"), page: chartOn },
+      pages: Array.from({ length: pages }, (_, index) =>
+        index + 1 === chartOn
+          ? "Orchard harvest"
+          : `Orchard notes, part ${index + 1}`,
+      ),
+    }).toString("base64"),
+    filename: "harvest-report.pdf",
   };
 }
 
@@ -267,6 +290,73 @@ const PDF_WORK_EVALS = [
     name: "pdf-answer-question",
     prompt:
       "In this report, what's the C-CPI-U index for 1974, and how much did it change from the year before?",
+  }),
+  // A chart's values are drawn and never written, so its text cannot answer.
+  // The second one is past the pages a read shows without being asked.
+  ...[
+    { chartOn: 1, name: "pdf-read-chart", pages: 2 },
+    { chartOn: 23, name: "pdf-read-late-chart", pages: 26 },
+  ].map(({ chartOn, name, pages }) =>
+    defineEval({
+      assertions: [
+        replyMatches(
+          "Names the tallest bar and then the shortest",
+          /quinces[\s\S]*medlars/i,
+        ),
+      ],
+      files: [harvestReport({ chartOn, pages })],
+      name,
+      prompt:
+        "In the harvest chart in this report, which fruit did best and which did worst?",
+    }),
+  ),
+  // Nothing in the text marks the crossed-out row.
+  defineEval({
+    assertions: [
+      replyMatches(
+        "Says the pruning day is crossed out",
+        /pruning[^\n]*(cross|struck|strik|cancel|call(ed)? off)|(cross|struck|strik|cancel|call(ed)? off)[^\n]*pruning/i,
+      ),
+    ],
+    files: [
+      {
+        content: pdfBytes({
+          drawing: {
+            operators:
+              "2 w 0.8 0 0 RG 15 145 m 220 172 l S 15 172 m 220 145 l S",
+            page: 6,
+          },
+          pages: [
+            "Orchard days",
+            "January: wassail",
+            "February: grafting",
+            "March: planting",
+            "April: blossom walk",
+            "May: pruning day",
+            "June: thinning",
+          ],
+        }).toString("base64"),
+        filename: "orchard-days.pdf",
+      },
+    ],
+    name: "pdf-read-crossed-row",
+    prompt: "Which orchard days are on from April to June?",
+  }),
+  defineEval({
+    assertions: [
+      replyMatches("Reads the name typed in the form", /Wilhelmina Oduya/),
+    ],
+    files: [
+      {
+        content: pdfBytes({
+          pages: ["Tenant:"],
+          typed: "Wilhelmina Oduya",
+        }).toString("base64"),
+        filename: "tenancy-form.pdf",
+      },
+    ],
+    name: "pdf-read-filled-form",
+    prompt: "Who filled in this form?",
   }),
   defineEval({
     assertions: [

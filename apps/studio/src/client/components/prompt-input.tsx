@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import {
   aboutFiles,
   aboutFile,
@@ -88,12 +89,7 @@ import {
   clipboardFilesBeyondEvent,
   shouldAttachClipboardItem,
 } from "@/client/lib/paste-clipboard";
-import {
-  asFolderPath,
-  displayPath,
-  filenameFromFilePath,
-  folderLabel,
-} from "@/client/lib/path-utils";
+import { asFolderPath, displayPath } from "@/client/lib/path-utils";
 import { SKILL_LIST_STALE_TIME_MS } from "@/client/lib/skill-query";
 import { captureException } from "@/client/lib/capture-exception";
 import {
@@ -282,6 +278,8 @@ interface PromptInputProps {
   /** What goes with the words besides files, drawn first in the row attached files land in: places marked in a file, say. */
   attachmentsLead?: React.ReactNode;
   autoFocus?: boolean;
+  /** Whether a transient draft's words outlast the box, for a host that lets go of them itself (`removeTransientDraftAtom`). */
+  keepsWords?: boolean;
   /** Whether the screen showing the box is worked from it, so the keyboard lands in it as the screen comes up (`keyboard-home.ts`). */
   keyboardHome?: boolean;
   /** Where the box stops growing and the draft starts scrolling, in layout px or a CSS length in them. Null leaves the cap to the host's layout. */
@@ -355,6 +353,8 @@ interface PromptInputProps {
   /** Return can open an address or a path the box holds, as a new tab's box does. */
   opensAddresses?: boolean;
   placeholder?: string;
+  /** What the host itself puts in the box (`PromptEditor.prefilled`). */
+  prefilled?: readonly string[];
   /**
    * A chat's places, for its plus to open beside it (the web, the computer)
    * and the apps to name. Given these, the plus leads with them as tiles.
@@ -404,6 +404,7 @@ export const PromptInput = ({
   shownPath,
   attachmentsLead,
   autoFocus = false,
+  keepsWords = false,
   keyboardHome = false,
   autoResizeMaxHeight,
   folds = false,
@@ -434,6 +435,7 @@ export const PromptInput = ({
   opensAddresses,
   overlay,
   placeholder,
+  prefilled,
   places,
   ref,
   selectedSessionId,
@@ -512,6 +514,8 @@ export const PromptInput = ({
     surface: "composer",
   });
   const dictating = isDictating(dictation.phase);
+  const isSendingDictation =
+    dictation.phase.kind === "transcribing" && dictation.phase.sends === true;
   const onDictatingChangeEvent = useEffectEvent((now: boolean) => {
     onDictatingChange?.(now);
   });
@@ -564,7 +568,7 @@ export const PromptInput = ({
       void modelsRefetch();
     }
   });
-  // Dictate's chord does what a press on the microphone, then on Stop, does.
+  // Dictate's chord does what a press on the microphone, then on Done, does.
   const dictateEvent = useEffectEvent(() => {
     switch (dictation.phase.kind) {
       case "idle": {
@@ -670,6 +674,7 @@ export const PromptInput = ({
   const appsBySlug = useAppsBySlug();
   // Named with the account where the service has several, so two Gmails read apart.
   const composerApps: ComposerApp[] = (appList?.apps ?? []).map((app) => ({
+    face: appsBySlug.get(app.slug)?.face,
     icon: app.icon,
     name: appsBySlug.get(app.slug)?.title ?? app.name,
     site: app.site,
@@ -864,7 +869,7 @@ export const PromptInput = ({
   // that surface goes away or re-keys. Without this it would outlive the page
   // and follow the user to the next skill.
   const transientDraftId =
-    draftKey.scope === "transient" ? draftKey.id : undefined;
+    draftKey.scope === "transient" && !keepsWords ? draftKey.id : undefined;
   const removeTransientDraft = useSetAtom(removeTransientDraftAtom);
   useEffect(() => {
     if (transientDraftId === undefined) {
@@ -1313,16 +1318,16 @@ export const PromptInput = ({
       submitLanded(landed.how);
     }
   }, [value]);
-  // The Send button and Enter alike. While recording, the words are
-  // transcribed and appended first; while the mic opens or the words are on
-  // their way, nothing goes, so a send never leaves them behind.
+  // The Send button and Enter alike. While recording, or while the words are
+  // on their way, they are appended first; while the mic opens, nothing goes,
+  // so a send never leaves them behind.
   const send = (how?: SendHow) => {
     switch (sendDuringDictation(dictation.phase)) {
       case "send": {
         handleSubmit(how);
         break;
       }
-      case "stop-then-send": {
+      case "land-then-send": {
         dictation.stop({
           onLanded: () => {
             sendWhenLanded.current = { how };
@@ -1452,7 +1457,7 @@ export const PromptInput = ({
               ({
                 id: ulid(),
                 mimeType,
-                name: filenameFromFilePath(path),
+                name: shownName(path),
                 path,
                 size,
                 type: "file",
@@ -1719,8 +1724,9 @@ export const PromptInput = ({
                   />
                 )}
 
-                {/* While dictating: Cancel, the wave, and Stop where the
-                  microphone was. Send stays, and stops and sends, as Enter does. */}
+                {/* While dictating: Cancel, the wave, and Done where the
+                  microphone was. Send stays, and sends once the words land,
+                  as Enter does. */}
                 <div className="flex shrink-0 items-center gap-1.5">
                   <DictationControls
                     accelerator={WINDOW_SHORTCUTS.dictate.accelerator}
@@ -1763,7 +1769,8 @@ export const PromptInput = ({
                           // click, by flashing the note.
                           disabled={
                             dictating
-                              ? dictation.phase.kind !== "recording" ||
+                              ? dictation.phase.kind === "starting" ||
+                                isSendingDictation ||
                                 isLoading
                               : !canSubmit &&
                                 !onGo &&
@@ -1777,7 +1784,7 @@ export const PromptInput = ({
                           }
                           variant="brand"
                         >
-                          {isLoading ? (
+                          {isLoading || isSendingDictation ? (
                             <Spinner className="size-5" delay={0} />
                           ) : goSearches ? (
                             <MagnifyingGlassIcon className="size-5" />
@@ -1795,7 +1802,7 @@ export const PromptInput = ({
                       </TooltipTrigger>
                       {dictating ? (
                         <TooltipContent className="flex items-center gap-2">
-                          Stop and send
+                          Send
                           <ShortcutKeys accelerator="Enter" />
                         </TooltipContent>
                       ) : canSendNow && !onGo ? (
@@ -1842,7 +1849,7 @@ export const PromptInput = ({
                         hostPath={item.path}
                         icon={<SystemFolderIcon className="size-4 shrink-0" />}
                         isSelected={shownPath === item.path}
-                        label={folderLabel(item.path)}
+                        label={shownName(item.path)}
                         target={{
                           kind: "path",
                           path: asFolderPath(item.path),
@@ -1946,6 +1953,7 @@ export const PromptInput = ({
             }}
             opensAddresses={opensAddresses}
             placeholder={placeholder}
+            prefilled={prefilled}
             ref={promptEditorRef}
             skills={userInvocableSkills}
           />

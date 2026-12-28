@@ -7,7 +7,7 @@ import { noteSignedOut } from "@/electron-main/lib/notices";
 import { workspaceKeysDir } from "@/electron-main/lib/get-workspace-folder";
 import {
   keyFileDeserializer,
-  keyFileSerializer,
+  keyFileWriter,
   KEY_FILE_EXTENSION,
   KEY_STORE_NAMES,
 } from "@/electron-main/lib/key-file";
@@ -287,7 +287,7 @@ function getStore(): Store<StoreShape> {
       }),
       fileExtension: KEY_FILE_EXTENSION,
       name: KEY_STORE_NAMES.grokAccount,
-      serialize: keyFileSerializer({
+      ...keyFileWriter({
         dir: workspaceKeysDir,
         log,
         name: KEY_STORE_NAMES.grokAccount,
@@ -683,6 +683,11 @@ export async function signInWithGrok({
           ),
         );
       } catch (error) {
+        // A request that never reached xAI (`fetch` rejects with a TypeError)
+        // says nothing about the code, so the wait goes on until it expires.
+        if (error instanceof TypeError) {
+          continue;
+        }
         if (!(error instanceof TokenError)) {
           throw error;
         }

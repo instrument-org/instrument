@@ -20,13 +20,14 @@ blockExoticSubdeps: true
 
 catalog:
   "@electron/asar": ^3.4.1
+  "@embedpdf/pdfium": ^2.15.1
   "@orpc/client": ^1.17.3
   "@orpc/contract": ^1.17.3
   "@orpc/server": ^1.17.3
   "@orpc/shared": ^1.17.3
   "@orpc/tanstack-query": ^1.17.3
   # Exact, so each new patch release does not fail `pnpm dedupe --check`.
-  "@types/node": 24.13.1
+  "@types/node": 26.6.12
   "@types/react": ^19.3.3
   "@types/react-dom": ^19.3.0
   "@vitejs/plugin-react": ^6.1.2
@@ -80,10 +81,10 @@ minimumReleaseAgeExclude:
   # line ending in a space put the caret before the space; 1.44.4 puts it at
   # the end. 1.44.4 needs prosemirror-transform 1.13.
   - "prosemirror-view@1.44.4"
-  # Taken ahead of the age cutoff: Electron 45.7.0 bundles undici 7.30.2, whose
-  # fetch() a server can crash with an AssertionError (GHSA-h5rf-4xrf-76mc);
-  # 45.8.0's Node 24.24.0 carries undici 7.30.4.
-  - "electron@45.8.2"
+  # Taken ahead of the age cutoff: Electron 45.8.1 and 45.8.2 end a renderer
+  # that reads a style inside skipped contents holding a size container
+  # (electron/electron#56405), and 46 does not.
+  - "electron@46.0.0-beta.7"
   # Taken ahead of the age cutoff for two remote DoS fixes in ws's receiver:
   # decompression ran past the payload limit (GHSA-8862-65x6-997w) and many
   # small chunks were processed in quadratic time (GHSA-25qv-j4h4-x525).
@@ -163,9 +164,6 @@ patchedDependencies:
   # Its stream wrapper returns the cancel it passes on, which rejects when a
   # stopped request's body has already failed (`llm-request-stop.test.ts`).
   "@openrouter/ai-sdk-provider@3.1.0": patches/@openrouter__ai-sdk-provider@3.1.0.patch
-  # Divides its scrollbar drag's pointer offsets by CSS zoom, so a thumb drag
-  # keeps up with the pointer under the app's zoom.
-  "@radix-ui/react-scroll-area@1.4.3": patches/@radix-ui__react-scroll-area@1.4.3.patch
   conf@14.0.0: patches/conf@14.0.0.patch
   # Generated, never hand-edited: `pnpm scripts:rebuild-just-bash-patch` builds it
   # from patches/just-bash-sources/ (docs/architecture/just-bash-upstream.md).

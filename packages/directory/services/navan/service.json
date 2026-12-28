@@ -1,0 +1,32 @@
+{
+  "slug": "navan",
+  "name": "Navan",
+  "tagline": "Business travel and expenses.",
+  "benefit": "check trips and expenses",
+  "description": "Navan combines business travel booking and expenses: trips, company cards, receipts, and travel policy.",
+  "domain": "navan.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Navan MCP server",
+      "endpoint": "https://mcp.navan.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.navan.com",
+  "category": "travel",
+  "tier": "listed",
+  "examples": [
+    "What trips do I have coming up?",
+    "Which expenses need a receipt?",
+    "What did we spend on travel this quarter?"
+  ],
+  "docsUrl": "https://docs.navan.com/mcp/"
+}

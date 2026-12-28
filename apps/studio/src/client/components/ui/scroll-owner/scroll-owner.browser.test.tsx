@@ -4,7 +4,7 @@
 import { renderInBrowser } from "@/tests/render-browser";
 import { noop } from "radashi";
 import { Fragment, type RefObject, useLayoutEffect, useState } from "react";
-import { expect, it, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 
 import {
   MessageScroller,
@@ -420,6 +420,114 @@ it.each([
   later.mockRestore();
 });
 
+let resize: (size: { height?: number; width?: number }) => void = noop;
+let release: () => void = noop;
+
+/**
+ * A finished chat of one message and its reply, whose text wraps taller in a
+ * narrower pane.
+ */
+function Wrapping({ words }: { words: number }) {
+  const [size, setSize] = useState({ height: 400, width: 800 });
+  const [sent, setSent] = useState(false);
+  resize = (next) => {
+    setSize((now) => ({ ...now, ...next }));
+  };
+  send = () => {
+    setSent(true);
+  };
+  return (
+    <MessageScrollerProvider scrollPreviousItemPeek={PEEK}>
+      <MessageScroller>
+        <MessageScrollerViewport style={size}>
+          <MessageScrollerContent
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              padding: PADDING,
+            }}
+          >
+            <div />
+            {sent && (
+              <>
+                <MessageScrollerItem scrollAnchor style={{ height: 40 }} />
+                <MessageScrollerItem style={{ font: "16px/20px monospace" }}>
+                  {"word ".repeat(words)}
+                </MessageScrollerItem>
+              </>
+            )}
+          </MessageScrollerContent>
+          <Release />
+        </MessageScrollerViewport>
+      </MessageScroller>
+    </MessageScrollerProvider>
+  );
+}
+
+function Release() {
+  const { releaseAutoScroll } = useMessageScroller();
+  useLayoutEffect(() => {
+    release = releaseAutoScroll;
+  }, [releaseAutoScroll]);
+  return null;
+}
+
+const mode = () => viewport().dataset.scrollMode;
+
+it.each([
+  { change: { width: 400 }, name: "narrows" },
+  { change: { height: 250 }, name: "gets shorter" },
+])("keeps the end in view as the pane $name", async ({ change }) => {
+  // Past the window that holds the end after a chat is opened.
+  const now = performance.now.bind(performance);
+  const later = vi.spyOn(performance, "now");
+  onTestFinished(() => {
+    later.mockRestore();
+  });
+  const settle = async () => {
+    later.mockImplementation(() => now() + 10_000);
+    await frames(50);
+  };
+  // A sent message and its reply that fit, held near the top.
+  const { unmount } = await renderInBrowser(<Wrapping words={200} />);
+  await frames(50);
+  send();
+  await settle();
+  expect(mode()).toBe("anchor");
+  resize(change);
+  await frames(50);
+  expect(viewport().scrollTop).toBeGreaterThan(0);
+  expect(below()).toBeCloseTo(0, 0);
+  await unmount();
+  later.mockImplementation(now);
+
+  // At the end of a long chat, following released by opening something.
+  await renderInBrowser(<Wrapping words={1000} />);
+  await frames(50);
+  send();
+  await frames(50);
+  release();
+  viewport().scrollTop = viewport().scrollHeight;
+  await settle();
+  expect(mode()).toBe("keep");
+  resize(change);
+  await frames(50);
+  expect(below()).toBeCloseTo(0, 0);
+});
+
+it("leaves a reader who scrolled up where they are as the pane gets shorter", async () => {
+  await renderInBrowser(<Wrapping words={1000} />);
+  await frames(50);
+  send();
+  await frames(50);
+  release();
+  viewport().scrollTop = 100;
+  await frames(50);
+  resize({ height: 250 });
+  await frames(50);
+  expect(viewport().scrollTop).toBe(100);
+});
+
 let loadOlder: () => void = noop;
 
 /**
@@ -511,6 +619,7 @@ it("brings a row wholly out of view back by the least move, and leaves one partl
       top: (box?.top ?? 0) - pane.top,
     };
   };
+  await frames(50);
   viewport().scrollTop = 300;
   await frames(50);
   bringBack?.(rows[1] as HTMLElement);

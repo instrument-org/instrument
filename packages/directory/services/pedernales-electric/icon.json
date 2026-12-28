@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://mypec.com/wp-content/uploads/2023/07/Icon-PEC.svg",
+  "license": "trademark",
+  "look": {
+    "digest": "0c9c8f25026794ec51ef7ab9a93ed554cfe93e6253f61e166c2b3cd1ee02e66a",
+    "ink": {
+      "height": 0.719,
+      "light": 0,
+      "solidity": 0.535,
+      "width": 1,
+      "x": 0,
+      "y": 0.141
+    }
+  }
+}

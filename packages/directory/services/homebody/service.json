@@ -1,0 +1,18 @@
+{
+  "slug": "homebody",
+  "name": "Homebody",
+  "tagline": "Rent and requests for your apartment.",
+  "benefit": "check rent and repair requests",
+  "description": "Homebody is a resident app for renters: rent payments, maintenance requests, amenities, and renters insurance. Reached on the web: the user signs in to homebody.com in Instrument's browser.",
+  "domain": "homebody.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.homebody.com",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "When is my rent due?",
+    "What’s the status of my repair request?",
+    "Book the gym for Saturday"
+  ]
+}

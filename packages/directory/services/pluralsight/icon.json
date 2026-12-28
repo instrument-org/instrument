@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.pluralsight.com/etc.clientlibs/pluralsight/clientlibs/clientlib-site/resources/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "f0be373260c075089794dc02eab45c7cd37940ecbd56bd3a459f7583a844b3f7",
+    "ink": {
+      "height": 1,
+      "light": 0.181,
+      "solidity": 0.798,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -1,7 +1,7 @@
 {
   "slug": "atlassian",
   "name": "Atlassian",
-  "tagline": "Jira issues and Confluence pages over one sign-in.",
+  "tagline": "Jira issues and Confluence pages.",
   "benefit": "find Jira issues and search Confluence pages",
   "description": "Jira issues and Confluence pages over one sign-in.",
   "domain": "atlassian.net",
@@ -22,7 +22,15 @@
   ],
   "home": "https://home.atlassian.com",
   "category": "tasks",
-  "aliases": ["jira", "confluence", "compass", "loom"],
+  "aliases": [
+    "jira",
+    "jira software",
+    "jira service management",
+    "jira cloud",
+    "confluence",
+    "compass",
+    "loom"
+  ],
   "family": "atlassian",
   "tier": "listed",
   "rank": 41,

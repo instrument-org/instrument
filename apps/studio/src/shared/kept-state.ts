@@ -328,6 +328,9 @@ export function isDrawnPageMember(member: string): boolean {
   return member.startsWith(DRAWN_PAGE_MEMBER_PREFIX);
 }
 
+/** What a page kept under a member says of where it is drawn. */
+const KeptDrawnInSchema = z.object({ drawnIn: DrawnInSchema });
+
 /**
  * Where a page kept under a member is drawn: as its own `drawnIn` says,
  * else, for one an earlier build kept with nothing but its group's name
@@ -341,7 +344,7 @@ export function drawnInOfMember(
   if (!isDrawnPageMember(member)) {
     return undefined;
   }
-  const own = z.object({ drawnIn: DrawnInSchema }).safeParse(kept).data;
+  const own = KeptDrawnInSchema.safeParse(kept).data;
   if (own !== undefined) {
     return own.drawnIn;
   }

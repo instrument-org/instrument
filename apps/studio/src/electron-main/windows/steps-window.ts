@@ -12,6 +12,7 @@ import { artworkSquare } from "../browser-view/extension-icon";
 import { readFileOpenIcon } from "../lib/app-protocol";
 import { getMacAppIconUrl } from "../lib/file-open-target";
 import { macAppWindows, macPreventActivation } from "../lib/mac-native";
+import { getAppZoom } from "../stores/workspace/window-state";
 import { isHeldOffScreen } from "./on-screen";
 import {
   ACTION_SCHEME,
@@ -171,6 +172,10 @@ export function openStepsWindow(
           ])
         : Promise.resolve(undefined);
   const isMac = process.platform === "darwin";
+  // The app's zoom as the card comes up, which its window is sized for too.
+  const zoom = getAppZoom();
+  const cardWidth = Math.round(CARD_WIDTH * zoom);
+  const cardRoom = Math.round(CARD_ROOM * zoom);
   const window = new BrowserWindow({
     acceptFirstMouse: true,
     alwaysOnTop: true,
@@ -191,9 +196,12 @@ export function openStepsWindow(
     // On the Mac a panel shows without making Instrument the app in front.
     ...(isMac ? { type: "panel" } : {}),
     webPreferences: { partition: "steps-window", sandbox: true },
-    width: CARD_WIDTH + CARD_ROOM * 2,
+    width: cardWidth + cardRoom * 2,
   });
   windows.add(window);
+  window.webContents.on("did-navigate", () => {
+    window.webContents.setZoomFactor(zoom);
+  });
   if (isMac) {
     // A click on a panel still brings its app forward, over the app the
     // steps are for, until the window server is told otherwise.
@@ -295,10 +303,10 @@ export function openStepsWindow(
         .catch(() => undefined);
     }
     const bounds = {
-      height: cardHeight + CARD_ROOM * 2,
-      width: CARD_WIDTH + CARD_ROOM * 2,
-      x: Math.round(place.x) - CARD_ROOM,
-      y: Math.round(place.y) - CARD_ROOM,
+      height: cardHeight + cardRoom * 2,
+      width: cardWidth + cardRoom * 2,
+      x: Math.round(place.x) - cardRoom,
+      y: Math.round(place.y) - cardRoom,
     };
     if (!window.isVisible()) {
       glide = undefined;
@@ -354,7 +362,7 @@ export function openStepsWindow(
         : workAreaOf(opener.getBounds());
       stand(
         placeAlone(
-          { height: cardHeight, width: CARD_WIDTH },
+          { height: cardHeight, width: cardWidth },
           workArea,
           aloneCorner,
         ),
@@ -364,8 +372,8 @@ export function openStepsWindow(
     const now = window.getBounds();
     stand(
       placeWhereItIs(
-        { x: now.x + CARD_ROOM, y: now.y + CARD_ROOM },
-        { height: cardHeight, width: CARD_WIDTH },
+        { x: now.x + cardRoom, y: now.y + cardRoom },
+        { height: cardHeight, width: cardWidth },
         workAreaOf(now),
       ),
     );
@@ -405,7 +413,7 @@ export function openStepsWindow(
       stand(
         placeBeside(
           next.stand.beside,
-          { height: cardHeight, width: CARD_WIDTH },
+          { height: cardHeight, width: cardWidth },
           workAreaOf(next.stand.beside),
         ),
         isAnotherWindow(windowsWere, app.windows),
@@ -434,15 +442,16 @@ export function openStepsWindow(
         if (window.isDestroyed() || typeof turned !== "number") {
           return;
         }
+        const height = Math.ceil(turned * zoom);
         const resize = () => {
-          cardHeight = turned;
+          cardHeight = height;
           if (!follows) {
             standAlone();
           }
         };
         // A taller card gets its room before it grows into it; a shorter
         // one gives its room up once it has shrunk, unseen.
-        if (cardHeight === undefined || turned >= cardHeight) {
+        if (cardHeight === undefined || height >= cardHeight) {
           resize();
         } else {
           later(resize, TURN_MS);
@@ -467,7 +476,7 @@ export function openStepsWindow(
       if (window.isDestroyed()) {
         return;
       }
-      cardHeight = typeof height === "number" ? Math.ceil(height) : 200;
+      cardHeight = typeof height === "number" ? Math.ceil(height * zoom) : 200;
       // The page just loaded has no tail until the next stand gives it one.
       tail = null;
       if (!follows) {

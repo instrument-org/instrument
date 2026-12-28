@@ -4,36 +4,36 @@ import { type SessionHistory } from "./records/fold";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { type ToldDigests } from "../schemas/told";
-import { partsAfter, rolledOverAfter } from "./last-told";
+import { MEMORY_COMMAND } from "../model-text/commands/memory-command";
+import { cutText } from "./cut-note";
+import { partsInWindow } from "./last-told";
 import { learnedIn } from "./memory/learned-in";
 import {
   listMemoriesAtHand,
   type Memory,
+  MEMORY_TEXT_MAX,
   memoryDigests,
   memoryDir,
-  memoryHeadline,
+  MemoryNameSchema,
 } from "./memory/store";
 import { type SetupChange } from "./setup-changes";
 import { getWorkspaceConfig } from "./workspace-config";
 
 /** How many memories a whole note lists before the rest are counted. */
 const MEMORIES_IN_NOTE = 64;
-/** How much of a memory's first line the note carries; the whole is an `instrument memory show` away. */
-const HEADLINE_MAX = 240;
 
 /**
  * Each memory the session's model was last told of, by name, with a digest of
  * what it held, from the notes in the window it is sent: a whole note says
  * all of memory, a note of changes the memories it names, and the session's
- * own turns what they changed. The window starts at the newest rollover, so
- * what a note the cut dropped told is told again.
+ * own turns what they changed. What only a note a rollover cut told is told
+ * again.
  */
 function lastToldMemory(history: SessionHistory): ToldDigests {
-  return partsAfter(
-    history.messages,
-    ["data-memory", "data-setupChanges"],
-    rolledOverAfter(history),
-  ).reduce<ToldDigests>((known, part) => {
+  return partsInWindow(history, [
+    "data-memory",
+    "data-setupChanges",
+  ]).reduce<ToldDigests>((known, part) => {
     if (part.type === "data-memory" && part.data.tells === "whole") {
       return part.data.told;
     }
@@ -178,6 +178,13 @@ export async function memoryToldByTurn(
   );
 }
 
+/** A memory's name as one word of a command, quoted where the person's own file name needs it. */
+function asShellWord(name: string): string {
+  return MemoryNameSchema.safeParse(name).success
+    ? name
+    : `'${name.replaceAll("'", `'\\''`)}'`;
+}
+
 /** Memories as the note lists them, each by the title its chat goes by now. */
 async function noteRows(memories: Memory[]) {
   const titles = await learnedIn(memories);
@@ -187,7 +194,13 @@ async function noteRows(memories: Memory[]) {
       at: memory.at,
       ...(from ? { from } : {}),
       name: memory.name,
-      text: memoryHeadline(memory.text).slice(0, HEADLINE_MAX),
+      // On one line, as each memory is one row of the note's list, and whole
+      // for any the app saved: only a longer file written by hand is cut.
+      text: cutText(
+        memory.text.replaceAll(/\s+/g, " ").trim(),
+        MEMORY_TEXT_MAX,
+        `\`${MEMORY_COMMAND.name} show ${asShellWord(memory.name)}\` has the rest`,
+      ),
     };
   });
 }

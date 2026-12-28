@@ -9,7 +9,8 @@
 // 1. apps/studio/.env.local from its example, when there is none.
 // 2. Submodules (registry/) at the commits this checkout records, when one is
 //    missing or elsewhere: after a pull, the pointer moves and the folder
-//    does not.
+//    does not. A worktree's borrow the main checkout's history, since git
+//    would otherwise clone each submodule whole for every worktree.
 // 3. Dependencies, by `pnpm install` every time: it is the only check that
 //    cannot be fooled by state files left from another branch.
 // 4. The app directory, assembled from its folders: install assembles it
@@ -45,10 +46,37 @@ const stale = execFileSync(
   .filter((line) => line.startsWith("-") || line.startsWith("+"));
 if (stale.length > 0) {
   say("updating submodules");
+  const [gitDir = "", commonDir = ""] = execFileSync(
+    "git",
+    [
+      "-C",
+      root,
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-dir",
+      "--git-common-dir",
+    ],
+    { encoding: "utf8" },
+  )
+    .trim()
+    .split("\n");
+  const history = path.join(commonDir, "modules/registry");
+  const reference =
+    gitDir !== commonDir && existsSync(path.join(history, "objects"))
+      ? ["--reference", history]
+      : [];
   try {
     execFileSync(
       "git",
-      ["-C", root, "submodule", "update", "--init", "--recursive"],
+      [
+        "-C",
+        root,
+        "submodule",
+        "update",
+        "--init",
+        "--recursive",
+        ...reference,
+      ],
       { stdio: "inherit" },
     );
   } catch {

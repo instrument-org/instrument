@@ -19,7 +19,7 @@ import { FOLD_TRANSITION } from "./card-motion";
  *
  * The floor is set on the element as it is measured, before the frame paints,
  * so a turn never draws a frame shorter than it was. It is the observer's own
- * border-box height: layout pixels, which the window's zoom leaves alone, and
+ * border-box height,
  * fractional, since a floor rounded up to `offsetHeight` would grow the turn
  * inside the observer's callback, a resize the frame cannot deliver.
  */

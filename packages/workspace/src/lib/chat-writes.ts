@@ -18,6 +18,7 @@ import {
   type SettingChange,
   writingChatRecords,
 } from "./records/chat-records";
+import { type TurnOutcome } from "./records/recorded-turns";
 
 /**
  * What a chat is written through: its records, and nothing beside them.
@@ -227,7 +228,9 @@ export namespace ChatWrites {
 
   /**
    * One of the session's settings, in this device's settings file. A value
-   * the session already has writes nothing.
+   * the session already has writes nothing. Written once what has come in
+   * from other computers is read: one of theirs not read yet would win over
+   * this one where the clock here runs behind theirs.
    */
   export function setting(
     chatId: ChatId,
@@ -235,7 +238,12 @@ export namespace ChatWrites {
     change: SettingChange,
   ): ResultAsync<void, TypedError.Storage> {
     return records(chatId).andThen((writing) =>
-      wrote(writing.setting(chatId, sessionId, change), undefined),
+      wrote(
+        writing
+          .catchUp(chatId)
+          .then(() => writing.setting(chatId, sessionId, change)),
+        undefined,
+      ),
     );
   }
 
@@ -256,6 +264,35 @@ export namespace ChatWrites {
         writing.stopped(chatId, sessionId, by, at, { endsTurn }),
         undefined,
       ),
+    );
+  }
+
+  /**
+   * That a turn of the session began on this computer, for what `after`, the
+   * message it answers up to, brought, and for the turn ask `ask` where that
+   * message doesn't name one.
+   */
+  export function turnBegan(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    opened: { after: StoreId.Message; ask?: string | undefined },
+  ): ResultAsync<void, TypedError.Storage> {
+    return records(chatId).andThen((writing) =>
+      wrote(writing.turnBegan(chatId, sessionId, opened), undefined),
+    );
+  }
+
+  /**
+   * That this computer's turn of the session ended, and how: nothing where
+   * it has none open. Whatever ends a turn writes it before it says so.
+   */
+  export function turnEnded(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    how: TurnOutcome,
+  ): ResultAsync<void, TypedError.Storage> {
+    return records(chatId).andThen((writing) =>
+      wrote(writing.turnEnded(chatId, sessionId, how), undefined),
     );
   }
 

@@ -224,7 +224,7 @@ describe("shortPathLabel", () => {
         "~/Documents/old-report.pdf",
         "/Users/…/components/path-chip.tsx",
         "/Users/…/Q3 numbers/summary.xlsx",
-        "~/…/2026/receipts-for-the-accountant.pdf",
+        "iCloud Drive/…/receipts-for-the-accountant.pdf",
         "C:\\…\\resources\\app.asar",
         "/private/…/x.txt",
       ]

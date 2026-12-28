@@ -1,3 +1,4 @@
+import { nameOnDisk } from "@instrument-org/shared";
 import fs from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 
@@ -38,7 +39,7 @@ const OPENS_BESIDE_CHAT: ReadonlySet<string> = new Set([
 ]);
 
 function extensionOf(path: string): string {
-  const name = path.split("/").at(-1) ?? "";
+  const name = nameOnDisk(path);
   const dot = name.lastIndexOf(".");
   return dot <= 0 ? "" : name.slice(dot + 1).toLowerCase();
 }

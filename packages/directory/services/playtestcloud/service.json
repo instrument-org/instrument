@@ -1,0 +1,32 @@
+{
+  "slug": "playtestcloud",
+  "name": "PlaytestCloud",
+  "tagline": "Player tests for games.",
+  "benefit": "check your playtests and what players said",
+  "description": "PlaytestCloud runs game playtests with recorded sessions, surveys, and player research for PC, mobile, and browser games.",
+  "domain": "playtestcloud.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "PlaytestCloud MCP server",
+      "endpoint": "https://app.playtestcloud.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.playtestcloud.com",
+  "category": "games",
+  "tier": "listed",
+  "examples": [
+    "What did players get stuck on?",
+    "Which playtests finished this week?",
+    "Summarize the survey answers"
+  ],
+  "docsUrl": "https://start.playtestcloud.com/mcp"
+}

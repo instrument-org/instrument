@@ -1,0 +1,32 @@
+{
+  "slug": "local-falcon",
+  "name": "Local Falcon",
+  "tagline": "Your rank on Google Maps.",
+  "benefit": "check your local rankings",
+  "description": "Local Falcon shows where a business ranks on maps and in AI answers from points across an area.",
+  "domain": "localfalcon.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Local Falcon MCP server",
+      "endpoint": "https://mcp.localfalcon.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.localfalcon.com",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "How do we rank for our main keyword?",
+    "Where on the map are we weakest?",
+    "Which competitors rank above us?"
+  ],
+  "docsUrl": "https://www.localfalcon.com/features/mcp"
+}

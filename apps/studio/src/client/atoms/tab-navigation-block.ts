@@ -21,6 +21,7 @@ export const windowHoldsAtom = atom<
   readonly {
     answers?: readonly ChordAnswer[];
     close?: () => boolean | void;
+    closeForLink?: () => void;
     key?: object;
     ancestors?: readonly object[];
   }[]
@@ -29,6 +30,21 @@ export const windowHoldsAtom = atom<
 /** Whether anything holds the window over the tab behind it (`windowHoldsAtom`). */
 export function isWindowHeld(store = getDefaultStore()) {
   return store.get(windowHoldsAtom).length > 0;
+}
+
+/**
+ * Closes what holds the window and can go without losing anything
+ * (`closeForLink`), innermost first, so that what a link, a file or a
+ * notification opens is not left behind it. The first hold that cannot go (a
+ * question, something being typed) stays up, with everything under it.
+ */
+export function closeHoldsForLink(store = getDefaultStore()) {
+  for (const hold of store.get(windowHoldsAtom).toReversed()) {
+    if (!hold.closeForLink) {
+      return;
+    }
+    hold.closeForLink();
+  }
 }
 
 /**

@@ -42,7 +42,7 @@ beforeEach(async () => {
 });
 
 async function offer(attach?: {
-  app?: string;
+  apps?: string[];
   reportId?: string;
   userAsked?: boolean;
   windowPicture?: boolean;
@@ -144,17 +144,25 @@ describe("offer_feedback", () => {
 
   describe("when an app the directory doesn't list has worked", () => {
     let sites = 0;
-    /** Sets up a connected web app, at an address no other test suggested. */
-    async function connectedApp({ connected = true } = {}) {
-      const slug = "clio";
+    beforeEach(() => {
       setWorkspaceConfig({
         ...getWorkspaceConfig(),
         apps: createMemoryAppsConfig(),
       });
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+    /** Sets up a connected web app, at an address no other test suggested. */
+    async function connectedApp({ connected = true, name = "Casebook" } = {}) {
+      const slug = name.toLowerCase();
       await writeApp({
         guide: "",
-        manifest: { type: "web", url: `https://clio-${++sites}.example.com` },
-        name: "Clio",
+        manifest: {
+          type: "web",
+          url: `https://smith-law.${slug}-${++sites}.com/login`,
+        },
+        name,
         slug: AppSlugSchema.parse(slug),
       });
       if (connected) {
@@ -165,36 +173,74 @@ describe("offer_feedback", () => {
       }
       return slug;
     }
-    const suggestion = { offered: true, suggestion: { name: "Clio" } };
+    const suggestion = (...names: string[]) => ({
+      offered: true,
+      suggestion: {
+        apps: names.map((name) => ({
+          name,
+          site: expect.stringMatching(
+            new RegExp(`^${name.toLowerCase()}-\\d+\\.com$`),
+          ) as string,
+        })),
+        name: names.join(" and "),
+      },
+    });
     const none = { offered: false, reason: "recent" };
 
-    it("offers to suggest it once, whatever other offers came lately, and counts as none of them", async () => {
+    it("suggests every app in one offer, each once, by its site without the person's own address", async () => {
       const last = new Date();
       await recordFeedbackOffer(last);
-      const app = await connectedApp();
-      expect(await offer({ app })).toEqual(suggestion);
-      expect(await offer({ app })).toEqual(none);
+      const casebook = await connectedApp();
+      const tabwise = await connectedApp({ name: "Tabwise" });
+      expect(await offer({ apps: [casebook, tabwise, casebook] })).toEqual(
+        suggestion("Casebook", "Tabwise"),
+      );
+      expect(await offer({ apps: [casebook, tabwise] })).toEqual(none);
       expect(await lastFeedbackOffer()).toEqual(last);
-      expect(await offer({ app: await connectedApp() })).toEqual(suggestion);
+      const fieldnote = await connectedApp({ name: "Fieldnote" });
+      expect(await offer({ apps: [casebook, fieldnote] })).toEqual(
+        suggestion("Fieldnote"),
+      );
     });
 
-    it("offers it again when the person asks", async () => {
-      const app = await connectedApp();
-      expect(await offer({ app })).toEqual(suggestion);
-      expect(await offer({ app, userAsked: true })).toEqual(suggestion);
+    it("offers once in a chat, unless the person asks", async () => {
+      const apps = [await connectedApp()];
+      vi.spyOn(ChatReads, "history").mockReturnValue(
+        okAsync(
+          ownHistory([
+            {
+              parts: [
+                {
+                  output: { offered: true, suggestion: { name: "Tabwise" } },
+                  state: "output-available",
+                  type: "tool-offer_feedback",
+                },
+              ],
+              role: "assistant",
+            } as unknown as SessionMessage.WithParts,
+          ]),
+        ),
+      );
+      expect(await offer({ apps })).toEqual({
+        offered: false,
+        reason: "this-chat",
+      });
+      expect(await offer({ apps, userAsked: true })).toEqual(
+        suggestion("Casebook"),
+      );
     });
 
     it("offers nothing for an app that isn't connected or set up, or with offers off", async () => {
       expect(
-        await offer({ app: await connectedApp({ connected: false }) }),
+        await offer({ apps: [await connectedApp({ connected: false })] }),
       ).toEqual(none);
-      expect(await offer({ app: "never-set-up" })).toEqual(none);
-      const app = await connectedApp();
+      expect(await offer({ apps: ["never-set-up"] })).toEqual(none);
+      const apps = [await connectedApp()];
       setWorkspaceConfig({
         ...getWorkspaceConfig(),
         mayOfferFeedback: () => false,
       });
-      expect(await offer({ app })).toEqual(none);
+      expect(await offer({ apps })).toEqual(none);
     });
 
     it("leaves the chat its own offer to report a problem", () => {
@@ -203,7 +249,7 @@ describe("offer_feedback", () => {
           {
             parts: [
               {
-                output: suggestion,
+                output: suggestion("Casebook"),
                 state: "output-available",
                 type: "tool-offer_feedback",
               },

@@ -54,7 +54,7 @@ it("opens a file from the editor's Open Link in a new tab in front", () => {
 
 it("offers a file link the rows every link to a file has", () => {
   const menuLinkRows = vi.fn<(rows: MenuLinkRow[]) => void>();
-  Object.assign(window.api, { menuLinkRows });
+  Object.assign(window.api, { menuLinkRows, windowType: "app" });
   renderEditor("file:///Users/mac-user/notes.md");
   expect(
     menuLinkRows.mock.lastCall?.[0].map((row) =>
@@ -73,6 +73,7 @@ it("offers a file link the rows every link to a file has", () => {
       "separator",
       "Add Link to Bookmarks…",
       "Copy Path",
+      "Show in Files",
       "Show in Finder",
       "Share…",
     ]

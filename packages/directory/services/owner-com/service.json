@@ -1,0 +1,18 @@
+{
+  "slug": "owner-com",
+  "name": "Owner.com",
+  "tagline": "Restaurant websites and online orders.",
+  "benefit": "check online orders and customers",
+  "description": "Owner runs websites, online ordering, and marketing for independent restaurants. Reached on the web: the user signs in to owner.com in Instrument's browser.",
+  "domain": "owner.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.owner.com",
+  "category": "food",
+  "tier": "listed",
+  "examples": [
+    "How were online sales this week?",
+    "Which dishes sell best?",
+    "How did our last email do?"
+  ]
+}

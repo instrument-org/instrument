@@ -33,17 +33,21 @@ import { getWorkspaceConfig } from "./workspace-config";
  * `data-toolResultsCleared` part. Every request after reads the newest such
  * part and sends the same placeholders, so the history is append-only, and
  * the provider's cache holds, between one clearing and the next: each
- * clearing costs one rebuilt prefix rather than one per step.
+ * clearing costs one rebuilt prefix rather than one per step. An Anthropic
+ * model reads from cache only up to a mark an earlier request carried, so one
+ * is kept where the window's first clearing ends (`addCacheControlToMessages`).
+ * A Claude account has no such mark, and there a later clearing usually sends
+ * everything after the system prompt and tools again.
  *
- * What is cleared is what a tool returned, and the long text a call was given
- * (a file's contents for `write_file`, a script in a command): each call's
- * name and short arguments, everything the model said or reasoned, and
- * everything the user said are sent whole, so the model still knows what it
- * did and why. A placeholder names the tool and the file its output was
- * saved to when it was cleared. Results that carry
- * instructions (a loaded skill, a guide handed over with a command's output)
- * are never cleared, since the commands that hand them over read the history
- * to decide whether the model already has them.
+ * What is cleared is what a tool returned, and, only where that alone would
+ * not free enough, the long text a call was given (a file's contents for
+ * `write_file`, a script in a command): each call's name and short arguments,
+ * everything the model said or reasoned, and everything the user said are sent
+ * whole, so the model still knows what it did and why. A placeholder names the
+ * tool and the file its output was saved to when it was cleared. Results that
+ * carry instructions (a loaded skill, a guide handed over with a command's
+ * output) are never cleared, since the commands that hand them over read the
+ * history to decide whether the model already has them.
  *
  * Applied as a view over stored messages, like the rollover: nothing on disk
  * changes, and the transcript shows every result.
@@ -52,14 +56,23 @@ import { getWorkspaceConfig } from "./workspace-config";
 /** Fraction of the step a request may reach before results are cleared. */
 const CLEAR_FROM_FRACTION = 0.85;
 
+/**
+ * Fraction of the step a chat may reach before results are cleared ahead of
+ * the tasks it starts. Each task begins with a copy of the chat, so near the
+ * step every one of them would make the same clearing for itself. Lower than
+ * {@link CLEAR_FROM_FRACTION}, since what a task reads comes on top.
+ */
+const CLEAR_FOR_TASKS_FROM_FRACTION = 0.7;
+
 /** Fraction of the step a clearing aims to bring the request down to. */
 const CLEAR_TO_FRACTION = 0.45;
 
 /**
  * Least a clearing must free, as a fraction of the step. Each clearing
- * rewrites the cached prefix from the first result it clears, so one that
- * frees little costs more than it saves, and a history whose bulk is not tool
- * results would otherwise clear a sliver on every step.
+ * rewrites the cached prefix from the first result it clears, or from further
+ * back where no cache mark is left near it, so one that frees little costs
+ * more than it saves, and a history whose bulk is not tool results would
+ * otherwise clear a sliver on every step.
  */
 const MIN_CLEARED_FRACTION = 0.2;
 
@@ -89,7 +102,10 @@ const MIN_CLEARED_CHARACTERS = 2_000;
 /** Tokens the placeholder that replaces a result is counted as. */
 const PLACEHOLDER_TOKENS = 90;
 
-/** Characters from which a string in a call's input is cleared. */
+/**
+ * Characters from which a string in a call's input is cleared, where inputs
+ * are cleared at all.
+ */
 const MIN_CLEARED_INPUT_CHARACTERS = 1_000;
 
 /**
@@ -303,11 +319,50 @@ function handsOverAppGuides(part: SessionMessagePart.ToolPart): boolean {
 export function toolResultsClearedThrough(
   messages: readonly SessionMessage.WithParts[],
 ): StoreId.Message | undefined {
+  return furthestClearing(messages, () => true);
+}
+
+/**
+ * The last call the window's first clearing covers. Everything a request sends
+ * up to its result stays the same through every later clearing, unless a later
+ * one clears long inputs the first left whole.
+ */
+export function firstClearedThroughCall(
+  messages: readonly SessionMessage.WithParts[],
+): string | undefined {
+  const ends = new Set(
+    messages.flatMap((message) =>
+      message.parts.flatMap((part) =>
+        part.type === "data-toolResultsCleared" ? [part.data.through] : [],
+      ),
+    ),
+  );
+  // The first the window still has: a message carried across a rollover can
+  // hold a clearing that ended before it.
+  return messages
+    .find((message) => ends.has(message.id))
+    ?.parts.filter(isToolPart)
+    .findLast((part) => part.providerExecuted !== true)?.toolCallId;
+}
+
+/** The last message whose calls' inputs are cleared, as well as their results. */
+function inputsClearedThrough(
+  messages: readonly SessionMessage.WithParts[],
+): StoreId.Message | undefined {
+  return furthestClearing(messages, ({ inputsWhole }) => inputsWhole !== true);
+}
+
+/** The furthest `through` among the clearings in `messages` that `counts` takes. */
+function furthestClearing(
+  messages: readonly SessionMessage.WithParts[],
+  counts: (clearing: { inputsWhole?: boolean }) => boolean,
+): StoreId.Message | undefined {
   let through: StoreId.Message | undefined;
   for (const message of messages) {
     for (const part of message.parts) {
       if (
         part.type === "data-toolResultsCleared" &&
+        counts(part.data) &&
         (through === undefined || part.data.through > through)
       ) {
         through = part.data.through;
@@ -324,25 +379,31 @@ export function toolResultsClearedThrough(
  * the request the clearing made, so a retry with no new count (after a
  * failed reply) would clear again or summarize on the count already acted on.
  */
-function measuredSinceClearing(
+export function measuredSinceClearing(
   messages: readonly SessionMessage.WithParts[],
 ): boolean {
-  const cleared = messages.findLastIndex((message) =>
-    message.parts.some((part) => part.type === "data-toolResultsCleared"),
-  );
-  const measured = messages.findLastIndex(
+  return messagesSinceClearing(messages).some(
     (message) =>
       message.role === "assistant" &&
       message.metadata.usage?.inputTokens !== undefined,
   );
-  return measured > cleared;
+}
+
+/** The messages after the one the newest clearing is recorded on, or all of them. */
+function messagesSinceClearing(
+  messages: readonly SessionMessage.WithParts[],
+): readonly SessionMessage.WithParts[] {
+  const cleared = messages.findLastIndex((message) =>
+    message.parts.some((part) => part.type === "data-toolResultsCleared"),
+  );
+  return messages.slice(cleared + 1);
 }
 
 /**
  * Tokens the request about to be sent is expected to hold: what the model
  * reported for the newest request it measured, plus the encrypted reasoning
  * the request sends and that count leaves out (`unreportedReasoningTokens`,
- * as the context budget reads it), plus what that request's reply and the
+ * as `contextOccupancyFromMessages` adds it), plus what that request's reply and the
  * results of its calls add. Undefined when the newest count came from another
  * model, whose tokenizer and price this says nothing about.
  */
@@ -396,11 +457,14 @@ export function projectedPromptTokens({
  * {@link KEPT_NEWEST_RESULTS} calls with something to clear.
  */
 export function nextToolResultClearing({
+  fromFraction = CLEAR_FROM_FRACTION,
   projectedTokens,
   results,
   stepTokens,
   through,
 }: {
+  /** Fraction of the step the request may reach before one is due. */
+  fromFraction?: number;
   projectedTokens: number;
   /**
    * The calls in the window with something to clear, oldest first, with the
@@ -412,7 +476,7 @@ export function nextToolResultClearing({
   /** Where the clearing in force ends. */
   through: StoreId.Message | undefined;
 }): { results: number; through: StoreId.Message } | undefined {
-  if (projectedTokens < stepTokens * CLEAR_FROM_FRACTION) {
+  if (projectedTokens < stepTokens * fromFraction) {
     return undefined;
   }
   const open = results.filter(
@@ -442,6 +506,37 @@ export function nextToolResultClearing({
     return undefined;
   }
   return { results: cleared, through: end };
+}
+
+/**
+ * The next clearing: of results alone where that frees enough, else of the
+ * long strings in calls' inputs too. Undefined when neither would.
+ */
+function dueClearing({
+  messages,
+  results,
+  tokensOf,
+  ...due
+}: {
+  fromFraction?: number;
+  messages: readonly SessionMessage.WithParts[];
+  projectedTokens: number;
+  results: readonly ClearableResult[];
+  stepTokens: number;
+  through: StoreId.Message | undefined;
+  tokensOf: (toolCallId: string) => number;
+}):
+  | { inputsWhole?: boolean; results: number; through: StoreId.Message }
+  | undefined {
+  const next = (withInputs: boolean) =>
+    nextToolResultClearing({
+      ...due,
+      results: savings(messages, results, tokensOf, withInputs),
+    });
+  const ofResults = next(false);
+  return ofResults === undefined
+    ? next(true)
+    : { ...ofResults, inputsWhole: true };
 }
 
 /** The tool results in `messages`, by call id, as they are sent. */
@@ -626,11 +721,13 @@ export async function clearOldToolResults({
   const next =
     stepTokens === undefined || projectedTokens === undefined
       ? undefined
-      : nextToolResultClearing({
+      : dueClearing({
+          messages,
           projectedTokens,
-          results: savings(messages, results, tokensOf),
+          results,
           stepTokens,
           through,
+          tokensOf,
         });
   const newest = messages.at(-1);
 
@@ -638,19 +735,12 @@ export async function clearOldToolResults({
     if (readOnly) {
       return undefined;
     }
-    const saved = await ChatWrites.savePart(
-      {
-        data: next,
-        metadata: {
-          createdAt: new Date(),
-          id: StoreId.newPartId(),
-          messageId: newest.id,
-          sessionId,
-        },
-        type: "data-toolResultsCleared",
-      },
+    const saved = await recordClearing({
       chatId,
-    );
+      clearing: next,
+      messageId: newest.id,
+      sessionId,
+    });
     if (saved.isOk()) {
       through = next.through;
     }
@@ -679,11 +769,116 @@ export async function clearOldToolResults({
   };
 }
 
+function recordClearing({
+  chatId,
+  clearing,
+  messageId,
+  sessionId,
+}: {
+  chatId: ChatId;
+  clearing: {
+    inputsWhole?: boolean;
+    results: number;
+    through: StoreId.Message;
+  };
+  messageId: StoreId.Message;
+  sessionId: StoreId.Session;
+}) {
+  return ChatWrites.savePart(
+    {
+      data: clearing,
+      metadata: {
+        createdAt: new Date(),
+        id: StoreId.newPartId(),
+        messageId,
+        sessionId,
+      },
+      type: "data-toolResultsCleared",
+    },
+    chatId,
+  );
+}
+
+/**
+ * Clears old results ahead of the tasks `calling`, the chat's reply in
+ * flight, is about to start, and whether the tasks are to wait for the
+ * chat's next step: a provider's cache has the shorter history only once the
+ * chat has sent it. Worked out from the messages before the reply alone, so
+ * every task one reply starts gets the same answer, and false where nothing
+ * was cleared, or was since the last count, so the next try always starts.
+ */
+export async function clearForTasks({
+  before,
+  calling,
+  chatId,
+  model,
+  modelMessages,
+  sessionId,
+}: {
+  /** The stored messages before `calling` that the chat's request sends. */
+  before: readonly SessionMessage.WithParts[];
+  calling: SessionMessage.WithParts;
+  chatId: ChatId;
+  model: AIGatewayModel.Type;
+  /** `before` as it is sent. */
+  modelMessages: readonly ModelMessage[];
+  sessionId: StoreId.Session;
+}): Promise<boolean> {
+  if (calling.parts.some((part) => part.type === "data-toolResultsCleared")) {
+    return true;
+  }
+  const stepTokens = clearingStepOf(
+    model,
+    usableContextTokens(
+      effectiveContextLength(model),
+      undefined,
+      model.autoCompactTokenLimit,
+    ),
+  );
+  if (stepTokens === undefined || !measuredSinceClearing(before)) {
+    return false;
+  }
+  const rendered = renderedToolResults(modelMessages);
+  const tokensOf = (toolCallId: string) => {
+    const result = rendered.get(toolCallId);
+    return result === undefined ? 0 : estimatedTokens(result);
+  };
+  const projectedTokens = projectedPromptTokens({
+    messages: before,
+    modelId: model.canonicalId,
+    tokensOf,
+  });
+  const clearing =
+    projectedTokens === undefined
+      ? undefined
+      : dueClearing({
+          fromFraction: CLEAR_FOR_TASKS_FROM_FRACTION,
+          messages: before,
+          projectedTokens,
+          results: clearableResults(before, rendered),
+          stepTokens,
+          through: toolResultsClearedThrough(before),
+          tokensOf,
+        });
+  if (clearing === undefined) {
+    return false;
+  }
+  return (
+    await recordClearing({
+      chatId,
+      clearing,
+      messageId: calling.id,
+      sessionId,
+    })
+  ).isOk();
+}
+
 /**
  * `modelMessages` with every clearable result in `messages` up to and
- * including `through` sent as its placeholder: read from the stored messages
- * and the bytes each result is sent as alone, so every request assembles the
- * same history until the next clearing.
+ * including `through` sent as its placeholder, and the long inputs a recorded
+ * clearing took cleared: read from the stored messages and the bytes each
+ * result is sent as alone, so every request assembles the same history until
+ * the next clearing.
  */
 export function withRecordedClearing({
   messages,
@@ -710,10 +905,13 @@ export function withRecordedClearing({
         }),
       ]),
   );
+  const inputsThrough = inputsClearedThrough(messages);
   const callsThrough = new Set(
-    toolCalls(messages)
-      .filter((call) => call.messageId <= through)
-      .map((call) => call.part.toolCallId),
+    inputsThrough === undefined
+      ? []
+      : toolCalls(messages)
+          .filter((call) => call.messageId <= inputsThrough)
+          .map((call) => call.part.toolCallId),
   );
   return withToolResultsCleared(modelMessages, placeholders, callsThrough);
 }
@@ -721,21 +919,25 @@ export function withRecordedClearing({
 /**
  * What clearing each call in `messages` would free, for the calls with
  * something to clear, oldest first: its result as sent less the placeholder,
- * when the result is clearable, and the long strings of its input.
+ * when the result is clearable, and, `withInputs`, the long strings of its
+ * input.
  */
 function savings(
   messages: readonly SessionMessage.WithParts[],
   results: readonly ClearableResult[],
   tokensOf: (toolCallId: string) => number,
+  withInputs: boolean,
 ): { messageId: StoreId.Message; tokens: number }[] {
   const clearable = new Set(results.map((result) => result.toolCallId));
   return toolCalls(messages).flatMap(({ messageId, part }) => {
     const result = clearable.has(part.toolCallId)
       ? tokensOf(part.toolCallId) - PLACEHOLDER_TOKENS
       : 0;
-    const input = Math.floor(
-      (clearedInput(part.input)?.characters ?? 0) / CHARACTERS_PER_TOKEN,
-    );
+    const input = withInputs
+      ? Math.floor(
+          (clearedInput(part.input)?.characters ?? 0) / CHARACTERS_PER_TOKEN,
+        )
+      : 0;
     return result + input > 0 ? [{ messageId, tokens: result + input }] : [];
   });
 }

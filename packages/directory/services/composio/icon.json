@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://composio.dev/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "36e010bebcd792e0c4a91006e29a2f689456e70d980fc8987829bfce4226d5d7",
+    "ink": {
+      "height": 1,
+      "light": 0.179,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

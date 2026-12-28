@@ -1,7 +1,8 @@
+import { parentSegmentFromPath } from "@instrument-org/shared";
 import { targetOfAddress } from "@/shared/bookmark-address";
 import { type ReactNode } from "react";
 
-import { folderNameOf, siteOf } from "@/shared/window/omnibar-match";
+import { siteOf } from "@/shared/window/omnibar-match";
 
 /**
  * A command menu row's words: the name, cut short first, then one smaller
@@ -32,6 +33,6 @@ export function whereOfAddress(address: string): string | undefined {
   return target?.kind === "page"
     ? siteOf(target.url)
     : target?.kind === "path"
-      ? folderNameOf(target.path)
+      ? parentSegmentFromPath(target.path)
       : undefined;
 }

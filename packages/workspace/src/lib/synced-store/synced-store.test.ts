@@ -246,9 +246,13 @@ describe("openSyncedStore", () => {
     await a.apply([
       { key: "bookmark/x", t: "set", value: { title: "From A" } },
     ]);
-    await vi.waitFor(() => {
-      expect(listener).toHaveBeenCalledWith(new Set(["bookmark/x"]));
-    });
+    // macOS can deliver the file's event a second or more late.
+    await vi.waitFor(
+      () => {
+        expect(listener).toHaveBeenCalledWith(new Set(["bookmark/x"]));
+      },
+      { timeout: 10_000 },
+    );
     expect(b.get("bookmark/x")).toEqual({ title: "From A" });
-  });
+  }, 15_000);
 });

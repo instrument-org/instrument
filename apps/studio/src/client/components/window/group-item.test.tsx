@@ -138,14 +138,14 @@ describe("Chat on the web's start", () => {
     vi.clearAllMocks();
   });
 
-  function renderStart(onChatBeside?: () => void) {
+  function renderStart(onNewTabBeside?: () => void) {
     const id = StoreId.newTabId();
     renderWithProviders(
       <WindowContext value={appWindow}>
         <GroupItem
           closeTab={() => undefined}
           group="site-1"
-          {...(onChatBeside ? { onChatBeside } : {})}
+          {...(onNewTabBeside ? { onNewTabBeside } : {})}
           onPageChrome={() => undefined}
           onPageHost={() => undefined}
           up={{ group: "site-1", href: "/browser", id, kind: "screen" }}
@@ -156,11 +156,11 @@ describe("Chat on the web's start", () => {
   }
 
   it("opens a new chat in a split beside it in a group of one side", () => {
-    const onChatBeside = vi.fn();
-    renderStart(onChatBeside);
+    const onNewTabBeside = vi.fn();
+    renderStart(onNewTabBeside);
     fireEvent.click(screen.getByRole("button", { name: "New Chat in Split" }));
 
-    expect(onChatBeside).toHaveBeenCalledOnce();
+    expect(onNewTabBeside).toHaveBeenCalledOnce();
     expect(calls.visitHref).not.toHaveBeenCalled();
   });
 

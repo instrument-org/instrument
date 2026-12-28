@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.avery.com/favicon-180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "a9572825cac5b0a505e88f7522edecc2b919e55490163ec019dcc5dc1dc0a608",
+    "ink": {
+      "height": 1,
+      "light": 0.096,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

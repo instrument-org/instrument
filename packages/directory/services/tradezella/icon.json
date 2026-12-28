@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.tradezella.com/images/zella-icon180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "c130f76b18963bfc8be1e8641903d0ac18e92d31f6d25cde6dd6de0346367cf6",
+    "ink": {
+      "height": 1,
+      "light": 0.559,
+      "solidity": 0.478,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

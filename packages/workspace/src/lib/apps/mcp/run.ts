@@ -1,11 +1,16 @@
+import { createHash } from "node:crypto";
+
 import { TOOL_NAMES } from "../../../tools/name";
+import { type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { err, type Result } from "neverthrow";
 
+import { type PacedCall } from "../app-pace";
 import { readConnection } from "../connection";
 import { type PlacedKey } from "../keys";
 import { type LocalMcpAppManifest, type McpAppManifest } from "../manifest";
 import {
+  type McpConnectionConfig,
   type McpConnectionError,
   withLocalMcpClient,
   withMcpClient,
@@ -27,6 +32,7 @@ export async function withAppMcpClient<T>({
   keys,
   manifest,
   manifestHash,
+  paced,
   run,
   signal,
   slug,
@@ -34,14 +40,25 @@ export async function withAppMcpClient<T>({
   keys: PlacedKey[];
   manifest: LocalMcpAppManifest | McpAppManifest;
   manifestHash: string;
+  /**
+   * The agent's call this is for: its requests to a hosted server go at the
+   * app's pace, on a connection kept for its session's next call.
+   */
+  paced?: PacedCall;
   run: (client: Client) => Promise<T>;
   signal?: AbortSignal;
   slug: string;
 }): Promise<Result<T, McpConnectionError>> {
   if (manifest.type === "mcp") {
+    const authProvider = mcpAuthProviderForCommand(slug, manifest);
+    const config = mcpConnectionConfig(manifest, keys);
     return withMcpClient({
-      authProvider: mcpAuthProviderForCommand(slug, manifest),
-      config: mcpConnectionConfig(manifest, keys),
+      authProvider,
+      config,
+      keepAs:
+        paced &&
+        (await connectionName({ authProvider, config, manifestHash, paced })),
+      paced,
       run,
       signal,
     });
@@ -68,4 +85,33 @@ export async function withAppMcpClient<T>({
     launch: localLaunchConfig(prepared.value, keys),
     run,
   });
+}
+
+/**
+ * What a kept connection goes by: a server ties what it remembers to one, so
+ * it is never shared between two agent sessions, or between two accounts or
+ * keys of one app. Undefined, for a connection that is not kept, where the
+ * sign-in cannot be read.
+ */
+async function connectionName({
+  authProvider,
+  config,
+  manifestHash,
+  paced,
+}: {
+  authProvider: OAuthClientProvider | undefined;
+  config: McpConnectionConfig;
+  manifestHash: string;
+  paced: PacedCall;
+}): Promise<string | undefined> {
+  let token: string | undefined;
+  try {
+    token = (await authProvider?.tokens())?.access_token;
+  } catch {
+    return undefined;
+  }
+  const signedInAs = createHash("sha256")
+    .update(JSON.stringify([config, token]))
+    .digest("hex");
+  return [paced.slug, manifestHash, paced.sessionId, signedInAs].join("\n");
 }

@@ -1,0 +1,18 @@
+{
+  "slug": "okta",
+  "name": "Okta",
+  "tagline": "Your work apps in one place.",
+  "benefit": "open your work apps",
+  "description": "The sign-in service many employers use. A signed-in employee has a dashboard of their work apps. Each company's own address is <company>.okta.com; the sign-in page asks for that name first. Reached on the web: the user signs in to okta.com in Instrument's browser.",
+  "domain": "okta.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://login.okta.com",
+  "category": "passwords",
+  "tier": "listed",
+  "examples": [
+    "Which apps do I have?",
+    "Open my expense app",
+    "Is there an app for booking travel?"
+  ]
+}

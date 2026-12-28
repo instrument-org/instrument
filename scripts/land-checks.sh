@@ -102,7 +102,7 @@ run_checks() {
   if grep -E '^(apps/studio/(src/|electron-builder/|electron\.vite\.config\.|scripts/check-startup-bundle\.ts|package\.json)|packages/[^/]+/(src/|package\.json)|pnpm-lock\.yaml|pnpm-workspace\.yaml)' <<< "$changed" |
     grep -qvE '\.test\.tsx?$|\.test-d\.ts$|/__tests__/|/test-utils?/'; then
     pnpm --filter @instrument-org/studio run --if-present check:startup ||
-      fail "Studio's startup bundle is over budget or takes in a banned package; see apps/studio/scripts/check-startup-bundle.ts"
+      fail "Studio's startup bundle is over budget or takes in a banned package, or a built file has a character that doubles its memory; see apps/studio/scripts/check-startup-bundle.ts"
   fi
 
   # What the React Compiler skips in the client files the branch changes
@@ -205,18 +205,28 @@ vitest_related() {
 }
 
 # Whether the given test files fail on the target too, run in this worktree
-# switched to the target and back. Not asked when the change moves the
-# lockfile, since the target's tests would run on this change's dependencies.
+# switched to the target and back, the registry submodule with it: `git
+# checkout` leaves a submodule where it was, and a test that reads the skills
+# would then fail on the target for this change's skills. Not asked when the
+# change moves the lockfile, since the target's tests would run on this
+# change's dependencies.
 fails_on_target() {
   local package=$1 head status=0
   shift
   ! grep -qxF pnpm-lock.yaml <<< "$changed" || return 1
   head=$(git symbolic-ref -q --short HEAD || git rev-parse HEAD)
   git checkout -q --detach "$target" || return 1
-  trap 'git checkout -q "$head"' EXIT
+  trap 'git checkout -q "$head" && git submodule update -q registry' EXIT
+  if ! git submodule update -q registry; then
+    git checkout -q "$head"
+    git submodule update -q registry || true
+    trap - EXIT
+    return 1
+  fi
   echo "land: running them on $target, to see whether they fail there as well"
   (cd "$package" && CI=true pnpm exec vitest run --passWithNoTests --maxWorkers=40% "$@") || status=$?
   git checkout -q "$head"
+  git submodule update -q registry
   trap - EXIT
   ((status != 0))
 }

@@ -15,9 +15,13 @@ import { addressNode } from "./prompt-editor-model";
 const PATH_CLASS_NAME =
   "rounded-r-sm bg-muted py-px pr-0.5 box-decoration-clone";
 
-/** The box in front of a path holding its icon, in the same tint, so the two read as one. */
+/**
+ * The box in front of a path holding its icon, in the same tint, so the two
+ * read as one. The icon is out of the line, in room the padding keeps, since a
+ * line can break between a picture in it and the words after.
+ */
 const PATH_ICON_SLOT_CLASS_NAME =
-  "pointer-events-none rounded-l-sm bg-muted py-px pr-1 pl-0.5 select-none";
+  "pointer-events-none relative rounded-l-sm bg-muted py-px pl-4.5 select-none *:absolute *:top-1/2 *:left-0.5 *:-translate-y-1/2";
 
 /** The icon itself, sized and set on the line like a chip's. */
 const PATH_ICON_CLASS_NAME =
@@ -74,7 +78,8 @@ export function pathDecorations(doc: ProseMirrorNode, platform: string) {
         Decoration.widget(start + from, () => iconOf(fileName), {
           ignoreSelection: true,
           key: `path-icon:${fileName ?? "/"}`,
-          side: -1,
+          // After the caret at the path's start, where a letter typed goes.
+          side: 1,
         }),
         Decoration.inline(start + from, start + to, {
           class: PATH_CLASS_NAME,

@@ -551,7 +551,7 @@ describe("a task's tab", () => {
 });
 
 describe("tab new on a site the group has a tab on", () => {
-  /** Runs `args` for the task, agent-browser holding the group's one tab, at https://example.com/: what it ran and printed. */
+  /** Runs `args` for the task, agent-browser holding the group's one tab, at https://example.com/: what it ran. */
   async function tabNew(args: string[]) {
     const tabId = StoreId.newTabId();
     const page = browserTargetOf(tabId);
@@ -568,43 +568,21 @@ describe("tab new on a site the group has a tab on", () => {
           }
         : { exitCode: 0, stderr: "", stdout: "✓ Example\n" },
     );
-    const result = await createAgentBrowserCommand({
+    await createAgentBrowserCommand({
       chatId: CHAT_ID,
       layout: await sessionLayout({ chatId: CHAT_ID, sessionId: TASK_SESSION }),
       sessionId: TASK_SESSION,
     }).execute(args, ctx);
-    const ran = (await agentBrowserRuns()).map(({ args: given }) =>
+    return (await agentBrowserRuns()).map(({ args: given }) =>
       given.slice(given.indexOf(TASK_SESSION) + 1).join(" "),
     );
-    return { ran, result, tabId };
   }
 
-  it("goes there in that tab, as `tab <id>` then `open <url>` would, and says so", async () => {
-    const { ran, result, tabId } = await tabNew([
-      "tab",
-      "new",
-      "https://example.com/b",
-    ]);
-
-    expect(ran.slice(0, 3)).toEqual([
-      "tab list --json",
-      "tab t1",
-      "open https://example.com/b",
-    ]);
-    expect(result.stdout.replaceAll(tabId, "<tab>")).toMatchInlineSnapshot(`
-      "✓ Example
-      Went to https://example.com/b in tab <tab>, the group's example.com tab (it showed "Example"). \`tab new --new <url>\` opens a tab of its own.
-      "
-    `);
-  });
-
-  it("opens a tab of its own with --new, which agent-browser is never given", async () => {
-    const { ran } = await tabNew([
-      "tab",
-      "new",
-      "--new",
-      "https://example.com/b",
-    ]);
+  it.each([
+    { args: ["tab", "new", "https://example.com/b"] },
+    { args: ["tab", "new", "--new", "https://example.com/b"] },
+  ])("opens a tab of its own for $args", async ({ args }) => {
+    const ran = await tabNew(args);
 
     expect(ran[0]).toBe("tab new https://example.com/b");
   });
@@ -614,7 +592,7 @@ describe("open in a tab on another Google account than the address", () => {
   const WORK = "https://mail.google.com/mail/u/0/#inbox";
   const PERSONAL = "https://mail.google.com/mail/u/2/#inbox";
 
-  /** Runs `args` for the task, agent-browser on the group's work Gmail tab with a personal one beside it: what it ran and printed. */
+  /** Runs `args` for the task, agent-browser on the group's work Gmail tab with a personal one beside it: what it ran. */
   async function openIn(args: string[]) {
     const tabs = [WORK, PERSONAL].map((url) => {
       const tabId = StoreId.newTabId();
@@ -623,7 +601,7 @@ describe("open in a tab on another Google account than the address", () => {
       urlOf.set(page, url);
       return tabId;
     });
-    const [work = "", personal = ""] = tabs;
+    const [work = ""] = tabs;
     // The bridge notes the tab of each command, which `open` is asked in.
     noteTabCommand(
       { tabId: work, targetId: BrowserTargetIdSchema.parse(work) },
@@ -647,52 +625,23 @@ describe("open in a tab on another Google account than the address", () => {
           }
         : { exitCode: 0, stderr: "", stdout: "✓ Gmail\n" },
     );
-    const result = await createAgentBrowserCommand({
+    await createAgentBrowserCommand({
       chatId: CHAT_ID,
       layout: await sessionLayout({ chatId: CHAT_ID, sessionId: TASK_SESSION }),
       sessionId: TASK_SESSION,
     }).execute(args, ctx);
-    const ran = (await agentBrowserRuns()).map(({ args: given }) =>
+    return (await agentBrowserRuns()).map(({ args: given }) =>
       given.slice(given.indexOf(TASK_SESSION) + 1).join(" "),
     );
-    return {
-      ran,
-      stdout: result.stdout
-        .replaceAll(work, "<work>")
-        .replaceAll(personal, "<personal>"),
-    };
   }
 
-  it("goes to the group's tab on the address's account, and says so", async () => {
-    const search = "https://mail.google.com/mail/u/2/#search/ana";
-    const { ran, stdout } = await openIn(["open", search]);
-
-    expect(ran.filter((line) => !line.startsWith("tab list"))).toEqual([
-      "tab t2",
-      `open ${search}`,
-    ]);
-    expect(stdout).toMatchInlineSnapshot(`
-      "✓ Gmail
-      Went to https://mail.google.com/mail/u/2/#search/ana in tab <personal>, the group's mail.google.com, account 2 tab, so tab <work> stays on mail.google.com, account 0. Commands act on tab <personal> from here; \`open --here <url>\` opens an address in the tab commands act on, without moving.
-      "
-    `);
-  });
-
-  it("opens a tab of its own for an account the group has no tab on", async () => {
-    const { ran } = await openIn([
-      "open",
-      "https://mail.google.com/mail/u/1/#inbox",
-    ]);
-
-    expect(ran).toContain("tab new https://mail.google.com/mail/u/1/#inbox");
-  });
-
   it.each([
-    { args: ["open", "https://mail.google.com/mail/u/0/#search/ana"] },
-    { args: ["open", "https://example.com/"] },
-    { args: ["open", "--here", "https://mail.google.com/mail/u/2/#inbox"] },
+    { args: ["open", "https://mail.google.com/mail/u/2/#search/ana"] },
+    {
+      args: ["open", "--here", "https://mail.google.com/mail/u/2/#search/ana"],
+    },
   ])("stays in its tab for $args", async ({ args }) => {
-    const { ran } = await openIn(args);
+    const ran = await openIn(args);
 
     expect(ran.filter((line) => !line.startsWith("tab list"))).toEqual([
       `open ${args.at(-1)}`,

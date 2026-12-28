@@ -3,7 +3,6 @@ import {
   fitMiddle,
   fitTwoLines,
   fontOf,
-  cssZoomOf,
   forgetTextWidths,
   layoutWidth,
   textWidth,
@@ -63,7 +62,7 @@ function textWidthOf(element: HTMLElement) {
     return element.scrollWidth;
   }
   range.selectNodeContents(element);
-  return range.getBoundingClientRect().width / cssZoomOf(element);
+  return range.getBoundingClientRect().width;
 }
 
 /**

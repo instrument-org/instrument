@@ -29,8 +29,15 @@
         },
         {
           "text": "Open MCP Access Control under Labs in Day One’s settings, and allow each journal a chat may use.",
+          "inApp": [
+            { "text": "Open Settings" },
+            { "text": "Choose Labs" },
+            {
+              "text": "Under MCP Access Control, allow each journal a chat may use"
+            }
+          ],
           "action": {
-            "confirm": true
+            "openApp": "com.bloombuilt.dayone-mac"
           }
         }
       ]

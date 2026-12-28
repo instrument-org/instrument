@@ -1,4 +1,3 @@
-import { cssZoomOf } from "@/client/lib/middle-truncate";
 import { cn } from "@/client/lib/utils";
 import { useAtom, useAtomValue } from "jotai";
 import { useReducedMotion } from "motion/react";
@@ -82,7 +81,7 @@ export function PanelSections({
       return 0;
     }
     return clamp(
-      (y - grabY - list.getBoundingClientRect().top) / cssZoomOf(list),
+      y - grabY - list.getBoundingClientRect().top,
       0,
       list.offsetHeight - element.offsetHeight,
     );

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://cdn.prod.website-files.com/67ec664c0e92903f4c323769/67f413dd483edf732ec2d780_tl-logo-256x256-rounded.png",
+  "license": "trademark",
+  "look": {
+    "digest": "8ff8b5e2049ae1a51c85cfa99fdff2e6d0d071f7edfd240183f1e2fe2cd78df1",
+    "ink": {
+      "height": 1,
+      "light": 0.094,
+      "solidity": 0.95,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

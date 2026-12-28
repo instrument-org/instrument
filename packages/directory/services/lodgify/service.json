@@ -1,0 +1,18 @@
+{
+  "slug": "lodgify",
+  "name": "Lodgify",
+  "tagline": "Direct bookings for vacation rentals.",
+  "benefit": "check reservations and calendars",
+  "description": "Lodgify is vacation rental software: a booking website, reservations, synced calendars, and guest messages. Reached on the web: the user signs in to lodgify.com in Instrument's browser.",
+  "domain": "lodgify.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.lodgify.com",
+  "category": "travel",
+  "tier": "listed",
+  "examples": [
+    "Which bookings came in this week?",
+    "Which nights are open next month?",
+    "Draft check-in directions for this guest"
+  ]
+}

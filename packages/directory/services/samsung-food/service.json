@@ -1,0 +1,19 @@
+{
+  "slug": "samsung-food",
+  "name": "Samsung Food",
+  "tagline": "Recipes, meal plans, and grocery lists.",
+  "benefit": "find recipes and plan meals",
+  "description": "Samsung Food, formerly Whisk, saves recipes, plans meals, and makes grocery lists. Reached on the web: the user signs in to samsungfood.com in Instrument's browser.",
+  "domain": "samsungfood.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.samsungfood.com",
+  "category": "food",
+  "aliases": ["Whisk"],
+  "tier": "listed",
+  "examples": [
+    "What’s on my meal plan this week?",
+    "Make a grocery list from these recipes",
+    "Find a recipe I saved with chicken"
+  ]
+}

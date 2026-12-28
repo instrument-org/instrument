@@ -21,13 +21,15 @@ import { fromHome } from "@/electron-main/lib/link-home";
 // as child windows sized from their features, in the guest's locked-down,
 // same-partition session. target=_blank links and tab-opens report
 // `foreground-tab`/`background-tab` and get no window; `sameTabNavigationUrl`
-// is what keeps those from being dead clicks.
+// is what keeps those from being dead clicks. A popup that asks for no opener
+// gets no window either (`asksForNoOpener`).
 export function guestWindowOpenHandler(
   details: HandlerDetails,
 ): WindowOpenHandlerResponse {
   const webPopup =
     details.disposition === "new-window" &&
     !isWindowAsk(details) &&
+    !asksForNoOpener(details) &&
     isHttpUrl(details.url);
   if (!webPopup && !isBlankPopup(details)) {
     return { action: "deny" };
@@ -50,6 +52,7 @@ export function isBlankPopup(details: HandlerDetails): boolean {
     (details.disposition === "new-window" ||
       details.disposition === "foreground-tab") &&
     !isWindowAsk(details) &&
+    !asksForNoOpener(details) &&
     (details.url === "" || details.url === "about:blank")
   );
 }
@@ -69,7 +72,7 @@ export function isFileUrl(value: string): boolean {
 export function pageAddressOfLink(
   url: string,
   home = os.homedir(),
-  hostPaths: path.PlatformPath = path,
+  hostPaths: typeof path = path,
 ): string {
   const linkPath = filePathOfInstrumentLink(url);
   if (linkPath === undefined) {
@@ -98,22 +101,67 @@ export function isHttpUrl(value: string): boolean {
   return url.protocol === "http:" || url.protocol === "https:";
 }
 
+// An open whose features cut the new page off from this one, as some share
+// buttons do. The page gets null back either way, so it loses nothing by being
+// denied and opened as a tab by address. Allowing it would let a page end the
+// app: Chromium puts a guest's child with no opener in a guest site instance,
+// and from then on a cross-origin isolated page of the profile that starts a
+// shared worker fails a check in `browsing_instance.cc`, which exits the main
+// process. Read as the HTML standard reads a boolean feature.
+function asksForNoOpener({ features }: HandlerDetails): boolean {
+  const asks = features.matchAll(
+    /(?:^|[\s,])(?:noopener|noreferrer)(?:\s*=\s*([^\s,]*))?(?=[\s,]|$)/gi,
+  );
+  return [...asks].some(([, value = ""]) => {
+    return (
+      ["", "true", "yes"].includes(value.toLowerCase()) ||
+      (Number.parseInt(value, 10) || 0) !== 0
+    );
+  });
+}
+
+// Whether an open can only be followed in a tab of its own, an agent's too: a
+// popup that asks for no opener, which leaves its page where it is, and a file
+// the page made (a `blob:` address), which goes with the page that made it.
+export function needsOwnTab(details: HandlerDetails): boolean {
+  return (
+    isBlobUrl(details.url) ||
+    (details.disposition === "new-window" && asksForNoOpener(details))
+  );
+}
+
+// A file a page made itself, such as an invoice it wrote as a PDF. It opens by
+// address and never as a popup: a link to one keeps no opener, which nothing
+// in `HandlerDetails` says, and a popup with none is what `asksForNoOpener`
+// refuses.
+function isBlobUrl(value: string): boolean {
+  return value.startsWith("blob:");
+}
+
+// Whether a page may open an address in a tab or window of its own. A web page
+// cannot reach a file, so a file address from one is no tab.
+function isReachable(url: string, fromUrl: string | undefined): boolean {
+  return (
+    isHttpUrl(url) ||
+    isBlobUrl(url) ||
+    (isFileUrl(url) && fromUrl !== undefined && isFileUrl(fromUrl))
+  );
+}
+
 // Where a tab-open should open in a tab of the window's own, for a window
-// that has tabs: a `target=_blank` link (`foreground-tab`) or a middle- or
-// Cmd-click (`background-tab`), to the web or, from a page on the computer,
-// to another file on it. A web page cannot reach a file, so a file address
-// from one is no tab. Null for every other open.
+// that has tabs: a `target=_blank` link (`foreground-tab`), a middle- or
+// Cmd-click (`background-tab`), or a popup that can only be a tab
+// (`needsOwnTab`), to the web, to a file the page made or, from a page on the
+// computer, to another file on it. Null for every other open.
 export function newTabOpenOf(
   details: HandlerDetails,
   fromUrl: string | undefined,
 ): null | { background: boolean; url: string } {
   const opensATab =
     details.disposition === "foreground-tab" ||
-    details.disposition === "background-tab";
-  const reachable =
-    isHttpUrl(details.url) ||
-    (isFileUrl(details.url) && fromUrl !== undefined && isFileUrl(fromUrl));
-  if (!opensATab || !reachable) {
+    details.disposition === "background-tab" ||
+    (needsOwnTab(details) && !isWindowAsk(details));
+  if (!opensATab || !isReachable(details.url, fromUrl)) {
     return null;
   }
   return {
@@ -135,17 +183,15 @@ function isWindowAsk(details: HandlerDetails) {
   );
 }
 
-// Where a Shift-click should open in a window of the app's own: to the web
-// or, from a page on the computer, to another file on it, as a tab-open
-// would. Null for every other open.
+// Where a Shift-click should open in a window of the app's own, to the
+// addresses a tab-open reaches. Null for every other open.
 export function newWindowOpenOf(
   details: HandlerDetails,
   fromUrl: string | undefined,
 ): null | { url: string } {
-  const reachable =
-    isHttpUrl(details.url) ||
-    (isFileUrl(details.url) && fromUrl !== undefined && isFileUrl(fromUrl));
-  return isWindowAsk(details) && reachable ? { url: details.url } : null;
+  return isWindowAsk(details) && isReachable(details.url, fromUrl)
+    ? { url: details.url }
+    : null;
 }
 
 // Where a denied open should navigate the guest that asked for it, or null to

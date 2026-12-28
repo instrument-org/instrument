@@ -116,3 +116,24 @@ describe("a project's letter mark", () => {
     expect(mark).toBe(folder);
   });
 });
+
+// The emoji's own line box, since each system's font draws the glyph at its
+// own height in it. macOS moves it by the half pixel its font sits high.
+describe("a project's emoji mark", () => {
+  it.each(["size-4 text-[13px]", "size-9 text-[28px]"])(
+    "centers its emoji with no tile at %s",
+    async (className) => {
+      const { container } = await renderInBrowser(
+        <ProjectMark className={className} plain project={{ emoji: "🎮" }} />,
+      );
+      const box = container.querySelector(".project-tint");
+      const emoji = box?.querySelector("span");
+      if (!box || !emoji) throw new Error("no mark");
+      const middle = (element: Element) => {
+        const { height, top } = element.getBoundingClientRect();
+        return top + height / 2;
+      };
+      expect(Math.abs(middle(emoji) - middle(box))).toBeLessThanOrEqual(0.5);
+    },
+  );
+});

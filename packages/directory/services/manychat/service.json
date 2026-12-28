@@ -1,0 +1,18 @@
+{
+  "slug": "manychat",
+  "name": "Manychat",
+  "tagline": "Automated replies on social apps.",
+  "benefit": "check your automations and conversations",
+  "description": "Manychat automates conversations on Instagram, WhatsApp, TikTok, and Messenger: automations, contacts, and an inbox of chats. Reached on the web: the user signs in to manychat.com in Instrument's browser.",
+  "domain": "manychat.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.manychat.com",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "Which automations are running?",
+    "Which conversations need a reply?",
+    "How many new contacts did I get this week?"
+  ]
+}

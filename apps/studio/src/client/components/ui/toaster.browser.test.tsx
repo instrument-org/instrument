@@ -21,12 +21,10 @@ afterEach(async () => {
   await expect.poll(() => toastList.getToasts().length).toBe(0);
 });
 
-async function drawToaster(zoom = 1) {
+async function drawToaster() {
   await renderInBrowser(
     <ThemeProvider>
-      <div style={{ zoom }}>
-        <Toaster />
-      </div>
+      <Toaster />
     </ThemeProvider>,
   );
 }
@@ -239,15 +237,9 @@ describe("the toaster", () => {
   });
 });
 
-// The app zooms its whole UI with CSS `zoom` on `ZoomRoot`, and the toasters
-// stand inside it. The pointer's coordinates are on-screen px while a swipe is
-// spent on a `translate` in the toast's layout px, so a swipe that took the
-// pointer's distance as it is would move a toast twice as far as the pointer
-// at 2x (`docs/findings/css-zoom-rect-vs-layout-px.md`). Only a real browser
-// can show it: jsdom lays nothing out.
-describe("a swipe at 2x", () => {
+describe("a swipe", () => {
   it("keeps the toast under the pointer, and puts it back when let go short", async () => {
-    await drawToaster(2);
+    await drawToaster();
     const onDismiss = vi.fn();
     toast.success("Copied the link", { duration: Infinity, onDismiss });
     await expect.element(page.getByText("Copied the link")).toBeVisible();
@@ -266,7 +258,7 @@ describe("a swipe at 2x", () => {
   });
 
   it("takes the toast away past the distance", async () => {
-    await drawToaster(2);
+    await drawToaster();
     const onDismiss = vi.fn();
     toast.success("Copied the link", { duration: Infinity, onDismiss });
     await expect.element(page.getByText("Copied the link")).toBeVisible();
@@ -305,7 +297,7 @@ describe("a swipe at 2x", () => {
       },
     ],
   ])("ends at %s", async (_, endWithoutRelease) => {
-    await drawToaster(2);
+    await drawToaster();
     toast.success("Copied the link", { duration: Infinity });
     await expect.element(page.getByText("Copied the link")).toBeVisible();
     const node = toastOf("Copied the link");

@@ -138,7 +138,7 @@ export type DeviceRefusal =
   | "ended"
   /** Something the ask names never arrived within the time it takes asks. */
   | "missing-file"
-  /** The model a turn asks for is not one the device can run. */
+  /** The device has no model to run a turn on; an older build says it where it lacks only the one asked for. */
   | "no-model"
   /** The computer a turn moved from finished its reply before it could stop. */
   | "finished";

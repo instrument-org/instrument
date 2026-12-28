@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://app.payhoa.com/sites/payhoa/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.578,
+      "light": 0.998,
+      "solidity": 0.65,
+      "width": 0.969,
+      "x": 0.016,
+      "y": 0.219
+    },
+    "digest": "62b1ae8bfd9cb9333cb804cb3bb00297b5ca4a78da0c9d3e16753bdd0ecc5289",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

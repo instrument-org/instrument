@@ -24,21 +24,27 @@ import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
  * only `instrument app` writes), a project (a record in the projects store,
  * over a folder whose instructions file is what it says), a memory (a file
  * in `Memory/`). A skill and a memory are named the way their folder or
- * file is, an app by its name, and a project by its id.
+ * file is, an app by its name, and a project by its id. `instructions` is the
+ * workspace's own instructions file, which every chat follows
+ * ({@link WORKSPACE_INSTRUCTIONS}).
  */
-export type SetupKind = "app" | "memory" | "skill" | "project";
+export type SetupKind = "app" | "instructions" | "memory" | "skill" | "project";
+
+/** The one item of the `instructions` kind, by the name a change to it has. */
+export const WORKSPACE_INSTRUCTIONS = "workspace";
 
 /** The kinds that are items in one folder of the person's. */
-export type FolderSetupKind = Exclude<SetupKind, "app" | "project">;
+export type FolderSetupKind = Exclude<
+  SetupKind,
+  "app" | "instructions" | "project"
+>;
 
 /**
- * The files in a project's own folder that are a change to the project when
- * written: its instructions, read from the first of them there.
+ * The files in a project's own folder, or at the workspace's top level, that
+ * are a change to its instructions when written: they are read from the
+ * first of them there.
  */
-export const PROJECT_INSTRUCTION_FILES = [
-  PROJECT_FILE_NAME,
-  CLAUDE_FILE_NAME,
-] as const;
+export const INSTRUCTION_FILES = [PROJECT_FILE_NAME, CLAUDE_FILE_NAME] as const;
 
 /**
  * Where each kind in a folder lives, how a name in its folder is an item, the
@@ -95,10 +101,21 @@ export interface SetupChange {
   memory?: MemoryTexts;
   /** What a command changed about a project, each with its value from before the turn. */
   fields?: ProjectFieldChange[];
+  /** The other folders a command gave a project or took out of it, as the shell spells them. */
+  folders?: ProjectFolderChanges;
+  /** A project's id. */
+  id?: string;
+  /** Set where the turn wrote to a project's instructions file. */
+  instructions?: true;
   kind: SetupKind;
   name: string;
   /** A project a command changed or made, as it looked before the turn and after. */
   project?: ProjectLooks;
+}
+
+interface ProjectFolderChanges {
+  added: string[];
+  removed: string[];
 }
 
 /** A memory's text on either side of the turn, `null` for none. */
@@ -112,6 +129,10 @@ interface TurnTracker {
   memoryTexts: Map<string, MemoryTexts>;
   /** What `instrument projects` set, by the project's id and then by field. */
   fields: Map<string, Map<ProjectFieldChange["field"], ProjectFieldChange>>;
+  /** What `instrument projects` did to a project's other folders, by its id. */
+  folders: Map<string, ProjectFolderChanges>;
+  /** The projects whose instructions file was written to, by id. */
+  instructions: Set<string>;
   /** How each project a command changed or made looked before the turn and now, by its id. */
   looks: Map<string, ProjectLooks>;
   /** By `kind:name`; the first touch says whether the item was there before. */
@@ -143,6 +164,8 @@ export function beginSetupChangeTracking(turn: TurnKey): void {
   const turnId = beginTurn(turn);
   TURNS.begin(turn, {
     fields: new Map(),
+    folders: new Map(),
+    instructions: new Set(),
     memoryTexts: new Map(),
     looks: new Map(),
     touched: new Map(),
@@ -179,6 +202,37 @@ export function recordSetupTouch(touch: SetupTouch): void {
   }
   if (!tracker.touched.has(key)) {
     tracker.touched.set(key, written);
+  }
+  // A project is touched here only by a write to its folder's instructions;
+  // what a command sets about it is recorded as such.
+  if (touch.kind === "project") {
+    tracker.instructions.add(touch.name);
+  }
+}
+
+/**
+ * Records that a command gave a project another folder, or took one out of
+ * it, in the turn running now.
+ */
+export function recordProjectFolder(
+  id: string,
+  change: "added" | "removed",
+  folder: string,
+): void {
+  const tracker = TURNS.current();
+  if (!tracker) {
+    return;
+  }
+  const folders = tracker.folders.get(id) ?? { added: [], removed: [] };
+  folders[change].push(folder);
+  tracker.folders.set(id, folders);
+  const key = `project:${id}`;
+  if (!tracker.touched.has(key)) {
+    tracker.touched.set(key, {
+      existedBefore: true,
+      kind: "project",
+      name: id,
+    });
   }
 }
 
@@ -309,10 +363,17 @@ export async function consumeSetupChanges(
         touch.kind === "memory"
           ? tracker.memoryTexts.get(touch.name)
           : undefined;
+      const folders =
+        touch.kind === "project" ? tracker.folders.get(touch.name) : undefined;
       return [
         {
           change,
           ...(fields.length > 0 ? { fields } : {}),
+          ...(folders ? { folders } : {}),
+          ...(touch.kind === "project" ? { id: touch.name } : {}),
+          ...(touch.kind === "project" && tracker.instructions.has(touch.name)
+            ? { instructions: true as const }
+            : {}),
           kind: touch.kind,
           ...(memory ? { memory } : {}),
           name:
@@ -354,6 +415,10 @@ async function setupItemExists(
     // one, so an app touched is an app there.
     return true;
   }
+  if (kind === "instructions") {
+    // Clearing them is a change to them, not the end of them.
+    return true;
+  }
   const { folder, presence } = SETUP_KINDS[kind];
   return fs.stat(path.join(folder(), presence(name))).then(
     (stats) => stats.isFile(),
@@ -371,9 +436,14 @@ export interface SetupFolder {
   root: string;
 }
 
-/** A project's own folder as a mounted filesystem names it, by the project's id. */
-export interface ProjectSetupFolder {
-  id: string;
+/**
+ * A folder whose instructions file is part of the setup, as a mounted
+ * filesystem names it: a project's own, by the project's id, or the
+ * workspace's top level ({@link WORKSPACE_INSTRUCTIONS}).
+ */
+export interface InstructionsFolder {
+  kind: "instructions" | "project";
+  name: string;
   /** As {@link SetupFolder}'s `root`. */
   root: string;
 }
@@ -396,12 +466,13 @@ function normalized(given: string): string {
  *
  * A project's own folder is where its lasting files go, so only a write to
  * its instructions file, or the folder removed or moved away whole (or a
- * folder holding it), is a change to the project.
+ * folder holding it), is a change to the project. The workspace's top level
+ * is the same, for the instructions every chat follows.
  */
 export function setupTrackingFs(
   delegate: IFileSystem,
   folders: readonly SetupFolder[],
-  projects: readonly ProjectSetupFolder[] = [],
+  instructed: readonly InstructionsFolder[] = [],
 ): IFileSystem {
   const presenceOf = (folder: SetupFolder, name: string) =>
     `${folder.root}/${SETUP_KINDS[folder.kind].presence(name)}`;
@@ -421,30 +492,30 @@ export function setupTrackingFs(
     return undefined;
   };
 
-  /** The projects a write to `given` changes, as touches. */
-  const projectTouches = (
+  /** The projects and workspace instructions a write to `given` changes, as touches. */
+  const instructionsTouches = (
     given: string,
     { into, removing }: { into?: string; removing?: boolean },
   ): SetupTouch[] => {
     const target = normalized(given);
     const instructions = (name: string) =>
-      PROJECT_INSTRUCTION_FILES.some((file) => file === name);
-    return projects
+      INSTRUCTION_FILES.some((file) => file === name);
+    return instructed
       .filter(
-        (project) =>
-          (path.posix.dirname(target) === (project.root || "/") &&
+        ({ root }) =>
+          (path.posix.dirname(target) === (root || "/") &&
             instructions(path.posix.basename(target))) ||
           (into !== undefined &&
-            target === project.root &&
+            target === root &&
             instructions(path.posix.basename(into))) ||
           (removing === true &&
-            (target === project.root || project.root.startsWith(`${target}/`))),
+            (target === root || root.startsWith(`${target}/`))),
       )
       .map(
-        (project): SetupTouch => ({
+        ({ kind, name }): SetupTouch => ({
           existedBefore: true,
-          kind: "project",
-          name: project.id,
+          kind,
+          name,
         }),
       );
   };
@@ -466,7 +537,7 @@ export function setupTrackingFs(
     target: string,
     { into, removing }: { into?: string; removing?: boolean } = {},
   ): Promise<SetupTouch[]> => {
-    const touches = projectTouches(target, {
+    const touches = instructionsTouches(target, {
       ...(into === undefined ? {} : { into }),
       ...(removing === undefined ? {} : { removing }),
     });

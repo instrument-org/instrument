@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.jazz.co/img/v1.1/favicons/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "115ba1bdda26ec36377dd167ea501b4115336cbb2e74ad9a4d2daf47099da847",
+    "ink": {
+      "height": 1,
+      "light": 0.735,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

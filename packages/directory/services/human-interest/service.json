@@ -1,0 +1,18 @@
+{
+  "slug": "human-interest",
+  "name": "Human Interest",
+  "tagline": "401(k) plans for small businesses.",
+  "benefit": "check your retirement savings and contributions",
+  "description": "Human Interest provides 401(k) plans for small and medium-sized businesses: employees see savings and contributions, employers run the plan. Reached on the web: the user signs in to humaninterest.com in Instrument's browser.",
+  "domain": "humaninterest.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.humaninterest.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What’s my 401(k) balance?",
+    "How much am I contributing?",
+    "How is my money invested?"
+  ]
+}

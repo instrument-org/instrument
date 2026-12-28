@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.cvent.com/themes/custom/themekit/images/favicon/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "adda9d24d0408ba5be38493b7245382bb4a9d464683c33792c86c9132eb58d9b",
+    "ink": {
+      "height": 1,
+      "light": 0.829,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "perpay",
+  "name": "Perpay",
+  "tagline": "Shopping paid from your paycheck.",
+  "benefit": "check your payments and orders",
+  "description": "Perpay lets people buy things and pay over time from their paycheck, and has a credit card. Reached on the web: the user signs in to perpay.com in Instrument's browser.",
+  "domain": "perpay.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.perpay.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "How much do I owe?",
+    "When is my next payment?",
+    "Where is my order?"
+  ]
+}

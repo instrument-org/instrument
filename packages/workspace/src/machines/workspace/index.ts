@@ -1,6 +1,7 @@
 import {
   type AIGatewayApp,
   type AIGatewayModel,
+  setClaudeReplayProblemReporter,
 } from "@instrument-org/ai-gateway";
 import ms from "ms";
 import { omit } from "radashi";
@@ -20,6 +21,8 @@ import { createAssignEventError } from "../../lib/assign-event-error";
 import { logUnhandledEvent } from "../../lib/log-unhandled-event";
 import { registerActivityTelemetry } from "../../lib/activity/record";
 import { chatDir } from "../../lib/record-folders";
+import { reportClaudeReplayProblem } from "../../lib/report-claude-replay-problem";
+import { reportUnreadChat } from "../../lib/report-unread-chat";
 import {
   ChatRecords,
   installChatRecords,
@@ -329,10 +332,20 @@ export const workspaceMachine = setup({
         device: workspaceConfig.deviceId,
         dirOf: chatDir,
         onError: workspaceConfig.captureException,
+        onUnread: (error, chatId) => {
+          void reportUnreadChat(error, chatId).catch(
+            workspaceConfig.captureException,
+          );
+        },
         workspaceRoot: workspaceConfig.rootDir,
       }),
     );
     registerActivityTelemetry();
+    setClaudeReplayProblemReporter((problem) => {
+      void reportClaudeReplayProblem(problem).catch(
+        workspaceConfig.captureException,
+      );
+    });
     return {
       config: workspaceConfig,
       sessionRefsByChatId: new Map(),
@@ -428,8 +441,9 @@ export const workspaceMachine = setup({
             input: {
               agent: instrumentAgent,
               baseLLMRetryDelayMs: ms("1 second"),
-              // Includes the time a hosted request waits in the app's own
-              // queue for a slot (`HostedLimiter`) before it goes out.
+              // How long a provider may send nothing. The time a hosted
+              // request waits in the app's own line does not count
+              // (`lib/hosted-line.ts`).
               llmRequestChunkTimeoutMs: ms("5 minutes"),
               model,
               parentRef: self,

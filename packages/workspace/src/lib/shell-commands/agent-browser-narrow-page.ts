@@ -1,10 +1,12 @@
-import { AGENT_PAGE_LAYOUT_WIDTH } from "@instrument-org/shared";
+import {
+  AGENT_PAGE_LAYOUT_WIDTH,
+  AGENT_PAGE_MIN_ZOOM,
+} from "@instrument-org/shared";
 
 import { narrowPageZoomedModelNote } from "../../model-text/notes/browser-status-model-text";
 import { tabLifetime } from "../../machines/window-browser";
 import { type StoreId } from "../../schemas/store-id";
 import { type BrowserConfig, type PageLayout } from "../../types";
-import { narrowLayout, zoomsOutReadably } from "../create-browser-status-part";
 import { pageOfTab, tabsActedInBy } from "../tab-activity";
 
 /**
@@ -43,14 +45,15 @@ export async function zoomOutNarrowPage({
   ) {
     return undefined;
   }
-  const { layoutWidth } = narrowLayout(layout);
+  // Down to a multiple of 50: the line says "about".
+  const width = Math.floor(layout.width / 50) * 50;
   const zoomed = await browser.zoomOutForAgent(targetId).catch(() => undefined);
-  return zoomed === undefined || layoutWidth === undefined
+  return zoomed === undefined
     ? undefined
     : narrowPageZoomedModelNote({
         onScreen: lifetime.drawn,
         tab,
-        width: layoutWidth,
+        width,
         zoom: zoomed,
       });
 }
@@ -58,4 +61,17 @@ export async function zoomOutNarrowPage({
 /** Under the desktop width at 100%, zoomed by no one. */
 function narrowAtFullSize({ width, zoomedBy }: PageLayout) {
   return zoomedBy === undefined && width < AGENT_PAGE_LAYOUT_WIDTH;
+}
+
+/**
+ * Whether the agent's `set viewport` at the desktop width would help a page
+ * and still read: it lays out narrower at 100%, no one's zoom, in a side wide
+ * enough to show the desktop width at a readable zoom.
+ */
+function zoomsOutReadably({ width, zoom, zoomedBy }: PageLayout) {
+  return (
+    zoomedBy === undefined &&
+    width < AGENT_PAGE_LAYOUT_WIDTH &&
+    width * zoom >= AGENT_PAGE_LAYOUT_WIDTH * AGENT_PAGE_MIN_ZOOM
+  );
 }

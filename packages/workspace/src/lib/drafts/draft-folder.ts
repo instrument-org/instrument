@@ -303,13 +303,51 @@ export function makeDraftFolder({
  */
 export function writeDraftFile(file: string, draft: DraftFile): void {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const temp = path.join(
-    path.dirname(file),
-    `.~${path.basename(file)}.${process.pid.toString()}.tmp`,
-  );
+  const temp = unfinishedPath(file);
   fs.writeFileSync(temp, renderDraftFile(withOthersKept(file, draft)), "utf8");
   fs.renameSync(temp, file);
   draftFiles.forget(file);
+}
+
+/** How {@link unfinishedPath} names a file. */
+const UNFINISHED = /^\.~.+\.tmp$/;
+
+/**
+ * The temp name a file going into a draft's folder is written under before
+ * it is renamed into place: one no sync engine carries, and which goes with
+ * no message.
+ */
+export function unfinishedPath(file: string): string {
+  return path.join(
+    path.dirname(file),
+    `.~${path.basename(file)}.${process.pid.toString()}.tmp`,
+  );
+}
+
+/**
+ * Takes away what a crash left half written in the drafts' folders
+ * ({@link unfinishedPath}), for a store about to read them.
+ */
+export async function removeUnfinished(rootDir: string): Promise<void> {
+  const drafts = draftsFolderDir(rootDir);
+  const folders = await fs.promises
+    .readdir(drafts, { withFileTypes: true })
+    .catch(() => []);
+  await Promise.all(
+    folders
+      .filter((entry) => entry.isDirectory())
+      .map(async ({ name: folder }) => {
+        const dir = path.join(drafts, folder);
+        const names = await fs.promises.readdir(dir).catch(() => []);
+        for (const name of names) {
+          if (UNFINISHED.test(name)) {
+            await fs.promises
+              .rm(path.join(dir, name), { force: true })
+              .catch(() => undefined);
+          }
+        }
+      }),
+  );
 }
 
 /**
@@ -461,11 +499,20 @@ export function draftFolderItemAt(
  *
  * In a folder another draft shares, only what this draft's lines name and
  * the other's do not is this draft's.
+ *
+ * With `keepFile`, for a copy of the draft that says something else, its file
+ * is handed back with the rest rather than deleted.
  */
-export function removeDraft(entry: DraftOnDisk): DraftFolderItem[] {
+export function removeDraft(
+  entry: DraftOnDisk,
+  { keepFile = false }: { keepFile?: boolean } = {},
+): DraftFolderItem[] {
   const { dir, draft, file } = entry;
   const others = namedByOtherDrafts(dir, draft.id);
   const mine = draftFolderItems(entry).filter((item) => !others.has(item.path));
+  if (keepFile) {
+    return [{ kind: "file", path: file }, ...mine];
+  }
   fs.rmSync(file, { force: true });
   // Something else in the folder keeps it: another draft, or what is left
   // for the Trash.

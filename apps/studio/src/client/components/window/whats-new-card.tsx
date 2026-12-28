@@ -6,6 +6,7 @@ import { rpcClient } from "@/client/rpc/client";
 import { SCREENS } from "@/shared/instrument-screens";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { type ReactNode } from "react";
 
 /**
  * The update this computer launched into, at the sidebar's foot until it's
@@ -13,7 +14,12 @@ import { useMutation, useQuery } from "@tanstack/react-query";
  * An update with no picture shows no card, and a release whose media is on
  * its way shows nothing until the media lands or the wait runs out.
  */
-export function WhatsNewCard() {
+export function WhatsNewCard({
+  otherwise,
+}: {
+  /** What takes the card's place while there is no update to show. */
+  otherwise?: ReactNode;
+}) {
   const { data: update } = useQuery(
     rpcClient.notices.live.updateCard.experimental_liveOptions(),
   );
@@ -22,6 +28,9 @@ export function WhatsNewCard() {
     enabled: !!update,
   });
   const dismiss = useMutation(rpcClient.notices.dismiss.mutationOptions());
+  if (update === null) {
+    return otherwise;
+  }
   if (!update || releases.isPending) {
     return null;
   }
@@ -33,7 +42,7 @@ export function WhatsNewCard() {
     to: update.to,
   });
   if (!content) {
-    return null;
+    return otherwise;
   }
   const close = () => {
     dismiss.mutate({ id: update.id });

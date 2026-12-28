@@ -1,0 +1,18 @@
+{
+  "slug": "playmetrics",
+  "name": "PlayMetrics",
+  "tagline": "Youth sports club schedules.",
+  "benefit": "check practices, games and payments",
+  "description": "PlayMetrics runs youth sports clubs: teams, schedules, registration, payments, and messages. Reached on the web: the user signs in to playmetrics.com in Instrument's browser.",
+  "domain": "playmetrics.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.playmetrics.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "When is the next practice?",
+    "Which games are this weekend?",
+    "What do we still owe the club?"
+  ]
+}

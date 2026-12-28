@@ -22,6 +22,7 @@ import { SCREENS } from "@/shared/instrument-screens";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { draftsAtom } from "@/client/drafts/store";
+import { isUntouched } from "@/shared/drafts";
 import { draftOfTab } from "@/shared/window/tab-model";
 import { useAtomValue } from "jotai";
 import { type ReactNode, useRef, useState } from "react";
@@ -111,7 +112,7 @@ export function RecentlyClosedMenu() {
               <span className="truncate">
                 {(draft && draftName(draft)) ?? titleOf(entry.tab)}
               </span>
-              {draft && <DraftWord />}
+              {draft && !isUntouched(draft) && <DraftWord />}
               {entry.tabCount > 1 ? (
                 <span className="shrink-0 text-muted-foreground">
                   {entry.tabCount} tabs

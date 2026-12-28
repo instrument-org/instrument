@@ -6,7 +6,13 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { workspaceLayout } from "./workspace-layout";
+import { homeDataLayout, workspaceLayout } from "./workspace-layout";
+import { workDir } from "./work-dir";
+import { chatDir, forgetChatFolders, loadChatIndex } from "./record-folders";
+import { logFileName } from "./records/file-names";
+import { recordLine } from "./records/record";
+import { DEVICE_A, header, sessionId } from "./records/test-records";
+import { markChat } from "../test/helpers/chat-marks";
 import { SKILLS_FOLDER_NAME } from "../constants";
 import { MountedFolder } from "../schemas/mounted-folder";
 import {
@@ -380,6 +386,61 @@ describe("buildBashFs", () => {
           .replaceAll("<other>", shellPath(otherWork)),
       );
       expect(stdout).not.toMatch(/secret|chat\.db|settings/);
+    });
+
+    // The agent reads any chat's records, and in the app its work folder too,
+    // which is under the home folder there.
+    it("keeps a deleted chat's records and work folder from the agent, and no other chat's", async () => {
+      const home = path.join(tmpDir, "home");
+      const before = getWorkspaceConfig();
+      setWorkspaceConfig({
+        ...before,
+        chatsDir: AbsolutePathSchema.parse(path.join(tmpDir, "chats")),
+        workFoldersDir: AbsolutePathSchema.parse(
+          path.join(homeDataLayout(home).workDir, "workspace"),
+        ),
+      });
+      const kept = ChatIdSchema.parse("2026-12-01-kept");
+      const deleted = ChatIdSchema.parse("2026-12-01-deleted");
+      try {
+        const folders: string[] = [];
+        for (const [n, chat] of [kept, deleted].entries()) {
+          const id = sessionId(n + 1);
+          const { chatsDir, workFoldersDir } = getWorkspaceConfig();
+          const records = path.join(chatsDir, chat);
+          for (const folder of [records, path.join(workFoldersDir, chat)]) {
+            await fs.mkdir(folder, { recursive: true });
+            await fs.writeFile(path.join(folder, "said.txt"), chat);
+            folders.push(folder);
+          }
+          await fs.writeFile(
+            path.join(records, logFileName(id, DEVICE_A)),
+            recordLine(header(0, { device: DEVICE_A, id })),
+          );
+        }
+        await markChat(path.join(tmpDir, "chats", deleted), "delete");
+        await loadChatIndex();
+        const layout = buildWorkspaceFsLayout({
+          chatHostRoot: workDir(kept),
+          recordHostRoot: chatDir(kept),
+          rules: { dangerouslyAllowEveryFolder: false, home, rules: [] },
+        });
+        const bash = new Bash({
+          cwd: layout.chat.shellRoot,
+          fs: await buildBashFs(layout, { maxFileReadSize: 1024 * 1024 }),
+        });
+
+        const read = await Promise.all(
+          folders.map((folder) =>
+            stdoutOf(bash, `cat '${shellPath(folder)}/said.txt'`),
+          ),
+        );
+
+        expect(read).toEqual([kept, kept, "", ""]);
+      } finally {
+        setWorkspaceConfig(before);
+        forgetChatFolders();
+      }
     });
 
     it("writes nothing else into the record folder", async () => {

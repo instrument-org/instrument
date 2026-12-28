@@ -1,7 +1,6 @@
-import mockFs from "mock-fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { ChatIdSchema } from "../schemas/chat-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
@@ -9,6 +8,7 @@ import {
   createMockChatConfig,
   MOCK_WORKSPACE_DIRS,
 } from "../test/helpers/mock-chat-config";
+import { resetMockWorkspace } from "../test/helpers/mock-workspace-files";
 import { runTool } from "../test/helpers/run-tool";
 import { TOOLS } from "./all";
 
@@ -59,27 +59,20 @@ function makeExecuteArgs(
   };
 }
 
-function setupMockFs(files: NonNullable<Parameters<typeof mockFs>[0]> = {}) {
-  mockFs({
-    [MOCK_WORKSPACE_DIRS.work]: {
-      [chatId]: {
-        "grep-test.txt": GREP_FILE_CONTENT,
-        ...files,
-      },
+const setupFiles = (files: Record<string, Uint8Array | string> = {}) =>
+  resetMockWorkspace({
+    [path.join(MOCK_WORKSPACE_DIRS.work, chatId)]: {
+      "grep-test.txt": GREP_FILE_CONTENT,
+      ...files,
     },
   });
-}
 
 const readBack = (name: string) =>
   fs.readFile(path.join(MOCK_WORKSPACE_DIRS.work, chatId, name), "utf8");
 
 describe("EditFile", () => {
-  afterEach(() => {
-    mockFs.restore();
-  });
-
   it("refuses a missing file, a directory, and an oldString it finds no times or twice, leaving the file as it was", async () => {
-    setupMockFs();
+    await setupFiles();
     const refusal = async (filePath: string, oldString: string) =>
       (
         await runTool(
@@ -107,8 +100,25 @@ describe("EditFile", () => {
     await expect(readBack("grep-test.txt")).resolves.toBe(GREP_FILE_CONTENT);
   });
 
+  it("refuses a file past 2 MB, with another way to change it", async () => {
+    const edit = makeExecuteArgs({
+      filePath: "./big.txt",
+      newString: "end",
+      oldString: "tail",
+    });
+    await setupFiles({ "big.txt": `${"a".repeat(2 * 1024 * 1024 - 4)}tail` });
+    expect((await runTool(TOOLS.EditFile, edit)).isOk()).toBe(true);
+
+    await setupFiles({ "big.txt": `${"a".repeat(2 * 1024 * 1024)}tail` });
+    expect(
+      (await runTool(TOOLS.EditFile, edit))._unsafeUnwrapErr().message,
+    ).toBe(
+      "File ./big.txt is 2,097,156 bytes, and edit_file takes one up to 2,097,152. Change it in bash with `python` or `sed -i`, checking first that what you replace is there exactly as often as you expect.",
+    );
+  });
+
   it("replaces the one match and tells the model how many places and which lines changed", async () => {
-    setupMockFs({ "index.ts": "const x = 1;\nconst y = 1;\n" });
+    await setupFiles({ "index.ts": "const x = 1;\nconst y = 1;\n" });
 
     const input = {
       filePath: "./index.ts",
@@ -132,7 +142,7 @@ describe("EditFile", () => {
   });
 
   it("says what each kind of edit changed", async () => {
-    setupMockFs({
+    await setupFiles({
       "all.txt": "a\nold\nb\nold\nc\n",
       "grew.txt": "a\nold\nb\n",
       "removed.txt": "a\nold\nolder\nb\n",
@@ -187,7 +197,7 @@ describe("EditFile", () => {
   // app's main thread, so a large edit shows as one removed and added block.
   it("shows an edit that changes over a thousand lines as one block", async () => {
     const content = Array.from({ length: 1200 }, (_, i) => `line ${i}`);
-    setupMockFs({ "big.txt": content.join("\n") + "\n" });
+    await setupFiles({ "big.txt": content.join("\n") + "\n" });
 
     const result = await runTool(
       TOOLS.EditFile,
@@ -222,7 +232,7 @@ describe("EditFile", () => {
   });
 
   it("replaces every match with replaceAll", async () => {
-    setupMockFs();
+    await setupFiles();
 
     const result = await runTool(
       TOOLS.EditFile,
@@ -268,7 +278,7 @@ describe("EditFile", () => {
   ])(
     "matches plain text an oldString wrote with $description",
     async ({ fileContent, newString, oldString }) => {
-      setupMockFs({ "unicode-test.ts": fileContent });
+      await setupFiles({ "unicode-test.ts": fileContent });
 
       const result = await runTool(
         TOOLS.EditFile,
@@ -285,7 +295,7 @@ describe("EditFile", () => {
   );
 
   it("refuses whitespace it does not find, and finds every loose match on one line", async () => {
-    setupMockFs({
+    await setupFiles({
       "pay.txt": "Pay  now or Pay  now.",
       "prices.csv": "Name,Price\nTea,3\n",
     });
@@ -336,7 +346,7 @@ describe("EditFile", () => {
   ])(
     "replaces the text a Unicode match found after $name",
     async ({ content, expected, oldString }) => {
-      setupMockFs({ "notes.md": content });
+      await setupFiles({ "notes.md": content });
 
       const result = await runTool(
         TOOLS.EditFile,
@@ -355,7 +365,7 @@ describe("EditFile", () => {
   describe("empty oldString", () => {
     it("refuses to replace an existing file and leaves it untouched", async () => {
       const original = "const x = 1;\nconst y = 2;\n";
-      setupMockFs({ "index.ts": original });
+      await setupFiles({ "index.ts": original });
 
       const result = await runTool(
         TOOLS.EditFile,
@@ -373,7 +383,7 @@ describe("EditFile", () => {
     });
 
     it("creates the file when it does not exist, with a diff from nothing", async () => {
-      setupMockFs({});
+      await setupFiles({});
 
       const result = await runTool(
         TOOLS.EditFile,
@@ -398,7 +408,7 @@ describe("EditFile", () => {
   });
 
   it("replaces every place a loose match finds with replaceAll", async () => {
-    setupMockFs({ "calls.ts": "a();  \nb();\na();\t\nb();\n" });
+    await setupFiles({ "calls.ts": "a();  \nb();\na();\t\nb();\n" });
 
     const result = await runTool(
       TOOLS.EditFile,
@@ -434,7 +444,7 @@ describe("EditFile", () => {
   ])(
     "replaces the newline that ends a match by $name",
     async ({ content, expected, newString, oldString }) => {
-      setupMockFs({ "lines.ts": content });
+      await setupFiles({ "lines.ts": content });
 
       const result = await runTool(
         TOOLS.EditFile,
@@ -463,7 +473,7 @@ describe("EditFile", () => {
   ])(
     "refuses an oldString found $name, leaving the file as it was",
     async ({ content, oldString }) => {
-      setupMockFs({ "twice.ts": content });
+      await setupFiles({ "twice.ts": content });
 
       const result = await runTool(
         TOOLS.EditFile,
@@ -520,7 +530,7 @@ describe("EditFile", () => {
           "All(item.Sku);\n\nFind(sku);\n\nvoid Add()\n{\n  _items[item.Sku] = item;\n}",
       },
     ])("keeps $name", async ({ content, expected, newString, oldString }) => {
-      setupMockFs({ "endings.txt": content });
+      await setupFiles({ "endings.txt": content });
 
       const result = await runTool(
         TOOLS.EditFile,
@@ -536,7 +546,7 @@ describe("EditFile", () => {
     it("refuses a file that is not UTF-8 and leaves its bytes as they were", async () => {
       // "Zoë,Köln" in Latin-1, on a line the edit does not touch.
       const bytes = Buffer.from("Zo\xeb,K\xf6ln\nprice,10\n", "latin1");
-      setupMockFs({ "cities.csv": bytes });
+      await setupFiles({ "cities.csv": bytes });
 
       const result = await runTool(
         TOOLS.EditFile,
@@ -556,7 +566,7 @@ describe("EditFile", () => {
     // The trimmed-line matcher takes the first line whole, so a BOM read as
     // part of that line went out with the text it replaced.
     it("keeps a UTF-8 BOM when a loose match replaces the first line", async () => {
-      setupMockFs({ "Program.cs": "\uFEFFusing System;  \nclass A {}\n" });
+      await setupFiles({ "Program.cs": "\uFEFFusing System;  \nclass A {}\n" });
 
       const result = await runTool(
         TOOLS.EditFile,
@@ -581,7 +591,7 @@ describe("EditFile", () => {
     it("replaces a near-miss block with blank lines around it", async () => {
       const around = ["const first = 1;", ""];
       const after = ["", "const last = 2;"];
-      setupMockFs({
+      await setupFiles({
         "blanks.ts": [
           ...around,
           "function keep() {",
@@ -614,7 +624,7 @@ describe("EditFile", () => {
     it("takes a match that differs only in typography over a nearer block", async () => {
       const first = ["start", "  it\u2019s one", "end"].join("\n");
       const second = ["start", "  it's one!", "end"].join("\n");
-      setupMockFs({ "blocks.txt": `${first}\n${second}\n` });
+      await setupFiles({ "blocks.txt": `${first}\n${second}\n` });
 
       const result = await runTool(
         TOOLS.EditFile,
@@ -640,7 +650,7 @@ describe("EditFile", () => {
           i % 10 === 0 ? mark : "x",
         ).join("");
       const content = `start\n${long("a")}\nend\n`;
-      setupMockFs({ "long.txt": content });
+      await setupFiles({ "long.txt": content });
 
       const result = await runTool(
         TOOLS.EditFile,
@@ -690,7 +700,7 @@ describe("EditFile", () => {
         oldString: ["start", "  line 0;", "end"].join("\n"),
       },
     ])("refuses $name", async ({ content, oldString }) => {
-      setupMockFs({ "anchors.ts": content });
+      await setupFiles({ "anchors.ts": content });
 
       const result = await runTool(
         TOOLS.EditFile,
@@ -716,7 +726,7 @@ describe("EditFile", () => {
         `  const data = [${"1, ".repeat(300)}];`,
         "}",
       ].join("\n");
-      setupMockFs({ "context.ts": content });
+      await setupFiles({ "context.ts": content });
 
       const result = await runTool(
         TOOLS.EditFile,
@@ -745,7 +755,7 @@ describe("EditFile", () => {
       "refuses a %i-line oldString sent with its newlines escaped",
       async (count) => {
         const content = ["a();", "b();", "c();", "d();"].join("\n") + "\n";
-        setupMockFs({ "escaped.ts": content });
+        await setupFiles({ "escaped.ts": content });
         const lines = content.split("\n").slice(0, count);
 
         const result = await runTool(

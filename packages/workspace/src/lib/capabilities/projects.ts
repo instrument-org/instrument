@@ -26,11 +26,16 @@ import {
   projectName,
   updateProject,
 } from "../chat/projects";
+import { keepOriginal } from "../chat/turn-originals";
 import { canonicalizeThroughMissing, withoutDataVolume } from "../host-path";
 import { chatReach } from "../permissions/chat-rules";
 import { folderAsk } from "../permissions/rules-fs";
 import { ABOVE_REPLY_BOX } from "../screen-words";
-import { recordProjectChange, recordSetupTouch } from "../setup-changes";
+import {
+  recordProjectChange,
+  recordProjectFolder,
+  recordSetupTouch,
+} from "../setup-changes";
 import { hostPathOf, shellPath } from "../workspace-fs-layout";
 import { type CapabilityContext, defineCapability, type Gate } from "./define";
 
@@ -529,6 +534,7 @@ export const projectsAddFolder = defineCapability({
     await updateProject(found.id, {
       folders: [...others, added].map((each) => ({ path: each })),
     });
+    recordProjectFolder(found.id, "added", shellPath(added));
     return `Added ${shellPath(added)}/ to ${found.name}'s folders. Every chat under it reaches it from its next command.`;
   },
   summary:
@@ -570,6 +576,7 @@ export const projectsRemoveFolder = defineCapability({
         .filter((each) => each !== removed)
         .map((each) => ({ path: each })),
     });
+    recordProjectFolder(found.id, "removed", shellPath(removed));
     return `Took ${shellPath(removed)}/ out of ${found.name}'s folders; the folder itself is left as it is.`;
   },
   summary:
@@ -592,7 +599,7 @@ export const projectsInstructions = defineCapability({
   }),
   name: "projects.instructions",
   output: z.string(),
-  async run({ project, text }) {
+  async run({ project, text }, ctx) {
     const found = await findProject(project);
     if (!(await folderHere(found))) {
       throw new Error(
@@ -614,21 +621,33 @@ export const projectsInstructions = defineCapability({
         `${shellPath(target)} leads outside ${found.name}'s folder, so nothing was written.`,
       );
     }
+    if (!text.trim()) {
+      throw new Error(
+        had === undefined
+          ? `No instructions given, and ${found.name} has none yet. Nothing changed.`
+          : `No instructions given, so ${shellPath(had)} is as it was. Read that file to see them.`,
+      );
+    }
+    const kept =
+      had === undefined
+        ? undefined
+        : await keepOriginal({
+            bytes: await fs.promises.readFile(had),
+            chatId: ctx.chatId,
+            hostPath: had,
+            isNew: false,
+            sessionId: ctx.sessionId,
+          });
     await updateProject(found.id, { instructions: text });
     recordSetupTouch({ existedBefore: true, kind: "project", name: found.id });
-    const file = shellPath(had ?? path.join(folder, PROJECT_FILE_NAME));
-    if (!text.trim()) {
-      return had === undefined
-        ? `${found.name} had no instructions file; nothing changed.`
-        : `Removed ${found.name}'s instructions from ${file}.`;
-    }
-    return `Wrote ${found.name}'s instructions to ${file}.`;
+    const wrote = `Wrote ${found.name}'s instructions to ${shellPath(target)}.`;
+    return kept?.note === undefined ? wrote : `${wrote}\n${kept.note}`;
   },
   summary: `Write a project's instructions, what every chat under it is told, to the ${PROJECT_FILE_NAME} in its folder (its ${CLAUDE_FILE_NAME} where it has only that), replacing what is there.`,
   surfaces: {
     cli: {
       help: `The instructions go on stdin through a quoted heredoc so the shell leaves
-them alone, or as one quoted argument. Empty takes them away.`,
+them alone, or as one quoted argument.`,
       positional: ["project", "text"],
       rest: true,
       stdin: "text",

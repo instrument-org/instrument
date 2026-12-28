@@ -10,11 +10,13 @@ import {
 import { lookOfIcon, measureIconLooks } from "@/electron-main/lib/icon-looks";
 import { appConnectionStore } from "@/electron-main/stores/workspace/app-connections";
 import {
+  appsWithCredentials,
   getAppCredentials,
   removeAppCredentials,
 } from "@/electron-main/stores/workspace/app-credentials";
 import {
   appOAuthStore,
+  appsWithOAuth,
   clearAppOAuth,
 } from "@/electron-main/stores/workspace/app-oauth";
 import { settleSignIn } from "@/electron-main/browser-view/history-intents";
@@ -26,10 +28,8 @@ import {
   catalogEntryForApp,
   completeMcpOAuth,
   findAppIcon,
-  isPendingAppUpdate,
   loadApp,
   appChanged,
-  appUpdateEnded,
   pendingMcpOAuthSlug,
   type WorkspaceConfig,
 } from "@instrument-org/workspace/electron";
@@ -151,7 +151,11 @@ function relayApiBase(): string {
 export function createAppsConfig(): WorkspaceConfig["apps"] {
   return {
     connections: appConnectionStore,
-    disconnect: disconnectApp,
+    forget: async (slug) => {
+      removeAppCredentials(slug);
+      clearAppOAuth(slug);
+      await appConnectionStore.remove(slug);
+    },
     getCredentials: (slug) => Promise.resolve(getAppCredentials(slug)),
     oauth: {
       redirectUrl: appOAuthRedirectUrl,
@@ -159,26 +163,14 @@ export function createAppsConfig(): WorkspaceConfig["apps"] {
       relayTokenUrl: appOAuthTokenUrl,
       store: appOAuthStore,
     },
+    storedFor: async () => [
+      ...new Set([
+        ...appsWithCredentials(),
+        ...appsWithOAuth(),
+        ...Object.keys(await appConnectionStore.list()),
+      ]),
+    ],
   };
-}
-
-/**
- * Take an app's key, tokens, and connection away, leaving the app set up,
- * and tell both the window and the chat.
- */
-export async function disconnectApp(
-  slug: string,
-  {
-    event = "disconnected",
-  }: {
-    /** Whether the app goes too, which the note to the chat says. */
-    event?: "disconnected" | "removed";
-  } = {},
-): Promise<void> {
-  removeAppCredentials(slug);
-  clearAppOAuth(slug);
-  await appConnectionStore.remove(slug);
-  await appChanged(slug, { event });
 }
 
 /** How a sign-in that came back to the app callback ended, for its page. */
@@ -201,12 +193,16 @@ const USER_DENIAL =
 const VENDOR_POLICY =
   /\bAADSTS\d+|\badmin(?:istrator)?\b|\bpolicy\b|\bconsent\b|\bapproval\b|\borgani[sz]ation\b|\btenant\b|\bnot (?:allowed|permitted|authorized)\b|\bblocked\b/i;
 
+/** What a service says when it is down, which another try may well get past. */
+const OUTAGES = new Set(["server_error", "temporarily_unavailable"]);
+
 /**
  * Whether an OAuth error the provider sent the browser back with is the user
- * turning the sign-in down on its page, or the service refusing the account.
- * Only `access_denied` with nothing but a denial in its description is the
- * user's doing; any other error, or a denial whose description names a
- * policy (an admin's consent, an AADSTS code), is the service's.
+ * turning the sign-in down on its page, the service refusing the account, or
+ * the service failing. Only `access_denied` with nothing but a denial in its
+ * description is the user's doing; any other error but an outage, or a denial
+ * whose description names a policy (an admin's consent, an AADSTS code), is
+ * the service's refusal.
  */
 export function signInRefusalOf({
   description,
@@ -214,7 +210,10 @@ export function signInRefusalOf({
 }: {
   description: string | undefined;
   error: string;
-}): "declined" | "refused" {
+}): "declined" | "failed" | "refused" {
+  if (OUTAGES.has(error)) {
+    return "failed";
+  }
   if (error !== "access_denied") {
     return "refused";
   }
@@ -225,23 +224,6 @@ export function signInRefusalOf({
     return "declined";
   }
   return VENDOR_POLICY.test(description) ? "refused" : "declined";
-}
-
-/**
- * An update that did not go through, in place of `settleConnection`: the app
- * works as it did, so its connection and the chats hear nothing of it.
- */
-async function settleUpdate(
-  slug: string,
-  outcome:
-    | { ended?: "refused"; error: string; status: "failed" }
-    | { status: "declined" },
-): Promise<void> {
-  if (outcome.status === "declined") {
-    await appUpdateEnded(slug, "declined");
-    return;
-  }
-  await appUpdateEnded(slug, outcome.ended ?? "failed", outcome.error);
 }
 
 /**
@@ -260,11 +242,6 @@ export async function receiveAppCallback(
   const oauthErrorDescription = params.get("error_description") ?? undefined;
   const readable = appsReady();
   const slug = state === undefined ? undefined : pendingMcpOAuthSlug(state);
-  // Read before the flow is torn down, which forgets it.
-  const settle =
-    state !== undefined && isPendingAppUpdate(state)
-      ? settleUpdate
-      : settleConnection;
   // The sign-in's pages in the window's browser end with this one: where
   // the tab goes next is the person's own history again.
   if (slug !== undefined) {
@@ -281,25 +258,29 @@ export async function receiveAppCallback(
       // Neither a code nor an error: the service broke off the sign-in
       // without saying why, which is nothing the user said.
       const error = "The service sent the sign-in back without finishing it.";
-      await settle(slug, { error, status: "failed" });
+      await settleConnection(slug, { error, status: "failed" });
       return { error, outcome: "failed", slug };
     }
-    if (
-      signInRefusalOf({
-        description: oauthErrorDescription,
-        error: oauthError,
-      }) === "refused"
-    ) {
-      await settle(slug, {
+    const refusal = signInRefusalOf({
+      description: oauthErrorDescription,
+      error: oauthError,
+    });
+    const error = oauthErrorDescription
+      ? `${oauthError}: ${oauthErrorDescription}`
+      : oauthError;
+    if (refusal === "failed") {
+      await settleConnection(slug, { error, status: "failed" });
+      return { error, outcome: "failed", slug };
+    }
+    if (refusal === "refused") {
+      await settleConnection(slug, {
         ended: "refused",
-        error: oauthErrorDescription
-          ? `${oauthError}: ${oauthErrorDescription}`
-          : oauthError,
+        error,
         status: "failed",
       });
       return { outcome: "refused", slug };
     }
-    await settle(slug, { status: "declined" });
+    await settleConnection(slug, { status: "declined" });
     return { outcome: "declined", slug };
   }
   if (code === undefined || state === undefined) {
@@ -312,7 +293,7 @@ export async function receiveAppCallback(
       return { outcome: "expired" };
     }
     if (readable) {
-      await settle(slug, {
+      await settleConnection(slug, {
         error: result.error.message,
         status: "failed",
       });

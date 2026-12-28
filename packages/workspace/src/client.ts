@@ -82,6 +82,8 @@ export {
 export { askTargetName } from "./lib/permissions/ask-target";
 export { placeLine } from "./lib/location-words";
 export { isLocalNetworkHost, isWebAppAddress } from "./lib/apps/app-address";
+export { ownWayId, splitWay } from "./lib/apps/app-ways";
+export { isSameRow, rowAsk } from "./lib/apps/card-row";
 export { onSameSite } from "./lib/apps/same-site";
 export { jobEventModelNote } from "./model-text/notes/job-event-model-text";
 export { maxStepsModelNote } from "./model-text/notes/max-steps-model-text";
@@ -116,7 +118,6 @@ export {
   type ActivityLine,
   activityLine,
   activityWords,
-  countsLine,
   foldedActivityLines,
   stepLine,
   toolLabel,
@@ -193,6 +194,13 @@ export {
   type TurnStep,
   turnsOf,
 } from "./lib/transcript/turns-of";
+export {
+  doneCount,
+  type TaskBox,
+  taskBoxesOf,
+  type TaskRow,
+} from "./lib/transcript/task-boxes";
+export { savedFilesOf } from "./lib/transcript/saved-files";
 export { type TurnVideos, turnVideosOf } from "./lib/transcript/turn-videos";
 export { imageModelName } from "./lib/transcript/image-models";
 export { latestStepIn } from "./lib/chat/step-label";
@@ -228,10 +236,7 @@ export {
 export { pathsNamedInMessage } from "./lib/paths-named-in-message";
 export { shellPath } from "./lib/shell-path";
 export { stateNotes } from "./lib/state-notes";
-export {
-  type DeveloperNote,
-  type DeveloperNoteBody,
-} from "./lib/transcript/developer-notes";
+export { type ReplyError } from "./lib/transcript/reply-errors";
 export { systemNoteBody } from "./model-text/notes/system-note";
 export { taskEventModelNote } from "./model-text/notes/task-event-model-text";
 export {
@@ -240,11 +245,7 @@ export {
   isChatFileHref,
 } from "./lib/chat-file-href";
 export { isDriveHref } from "./lib/normalize-chat-file-path";
-export {
-  isAddressableChatFilePath,
-  isFolderPath,
-  nameOfPath,
-} from "./lib/chat-file-path";
+export { isAddressableChatFilePath, isFolderPath } from "./lib/chat-file-path";
 export {
   getUsageSummaryFromMessages,
   type UsageSummary,
@@ -253,6 +254,7 @@ export { readWebSearchResults } from "./lib/web-search-results";
 export {
   chooseAnswer,
   chooseInReply,
+  chooseWithdrawn,
   type ChooseQuestion,
   chooseQuestions,
 } from "./lib/choose-call";

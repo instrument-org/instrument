@@ -1,0 +1,18 @@
+{
+  "slug": "loomly",
+  "name": "Loomly",
+  "tagline": "A social media calendar.",
+  "benefit": "check scheduled posts and approvals",
+  "description": "Loomly plans and publishes social media posts for teams, with a calendar, approvals, and analytics. Reached on the web: the user signs in to loomly.com in Instrument's browser.",
+  "domain": "loomly.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.loomly.com",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "What’s scheduled for this week?",
+    "Which posts need approval?",
+    "Draft a post for our sale"
+  ]
+}

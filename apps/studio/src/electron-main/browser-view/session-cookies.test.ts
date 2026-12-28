@@ -9,14 +9,23 @@ import {
   forgetSessionCookies,
   keepSessionCookies,
   savedCookieOf,
-  writeSessionCookiesNow,
+  writeSessionCookies,
 } from "./session-cookies";
 
 vi.mock("../lib/key-file", () => ({
   KEY_FILE_EXTENSION: "json",
   canSaveKeys: () => true,
   decodeKeyFile: (value: string) => value,
-  encodeKeyFile: (json: string) => json,
+  readSealed: (text: string) => Promise.resolve(text),
+  sealedFile: () => (file: string, json: string | undefined) => {
+    if (json === undefined) {
+      fs.rmSync(file, { force: true });
+    } else {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, json);
+    }
+    return Promise.resolve(true);
+  },
 }));
 vi.mock("./log", () => ({ log: { error: vi.fn(), info: vi.fn() } }));
 
@@ -128,7 +137,7 @@ describe("keepSessionCookies", () => {
       name: "pref",
       session: false,
     });
-    writeSessionCookiesNow();
+    await writeSessionCookies();
 
     const next = fakeSession();
     await keepSessionCookies(next.session, dir);
@@ -151,13 +160,13 @@ describe("keepSessionCookies", () => {
     const first = fakeSession();
     await keepSessionCookies(first.session, dir);
     first.change(signIn);
-    writeSessionCookiesNow();
+    await writeSessionCookies();
     const before = fs.readFileSync(fileIn(dir), "utf8");
     first.change(signIn, true);
 
     const next = fakeSession();
     const restoring = keepSessionCookies(next.session, dir);
-    writeSessionCookiesNow();
+    await writeSessionCookies();
     expect(fs.readFileSync(fileIn(dir), "utf8")).toBe(before);
     await restoring;
     expect(next.set).toHaveLength(1);
@@ -175,7 +184,7 @@ describe("keepSessionCookies", () => {
       name: "other",
       session: false,
     });
-    writeSessionCookiesNow();
+    await writeSessionCookies();
     expect(fs.existsSync(fileIn(dir))).toBe(false);
   });
 
@@ -183,7 +192,7 @@ describe("keepSessionCookies", () => {
     const first = fakeSession();
     await keepSessionCookies(first.session, dir);
     first.change(signIn);
-    writeSessionCookiesNow();
+    await writeSessionCookies();
 
     const next = fakeSession([
       { ...signIn, expirationDate: 2e9, session: false },
@@ -196,7 +205,7 @@ describe("keepSessionCookies", () => {
     const first = fakeSession();
     await keepSessionCookies(first.session, dir);
     first.change(signIn);
-    writeSessionCookiesNow();
+    await writeSessionCookies();
     forgetSessionCookies();
 
     const next = fakeSession();

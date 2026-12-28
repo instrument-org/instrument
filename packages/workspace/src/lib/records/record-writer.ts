@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { constants } from "node:fs";
 import fs, { type FileHandle } from "node:fs/promises";
 
 import {
@@ -24,7 +25,7 @@ export interface LogCursor {
 }
 
 /** How many of a file's last bytes its tail hash covers. */
-const TAIL_BYTES = 4096;
+export const TAIL_BYTES = 4096;
 
 const NEWLINE = 0x0a;
 
@@ -37,8 +38,9 @@ export function tailHash(bytes: Uint8Array): string {
 
 /**
  * Told of each write a writer makes to its file once the bytes are in it:
- * the bytes, and where in the file they start. A line is one write, and so
- * is the newline a burst adds after a line a crash cut short.
+ * the bytes, and where in the file they start. Lines appended together are
+ * one write, and so is the newline a burst adds after a line a crash cut
+ * short.
  */
 export type OnWrite = (bytes: Uint8Array, offset: number) => void;
 
@@ -47,6 +49,8 @@ export type OnWrite = (bytes: Uint8Array, offset: number) => void;
  * records the file refuses.
  */
 export interface RecordFormat<R> {
+  /** Whether every line follows the file's first, so one that has gone is not made again with what comes next. */
+  hasHeader?: boolean;
   /** The record as its line, newline included, once it has its `seq`. */
   line(record: Unsequenced<R>, seq: number): string;
   /**
@@ -64,6 +68,7 @@ export function chatRecordFormat(
   path: string,
 ): RecordFormat<LogRecord | SettingRecord> {
   return {
+    hasHeader: kind === "log",
     line: (record, seq) => recordLine({ ...record, seq }),
     // A log's header is its first line, and only that.
     misplaced: (record, lastSeq) => {
@@ -93,6 +98,12 @@ export function chatRecordFormat(
   };
 }
 
+/** A line already made, its newline and its `seq` in it. */
+export interface MadeLine {
+  readonly line: string;
+  readonly seq: number;
+}
+
 type Op<R> =
   | {
       kind: "commit";
@@ -104,6 +115,12 @@ type Op<R> =
       record: Unsequenced<R>;
       reject: (error: unknown) => void;
       resolve: (seq: number) => void;
+    }
+  | {
+      kind: "made";
+      lines: readonly MadeLine[];
+      reject: (error: unknown) => void;
+      resolve: () => void;
     };
 
 /**
@@ -111,14 +128,17 @@ type Op<R> =
  * device's log of a synced store. One writer per file in the process, which
  * is the file's only writer anywhere:
  *
- * - Each record is one `write()` of its whole line, newline included, to a
+ * - Each append is one `write()` of its whole lines, newlines included, to a
  *   handle opened `O_APPEND`, and appends queue behind each other, so lines
  *   never interleave and no line is ever read back to be changed.
+ * - An append the disk has room for only part of is taken back off the end
+ *   of the file, so lines appended together are all in it or none are.
  * - The handle is opened for a burst of appends and closed once the queue
  *   is empty, since OneDrive will not sync a file an app holds open.
  * - Before a burst's first line, a file that does not end in `\n` gets one,
  *   so a line a crash cut short stays a line of its own that readers skip.
- * - `seq` carries on from the last record the file holds.
+ * - `seq` carries on from the last record the file holds, and a line that
+ *   comes with one of its own (`appendLines`) has to be past it.
  * - `commit()` syncs the file to disk once the lines queued before it are
  *   written. Commits that queue together share one sync.
  */
@@ -137,13 +157,13 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
   #tail: Uint8Array;
 
   /**
-   * @param file What the caller read of the file: its bytes so far and the
-   *   last `seq` in them.
+   * @param file What the caller read of the file: its bytes so far, or its
+   *   last `TAIL_BYTES` and the `size` of it all, and the last `seq` in it.
    */
   constructor(
     path: string,
     format: RecordFormat<R>,
-    file: { bytes: Uint8Array; lastSeq: number },
+    file: { bytes: Uint8Array; lastSeq: number; size?: number },
     {
       onCommit,
       onWrite,
@@ -158,7 +178,7 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
     this.#lastSeq = file.lastSeq;
     this.#onCommit = onCommit;
     this.#onWrite = onWrite;
-    this.#size = file.bytes.length;
+    this.#size = file.size ?? file.bytes.length;
     this.#tail = Buffer.from(file.bytes.subarray(-TAIL_BYTES));
   }
 
@@ -174,6 +194,19 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
     }
     return new Promise((resolve, reject) => {
       this.#pending.push({ kind: "line", record, reject, resolve });
+      this.#drain();
+    });
+  }
+
+  /**
+   * Appends lines already made in one write, so a failed one leaves none of
+   * them in the file. Each `seq` is past the one before it, and the first may
+   * skip some, those of lines before it whose write failed, but one the file
+   * has had is refused.
+   */
+  appendLines(lines: readonly MadeLine[]): Promise<void> {
+    return new Promise((resolve, reject) => {
+      this.#pending.push({ kind: "made", lines, reject, resolve });
       this.#drain();
     });
   }
@@ -214,13 +247,19 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
   /**
    * Opens the file, writes what is queued until nothing is, and closes it.
    * A write that fails refuses everything not yet written, since the file's
-   * end is unknown until the next burst checks it.
+   * end is unknown until the next burst checks it. So does a log that has
+   * gone since its header was written, with the chat's folder moved away.
    */
   async #burst(): Promise<void> {
     let handle: FileHandle | undefined;
     let batch: Op<R>[] = [];
     try {
-      handle = await fs.open(this.path, "a+");
+      handle = await fs.open(
+        this.path,
+        this.#format.hasHeader === true && this.#size > 0
+          ? constants.O_RDWR | constants.O_APPEND
+          : "a+",
+      );
       await this.#checkEnd(handle);
       while (this.#pending.length > 0) {
         batch = this.#pending.splice(0);
@@ -244,12 +283,32 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
         commits = true;
         continue;
       }
+      if (op.kind === "made") {
+        const [first] = op.lines;
+        const last = op.lines.at(-1);
+        if (first && last) {
+          if (first.seq <= this.#lastSeq) {
+            op.reject(
+              new Error(
+                `${this.path} is at seq ${this.#lastSeq}, past ${first.seq}`,
+              ),
+            );
+            continue;
+          }
+          const text = op.lines.map(({ line }) => line).join("");
+          await this.#writeLines(handle, text, last.seq);
+        }
+        op.resolve();
+        continue;
+      }
       const misplaced = this.#format.misplaced?.(op.record, this.#lastSeq);
       if (misplaced) {
         op.reject(new Error(misplaced));
         continue;
       }
-      op.resolve(await this.#writeLine(handle, op.record));
+      const seq = this.#lastSeq + 1;
+      await this.#writeLines(handle, this.#format.line(op.record, seq), seq);
+      op.resolve(seq);
     }
     if (commits && this.#dirty) {
       await handle.sync();
@@ -263,18 +322,16 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
     }
   }
 
-  async #writeLine(
+  async #writeLines(
     handle: FileHandle,
-    record: Unsequenced<R>,
-  ): Promise<number> {
-    const seq = this.#lastSeq + 1;
-    const line = Buffer.from(this.#format.line(record, seq));
-    // Taken before the write: a line cut short still holds this seq, and the
-    // next one must not reuse it.
-    this.#lastSeq = seq;
+    lines: string,
+    lastSeq: number,
+  ): Promise<void> {
+    // Taken before the write: lines cut short can still hold these seqs, and
+    // the next ones must not reuse them.
+    this.#lastSeq = lastSeq;
     this.#dirty = true;
-    await this.#append(handle, line);
-    return seq;
+    await this.#append(handle, Buffer.from(lines));
   }
 
   /** Gives a file whose last line was cut short the newline it is missing. */
@@ -296,6 +353,10 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
     const offset = this.#size;
     const { bytesWritten } = await handle.write(bytes);
     if (bytesWritten !== bytes.length) {
+      // Takes no room, so it works on the full disk that cut the write short.
+      // By path, since Windows refuses it on a handle opened to append. Where
+      // it fails, the next burst ends the cut line with a newline.
+      await fs.truncate(this.path, offset).catch(() => undefined);
       throw new Error(
         `Wrote ${bytesWritten} of ${bytes.length} bytes to ${this.path}`,
       );

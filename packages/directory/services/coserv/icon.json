@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://www.coserv.com/android-chrome-192x192.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.844,
+      "light": 0.849,
+      "solidity": 0.671,
+      "width": 0.594,
+      "x": 0.203,
+      "y": 0.078
+    },
+    "digest": "17871dc9f1c13ea76ae704482eb4470794b0587484f7426424052dbd24e5b36a",
+    "ink": {
+      "height": 1,
+      "light": 0.957,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

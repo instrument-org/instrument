@@ -1,0 +1,19 @@
+{
+  "slug": "fetch-package",
+  "name": "Fetch Package",
+  "tagline": "Package delivery for apartments.",
+  "benefit": "check your packages and deliveries",
+  "description": "Fetch receives packages for apartment residents and delivers them to the door at a scheduled time. Reached on the web: the user signs in to fetchpackage.com in Instrument's browser.",
+  "domain": "fetchpackage.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.fetchpackage.com",
+  "category": "home",
+  "aliases": ["Fetch"],
+  "tier": "listed",
+  "examples": [
+    "Do I have any packages?",
+    "Schedule my delivery for tonight",
+    "Where is my last package?"
+  ]
+}

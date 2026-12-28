@@ -15,7 +15,8 @@ vi.mock("@/client/hooks/use-host-paths", () => ({
       filePaths.map((filePath) => [filePath, `/Users/casey/tasks/${filePath}`]),
     ),
 }));
-vi.mock("@/client/lib/computer-file-url", () => ({
+vi.mock(import("@/client/lib/computer-file-url"), async (importOriginal) => ({
+  ...(await importOriginal()),
   getComputerFileUrl: ({ hostPath }: { hostPath: string }) =>
     `http://assets.invalid${hostPath}`,
   getComputerThumbnailUrl: () => "",

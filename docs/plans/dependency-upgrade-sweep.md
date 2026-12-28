@@ -233,7 +233,7 @@ Held, and why:
 - **electron-updater**'s NSIS fixes (6.8.12, on the `v26` dist-tag, so `pnpm outdated` never shows it) do not apply: Windows updates through Velopack, and electron-updater serves macOS and Linux.
 - **ai-sdk-ollama 4.7** throws on file parts other than images where it used to drop them; unchecked against what a chat sends to Ollama. It keeps provider-utils 5.0.83 until then.
 - **htmlparser2 12** stays rejected: quadratic in nesting depth.
-- **castlabs' Electron** for Widevine has no build past 45.5, so each Electron release main takes widens the gap to a Widevine build, which also runs a Node below the repo's pin.
+- **castlabs' Electron** for Widevine has no stable build past 45.5 ([when to look again](../follow-ups/widevine-in-the-app-browser.md)), so each Electron release main takes widens the gap to a Widevine build, which also runs a Node below the repo's pin.
 - **Majors that are projects**: execa 10 (take 10.1 or later, which fixes `killDescendants` signaling unrelated Windows processes), jotai 3 (`atomFamily` moves to `jotai-family`), motion 15 (`inert` on exiting elements, opacity 0 drawn as 0.001), tailwind-variants 4, embedpdf 3 (a viewer port), electron-store 12 with the `conf` patch, hono 5, undici 8, TypeScript 7.1, and the lint and format tooling as one batch (oxfmt now formats root Markdown; oxlint-tailwindcss 1.17 checks template literals).
 - Streamdown, which keeps coming up beside remend: its streaming mode breaks heading ids and link references as per-block parsing does, and supplying rehype plugins turns off its escaping ([block-split-markdown.md](block-split-markdown.md)).
 

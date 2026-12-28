@@ -85,7 +85,7 @@ import {
   isResponseDocument,
   READ_RESPONSE_DOCUMENT,
 } from "@/client/lib/failed-load-copy";
-import { segmentsOf } from "@/shared/window/host-path";
+
 import { useTabsAtom } from "@/client/components/window/window-tabs";
 import {
   type PageCover,
@@ -93,7 +93,7 @@ import {
 } from "@/client/components/window/page-cover";
 import { type TypedPath } from "@/shared/typed-path";
 import { fileHref } from "@/shared/computer-href";
-import { APP_NAME, displayHostPath } from "@instrument-org/shared";
+import { shownName, APP_NAME } from "@instrument-org/shared";
 import { toast } from "@/client/lib/toast";
 import {
   type FeedbackWriteup,
@@ -1372,7 +1372,6 @@ function LoadErrorNotice({
     localNetworkAccess !== "allowed" &&
     failure.load !== undefined &&
     mayBeLocalNetworkRefusal(failure.load);
-  const home = window.api.homeDir;
   const missed =
     located?.kind === "missing" || located?.kind === "failed"
       ? located
@@ -1381,7 +1380,7 @@ function LoadErrorNotice({
   const actions: PageErrorAction[] = [];
   if (nearest !== undefined) {
     actions.push({
-      children: `Open “${segmentsOf(nearest).at(-1) ?? displayHostPath(nearest, home)}”`,
+      children: `Open “${shownName(nearest)}”`,
       key: "nearest",
       onClick: () => {
         onOpenNearest(nearest);

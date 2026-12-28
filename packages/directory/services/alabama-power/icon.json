@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.alabamapower.com/etc.clientlibs/global/clientlibs/clientlib-site/resources/icon-192x192.png",
+  "license": "trademark",
+  "look": {
+    "digest": "93d938f3b788c55c41d67839c755b1c18e05fe862c76b8d915126bc8c9b07fa9",
+    "ink": {
+      "height": 0.797,
+      "light": 0.388,
+      "solidity": 0.452,
+      "width": 0.891,
+      "x": 0.063,
+      "y": 0.109
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { splitWay } from "../../lib/apps/app-ways";
 import { type Role } from "../../lib/capabilities/define";
 import { TOOL_NAMES } from "../../tools/name";
 import { APP_COMMAND, APPS_ARE_THE_CHATS } from "../commands/app-command";
@@ -20,10 +21,11 @@ export function signedOutAppSiteModelNote({
   role: Role;
   slug: string;
 }): string {
-  const record = `Record what this page shows with \`${APP_COMMAND.name} site ${slug} signed-in\` or \`signed-out\`.`;
+  const { app, way } = splitWay(slug);
+  const record = `Record what this page shows with \`${APP_COMMAND.name} site ${app} signed-in\` or \`signed-out\`.`;
   const next =
     role === "chat"
       ? `${record} Signed in, work here, and ask with ${TOOL_NAMES.connectApp} only for what the site can't do; signed out, ask with ${TOOL_NAMES.connectApp}.`
       : `${record} Signed in, work here. ${APPS_ARE_THE_CHATS}`;
-  return `${host} is ${name}'s site. The app "${slug}" needs the user to sign in, and signing in on this page does not connect it. ${next}\n`;
+  return `${host} is ${name}'s site. ${way === undefined ? "The app " : ""}"${slug}" needs the user to sign in, and signing in on this page does not connect it. ${next}\n`;
 }

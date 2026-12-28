@@ -11,7 +11,7 @@ import { type AIGatewayProviderConfig } from "../../schemas/provider-config";
 import { addHeuristicTags } from "../add-heuristic-tags";
 import { createResultCache } from "../cache";
 import { TypedError } from "../errors";
-import { getModelFeatures } from "../get-model-features";
+import { featuresByModelId } from "../get-model-features";
 import { getProviderMetadata } from "../providers/metadata";
 
 // Unlike the other providers, Vercel model fetching goes through the AI SDK
@@ -65,11 +65,11 @@ export function fetchModelsForVercel(config: AIGatewayProviderConfig.Type) {
       }
 
       const canonicalModelId = AIGatewayModel.CanonicalIdSchema.parse(modelId);
-      let features = getModelFeatures(canonicalModelId);
+      const byId = featuresByModelId(canonicalModelId);
+      let { features } = byId;
 
       if (model.modelType === "language") {
-        features.push("tools", "inputText", "outputText");
-        features = unique(features);
+        features = unique([...features, "tools", "inputText", "outputText"]);
       }
 
       const params = { provider: config.type, providerConfigId: config.id };
@@ -79,6 +79,7 @@ export function fetchModelsForVercel(config: AIGatewayProviderConfig.Type) {
           {
             author,
             canonicalId: canonicalModelId,
+            ...byId,
             features,
             name: model.name,
             params,

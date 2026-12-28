@@ -44,12 +44,14 @@ export function startupLogText(launches: readonly PastLaunch[]): string {
     home: os.homedir(),
     login,
   });
+  // oxlint-disable-next-line studio/display-locale -- the team reads the log, one format from every computer
   const time = new Intl.DateTimeFormat("en-US", {
     hour: "2-digit",
     hourCycle: "h23",
     minute: "2-digit",
     second: "2-digit",
   });
+  // oxlint-disable-next-line studio/display-locale -- the team reads the log, one format from every computer
   const day = new Intl.DateTimeFormat("en-CA", { dateStyle: "short" });
   return redactor.log(
     [

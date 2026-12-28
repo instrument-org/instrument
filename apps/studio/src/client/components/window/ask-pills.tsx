@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import {
   Tooltip,
   TooltipContent,
@@ -14,7 +15,6 @@ import { type ReactNode, useContext, useState } from "react";
 
 import { AskPopover } from "./ask-popover";
 import {
-  fileNameOf,
   numbered,
   revealAsk,
   type StagedAsk,
@@ -260,14 +260,14 @@ function AskPill({
   const { remove, setInstruction } = useStagedAskActions();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const where = showFile
-    ? `${fileNameOf(ask.path)} · ${ask.target}`
+    ? `${shownName(ask.path)} · ${ask.target}`
     : ask.target;
   return (
     <>
       <AskChip
         detail={
           <AskDetail
-            file={fileNameOf(ask.path)}
+            file={shownName(ask.path)}
             instruction={ask.instruction}
             target={ask.target}
             {...(ask.excerpt ? { excerpt: ask.excerpt } : {})}
@@ -284,7 +284,7 @@ function AskPill({
           >
             <AskLabel
               excerpt={ask.excerpt}
-              file={showFile ? fileNameOf(ask.path) : undefined}
+              file={showFile ? shownName(ask.path) : undefined}
               instruction={ask.instruction}
               target={ask.target}
             />

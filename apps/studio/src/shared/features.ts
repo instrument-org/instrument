@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const FeatureNameSchema = z.enum([
+  "chat_times",
   "context_ring",
   "frame_profiler",
   "guides",
@@ -27,6 +28,16 @@ export const FEATURE_METADATA: Record<
     title: string;
   }
 > = {
+  chat_times: {
+    description:
+      "Show how long each chat has been working, waiting, stopped or done under its icon in the sidebar.",
+    labs: {
+      description:
+        "Show how long each chat in the sidebar has been working or waiting for you.",
+      title: "Chat times",
+    },
+    title: "Chat Times",
+  },
   context_ring: {
     description:
       "Show a context window usage ring in the prompt input for the active session.",

@@ -94,9 +94,11 @@ describe("diskSpaceChanges", () => {
 
   it("tells a low disk again once a rollover cut the note that told it", async () => {
     expect(await send(4)).toBe("low");
+    // The newest message keeps its notes, so the one before it loses its own.
+    expect(await send(4)).toBeUndefined();
     const boundary = await writeMessage(chatId, sessionId, "assistant", [
       {
-        data: { droppedMessages: 2, retainedUserMessages: 0 },
+        data: { droppedMessages: 0, retainedUserMessages: 2 },
         type: "data-contextRollover",
       },
     ]);
@@ -110,6 +112,32 @@ describe("diskSpaceChanges", () => {
       })
     )._unsafeUnwrap();
     expect(await send(4)).toBe("low");
+  });
+
+  it("stays quiet about a low disk a rollover carried the note of", async () => {
+    expect(await send(4)).toBe("low");
+    const after = await writeMessage(chatId, sessionId, "assistant", []);
+    (
+      await ChatWrites.rollover({
+        after,
+        chatId,
+        sessionId,
+        usableTokens: undefined,
+        windows: undefined,
+      })
+    )._unsafeUnwrap();
+
+    const window = await readModelWindow({
+      chatId,
+      model: undefined,
+      sessionId,
+    });
+    expect(
+      window
+        ?.flatMap((message) => message.parts)
+        .filter((part) => part.type === "data-diskSpace"),
+    ).toHaveLength(1);
+    expect(await send(4)).toBeUndefined();
   });
 
   // A task inherits its chat's boundary, whose mark is the chat's, so the

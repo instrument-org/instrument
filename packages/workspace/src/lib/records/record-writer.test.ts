@@ -7,6 +7,7 @@ import { withTempDir } from "../../test/helpers/temp-dir";
 import { logFileName, settingsFileName } from "./file-names";
 import { openLog, openSettingsFile } from "./open-log";
 import { readLog, readSettings } from "./read-records";
+import { recordLine } from "./record";
 import { chatRecordFormat, RecordWriter, tailHash } from "./record-writer";
 import {
   at,
@@ -24,6 +25,7 @@ const dir = withTempDir("records-writer");
 const session = sessionId(1);
 const HEADER = {
   app: "0.0.0-test",
+  at: at(0),
   chat: CHAT,
   createdAt: at(0),
   device: DEVICE_A,
@@ -101,6 +103,19 @@ describe("RecordWriter", () => {
     ).toEqual(seqs.map((_, n) => sizes[n % sizes.length]));
   });
 
+  it("takes a line with a seq past the file's last, and refuses one it has had", async () => {
+    const log = await open();
+    const lineOf = (n: number) => recordLine({ ...message(n), seq: n });
+    await log.appendLines([{ line: lineOf(3), seq: 3 }]);
+
+    await expect(
+      log.appendLines([{ line: lineOf(3), seq: 3 }]),
+    ).rejects.toThrow("past 3");
+    await expect(log.append(message(4))).resolves.toBe(4);
+    const { records } = await logRecords();
+    expect(records.map(({ seq }) => seq)).toEqual([0, 3, 4]);
+  });
+
   it("carries seq on from the file when the app opens it again", async () => {
     const before = await open();
     await before.append(message(1));
@@ -109,6 +124,15 @@ describe("RecordWriter", () => {
     const after = await open();
     await expect(after.append(message(3))).resolves.toBe(3);
     expect(after.path).toBe(before.path);
+  });
+
+  it("makes no log again without its header once the file has gone", async () => {
+    const log = await open();
+    await log.append(message(1));
+    await fs.rename(log.path, `${log.path}.moved`);
+
+    await expect(log.append(message(2))).rejects.toThrow("ENOENT");
+    await expect(fs.access(log.path)).rejects.toThrow("ENOENT");
   });
 
   it("gives a line a crash cut short its newline before the next one", async () => {

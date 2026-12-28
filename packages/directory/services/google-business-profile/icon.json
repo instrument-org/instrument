@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.gstatic.com/images/branding/product/2x/google_my_business_96dp.png",
+  "license": "trademark",
+  "look": {
+    "digest": "dc7f5a297c61e7901d3751af9837f27fe3260c2772bd44e9fe41dca481174d82",
+    "ink": {
+      "height": 0.781,
+      "light": 0.735,
+      "solidity": 0.901,
+      "width": 0.906,
+      "x": 0.047,
+      "y": 0.109
+    }
+  }
+}

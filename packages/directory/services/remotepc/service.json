@@ -1,0 +1,33 @@
+{
+  "slug": "remotepc",
+  "name": "RemotePC",
+  "tagline": "Remote access to your computers.",
+  "benefit": "see your computers and start a remote session",
+  "description": "RemotePC connects to Windows, Mac, and Linux computers remotely, for one person or a team.",
+  "domain": "remotepc.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "RemotePC MCP server",
+      "endpoint": "https://mcp.remotepc.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.remotepc.com",
+  "signIn": "https://app.remotepc.com/rpcnew/login",
+  "category": "automation",
+  "tier": "listed",
+  "examples": [
+    "Which of my computers are online?",
+    "When was my office computer last accessed?",
+    "Who has access to this computer?"
+  ],
+  "docsUrl": "https://www.remotepc.com/mcp-for-ai"
+}

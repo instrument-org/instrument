@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { AddProviderFields } from "@/client/components/add-provider/fields";
 import {
   ProviderList,
@@ -518,7 +519,7 @@ function InvitePage({
   const gift = shownAs
     ? `${shownAs.months === 1 ? "a month" : `${shownAs.months} months`} of ${shownAs.plan.charAt(0).toUpperCase()}${shownAs.plan.slice(1)}`
     : "a free trial";
-  const ends = new Date(endsAt).toLocaleDateString(undefined, {
+  const ends = new Date(endsAt).toLocaleDateString(displayLocale, {
     day: "numeric",
     month: "long",
   });

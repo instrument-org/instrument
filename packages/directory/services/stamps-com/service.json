@@ -1,0 +1,18 @@
+{
+  "slug": "stamps-com",
+  "name": "Stamps.com",
+  "tagline": "Postage and shipping labels.",
+  "benefit": "check your labels and postage balance",
+  "description": "Stamps.com sells USPS postage online and prints stamps and shipping labels. Reached on the web: the user signs in to stamps.com in Instrument's browser.",
+  "domain": "stamps.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.web.stamps.com",
+  "category": "stores",
+  "tier": "listed",
+  "examples": [
+    "What’s my postage balance?",
+    "Which labels did I print this week?",
+    "How much would it cost to mail this package?"
+  ]
+}

@@ -28,8 +28,6 @@ import {
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import {
   memo,
-  lazy,
-  Suspense,
   use,
   useEffect,
   useLayoutEffect,
@@ -60,7 +58,7 @@ import {
   keptRevisedMessages,
   RevisedMessagesContext,
 } from "./message-edit-sources";
-import { KeptOpen, KeptOpenContext } from "./kept-open";
+import { KeptOpen, KeptOpenContext, useKeptOpen } from "./kept-open";
 import { gapBetween, type RowKind, TURN_GAP } from "./row-gaps";
 import { RunningLine } from "./running-line";
 import { runningLineItems, type VideoSpacePlaces } from "./running-work";
@@ -77,9 +75,6 @@ import {
   type WhenDoneMessage,
 } from "./when-done-cluster";
 
-/** What only a developer reads, loaded only for a developer. */
-const DeveloperNotesLayer = lazy(() => import("./developer-notes-layer"));
-
 /**
  * A session's transcript. The one way a chat or a task is drawn: a chat's turns
  * and a task's differ only in the task's first turns being its chat's, folded
@@ -94,9 +89,9 @@ export function Transcript({
   elsewhere,
   hasOlder = false,
   isAccountNoted = false,
-  isDeveloperMode = false,
   isLoadingOlder = false,
   isRunning,
+  keptOpen: givenKeptOpen,
   messages,
   olderTurns,
   onBranch,
@@ -129,11 +124,11 @@ export function Transcript({
   hasOlder?: boolean;
   /** The chat's note gives the way past what Instrument's account stopped; see `TranscriptActions`. */
   isAccountNoted?: boolean;
-  /** Mounts the margin notes beside the rows, which never change for it. */
-  isDeveloperMode?: boolean;
   isLoadingOlder?: boolean;
   /** The session is at work on its last turn, or about to be. */
   isRunning: boolean;
+  /** What the reader opened in it, where that outlasts it (`KeptTranscript`). */
+  keptOpen?: KeptOpen;
   messages: readonly TranscriptMessage[];
   /** How many turns are above these, room for which is left above them. */
   olderTurns?: number;
@@ -158,7 +153,8 @@ export function Transcript({
   };
 }) {
   const [cache] = useState<TurnsCache>(() => new Map());
-  const [keptOpen] = useState(() => new KeptOpen());
+  const [ownKeptOpen] = useState(() => new KeptOpen());
+  const keptOpen = givenKeptOpen ?? ownKeptOpen;
   const videosInTheMaking = useVideoIdsInTheMaking();
   const turns = turnsOf(
     messages,
@@ -235,7 +231,7 @@ export function Transcript({
   const isTaskRunning =
     chatEnd !== undefined && running.some((item) => item.kind === "task");
   const spaces = videoSpacesIn(turns, videos);
-  const inLine = runningLineItems(running, last?.rows.at(-1), spaces);
+  const inLine = runningLineItems(running, last?.rows ?? [], spaces);
   const drawsRunningLine =
     chatEnd !== undefined &&
     !chatEnd.isWaiting &&
@@ -369,15 +365,6 @@ export function Transcript({
               </ChatBox>
             </MessageScrollerItem>
           )}
-          {isDeveloperMode && (
-            <Suspense fallback={null}>
-              <DeveloperNotesLayer
-                chatId={chatId}
-                sessionId={sessionId}
-                turns={turns}
-              />
-            </Suspense>
-          )}
         </RevisedMessagesContext>
       </TranscriptActionsContext>
     </KeptOpenContext>
@@ -424,14 +411,14 @@ function EarlierInTheChat({
   children: React.ReactNode;
   count: number;
 }) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen = false, setIsOpen] = useKeptOpen("earlier");
   return (
     <>
       <MessageScrollerItem>
         <button
           className="flex w-full items-center gap-3 rounded-md text-xs text-muted-foreground hover:text-foreground"
           onClick={() => {
-            setIsOpen((open) => !open);
+            setIsOpen(!isOpen);
           }}
           type="button"
         >
@@ -567,8 +554,7 @@ const OlderTurns = memo(function OlderTurns({
 
 /**
  * How tall the room above the turns held is for `count` more turns: from its
- * foot to the last turn's, over the `held` turns there, times `count`. Layout
- * px, as the window's zoom leaves offsets.
+ * foot to the last turn's, over the `held` turns there, times `count`.
  */
 function roomFor(
   element: HTMLElement,

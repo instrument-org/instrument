@@ -9,9 +9,13 @@ vi.mock("@electron-toolkit/utils", () => ({ is: { dev: false } }));
 vi.mock("electron", () => ({
   default: {},
   safeStorage: {
-    decryptString: (buffer: Buffer) => buffer.toString("utf8"),
-    encryptString: (text: string) => Buffer.from(text, "utf8"),
-    isEncryptionAvailable: () => true,
+    decryptStringAsync: (buffer: Buffer) =>
+      Promise.resolve({
+        result: buffer.toString("utf8"),
+        shouldReEncrypt: false,
+      }),
+    encryptStringAsync: (text: string) =>
+      Promise.resolve(Buffer.from(text, "utf8")),
   },
 }));
 vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
@@ -39,14 +43,22 @@ function write(credentials: object) {
   );
 }
 
+async function load() {
+  const { openKeyring } = await import("@/electron-main/lib/key-file");
+  const { rememberStoreReads } = await import("@/electron-main/stores/store");
+  await openKeyring([path.join(dir.value, "app-credentials.json.enc")]);
+  rememberStoreReads(() => true);
+  return import("./app-credentials");
+}
+
 it("reads a key saved before dates were kept", async () => {
   write({ notes: { origin, value: "k3y" } });
-  const store = await import("./app-credentials");
+  const store = await load();
   expect(store.getAppCredentials("notes")).toEqual([{ origin, value: "k3y" }]);
 });
 
 it("keeps an app's keys apart, and from an app whose slug starts the same", async () => {
-  const store = await import("./app-credentials");
+  const store = await load();
   store.setAppCredentials("notes", [
     { label: "API key", origin, savedAt: 1, value: "one" },
     { label: "Key/secret", origin, savedAt: 1, value: "two" },
@@ -59,6 +71,10 @@ it("keeps an app's keys apart, and from an app whose slug starts the same", asyn
   expect(store.getAppCredentials("notes")).toEqual([
     { label: "API key", origin, savedAt: 2, value: "new" },
     { label: "Key/secret", origin, savedAt: 1, value: "two" },
+  ]);
+  expect([...new Set(store.appsWithCredentials())]).toEqual([
+    "notes",
+    "notes-2",
   ]);
   store.removeAppCredentials("notes");
   expect(store.getAppCredentials("notes")).toEqual([]);

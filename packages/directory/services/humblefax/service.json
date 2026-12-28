@@ -1,0 +1,18 @@
+{
+  "slug": "humblefax",
+  "name": "HumbleFax",
+  "tagline": "Online faxing with your own number.",
+  "benefit": "read your faxes and send new ones",
+  "description": "HumbleFax is an online faxing service: a person gets a fax number, sends documents such as PDFs, and receives faxes by email. Reached on the web: the user signs in to humblefax.com in Instrument's browser.",
+  "domain": "humblefax.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.humblefax.com",
+  "category": "mail",
+  "tier": "listed",
+  "examples": [
+    "Do I have any new faxes?",
+    "Send this document as a fax",
+    "Did my last fax go through?"
+  ]
+}

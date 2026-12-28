@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.schoox.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "9b94912308d49b18487d59a9bb89af5d1c537a1be7478291556cec919819dba6",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

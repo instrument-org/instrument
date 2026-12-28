@@ -1,0 +1,178 @@
+diff --git a/packages/just-bash/src/commands/chmod/chmod.ts b/packages/just-bash/src/commands/chmod/chmod.ts
+index 74f15be..b939f8e 100644
+--- a/packages/just-bash/src/commands/chmod/chmod.ts
++++ b/packages/just-bash/src/commands/chmod/chmod.ts
+@@ -102,6 +102,11 @@ export const chmodCommand: RuntimeCommand = {
+     let anyError = false;
+ 
+     for (const file of files) {
++      if (file === "") {
++        stderr += "chmod: cannot access '': No such file or directory\n";
++        anyError = true;
++        continue;
++      }
+       const filePath = ctx.fs.resolvePath(ctx.cwd, file);
+       try {
+         // For symbolic mode, we need to read the current mode first
+diff --git a/packages/just-bash/src/commands/cp/cp.ts b/packages/just-bash/src/commands/cp/cp.ts
+index f6ee61c..1687e3f 100644
+--- a/packages/just-bash/src/commands/cp/cp.ts
++++ b/packages/just-bash/src/commands/cp/cp.ts
+@@ -91,6 +91,13 @@ export const cpCommand: RuntimeCommand = {
+ 
+     const dest = paths.pop() ?? "";
+     const sources = paths;
++    if (dest === "") {
++      return {
++        stdout: "",
++        stderr: `cp: cannot create regular file '': No such file or directory\n`,
++        exitCode: 1,
++      };
++    }
+     const destPath = ctx.fs.resolvePath(ctx.cwd, dest);
+ 
+     let stdout = "";
+@@ -125,6 +132,11 @@ export const cpCommand: RuntimeCommand = {
+     const justCreated = new Set<string>();
+ 
+     for (const src of sources) {
++      if (src === "") {
++        stderr += "cp: cannot stat '': No such file or directory\n";
++        exitCode = 1;
++        continue;
++      }
+       try {
+         const srcPath = ctx.fs.resolvePath(ctx.cwd, src);
+         const srcStat = await ctx.fs.stat(srcPath);
+diff --git a/packages/just-bash/src/commands/mv/mv.ts b/packages/just-bash/src/commands/mv/mv.ts
+index 5d5afd7..45379ab 100644
+--- a/packages/just-bash/src/commands/mv/mv.ts
++++ b/packages/just-bash/src/commands/mv/mv.ts
+@@ -70,6 +70,13 @@ export const mvCommand: RuntimeCommand = {
+ 
+     const dest = paths.pop() ?? "";
+     const sources = paths;
++    if (dest === "") {
++      return {
++        stdout: "",
++        stderr: `mv: cannot move '${sources[0]}' to '': No such file or directory\n`,
++        exitCode: 1,
++      };
++    }
+     const destPath = ctx.fs.resolvePath(ctx.cwd, dest);
+ 
+     let stdout = "";
+@@ -107,6 +114,11 @@ export const mvCommand: RuntimeCommand = {
+     const justCreated = new Set<string>();
+ 
+     for (const src of sources) {
++      if (src === "") {
++        stderr += "mv: cannot stat '': No such file or directory\n";
++        exitCode = 1;
++        continue;
++      }
+       try {
+         const srcPath = ctx.fs.resolvePath(ctx.cwd, src);
+         const srcStat = await ctx.fs.stat(srcPath);
+diff --git a/packages/just-bash/src/commands/rm/rm.test.ts b/packages/just-bash/src/commands/rm/rm.test.ts
+index 46ebbe9..640e54c 100644
+--- a/packages/just-bash/src/commands/rm/rm.test.ts
++++ b/packages/just-bash/src/commands/rm/rm.test.ts
+@@ -167,4 +167,41 @@ describe("rm", () => {
+     const result = await env.exec("rm -f /link && ls -A / | grep link");
+     expect(result.stdout).toBe("");
+   });
++
++  it.each([
++    ['rm -rf "$unset"', "", 0],
++    ['rm -r "$unset"', "rm: cannot remove '': No such file or directory\n", 1],
++    [
++      "rm -rf .",
++      "rm: refusing to remove '.' or '..' directory: skipping '.'\n",
++      1,
++    ],
++    [
++      "rm -rf sub/../",
++      "rm: refusing to remove '.' or '..' directory: skipping 'sub/../'\n",
++      1,
++    ],
++    ['rmdir "$unset"', "rmdir: failed to remove '': No such file or directory\n", 1],
++    ['mv "$unset" /other', "mv: cannot stat '': No such file or directory\n", 1],
++    [
++      'mv keep.txt "$unset"',
++      "mv: cannot move 'keep.txt' to '': No such file or directory\n",
++      1,
++    ],
++    ['cp -r "$unset" /other', "cp: cannot stat '': No such file or directory\n", 1],
++    [
++      'chmod -R 000 "$unset"',
++      "chmod: cannot access '': No such file or directory\n",
++      1,
++    ],
++    ['[ -e "$unset" ] || [ -d "$unset" ]', "", 1],
++  ])("should leave the current directory alone: %s", async (command, stderr, exitCode) => {
++    const env = new Bash({
++      cwd: "/work",
++      files: { "/work/keep.txt": "A", "/work/sub/b.txt": "B", "/other/c": "C" },
++    });
++    const result = await env.exec(command);
++    expect(result).toMatchObject({ stderr, exitCode });
++    expect((await env.exec("cat /work/keep.txt /work/sub/b.txt")).stdout).toBe("AB");
++  });
+ });
+diff --git a/packages/just-bash/src/commands/rm/rm.ts b/packages/just-bash/src/commands/rm/rm.ts
+index f59bf13..ebda84c 100644
+--- a/packages/just-bash/src/commands/rm/rm.ts
++++ b/packages/just-bash/src/commands/rm/rm.ts
+@@ -46,6 +46,19 @@ export const rmCommand: RuntimeCommand = {
+     let exitCode = 0;
+ 
+     for (const path of paths) {
++      // An unset variable in quotes names nothing, not the current folder.
++      if (path === "") {
++        if (!force) {
++          stderr += "rm: cannot remove '': No such file or directory\n";
++          exitCode = 1;
++        }
++        continue;
++      }
++      if (recursive && /(?:^|\/)\.\.?\/*$/.test(path)) {
++        stderr += `rm: refusing to remove '.' or '..' directory: skipping '${path}'\n`;
++        exitCode = 1;
++        continue;
++      }
+       try {
+         const fullPath = ctx.fs.resolvePath(ctx.cwd, path);
+         const stat = await ctx.fs.lstat(fullPath);
+diff --git a/packages/just-bash/src/commands/rmdir/rmdir.ts b/packages/just-bash/src/commands/rmdir/rmdir.ts
+index 2b9a7bd..0710bc3 100644
+--- a/packages/just-bash/src/commands/rmdir/rmdir.ts
++++ b/packages/just-bash/src/commands/rmdir/rmdir.ts
+@@ -81,6 +81,14 @@ async function removeDir(
+   let stderr = "";
+   const exitCode = 0;
+ 
++  if (dir === "") {
++    return {
++      stdout: "",
++      stderr: "rmdir: failed to remove '': No such file or directory\n",
++      exitCode: 1,
++    };
++  }
++
+   const fullPath = ctx.fs.resolvePath(ctx.cwd, dir);
+ 
+   // First, try to remove the directory itself
+diff --git a/packages/just-bash/src/interpreter/helpers/file-tests.ts b/packages/just-bash/src/interpreter/helpers/file-tests.ts
+index a847aec..d548ea1 100644
+--- a/packages/just-bash/src/interpreter/helpers/file-tests.ts
++++ b/packages/just-bash/src/interpreter/helpers/file-tests.ts
+@@ -54,6 +54,8 @@ export async function evaluateFileTest(
+   operator: string,
+   operand: string,
+ ): Promise<boolean> {
++  // An empty string names no file, rather than the current directory.
++  if (operand === "") return false;
+   const path = resolvePath(ctx, operand);
+ 
+   switch (operator) {

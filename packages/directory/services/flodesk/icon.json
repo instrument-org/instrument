@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://flodesk.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "1446b79f75c188e9d4c4da094036b6e8801a96ee2a694017c46782265e4888dd",
+    "ink": {
+      "height": 1,
+      "light": 0.89,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

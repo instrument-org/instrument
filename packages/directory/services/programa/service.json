@@ -1,0 +1,18 @@
+{
+  "slug": "programa",
+  "name": "Programa",
+  "tagline": "Projects for interior designers.",
+  "benefit": "check project schedules and products",
+  "description": "Programa is project management for interior designers and architects: product schedules, specifications, and client approvals. Reached on the web: the user signs in to programa.design in Instrument's browser.",
+  "domain": "programa.design",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.programa.design",
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "Which products are waiting for approval?",
+    "What’s over budget on this project?",
+    "Find a sofa I’ve used before"
+  ]
+}

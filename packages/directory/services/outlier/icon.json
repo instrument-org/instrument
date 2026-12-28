@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.outlier.ai/favicons/favicon-v2.svg",
+  "license": "trademark",
+  "look": {
+    "digest": "23f809bc7c89cac53be28f21b4347489d83758339a0dc68cfe5fdf10fb1dacbc",
+    "ink": {
+      "height": 1,
+      "light": 0.296,
+      "solidity": 0.794,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -3,11 +3,20 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/electron-main/rpc/publisher", () => ({
   publisher: { publish: vi.fn() },
 }));
+const { state } = vi.hoisted(() => ({
+  state: new Map<string, unknown>(),
+}));
 vi.mock("@/electron-main/stores/machine/state", () => ({
-  getMachineState: vi.fn(),
+  getMachineState: () => state,
 }));
 
-const { introsAfterLaunch } = await import("./upgrade-intros");
+const {
+  claimUpgradeIntro,
+  dueUpgradeIntro,
+  finishUpgradeIntro,
+  introsAfterLaunch,
+  noteUpgradeIntros,
+} = await import("./upgrade-intros");
 
 const intros = [{ before: "2.1.0-0", id: "tab-groups" }];
 
@@ -29,4 +38,12 @@ describe("introsAfterLaunch", () => {
       states,
     );
   });
+});
+
+it("shows someone who skipped several versions one introduction a launch", () => {
+  noteUpgradeIntros("2.0.11");
+  expect(claimUpgradeIntro("tab-groups")).toBe(true);
+  finishUpgradeIntro("tab-groups");
+  expect(dueUpgradeIntro()).toBe("text-size");
+  expect(claimUpgradeIntro("text-size")).toBe(false);
 });

@@ -1,0 +1,32 @@
+{
+  "slug": "smartling",
+  "name": "Smartling",
+  "tagline": "Website and document translation.",
+  "benefit": "check your translation jobs",
+  "description": "Smartling manages translation for companies: jobs, languages, translators, glossaries, and quality.",
+  "domain": "smartling.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Smartling MCP server",
+      "endpoint": "https://mcp.smartling.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://dashboard.smartling.com",
+  "category": "notes",
+  "tier": "listed",
+  "examples": [
+    "Which translation jobs are due this week?",
+    "How far along is this job?",
+    "Which languages do we support?"
+  ],
+  "docsUrl": "https://help.smartling.com/en-us/articles/16965748-smartling-mcp-server-connect-your-ai-chat-tools-to-smartling"
+}

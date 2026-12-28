@@ -79,12 +79,12 @@ const radio = (on = false) =>
     ? `<span class="grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-brand-500 shadow-xs"><span class="size-2.5 rounded-full bg-brand-500"></span></span>`
     : `<span class="block size-4 shrink-0 rounded-full border border-input shadow-xs"></span>`;
 
-/** A segmented control, as theme-toggle.tsx draws Light, Dark and System: `options` are labels (or [label, icon]), `on` the chosen index, a raised white chip. */
+/** A segmented control, as theme-toggle.tsx draws Light, Dark and System: `options` are labels (or [label, icon], a Phosphor name or finished HTML), `on` the chosen index, a raised white chip. */
 const segmented = (options, on = 0) =>
   `<span class="inline-flex h-8 shrink-0 items-center rounded-lg bg-foreground/6 p-0.5 text-sm">${options
     .map((o, i) => {
       const [label, icon] = Array.isArray(o) ? o : [o, ""];
-      return `<span class="flex h-7 items-center gap-1.5 rounded-md px-2.5 ${i === on ? "bg-card font-medium text-foreground shadow-xs" : "text-muted-foreground"}">${icon ? `<i class="ph ph-${icon} text-[14px]"></i>` : ""}${label}</span>`;
+      return `<span class="flex h-7 items-center gap-1.5 rounded-md px-2.5 ${i === on ? "bg-card font-medium text-foreground shadow-xs" : "text-muted-foreground"}">${icon.startsWith("<") ? icon : icon ? `<i class="ph ph-${icon} text-[14px]"></i>` : ""}${label}</span>`;
     })
     .join("")}</span>`;
 

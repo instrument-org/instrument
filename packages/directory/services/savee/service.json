@@ -1,0 +1,33 @@
+{
+  "slug": "savee",
+  "name": "Savee",
+  "tagline": "Visual inspiration on boards.",
+  "benefit": "search your saves and build boards",
+  "description": "Savee is a curated place for visual inspiration: a signed-in person saves images and video to boards, follows people, and searches the public library. Its MCP server needs a paid Savee plan.",
+  "domain": "savee.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. Needs a paid Savee plan."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Savee MCP server",
+      "endpoint": "https://mcp.savee.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://savee.com",
+  "signIn": "https://savee.com/login/",
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "What have I been saving lately?",
+    "Which boards do I have?",
+    "Describe the style of my newest board"
+  ],
+  "docsUrl": "https://docs.savee.com/mcp/install"
+}

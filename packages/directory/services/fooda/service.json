@@ -1,0 +1,18 @@
+{
+  "slug": "fooda",
+  "name": "Fooda",
+  "tagline": "Restaurant lunches at work.",
+  "benefit": "check lunch options at your office",
+  "description": "Fooda brings local restaurants to workplaces for lunch and catering, with menus and ordering online. Reached on the web: the user signs in to fooda.com in Instrument's browser.",
+  "domain": "fooda.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.fooda.com",
+  "category": "food",
+  "tier": "listed",
+  "examples": [
+    "What’s for lunch at the office today?",
+    "Which restaurants are coming this week?",
+    "Find my last order"
+  ]
+}

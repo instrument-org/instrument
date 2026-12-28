@@ -1,7 +1,7 @@
 {
   "slug": "paper",
   "name": "Paper",
-  "tagline": "The design canvas that is open right now, read and edited in place.",
+  "tagline": "Read and edit your designs.",
   "benefit": "read your open design and edit its layers",
   "description": "Paper's MCP server runs inside Paper Desktop rather than in the cloud, so it reaches the file open on this machine instead of an account somewhere. An agent reads the selection, the node tree, and the computed styles, writes HTML into an artboard, moves and restyles nodes, and exports PNG, SVG, or MP4. There is nothing to sign in to, and the free plan includes 100 MCP tool calls a week. Paper Desktop has to be running with a file open, which the app’s step checks before connecting.",
   "domain": "paper.design",
@@ -20,7 +20,29 @@
       "auth": "none",
       "steps": [
         {
+          "text": "Install Paper Desktop, and open it.",
+          "on": ["mac"],
+          "check": {
+            "file": "~/Library/Application Support/Paper"
+          },
+          "action": {
+            "open": "https://paper.design/downloads"
+          },
+          "label": "Get Paper"
+        },
+        {
+          "text": "Open a file in Paper, and keep Paper open.",
+          "on": ["mac"],
+          "check": {
+            "answers": "http://127.0.0.1:29979/mcp"
+          },
+          "action": {
+            "openApp": "com.todesktop.2601167vjw8xe"
+          }
+        },
+        {
           "text": "Install Paper Desktop, open it, and open a file in it.",
+          "on": ["windows", "linux"],
           "check": {
             "answers": "http://127.0.0.1:29979/mcp"
           },
@@ -32,6 +54,7 @@
       ]
     }
   ],
+  "macBundleIds": ["com.todesktop.2601167vjw8xe"],
   "docsUrl": "https://paper.design/docs/mcp",
   "home": "https://paper.design",
   "category": "design",

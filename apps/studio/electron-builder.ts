@@ -31,6 +31,7 @@ import {
 } from "./electron-builder/file-associations";
 import { signMacApp } from "./electron-builder/mac-sign";
 import { WINDOWS_ENGINE_LIBRARIES } from "./electron-builder/verify-dictation-engine";
+import { rewriteMacUpdateZip } from "./electron-builder/mac-update-zip";
 
 if (process.env.CI !== "true") {
   dotenv.config({
@@ -96,6 +97,7 @@ const config: Configuration = {
   appImage: {
     artifactName: "${productName}-${os}-${version}-${arch}.${ext}",
   },
+  artifactBuildCompleted: rewriteMacUpdateZip,
   // dugite's git distribution has to sit on the real filesystem to be
   // executable; dugite resolves it by rewriting `app.asar` to
   // `app.asar.unpacked` and gets ENOENT if it was never unpacked.
@@ -132,6 +134,9 @@ const config: Configuration = {
     // one HiDPI TIFF; the window takes the 1x image's size. Drawn by
     // `scripts/generate-dmg-background.ts` around these positions.
     background: "background.png",
+    // LZFSE: smaller than the default zlib and as quick to read. LZMA is a
+    // fifth smaller again, but copying the app out of it takes a minute.
+    format: "ULFO",
     contents: [
       { ...DMG_LAYOUT.appIcon, type: "file" },
       { ...DMG_LAYOUT.applicationsIcon, path: "/Applications", type: "link" },
@@ -210,7 +215,7 @@ const config: Configuration = {
     // for a dark one (`icon-looks.ts`), as the build assembled them from the
     // directory package's `services/` (electron.vite.config.ts).
     {
-      filter: ["*.png", "*.svg", "looks.json", "dark/*.png"],
+      filter: ["*.svg", "*.webp", "looks.json", "dark/*.webp"],
       from: "../../packages/directory/directory-icons",
       to: PACKAGED_RESOURCES.directoryIcons,
     },

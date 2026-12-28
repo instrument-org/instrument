@@ -1,3 +1,4 @@
+import { pageZoom } from "@/client/lib/page-zoom";
 import { writeKept } from "@/client/lib/kept-state";
 import { CARD_INSETS_KEY } from "@/shared/kept-state";
 import {
@@ -33,9 +34,10 @@ export function useRowElement() {
         column && frame ? frame.offsetWidth - left - column.offsetWidth : 0,
       );
       const box = rowElement.getBoundingClientRect();
+      const zoom = pageZoom();
       const kept = {
-        left: Math.round(box.left),
-        right: Math.max(0, Math.round(window.innerWidth - box.right)),
+        left: Math.round(box.left * zoom),
+        right: Math.max(0, Math.round((window.innerWidth - box.right) * zoom)),
       };
       if (JSON.stringify(kept) !== written) {
         written = JSON.stringify(kept);

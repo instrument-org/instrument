@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.localfalcon.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "e8c4e2f14b28ce98cd972fb31c4bfcb1760f2490ed4bb5194b7341274e9d2549",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

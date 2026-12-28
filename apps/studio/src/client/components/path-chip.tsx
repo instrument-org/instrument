@@ -32,14 +32,13 @@ import {
   fileAbsenceLabel,
   useFilePresence,
 } from "@/client/hooks/use-file-presence";
-import { getComputerFileUrl } from "@/client/lib/computer-file-url";
-import { expandHomePath } from "@instrument-org/shared";
+import { getComputerFileAddress } from "@/client/lib/computer-file-url";
+import { shownName, expandHomePath } from "@instrument-org/shared";
 import { type TypedPath, typedFileName } from "@/shared/typed-path";
 import { fileHref, folderHref, missingPathHref } from "@/shared/computer-href";
 import { type ReactElement, type ReactNode, useContext } from "react";
 
 import { OutsideHintTooltip } from "./outside-hint";
-import { segmentsOf } from "@/shared/window/host-path";
 
 /**
  * The icon a path written in someone's words is drawn with, read from its
@@ -76,7 +75,7 @@ function fileUrlOf(path: TypedPath) {
     window.electron.process.platform === "win32"
       ? /^(?:[a-z]:[\\/]|\\\\)/i.test(hostPath)
       : hostPath.startsWith("/");
-  return isHostPath ? getComputerFileUrl({ hostPath }) || undefined : undefined;
+  return isHostPath ? getComputerFileAddress(hostPath) || undefined : undefined;
 }
 
 /**
@@ -195,7 +194,7 @@ export function PathChip({ path }: { path: TypedPath }) {
           throw new Error(missedPathNotice(located, path.shown));
         }
         return {
-          title: segmentsOf(located.path).at(-1) ?? located.path,
+          title: shownName(located.path),
           url: fileAddressOf(located.path, {
             isFolder: located.kind === "folder",
           }),
@@ -266,7 +265,9 @@ function PathChipBody({ icon, text }: { icon: ReactNode; text: string }) {
         <span className={INLINE_CHIP_ICON_SLOT_CLASS_NAME}>{icon}</span>
         {held}
       </span>
-      <span className="wrap-anywhere">{text.slice(held.length)}</span>
+      <span className="wrap-anywhere whitespace-pre-wrap">
+        {text.slice(held.length)}
+      </span>
     </>
   );
 }

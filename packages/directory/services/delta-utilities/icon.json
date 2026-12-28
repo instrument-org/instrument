@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://deltautilities.com/favicon.svg",
+  "license": "trademark",
+  "look": {
+    "digest": "1de08ae148f34288eff951b180598b4d9a94a9bc517f71fbdbc360bce1d0785e",
+    "ink": {
+      "height": 0.906,
+      "light": 0.145,
+      "solidity": 0.466,
+      "width": 0.969,
+      "x": 0.016,
+      "y": 0.047
+    }
+  }
+}

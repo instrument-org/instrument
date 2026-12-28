@@ -1,6 +1,7 @@
 import { type AIGatewayModel } from "@instrument-org/ai-gateway";
 import { type ModelMessage } from "ai";
 import { err, ok, type Result } from "neverthrow";
+import path from "node:path";
 import { alphabetical, sift } from "radashi";
 
 import { type AnyAgent } from "../agents/types";
@@ -26,13 +27,11 @@ import {
   sendsSomething,
 } from "./apply-context-rollover";
 import {
-  computeContextBudget,
   contextOccupancyFromMessages,
   usableContextTokens,
 } from "./context-budget";
 import { ChatWrites } from "./chat-writes";
 import { createMemoryPart } from "./create-memory-part";
-import { contextBudgetNotice } from "../model-text/request/context-budget-notice";
 import { contextOverflowNeedsRollover } from "./context-overflow";
 import {
   dropRepeatingReplies,
@@ -55,13 +54,19 @@ import {
 } from "./model-change";
 import { modelWindow } from "./model-window";
 import { checklistTicksSinceTold } from "./checklist-ticks";
-import { limitModelImages } from "./limit-model-images";
+import { limitModelMedia } from "./limit-model-media";
 import { normalizeModelImages } from "./normalize-model-images";
 import { normalizeToolCallIds } from "./normalize-tool-call-ids";
-import { dropRefusedMedia, standingRefusals } from "./refused-media";
+import {
+  dropRefusedMedia,
+  modelAsRefused,
+  standingRefusals,
+} from "./refused-media";
 import { chatDir, shellChatsCopy } from "./record-folders";
+import { openOwnFileToRead } from "./own-file";
 import { ownHistory } from "./records/fold";
 import { removeCrossModelReasoningDetails } from "./remove-cross-model-reasoning-details";
+import { measureImage } from "./render-image";
 import { searchesAsOurOwn } from "./searches-as-our-own";
 import { sanitizeModelText } from "./sanitize-model-text";
 import { sessionBaseline } from "./session-baseline";
@@ -70,6 +75,8 @@ import { whileSummarizing } from "./while-summarizing";
 import { markRepeatSearchSources } from "./repeat-search-sources";
 import {
   clearOldToolResults,
+  firstClearedThroughCall,
+  measuredSinceClearing,
   toolResultsClearedThrough,
   withCarriedResultsCapped,
 } from "./tool-result-clearing";
@@ -365,6 +372,10 @@ async function recordRollover({
     return undefined;
   }
 
+  // Before the boundary too, so a message sent as it is drawn reads a window
+  // that already has the note, and does not tell memory itself.
+  const toldMemory = await withMemoryToldWhole({ chatId, narrowed, sessionId });
+
   const saveResult = await ChatWrites.rollover({
     after: newest.id,
     chatId,
@@ -389,9 +400,7 @@ async function recordRollover({
   // Without a summary the mark is written here, behind the successful
   // save, so the mark in the transcript and the boundary assembly reads are
   // recorded together or not at all. A failed part leaves the rollover
-  // itself intact: the session is still correct, it is only undrawn, and
-  // memory told on a message the cut dropped is not told again
-  // (`lastToldMemory` reads the window from this mark).
+  // itself intact: the session is still correct, it is only undrawn.
   if (summary === undefined) {
     await mark();
   }
@@ -399,17 +408,18 @@ async function recordRollover({
   failedSummaryAt.delete(sessionId);
   return {
     boundary: newest.id,
-    narrowed: await withMemoryToldWhole({ chatId, narrowed, sessionId }),
+    narrowed: toldMemory,
   };
 }
 
 /**
  * The window with the whole of memory told on its newest user message, for
- * a chat whose rollover just cut the whole note it was told: the person's
+ * a chat whose rollover cuts the whole note it was told: the person's
  * older messages are carried without their notes (`typedOnly`), so what
  * memory holds would otherwise go unsaid until the next message, and a
  * note of changes on the newest one would be all the model heard. Saved,
- * so every request in the window sends it.
+ * so every request in the window sends it, and the next message's note is
+ * measured from it (`partsInWindow`).
  */
 async function withMemoryToldWhole({
   chatId,
@@ -555,6 +565,7 @@ export async function prepareModelMessages({
   // Read before failed replies are dropped below, since a refusal is recorded
   // on the reply that failed.
   const refusedMedia = standingRefusals(messages);
+  const modelHere = modelAsRefused(model, messages);
 
   const storedNonContextMessages = messages.filter(
     (message) => message.role !== "session-context",
@@ -674,21 +685,14 @@ export async function prepareModelMessages({
   let rolledOverAfterMessageId = sent.after;
   let nonContextMessages = sent.messages;
 
-  let budget = computeContextBudget({
-    autoCompactTokenLimit,
-    contextLength,
-    modelId: model.canonicalId,
-    occupancy: occupancyOf(nonContextMessages, model),
-  });
-
   // A rollover spends history, so the verdict it acts on has to be a count this
   // model reported. On the first turn after a switch the newest count came from
   // the model before it, measured by a different tokenizer against a different
   // window, and a roomy model's count held against a smaller one's window reads
-  // as exhausted whether or not it is. That is enough to warn the agent while
-  // it can still write handoff notes, which is the entire mechanism for
-  // carrying a task across a reset, and not enough to reset on. One turn later
-  // the current model has reported its own count and the ordinary path applies.
+  // as exhausted whether or not it is. So it is not enough to reset on, and
+  // neither is a count from before a clearing, which describes a request no
+  // longer being sent. One turn later the current model has reported its own
+  // count and the ordinary path applies.
   //
   // Unless the provider refused the request for size, which is the case the
   // deferral cannot survive on its own: a refused turn reports no usage, so the
@@ -701,9 +705,20 @@ export async function prepareModelMessages({
   // the same reason: a refusal an earlier reset already answered sits before
   // that boundary, and reading past it would reset the session again on every
   // turn over a request nothing is sending any more.
+  //
+  // Held against the whole window rather than the provider's working limit
+  // below it (`autoCompactTokenLimit`): a history past the limit alone, as one
+  // brought from a model that allows more, is still one this model can read,
+  // so there it is cleared or summarized like any other near its step.
+  const occupancy = occupancyOf(nonContextMessages, model);
+  const wholeWindow = usableContextTokens(contextLength);
+  const filledTheWindow =
+    wholeWindow !== undefined &&
+    occupancy?.modelId === model.canonicalId &&
+    occupancy.tokens >= wholeWindow &&
+    measuredSinceClearing(nonContextMessages);
   const rolloverIsWarranted =
-    (budget.status === "exhausted" && budget.occupancySource === "measured") ||
-    contextOverflowNeedsRollover(nonContextMessages);
+    filledTheWindow || contextOverflowNeedsRollover(nonContextMessages);
 
   if (rolloverIsWarranted && contextRolloverWouldReclaim(nonContextMessages)) {
     if (readOnly) {
@@ -723,12 +738,6 @@ export async function prepareModelMessages({
     if (rolled !== undefined) {
       rolledOverAfterMessageId = rolled.boundary;
       nonContextMessages = rolled.narrowed;
-      budget = computeContextBudget({
-        autoCompactTokenLimit,
-        contextLength,
-        modelId: model.canonicalId,
-        occupancy: occupancyOf(nonContextMessages, model),
-      });
     }
   }
 
@@ -791,6 +800,12 @@ export async function prepareModelMessages({
       chatsCopy: shellChatsCopy(),
       ...(onNote && { onNote }),
       onOtherComputer: await callsLeftElsewhere(chatId, nonContextMessages),
+      pictures: await attachedPictures({
+        after: rolledOverAfterMessageId,
+        chatId,
+        messages: nonContextMessages,
+        model: modelHere,
+      }),
       shellPath,
       workspaceRoot: getWorkspaceConfig().rootDir,
     },
@@ -855,12 +870,12 @@ export async function prepareModelMessages({
 
   const splitMessages = splitMultipartToolResults({
     messages: modelMessagesWithSystemFirst,
-    provider: model.params.provider,
+    model,
   });
 
   const filteredMessages = await filterUnsupportedMedia({
     messages: splitMessages,
-    model,
+    model: modelHere,
   });
 
   // After filtering, so we never spend a resize on an image this model was
@@ -879,9 +894,10 @@ export async function prepareModelMessages({
   );
 
   // After resizing, so the size budget counts the bytes actually sent.
-  const limitedMessages = await limitModelImages(acceptedMessages);
+  const limitedMessages = await limitModelMedia(acceptedMessages);
 
   const cachedModelMessages = addCacheControlToMessages({
+    keptThroughCall: firstClearedThroughCall(nonContextMessages),
     messages: await sanitizeModelText(limitedMessages),
     model,
   });
@@ -979,25 +995,6 @@ export async function prepareModelMessages({
     }
   }
 
-  // After the rollover notice: that one says what the window is missing and
-  // hands back the notes, and this one says how much room what remains has
-  // left. Read the other way around, the instruction to write notes arrives
-  // before the agent has been given the ones it already wrote. Its count moves
-  // every step, so it is added again when its status changes and not for a
-  // new count alone.
-  const notice = contextBudgetNotice(
-    budget,
-    agentHandoffNotesPath(chatId, sessionId),
-  );
-
-  if (
-    notice !== undefined &&
-    lastSaid(orderedMessages, "budget", ownIds)?.status !== budget.status
-  ) {
-    await makeHandoffNotesFolder(chatId);
-    preparedMessages.push(requestNote("budget", notice, budget.status));
-  }
-
   const time = await timeNoticeDue({
     chatId,
     messages: allNonContextMessages,
@@ -1012,6 +1009,83 @@ export async function prepareModelMessages({
   }
 
   return ok(preparedMessages);
+}
+
+/**
+ * The pictures the window's messages show the model, by stored path, for a
+ * model that takes images. Of the messages carried across a rollover only the
+ * newest from the person keeps its own; the others are named by path, so
+ * pictures do not follow a chat through every window it has. Measured from the
+ * boundary, so a later message never changes what an earlier one is sent as.
+ */
+async function attachedPictures({
+  after,
+  chatId,
+  messages,
+  model,
+}: {
+  after: StoreId.Message | undefined;
+  chatId: ChatId;
+  messages: readonly SessionMessage.WithParts[];
+  model: AIGatewayModel.Type;
+}): Promise<Map<string, string>> {
+  const pictures = new Map<string, string>();
+  if (!model.features.includes("inputImage")) {
+    return pictures;
+  }
+  const isCarried = (message: SessionMessage.WithParts) =>
+    after !== undefined && message.id <= after;
+  // The app's own notes to the agent are user messages too, with neither
+  // words nor files.
+  const newestCarried = messages.findLast(
+    (message) =>
+      message.role === "user" &&
+      isCarried(message) &&
+      message.parts.some(
+        (part) => part.type === "text" || part.type === "data-attachments",
+      ),
+  );
+  const folder = chatDir(chatId);
+  for (const message of messages) {
+    if (isCarried(message) && message !== newestCarried) {
+      continue;
+    }
+    for (const part of message.parts) {
+      if (part.type !== "data-attachments") {
+        continue;
+      }
+      for (const { filePath, shown } of part.data.files) {
+        const url =
+          shown &&
+          (await pictureUrl({
+            file: path.join(folder, filePath),
+            folder,
+          }).catch(() => undefined));
+        if (url !== undefined) {
+          pictures.set(filePath, url);
+        }
+      }
+    }
+  }
+  return pictures;
+}
+
+/**
+ * A picture in one of the app's own folders as a `data:` URL, or undefined for
+ * a file that is no longer one.
+ */
+async function pictureUrl(given: {
+  file: string;
+  folder: string;
+}): Promise<string | undefined> {
+  const handle = await openOwnFileToRead(given);
+  try {
+    const bytes = await handle.readFile();
+    const mediaType = measureImage(bytes)?.mediaType;
+    return mediaType && `data:${mediaType};base64,${bytes.toString("base64")}`;
+  } finally {
+    await handle.close();
+  }
 }
 
 /**

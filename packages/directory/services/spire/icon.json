@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.spireenergy.com/themes/custom/spire/img/android/android-icon-192x192.png",
+  "license": "trademark",
+  "look": {
+    "digest": "b6c1760c6b7386f63eac35906b9848fc6311565f795facd00fa35dd7b80c22f9",
+    "ink": {
+      "height": 0.922,
+      "light": 1,
+      "solidity": 0.341,
+      "width": 0.656,
+      "x": 0.172,
+      "y": 0.031
+    }
+  }
+}

@@ -158,7 +158,7 @@ What a session was last told of what changes under it (its folders, apps, memory
 
 One file in `machine/<local id>/`, WAL, `synchronous = NORMAL`, owned by the workspace's process.
 
-- Index tables, rebuildable from the folder: `chat_digests` (what a chat list row draws: title, marks, the first ask, the last reply's first line, steps, files and sites), `task_hosts` and `task_statuses`, each a value per chat or session with the stamp of the files it was folded from. Also `own_log_cursors`, where this device's own log for each session ends. Per-file `files`, `sessions` and `messages` tables (byte offsets for paging), and later the front matter of topics, drafts and memories and full-text search, are deferred.
+- Index tables, rebuildable from the folder: `chat_digests` (what a chat list row draws: title, marks, the first ask, the last reply's first line, steps, files and sites), `task_hosts`, `task_statuses` and `app_uses` (when a session used each app), each a value per chat or session with the stamp of the files it was folded from. Also `own_log_cursors`, where this device's own log for each session ends. Per-file `files`, `sessions` and `messages` tables (byte offsets for paging), and later the front matter of topics, drafts and memories and full-text search, are deferred.
 - Records, not rebuildable: `activity`. The window's own tabs have kept no browser state since beta.55, so there is nothing of the window's to keep here.
 - Rebuild drops and refolds the index tables only; their schema version bump triggers it. A corrupt file is moved aside and recreated, which loses the activity log; nothing billing depends on it.
 - Replaces `.instrument/window/chat.db` (empty except its migration marker on every install checked; deleted).

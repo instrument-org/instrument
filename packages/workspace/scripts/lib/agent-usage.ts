@@ -2,6 +2,11 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 
+import { stateNotes } from "../../src/lib/state-notes";
+import { SessionMessageDataPart } from "../../src/schemas/session/message-data-part";
+import { SessionMessagePart } from "../../src/schemas/session/message-part";
+import { SessionMessageRelaxedPart } from "../../src/schemas/session/message-relaxed-part";
+
 /**
  * What the agent's commands and the notes attached to them did across many
  * chats, counted from the chats' own records: how often each ran, how often it
@@ -11,6 +16,15 @@ import { z } from "zod";
  * `.instrument/chats` and the files of a problem report both work. A report
  * replaces most text with its length and leaves out some notes, so a note it
  * never counts may only be missing from it.
+ *
+ * A standing picture (`state` cadence: the project, the view, the browser's
+ * tabs) is stored on every message, and is counted only where `stateNotes`
+ * says the model was told it, at the size of what it was told. Each log is
+ * read alone, so the first picture in a task's log counts even where its
+ * chat had told it the same, and so does the first in each computer's log of
+ * one session. A picture told again because a rollover cut it is not counted
+ * again. Every other stored note is counted as sent, though a few
+ * are kept for the app alone.
  */
 
 const RunSchema = z.looseObject({
@@ -213,11 +227,30 @@ function readPart(at: string, part: z.output<typeof PartSchema>) {
   return undefined;
 }
 
+/** Whether a part of this type is a standing picture, told only through `stateNotes`. */
+function isPicture(type: string): boolean {
+  return SessionMessageDataPart.kindOf(type)?.cadence === "state";
+}
+
+/**
+ * A stored part's picture as the model is told it, or undefined for any other
+ * part and for one this build cannot read, which tells the model nothing.
+ */
+function readPicture(part: unknown): SessionMessagePart.DataPart | undefined {
+  const stored = SessionMessageRelaxedPart.Schema.safeParse(part).data;
+  if (!stored?.type.startsWith("data-")) {
+    return undefined;
+  }
+  const read = SessionMessagePart.coerce(stored);
+  return "data" in read && isPicture(read.type) ? read : undefined;
+}
+
 /** A session's steps in the order they began, each as its log last wrote it. */
 async function readSteps(file: string): Promise<Step[]> {
   const steps = new Map<string, Step>();
   const roles = new Map<string, string>();
   const messageOf = new Map<string, string | undefined>();
+  const pictures = new Map<string, SessionMessagePart.DataPart | undefined>();
   const lines = (await fs.readFile(file, "utf8")).split("\n");
   for (const [index, line] of lines.entries()) {
     if (line === "") {
@@ -242,13 +275,31 @@ async function readSteps(file: string): Promise<Step[]> {
       const key = part.id ?? `line ${index}`;
       steps.set(key, part.step);
       messageOf.set(key, read.part.metadata?.messageId);
+      const picture = readPicture(read.part);
+      if (picture !== undefined || isPicture(read.part.type)) {
+        pictures.set(key, picture);
+      }
     }
   }
-  return [...steps].map(([key, step]) => {
+  const tell = stateNotes();
+  return [...steps].flatMap(([key, step]): Step[] => {
+    if (step.kind === "note" && pictures.has(key)) {
+      const picture = pictures.get(key);
+      const said = picture && tell(picture);
+      return picture === undefined || said === undefined
+        ? []
+        : [
+            {
+              ...step,
+              name: picture.type.slice("data-".length),
+              size: said.length,
+            },
+          ];
+    }
     const role = roles.get(messageOf.get(key) ?? "");
     return step.kind === "reply" && role === "user"
-      ? { at: step.at, key: step.key, kind: "user" }
-      : step;
+      ? [{ at: step.at, key: step.key, kind: "user" }]
+      : [step];
   });
 }
 

@@ -1,3 +1,4 @@
+import { titleCutName } from "@/client/lib/title-cut-name";
 import { APPS_HREF } from "@/shared/window/window-tab";
 import { useOpenAddress } from "@/client/bookmarks/open-address";
 import { openClearBrowsingData } from "@/client/atoms/clear-browsing-data-modal";
@@ -11,6 +12,7 @@ import { BroomIcon } from "@phosphor-icons/react/Broom";
 import { useAtomValue } from "jotai";
 import { type ReactNode } from "react";
 
+import { AccountIcon } from "./account-mark";
 import { AppIcon } from "./app-icon";
 import { hostOf } from "./bookmark-edits";
 import { BrowserImportRow } from "./browser-import-row";
@@ -54,7 +56,7 @@ export function WebStart({
   onVisit: (href: string) => void;
 }) {
   const bookmarks = useAtomValue(bookmarksStateAtom).bookmarks;
-  const apps = useOwnApps().toSorted((a, b) => a.name.localeCompare(b.name));
+  const apps = useOwnApps();
   const { recent, frequent } = useBrowserStartPages(
     bookmarks.map((bookmark) => bookmark.url),
     apps.flatMap((app) => app.opensAt ?? []),
@@ -197,16 +199,22 @@ function AppsLine({
             <button
               className="flex w-16.5 shrink-0 cursor-default flex-col items-center gap-1.5 rounded-xl py-1.5 hover:bg-foreground/5 data-[state=open]:bg-foreground/5"
               {...appClicks(app, open, openScreen)}
+              onPointerEnter={titleCutName}
               type="button"
             >
-              <AppIcon
-                className="size-10"
-                icon={app.icon}
-                name={app.name}
-                plate
-                site={app.site}
-              />
-              <span className="block max-w-full truncate px-0.5 text-[11px] leading-tight text-muted-foreground">
+              <AccountIcon face={app.face} size={18}>
+                <AppIcon
+                  className="size-10"
+                  icon={app.icon}
+                  name={app.name}
+                  plate
+                  site={app.site}
+                />
+              </AccountIcon>
+              <span
+                data-cell-name
+                className="block max-w-full truncate px-0.5 text-[11px] leading-tight text-muted-foreground"
+              >
                 {app.name}
               </span>
             </button>

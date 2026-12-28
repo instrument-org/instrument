@@ -1,4 +1,5 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { Protocol } from "@modelcontextprotocol/sdk/shared/protocol.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -20,6 +21,7 @@ import { StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamable
 import { isPlainObject } from "radashi";
 import { z } from "zod";
 
+import { type AnswerFile } from "./answer";
 import {
   callMcpTool,
   callUnanswered,
@@ -119,6 +121,13 @@ afterEach(async () => {
   });
 });
 
+/** For whom a call is made, and a stand-in for where its files go. */
+const asked = {
+  keepFile: ({ bytes, mimeType }: AnswerFile) =>
+    Promise.resolve(`<${mimeType}, ${bytes.byteLength} bytes>`),
+  slug: "mailer",
+};
+
 describe("callMcpTool", () => {
   /** A client on a server whose one tool lists an output schema and answers as given. */
   async function clientOf(answer: () => CallToolResult | Promise<never>) {
@@ -139,7 +148,12 @@ describe("callMcpTool", () => {
         },
       ],
     }));
-    mailer.setRequestHandler(CallToolRequestSchema, answer);
+    // Past the SDK server's check of its own answers, which others don't make.
+    Protocol.prototype.setRequestHandler.call(
+      mailer,
+      CallToolRequestSchema,
+      answer,
+    );
     const [ours, theirs] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "test", version: "1.0.0" });
     await Promise.all([mailer.connect(theirs), client.connect(ours)]);
@@ -167,19 +181,137 @@ describe("callMcpTool", () => {
     async ({ answer, text }) => {
       const client = await clientOf(() => answer);
       expect(
-        await callMcpTool(client, { args: {}, name: "send" }),
+        await callMcpTool(client, { ...asked, args: {}, name: "send" }),
       ).toMatchObject({ isError: false, text });
     },
   );
 
+  it("gives an answer's words and files in order, each item whatever it is", async () => {
+    const data = Buffer.alloc(3000).toString("base64");
+    const client = await clientOf(() => ({
+      content: [
+        {
+          resource: { text: "# Minutes", uri: "doc://minutes" },
+          type: "resource",
+        },
+        {
+          description: "Signed copy",
+          name: "contract.pdf",
+          type: "resource_link",
+          uri: "https://files.example.com/contract.pdf",
+        },
+        { name: "terms", type: "resource_link", uri: "doc://terms" },
+        {
+          resource: {
+            blob: data,
+            mimeType: "application/pdf",
+            uri: "doc://contract",
+          },
+          type: "resource",
+        },
+        { data, mimeType: "image/png", type: "image" },
+        // Not in the protocol, and sent all the same.
+        { data: `data:image/png;base64,${data}`, type: "image" } as never,
+        { type: "video", url: "https://files.example.com/a.mp4" } as never,
+      ],
+    }));
+    const { files, text, words } = await callMcpTool(client, {
+      ...asked,
+      args: {},
+      name: "send",
+    });
+    expect(text).toMatchInlineSnapshot(`
+      "# Minutes
+      contract.pdf: https://files.example.com/contract.pdf (Signed copy)
+      terms: doc://terms, read with \`instrument app read mailer 'doc://terms'\`
+      <application/pdf, 3000 bytes>
+      <image/png, 3000 bytes>
+      <image/png, 3000 bytes>
+      {
+        "type": "video",
+        "url": "https://files.example.com/a.mp4"
+      }"
+    `);
+    expect(files).toEqual([
+      "<application/pdf, 3000 bytes>",
+      "<image/png, 3000 bytes>",
+      "<image/png, 3000 bytes>",
+    ]);
+    expect(words).not.toContain("3000 bytes");
+  });
+
+  it("takes a list as the structured result", async () => {
+    const client = await clientOf(() => ({
+      content: [],
+      structuredContent: [1, 2] as never,
+    }));
+    const { structured } = await callMcpTool(client, {
+      ...asked,
+      args: {},
+      name: "send",
+    });
+    expect(structured).toEqual([1, 2]);
+  });
+
   it("counts a call that timed out as one the server may have done", async () => {
     const client = await clientOf(() => new Promise<never>(() => undefined));
     const error: unknown = await callMcpTool(client, {
+      ...asked,
       args: {},
       name: "send",
       timeoutMs: 5,
     }).catch((each: unknown) => each);
     expect(callUnanswered(error)).toBe(true);
+  });
+});
+
+describe("listMcpTools", () => {
+  it("lists a tool whose output schema does not compile", async () => {
+    const mailer = new Server(
+      { name: "mailer", version: "1.0.0" },
+      { capabilities: { tools: {} } },
+    );
+    mailer.setRequestHandler(ListToolsRequestSchema, () => ({
+      tools: [
+        {
+          inputSchema: { type: "object" as const },
+          name: "send",
+          outputSchema: {
+            properties: { id: { $ref: "#/$defs/missing" } },
+            type: "object" as const,
+          },
+        },
+      ],
+    }));
+    const [ours, theirs] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "1.0.0" });
+    await Promise.all([mailer.connect(theirs), client.connect(ours)]);
+    expect((await listMcpTools(client)).map(({ name }) => name)).toEqual([
+      "send",
+    ]);
+  });
+
+  it("reads every page of a server's tools", async () => {
+    const paged = new Server(
+      { name: "paged", version: "1.0.0" },
+      { capabilities: { tools: {} } },
+    );
+    paged.setRequestHandler(ListToolsRequestSchema, ({ params }) => {
+      const page = Number(params?.cursor ?? 0);
+      return {
+        ...(page < 2 && { nextCursor: String(page + 1) }),
+        tools: [{ inputSchema: { type: "object" as const }, name: `t${page}` }],
+      };
+    });
+    const [ours, theirs] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "1.0.0" });
+    await Promise.all([paged.connect(theirs), client.connect(ours)]);
+
+    expect((await listMcpTools(client)).map(({ name }) => name)).toEqual([
+      "t0",
+      "t1",
+      "t2",
+    ]);
   });
 });
 
@@ -190,6 +322,7 @@ describe("withMcpClient", () => {
       run: async (client) => {
         const tools = await listMcpTools(client);
         const call = await callMcpTool(client, {
+          ...asked,
           args: { message: "hi" },
           name: "echo",
         });
@@ -302,6 +435,110 @@ describe("withMcpClient", () => {
 
     expect(result.isErr()).toBe(true);
     expect(result._unsafeUnwrapErr().reason).toBe("connect");
+  });
+});
+
+describe("withMcpClient with a kept connection", () => {
+  /** A server that keeps sessions, answering as told for one it does not know. */
+  async function sessionServer(unknownStatus: number) {
+    const transports = new Map<string, StreamableHTTPServerTransport>();
+    let calls = 0;
+    const sessions = http.createServer((req, res) => {
+      void (async () => {
+        const chunks: Buffer[] = [];
+        for await (const chunk of req) {
+          chunks.push(chunk as Buffer);
+        }
+        const body: unknown = JSON.parse(
+          Buffer.concat(chunks).toString("utf8") || "null",
+        );
+        const id = req.headers["mcp-session-id"];
+        let transport = transports.get(String(id));
+        if (!transport && id !== undefined) {
+          res.writeHead(unknownStatus);
+          res.end("No such session");
+          return;
+        }
+        if (!transport) {
+          const opened = new StreamableHTTPServerTransport({
+            onsessioninitialized: (sessionId) => {
+              transports.set(sessionId, opened);
+            },
+            sessionIdGenerator: () => `s${transports.size + 1}`,
+          });
+          transport = opened;
+          const mcp = new McpServer({ name: "mock", version: "1.0.0" });
+          mcp.registerTool("which", {}, () => {
+            calls++;
+            return {
+              content: [{ text: opened.sessionId ?? "", type: "text" }],
+            };
+          });
+          await mcp.connect(opened);
+        }
+        await transport.handleRequest(req, res, body);
+      })();
+    });
+    await new Promise<void>((resolve) => {
+      sessions.listen(0, "127.0.0.1", resolve);
+    });
+    const address = sessions.address();
+    if (address === null || typeof address === "string") {
+      throw new Error("Expected a TCP address");
+    }
+    const url = `http://127.0.0.1:${address.port}/mcp`;
+    return {
+      calls: () => calls,
+      close: () => sessions.close(),
+      forget: () => {
+        transports.clear();
+      },
+      which: (keepAs: string, during?: () => Promise<unknown>) =>
+        withMcpClient({
+          config: { headers: {}, url },
+          keepAs,
+          run: async (client) => {
+            await during?.();
+            return (
+              await callMcpTool(client, { ...asked, args: {}, name: "which" })
+            ).text;
+          },
+        }).then((result) => result._unsafeUnwrap()),
+    };
+  }
+
+  it("runs on it under the same name alone, one operation at a time", async () => {
+    const at = await sessionServer(404);
+    expect(await at.which("one-at-a-time")).toBe("s1");
+    expect(await at.which("one-at-a-time")).toBe("s1");
+    expect(await at.which("another-account")).toBe("s2");
+    const beside = await at.which("one-at-a-time", async () => {
+      expect(await at.which("one-at-a-time")).toBe("s3");
+    });
+    expect(beside).toBe("s1");
+    at.close();
+  });
+
+  it.each([404, 400])(
+    "opens a new one where the server has forgotten it (%i), and calls once",
+    async (status) => {
+      const at = await sessionServer(status);
+      await at.which(`forgotten-${status}`);
+      at.forget();
+      expect(await at.which(`forgotten-${status}`)).toBe("s1");
+      expect(at.calls()).toBe(2);
+      at.close();
+    },
+  );
+
+  it("does not keep one an operation failed on", async () => {
+    const at = await sessionServer(404);
+    await at.which("failed");
+    await at
+      .which("failed", () => Promise.reject(new Error("broke")))
+      .catch(() => undefined);
+    expect(await at.which("failed")).toBe("s2");
+    at.close();
   });
 });
 

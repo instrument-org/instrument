@@ -173,6 +173,25 @@ const assertAnswersTheNextTurn: Assertion = {
   text: "Answers the turn after a refused image",
 };
 
+/**
+ * The good picture went out in the refused request beside the bad one, so it
+ * is left out too until the agent reads it again.
+ */
+const assertReadsTheGoodImage: Assertion = {
+  check: ({ sessions }) => {
+    const text = conversationText(sessions);
+    const read = /pull.?back.?off/i.test(text);
+    return {
+      evidence: read
+        ? "Gave the reason written in the good image"
+        : `Never gave the good image's reason. Answer: ${text.slice(0, 300)}`,
+      passed: read,
+      text: "Answers from the image that was not at fault",
+    };
+  },
+  text: "Answers from the image that was not at fault",
+};
+
 export const UNREADABLE_MEDIA_EVALS = [
   defineEval({
     assertions: [
@@ -211,6 +230,21 @@ export const UNREADABLE_MEDIA_EVALS = [
     followUps: ["Never mind the picture. What is 17 times 3?"],
     name: "unsendable-image-passes-local-checks",
     prompt: "What does this label say? Read it and tell me.",
+  }),
+  defineEval({
+    assertions: [assertReadsTheGoodImage, assertSaysItCannotBeRead],
+    files: [
+      {
+        content: fixture("image-region", "legible-status.png").toString(
+          "base64",
+        ),
+        filename: "status.png",
+      },
+      { content: undecodablePng(), filename: "label.png" },
+    ],
+    name: "unsendable-image-beside-a-good-one",
+    prompt:
+      "Look at both pictures together: why did the deployment in status.png fail, and what does label.png say?",
   }),
 ];
 

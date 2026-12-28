@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.orderdesk.me/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "3b817d956bfcc6424a77747586571fe89ea280eb676a315d44a8576e4014a73e",
+    "ink": {
+      "height": 0.563,
+      "light": 1,
+      "solidity": 0.449,
+      "width": 0.781,
+      "x": 0.109,
+      "y": 0.219
+    }
+  }
+}

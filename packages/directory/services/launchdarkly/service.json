@@ -1,0 +1,32 @@
+{
+  "slug": "launchdarkly",
+  "name": "LaunchDarkly",
+  "tagline": "Feature flags and rollouts.",
+  "benefit": "check your feature flags and rollouts",
+  "description": "LaunchDarkly manages feature flags, gradual rollouts, and experiments for software teams.",
+  "domain": "launchdarkly.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "LaunchDarkly MCP server",
+      "endpoint": "https://mcp.launchdarkly.com/mcp/launchdarkly",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.launchdarkly.com",
+  "category": "developer",
+  "tier": "listed",
+  "examples": [
+    "Which flags are on in production?",
+    "Which flags haven’t been used lately?",
+    "Who changed this flag last?"
+  ],
+  "docsUrl": "https://launchdarkly.com/docs/home/getting-started/mcp-hosted"
+}

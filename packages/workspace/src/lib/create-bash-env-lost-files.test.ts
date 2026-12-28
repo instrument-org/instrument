@@ -146,19 +146,32 @@ it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
   },
 );
 
-it("sed -i leaves a file that is not UTF-8 as it was, and edits one that is", async () => {
-  const clients = Buffer.from(
-    "name,city\r\nZoë,Köln\r\nJosé,Rome\r\n",
-    "latin1",
-  );
-  await fs.writeFile(path.join(docs, "clients.csv"), clients);
-  await put({ "notes.txt": "Zoë in Rome\n" });
+// Guards the empty operands part of the same patch.
+it.each(['rm -rf "$unset"', "rm -rf .", 'mv "$unset" sub'])(
+  "%s leaves the folder the shell is in",
+  async (command) => {
+    const files = { "a.txt": "A", "sub/b.txt": "B" };
+    await put(files);
+    expect((await run(command)).files).toEqual(files);
+  },
+);
 
-  const refused = await run("sed -i 's/Rome/Bonn/' clients.csv");
-  expect(refused.exitCode).toBe(1);
-  expect(refused.stderr).toContain("clients.csv: not edited: it is not UTF-8");
-  expect(await fs.readFile(path.join(docs, "clients.csv"))).toEqual(clients);
+// Guards the heredoc text part of the same patch.
+it("writes a here-document's quotes and backslashes as they are", async () => {
+  const script = `row['name'] in ["a", 'b'] \\* x=~/y $'a'\n`;
+  const { files } = await run(`cat > a.py <<EOF\n${script}EOF`);
+  expect(files["a.py"]).toBe(script);
+});
 
-  const edited = await run("sed -i 's/Rome/Bonn/' notes.txt");
-  expect(edited.files["notes.txt"]).toBe("Zoë in Bonn\n");
+// Guards the yq in place part of the same patch.
+it("yq -i changes only what was asked, or refuses", async () => {
+  const text = `# the shop\nid: 01234 # as printed\nopen: "yes"\nn: 1\n`;
+  await put({ "a.yaml": text });
+  expect((await run(`yq -i '.n = 2' a.yaml`)).files).toEqual({
+    "a.yaml": text.replace("n: 1", "n: 2"),
+  });
+  const refused = await run(`yq -i 'del(.id) | keys' a.yaml`);
+  expect(refused.exitCode).not.toBe(0);
+  expect(refused.stderr).toContain("would drop the file's comments");
+  expect(refused.files["a.yaml"]).toBe(text.replace("n: 1", "n: 2"));
 });

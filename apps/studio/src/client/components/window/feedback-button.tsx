@@ -1,26 +1,35 @@
-import { TOOLBAR_OUTLINED_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
 import { openReportDialog } from "@/client/atoms/report-dialog";
+import { TOOLBAR_OUTLINED_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
 import { feedbackReport } from "@/client/lib/problem-reports";
 import { cn } from "@/client/lib/utils";
-import { type ChatId } from "@instrument-org/workspace/client";
+import { chatOfTab, selectedTabIn } from "@/shared/window/tab-model";
+import { useStore } from "jotai";
+
+import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
 
 /**
- * Send feedback at the end of a chat's head, the one word button there: it
- * sends feedback about that chat. A head narrower than 36rem (its
- * `@container/head`) leaves it out for the title's sake, and the chat's menu
- * has Send Feedback… there. A group with no chat has none, and Send Feedback
- * is in the command menu.
+ * Feedback at the sidebar's foot, the one word button there: opens Send
+ * feedback, about the chat in front when there is one. A foot with no room for
+ * it beside the person's name leaves it out (`SidebarFoot`).
  */
-export function FeedbackButton({ chatId }: { chatId: ChatId }) {
+export function FeedbackButton() {
+  const store = useStore();
   return (
     <button
-      className={cn(
-        TOOLBAR_OUTLINED_BUTTON_CLASSNAME,
-        "mr-1 @max-xl/head:hidden",
-      )}
+      className={cn(TOOLBAR_OUTLINED_BUTTON_CLASSNAME, "mr-1 cursor-default")}
+      data-foot-feedback
       onClick={() => {
+        const tab = selectedTabIn(
+          store.get(windowTabsAtom),
+          store.get(groupOnScreenAtom),
+        );
+        const chatId = tab && chatOfTab(tab);
         openReportDialog(
-          feedbackReport({ chatId, surface: "chat-head", tag: undefined }),
+          feedbackReport({
+            ...(chatId && { chatId }),
+            surface: "sidebar",
+            tag: undefined,
+          }),
         );
       }}
       type="button"

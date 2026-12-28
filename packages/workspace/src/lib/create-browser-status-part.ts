@@ -1,10 +1,6 @@
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../schemas/session/message-part";
-import {
-  AGENT_PAGE_LAYOUT_WIDTH,
-  AGENT_PAGE_MIN_ZOOM,
-} from "@instrument-org/shared";
-import { type BrowserTargetId, type PageLayout } from "../types";
+import { type BrowserTargetId } from "../types";
 import { type LayoutSnapshot } from "../schemas/group-layout";
 import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
@@ -151,14 +147,6 @@ async function chatTabsStatus(
         titles,
       });
       const standing = loaded ? tabStanding(targetId, listed) : undefined;
-      // A page out of sight lays out at the size it is parked at, which no
-      // person set.
-      const layout =
-        standing !== undefined &&
-        standing.onScreen !== false &&
-        !standing.asleep
-          ? await browser.pageLayout?.(targetId)
-          : undefined;
       // Kept by the tab's id, or by its page's, as an earlier build kept it.
       const opened = openedTabs.find(
         (each) => each.id === tab.id || each.id === targetId,
@@ -187,40 +175,10 @@ async function chatTabsStatus(
         url: spell(url || BLANK_PAGE_URL),
         ...(tab.tabless ? { tabless: true as const } : {}),
         ...(standing ?? { unloaded: true }),
-        ...(layout ? narrowLayout(layout) : {}),
       };
     }),
   );
   return answer.layout ? { layout: answer.layout, tabs } : { tabs };
-}
-
-/**
- * What the note says of a page's layout: its width while under the desktop
- * width, down to a multiple of 50 so a side dragged a little reads the same,
- * with the person's zoom when it is theirs. A page the agent's side zoomed is
- * at the width it asked for or as near the desktop width as reads.
- */
-export function narrowLayout({ width, zoom, zoomedBy }: PageLayout) {
-  if (width >= AGENT_PAGE_LAYOUT_WIDTH) {
-    return {};
-  }
-  const layoutWidth = Math.floor(width / 50) * 50;
-  return zoomedBy === "person"
-    ? { layoutWidth, personZoom: Math.round(zoom * 100) }
-    : { layoutWidth };
-}
-
-/**
- * Whether the agent's `set viewport` at the desktop width would help a page
- * and still read: it lays out narrower at 100%, no one's zoom, in a side wide
- * enough to show the desktop width at a readable zoom.
- */
-export function zoomsOutReadably({ width, zoom, zoomedBy }: PageLayout) {
-  return (
-    zoomedBy === undefined &&
-    width < AGENT_PAGE_LAYOUT_WIDTH &&
-    width * zoom >= AGENT_PAGE_LAYOUT_WIDTH * AGENT_PAGE_MIN_ZOOM
-  );
 }
 
 /**

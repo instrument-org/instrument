@@ -54,15 +54,15 @@ export function dueUpgradeIntro(): null | UpgradeIntroId {
   return UPGRADE_INTROS.find((intro) => states[intro.id] === "due")?.id ?? null;
 }
 
-/** The introductions a window took this launch, so a second window doesn't show one again. */
-const claimed = new Set<string>();
+/** Whether a window took an introduction this launch, which shows one at most. */
+let isClaimed = false;
 
-/** Whether the asking window may show `id`; yes keeps every other window from it until the next launch. */
+/** Whether the asking window may show `id`; yes keeps every window from any other until the next launch. */
 export function claimUpgradeIntro(id: UpgradeIntroId): boolean {
-  if (claimed.has(id) || dueUpgradeIntro() !== id) {
+  if (isClaimed || dueUpgradeIntro() !== id) {
     return false;
   }
-  claimed.add(id);
+  isClaimed = true;
   return true;
 }
 
@@ -79,6 +79,6 @@ export function finishUpgradeIntro(id: UpgradeIntroId): void {
 
 /** Makes `id` due again and free for the window that asks first, for Developer mode's command. */
 export function replayUpgradeIntro(id: UpgradeIntroId): void {
-  claimed.delete(id);
+  isClaimed = false;
   setIntro(id, "due");
 }

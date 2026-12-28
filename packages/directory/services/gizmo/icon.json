@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.gizmo.ai/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "aa5bae67bc3070f3b02e060c1a15e2b9dba448eee251515f8cac55cae34e3d11",
+    "ink": {
+      "height": 1,
+      "light": 0.681,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

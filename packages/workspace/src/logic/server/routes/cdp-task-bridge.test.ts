@@ -120,6 +120,7 @@ vi.mock("../../../lib/chat-record", () => ({
 }));
 vi.mock("../../../lib/record-folders", () => ({
   chatDir: (id: string) => `/tmp/chats/${id}`,
+  deletedChats: () => [],
   resolveChat: (id: string) => id,
 }));
 vi.mock("../../../lib/chat/tab-cap", () => ({
@@ -1138,6 +1139,31 @@ describe("a session's browser", () => {
       expect(sendCommand).not.toHaveBeenCalled();
     },
   );
+
+  it("says which tab a session is on, and nothing of a tab that is not the chat's", async () => {
+    const only = tab();
+    const { command, sendCommand } = connect();
+    const attached = await command("Target.attachToTarget", {
+      flatten: true,
+      targetId: only.tabId,
+    });
+    sendCommand.mockClear();
+
+    const own = await command(
+      "Target.getTargetInfo",
+      {},
+      attached.result?.sessionId as string,
+    );
+    const other = await command("Target.getTargetInfo", {
+      targetId: "tab_elsewhere",
+    });
+
+    expect(own.result?.targetInfo).toMatchObject({ targetId: only.tabId });
+    expect(other.error?.message).toBe(
+      "Target tab_elsewhere is not one of this chat's tabs",
+    );
+    expect(sendCommand).not.toHaveBeenCalled();
+  });
 
   it.each([
     ["Page.navigate", { url: "file:///Users/me/other/secret.html" }],

@@ -1,0 +1,18 @@
+{
+  "slug": "clz",
+  "name": "CLZ",
+  "tagline": "A catalog of your collections.",
+  "benefit": "look up what’s in your collection",
+  "description": "CLZ catalogs collections of books, comics, movies, music, and video games on the web and on phones. Reached on the web: the user signs in to clz.com in Instrument's browser.",
+  "domain": "clz.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.clz.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Do I already own this one?",
+    "Which issues am I missing?",
+    "How many movies do I have?"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "ontheclock",
+  "name": "OnTheClock",
+  "tagline": "A time clock for small teams.",
+  "benefit": "check time cards and schedules",
+  "description": "OnTheClock is an online time clock for small businesses: punches, time cards, schedules, and payroll. Reached on the web: the user signs in to ontheclock.com in Instrument's browser.",
+  "domain": "ontheclock.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.ontheclock.com",
+  "category": "tasks",
+  "tier": "listed",
+  "examples": [
+    "Who’s clocked in right now?",
+    "How many hours did each person work this week?",
+    "Which time cards need fixing?"
+  ]
+}

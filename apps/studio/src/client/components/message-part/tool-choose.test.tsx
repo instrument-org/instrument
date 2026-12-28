@@ -13,12 +13,32 @@ import {
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { renderWithProviders } from "../../../tests/render";
+import {
+  renderWithDefaultStore,
+  renderWithProviders,
+} from "../../../tests/render";
 import {
   forgetQuestionCardDraftsAtom,
   QuestionCard,
   ToolChoose,
 } from "./tool-choose";
+
+const dictation = vi.hoisted(() => ({
+  options: undefined as
+    | undefined
+    | { finishOnUnmount?: boolean; onText: (text: string) => void },
+}));
+// The hook itself, with what the card last asked of it to hand.
+vi.mock(import("@/client/hooks/use-dictation"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    useDictation: (options) => {
+      dictation.options = options;
+      return actual.useDictation(options);
+    },
+  };
+});
 
 const ONE: ChooseQuestion[] = [
   {
@@ -168,6 +188,18 @@ describe("ToolChoose", () => {
     expect(screen.queryAllByRole("radio")).toHaveLength(0);
   });
 
+  it("says a card the agent took down is no longer needed, while the chat's asks still list it", async () => {
+    const { container } = withAsks(
+      [{ answerable: true, askers: [{ partId, sessionId }], here: true }],
+      { asked: true, withdrawn: true },
+    );
+
+    await waitFor(() => {
+      expect(container.textContent).toContain("No longer needed");
+    });
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
+  });
+
   // A question that carries its card waits by the composer, so the call
   // shows no buttons of its own.
   it.each([
@@ -251,6 +283,35 @@ describe("QuestionCard with one question", () => {
     );
     return onAnswer;
   };
+
+  it("lands words still being dictated as its chat went, after what was typed since", () => {
+    // One store throughout, as a window has.
+    const card = () =>
+      renderWithDefaultStore(
+        <QuestionCard
+          askId="ask-dictated"
+          onAnswer={vi.fn()}
+          questions={ONE}
+          status="open"
+        />,
+      );
+    const first = card();
+    const take = dictation.options;
+    expect(take?.finishOnUnmount).toBe(true);
+    first.unmount();
+
+    card();
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "Svelte," },
+    });
+    act(() => {
+      take?.onText("since we know it");
+    });
+    expect(screen.getByRole("textbox")).toHaveProperty(
+      "value",
+      "Svelte, since we know it",
+    );
+  });
 
   it("sends a click on a choice at once, with no note to go through", () => {
     const onAnswer = open();

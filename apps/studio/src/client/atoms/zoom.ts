@@ -7,16 +7,14 @@ import {
   ZOOM_MIN,
 } from "@/shared/zoom";
 import { keptAtom } from "@/client/lib/kept-state";
+import { atom } from "jotai";
 
 /**
- * The UI zoom, applied as the CSS `zoom` property on each window's root.
- * Kept across launches and read before first paint, so the window opens at
- * its zoom without a flash. Clamped on read, so a corrupt value (e.g. 0,
- * which makes `calc(100vh / var(--app-zoom))` invalid and blanks the whole
- * window) can't brick the window. Independent of the agent browser's guest
- * content, which lives outside the zoomed root. The window reports changes to
- * the main process (macOS traffic-light position) so this stays a plain
- * view-state atom with no import-time side effects.
+ * The app's zoom, kept across launches and shared by every window. Setting it
+ * is all a zoom takes: main hears the kept value and zooms every window's page
+ * to it (`electron-main/windows/app-zoom.ts`), so this is for reading a level
+ * out and stepping it. What needs the zoom the page is drawn at asks for that
+ * (`pageZoom`), which follows a moment later.
  */
 export const zoomAtom = keptAtom<number>(
   "view",
@@ -26,6 +24,23 @@ export const zoomAtom = keptAtom<number>(
     typeof value === "number" && Number.isFinite(value)
       ? clampZoom(value)
       : initial,
+);
+
+/**
+ * The zoom last picked as a text size, in setup or the dialog that offers
+ * one, which `ZoomToast` doesn't read out: the person just picked it, by
+ * another name.
+ */
+export const zoomPickedAsTextSizeAtom = atom<null | number>(null);
+
+/** Whether `zoom` is the text size just picked, which is asked once. */
+export const takeZoomPickedAsTextSizeAtom = atom(
+  null,
+  (get, set, zoom: number) => {
+    const isPicked = get(zoomPickedAsTextSizeAtom) === zoom;
+    set(zoomPickedAsTextSizeAtom, null);
+    return isPicked;
+  },
 );
 
 /** The app's zoom after a zoom chord, from `factor`. */

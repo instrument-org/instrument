@@ -92,6 +92,9 @@ type LiveStream = {
   status: LiveText["status"];
 };
 
+/** What runs once a take's words land, which a press can set until they do. */
+type Landing = { onLanded?: () => void };
+
 /** The recording in progress, and what it reports to. */
 type Session = {
   /** Its microphone, and what Stop does with what it heard. */
@@ -164,8 +167,9 @@ export type DictationPhase =
   /**
    * `live` while the stream settles its last words, rather than the whole
    * take being transcribed; `here` while a take is read on this computer.
+   * `sends` once Send was pressed for the take, so its words go as they land.
    */
-  | { here?: true; kind: "transcribing"; live?: true };
+  | { here?: true; kind: "transcribing"; live?: true; sends?: true };
 
 export type Dictation = {
   /** Throws the recording away, while {@link canCancelDictation} says so. */
@@ -187,29 +191,30 @@ export type Dictation = {
   start: () => void;
   /**
    * Ends the recording and sends it to be transcribed. `onLanded` runs once the
-   * words have landed, which is how Enter while recording sends.
+   * words have landed, which is how Enter while recording sends. With the
+   * recording already ended, it runs once that one's words land.
    */
   stop: (options?: { onLanded?: () => void }) => void;
 };
 
 /**
  * What a send does while dictation is in play, for a box whose Send and
- * Enter must never leave dictated words behind: send now when idle, stop and
- * send once the words land while recording, and wait while the mic opens or
- * the words are on their way.
+ * Enter must never leave dictated words behind: send now when idle, send once
+ * the words land while recording or while they are on their way, and wait
+ * while the mic opens.
  */
 export function sendDuringDictation(
   phase: DictationPhase,
-): "send" | "stop-then-send" | "wait" {
+): "land-then-send" | "send" | "wait" {
   switch (phase.kind) {
     case "idle": {
       return "send";
     }
-    case "recording": {
-      return "stop-then-send";
-    }
-    case "starting":
+    case "recording":
     case "transcribing": {
+      return "land-then-send";
+    }
+    case "starting": {
       return "wait";
     }
   }
@@ -296,8 +301,10 @@ export function useDictation({
     /** What to send again, or for a take on this computer, to read again. */
     audio: Blob | HeardHere;
     deliver: (text: string) => void;
-    onLanded?: () => void;
+    landing: Landing;
   }>(undefined);
+  // The take whose words are on their way, for a Send pressed meanwhile.
+  const landingNow = useRef<Landing>(undefined);
 
   // The live stream whose words the box shows, until they land.
   const shownLive = useRef<LiveStream>(undefined);
@@ -497,15 +504,16 @@ export function useDictation({
   const transcribe = async (
     audio: Blob,
     deliver: (text: string) => void,
-    onLanded?: () => void,
+    landing: Landing,
   ) => {
     const [error, result] = await safe(
       rpcClient.dictation.transcribe.call({ audio, surface }),
     );
     clearLive();
+    landingNow.current = undefined;
     setPhase({ kind: "idle" });
     if (error) {
-      kept.current = { audio, deliver, onLanded };
+      kept.current = { audio, deliver, landing };
       report({ kind: "server" }, retryKept);
       return;
     }
@@ -513,7 +521,7 @@ export function useDictation({
       kept.current = undefined;
       dismissToast();
       if (finish(result.text, deliver)) {
-        onLanded?.();
+        landing.onLanded?.();
       }
       return;
     }
@@ -527,7 +535,7 @@ export function useDictation({
       os: currentOs(),
     });
     kept.current = notice.keepsRecording
-      ? { audio, deliver, onLanded }
+      ? { audio, deliver, landing }
       : undefined;
     if (problem.kind === "billing-refused") {
       const billing = await readBilling();
@@ -544,7 +552,7 @@ export function useDictation({
   const landHere = async (
     take: TakeHere,
     deliver: (text: string) => void,
-    onLanded?: () => void,
+    landing: Landing,
   ) => {
     reading.current = take;
     const text = await take.finish();
@@ -553,29 +561,30 @@ export function useDictation({
     }
     reading.current = undefined;
     clearLive();
+    landingNow.current = undefined;
     setPhase({ kind: "idle" });
     if (text === undefined) {
-      kept.current = { audio: take.heard, deliver, onLanded };
+      kept.current = { audio: take.heard, deliver, landing };
       report({ kind: "failed-here" }, retryKept);
       return;
     }
     kept.current = undefined;
     dismissToast();
     if (finish(text, deliver)) {
-      onLanded?.();
+      landing.onLanded?.();
     }
   };
 
   const readAgainHere = (
     { language, samples }: HeardHere,
     deliver: (text: string) => void,
-    onLanded?: () => void,
+    landing: Landing,
   ) => {
     const take = takeHere(language, () => undefined);
     for (const heard of samples) {
       take.hear(heard);
     }
-    return landHere(take, deliver, onLanded);
+    return landHere(take, deliver, landing);
   };
 
   /**
@@ -612,15 +621,17 @@ export function useDictation({
       return;
     }
     busy.current = true;
-    const { audio, deliver, onLanded } = take;
+    const { audio, deliver, landing } = take;
+    landingNow.current = landing;
     setPhase({
       kind: "transcribing",
       ...(!(audio instanceof Blob) && { here: true }),
+      ...(landing.onLanded && { sends: true }),
     });
     void (
       audio instanceof Blob
-        ? transcribe(audio, deliver, onLanded)
-        : readAgainHere(audio, deliver, onLanded)
+        ? transcribe(audio, deliver, landing)
+        : readAgainHere(audio, deliver, landing)
     ).finally(() => {
       busy.current = false;
     });
@@ -647,11 +658,20 @@ export function useDictation({
 
   const stop = ({ onLanded }: { onLanded?: () => void } = {}) => {
     const current = session.current;
+    if (!current && landingNow.current && onLanded) {
+      landingNow.current.onLanded = onLanded;
+      setPhase((now) =>
+        now.kind === "transcribing" ? { ...now, sends: true } : now,
+      );
+      return;
+    }
     const capture = current?.capture;
     if (!current || !capture || current.ended) {
       return;
     }
     current.ended = true;
+    const landing: Landing = { onLanded };
+    landingNow.current = landing;
     stopTimers();
     playCue("stop");
     session.current = undefined;
@@ -665,6 +685,7 @@ export function useDictation({
       ...((streaming || current.here?.hasWords()) && {
         live: true,
       }),
+      ...(onLanded && { sends: true }),
     });
     void capture
       .stop()
@@ -672,12 +693,13 @@ export function useDictation({
         if (length < MIN_RECORDING_MS) {
           current.here?.cancel();
           clearLive();
+          landingNow.current = undefined;
           setPhase({ kind: "idle" });
           report({ kind: "too-short" });
           return;
         }
         if (current.here) {
-          return landHere(current.here, current.deliver, onLanded);
+          return landHere(current.here, current.deliver, landing);
         }
         const end = stream && streaming ? await finishLive(stream) : undefined;
         // A stream that heard the whole take can still end on words that
@@ -691,11 +713,12 @@ export function useDictation({
         ) {
           const text = [...stream.finals, unsettled].filter(Boolean).join(" ");
           clearLive();
+          landingNow.current = undefined;
           setPhase({ kind: "idle" });
           kept.current = undefined;
           dismissToast();
           if (finish(text, current.deliver)) {
-            onLanded?.();
+            landing.onLanded?.();
           }
           if (end.reason === "limit") {
             void reportLimit();
@@ -705,9 +728,12 @@ export function useDictation({
         // The stream missed some of the take, or never had it: the whole
         // recording is transcribed instead, as it would be without one.
         stream?.abort.abort();
-        setPhase({ kind: "transcribing" });
+        setPhase({
+          kind: "transcribing",
+          ...(landing.onLanded && { sends: true }),
+        });
         // Only a take on this computer records no Blob.
-        return audio && transcribe(audio, current.deliver, onLanded);
+        return audio && transcribe(audio, current.deliver, landing);
       })
       .finally(() => {
         // Quitting asks until the words have landed or the take has failed.
@@ -719,6 +745,7 @@ export function useDictation({
     if (reading.current) {
       reading.current.cancel();
       reading.current = undefined;
+      landingNow.current = undefined;
       kept.current = undefined;
       clearLive();
       setPhase({ kind: "idle" });

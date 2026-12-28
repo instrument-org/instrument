@@ -143,21 +143,40 @@ function parseArgs(
   return { options, positional };
 }
 
-/** `n`, `n-m` or `none` → the first and last page to draw, or none. */
-export function pageRange(spec: string | undefined): [number, number] | null {
+interface PageRange {
+  first: number;
+  /** The last page to draw, at most `MAX_PAGES` on from the first. */
+  last: number;
+  /** The last page asked for, `Infinity` for a document's own last. */
+  wanted: number;
+}
+
+/** `n`, `n-m` or `none` → the pages to draw, or none. */
+export function pageRange(spec: string | undefined): PageRange | null {
   if (spec === undefined || spec === "all") {
-    return [1, MAX_PAGES];
+    return { first: 1, last: MAX_PAGES, wanted: Infinity };
   }
   if (spec === "none" || spec === "0") {
     return null;
   }
   const found = /^(\d+)(?:-(\d+))?$/.exec(spec);
   const first = Number(found?.[1]);
-  const last = found?.[2] === undefined ? first : Number(found[2]);
-  if (!found || first < 1 || last < first) {
+  const wanted = found?.[2] === undefined ? first : Number(found[2]);
+  if (!found || first < 1 || wanted < first) {
     throw new UsageError(`--pages takes n, n-m or none, not ${spec}`);
   }
-  return [first, Math.min(last, first + MAX_PAGES - 1)];
+  return { first, last: Math.min(wanted, first + MAX_PAGES - 1), wanted };
+}
+
+/** The line for pages asked for and not drawn, where a document of `count` pages has any. */
+export function pagesLeftLine(
+  { first, last, wanted }: PageRange,
+  count: number,
+): string | undefined {
+  const end = Math.min(wanted, count);
+  return end > last
+    ? `  drew ${last - first + 1} of the ${end - first + 1} pages; --pages ${last + 1}-${end} goes on from there`
+    : undefined;
 }
 
 export function createOfficeCommand(chatId: ChatId) {
@@ -211,6 +230,15 @@ export function createOfficeCommand(chatId: ChatId) {
   });
 }
 
+interface InputFile {
+  extension: string;
+  host: string;
+  /** The shell's spelling of its path. */
+  spelled: string;
+  /** Its name without the extension. */
+  stem: string;
+}
+
 /** One `office` call: its shell's folders, environment and output. */
 class OfficeRun {
   private readonly env: Record<string, string>;
@@ -237,10 +265,67 @@ class OfficeRun {
     return relative && !relative.startsWith("..") ? relative : shellSpelled;
   }
 
-  private async input(operand: string | undefined, kinds: ReadonlySet<string>) {
-    if (operand === undefined) {
+  /** Every file named, or none: a wrong name stops the call before it writes. */
+  private async inputs(
+    operands: readonly string[],
+    kinds: ReadonlySet<string>,
+  ): Promise<InputFile[]> {
+    if (operands.length === 0) {
       throw new UsageError("name a file");
     }
+    const files: InputFile[] = [];
+    for (const operand of operands) {
+      files.push(await this.input(operand, kinds));
+    }
+    return files;
+  }
+
+  /** Runs each file in turn, going on past one that fails. */
+  private async each(
+    files: readonly InputFile[],
+    run: (file: InputFile) => Promise<void>,
+  ) {
+    for (const file of files) {
+      try {
+        await run(file);
+      } catch (error) {
+        if (files.length === 1 || this.ctx.signal?.aborted) {
+          throw error;
+        }
+        this.out.problems.push(
+          `office: ${this.display(file.spelled)}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+  }
+
+  /** Refuses two files whose output would have one name in one folder. */
+  private refuseSameOutput(
+    files: readonly InputFile[],
+    folderOf: (file: InputFile) => string,
+    extension: string,
+  ) {
+    const taken = new Map<string, InputFile>();
+    for (const file of files) {
+      const target = nodePath.posix.join(
+        folderOf(file),
+        `${file.stem}.${extension}`,
+      );
+      const key = target.toLowerCase();
+      const other = taken.get(key);
+      if (other) {
+        throw new UsageError(
+          `${this.display(other.spelled)} and ${this.display(file.spelled)} would both be written to ${this.display(target)}; run them apart, each with its own --out`,
+        );
+      }
+      taken.set(key, file);
+    }
+  }
+
+  private async input(
+    operand: string,
+    kinds: ReadonlySet<string>,
+  ): Promise<InputFile> {
     const spelled = this.shellPathOf(operand);
     const extension = nodePath.posix.extname(spelled).toLowerCase();
     if (!kinds.has(extension)) {
@@ -319,9 +404,30 @@ class OfficeRun {
   async render(args: string[]) {
     const { options, positional } = parseArgs(args, ["--pages", "--out"], []);
     const pages = pageRange(options.get("--pages"));
-    const file = await this.input(positional[0], RENDERS);
+    const out = options.get("--out");
+    const files = await this.inputs(positional, RENDERS);
+    this.refuseSameOutput(
+      files,
+      (file) =>
+        out === undefined
+          ? nodePath.posix.dirname(file.spelled)
+          : this.shellPathOf(out),
+      "pdf",
+    );
+    const install = await this.office();
+    await this.each(files, (file) =>
+      this.renderFile(install, file, pages, out),
+    );
+  }
+
+  private async renderFile(
+    install: OfficeInstall,
+    file: InputFile,
+    pages: PageRange | null,
+    out: string | undefined,
+  ) {
     const outDir = await this.outFolder(
-      options.get("--out"),
+      out,
       nodePath.posix.dirname(file.spelled),
     );
     const pdfName = `${file.stem}.pdf`;
@@ -329,7 +435,6 @@ class OfficeRun {
     // A PDF of the same name already there is replaced, and one LibreOffice
     // left as it was is not this render's.
     const before = (await this.modifiedTimes(outDir.spelled)).get(pdfName);
-    const install = await this.office();
     const result = await this.soffice(install, [
       "--convert-to",
       "pdf",
@@ -359,18 +464,16 @@ class OfficeRun {
       `✓ ${this.display(pdfSpelled)}${count === undefined ? "" : `  ${count} ${count === 1 ? "page" : "pages"}`}${before === undefined ? "" : ` (replaced the ${pdfName} that was there)`}`,
     );
     if (drawn && "count" in drawn && pages) {
-      const last = Math.min(pages[1], drawn.count);
-      if (last >= pages[0]) {
+      const { first } = pages;
+      const last = Math.min(pages.last, drawn.count);
+      const left = pagesLeftLine(pages, drawn.count);
+      if (last >= first) {
         const shown = this.display(pagesDir);
         this.out.lines.push(
-          last === pages[0]
+          last === first
             ? `✓ ${shown}/page-${last}.png`
-            : `✓ ${shown}/page-${pages[0]}.png … page-${last}.png`,
-          ...(drawn.count > last && pages[0] === 1
-            ? [
-                `  the first ${last} of ${drawn.count} pages; --pages n-m draws others`,
-              ]
-            : []),
+            : `✓ ${shown}/page-${first}.png … page-${last}.png`,
+          ...(left === undefined ? [] : [left]),
           PAGES_NOTE,
         );
       }
@@ -389,7 +492,7 @@ class OfficeRun {
   private async drawPages(
     pdf: string,
     dir: string,
-    [first, last]: [number, number],
+    { first, last }: PageRange,
   ): Promise<{ count: number } | { problem: string }> {
     const python = await managedPythonInterpreter();
     const base = pythonBaseDir();
@@ -433,15 +536,27 @@ class OfficeRun {
     if (to === undefined || !CONVERTS_TO.has(to)) {
       throw new UsageError(`--to takes ${[...CONVERTS_TO].sort().join(" ")}`);
     }
-    const file = await this.input(
-      positional[0],
+    const files = await this.inputs(
+      positional,
       new Set([...RENDERS, ".csv", ".html", ".txt"]),
     );
     const outDir = await this.outFolder(options.get("--out"), this.ctx.cwd);
+    this.refuseSameOutput(files, () => outDir.spelled, to);
+    const install = await this.office();
+    await this.each(files, (file) =>
+      this.convertFile(install, file, to, outDir),
+    );
+  }
+
+  private async convertFile(
+    install: OfficeInstall,
+    file: InputFile,
+    to: string,
+    outDir: { host: string; spelled: string },
+  ) {
     // Each file's time before the call, so a file written over one of the
     // same name counts as written and one left as it was does not.
     const before = await this.modifiedTimes(outDir.spelled);
-    const install = await this.office();
     const result = await this.soffice(install, [
       "--convert-to",
       to === "csv" ? CSV_EVERY_SHEET : to,
@@ -480,9 +595,17 @@ class OfficeRun {
   async recalc(args: string[]) {
     const { options, positional } = parseArgs(args, [], ["--check"]);
     const check = options.has("--check");
-    const file = await this.input(positional[0], new Set([".xlsm", ".xlsx"]));
-    const original = await this.ctx.fs.readFileBuffer(file.spelled);
+    const files = await this.inputs(positional, new Set([".xlsm", ".xlsx"]));
     const install = await this.office();
+    await this.each(files, (file) => this.recalcFile(install, file, check));
+  }
+
+  private async recalcFile(
+    install: OfficeInstall,
+    file: InputFile,
+    check: boolean,
+  ) {
+    const original = await this.ctx.fs.readFileBuffer(file.spelled);
     const temp = await fs.mkdtemp(
       nodePath.join(this.tempRoot(), "office-recalc-"),
     );
@@ -514,13 +637,24 @@ class OfficeRun {
         }
         await this.ctx.fs.writeFile(file.spelled, outcome.bytes);
       }
+      const { stale } = outcome;
       const changed =
-        outcome.changed > 0
-          ? `, ${outcome.changed} cached ${outcome.changed === 1 ? "value was" : "values were"} stale`
+        stale.length > 0
+          ? `, ${stale.length} saved ${stale.length === 1 ? "value was" : "values were"} out of date`
           : "";
       this.out.lines.push(
-        `✓ ${this.display(file.spelled)}  ${outcome.formulas} ${outcome.formulas === 1 ? "formula" : "formulas"} recalculated${changed}, ${check ? "nothing written (--check)" : "values written"}`,
+        `✓ ${this.display(file.spelled)}  ${outcome.formulas} ${outcome.formulas === 1 ? "formula" : "formulas"} recalculated${changed}, ${check ? "nothing written (--check)" : "values written, the rest of the file left as it was"}`,
       );
+      if (stale.length > 0) {
+        const shown = stale.slice(0, 10);
+        const width = Math.max(...shown.map(({ cell }) => cell.length));
+        for (const { after, before, cell } of shown) {
+          this.out.lines.push(`  ${cell.padEnd(width)}  ${before} -> ${after}`);
+        }
+        if (stale.length > 10) {
+          this.out.lines.push(`  … and ${stale.length - 10} more`);
+        }
+      }
       if (outcome.errors.length > 0) {
         this.out.lines.push(
           `✗ ${outcome.errors.length} ${outcome.errors.length === 1 ? "error" : "errors"}`,

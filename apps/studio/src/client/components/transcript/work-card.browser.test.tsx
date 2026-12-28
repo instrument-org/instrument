@@ -12,6 +12,8 @@ import { TranscriptRecordsContext } from "./transcript-data";
 // A file's picture comes over the app protocol, which only the main process
 // answers, so here it is a picture naming the file, one that fails to load for
 // a file under `/broken/`, and a portrait larger than the card for `TALL`.
+// What a picture with no time of its own is read as of.
+vi.mock("@/client/hooks/use-shown-since", () => ({ useShownSince: () => 0 }));
 vi.mock("@/client/lib/computer-file-url", async (importOriginal) => ({
   ...(await importOriginal<typeof ComputerFileUrl>()),
   getComputerThumbnailUrl: ({
@@ -19,7 +21,7 @@ vi.mock("@/client/lib/computer-file-url", async (importOriginal) => ({
     version,
   }: {
     hostPath: string;
-    version?: number;
+    version: number;
   }) =>
     hostPath.startsWith("/broken/")
       ? `data:image/png;base64,AAAA#${hostPath}`
@@ -27,7 +29,7 @@ vi.mock("@/client/lib/computer-file-url", async (importOriginal) => ({
           hostPath === TALL
             ? "<svg xmlns='http://www.w3.org/2000/svg' width='400' height='1000'/>"
             : "<svg xmlns='http://www.w3.org/2000/svg' width='4' height='4'/>",
-        )}#${hostPath}${version === undefined ? "" : `@${version.toString()}`}`,
+        )}#${hostPath}${version === 0 ? "" : `@${version.toString()}`}`,
 }));
 
 /** A picture taller than the card, whose shape is 0.4 wide to 1 tall. */

@@ -42,6 +42,7 @@ export {
   catalogEntryMcpEndpoint,
   catalogEntrySupportsApiKey,
   catalogEntryForApp,
+  isListedAddress,
   catalogKeyHelp,
   applyServedAppCatalog,
   findCatalogEntry,
@@ -86,11 +87,22 @@ export {
   nameAppAccount,
   readConnection,
   recordConnection,
+  recordHostsAnswered,
   recordSiteSeen,
   type SignInEnd,
   type SignInOpensIn,
 } from "./lib/apps/connection";
 export { accountLabel } from "./lib/apps/account";
+export {
+  ACCOUNT_NAME_MAX_LENGTH,
+  type AccountLook,
+  AccountLookRefused,
+  accountLooks,
+  accountPictureSource,
+  forgetSharedLook,
+  nextIconColor,
+  setAccountLook,
+} from "./lib/apps/account-look";
 export { isWebAppAddress } from "./lib/apps/app-address";
 export {
   commandSignInFor,
@@ -107,7 +119,13 @@ export {
   AppSlugSchema,
   isMcpManifest,
 } from "./lib/apps/manifest";
-export { requireAppKeys } from "./lib/apps/credential-origin";
+export {
+  keyAddress,
+  keyOrigins,
+  otherKeyHosts,
+  requireAppKeys,
+  sentAppKeys,
+} from "./lib/apps/credential-origin";
 export { appKeySlots, type GivenKey } from "./lib/apps/keys";
 export { unsendableKey } from "./lib/apps/request";
 export {
@@ -124,8 +142,6 @@ export {
   beginMcpOAuth,
   cancelMcpOAuth,
   completeMcpOAuth,
-  isPendingAppUpdate,
-  pendingAppUpdate,
   pendingMcpOAuthSlug,
 } from "./lib/apps/mcp/oauth-flow";
 export { type McpOAuthStore } from "./lib/apps/mcp/oauth-provider";
@@ -145,7 +161,13 @@ export {
   namedAppAccounts,
   signInsOn,
 } from "./lib/apps/elsewhere";
-export { publishAppSignIns } from "./lib/apps/connection";
+export {
+  disconnectApp,
+  disconnectWholeApp,
+  forgetAppsAsRemoved,
+  publishAppSignIns,
+} from "./lib/apps/connection";
+export { type AppOffer, appOffers } from "./lib/apps/offers";
 export { appHomeFor, appSiteFor } from "./lib/apps/site";
 export {
   DIRECTORY_ICON_FILE_PATTERN,
@@ -154,6 +176,7 @@ export {
 } from "./lib/apps/directory-icon";
 export { findAppIcon } from "./lib/apps/icon";
 export {
+  addWay,
   catalogEntryLocalServer,
   catalogOtherWays,
   directoryKeyWay,
@@ -176,6 +199,7 @@ export {
 } from "./lib/apps/mac-app";
 export {
   AccountNameRefused,
+  type AppInfo,
   addAppToWorkspace,
   addServicesToSetUp,
   APP_NAME_MAX_LENGTH,
@@ -183,20 +207,18 @@ export {
   dropServiceToSetUp,
   listApps,
   listServicesToSetUp,
+  listWays,
   loadApp,
   readAppGuide,
   removeApp,
   renameApp,
+  withWays,
 } from "./lib/apps/store";
+export { splitWay } from "./lib/apps/app-ways";
 export { shownAppName } from "./lib/apps/app-file";
 export { grokPlanSignedInHere, grokPlanSwitchedOnHere } from "./lib/apps/x-app";
 export { isXApp } from "./lib/apps/x-site";
 export { type AppTestReport, runAppTest } from "./lib/apps/test-app";
-export {
-  appUpdate,
-  appUpdateEnded,
-  endedAppUpdate,
-} from "./lib/apps/update-connection";
 export {
   BACKGROUND_PROCESS_TEARDOWN_MS,
   killAllBackgroundProcesses,
@@ -211,6 +233,8 @@ export {
 } from "./lib/bash-worker/client";
 export { CdpCommandTimeoutError } from "./lib/cdp-command-timeout-error";
 export { setHtmlToMarkdownWorkerFactory } from "./lib/html-to-markdown/convert";
+export { setOfficeTextWorkerFactory } from "./lib/office-text/office-text";
+export { setPdfWorker } from "./lib/pdf-pages/pdf-pages";
 export { openTabGuest } from "./lib/open-tab-guest";
 export {
   runningScriptAskedFor,
@@ -378,8 +402,8 @@ export {
 } from "./lib/synced-store/synced-record";
 export { runtimeLayout } from "./lib/runtime-dir";
 export { ensurePythonBase } from "./lib/python-base";
+export { removeUnusedSkillEnvironments } from "./lib/skill-environments";
 export { linkOfficeIfInstalled } from "./lib/office/run";
-export { linkDarklineIfInstalled } from "./lib/darkline/install";
 export { lastBrowserAgentActivity } from "./lib/browser-agent-activity";
 export { notePageOpenedTab } from "./lib/chat/popup-tabs";
 export {
@@ -408,6 +432,7 @@ export {
   listChats,
   settleIsNews,
 } from "./lib/chat/chats";
+export { appUseInChats, type ChatAppUse } from "./lib/chat/app-use";
 export { liveChatList } from "./lib/chat/live-chat-list";
 export { FILES_FENCE } from "./lib/parse-files-block";
 export { MESSAGE_FENCE, parseMessage } from "./lib/parse-message";
@@ -416,9 +441,11 @@ export { getBrowserSessionDir } from "./lib/chat-dir-utils";
 export {
   chatDir,
   chatIds,
+  deletedChats,
   loadChatIndex,
   withholdChats,
 } from "./lib/record-folders";
+export { keptDeletions } from "./lib/workspace-index";
 export { workDir } from "./lib/work-dir";
 export { outputFolderPath } from "./lib/chat/output-folder";
 export {
@@ -428,6 +455,7 @@ export {
 } from "./lib/chat/chat-for-agent";
 export { watchFolder } from "./lib/folder-watch";
 export { chatSessions, chatStartedWithApp, chatTitle } from "./lib/chat-info";
+export { leftOutNotice } from "./lib/report-claude-replay-problem";
 export { osName } from "./lib/get-system-info";
 export { getMimeType } from "./lib/get-mime-type";
 export { serveStaticFile } from "./logic/server/serve-static";

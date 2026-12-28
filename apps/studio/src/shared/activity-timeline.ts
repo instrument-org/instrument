@@ -1,4 +1,4 @@
-import { folderOf, nameOf } from "@/shared/window/host-path";
+import { folderOf } from "@/shared/window/host-path";
 import { APPS_HREF } from "@/shared/window/window-tab";
 import {
   chatHref,
@@ -11,7 +11,12 @@ import { isWebPage, type OpenTarget } from "@/shared/open-target";
 import type { RPCOutput } from "@/client/rpc/client";
 import { fileHref, folderHref } from "@/shared/computer-href";
 import { isListedAction, type Show, showOfAction } from "@/shared/history-show";
-import { withoutWww, APP_NAME } from "@instrument-org/shared";
+import {
+  shownName,
+  nameOnDisk,
+  withoutWww,
+  APP_NAME,
+} from "@instrument-org/shared";
 import { ChatIdSchema, gatherTurns } from "@instrument-org/workspace/client";
 
 /**
@@ -240,8 +245,8 @@ const namesOf = (paths: readonly string[]) => {
     return "";
   }
   return paths.length === 1
-    ? nameOf(first)
-    : `${nameOf(first)} and ${paths.length - 1} more`;
+    ? shownName(first)
+    : `${shownName(first)} and ${paths.length - 1} more`;
 };
 
 /** A page's site as a person reads it: `irs.gov`. */
@@ -264,28 +269,28 @@ export function actionText(action: ShownAction, words: Words): RowText {
   switch (action.kind) {
     case "folder":
     case "file": {
-      return { context: "", title: nameOf(action.path) };
+      return { context: "", title: shownName(action.path) };
     }
     case "open-with": {
       return {
         context: `Opened in ${action.app ?? "another app"}`,
-        title: nameOf(action.path),
+        title: shownName(action.path),
       };
     }
     case "edit": {
-      return { context: "Edited", title: nameOf(action.path) };
+      return { context: "Edited", title: shownName(action.path) };
     }
     case "move":
     case "copy": {
       return {
-        context: `${action.kind === "move" ? "Moved" : "Copied"} to ${nameOf(action.to)}`,
+        context: `${action.kind === "move" ? "Moved" : "Copied"} to ${shownName(action.to)}`,
         title: namesOf(action.names),
       };
     }
     case "rename": {
       return {
-        context: `Renamed from ${nameOf(action.from)}`,
-        title: nameOf(action.to),
+        context: `Renamed from ${shownName(action.from)}`,
+        title: shownName(action.to),
       };
     }
     case "trash": {
@@ -295,7 +300,7 @@ export function actionText(action: ShownAction, words: Words): RowText {
       };
     }
     case "new-folder": {
-      return { context: "New folder", title: nameOf(action.path) };
+      return { context: "New folder", title: shownName(action.path) };
     }
     case "chat": {
       return { context: "Chat", title: action.title };
@@ -311,7 +316,7 @@ export function actionText(action: ShownAction, words: Words): RowText {
         context: action.url
           ? `Downloaded from ${siteOf(action.url)}`
           : "Downloaded",
-        title: nameOf(action.path),
+        title: shownName(action.path),
       };
     }
     case "app": {
@@ -325,14 +330,14 @@ export function actionText(action: ShownAction, words: Words): RowText {
     }
     case "put-back": {
       return {
-        context: `Put back from the ${words.trash}`,
+        context: `Restored from the ${words.trash}`,
         title: namesOf(action.paths),
       };
     }
     case "change": {
       return {
         context: changeContext(action, words),
-        title: action.thing === "folder" ? nameOf(action.name) : action.name,
+        title: action.thing === "folder" ? shownName(action.name) : action.name,
       };
     }
     case "capped": {
@@ -354,7 +359,7 @@ export function actionText(action: ShownAction, words: Words): RowText {
             ? "Permissions"
             : action.path === undefined
               ? (action.app ?? "")
-              : nameOf(action.path),
+              : shownName(action.path),
       };
     }
     case "error": {
@@ -500,6 +505,9 @@ function changeContext(
     case "cleared": {
       return action.to === undefined ? "Cleared" : `Cleared · ${action.to}`;
     }
+    case "put back": {
+      return `${thing} restored`;
+    }
     case "undone": {
       return `${thing} changes undone`;
     }
@@ -521,7 +529,6 @@ function changeContext(
     case "created":
     case "forgotten":
     case "opened":
-    case "put back":
     case "restored":
     case "turned off":
     case "turned on":
@@ -726,18 +733,18 @@ export function moreFromOf(
     case "new-folder":
     case "download": {
       const folder = folderOf(action.path);
-      return { label: nameOf(folder), q: folder };
+      return { label: shownName(folder), q: folder };
     }
     case "folder": {
-      return { label: nameOf(action.path), q: action.path };
+      return { label: shownName(action.path), q: action.path };
     }
     case "move":
     case "copy": {
-      return { label: nameOf(action.to), q: action.to };
+      return { label: shownName(action.to), q: action.to };
     }
     case "rename": {
       const folder = folderOf(action.to);
-      return { label: nameOf(folder), q: folder };
+      return { label: shownName(folder), q: folder };
     }
     case "chat": {
       return { label: action.title, q: action.title };
@@ -773,7 +780,9 @@ export function placeOf(action: ListedAction): OpenTarget | undefined {
     }
     case "rename": {
       return {
-        href: folderHref(folderOf(action.to), { select: nameOf(action.to) }),
+        href: folderHref(folderOf(action.to), {
+          select: nameOnDisk(action.to),
+        }),
         kind: "screen",
       };
     }
@@ -783,7 +792,7 @@ export function placeOf(action: ListedAction): OpenTarget | undefined {
       return {
         href: folderHref(
           action.to,
-          first === undefined ? {} : { select: nameOf(first) },
+          first === undefined ? {} : { select: nameOnDisk(first) },
         ),
         kind: "screen",
       };
@@ -821,7 +830,7 @@ export function placeOf(action: ListedAction): OpenTarget | undefined {
       return first === undefined
         ? undefined
         : {
-            href: folderHref(folderOf(first), { select: nameOf(first) }),
+            href: folderHref(folderOf(first), { select: nameOnDisk(first) }),
             kind: "screen",
           };
     }

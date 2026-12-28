@@ -1,0 +1,19 @@
+{
+  "slug": "sendgrid",
+  "name": "SendGrid",
+  "tagline": "Email delivery and campaigns.",
+  "benefit": "check email delivery and bounces",
+  "description": "SendGrid, from Twilio, delivers email for apps and runs marketing campaigns, with delivery and engagement statistics. Reached on the web: the user signs in to sendgrid.com in Instrument's browser.",
+  "domain": "sendgrid.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.sendgrid.com",
+  "category": "developer",
+  "aliases": ["Twilio SendGrid"],
+  "tier": "listed",
+  "examples": [
+    "How many emails bounced this week?",
+    "Why wasn’t this email delivered?",
+    "How did our last campaign do?"
+  ]
+}

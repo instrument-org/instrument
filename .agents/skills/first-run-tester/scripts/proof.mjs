@@ -16,6 +16,7 @@
 // position. Every screenshot is kept under the run folder.
 //
 //   node proof.mjs --port <cdp port> --inspect <port> --run <run folder> --chats <chats folder> --page <html file>
+//                 --home <stand-in home> --checkout <studio checkout> --booted <when, ISO>
 
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -23,6 +24,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline";
 
+import { proveRig } from "./lib/proof-rig.mjs";
 import { connect } from "./lib/screen.mjs";
 
 const argv = process.argv.slice(2);
@@ -322,6 +324,15 @@ try {
   }
   shots.files = await scrollsAndPaints("Files", 1000, 450, 1); // it opens in the split beside Files
   await call("look");
+  await proveRig({
+    booted: flag("--booted"),
+    call,
+    check,
+    checkout: flag("--checkout"),
+    home: flag("--home"),
+    main,
+    own: OWN,
+  });
 } catch (error) {
   outcome = `FAILED: ${error.message}`;
 }

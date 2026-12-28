@@ -194,7 +194,7 @@ export interface PageChromeSlots {
 
 /** What the page had on it that the words in a message can refer to. */
 interface PageContext {
-  /** The control the user's cursor is in, described: "the editor, after 'Prototype'". */
+  /** The text field the user's cursor is in, described: "the editor, after 'Prototype'". */
   focus?: string;
   selection?: string;
   /** The tab on screen, by the id a task can be handed. */

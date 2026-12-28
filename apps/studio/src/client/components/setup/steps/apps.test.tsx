@@ -1,3 +1,4 @@
+import { listedApp } from "@/tests/listed-app";
 import { renderWithProviders } from "@/tests/render";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,7 +9,7 @@ import { AppsStep } from "./apps";
 
 const served = vi.hoisted(() => ({
   added: [] as string[][],
-  apps: [] as unknown[],
+  apps: [] as object[],
   canMean: false,
   catalog: [] as unknown[],
   meant: [] as unknown[],
@@ -49,7 +50,7 @@ vi.mock("@/client/rpc/client", async () => {
         live: {
           catalog: live("catalog", () => served.catalog),
           list: live("list", () => ({
-            apps: served.apps,
+            apps: served.apps.map(listedApp),
             invalid: [],
             toSetUp: [],
           })),

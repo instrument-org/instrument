@@ -1,0 +1,19 @@
+{
+  "slug": "demiplane",
+  "name": "Demiplane",
+  "tagline": "Character sheets and rulebooks.",
+  "benefit": "check your characters and books",
+  "description": "Demiplane has digital rulebooks and character tools for tabletop role-playing games. Reached on the web: the user signs in to demiplane.com in Instrument's browser.",
+  "domain": "demiplane.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.demiplane.com",
+  "signIn": "https://app.demiplane.com/login",
+  "category": "games",
+  "tier": "listed",
+  "examples": [
+    "Which characters do I have?",
+    "Which books do I own?",
+    "What does this ability do?"
+  ]
+}

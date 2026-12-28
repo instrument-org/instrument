@@ -11,7 +11,11 @@ import { type AbsolutePath } from "../schemas/paths";
 import { filterShellOutput } from "./filter-shell-output";
 import { runProgram } from "./program-runner";
 import { readJsonRecordSync, updateJsonRecord } from "./json-record-file";
-import { inheritedEnv } from "./native-env";
+import {
+  inheritedEnv,
+  withSystemCertificates,
+  withSystemProxy,
+} from "./native-env";
 import {
   appNativeReach,
   launchNative,
@@ -75,9 +79,9 @@ export const PYTHON_BASE_SPEC = [
   // Text and tables out of a PDF.
   { requirement: "pdfplumber>=0.11,<1", smoke: "pdfplumber" },
   // Images: resizing, converting, thumbnails.
-  { requirement: "pillow>=12,<13", smoke: "PIL.Image" },
+  { requirement: "pillow>=13,<14", smoke: "PIL.Image" },
   // Splitting, merging, filling and rotating PDFs.
-  { requirement: "pypdf>=6,<7", smoke: "pypdf" },
+  { requirement: "pypdf>=7,<8", smoke: "pypdf" },
   // Rendering PDF pages to images, under a permissive license (PyMuPDF is
   // AGPL).
   { requirement: "pypdfium2>=5,<6", smoke: "pypdfium2" },
@@ -428,14 +432,19 @@ function runAppUv(
   const spawned = withInstallerClosed(getUvBinPath(), args);
   return runProgram({
     args: spawned.args,
-    env: {
-      ...inheritedEnv(),
-      // `UV_EXCLUDE_NEWER` among them: the week-old release gate a chat's
-      // `pip` is held to, and pnpm's `minimumReleaseAge`.
-      ...uvToolsEnvFor(getWorkspaceConfig().runtimeDir, new Date(options.now)),
-      UV_CACHE_DIR: path.join(baseRoot(), CACHE_DIR_NAME),
-      UV_PYTHON_DOWNLOADS: "never",
-    },
+    env: withSystemCertificates(
+      withSystemProxy({
+        ...inheritedEnv(),
+        // `UV_EXCLUDE_NEWER` among them: the week-old release gate a chat's
+        // `pip` is held to, and pnpm's `minimumReleaseAge`.
+        ...uvToolsEnvFor(
+          getWorkspaceConfig().runtimeDir,
+          new Date(options.now),
+        ),
+        UV_CACHE_DIR: path.join(baseRoot(), CACHE_DIR_NAME),
+        UV_PYTHON_DOWNLOADS: "never",
+      }),
+    ),
     file: spawned.file,
     ...(options.input !== undefined && { input: options.input }),
     timeoutMs: options.timeoutMs,

@@ -1,0 +1,18 @@
+{
+  "slug": "maintainx",
+  "name": "MaintainX",
+  "tagline": "Maintenance work orders.",
+  "benefit": "check work orders and equipment",
+  "description": "MaintainX is maintenance software for plants and facilities: work orders, equipment, parts, and procedures. Reached on the web: the user signs in to getmaintainx.com in Instrument's browser.",
+  "domain": "getmaintainx.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.getmaintainx.com",
+  "category": "tasks",
+  "tier": "listed",
+  "examples": [
+    "Which work orders are overdue?",
+    "What’s the history of this machine?",
+    "Which parts are low?"
+  ]
+}

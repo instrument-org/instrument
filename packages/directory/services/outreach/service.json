@@ -1,0 +1,19 @@
+{
+  "slug": "outreach",
+  "name": "Outreach",
+  "tagline": "Sequences, prospects, and deals.",
+  "benefit": "check your sequences and who replied",
+  "description": "Software for sales teams: sequences of emails and calls, prospects, and deals. Reached on the web: the user signs in to outreach.io in Instrument's browser.",
+  "domain": "outreach.io",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://accounts.outreach.io",
+  "category": "sales",
+  "aliases": ["outreach.io"],
+  "tier": "listed",
+  "examples": [
+    "Who replied to my sequences today?",
+    "Which prospects should I follow up with?",
+    "Which deals are at risk?"
+  ]
+}

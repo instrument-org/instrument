@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.youmail.com/wp-content/uploads/2025/08/ym-app-icon-150x150.png",
+  "license": "trademark",
+  "look": {
+    "digest": "262c79a318de3f27c4dfd6e24cb3dcff8c733d522029d1de33762ca3fc9d5e22",
+    "ink": {
+      "height": 1,
+      "light": 0.167,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

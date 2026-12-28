@@ -13,6 +13,7 @@ import { Spinner } from "@/client/components/ui/spinner";
 import { ChatAbsence } from "@/client/components/window/not-found";
 import { useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
 import { ChatSessionProvider } from "@/client/hooks/use-chat-session";
+import { useChatOpenStep } from "@/client/lib/slow-chat-opens";
 import { createMessageOptions } from "@/client/lib/message-sends";
 import { rpcClient } from "@/client/rpc/client";
 import {
@@ -81,6 +82,7 @@ interface ChatScreenProps {
  * by the chat's id while the list does not have it.
  */
 export function ChatScreen(props: ChatScreenProps) {
+  useChatOpenStep(props.chatId, "mount");
   // The session as the chat list has it, which a chat already listed opens
   // on without a request.
   const { data: listedSessionId } = useQuery({
@@ -176,6 +178,11 @@ function ChatScreenOfRecord({
       input: { id: chatId },
     }),
   );
+  useChatOpenStep(chatId, "session");
+  useChatOpenStep(chatId, "details", {
+    isReached: info.data !== undefined,
+    readAt: info.dataUpdatedAt,
+  });
   // The chat as the list beside the tabs knows it, for the newest reply
   // that has landed, which is what marks it read below.
   const { data: chat } = useQuery({
@@ -199,14 +206,16 @@ function ChatScreenOfRecord({
   // Being looked at in the focused window is what takes its notifications away.
   useChatOnScreen({ chatId, isUp });
 
-  const loadError = info.error ?? folders.error;
-  if (loadError) {
+  // A chat already up stays up when a later read of it fails. Its folders are
+  // only for what was marked in files, so it opens without them: each is
+  // looked for on disk, and one on a drive that doesn't answer takes seconds.
+  if (info.error && !info.data) {
     return (
       <div className="flex h-full items-center justify-center p-6">
         <Alert className="max-w-md" variant="warning">
           <AlertTitle>This chat couldn’t open</AlertTitle>
           <AlertDescription className="flex flex-col gap-4">
-            <DeveloperCause cause={loadError} />
+            <DeveloperCause cause={info.error} />
             <div className="flex gap-2">
               <Button
                 onClick={() => {
@@ -226,7 +235,7 @@ function ChatScreenOfRecord({
   // once, the words sent standing in it: its model is the one the message
   // went to, which is the default now, and nothing marked waits on its
   // folders yet.
-  if ((!info.data || !folders.data) && sentPrompt === undefined) {
+  if (!info.data && sentPrompt === undefined) {
     return (
       <div className="flex h-full items-center justify-center">
         <Spinner className="size-5" />
@@ -333,6 +342,7 @@ function ChatScreenOfRecord({
                     keptComputer: info.data.computer,
                   })}
                   selectedModelChoice={modelChoice}
+                  modelURIElsewhere={info.data?.modelURIElsewhere}
                   selectedModelURI={modelURI}
                   selectedSessionId={sessionId}
                   {...(layoutContext ? { layoutContext } : {})}

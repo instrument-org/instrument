@@ -847,6 +847,26 @@ describe("a message asked of a second computer after the first stopped partway",
   });
 });
 
+it("runs on the person's own computer when asked again, once it has the model it refused for", async () => {
+  const chat = await startedOnFirst();
+  await moves(chat, ME);
+  await carry(ME, FIRST, chat);
+  await look(FIRST, chat);
+  await carry(FIRST, ME, chat);
+  await look(ME, chat, { model: false });
+  expect(await standing(chat)).toMatchObject({
+    device: ME,
+    reason: "no-model",
+    status: "refused",
+  });
+
+  expect(await on(ME, () => askTurnAgain({ chatId: chat.chatId }))).toBe(true);
+  await look(ME, chat);
+
+  expect(started).toEqual([FIRST, ME]);
+  expect(await standing(chat)).toBeUndefined();
+});
+
 describe("a stop the first computer reads late", () => {
   it("leaves a later turn of its own running", async () => {
     const chat = await startedOnFirst();

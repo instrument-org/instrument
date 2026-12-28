@@ -87,19 +87,16 @@ function rangeMarks(
 ): FindMark[] {
   const view = viewport.getBoundingClientRect();
   const height = viewport.scrollHeight;
-  if (height === 0 || viewport.offsetHeight === 0) {
+  if (height === 0) {
     return [];
   }
-  // Rects are on-screen px and scroll lengths layout px under the app's zoom.
-  const scale = view.height / viewport.offsetHeight;
   return dedupe(
     ranges.flatMap((range, index) => {
       const rect = range.getBoundingClientRect();
       if (rect.width === 0 && rect.height === 0) {
         return [];
       }
-      const top =
-        (rect.top + rect.height / 2 - view.top) / scale + viewport.scrollTop;
+      const top = rect.top + rect.height / 2 - view.top + viewport.scrollTop;
       return [{ at: clampUnit(top / height), isActive: index === active }];
     }),
     viewport.clientHeight,

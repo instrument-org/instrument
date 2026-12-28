@@ -147,8 +147,9 @@ export const memorySave = defineCapability({
   name: "memory.save",
   output: Said,
   async run({ name, text }, ctx) {
+    const before = await readMemory(memoryDir(), name);
     const parsedName = MemoryNameSchema.safeParse(name);
-    if (!parsedName.success) {
+    if (!before && !parsedName.success) {
       throw new Error(
         `save: "${name}" is not a name a memory can have. ${parsedName.error.issues[0]?.message ?? ""}`.trim(),
       );
@@ -165,10 +166,9 @@ export const memorySave = defineCapability({
         `save: not saved, it has a secret in it (${secrets.join(", ")}). A memory never keeps a key or password: save the fact without it. A service's key belongs to its app (\`${APP_COMMAND.name} new\`).`,
       );
     }
-    const before = await readMemory(memoryDir(), parsedName.data);
     const { memory, replaced } = await saveMemory(memoryDir(), {
       chat: ctx.chatId,
-      name: parsedName.data,
+      name,
       text: body,
     });
     recordMemoryChange(memory.name, {

@@ -1,13 +1,13 @@
-import { zoomAtom } from "@/client/atoms/zoom";
 import { renderInBrowser } from "@/tests/render-browser";
 import { installWindowStubs } from "@/tests/window-stubs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import { createStore, useSetAtom } from "jotai";
+import { useSetAtom } from "jotai";
 import { useEffect } from "react";
 
 import { Omnibar } from "./omnibar";
+import { focusHomeIn } from "@/client/lib/keyboard-home";
 import { editField } from "./omnibar-field";
 import { seedWindowTabsAtom } from "./window-tabs";
 import { ShellContext, type WindowShell } from "./shell-context";
@@ -145,19 +145,16 @@ describe("the rows over a page", () => {
   });
 });
 
-it("lists rows as wide as the field when the app is zoomed", async () => {
-  const store = createStore();
-  store.set(zoomAtom, 1.5);
+it("lists rows as wide as the field", async () => {
   await renderInBrowser(
-    <div style={{ width: 400, zoom: 1.5 }}>
+    <div style={{ width: 400 }}>
       <Omnibar location={{ kind: "newTab" }} />
     </div>,
-    { store },
   );
   await userEvent.fill(page.getByRole("combobox"), "weather");
   const field = page.getByRole("combobox").element();
   const rows = page.getByRole("listbox").element().getBoundingClientRect();
-  expect(rows.width).toBeLessThanOrEqual(600);
+  expect(rows.width).toBeLessThanOrEqual(400);
   expect(rows.width).toBeGreaterThanOrEqual(
     field.getBoundingClientRect().width,
   );
@@ -187,6 +184,31 @@ describe("a path the field found nothing at", () => {
 
 // A new tab's page already shows the bookmarks, so its field pressed with
 // nothing typed lists none of them again.
+// A tab opened across the split while a reply is being written leaves the
+// caret in the reply as its field arrives, and the side taking the keyboard
+// asks for its home.
+it("takes the keyboard its side is given on a new tab", async () => {
+  await renderInBrowser(
+    <div data-app-tab-active>
+      <textarea aria-label="Reply" />
+      <div data-group-side="1" data-keyboard>
+        <Omnibar location={{ kind: "newTab" }} />
+      </div>
+    </div>,
+  );
+  await userEvent.click(page.getByRole("textbox", { name: "Reply" }));
+  const side = document.querySelector<HTMLElement>("[data-group-side]");
+  if (!side) {
+    throw new Error("fixture missing");
+  }
+
+  focusHomeIn(side);
+
+  await expect
+    .element(page.getByRole("combobox", { name: "Search or enter address" }))
+    .toHaveFocus();
+});
+
 describe("a new tab's field pressed with nothing typed", () => {
   it("lists nothing", async () => {
     await renderInBrowser(<Omnibar location={{ kind: "newTab" }} />);

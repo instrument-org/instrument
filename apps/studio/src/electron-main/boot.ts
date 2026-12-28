@@ -3,10 +3,12 @@
 // The main process's entry. It loads the app in stages: what has to come
 // before `ready`, the first window, then the rest. Whatever this file imports
 // statically loads before any of those, so it imports nothing of the app's
-// but the launch's clock, where its data goes, the crash capture and how the
-// launches before this one went.
+// but the launch's clock, where its data goes, the crash capture, how the
+// launches before this one went, the keyring's check and the temp folder's
+// name.
 import { app, safeStorage } from "electron";
 
+import { hasKeyring } from "./lib/keyring";
 import { noteReady } from "./lib/launch-clock";
 import {
   recoveryReason,
@@ -21,6 +23,7 @@ import {
   startCrashCapture,
   waitForAnswer,
 } from "./lib/startup-stages";
+import { writeTempFolderInFull } from "./lib/temp-folder-in-full";
 import { configureUserDataDirectory } from "./lib/user-data-dir";
 import { startedByShellPathProbe } from "@instrument-org/workspace/shell-path-probe";
 import { testCopy } from "@instrument-org/workspace/test-copy";
@@ -31,6 +34,11 @@ import { testCopy } from "@instrument-org/workspace/test-copy";
 // An orderly exit, so the startup log never counts it as a launch that failed.
 if (startedByShellPathProbe()) {
   process.exit(0);
+}
+
+// Before the rest of the app, some of which reads the temp folder as it loads.
+if (process.platform === "win32") {
+  writeTempFolderInFull();
 }
 
 void app.whenReady().then(noteReady);
@@ -132,7 +140,7 @@ async function startApp() {
             await import("./windows/keychain-guide");
           await waitForAnswer(() =>
             guideKeychainPrompt({
-              readKeychain: () => safeStorage.isEncryptionAvailable(),
+              readKeychain: () => hasKeyring(),
               stillAsks: async () =>
                 (
                   await import("./lib/keychain-check").then(
@@ -142,11 +150,11 @@ async function startApp() {
             }),
           );
         } else if (process.platform === "darwin" && app.isPackaged) {
-          const read = () => safeStorage.isEncryptionAvailable();
+          const read = () => hasKeyring();
           // The Mac may still ask, as to unlock the keychain or where the
           // check couldn't tell, and holds the launch until it is answered.
           if (keychain?.item === "readable") {
-            read();
+            await read();
           } else {
             await waitForAnswer(read);
           }
@@ -176,7 +184,7 @@ async function startApp() {
         // not be reached, and whether it gave a key.
         if (process.platform === "linux") {
           const backend = safeStorage.getSelectedStorageBackend();
-          if (safeStorage.isEncryptionAvailable()) {
+          if (await hasKeyring()) {
             console.info(`Keyring: ${backend}, encryption available`);
           } else {
             console.warn(

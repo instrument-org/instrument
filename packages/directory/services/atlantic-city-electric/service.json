@@ -1,0 +1,19 @@
+{
+  "slug": "atlantic-city-electric",
+  "name": "Atlantic City Electric",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your electric bills and usage",
+  "description": "Atlantic City Electric is an electric utility in New Jersey. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to atlanticcityelectric.com in Instrument's browser.",
+  "domain": "atlanticcityelectric.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.atlanticcityelectric.com",
+  "signIn": "https://secure.atlanticcityelectric.com/Pages/Login.aspx",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "When is my electric bill due?",
+    "How much electricity did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

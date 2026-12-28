@@ -13,7 +13,7 @@ const page = (
 ) =>
   readTextPage(
     bytesSource(typeof text === "string" ? Buffer.from(text) : text),
-    { limit: 3, maxBytes: 1000, maxLineLength: 6, offset: 1, ...options },
+    { limit: 3, maxBytes: 40, cutLineLength: 6, offset: 1, ...options },
   );
 
 describe("readTextPage", () => {
@@ -21,10 +21,10 @@ describe("readTextPage", () => {
     expect({
       byteCap: await page("aaaa\nbbbb\ncccc\n", { maxBytes: 9 }),
       crlf: await page("one\r\ntwo\r\nthree\r\n"),
-      cut: await page("abcdefghij\nk"),
+      cut: await page(`${"abcdefghij".repeat(5)}\nk`),
       empty: await page(""),
       loneCrAtTheEnd: await page("one\r"),
-      offsetPastALongLastLine: await page("one\nabcdefghijklmnop", {
+      offsetPastALongLastLine: await page(`one\n${"abcdefghij".repeat(5)}`, {
         offset: 9,
       }),
       offsetPastTheEnd: await page("one\ntwo\nthree", { offset: 9 }),
@@ -56,7 +56,7 @@ describe("readTextPage", () => {
         "cut": {
           "cutLines": [
             {
-              "bytes": 10,
+              "bytes": 50,
               "line": 1,
             },
           ],
@@ -93,7 +93,7 @@ describe("readTextPage", () => {
         "offsetPastALongLastLine": {
           "cutLines": [
             {
-              "bytes": 16,
+              "bytes": 50,
               "line": 2,
             },
           ],
@@ -119,6 +119,32 @@ describe("readTextPage", () => {
     `);
   });
 
+  it("shows a line whole up to the size of a page", async () => {
+    const line = "x".repeat(40);
+    const whole = { cutLines: [], lines: [line] };
+    expect(await page(`${line}\nk`)).toMatchObject({
+      ...whole,
+      hasMoreLines: true,
+      truncatedByBytes: true,
+    });
+    expect(await page(`${line}\r\nk`)).toMatchObject(whole);
+    expect(await page(`k\n${line}`)).toMatchObject({
+      hasMoreLines: true,
+      lines: ["k"],
+    });
+    expect(await page(`k\n${line}`, { offset: 2 })).toMatchObject(whole);
+  });
+
+  it("cuts a line whose bytes grow past a page once decoded", async () => {
+    // Each stray byte becomes a three-byte replacement character. Shown whole
+    // it would never fit, and every read would answer the same empty page.
+    expect(await page(Buffer.alloc(30, 0xff))).toMatchObject({
+      cutLines: [{ bytes: 30, line: 1 }],
+      lines: ["\uFFFD".repeat(6)],
+      truncatedByBytes: false,
+    });
+  });
+
   // Every chunk size puts a chunk boundary in another place: inside a CRLF,
   // inside a multibyte character, inside a line long enough to cut, and on
   // a newline itself. The source reuses one buffer, as a file's does.
@@ -126,7 +152,7 @@ describe("readTextPage", () => {
     "reads the same page at offset %i whatever the chunk size",
     async (offset) => {
       const text = Buffer.from(
-        `one\r\né漢字🙈\n${"x".repeat(40)}\n🙈🙈🙈🙈🙈🙈🙈\r\nlast line, long`,
+        `one\r\né漢字🙈\n${"x".repeat(70)}\n🙈🙈🙈🙈🙈🙈🙈\r\nlast line, long`,
       );
       const reused = Buffer.alloc(text.byteLength);
       const source = {
@@ -136,7 +162,7 @@ describe("readTextPage", () => {
         },
         size: text.byteLength,
       };
-      const options = { limit: 9, maxBytes: 1000, maxLineLength: 6, offset };
+      const options = { limit: 9, maxBytes: 60, cutLineLength: 6, offset };
       const whole = await readTextPage(bytesSource(text), options);
       for (let chunkBytes = 1; chunkBytes <= 24; chunkBytes++) {
         expect(

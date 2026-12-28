@@ -96,21 +96,36 @@ const echo: ChannelAnswer = (request) =>
                   'Not sent: before the first request to "guide", its guide.\n\n# Guide\n',
               },
             }
-          : JSON.stringify(request.args).includes('"--session"')
+          : JSON.stringify(request.args).includes('"/gone"')
             ? {
                 error: {
-                  command: {
-                    exitCode: 1,
-                    stderr: "agent-browser: flag --session is not allowed.\n",
-                    stdout: "",
-                  },
                   kind: "failed",
-                  message: "agent-browser: flag --session is not allowed.",
+                  message: "GET https://api.lantern.test/gone -> 404",
+                  response: {
+                    body: { error: "no such issue" },
+                    headers: { "x-request-id": "r-7" },
+                    status: 404,
+                  },
                 },
               }
-            : {
-                result: { args: request.args, capability: request.capability },
-              },
+            : JSON.stringify(request.args).includes('"--session"')
+              ? {
+                  error: {
+                    command: {
+                      exitCode: 1,
+                      stderr: "agent-browser: flag --session is not allowed.\n",
+                      stdout: "",
+                    },
+                    kind: "failed",
+                    message: "agent-browser: flag --session is not allowed.",
+                  },
+                }
+              : {
+                  result: {
+                    args: request.args,
+                    capability: request.capability,
+                  },
+                },
   );
 
 let channel: ScriptChannel | undefined;
@@ -185,6 +200,17 @@ print(instrument.app("beacon").list_issues(state="open"))`,
     expect(result.stdout).toMatchInlineSnapshot(
       `"{'args': {'app': 'beacon', 'args': {'state': 'open'}, 'tool': 'list_issues'}, 'capability': 'apps.call'}"`,
     );
+  });
+
+  it("sends an app's calls and requests at once where asked not to wait", async () => {
+    const result = await run(
+      `import instrument
+beacon = instrument.app("beacon", wait=False)
+print(beacon.list_issues()["args"]["no_wait"], beacon.call("list_issues")["args"]["no_wait"])
+print(instrument.call("apps.request", dict(app="lantern", method="GET", path="/", no_wait=True))["args"]["no_wait"])`,
+    );
+    expect(result.stderr).toBe("");
+    expect(result.stdout.trim()).toBe("True True\nTrue");
   });
 
   it("builds a capability's function from its description, with a real signature", async () => {
@@ -275,6 +301,24 @@ except instrument.Error as error:
     expect(result.stderr).toBe("");
     expect(result.stdout).toMatchInlineSnapshot(
       `"failed 1 'agent-browser: flag --session is not allowed.\\n' '' agent-browser: flag --session is not allowed."`,
+    );
+  });
+
+  it("raises a request the service refused with its status, headers and body", async () => {
+    const result = await run(
+      `import instrument
+try:
+    instrument.app("lantern").get("/gone")
+except instrument.Error as error:
+    print(error.status, error.headers["x-request-id"], error.body["error"], error)
+try:
+    instrument.call("no.way")
+except instrument.Error as error:
+    print(error.status, error.headers, error.body)`,
+    );
+    expect(result.stderr).toBe("");
+    expect(result.stdout).toBe(
+      "404 r-7 no such issue GET https://api.lantern.test/gone -> 404\nNone None None",
     );
   });
 

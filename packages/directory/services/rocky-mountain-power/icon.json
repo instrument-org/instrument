@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://www.rockymountainpower.net/etc.clientlibs/pcorp/clientlibs/main/resources/img/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.781,
+      "light": 0,
+      "solidity": 0.468,
+      "width": 0.797,
+      "x": 0.109,
+      "y": 0.094
+    },
+    "digest": "9fc9f768403aef50013a072c7bb4566200c000b6ebaf8d8d5bf6e3a8d3c4440b",
+    "ink": {
+      "height": 1,
+      "light": 0.762,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

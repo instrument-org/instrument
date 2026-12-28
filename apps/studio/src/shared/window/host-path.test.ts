@@ -1,10 +1,10 @@
+import { nameOnDisk } from "@instrument-org/shared";
 import { describe, expect, it } from "vitest";
 
 import {
   folderOf,
   homeRelative,
   isInside,
-  nameOf,
   parentFolderOf,
   relativeHostPath,
   segmentsOf,
@@ -110,7 +110,7 @@ describe("isInside", () => {
   });
 });
 
-describe("nameOf", () => {
+describe("nameOnDisk", () => {
   it.each([
     ["/Users/sam/chat/output/report.md", "report.md"],
     ["/Users/sam/home/notes/", "notes"],
@@ -124,7 +124,7 @@ describe("nameOf", () => {
     ["/Users/sam/a\\b.txt", "a\\b.txt"],
     ["/Users/sam/back\\slash/", "back\\slash"],
   ])("calls %s %s", (hostPath, name) => {
-    expect(nameOf(hostPath)).toBe(name);
+    expect(nameOnDisk(hostPath)).toBe(name);
   });
 });
 

@@ -16,8 +16,6 @@ import {
   PopoverTrigger,
 } from "@/client/components/ui/popover";
 import { Progress } from "@/client/components/ui/progress";
-import { nameOf } from "@/shared/window/host-path";
-import { zoomAtom } from "@/client/atoms/zoom";
 import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
 import { useOpenFile } from "@/client/hooks/use-open-file";
@@ -34,12 +32,11 @@ import { PlayIcon } from "@phosphor-icons/react/Play";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { motion, useAnimate, useReducedMotion } from "motion/react";
-import { useAtomValue } from "jotai";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { rowFold } from "./tab-row-folds";
-import { withoutWww } from "@instrument-org/shared";
+import { shownName, withoutWww } from "@instrument-org/shared";
 
 type Download =
   RPCOutput["browser"]["live"]["downloads"] extends AsyncIterable<(infer D)[]>
@@ -243,7 +240,7 @@ function DownloadRow({ download }: { download: Download }) {
                   !running && !openable && "text-muted-foreground",
                 )}
               >
-                {path ? nameOf(path) : download.filename}
+                {path ? shownName(path) : download.filename}
               </span>
               {running && download.totalBytes > 0 && (
                 <Progress
@@ -432,7 +429,6 @@ function useDownloadFlight({
   targetId: string;
 }) {
   const isReduced = useReducedMotion();
-  const zoom = useAtomValue(zoomAtom);
   const [flight, setFlight] = useState<{
     filename: string;
     from: { x: number; y: number };
@@ -486,8 +482,7 @@ function useDownloadFlight({
     return null;
   }
   const { from, to } = flight;
-  // On-screen px, as the places it flies between are.
-  const iconSize = 32 * zoom;
+  const iconSize = 32;
   // The arc comes of the two moves easing apart: the icon rises off the page
   // at once and drifts across late, so it curves into the button rather than
   // sliding to it, and never leaves the window, as a peak above the
@@ -514,9 +509,7 @@ function useDownloadFlight({
         y: { duration: 0.7, ease: [0.1, 0.6, 0.35, 1] },
       }}
     >
-      <div style={{ zoom }}>
-        <FileTypeIcon className="size-8" fileName={flight.filename} />
-      </div>
+      <FileTypeIcon className="size-8" fileName={flight.filename} />
     </motion.div>,
     document.body,
   );

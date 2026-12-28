@@ -183,14 +183,15 @@ it("reports tee and cp into a refused place and goes on", async () => {
   const result = await run(
     `echo x | tee ${outside}/tee.txt; echo rc=$?; echo hi > copy.txt; cp copy.txt ${closed}/; echo rc=$?`,
   );
-  // On Windows cp's look at the closed folder is refused before it copies,
-  // as the folder note above says.
+  // On Windows tee's and cp's looks at the folder are refused before they
+  // write, as the folder note above says.
   if (process.platform === "win32") {
     expect(result).toMatchInlineSnapshot(`
       {
         "exitCode": 0,
         "stderr": "tee: <tmp>/outside/tee.txt: Read-only file system
       cp: cannot create regular file '<tmp>/closed/': Not a directory
+      "<tmp>/outside" needs the person's yes. If the work needs it, ask for "<tmp>/outside" with ask_permission.
       "<tmp>/outside/tee.txt" needs the person's yes. If the work needs it, ask for "<tmp>/outside" with ask_permission.
       "<tmp>/closed" is marked Not allowed in Settings › Permissions. Don't look for another way in; tell the person what you needed it for.
       ",

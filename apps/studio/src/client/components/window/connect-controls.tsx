@@ -11,6 +11,7 @@ import {
   findApp,
   firstSignInDestination,
 } from "@/client/components/window/apps-by-slug";
+import { withArticle } from "@/client/components/window/app-connection-words";
 import { KeyForm } from "@/client/components/window/key-form";
 import { WindowContext } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
@@ -28,6 +29,7 @@ import { useSiteSignIn } from "@/client/components/window/site-sign-in";
 import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
 import { useRelativeTime } from "@/client/hooks/use-relative-time";
 import { rpcClient } from "@/client/rpc/client";
+import { unlistedAddressLine } from "@instrument-org/shared/key-address-copy";
 import {
   type ChatId,
   FAILED_SIGN_IN_LABELS,
@@ -48,6 +50,12 @@ import {
   useState,
 } from "react";
 import { toast } from "@/client/lib/toast";
+
+/**
+ * How long after the site is opened or shown the row's Done takes no press:
+ * it can come up under the pointer, where a double-click would press it.
+ */
+const DONE_WAITS_MS = 1000;
 
 /**
  * A web app's row buttons. In a narrow chat they go under the name at the
@@ -116,8 +124,8 @@ export function useUnlistedPackageLine(
  * goes straight to the encrypted store and is tested on arrival. A web app
  * signs in on its own site in the window's browser, and the user's word that
  * they did is what connects it: Done on the bar over the site
- * (`SiteSignInBar`), or here. The button that shows the site again stands
- * where the one that opened it stood.
+ * (`SiteSignInBar`), or here. With the site out of sight, the button that
+ * shows it again stands where the one that opened it stood.
  */
 export function ConnectControls({
   alongside,
@@ -170,6 +178,8 @@ export function ConnectControls({
   const inChat = askedIn === undefined ? {} : { chatId: askedIn };
   const openExternalLink = useOpenExternalLink();
   const site = useSiteSignIn({ askedIn, name, slug });
+  // When the site was last opened or shown from here, on the events' clock.
+  const siteOpenedAt = useRef(-Infinity);
   // Whether a sign-in started here is still waiting, kept by the window
   // so it outlives these controls (see `useSignInLanding`).
   const [signInsWaiting, setSignInsWaiting] = useAtom(signInsWaitingAtom);
@@ -368,22 +378,38 @@ export function ConnectControls({
     return (
       <div className={isCompact ? SITE_BOX_BUTTONS : SITE_ROW_BUTTONS}>
         {site.isWaiting ? (
-          <Button disabled={busy} onClick={site.done} size={size} {...unlit}>
+          <Button
+            disabled={busy}
+            onClick={(event) => {
+              if (event.timeStamp - siteOpenedAt.current >= DONE_WAITS_MS) {
+                site.done();
+              }
+            }}
+            size={size}
+            {...unlit}
+          >
             Done signing in
           </Button>
         ) : null}
-        <Button
-          className={cn(
-            isCompact ? "min-w-21" : "min-w-24",
-            (site.isWaiting || !primary) && unlit.className,
-          )}
-          disabled={!site.canOpen}
-          onClick={site.open}
-          size={size}
-          variant={!site.isWaiting && primary ? "brand" : unlit.variant}
-        >
-          {site.isWaiting ? "Show page" : (label ?? SITE_SIGN_IN_WORDS.signIn)}
-        </Button>
+        {site.isWaiting && site.isOnScreen ? null : (
+          <Button
+            className={cn(
+              isCompact ? "min-w-21" : "min-w-24",
+              (site.isWaiting || !primary) && unlit.className,
+            )}
+            disabled={!site.canOpen}
+            onClick={(event) => {
+              siteOpenedAt.current = event.timeStamp;
+              site.open();
+            }}
+            size={size}
+            variant={!site.isWaiting && primary ? "brand" : unlit.variant}
+          >
+            {site.isWaiting
+              ? "Show page"
+              : (label ?? SITE_SIGN_IN_WORDS.signIn)}
+          </Button>
+        )}
       </div>
     );
   }
@@ -451,6 +477,7 @@ export function ConnectControls({
     <KeyForm
       alongside={alongside}
       askedIn={askedIn}
+      hosts={listed?.credentialHosts}
       keyName={keyName}
       keys={listed?.keys ?? []}
       name={name}
@@ -464,15 +491,30 @@ export function ConnectControls({
   // for it, by its name.
   const keyPage = keyHelp?.page;
   if (keyHelp === undefined || keyPage === undefined) {
-    return form;
+    // One that goes where the directory doesn't list says so, with no page
+    // of the service's vouching for it.
+    return listed?.unlisted === true && origin !== undefined ? (
+      <div className="flex flex-col gap-2">
+        <p className="text-xs wrap-anywhere text-muted-foreground">
+          {unlistedAddressLine({
+            app: name,
+            hosts: [origin, ...(listed.credentialHosts ?? [])],
+            unlisted: [origin],
+          })}
+        </p>
+        {form}
+      </div>
+    ) : (
+      form
+    );
   }
   return (
     <ol className="flex flex-col gap-3">
-      <KeyStep number={1}>
+      <KeyStep isCompact={isCompact} number={1}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-52 flex-1">
             <p className="text-[13px] leading-6">
-              Create a {keyName} on {name}.
+              Create {withArticle(keyName)} on {name}.
             </p>
             {keyHelp.steps ? (
               <p className="text-xs text-muted-foreground">{keyHelp.steps}</p>
@@ -499,7 +541,7 @@ export function ConnectControls({
           </Button>
         </div>
       </KeyStep>
-      <KeyStep number={2}>
+      <KeyStep isCompact={isCompact} number={2}>
         <p className="text-[13px] leading-6">Copy it and paste it here.</p>
         {form}
       </KeyStep>
@@ -510,14 +552,22 @@ export function ConnectControls({
 /** One numbered step of making a key and pasting it. */
 function KeyStep({
   children,
+  isCompact,
   number,
 }: {
   children: ReactNode;
+  /** In a chat's box, whose icon column is 20px. */
+  isCompact: boolean;
   number: number;
 }) {
   return (
-    <li className="flex gap-3">
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums">
+    <li className={cn("flex", isCompact ? "gap-2.5" : "gap-3")}>
+      <span
+        className={cn(
+          "flex shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums",
+          isCompact ? "mt-0.5 size-5" : "size-6",
+        )}
+      >
         {number}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-2">{children}</div>

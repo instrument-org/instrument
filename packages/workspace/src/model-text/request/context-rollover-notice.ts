@@ -1,4 +1,5 @@
-import { neutralizeTags } from "../notes/system-note";
+import { OWN_RECORD_FOLDER } from "../commands/chats-command";
+import { neutralizeTags, NOTE_TAG } from "../notes/system-note";
 
 /**
  * What the agent is handed once its own earlier turns have stopped being sent.
@@ -29,10 +30,11 @@ export function contextRolloverNotice(
   stepCarried = false,
 ): string {
   const carried =
-    "The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to ask the user about rather than something that never existed.";
+    "The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to look up rather than something that never existed.";
   const lastStep = stepCarried
     ? " Your last step before the cut, its calls and their results, is carried across as it was: continue from those results rather than calling again."
     : "";
+  const record = `Nothing said or done here is lost: this chat's record has every message, every call and what it printed, word for word, in ${OWN_RECORD_FOLDER}. When you need something that is not in front of you (an instruction, a name, a figure, what a command or a page said), search there first, as \`rg -o '.{0,200}<words>.{0,200}' ${OWN_RECORD_FOLDER}\` does, before you redo the work, guess, ask the user, or say it was not kept.`;
   const preamble =
     summarized === undefined
       ? `This conversation ran out of context and continued in a fresh window. ${carried} Your own earlier turns have not been carried across${stepCarried ? ", except your last step" : " at all"}: the work you did, what you read, and anything you worked out before ${stepCarried ? "that step" : "the cut"} are no longer in front of you.${lastStep}`
@@ -61,13 +63,15 @@ export function contextRolloverNotice(
         ];
 
   return [
-    "<context-rollover>",
+    `<${NOTE_TAG}>`,
     preamble,
+    "",
+    record,
     ...summary,
     ...handedBack,
     "",
     CONTEXT_PRIVATE,
-    "</context-rollover>",
+    `</${NOTE_TAG}>`,
   ].join("\n");
 }
 
@@ -76,10 +80,10 @@ export function contextRolloverNotice(
  * sits in the chat's folder beside what the agent made, so without this an
  * agent offers it to the person as one more result.
  */
-export const CONTEXT_PRIVATE =
-  "Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost is fine.";
+const CONTEXT_PRIVATE =
+  "Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost and could not find is fine.";
 
 /** Model-written text set inside this notice, kept from closing it. */
 function fenced(text: string) {
-  return neutralizeTags(text, ["context-rollover", "summary"]);
+  return neutralizeTags(text, ["summary"]);
 }

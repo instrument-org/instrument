@@ -1,0 +1,18 @@
+{
+  "slug": "harness",
+  "name": "Harness",
+  "tagline": "Software builds and deployments.",
+  "benefit": "check your pipelines and deployments",
+  "description": "Harness is a software delivery platform: build and deployment pipelines, feature flags, cloud costs, and security tests. Reached on the web: the user signs in to harness.io in Instrument's browser.",
+  "domain": "harness.io",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.harness.io",
+  "category": "developer",
+  "tier": "listed",
+  "examples": [
+    "Which pipelines failed today?",
+    "What was deployed to production this week?",
+    "Why did this build fail?"
+  ]
+}

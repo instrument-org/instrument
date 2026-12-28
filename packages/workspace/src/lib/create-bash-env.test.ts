@@ -61,6 +61,7 @@ describe("createBashDescription", () => {
         "git",
         "node",
         "darkline",
+        "documents",
         "office",
         "pnpm",
         "pnx",
@@ -156,6 +157,7 @@ describe("instrument", () => {
         memory     What you keep about the user for every chat.
         message    Mark a message card sent once you sent it for the user.
         projects   The user's projects: list, create, rename, mark, give folders and instructions to, and delete them.
+        question   Take down a question of yours that no longer needs an answer.
         settings   Instrument's own settings: read them, and change them.
         task       Start, message, stop and read your tasks.
         window     What the user sees: list, show, read and close the tabs and tab groups in their windows, or ask for one of theirs.
@@ -210,6 +212,7 @@ describe("instrument", () => {
         "memory",
         "projects",
         "settings",
+        "task",
         "window",
       ]);
     } finally {
@@ -217,7 +220,7 @@ describe("instrument", () => {
     }
   });
 
-  it("gives a task reading forms of `memory` and `window`, and says `task` is the chat's", async () => {
+  it("gives a task reading forms of `memory`, `window` and `task`, and says the rest is the chat's", async () => {
     const bash = await shell("instrument-task", "task");
     expect((await bash.exec("instrument")).stdout).toMatchInlineSnapshot(`
       "Usage: instrument <command> ...
@@ -229,6 +232,7 @@ describe("instrument", () => {
         memory     What you keep about the user for every chat.
         projects   The user's projects: list, create, rename, mark, give folders and instructions to, and delete them.
         settings   Instrument's own settings: read them, and change them.
+        task       Start, message, stop and read your tasks.
         window     What the user sees: list, show, read and close the tabs and tab groups in their windows, or ask for one of theirs.
 
       \`instrument <command> help\` prints one command's own usage.

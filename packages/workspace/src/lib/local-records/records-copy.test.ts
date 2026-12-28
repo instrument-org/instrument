@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { icloudPlaceholder } from "../../test/helpers/icloud-placeholder";
 import { stuckFile } from "../../test/helpers/stuck-file";
 import { withTempDir } from "../../test/helpers/temp-dir";
+import { LEAST_CLONED_BYTES } from "../clone-or-copy-file";
 import { type DeviceId } from "../records/device-id";
 import { DEVICE_A, DEVICE_B, DEVICE_C } from "../records/test-records";
 import { SyncedFold } from "../synced-store/synced-fold";
@@ -232,6 +233,32 @@ describe("sending", () => {
     const copied = { bytes: 7, kind: "chat-blobs", why: "copied" };
     expect(writes).toEqual([copied, copied]);
   });
+
+  it.skipIf(process.platform !== "darwin")(
+    "clones a large picture either way on macOS, saying it wrote no bytes",
+    async () => {
+      const writes: CopyWrite[] = [];
+      const { copy } = computer({
+        kinds: chatKinds(DEVICE_A),
+        onWrote: (each) => writes.push(each),
+        steadyMs: 0,
+      });
+      const picture = "x".repeat(LEAST_CLONED_BYTES);
+      const mine = `${DEVICE_A}/blobs/sha256-1.png`;
+      const theirs = `${DEVICE_B}/blobs/sha256-2.png`;
+      write(local(mine), picture);
+      fs.utimesSync(local(mine), new Date(T0), new Date(T0));
+      write(folder(theirs), picture);
+
+      await copy.sendChanged();
+      await copy.takeIn(chatKinds(DEVICE_A));
+
+      expect(read(folder(mine)) === picture).toBe(true);
+      expect(read(local(theirs)) === picture).toBe(true);
+      const cloned = { bytes: 0, kind: "chat-blobs", why: "copied" };
+      expect(writes).toEqual([cloned, cloned]);
+    },
+  );
 
   it("writes a copy evicted again within a minute whole only once, holding back the lines until later or a quit", async () => {
     let now = T0;
@@ -720,6 +747,87 @@ describe("taking in", () => {
 
     expect(read(local(theirs))).toBe(first + second + third);
     expect([...store.entries().keys()]).toEqual(["x", "y", "z"]);
+  });
+
+  it.each([
+    { damage: "blank", leave: () => "" },
+    { damage: "cut short", leave: (whole: string) => whole.slice(0, -5) },
+    { damage: "missing", leave: () => undefined },
+  ])(
+    "keeps another device's lines where the folder's copy of them is $damage, and takes in what it adds once it is whole",
+    async ({ leave }) => {
+      const { copy } = computer();
+      const theirs = `${DEVICE_B}/bookmarks.jsonl`;
+      const whole = line(DEVICE_B, 0, "a") + line(DEVICE_B, 1, "b");
+      write(folder(theirs), whole);
+      await copy.takeIn([BOOKMARKS]);
+
+      const left = leave(whole);
+      if (left === undefined) {
+        fs.rmSync(folder(theirs));
+      } else {
+        write(folder(theirs), left);
+      }
+      await copy.takeIn([BOOKMARKS]);
+      expect(read(local(theirs))).toBe(whole);
+
+      const more = whole + line(DEVICE_B, 2, "c");
+      write(folder(theirs), more);
+      await copy.takeIn([BOOKMARKS]);
+      expect(read(local(theirs))).toBe(more);
+    },
+  );
+
+  it("replaces another device's lines with a folder copy that has others in their place", async () => {
+    const { copy } = computer();
+    const theirs = `${DEVICE_B}/bookmarks.jsonl`;
+    write(folder(theirs), line(DEVICE_B, 0, "a") + line(DEVICE_B, 1, "b"));
+    await copy.takeIn([BOOKMARKS]);
+    write(folder(theirs), line(DEVICE_B, 0, "other"));
+    await copy.takeIn([BOOKMARKS]);
+    expect(read(local(theirs))).toBe(line(DEVICE_B, 0, "other"));
+  });
+
+  it("follows another device's activity log it cut short or removed, as a clear does, but not one gone with the folder", async () => {
+    const record = path.join(dir.path, "workspace.json");
+    write(record, "{}");
+    const { copy } = computer({ workspaceRecord: record });
+    const theirs = `${DEVICE_B}/activity/2026-12.jsonl`;
+    write(folder(theirs), "one\ntwo\n");
+    await copy.takeIn([ACTIVITY_KIND]);
+
+    write(folder(theirs), "one\n");
+    await copy.takeIn([ACTIVITY_KIND]);
+    expect(read(local(theirs))).toBe("one\n");
+
+    fs.rmSync(folder(theirs));
+    fs.rmSync(record);
+    await copy.takeIn([ACTIVITY_KIND]);
+    expect(read(local(theirs))).toBe("one\n");
+
+    write(record, "{}");
+    await copy.takeIn([ACTIVITY_KIND]);
+    expect(fs.existsSync(local(theirs))).toBe(false);
+  });
+
+  it("makes no folder again where the workspace folder goes between two files it sends", async () => {
+    const record = path.join(folder(), "workspace.json");
+    write(record, "{}");
+    const sent: CopyWrite[] = [];
+    const { copy } = computer({
+      onWrote: (each) => {
+        if (sent.push(each) === 1) {
+          fs.rmSync(folder(), { recursive: true });
+        }
+      },
+      workspaceRecord: record,
+    });
+    write(local(OWN), line(DEVICE_A, 0, "a"));
+    write(local(`${DEVICE_A}/activity/2026-12.jsonl`), "one\n");
+
+    await copy.sendChanged();
+    expect(sent).toHaveLength(1);
+    expect(fs.existsSync(folder())).toBe(false);
   });
 
   it("downloads a file the service keeps by name only in the background, and takes it in once it is here", async () => {

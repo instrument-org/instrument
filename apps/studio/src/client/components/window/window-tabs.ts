@@ -63,7 +63,12 @@ import { joinTabGroups, splitTabGroups } from "@/shared/window/tab-members";
 import { useIsGroupOpen } from "./open-groups";
 import { openLinkAddress } from "./open-link-address";
 import { standInTabsAtom } from "./stand-in-tabs";
-import { asksPartOf, sameHref } from "@/shared/window/window-href";
+import {
+  asksPartOf,
+  matchScreen,
+  sameHref,
+  showsSame,
+} from "@/shared/window/window-href";
 
 /**
  * Every group's tabs on this computer, one list across them, kept across
@@ -223,6 +228,12 @@ export const groupOnScreenAtom = atom((get) => {
   return tab
     ? groupOfHref(getTabRouter(tab.id)?.history.location.href ?? tab.pathname)
     : undefined;
+});
+
+/** The chat the group on screen has up (`chatUpIn`), if it has one. */
+export const chatUpAtom = atom((get) => {
+  const group = get(groupOnScreenAtom);
+  return group === undefined ? undefined : chatUpIn(get(windowTabsAtom), group);
 });
 
 /** Whose pictures the window's tabs keep. */
@@ -621,14 +632,25 @@ export function useWindowTabs() {
         id,
         select,
       });
-      // A tab already showing the file goes to the place in its page asked for.
+      // A tab already showing the file goes to the place in its page asked
+      // for, and one at a built-in page to the part of it asked for. Files
+      // keeps the folder and layout it was left at.
       const was = state.tabs.find((tab) => tab.id === shown);
-      const walked =
-        shown !== id && was?.kind === "screen"
-          ? walkedToPlace(href, was.href)
-          : undefined;
-      if (shown !== undefined && walked !== undefined) {
-        visitHref(shown, walked);
+      if (
+        shown !== undefined &&
+        was?.kind === "screen" &&
+        showsSame(was.href, href)
+      ) {
+        const walked = walkedToPlace(href, was.href);
+        if (walked !== undefined) {
+          visitHref(shown, walked);
+        } else if (
+          screenOfHref(href) !== undefined &&
+          matchScreen(href).kind !== "computer" &&
+          asksPartOf(href, was.href)
+        ) {
+          visitHref(shown, href);
+        }
       }
       return shown;
     },

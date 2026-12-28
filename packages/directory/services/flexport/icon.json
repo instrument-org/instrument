@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.flexport.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "14989c08af8c167374cf1867388fe41c8e28f12722698a3dbc779ea7c905321b",
+    "ink": {
+      "height": 1,
+      "light": 0.91,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

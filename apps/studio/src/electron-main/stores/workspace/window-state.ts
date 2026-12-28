@@ -1,4 +1,5 @@
 import { workspaceWindowDir } from "@/electron-main/lib/get-workspace-folder";
+import { APP_ZOOM_KEY, clampZoom } from "@/shared/zoom";
 import { screen } from "electron";
 import Store from "@/electron-main/stores/store";
 
@@ -30,12 +31,22 @@ interface StoredWindowState {
   openIds?: string[];
   /** By window, keyed by its name. */
   windows?: Partial<
-    Record<string, { bounds?: Partial<WindowBounds>; isMaximized?: boolean }>
+    Record<
+      string,
+      {
+        bounds?: Partial<WindowBounds>;
+        isFullScreen?: boolean;
+        isMaximized?: boolean;
+      }
+    >
   >;
 }
 
 interface WindowState {
+  /** As an ordinary window, which leaving full screen or maximized goes back to. */
   bounds: WindowBounds;
+  /** Full screen by the person's choice, not a page's (a video's). */
+  isFullScreen: boolean;
   isMaximized: boolean;
 }
 
@@ -70,14 +81,14 @@ function getStore(): Store<StoredWindowState> {
 const learnedWorkAreas = new Map<number, { height: number; width: number }>();
 
 /**
- * The app's UI zoom, as the windows keep it (`zoomAtom`), read here so a
- * window can place its macOS traffic lights for the zoomed toolbar height at
- * creation, rather than waiting for the renderer to mount and report it.
+ * The app's zoom, as the windows keep it (`zoomAtom`): what every window's
+ * page is zoomed to (`app-zoom.ts`), and what a length in a page is times on
+ * screen, for what works in window coordinates.
  */
 export function getAppZoom() {
-  const zoom = getKeptState("view", "zoom.v1");
-  return typeof zoom === "number" && Number.isFinite(zoom) && zoom > 0
-    ? zoom
+  const zoom = getKeptState("view", APP_ZOOM_KEY);
+  return typeof zoom === "number" && Number.isFinite(zoom)
+    ? clampZoom(zoom)
     : 1;
 }
 
@@ -101,6 +112,7 @@ export function getWindowState(
       x: stored?.bounds?.x ?? defaults.bounds.x,
       y: stored?.bounds?.y ?? defaults.bounds.y,
     },
+    isFullScreen: stored?.isFullScreen ?? defaults.isFullScreen,
     isMaximized: stored?.isMaximized ?? defaults.isMaximized,
   };
 
@@ -300,6 +312,7 @@ function getDefaultState(size: { height: number; width: number }): WindowState {
       x: workArea.x + Math.round((workArea.width - width) / 2),
       y: workArea.y + Math.round((workArea.height - height) / 2),
     },
+    isFullScreen: false,
     isMaximized: false,
   };
 }

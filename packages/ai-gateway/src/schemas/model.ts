@@ -149,6 +149,12 @@ export namespace AIGatewayModel {
   export const Schema = z.object({
     /** The maker's page for one of our own models, as our gateway gives it. */
     aboutUrl: z.string().optional(),
+    /**
+     * Set where nothing says whether the model reads images, and `features`
+     * has it reading them on a guess: a refusal that could be about its images
+     * is taken to be, and the picker does not claim it reads them.
+     */
+    assumesImageInput: z.boolean().optional(),
     author: z.string(),
     /**
      * Tokens of conversation at which the provider's own harness compacts
@@ -180,6 +186,12 @@ export namespace AIGatewayModel {
     description: z.string().optional(),
     /** Set on the list the app shows, from `modelDetailsFor`. */
     details: DetailsSchema.optional(),
+    /**
+     * Whether the model answers with pictures as well as words, when the list
+     * says so. Not one of `features`, whose names an earlier build reads as a
+     * closed set.
+     */
+    drawsPictures: z.boolean().optional(),
     /**
      * The model line behind one of our own models ("Claude Haiku" behind
      * "Claude"), as our gateway names it, so the picker can say which line a

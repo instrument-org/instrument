@@ -5,6 +5,9 @@ import {
   rememberedSiteZoom,
   rememberSiteZoom,
   siteZoomKey,
+  startPageZoom,
+  zoomAroundPages,
+  zoomPageAlone,
   zoomPageForPerson,
 } from "./site-zoom";
 
@@ -28,11 +31,16 @@ beforeEach(() => {
   mocks.zooms = {};
 });
 
+const session = {};
+
 /** A page as main sees it, zoomed as Chromium zooms it. */
-function fakePage(url: string, mode = "default") {
+function fakePage(url: string, mode = "isolated") {
   const page = {
     factor: 1,
     getURL: () => url,
+    isDestroyed: () => false,
+    once: vi.fn(),
+    session,
     getZoomFactor: () => page.factor,
     getZoomMode: () => page.mode,
     mode,
@@ -101,12 +109,23 @@ describe("zoomPageForPerson", () => {
     expect(mocks.zooms).toEqual({ "example.com": 1.5 });
   });
 
-  it("puts a page an agent zoomed on its own back with its site first", () => {
-    const page = fakePage("https://example.com/a", "isolated");
-    zoomPageForPerson(page as never, 0.9);
-    expect(page.setZoomMode).toHaveBeenCalledWith("default");
-    expect(page.mode).toBe("default");
-    expect(page.factor).toBe(0.9);
+  it("takes the other pages on the site along, but one an agent zoomed", () => {
+    const page = fakePage("https://example.com/a");
+    const beside = fakePage("https://example.com/b");
+    const agents = fakePage("https://example.com/c");
+    const elsewhere = fakePage("https://other.example/");
+    for (const each of [page, beside, agents, elsewhere]) {
+      startPageZoom(each as never);
+    }
+    zoomPageAlone(agents as never, 0.9);
+    zoomPageForPerson(page as never, 1.5);
+    expect(
+      [page, beside, agents, elsewhere].map(({ factor }) => factor),
+    ).toEqual([1.5, 1.5, 0.9, 1]);
+    // Zoomed by the person, the agent's page is one of its site's again.
+    zoomPageForPerson(agents as never, 1.1);
+    zoomPageForPerson(page as never, 1.25);
+    expect(agents.factor).toBe(1.25);
   });
 
   it("tells a PDF viewer the zoom and remembers nothing for its site", () => {
@@ -134,8 +153,52 @@ describe("applySiteZoom", () => {
     expect(applySiteZoom(elsewhere as never, "https://other.example/")).toBe(
       false,
     );
-    const agents = fakePage("https://example.com/", "isolated");
+    const agents = fakePage("https://example.com/");
+    zoomPageAlone(agents as never, 0.9);
+    agents.setZoomFactor.mockClear();
     expect(applySiteZoom(agents as never, "https://example.com/")).toBe(false);
     expect(agents.setZoomFactor).not.toHaveBeenCalled();
+  });
+
+  it("takes a page that left a PDF back out of the viewer's own zoom", () => {
+    const page = fakePage("https://example.com/paper.pdf", "manual");
+    page.factor = 1.4;
+    applySiteZoom(page as never, "https://example.com/a");
+    expect(page.mode).toBe("isolated");
+    expect(page.factor).toBe(1);
+  });
+});
+
+describe("zoomAroundPages", () => {
+  it("leaves every page at its zoom as the window's is copied onto them", () => {
+    const pages = [
+      fakePage("https://example.com/"),
+      fakePage("https://zoomed.example/"),
+      fakePage("https://example.com/paper.pdf", "manual"),
+    ];
+    const factors = [1, 1.5, 1.1];
+    for (const [at, page] of pages.entries()) {
+      startPageZoom(page as never);
+      page.factor = factors[at] ?? 1;
+    }
+    pages[2]!.mode = "manual";
+    const [plain] = pages;
+    plain!.setZoomFactor.mockClear();
+    zoomAroundPages(() => {
+      // As Chromium does: the window's zoom onto each page that takes one.
+      for (const page of pages) {
+        if (page.mode !== "disabled") {
+          page.factor = 1.25;
+        }
+      }
+    });
+    expect(pages.map(({ factor }) => factor)).toEqual(factors);
+    expect(pages.map(({ mode }) => mode)).toEqual([
+      "isolated",
+      "isolated",
+      "manual",
+    ]);
+    // Never zoomed and set back, which would lay it out again.
+    expect(plain!.setZoomFactor).not.toHaveBeenCalled();
   });
 });

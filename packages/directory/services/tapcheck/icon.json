@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.tapcheck.com/dashboard/assets/img/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "b01deedac743b2e399b73770c8582eeae00912e9126f0b28b0290b051857df68",
+    "ink": {
+      "height": 1,
+      "light": 0.942,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://ssl.gstatic.com/docs/forms/device_home/android_192.png",
+  "license": "trademark",
+  "look": {
+    "digest": "414e684dc8d7276ed255f6e00e1fa54c0adcf15a6074c70d8ac835ea588785d2",
+    "ink": {
+      "height": 1,
+      "light": 0.069,
+      "solidity": 0.999,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

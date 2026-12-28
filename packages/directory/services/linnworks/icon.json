@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://login.linnworks.net/favicon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "a0748e4d08ecfee927fd356ce44012de332d33cbe8932be55f8142f22ab70c61",
+    "ink": {
+      "height": 0.969,
+      "light": 0.19,
+      "solidity": 0.85,
+      "width": 0.969,
+      "x": 0.016,
+      "y": 0.016
+    }
+  }
+}

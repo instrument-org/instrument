@@ -1,14 +1,26 @@
 import { execFileSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
 import path from "node:path";
 
 import { COMMAND_LINE_TOOLS_INSTALLER } from "../command-line-tools-env";
 import { hostPathWithin } from "../host-path";
 import { REACHABLE_APPS } from "../permissions/apps";
-import { levelAllowingEveryFolder, ruleRank } from "../permissions/rules";
+import {
+  levelAllowingEveryFolder,
+  type Rule,
+  ruleRank,
+} from "../permissions/rules";
 import { getWorkspaceConfig } from "../workspace-config";
-import { appEnv, depthOf, resolveReal, spellings, toolCaches } from "./host";
+import {
+  appEnv,
+  depthOf,
+  homeCacheOpenedBy,
+  resolveReal,
+  spellings,
+  toolCaches,
+} from "./host";
 import { probeSandbox, type ProbeResult } from "./probe";
-import { type NativeReach, reachesSshKeys } from "./reach";
+import { closingAtMost, type NativeReach, reachesSshKeys } from "./reach";
 import { RUN_TAG_PLACEHOLDER, runTagFor } from "./seatbelt-refusals";
 
 const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
@@ -19,6 +31,17 @@ const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
  * administrator, so the folder as a whole is open.
  */
 const DEVICES = "/dev";
+
+/**
+ * How many deleted chats a profile closes. Seatbelt refuses a profile whose
+ * data passes 65,535 bytes, and with it every native command: at about 900
+ * chats with the longest names there are, or half that where the home folder
+ * is reached through a link, which spells each chat's two folders twice.
+ */
+const DELETED_CHATS_CLOSED = 300;
+
+/** The longest pattern a profile is given, in bytes: Seatbelt refuses a string of 1,024. */
+const PATTERN_BYTES = 1000;
 
 /**
  * A Seatbelt profile from the rules. Allow-by-default keeps every system
@@ -36,7 +59,8 @@ export function seatbeltProfile(
   /** The ssh-agent's socket the app was started with, if any. */
   agentSocket = appEnv.SSH_AUTH_SOCK,
 ): string {
-  const { home, rules, dangerouslyAllowEveryFolder } = reach.rules;
+  const { home, dangerouslyAllowEveryFolder } = reach.rules;
+  const rules = closingAtMost(DELETED_CHATS_CLOSED, reach.rules.rules);
   const entries: {
     depth: number;
     /** The folder the entry opens, for an allow. */
@@ -82,7 +106,16 @@ export function seatbeltProfile(
     !listed && inListed(spelled)
       ? [`(${verdict} file-read-data file-read-metadata ${filter})`]
       : [];
+  /** The deleted chats by the folder theirs are in, closed together below. */
+  const deletedIn = new Map<string, { chats: string[]; rank: number }>();
   for (const rule of rules) {
+    if (rule.deletedChat !== undefined) {
+      const folder = path.dirname(rule.path);
+      const held = deletedIn.get(folder) ?? { chats: [], rank: ruleRank(rule) };
+      held.chats.push(rule.deletedChat);
+      deletedIn.set(folder, held);
+      continue;
+    }
     const level = levelAllowingEveryFolder(
       rule.level,
       rule,
@@ -141,6 +174,18 @@ export function seatbeltProfile(
           rank: ruleRank(rule),
           text,
         })),
+      ),
+    );
+  }
+  for (const [folder, { chats, rank }] of deletedIn) {
+    entries.push(
+      ...spellings(folder).flatMap((spelled) =>
+        foldersIn(spelled, chats).flatMap((filter) =>
+          [
+            `(deny file-read* file-write* network-outbound ${filter})`,
+            ...alike("deny", filter, spelled),
+          ].map((text) => ({ depth: depthOf(spelled) + 1, rank, text })),
+        ),
       ),
     );
   }
@@ -210,7 +255,14 @@ export function seatbeltProfile(
       rule,
       dangerouslyAllowEveryFolder,
     );
-    if (level === "allow" || level === "readOnly" || rule.dotEntries) {
+    if (
+      level === "allow" ||
+      level === "readOnly" ||
+      rule.dotEntries ||
+      // The folders above it are those above the last one beside it.
+      (rule.deletedChat !== undefined &&
+        closedAbove.has(path.dirname(rule.path)))
+    ) {
       continue;
     }
     for (const spelled of spellings(rule.path)) {
@@ -324,6 +376,35 @@ export function seatbeltProfile(
 }
 
 /**
+ * Filters for the folders of these names in `folder` and all they hold, many
+ * to a pattern, since a profile with a filter for each takes most of a second
+ * to compile at a few hundred.
+ */
+function foldersIn(folder: string, names: readonly string[]): string[] {
+  const pattern = (held: readonly string[]) =>
+    `(regex #"^${regexEscape(folder)}/(${held.join("|")})(/|$)")`;
+  const patterns: string[] = [];
+  let held: string[] = [];
+  for (const name of names) {
+    const escaped = regexEscape(name);
+    // A quote ends a pattern whatever is written before it.
+    if (
+      folder.includes('"') ||
+      Buffer.byteLength(pattern([escaped])) > PATTERN_BYTES
+    ) {
+      patterns.push(`(subpath ${sbplString(path.join(folder, name))})`);
+      continue;
+    }
+    if (Buffer.byteLength(pattern([...held, escaped])) > PATTERN_BYTES) {
+      patterns.push(pattern(held));
+      held = [];
+    }
+    held.push(escaped);
+  }
+  return held.length > 0 ? [...patterns, pattern(held)] : patterns;
+}
+
+/**
  * A rule that refuses a file operation, with the message the kernel's report
  * of each refusal carries, which a run's own tag replaces
  * (`seatbelt-refusals.ts`).
@@ -396,16 +477,33 @@ export function withInstallerClosed(
 
 /**
  * A reach's profile, built once: a shell makes its reach once per call, so a
- * loop of native commands builds it once rather than per command.
+ * loop of native commands builds it once rather than per command. Built
+ * again once the call opens a folder (`openFolder`), which changes its rules.
  */
-const profiles = new WeakMap<NativeReach, string>();
+const profiles = new WeakMap<NativeReach, { profile: string; rules: Rule[] }>();
 function profileOf(reach: NativeReach): string {
-  let profile = profiles.get(reach);
-  if (profile === undefined) {
-    profile = seatbeltProfile(reach);
-    profiles.set(reach, profile);
+  const { rules } = reach.rules;
+  let built = profiles.get(reach);
+  if (built?.rules !== rules) {
+    const homeCache = homeCacheOpenedBy(reach.rules);
+    if (homeCache) {
+      // A folder in it that holds a closed one or a sign-in, as Hugging Face's
+      // does its token, is one a program cannot make either.
+      const above = rules
+        .filter((rule) => (hostPathWithin(homeCache, rule.path) ?? "") !== "")
+        .map((rule) => path.dirname(rule.path));
+      for (const folder of new Set([homeCache, ...above])) {
+        try {
+          mkdirSync(folder, { recursive: true });
+        } catch {
+          // A program that needs it says so itself.
+        }
+      }
+    }
+    built = { profile: seatbeltProfile(reach), rules };
+    profiles.set(reach, built);
   }
-  return profile;
+  return built.profile;
 }
 
 /**
@@ -414,12 +512,18 @@ function profileOf(reach: NativeReach): string {
  * set of rules compiles once per launch (about 15 ms) where sandbox-exec
  * compiled it for every process. It stays in memory and reaches the launcher
  * in its arguments: a file in the temp folder is one a sandboxed program can
- * rewrite. Undefined when the launcher cannot compile it, which leaves that
- * profile on sandbox-exec.
+ * rewrite. Undefined when the launcher cannot compile it or does not answer,
+ * which leaves that profile on sandbox-exec: the same rules, a little slower.
  */
 const compiled = new Map<string, string | undefined>();
 /** Sets of rules kept compiled; past this, the longest unused goes. */
 const COMPILED_KEPT = 32;
+/**
+ * How long a compile may take. The thread every chat's commands run on waits
+ * for it, and macOS checks a program with no Developer ID signature before
+ * its first launch, which has held one for seconds on a busy Mac.
+ */
+const COMPILE_TIMEOUT_MS = 5000;
 function compiledProfile(helper: string, profile: string): string | undefined {
   if (compiled.has(profile)) {
     // Moved to the end, as the most recently used.
@@ -437,7 +541,9 @@ function compiledProfile(helper: string, profile: string): string | undefined {
     try {
       const bytes = execFileSync(helper, ["compile"], {
         input: profile,
+        killSignal: "SIGKILL",
         stdio: ["pipe", "pipe", "ignore"],
+        timeout: COMPILE_TIMEOUT_MS,
       });
       bytecode = bytes.length > 0 ? bytes.toString("base64") : undefined;
     } catch {

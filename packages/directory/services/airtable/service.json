@@ -7,6 +7,7 @@
   "description": "You can ask questions, create and update records, and analyze your data—all through conversation.",
   "domain": "airtable.com",
   "home": "https://airtable.com/workspaces",
+  "barsUserKeys": true,
   "authMethods": [
     {
       "type": "oauth2",

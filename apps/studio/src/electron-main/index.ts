@@ -67,7 +67,13 @@ import {
   checkRecentVersionBump,
   takeRelaunchMarker,
 } from "@/electron-main/lib/launch-notes";
-import { canSaveKeys, KEY_FILE_EXTENSION } from "@/electron-main/lib/key-file";
+import {
+  canSaveKeys,
+  KEY_FILE_EXTENSION,
+  KEY_STORE_NAMES,
+  keyFileName,
+  openKeyring,
+} from "@/electron-main/lib/key-file";
 import { rememberStoreReads } from "@/electron-main/stores/store";
 import { getDefaultModelURI } from "@/electron-main/stores/workspace/preferences";
 import {
@@ -95,10 +101,7 @@ import {
 } from "@/shared/dev-instance-colors";
 import { lastKnownSystemProxyFor } from "@/electron-main/lib/system-proxy";
 import { optimizer } from "@electron-toolkit/utils";
-import {
-  setClaudeCodeSystemProxy,
-  setClaudeReplayProblemReporter,
-} from "@instrument-org/ai-gateway";
+import { setClaudeCodeSystemProxy } from "@instrument-org/ai-gateway";
 import { APP_NAME, APP_FLAVOR, APP_PROTOCOL } from "@instrument-org/shared";
 import {
   closeAgentBrowserSessionsOfEndedApps,
@@ -144,9 +147,9 @@ import { asksToMoveToApplications } from "./lib/move-to-applications";
 import { waitForAnswer } from "./lib/startup-stages";
 import { startAppCatalog } from "./lib/app-catalog";
 import { startModelSettings } from "./lib/model-settings";
+import { startFeedbackQuestion } from "./lib/feedback-question";
 import { startNotices } from "./lib/notices";
 import { sendPendingAutomatically } from "./lib/problem-reports";
-import { reportUnseenError } from "./lib/report-unseen-error";
 import { requestQuitApproval, withdrawQuitApproval } from "./lib/quit";
 import { keepTrapFatal } from "./lib/take-signal";
 import { registerUnattendedQuit } from "./lib/unattended-quit";
@@ -174,6 +177,12 @@ import {
 import { watchMainThreadDelay } from "./lib/main-thread-delay";
 import { watchProcessCpu } from "./lib/process-cpu";
 import { noteBusyPages } from "./browser-view/busy-pages";
+import path from "node:path";
+import {
+  workspaceBrowserDir,
+  workspaceKeysDir,
+} from "@/electron-main/lib/get-workspace-folder";
+import { TAB_SESSION_STORAGE_FILE } from "./browser-view/tab-session-storage";
 import { testCopy } from "@instrument-org/workspace/test-copy";
 
 /**
@@ -293,8 +302,8 @@ async function bootstrapPrimaryInstance() {
     logBootMark("app ready", readyAt);
   }
   logBootMark("bootstrapPrimaryInstance");
-  // A key store whose file this launch can't decrypt answers empty, which
-  // must not outlast the keyring coming back.
+  // Until the keyring is open a key store answers empty, which must not be
+  // remembered.
   rememberStoreReads(
     (file) => !file.endsWith(`.${KEY_FILE_EXTENSION}`) || canSaveKeys(),
   );
@@ -309,6 +318,16 @@ async function bootstrapPrimaryInstance() {
     await showWorkspaceRefusal({ refusal });
     return;
   }
+
+  // Before anything reads a sign-in, a key or a tab's storage.
+  await timeBootStep("openKeyring", () =>
+    openKeyring([
+      ...Object.values(KEY_STORE_NAMES).map((name) =>
+        path.join(workspaceKeysDir(), keyFileName(name)),
+      ),
+      path.join(workspaceBrowserDir(), TAB_SESSION_STORAGE_FILE),
+    ]),
+  );
 
   const canContinueLaunch = await warnIfRunningX64BuildUnderARM64Translation();
   if (!canContinueLaunch) {
@@ -475,12 +494,6 @@ async function bootstrapPrimaryInstance() {
   // Claude Code reads only the proxy environment variables, so each process
   // of it is started with the proxy the system names for its API.
   setClaudeCodeSystemProxy(lastKnownSystemProxyFor);
-  setClaudeReplayProblemReporter((error, data) => {
-    void reportUnseenError(error, "claude-history", {
-      area: "ai-gateway",
-      data,
-    });
-  });
 
   // A workspace with a folder starts before any window, whose preload reads
   // its drafts as it loads. A first launch's starts once
@@ -672,6 +685,7 @@ async function bootstrapPrimaryInstance() {
 
   // Notices from us for this build and account, for Help.
   startNotices();
+  startFeedbackQuestion();
 
   // The app directory as we serve it now, in place of the one built in.
   startAppCatalog();

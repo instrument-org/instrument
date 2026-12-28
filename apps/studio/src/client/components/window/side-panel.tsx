@@ -1,5 +1,6 @@
 import { featuresAtom } from "@/client/atoms/features";
 import { displayLocale } from "@/client/lib/display-locale";
+import { cluster } from "radashi";
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
 import { targetOfAddress } from "@/shared/bookmark-address";
@@ -116,6 +117,7 @@ import {
 import { createPortal } from "react-dom";
 
 import { AddressMark } from "./app-chip";
+import { AccountIcon } from "./account-mark";
 import { AppIcon } from "./app-icon";
 import { AppContextMenu } from "./app-menu";
 import { FolderEditor } from "./bookmark-editor";
@@ -154,6 +156,7 @@ import {
   shortActivityLabel,
   withBookmarks,
 } from "./chats";
+import { ChatMarkIcon, chatStateIcon, isAtWork } from "./chat-mark";
 import { useShowChatGroup } from "./chat-group";
 import { useDeleteChat } from "./delete-chat";
 import { holds } from "./drag/landing";
@@ -179,7 +182,9 @@ import { hideFrequentSite } from "./frequent-sites";
 import { PageContextMenu } from "./page-menu";
 import {
   dealRows,
+  iconsPerLine,
   PANEL_HEADING_HEIGHT,
+  PANEL_ICON_LINE_HEIGHT,
   PANEL_ROW_HEIGHT,
 } from "./side-panel-fit";
 import { PanelSections, PressSectionContext } from "./side-panel-sections";
@@ -199,6 +204,7 @@ import {
   type SidePanelView,
   sidePanelViewAtom,
   useSidePanel,
+  releaseHeldBackAtom,
 } from "./side-panel-state";
 import { useWindowTabs } from "./window-tabs";
 import { panelPickBeside } from "@/shared/window/beside-chat";
@@ -333,18 +339,15 @@ export function SidePanelRail({
 /**
  * The side panel floating over the group's far edge, in a window with no
  * room for it beside the group: shown by the person all the same, by its
- * chord or a chat's crumb. Escape puts it away, wherever the caret is, and a
- * pick that changes the tab up or another group coming up takes it off the
- * group.
+ * chord or a chat's crumb. Escape closes it, wherever the caret is, and so
+ * does a pick that changes the tab up.
  */
 export function SidePanelFloat({
   group,
   onClose,
-  onDismiss,
 }: {
   group: string | undefined;
   onClose: () => void;
-  onDismiss: () => void;
 }) {
   const setSlot = useSetAtom(sidePanelSlotAtom);
   const width = useAtomValue(sidePanelWidthAtom);
@@ -353,18 +356,19 @@ export function SidePanelFloat({
   const side = layout?.sides[layout.focused];
   const up = side?.tabs.find((tab) => tab.id === side.up);
   const where = [
-    group ?? "",
     up?.id ?? "",
     up === undefined ? "" : up.kind === "screen" ? up.href : up.url,
   ].join("\n");
-  const was = useRef(where);
-  const dismiss = useEffectEvent(onDismiss);
-  useEffect(() => {
-    if (was.current !== where) {
-      dismiss();
-    }
-  }, [where]);
   const close = useEffectEvent(onClose);
+  const was = useRef({ group, where });
+  useEffect(() => {
+    const before = was.current;
+    was.current = { group, where };
+    // Another group coming up with its own panel floating keeps it.
+    if (before.group === group && before.where !== where) {
+      close();
+    }
+  }, [group, where]);
   const panelRef = useRef<HTMLElement>(null);
   useEffect(() => {
     // Whatever in the panel takes Escape first (the search, a menu) keeps it.
@@ -800,7 +804,6 @@ function useLayoutHeight(ref: RefObject<HTMLElement | null>) {
       return;
     }
     let settle: ReturnType<typeof setTimeout> | undefined;
-    // Layout px, as the rows are measured in, at any zoom.
     const measure = () => {
       const height = element.offsetHeight;
       setSize((was) =>
@@ -825,6 +828,27 @@ function useLayoutHeight(ref: RefObject<HTMLElement | null>) {
     };
   }, [ref]);
   return size;
+}
+
+/** How many of the Apps section's icons fit on a line of `ref`, kept current as it changes width. */
+function useIconsPerLine(ref: RefObject<HTMLElement | null>) {
+  const [count, setCount] = useState(1);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) {
+      return;
+    }
+    const measure = () => {
+      setCount(iconsPerLine(element.offsetWidth));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, [ref]);
+  return count;
 }
 
 /** How a row the fit deals in or takes back grows open or folds away. */
@@ -884,17 +908,24 @@ function FitRows({
   );
 }
 
+/** The most lines of icons Apps shows, the most used apps; its heading opens the rest. */
+const APPS_LINES = 2;
+
+/** How much taller Apps' first line of icons (`size-8`) is than a row, in layout px. */
+const APPS_LINE_EXTRA = 4;
+
 /** What the scroll keeps under the last row: its bottom padding and the room that moves the window (`PanelScroll`). */
 const PANEL_SCROLL_FOOT = 16;
 
 /**
  * The panel's sections, fit to its height. Every section always shows its
  * heading and its first row, its way in or a line saying it is empty, and
- * the room left is dealt out a row at a time to Chats, Files, Web and
- * Bookmarks in turn, whatever order they stand in (`dealRows`), so a short
- * window takes evenly from each, none is ever pushed out of sight, and moving
- * one changes no section's size. A section cut short says on its heading how
- * many it has in all, and the heading opens the whole list.
+ * the room left is dealt out a row at a time to Chats, Files, Web, Bookmarks
+ * and Apps (a line of icons) in turn, whatever order they stand in
+ * (`dealRows`), so a short window takes evenly from each, none is ever pushed
+ * out of sight, and moving one changes no section's size. A section cut short
+ * says on its heading how many it has in all, and the heading opens the whole
+ * list.
  */
 function PanelHome({
   group,
@@ -913,30 +944,57 @@ function PanelHome({
   const appsRef = useRef<HTMLDivElement>(null);
   const scheduledRef = useRef<HTMLDivElement>(null);
   const { height, isResizing } = useLayoutHeight(scrollRef);
-  const { height: appsHeight } = useLayoutHeight(appsRef);
+  const perLine = useIconsPerLine(appsRef);
   const { height: scheduledHeight } = useLayoutHeight(scheduledRef);
+  const apps = useOwnApps();
+  const picked = usePickedToSetUp();
   const chats = useListedChats();
+  const scheduled = useScheduledRows(group);
+  const inScheduled = new Set(scheduled.shown.map(({ chat }) => chat.id));
+  const unscheduled = chats.filter((chat) => !inScheduled.has(chat.id));
   const files = useFilesRows();
   const frequent = useFrequentSites();
   const bookmarks = useAtomValue(bookmarksStateAtom);
   const bookmarkRows =
     (barItems(bookmarks).length > 0 ? 1 : 0) +
     rootItems(bookmarks, OTHER_ROOT).length;
-  const sections = 4;
+  const sections = 5;
+  // Past Apps' first line: its icons stand taller than a row, and the row of
+  // apps to set up is always there, in place of the icons while there are none.
+  const appsExtra =
+    picked.length > 0
+      ? PANEL_ICON_LINE_HEIGHT +
+        (apps.length > 0 ? APPS_LINE_EXTRA : -PANEL_ROW_HEIGHT)
+      : apps.length > 0
+        ? APPS_LINE_EXTRA
+        : 0;
   const room =
     height -
     PANEL_SCROLL_FOOT -
-    appsHeight -
+    appsExtra -
     scheduledHeight -
     sections * (PANEL_HEADING_HEIGHT + PANEL_ROW_HEIGHT);
   // Past the first row: Files' and Web's first is their Browse row.
-  const [chatsMore = 0, filesMore = 0, webMore = 0, bookmarksMore = 0] =
-    dealRows(room, [
-      Math.max(0, chats.length - 1),
+  const [
+    chatsMore = 0,
+    filesMore = 0,
+    webMore = 0,
+    bookmarksMore = 0,
+    appsMore = 0,
+  ] = dealRows(
+    room,
+    [
+      Math.max(0, unscheduled.length - 1),
       files.count,
       frequent.length,
       Math.max(0, bookmarkRows - 1),
-    ]);
+      Math.min(
+        APPS_LINES - 1,
+        Math.max(0, Math.ceil(apps.length / perLine) - 1),
+      ),
+    ],
+    [undefined, undefined, undefined, undefined, PANEL_ICON_LINE_HEIGHT],
+  );
   return (
     <PanelResizingContext value={isResizing}>
       <PanelScroll ref={scrollRef}>
@@ -945,12 +1003,16 @@ function PanelHome({
             apps: (
               <div className="flex shrink-0 flex-col" ref={appsRef}>
                 <AppsSection
+                  apps={apps}
+                  lines={1 + appsMore}
                   onAll={() => {
                     onAll("apps");
                   }}
                   open={open}
                   openAppsPage={openAppsPage}
                   openScreen={openScreen}
+                  perLine={perLine}
+                  picked={picked}
                 />
               </div>
             ),
@@ -965,13 +1027,14 @@ function PanelHome({
             ),
             chats: (
               <ChatsSection
-                chats={chats}
+                chats={unscheduled}
                 group={group}
                 onAll={() => {
                   onAll("chats");
                 }}
                 open={openScreen}
                 shown={1 + chatsMore}
+                total={chats.length}
               />
             ),
             files: (
@@ -981,13 +1044,17 @@ function PanelHome({
                 rows={files.rows?.slice(0, filesMore) ?? []}
               />
             ),
-            // Sized by its own rows, as Apps is, so the others fit what is left.
+            // Sized by its own rows, so the others fit what is left.
             scheduled: (
               <div
                 className="flex shrink-0 flex-col empty:hidden"
                 ref={scheduledRef}
               >
-                <ScheduledSection group={group} open={openScreen} />
+                <ScheduledSection
+                  group={group}
+                  open={openScreen}
+                  {...scheduled}
+                />
               </div>
             ),
             web: (
@@ -1005,21 +1072,27 @@ function PanelHome({
   );
 }
 
-/** The person's own apps as a row of icons; a pick goes to its site where it has one, else its page in Instrument. */
+/** The person's own apps as `lines` lines of icons, `perLine` on each; a pick goes to its site where it has one, else its page in Instrument. */
 function AppsSection({
+  apps,
+  lines,
   onAll,
   open,
   openAppsPage,
   openScreen,
+  perLine,
+  picked,
 }: {
+  apps: OwnApp[];
+  lines: number;
   onAll: () => void;
   open: OpenAddress;
   /** Opens the Apps page, where an app is added. */
   openAppsPage: OpenAddress;
   openScreen: OpenAddress;
+  perLine: number;
+  picked: ReturnType<typeof usePickedToSetUp>;
 }) {
-  const apps = useOwnApps().toSorted((a, b) => a.name.localeCompare(b.name));
-  const picked = usePickedToSetUp();
   if (apps.length === 0 && picked.length === 0) {
     return (
       <>
@@ -1038,35 +1111,50 @@ function AppsSection({
       </>
     );
   }
+  const shown = lines * perLine;
   return (
     <>
-      <Heading opens={{ onClick: onAll }}>Apps</Heading>
-      <div className="flex flex-wrap gap-0.5 px-0.5">
-        {apps.map((app) => (
-          // Below the icon, clear of the window's top edge the row sits by.
-          <Tooltip key={app.slug}>
-            <AppMenu app={app} open={open} openScreen={openScreen}>
-              <TooltipTrigger asChild>
-                <button
-                  aria-label={app.name}
-                  className="grid size-8 cursor-default place-items-center rounded-lg hover:bg-foreground/6 data-[state=open]:bg-foreground/6"
-                  {...appClicks(app, open, openScreen)}
-                  type="button"
-                >
-                  <AppIcon
-                    className="size-5"
-                    icon={app.icon}
-                    name={app.name}
-                    site={app.site}
-                    size="sm"
-                  />
-                </button>
-              </TooltipTrigger>
-            </AppMenu>
-            <TooltipContent side="bottom">{app.name}</TooltipContent>
-          </Tooltip>
+      <Heading
+        count={apps.length > shown ? apps.length : undefined}
+        opens={{ onClick: onAll }}
+      >
+        Apps
+      </Heading>
+      <FitRows>
+        {cluster(apps.slice(0, shown), perLine).map((line, at) => (
+          <div
+            className={cn("flex gap-0.5 px-0.5", at > 0 && "pt-0.5")}
+            key={at}
+          >
+            {line.map((app) => (
+              // Below the icon, clear of the window's top edge the row sits by.
+              <Tooltip key={app.slug}>
+                <AppMenu app={app} open={open} openScreen={openScreen}>
+                  <TooltipTrigger asChild>
+                    <button
+                      aria-label={app.name}
+                      className="grid size-8 cursor-default place-items-center rounded-lg hover:bg-foreground/6 data-[state=open]:bg-foreground/6"
+                      {...appClicks(app, open, openScreen)}
+                      type="button"
+                    >
+                      <AccountIcon face={app.face} size={14}>
+                        <AppIcon
+                          className="size-5"
+                          icon={app.icon}
+                          name={app.name}
+                          site={app.site}
+                          size="sm"
+                        />
+                      </AccountIcon>
+                    </button>
+                  </TooltipTrigger>
+                </AppMenu>
+                <TooltipContent side="bottom">{app.name}</TooltipContent>
+              </Tooltip>
+            ))}
+          </div>
         ))}
-      </div>
+      </FitRows>
       {picked.length > 0 && (
         <ToSetUpRow openAppsPage={openAppsPage} picked={picked} />
       )}
@@ -1236,7 +1324,7 @@ export function AppMenu({
   );
 }
 
-/** Every app of the person's by name, then the way to the Apps page, where another is added. */
+/** Every app of the person's, the most used first, then the way to the Apps page, where another is added. */
 function AllApps({
   open,
   openAppsPage,
@@ -1247,7 +1335,7 @@ function AllApps({
   openAppsPage: OpenAddress;
   openScreen: OpenAddress;
 }) {
-  const apps = useOwnApps().toSorted((a, b) => a.name.localeCompare(b.name));
+  const apps = useOwnApps();
   return (
     <PanelScroll>
       {apps.map((app) => (
@@ -1289,11 +1377,13 @@ function AddAppRow({ openAppsPage }: { openAppsPage: OpenAddress }) {
 
 /**
  * A chat picked from the panel: the group it is open in comes up, with its
- * panel open; else it opens in this tab.
+ * panel open even where the person had closed it, so the list stays in view
+ * from one chat to the next; else it opens in this tab.
  */
 function useOpenChat(group: string, open: OpenAddress) {
   const windowTabs = useWindowTabs();
   const showChatGroup = useShowChatGroup();
+  const releaseHeldBack = useSetAtom(releaseHeldBackAtom);
   return (chat: ChatId) => {
     const there = windowTabs.chatTab(chat)?.group;
     if (!showChatGroup(chat, { from: group })) {
@@ -1302,6 +1392,7 @@ function useOpenChat(group: string, open: OpenAddress) {
     }
     if (there !== undefined && there !== group) {
       windowTabs.setGroupOwn(there, { sidePanel: true });
+      releaseHeldBack(there);
     }
   };
 }
@@ -1378,8 +1469,6 @@ function useVirtualLines({
   scroller: HTMLDivElement | null;
 }) {
   "use no memo";
-  // Measured in layout px: inside the window's CSS `zoom` the defaults read
-  // the on-screen rect.
   // oxlint-disable-next-line react/incompatible-library -- kept to this "use no memo" hook, which hands out plain values
   const virtualizer = useVirtualizer({
     count,
@@ -1487,30 +1576,15 @@ const SCHEDULED_SHOWN = 4;
 const SCHEDULED_CLOCK_MS = 60_000;
 
 /**
- * The chats whose schedule has a run left, soonest first, above Chats: each row
- * with the clock and its next run in the date column, its schedule in a
- * tooltip, and Run Now, Pause and Stop Scheduling on a right-click. Cut off
- * after {@link SCHEDULED_SHOWN}; the heading lists every one, as the menu
- * bar's All Scheduled Chats does.
+ * The chats whose schedule has a run left, soonest first, and the ones the
+ * panel's Scheduled section shows, which its Chats section leaves out.
  */
-function ScheduledSection({
-  group,
-  open,
-}: {
-  group: string;
-  open: OpenAddress;
-}) {
+function useScheduledRows(group: string) {
   const { data } = useQuery(chatListOptions());
   const isOn = useAtomValue(featuresAtom).scheduled_chats;
-  const appWindow = useWindow();
-  const openChat = useOpenChat(group, open);
-  const [isAll, setAll] = useAtom(sidePanelScheduledWholeAtom(group));
-  const change = useMutation(
-    rpcClient.workspace.chats.changeSchedule.mutationOptions(),
-  );
-  const runNow = useMutation(rpcClient.schedules.runNow.mutationOptions());
+  const isAll = useAtomValue(sidePanelScheduledWholeAtom(group));
   const now = useNow(SCHEDULED_CLOCK_MS);
-  const scheduled = (data ?? [])
+  const scheduled = (isOn ? (data ?? []) : [])
     .flatMap((chat) => {
       const { schedule } = chat;
       if (!schedule || chat.archived) {
@@ -1527,6 +1601,38 @@ function ScheduledSection({
         (a.schedule.paused ? Infinity : a.next) -
         (b.schedule.paused ? Infinity : b.next),
     );
+  return {
+    now,
+    scheduled,
+    shown: isAll ? scheduled : scheduled.slice(0, SCHEDULED_SHOWN),
+  };
+}
+
+/**
+ * The scheduled chats, soonest first, above Chats: each row with the chat's
+ * mark, a clock until the chat is at work, asking or stopped, and its next run
+ * in the date column, its schedule in a tooltip, and Run Now, Pause and Stop
+ * Scheduling on a right-click. Cut off after {@link SCHEDULED_SHOWN}; the
+ * heading lists every one, as the menu bar's All Scheduled Chats does.
+ */
+function ScheduledSection({
+  group,
+  now,
+  open,
+  scheduled,
+  shown,
+}: ReturnType<typeof useScheduledRows> & {
+  group: string;
+  open: OpenAddress;
+}) {
+  const isOn = useAtomValue(featuresAtom).scheduled_chats;
+  const appWindow = useWindow();
+  const openChat = useOpenChat(group, open);
+  const setAll = useSetAtom(sidePanelScheduledWholeAtom(group));
+  const change = useMutation(
+    rpcClient.workspace.chats.changeSchedule.mutationOptions(),
+  );
+  const runNow = useMutation(rpcClient.schedules.runNow.mutationOptions());
   const devices = [
     ...new Set(scheduled.map(({ schedule }) => schedule.runsOn)),
   ];
@@ -1565,7 +1671,6 @@ function ScheduledSection({
       </div>
     );
   }
-  const shown = isAll ? scheduled : scheduled.slice(0, SCHEDULED_SHOWN);
   const toggle = () => {
     setAll((all) => !all);
   };
@@ -1584,13 +1689,21 @@ function ScheduledSection({
                   }}
                   type="button"
                 >
-                  <ClockIcon
-                    className={cn(
-                      "size-4 shrink-0",
-                      schedule.paused
-                        ? "text-foreground/30"
-                        : "text-foreground/65",
-                    )}
+                  <ChatMarkIcon
+                    icon={
+                      <span className="grid size-4 shrink-0 place-items-center text-foreground/65">
+                        {chatStateIcon(chat, "size-4") ?? (
+                          <ClockIcon
+                            className={cn(
+                              "size-4",
+                              schedule.paused && "text-foreground/30",
+                            )}
+                          />
+                        )}
+                      </span>
+                    }
+                    isUnread={chat.unread}
+                    isWorking={isAtWork(chat)}
                   />
                   <span className="min-w-0 flex-1 truncate">{chat.title}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">
@@ -1650,31 +1763,37 @@ function ScheduledSection({
   );
 }
 
-/** The newest `shown` of `chats`, or a line saying there are none yet. */
+/**
+ * The newest `shown` of `chats`, those not in the Scheduled section above, or
+ * a line saying there are none yet. `total` counts the scheduled ones too, as
+ * the list the heading opens has them.
+ */
 function ChatsSection({
   chats,
   group,
   onAll,
   open,
   shown,
+  total,
 }: {
   chats: Chat[];
   group: string;
   onAll: () => void;
   open: OpenAddress;
   shown: number;
+  total: number;
 }) {
   const row = useChatRow(group, open);
   // One box, which the upgrade introduction's coach mark rings.
   return (
     <div className="flex shrink-0 flex-col" data-side-panel-chats="">
       <Heading
-        count={chats.length > shown ? chats.length : undefined}
+        count={chats.length > shown ? total : undefined}
         opens={{ onClick: onAll }}
       >
         Chats
       </Heading>
-      {chats.length === 0 ? (
+      {total === 0 ? (
         <div className={EMPTY_SLOT}>
           <ChatsCircleIcon className="size-4 shrink-0" />
           No chats yet

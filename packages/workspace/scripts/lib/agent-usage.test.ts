@@ -107,6 +107,31 @@ it("counts failures, and what the agent did after each note", async () => {
   ]);
 });
 
+it("counts a standing picture only where the model was told it", async () => {
+  const picture = (minute: number, project: { name: string } | null) => {
+    const at = `2026-12-10T10:0${minute}:00.000Z`;
+    return {
+      at,
+      part: {
+        data: { project },
+        metadata: { createdAt: at, id: `prt_${minute}`, messageId: "msg_a" },
+        type: "data-project",
+      },
+      t: "part",
+    };
+  };
+  await log("one", [
+    // Empty before anything was said, and then the same twice.
+    picture(1, null),
+    picture(2, { name: "Garden" }),
+    picture(3, { name: "Garden" }),
+    picture(4, null),
+    picture(5, { name: "Garden" }),
+  ]);
+  const usage = await readAgentUsage([root]);
+  expect(usage.notes).toMatchObject([{ name: "project", total: 3 }]);
+});
+
 it("counts a call a branched chat carries over once", async () => {
   await log("one", [bash(1, "agent-browser click @e1", failedClick)]);
   await log("two", [bash(1, "agent-browser click @e1", failedClick, "call_9")]);

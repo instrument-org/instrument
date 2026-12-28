@@ -5,13 +5,12 @@ import {
   fetchModel,
 } from "@instrument-org/ai-gateway";
 import { eventIterator, type } from "@orpc/server";
-import { isEqual } from "radashi";
 import { z } from "zod";
 
 import { changedMessageBatches } from "../../lib/changed-message-batches";
 import { ChatReads } from "../../lib/chat-reads";
 import { ChatWrites } from "../../lib/chat-writes";
-import { resolveChat, sessionOfChat } from "../../lib/record-folders";
+import { sessionOfChat } from "../../lib/record-folders";
 import { withCopiesHere } from "../../lib/chat/turn-file-versions";
 import { withVersionNumbers } from "../../lib/chat/version-records";
 import { asNewVersion, beginEdit } from "../../lib/chat/edit-message";
@@ -19,11 +18,6 @@ import { TypedError } from "../../lib/errors";
 import { ensureChatSession } from "../../lib/create-session";
 import { createWriteQueue } from "../../lib/create-write-queue";
 import { nameChat } from "../../lib/chat/chat-name";
-import { sessionDeveloperNotes } from "../../lib/chat/session-developer-notes";
-import {
-  type DeveloperNote,
-  type DeveloperNoteBody,
-} from "../../lib/transcript/developer-notes";
 import {
   findInTranscript,
   type TurnMatches,
@@ -70,9 +64,6 @@ import { StoreId } from "../../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { type DeviceId, DeviceIdSchema } from "../../schemas/device-id";
 import { base, toORPCError } from "../base";
-
-/** How often a session's notes are worked out again while it moves. */
-const NOTES_AT_MOST_EVERY_MS = 400;
 
 const listWithParts = base
   .input(
@@ -649,7 +640,7 @@ async function instructionsIn({
 }): Promise<InstructionsChangesByMessage | undefined> {
   const history = await ChatReads.history({ chatId: id, sessionId });
   return history.isOk()
-    ? instructionsChanges(history.value.messages)
+    ? instructionsChanges(history.value.messages, id)
     : undefined;
 }
 
@@ -663,6 +654,8 @@ const liveFeed = base
     z.object({
       id: ChatIdSchema,
       sessionId: StoreId.SessionSchema,
+      /** Messages the first page reaches back to, where a reader left the chat. */
+      through: z.array(StoreId.MessageSchema).optional(),
     }),
   )
   .output(eventIterator(type<TranscriptFeedEvent>()))
@@ -680,7 +673,11 @@ const liveFeed = base
         })
           .map(withCopiesHere)
           .map((messages) => withVersionNumbers(input.id, messages));
-      const projection = new TranscriptProjection(input.sessionId, input.id);
+      const projection = new TranscriptProjection(
+        input.sessionId,
+        input.id,
+        input.through,
+      );
       const initial = await read();
       if (initial.isErr()) {
         throw toORPCError(initial.error, errors);
@@ -722,7 +719,15 @@ const liveFeed = base
           ...(ids?.isOk() ? { ids: ids.value } : {}),
           instructions:
             removed.length > 0 ||
-            messages.some((message) => message.role === "user")
+            messages.some(
+              (message) =>
+                message.role === "user" ||
+                message.parts.some(
+                  (part) =>
+                    part.type === "data-setupChanges" ||
+                    part.type === "data-chatChanges",
+                ),
+            )
               ? await instructionsIn(input)
               : undefined,
           removed,
@@ -761,6 +766,7 @@ const older = base
     }
     return lastTurnsOf(messages.value, {
       ...input,
+      chatId: input.id,
       writtenOn: await writtenOnFor(input.id, messages.value),
     });
   });
@@ -793,7 +799,7 @@ const version = base
       sessionId: input.sessionId,
     });
     const instructions = history.isOk()
-      ? instructionsChanges(history.value)
+      ? instructionsChanges(history.value, input.id)
       : undefined;
     return messages.value.flatMap((message) => {
       const light = transcriptMessage(message, {
@@ -880,78 +886,11 @@ const liveWhole = base
     }
   });
 
-/**
- * What a developer reads beside a session's transcript, as it changes. Worked
- * out from the whole session, so what a page of turns doesn't hold still counts,
- * and sent again only when it says something new.
- */
-const liveDeveloperNotes = base
-  .input(z.object({ id: ChatIdSchema, sessionId: StoreId.SessionSchema }))
-  .output(eventIterator(type<DeveloperNote[]>()))
-  .handler(async function* ({ errors, input, signal }) {
-    const batches = changedMessageBatches({ ...input, live: true }, signal);
-    const read = async () => {
-      const notes = await sessionDeveloperNotes({
-        chatId: input.id,
-        sessionId: input.sessionId,
-      });
-      if (notes.isErr()) {
-        throw toORPCError(notes.error, errors);
-      }
-      return notes.value.notes;
-    };
-    try {
-      let last = await read();
-      yield last;
-      for await (const _batch of batches) {
-        // Changes that land meanwhile join the next batch, so a reply
-        // streaming costs a read at this rate rather than one per token.
-        await new Promise((resolve) => {
-          setTimeout(resolve, NOTES_AT_MOST_EVERY_MS);
-        });
-        // A chat put in the trash has no notes left to read.
-        if (resolveChat(input.id) === undefined) {
-          return;
-        }
-        const next = await read();
-        if (!isEqual(next, last)) {
-          last = next;
-          yield next;
-        }
-      }
-    } finally {
-      await batches.return();
-    }
-  });
-
-/** What one note's card shows, read when the card opens. */
-const developerNoteBody = base
-  .input(
-    z.object({
-      id: ChatIdSchema,
-      note: z.string(),
-      sessionId: StoreId.SessionSchema,
-    }),
-  )
-  .output(type<DeveloperNoteBody | null>())
-  .handler(async ({ errors, input }) => {
-    const notes = await sessionDeveloperNotes({
-      chatId: input.id,
-      sessionId: input.sessionId,
-    });
-    if (notes.isErr()) {
-      throw toORPCError(notes.error, errors);
-    }
-    return notes.value.bodies.get(input.note) ?? null;
-  });
-
 export const message = {
   create,
-  developerNoteBody,
   find,
   list: listWithParts,
   live: {
-    developerNotes: liveDeveloperNotes,
     feed: liveFeed,
     whole: liveWhole,
   },

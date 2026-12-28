@@ -1,4 +1,3 @@
-import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
 import { useChromeCollisionPadding } from "@/client/hooks/use-chrome-inset";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
 import { cn } from "@/client/lib/utils";
@@ -51,6 +50,7 @@ function MenubarTrigger({
 }
 
 function MenubarContent({
+  align = "start",
   className,
   collisionPadding,
   onCloseAutoFocus,
@@ -64,11 +64,9 @@ function MenubarContent({
   return (
     <MenubarPrimitive.Portal container={container}>
       <MenubarPrimitive.Content
-        align="start"
+        align={align}
         className={cn(
-          // `--content-zoom` cancels Radix's zoomed-px available height
-          // against the content's own CSS `zoom`, as the dropdown's does.
-          "max-h-[calc(var(--radix-menubar-content-available-height)/var(--content-zoom))]",
+          "max-h-(--radix-menubar-content-available-height)",
           SURFACE,
           className,
         )}
@@ -79,7 +77,7 @@ function MenubarContent({
         }}
         ref={(element) => rememberFocus(element, ref)}
         sideOffset={sideOffset}
-        style={useAppZoomStyle(style)}
+        style={style}
         {...props}
       />
     </MenubarPrimitive.Portal>
@@ -191,7 +189,7 @@ function MenubarSubContent({
         className={cn(SURFACE, className)}
         collisionPadding={chromeCollisionPadding}
         data-slot="menubar-sub-content"
-        style={useAppZoomStyle(style)}
+        style={style}
         {...props}
       />
     </MenubarPrimitive.Portal>

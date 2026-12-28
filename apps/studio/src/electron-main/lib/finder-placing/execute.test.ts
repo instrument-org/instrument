@@ -407,9 +407,7 @@ describe("carrying out a plan", () => {
         );
         const step = `step ${n.toString()}`;
         expect({ refusal, step, tree: await tree({ trash: true }) }).toEqual({
-          refusal: expect.stringContaining(
-            "so everything was put back as it was",
-          ),
+          refusal: expect.stringContaining("so nothing changed"),
           step,
           tree: after,
         });

@@ -142,7 +142,17 @@ describe("scheduleWords", () => {
       "On a custom schedule",
     ],
   ])("says %s", (_case, rule, said) => {
-    expect(scheduleWords({ ...at, ...rule })).toBe(said);
+    expect(scheduleWords({ ...at, ...rule }, "en-US")).toBe(said);
+  });
+
+  it("writes times and dates as the region does, with the zone after the time", () => {
+    const once = { ...at, start: "2026-12-13T15:40:00" };
+    expect(
+      scheduleWords(once, "en-DE", {
+        at: Date.parse("2026-12-07T14:00:00Z"),
+        timeZone: "Europe/Berlin",
+      }),
+    ).toMatchInlineSnapshot(`"Once, 13 Dec at 15:40 New York time"`);
   });
 });
 
@@ -204,7 +214,7 @@ describe("scheduleWords on a computer in another zone", () => {
       "Every 3 hours, Chicago time, until Jan 10",
     ],
   ])("says %s", (_case, rule, timeZone, said) => {
-    expect(scheduleWords(rule, { at: readAt, timeZone })).toBe(said);
+    expect(scheduleWords(rule, "en-US", { at: readAt, timeZone })).toBe(said);
   });
 });
 

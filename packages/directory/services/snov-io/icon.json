@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://snov.io/images/favicon/apple-touch-icon-152x152.png",
+  "license": "trademark",
+  "look": {
+    "digest": "68a13581c3ff164d14777e06ac73187b3206b2eddfc80d6f31661e4b8b6e680f",
+    "ink": {
+      "height": 1,
+      "light": 0.574,
+      "solidity": 0.994,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

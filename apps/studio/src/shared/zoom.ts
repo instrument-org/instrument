@@ -11,7 +11,7 @@ const ZOOM_LADDER_PERCENTS = [
 /**
  * The next zoom factor when stepping in/out from `factor`, snapping to the
  * neighboring ladder rung within [min, max] and clamping at the ends. Works in
- * factor units (1 = 100%) to match CSS `zoom` and Electron's `setZoomFactor`.
+ * factor units (1 = 100%) to match Electron's `setZoomFactor`.
  */
 export function steppedZoom({
   direction,
@@ -54,6 +54,9 @@ export function ladderZoomAtMost(factor: number): number {
 /** The furthest the app's own zoom goes, each way. */
 export const ZOOM_MAX = 2;
 export const ZOOM_MIN = 0.5;
+
+/** The sizes setup offers, a run of the zoom ladder with 100% among them. */
+export const SETUP_TEXT_SIZES = [0.8, 0.9, 1, 1.1, 1.25, 1.5];
 
 /** The kept `view` key the app's own zoom is under. */
 export const APP_ZOOM_KEY = "zoom.v1";

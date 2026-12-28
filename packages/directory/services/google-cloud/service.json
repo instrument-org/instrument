@@ -9,7 +9,7 @@
   "interfaces": [],
   "home": "https://console.cloud.google.com/",
   "category": "developer",
-  "aliases": ["gcp", "google cloud platform"],
+  "aliases": ["gcp", "google cloud platform", "bigquery", "vertex ai"],
   "family": "google",
   "tier": "listed",
   "rank": 45,

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://moz.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "7ff5d66bfd9b36000aa4f60ed2b6271705bba82e5ea4f7e0f7844b9e9d607666",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

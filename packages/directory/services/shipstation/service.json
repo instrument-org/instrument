@@ -1,0 +1,19 @@
+{
+  "slug": "shipstation",
+  "name": "ShipStation",
+  "tagline": "Orders, shipments, and labels.",
+  "benefit": "see which orders still have to ship",
+  "description": "Shipping for online stores: orders from every store in one place, shipments, and labels. Reached on the web: the user signs in to shipstation.com in Instrument's browser.",
+  "domain": "shipstation.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://ship.shipstation.com",
+  "category": "stores",
+  "aliases": ["ship station"],
+  "tier": "listed",
+  "examples": [
+    "Which orders haven’t shipped?",
+    "What did we spend on shipping this month?",
+    "Find the tracking number for this order"
+  ]
+}

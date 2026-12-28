@@ -68,6 +68,19 @@ export function startBashWorker({ name }: { name: string }): BashWorker {
     },
     // A utility process never keeps the app from quitting.
     ref: () => undefined,
+    // The shell takes no notice of the signal `kill` sends, except on Windows,
+    // where it ends the process outright.
+    terminate: () => {
+      if (child.pid === undefined || process.platform === "win32") {
+        child.kill();
+        return;
+      }
+      try {
+        process.kill(child.pid, "SIGKILL");
+      } catch {
+        // Already gone.
+      }
+    },
     unref: () => undefined,
   };
 }

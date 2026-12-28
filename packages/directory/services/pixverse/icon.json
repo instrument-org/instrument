@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://cdn.pixverse.ai/media/pixverse/favicon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "62b7710e71d13ff20c6e35f60bfa29c27c609caec48484eaec2ded12767e9180",
+    "ink": {
+      "height": 1,
+      "light": 0.185,
+      "solidity": 0.959,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

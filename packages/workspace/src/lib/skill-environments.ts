@@ -37,6 +37,18 @@ const ENVIRONMENT_FORMAT = 2;
  */
 const SHIPPED_ENVIRONMENT_PREFIX = "shipped-";
 
+/** The names {@link environmentDir} gives. */
+const ENVIRONMENT_NAME = new RegExp(
+  `^(?:${SHIPPED_ENVIRONMENT_PREFIX})?[0-9a-f]{16}$`,
+);
+
+/**
+ * How long an environment no installed skill here uses stays after its last
+ * use. The folder is shared: another workspace, or another version of the
+ * app, may have the skill that does.
+ */
+const UNUSED_ENVIRONMENT_MS = 14 * 24 * 60 * 60 * 1000;
+
 /** Long enough for a cold cache to fetch a skill's wheels on a slow connection. */
 const BUILD_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -54,6 +66,7 @@ export const SKILL_SETUP_LIMIT_MS =
 
 const PYTHON_PROJECT_FILE = "pyproject.toml";
 const PYTHON_LOCKFILE = "uv.lock";
+const NODE_PROJECT_FILE = "package.json";
 const NODE_MODULES = "node_modules";
 
 /** The site-packages folder the layer's `sitecustomize` adds. */
@@ -300,7 +313,11 @@ export async function ensurePythonEnvironmentHere({
         return undefined;
       },
     ));
-  return error ? { error } : { venv: target };
+  if (error) {
+    return { error };
+  }
+  await markUsed(target);
+  return { venv: target };
 }
 
 /**
@@ -346,11 +363,7 @@ export async function ensureNodeEnvironment({
   skillDir: AbsolutePath;
 }): Promise<{ dir: AbsolutePath } | { error: VenvError }> {
   const shipped = shippedSkill(skillDir);
-  const target = environmentDir(
-    shipped,
-    "node",
-    await getSkillPackageFingerprint(skillDir),
-  );
+  const target = await nodeEnvironmentOf(skillDir);
   const error = await untilAborted(
     buildOnce(
       target,
@@ -360,7 +373,89 @@ export async function ensureNodeEnvironment({
     signal,
     (cancelled) => cancelled,
   );
-  return error ? { error } : { dir: target };
+  if (error) {
+    return { error };
+  }
+  await markUsed(target);
+  return { dir: target };
+}
+
+async function nodeEnvironmentOf(skillDir: AbsolutePath) {
+  return environmentDir(
+    shippedSkill(skillDir),
+    "node",
+    await getSkillPackageFingerprint(skillDir),
+  );
+}
+
+/**
+ * Dates an environment's folder to its last use, which
+ * {@link removeUnusedSkillEnvironments} goes by. One that can't be dated
+ * still runs.
+ */
+async function markUsed(environment: AbsolutePath) {
+  const now = new Date();
+  await fs.utimes(environment, now, now).catch(() => undefined);
+}
+
+/**
+ * Removes the environments that no skill installed here uses and that
+ * nothing has used for two weeks, such as the ones a skill's older versions
+ * locked. One needed again is built again. Runs once the app's skills are in
+ * place, since a skill missing from its folder counts as not installed.
+ */
+export async function removeUnusedSkillEnvironments(): Promise<void> {
+  const dir = environmentsDir();
+  await removeAbandoned(dir);
+  const old: AbsolutePath[] = [];
+  for (const name of await fs.readdir(dir).catch(() => [])) {
+    const environment = AbsolutePathSchema.parse(path.join(dir, name));
+    if (ENVIRONMENT_NAME.test(name) && (await isLongUnused(environment))) {
+      old.push(environment);
+    }
+  }
+  if (old.length === 0) {
+    return;
+  }
+  const inUse = await installedSkillEnvironments();
+  for (const environment of old) {
+    // Read again, since a chat may have used it while the skills were read.
+    if (!inUse.has(environment) && (await isLongUnused(environment))) {
+      // Windows deletes no program that is running, so what is left of one
+      // still running goes at a later launch (`removeAbandoned`).
+      await removeEnvironment(environment).catch(() => undefined);
+    }
+  }
+}
+
+async function isLongUnused(environment: AbsolutePath) {
+  const stats = await fs.stat(environment).catch(() => undefined);
+  return (
+    stats !== undefined && Date.now() - stats.mtimeMs > UNUSED_ENVIRONMENT_MS
+  );
+}
+
+/** Every environment the skills the app ships and the workspace's own run in, built or not. */
+async function installedSkillEnvironments(): Promise<Set<AbsolutePath>> {
+  const environments = new Set([siteLayerDir()]);
+  for (const root of [
+    runtimeLayout(getWorkspaceConfig().runtimeDir).skills,
+    getWorkspaceSkillsDir(),
+  ]) {
+    // A folder that is there and can't be read fails the whole cleanup,
+    // since its skills would count as gone.
+    for (const name of existsSync(root) ? await fs.readdir(root) : []) {
+      const skillDir = AbsolutePathSchema.parse(path.join(root, name));
+      const python = await pythonEnvironmentOf(skillDir);
+      if (python) {
+        environments.add(python);
+      }
+      if (existsSync(path.join(skillDir, NODE_PROJECT_FILE))) {
+        environments.add(await nodeEnvironmentOf(skillDir));
+      }
+    }
+  }
+  return environments;
 }
 
 /**
@@ -507,9 +602,7 @@ async function swapInto(
     if (usable(target)) {
       return;
     }
-    const stale = `${path.join(path.dirname(target), `.${path.basename(target)}`)}.stale-${process.pid}-${randomUUID()}`;
-    await fs.rename(target, stale);
-    await fs.rm(stale, { force: true, recursive: true });
+    await removeEnvironment(target);
   }
   try {
     await fs.rename(staging, target);
@@ -520,7 +613,14 @@ async function swapInto(
   }
 }
 
-/** What a build or a swap left behind when its process ended mid-way. */
+/** Set aside under another name first, so no reader sees half of one. */
+async function removeEnvironment(environment: AbsolutePath) {
+  const stale = `${path.join(path.dirname(environment), `.${path.basename(environment)}`)}.stale-${process.pid}-${randomUUID()}`;
+  await fs.rename(environment, stale);
+  await fs.rm(stale, { force: true, recursive: true });
+}
+
+/** What a build or a removal left behind when its process ended mid-way. */
 async function removeAbandoned(dir: string) {
   const entries = await fs.readdir(dir).catch(() => []);
   for (const entry of entries) {

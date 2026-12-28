@@ -21,7 +21,7 @@ import { tabStanding } from "../capabilities/window";
 import { actsIn, pageOfTab } from "../tab-activity";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { buildWorkspaceFsLayout } from "../workspace-fs-layout";
-import { BrowserTargetIdSchema, browserTargetOf } from "../../types";
+import { browserTargetOf } from "../../types";
 import { createWindowCommand } from "./window";
 
 const chatId = ChatIdSchema.parse("window-command-chat");
@@ -141,26 +141,6 @@ vi.mock(import("../chat/open-tabless-page"), async (importOriginal) => ({
     openedTabless.push(url);
     const tabId = StoreId.TabSchema.parse("tab_01M8FKN7EM04DCR24XDM65DP1F");
     return Promise.resolve({ tabId, targetId: browserTargetOf(tabId) });
-  },
-}));
-
-// The tab reuse picks for a page, by its address: none unless a test offers one.
-const reuses = new Map<string, string>();
-vi.mock(import("../chat/tab-reuse"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  tabToReuse: ({ url }) => {
-    const id = reuses.get(url);
-    return Promise.resolve(
-      id === undefined
-        ? undefined
-        : {
-            id,
-            site: "www.zendesk.com",
-            targetId: BrowserTargetIdSchema.parse(id),
-            title: "Suite plans",
-            url: "https://www.zendesk.com/pricing/",
-          },
-    );
   },
 }));
 
@@ -660,7 +640,6 @@ beforeEach(() => {
   chatAlone = false;
   unshownTabs.clear();
   workedIn.clear();
-  reuses.clear();
   ownOutOfSight = undefined;
   holders.clear();
   pageUrls = [];
@@ -945,69 +924,6 @@ describe("window show, for something new", () => {
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toBe("Opened https://example.com/.\n");
-  });
-});
-
-describe("window show --behind of a site the group has a tab on", () => {
-  const OTHER_PAGE = "https://www.zendesk.com/plans/";
-
-  it("goes there in that tab, saying what it showed and the flag for a tab of its own", async () => {
-    reuses.set(OTHER_PAGE, pageTab);
-
-    const result = await run({}, "show", OTHER_PAGE, "--behind");
-
-    expect(asked.find(({ action }) => action.kind !== "list")?.action).toEqual({
-      kind: "replace",
-      tabId: pageTab,
-      target: { kind: "page", url: OTHER_PAGE },
-    });
-    expect(pinnedList(result.stdout)).toMatchInlineSnapshot(`
-      "Went to https://www.zendesk.com/plans/ in tab <page>, the group's www.zendesk.com tab (it showed "Suite plans"): showing on the right side, beside you. \`--new\` opens a tab of its own.
-      "
-    `);
-  });
-
-  it("goes there in the chat's page with no tab on that site, still with none", async () => {
-    const tablessTab = StoreId.TabSchema.parse(
-      "tab_01M8FKN7EM04DCR24XDM65DP1G",
-    );
-    tabless.tablessPages.keep({ chatId, tabId: tablessTab, url: OTHER_PAGE });
-    reuses.set(OTHER_PAGE, tablessTab);
-    chatAlone = true;
-
-    const result = await run({}, "show", OTHER_PAGE, "--behind");
-
-    expect(asked.map(({ action }) => action.kind)).toEqual(["list"]);
-    expect(openedTabless).toEqual([]);
-    expect(result.stdout).toMatchInlineSnapshot(`
-      "Went to https://www.zendesk.com/plans/ in tab tab_01M8FKN7EM04DCR24XDM65DP1G, the chat's www.zendesk.com page (it showed "Suite plans"): in no tab, out of the user's sight; it gets a tab beside you when you click or type in it, or with \`instrument window show tab_01M8FKN7EM04DCR24XDM65DP1G\`. \`--new\` opens a page of its own.
-      "
-    `);
-  });
-
-  it.each([
-    { args: [OTHER_PAGE, "--behind", "--new"], case: "--new" },
-    { args: [OTHER_PAGE], case: "a page shown without --behind" },
-    {
-      args: [OTHER_PAGE, "https://example.com/", "--behind"],
-      case: "several shown side by side",
-    },
-  ])("opens a tab of its own for $case", async ({ args }) => {
-    reuses.set(OTHER_PAGE, pageTab);
-
-    await run({}, "show", ...args);
-
-    expect(asked.map(({ action }) => action.kind)).not.toContain("replace");
-  });
-
-  it("opens a tab of its own where the window would not change that one", async () => {
-    reuses.set(OTHER_PAGE, pageTab);
-    workedIn.set(pageTab, pageTab);
-
-    const result = await run({}, "show", OTHER_PAGE, "--behind");
-
-    expect(result.exitCode).toBe(0);
-    expect(asked.map(({ action }) => action.kind)).toContain("open");
   });
 });
 
@@ -2107,19 +2023,29 @@ describe("window group, move, history and restore", () => {
   });
 
   it("lists History newest first, the closed entries by the id restore takes", async () => {
-    const result = await run({}, "history", "--limit", "5");
+    const result = await run({}, "history", "--limit", "2");
 
     expect(result.exitCode).toBe(0);
     expect(asked[0]?.action).toEqual({
       closedOnly: false,
       kind: "history",
-      limit: 5,
+      limit: 3,
     });
+    expect(result.stderr).toBe("");
     expect(result.stdout).toMatchInlineSnapshot(`
       "tab_closed1  2026-11-15T09:30:00.000Z  closed tab group: Trip planning (3 tabs)
       2026-11-15T09:20:00.000Z  visited: Example Domain (example.com)  https://example.com/
       "
     `);
+  });
+
+  it("says when History has more rows than the limit", async () => {
+    const result = await run({}, "history", "--limit", "1");
+
+    expect(result.stdout.trim().split("\n")).toHaveLength(1);
+    expect(result.stderr).toBe(
+      "Showing the first 1 rows; there are more. --limit 5 shows more of them.\n",
+    );
   });
 
   it("lists only what was closed while the user keeps their history from chats", async () => {
@@ -2625,9 +2551,7 @@ describe("history --site", () => {
     );
 
     expect(result.stdout.trim().split("\n")).toHaveLength(2);
-    expect(limits).toEqual([
-      30, 60, 120, 240, 480, 960, 1920, 3840, 7680, 10_000,
-    ]);
+    expect(limits).toEqual([40, 80, 160, 320, 640, 1280, 2560, 5120, 10_000]);
   });
 });
 

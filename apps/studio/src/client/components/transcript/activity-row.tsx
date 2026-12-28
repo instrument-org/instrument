@@ -7,7 +7,6 @@ import {
   activityLine,
   type ActivityRow,
   type ChatId,
-  countsLine,
   foldedActivityLines,
   imageModelName,
   type SessionMessagePart,
@@ -17,8 +16,9 @@ import {
   type ToolName,
   type Turn,
   type TurnStep,
+  splitWay,
 } from "@instrument-org/workspace/client";
-import { OUR_MODELS } from "@instrument-org/shared";
+import { shownName, OUR_MODELS } from "@instrument-org/shared";
 import { BrainIcon } from "@phosphor-icons/react/Brain";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -35,7 +35,7 @@ import { ModelMakerIcon } from "../model-maker-icon";
 import { FileTypeIcon, resolveFileTypeIcon } from "../extend/file-system-icons";
 import { useMaterialFileIconSprite } from "../extend/material-file-icons";
 import { AppChipIcon } from "../inline-link";
-import { segmentsOf } from "@/shared/window/host-path";
+import { AccountIcon } from "../window/account-mark";
 import { AppIcon } from "../window/app-icon";
 import { isSiteOf, useAppsBySlug } from "../window/apps-by-slug";
 import { SessionMarkdown } from "../session-markdown";
@@ -186,7 +186,7 @@ export function RowLine({
  * arrives. Those already there when the row is drawn stay put.
  */
 export function Badges({
-  apps,
+  apps: reached,
   files = [],
   imageModels = [],
   moreSites = 0,
@@ -203,6 +203,7 @@ export function Badges({
 }) {
   const isReduced = useReducedMotion();
   const appsBySlug = useAppsBySlug();
+  const apps = appsReached(reached);
   // Files are put in kinds again once Material's icons arrive.
   useMaterialFileIconSprite();
   // A site of an app the row reached is left to the app's mark, which
@@ -224,7 +225,7 @@ export function Badges({
       ...apps.map((app) => ({
         icon: <AppChipIcon slug={app} />,
         key: app,
-        names: [appsBySlug.get(app)?.name ?? app],
+        names: [appsBySlug.get(app)?.title ?? appsBySlug.get(app)?.name ?? app],
       })),
       ...imageModels.map(({ model }) => ({
         icon: <ImageModelMark model={model} />,
@@ -288,7 +289,7 @@ function fileKinds(
 ): { key: string; names: string[] }[] {
   const kinds = new Map<string, string[]>();
   for (const file of files) {
-    const name = segmentsOf(file).at(-1) ?? file;
+    const name = shownName(file);
     const key = `file:${resolveFileTypeIcon(name).name}`;
     kinds.set(key, [...(kinds.get(key) ?? []), name]);
   }
@@ -415,19 +416,26 @@ function StepMark({
       {warns ? (
         <WarningMark />
       ) : lead ? (
-        <span aria-label={lead.name} className="flex" role="img">
-          <AppIcon
-            icon={lead.icon}
-            name={lead.name}
-            site={lead.site}
-            size="sm"
-          />
+        <span aria-label={lead.title ?? lead.name} className="flex" role="img">
+          <AccountIcon face={lead.face}>
+            <AppIcon
+              icon={lead.icon}
+              name={lead.name}
+              site={lead.site}
+              size="sm"
+            />
+          </AccountIcon>
         </span>
       ) : (
         Icon && <Icon className="size-4" />
       )}
     </span>
   );
+}
+
+/** The apps some calls reached, each once, whichever of its connections (`asana.api`) each went through. */
+function appsReached(names: readonly string[]): string[] {
+  return [...new Set(names.map((name) => splitWay(name).app))];
 }
 
 /**
@@ -437,10 +445,11 @@ function StepMark({
  * doesn't know, which has no logo.
  */
 function useLeadApp(
-  apps: readonly string[],
+  reached: readonly string[],
   isMarkTaken: boolean,
 ): { lead: string | undefined; rest: readonly string[] } {
   const appsBySlug = useAppsBySlug();
+  const apps = appsReached(reached);
   const [first] = apps;
   return isMarkTaken || first === undefined || !appsBySlug.has(first)
     ? { lead: undefined, rest: apps }
@@ -480,7 +489,6 @@ export function ActivityRowView({
   const steps = row.steps.filter((step) => step.tool !== "reasoning");
   const current = row.steps.findLast((step) => step.explanation !== undefined);
   const lastStep = steps.at(-1);
-  const counts = countsLine(row.counts);
   const opened = thought ? [...row.steps, thought] : row.steps;
   // Its line is its one call's own, so it opens straight onto that call.
   const isOneCall = opened.length === 1 && !(row.title && isWarned(opened[0]));
@@ -524,12 +532,7 @@ export function ActivityRowView({
       }}
       places={<Badges apps={rest} files={row.files} sites={row.sites} />}
       right={
-        <>
-          {counts && <span>{counts}</span>}
-          {isLive && (
-            <span>{formatElapsed(now - row.startedAt.getTime())}</span>
-          )}
-        </>
+        isLive && <span>{formatElapsed(now - row.startedAt.getTime())}</span>
       }
       rollKey={isLive ? rollKey : undefined}
     >
@@ -629,16 +632,12 @@ export function FoldedActivityView({
   chatId: ChatId;
   row: ActivityRow;
 }) {
-  const counts = countsLine(row.counts);
   const { heading, lines } = foldedActivityLines(row);
   return (
     <div className="flex min-w-0 flex-col">
       {heading !== undefined && (
         <p className="flex h-7 min-w-0 items-center gap-2 text-xs text-muted-foreground">
           <span className="min-w-0 truncate">{heading}</span>
-          {counts && (
-            <span className="shrink-0 text-faint-foreground">{counts}</span>
-          )}
         </p>
       )}
       {lines.map((line, index) =>
@@ -828,20 +827,7 @@ function StepPartDetail({ chatId, step }: { chatId: ChatId; step: TurnStep }) {
       />
     );
   }
-  const counts = countsLine(step.facts?.counts ?? []);
-  const apps = [...new Set((step.facts?.apps ?? []).map((call) => call.app))];
-  return (
-    <>
-      <ToolCallBody chatId={chatId} onRetry={onRetry} part={part} />
-      {/* What the call did in the apps it reached, as its row counts it. */}
-      {counts && (
-        <p className="mt-1.5 flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
-          <Badges apps={apps} sites={[]} />
-          <span className="text-faint-foreground">{counts}</span>
-        </p>
-      )}
-    </>
-  );
+  return <ToolCallBody chatId={chatId} onRetry={onRetry} part={part} />;
 }
 
 /**

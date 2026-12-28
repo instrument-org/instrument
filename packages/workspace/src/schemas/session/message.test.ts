@@ -932,6 +932,103 @@ describe("SessionMessage.toModelMessages", () => {
     `);
   });
 
+  it("sends a shown picture after the note, and only its path where the request has none", async () => {
+    const { messageMetadata, partMetadata } = baseMetadata();
+    const url = "data:image/png;base64,QUJD";
+    const file = (
+      filename: string,
+      shown?: { height: number; width: number },
+    ) => ({
+      filename,
+      filePath: `attachments/${filename}`,
+      mimeType: "image/png",
+      modifiedAt: 0,
+      size: 18_545,
+      ...(shown && { shown }),
+    });
+    const userTurn = async (pictures: Map<string, string>) => {
+      const [message] = await SessionMessage.toModelMessages(
+        [
+          {
+            id: StoreId.newMessageId(),
+            metadata: messageMetadata,
+            parts: [
+              { metadata: partMetadata, text: "what is this", type: "text" },
+              SessionMessagePart.coerce({
+                data: {
+                  files: [
+                    file("photo.png", { height: 3000, width: 4000 }),
+                    file("in-place.png"),
+                    file("icon.png", { height: 64, width: 64 }),
+                  ],
+                },
+                metadata: partMetadata,
+                type: "data-attachments",
+              }),
+            ],
+            role: "user",
+          },
+        ],
+        TOOLS_FOR_MODEL_OUTPUT,
+        { pictures },
+      );
+      return Array.isArray(message?.content) ? message.content.slice(3) : [];
+    };
+
+    expect(
+      await userTurn(
+        new Map([
+          ["attachments/icon.png", url],
+          ["attachments/photo.png", url],
+        ]),
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        {
+          "text": "<uploaded_files>
+      The user uploaded these files with this message. They are now available at the paths listed below. Assume they are directly relevant to the user's request.
+      - \`attachments/photo.png\` (18KB), shown below at 1269x952, scaled down from 4000x3000 on disk
+      - \`attachments/in-place.png\` (18KB)
+      - \`attachments/icon.png\` (18KB), shown below at 64x64
+      You can already see each picture marked as shown below, unless a line in its place says it was left out. Read a picture you can see only to zoom in with \`region\`.
+      </uploaded_files>",
+          "type": "text",
+        },
+        {
+          "data": {
+            "type": "url",
+            "url": "data:image/png;base64,QUJD",
+          },
+          "filename": undefined,
+          "mediaType": "image/png",
+          "type": "file",
+        },
+        {
+          "data": {
+            "type": "url",
+            "url": "data:image/png;base64,QUJD",
+          },
+          "filename": undefined,
+          "mediaType": "image/png",
+          "type": "file",
+        },
+      ]
+    `);
+    expect(await userTurn(new Map())).toMatchInlineSnapshot(`
+      [
+        {
+          "text": "<uploaded_files>
+      The user uploaded these files with this message. They are now available at the paths listed below. Assume they are directly relevant to the user's request.
+      - \`attachments/photo.png\` (18KB)
+      - \`attachments/in-place.png\` (18KB)
+      - \`attachments/icon.png\` (18KB)
+      </uploaded_files>",
+          "type": "text",
+        },
+      ]
+    `);
+  });
+
   // A file whose path was kept as the shell spelled it is named by that path
   // alone, so the note reads the same on every computer and after a move.
   it("names a file by the path it was sent at, whatever this computer's folders are", async () => {

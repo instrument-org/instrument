@@ -1,5 +1,5 @@
+import { shownName } from "@instrument-org/shared";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
-import { nameOf } from "@/shared/window/host-path";
 import { rpcClient } from "@/client/rpc/client";
 import {
   skipToken,
@@ -200,7 +200,7 @@ export function sharedApps(answers: readonly OpenCandidate[][]) {
 
 /** A path's extension, lowercased, or "" for a name without one. */
 function extensionOf(hostPath: string) {
-  const name = nameOf(hostPath);
+  const name = shownName(hostPath);
   const dot = name.lastIndexOf(".");
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
 }

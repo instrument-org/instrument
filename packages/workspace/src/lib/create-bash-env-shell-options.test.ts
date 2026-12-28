@@ -108,3 +108,25 @@ it.each([
     expect(await run(command)).toEqual({ exitCode: 2, stderr, stdout: "" });
   },
 );
+
+// Guards the command name part of the same patch: unpatched, each is one
+// command name with a space in it, not found at exit 127.
+it.each([`run="echo hi"; $run there`, `f() { "$@"; }; f echo hi there`])(
+  "splits a command held in a variable: %s",
+  async (command) => {
+    expect(await run(command)).toEqual({
+      exitCode: 0,
+      stderr: "",
+      stdout: "hi there\n",
+    });
+  },
+);
+
+// Guards the env exports part of the same patch.
+it("env gives the variables it names to the shell it starts", async () => {
+  expect(await run(`env GREETING=hi sh -c 'echo $GREETING'`)).toEqual({
+    exitCode: 0,
+    stderr: "",
+    stdout: "hi\n",
+  });
+});

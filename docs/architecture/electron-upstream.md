@@ -13,7 +13,7 @@ What Studio leaves to Electron and Chromium, what it sets itself, and what to re
 
 1. **Read Electron's breaking changes** for every major version crossed (`breaking-changes.md`, in the docs folder of the `electron` reference) and the release notes of the version taken.
 2. **Read VS Code's startup switches.** `src/mainImpl.ts` in the `vscode` reference sets `enable-features`, `disable-features` and `disable-blink-features`, each entry with the Chromium or VS Code issue behind it. A switch added or dropped there since the last upgrade is a regression met on that Chromium across far more machines than Studio runs on, and the history of that file names the commit and the issue. The other apps in the `electron-apps` reference set are worth the same read when a problem is already in hand.
-3. **Check each switch the app sets** against the reason beside it: the feature may have shipped, been renamed, or stopped reading the setting.
+3. **Check each switch the app sets** against the reason beside it: the feature may have shipped, been renamed, or stopped reading the setting. `FedCm` is off because Electron has no account chooser: once it has one, turn the feature back on and sign in with Google on a site that uses it.
 4. **Boot on each platform and read the `GpuStatus` line.** It should say `accelerated` wherever it did before. Then start once with `disable-hardware-acceleration` on and confirm the app opens in software.
 5. **Check again every finding and follow-up that names an upstream issue**: `rg -l 'electron/electron#|issues.chromium.org' docs/findings docs/follow-ups`.
 

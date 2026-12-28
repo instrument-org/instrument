@@ -123,6 +123,7 @@ import {
   takeEarlyWindow,
 } from "@/electron-main/windows/early-window";
 import { syncCaptionOverlay } from "@/electron-main/windows/caption-buttons";
+import { followAppZoom } from "@/electron-main/windows/app-zoom";
 import { setTrafficLightForZoom } from "@/electron-main/windows/traffic-lights";
 import {
   otherStripShowing,
@@ -137,7 +138,14 @@ import { windowOnActiveSpace } from "@/electron-main/windows/window-on-space";
 import { macIsOnActiveSpace } from "@/electron-main/lib/mac-native";
 import { createWaitingSpare } from "@/electron-main/windows/waiting-spare";
 import { commandWindow } from "@/electron-main/windows/window-command";
-import { trackWindowBounds } from "@/electron-main/windows/window-bounds";
+import {
+  goBackToFullScreen,
+  returnToFullScreen,
+} from "@/electron-main/windows/full-screen-return";
+import {
+  noteMadeAt,
+  trackWindowBounds,
+} from "@/electron-main/windows/window-bounds";
 import { folderHref } from "@/shared/computer-href";
 import { is } from "@electron-toolkit/utils";
 import {
@@ -259,6 +267,14 @@ export function getAppWindow(): BrowserWindow | null {
 /** Every open app window, the one last in front first. */
 export function getAppWindows(): BrowserWindow[] {
   return inFront.filter((window) => !window.isDestroyed());
+}
+
+/** Loads every app window's page again, which hears nothing asked of it until it is up. */
+export function reloadAppWindows() {
+  for (const { webContents } of getAppWindows()) {
+    stopListening(webContents.id);
+    webContents.reload();
+  }
 }
 
 export function isAppWindow(window: BrowserWindow) {
@@ -928,10 +944,17 @@ export function restoreAppWindows({
           front.focus();
         }
       }
+      const focused = BrowserWindow.getFocusedWindow();
+      if (focused) {
+        goBackToFullScreen(focused);
+      }
     };
     for (const window of windows) {
       window.once("ready-to-show", onUp);
     }
+  } else if (front) {
+    // Focused since before boot, where it came up early.
+    goBackToFullScreen(front);
   }
 }
 
@@ -1067,6 +1090,7 @@ export function adoptSpareWindow(adopted: SpareWindow) {
   }
   setWindowState(id, {
     bounds: window.getBounds(),
+    isFullScreen: false,
     isMaximized: window.isMaximized(),
   });
   publisher.publish("windows.changed", null);
@@ -1419,6 +1443,9 @@ function createAppWindow(
     new BrowserWindow(
       appWindowOptions(id, { bounds: bounds ?? remembered.bounds, isSpare }),
     );
+  if (!early) {
+    noteMadeAt(window, bounds ?? remembered.bounds);
+  }
   const webContentsId = window.webContents.id;
   // Named before it loads: its preload asks for what it kept as it does.
   nameAppWindow(webContentsId, id);
@@ -1433,7 +1460,14 @@ function createAppWindow(
 
   const tracked = trackWindowBounds(window, id, {
     isHeld: () => spareOf(webContentsId) !== undefined,
+    opened: {
+      bounds: bounds ?? remembered.bounds,
+      isMaximized: !bounds && remembered.isMaximized,
+    },
   });
+  if (!bounds && remembered.isFullScreen) {
+    returnToFullScreen(window, { isHeld: () => comingToFront !== null });
+  }
   // Moved or resized, maybe, while boot ran.
   if (early) {
     tracked.saveSoon();
@@ -1468,9 +1502,13 @@ function createAppWindow(
     commandWindow(window, { key: { type: "blur" }, type: "pageKey" });
   });
 
-  // Center the lights in the window bar for the zoom the renderer last
-  // reported, so they are in place for the first paint instead of jumping once
-  // this window mounts and syncs its own. Set here rather than through the
+  followAppZoom(window, (zoom) => {
+    setTrafficLightForZoom(window, zoom, WINDOW_CARD_GAP);
+    syncCaptionOverlay(window, zoom);
+  });
+
+  // Center the lights in the window bar for the app's zoom, so they are in
+  // place for the first paint. Set here rather than through the
   // `trafficLightPosition` option, which only applies to frameless windows; this
   // one keeps its macOS frame.
   setTrafficLightForZoom(window, getAppZoom(), WINDOW_CARD_GAP);

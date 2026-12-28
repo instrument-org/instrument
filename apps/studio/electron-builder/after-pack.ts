@@ -15,6 +15,7 @@ import {
   type ElectronPlatform,
   isElectronPlatform,
   resolvePackagedAgentBrowser,
+  resolvePackagedDarkline,
   resolvePackagedFfmpegDir,
   resolvePackagedPnpm,
   resolvePackagedRipgrep,
@@ -27,6 +28,7 @@ import {
   resolveUnpackedDir,
 } from "./paths";
 import { pruneForeignBinaries } from "./prune-foreign-binaries";
+import { stripSymbols } from "./strip-symbols";
 import {
   pruneGitTooling,
   relinkGitBuiltins,
@@ -38,6 +40,7 @@ import {
 } from "./third-party-licenses";
 import { verifyAgentBrowserBinary } from "./verify-agent-browser";
 import { findStrayAsarFiles } from "./verify-asar-files";
+import { verifyDarklineBinary } from "./verify-darkline";
 import { verifyFfmpegBinary, verifyFfmpegTree } from "./verify-ffmpeg";
 import { writeThirdPartyNotices } from "./third-party-notices";
 import {
@@ -55,12 +58,14 @@ import { verifyUvBinary } from "./verify-uv";
 export function runAfterPack(context: AfterPackContext) {
   pruneForeignPackagedBinaries(context);
   pruneUnreachableGitTooling(context);
+  stripPackagedPrograms(context);
   verifyPackagedAsarFiles(context);
   verifyPackagedAgentBrowser(context);
   verifyPackagedRipgrep(context);
   verifyPackagedUv(context);
   verifyPackagedUutils(context);
   verifyPackagedSevenZip(context);
+  verifyPackagedDarkline(context);
   verifyPackagedDataTools(context);
   verifyPackagedDictationEngine(context);
   verifyPackagedPnpm(context);
@@ -204,6 +209,33 @@ function pruneUnreachableGitTooling(context: AfterPackContext) {
       `afterPack: relinked ${relinked.length} git builtins that were copies of their target`,
     );
   }
+}
+
+/**
+ * Strips the programs whose makers ship them with symbols. The rest have none
+ * to take, and ffmpeg's are checked against the hashes they are pinned to.
+ * Runs before the checks that start each program, so those start what ships.
+ */
+function stripPackagedPrograms(context: AfterPackContext) {
+  const platformName = context.electronPlatformName;
+  if (!isElectronPlatform(platformName) || platformName !== process.platform) {
+    return;
+  }
+  const { appOutDir } = context;
+  const uutils = resolvePackagedUutilsDir(appOutDir, platformName);
+  const sevenZip = resolvePackagedSevenZipDir(appOutDir, platformName);
+  let taken = 0;
+  for (const file of [
+    resolvePackagedDarkline(appOutDir, platformName),
+    ...expectedUutils(platformName).map((name) => path.join(uutils, name)),
+    ...expectedSevenZip(platformName).map((name) => path.join(sevenZip, name)),
+  ]) {
+    // One that is missing is reported by its own check.
+    if (existsSync(file)) {
+      taken += stripSymbols(file, platformName);
+    }
+  }
+  console.log(`afterPack: stripped ${taken} bytes of symbols`);
 }
 
 function verifyPackagedAsarFiles(context: AfterPackContext) {
@@ -490,6 +522,20 @@ function verifyPackagedDictationEngine(context: AfterPackContext) {
   });
   console.log(
     `afterPack: verified the dictation engine at ${dir} (${libraries.join(", ")})`,
+  );
+}
+
+function verifyPackagedDarkline(context: AfterPackContext) {
+  const platformName = context.electronPlatformName;
+  if (!isElectronPlatform(platformName)) {
+    throw new Error(`Unsupported electron platform: ${platformName}`);
+  }
+  const binaryPath = resolvePackagedDarkline(context.appOutDir, platformName);
+  const { size, version } = verifyDarklineBinary(binaryPath, {
+    execute: canExecuteForTarget({ arch: context.arch, platformName }),
+  });
+  console.log(
+    `afterPack: verified Darkline at ${binaryPath} (${size} bytes, ${version ?? "size-only"})`,
   );
 }
 

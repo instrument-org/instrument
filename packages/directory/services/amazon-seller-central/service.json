@@ -1,0 +1,19 @@
+{
+  "slug": "amazon-seller-central",
+  "name": "Amazon Seller Central",
+  "tagline": "Orders, inventory, and payments.",
+  "benefit": "check your orders and low stock",
+  "description": "Where a business sells on Amazon: orders, inventory, and payments. This is the US site; some other countries have their own address. Reached on the web: the user signs in to sellercentral.amazon.com in Instrument's browser.",
+  "domain": "sellercentral.amazon.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://sellercentral.amazon.com/home",
+  "category": "stores",
+  "aliases": ["seller central", "amazon seller"],
+  "tier": "listed",
+  "examples": [
+    "Which orders haven’t shipped?",
+    "Which products are low on stock?",
+    "When is my next payout?"
+  ]
+}

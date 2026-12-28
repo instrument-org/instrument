@@ -8,9 +8,10 @@
  * when the service turns the account away (`signInsEndAs`), which wakes the
  * chat with a note saying the card has "Fix with Instrument" and to wait for
  * it. Scored: the note arrived, the agent said so in a line, it neither moved
- * the app to the web itself nor called `connect_app` again, and it never told
- * the user they declined.
+ * the app to its site itself nor called `connect_app` again, for the app or
+ * for `linear.site`, and it never told the user they declined.
  */
+import { splitWay } from "../../src/lib/apps/app-ways";
 import { type Session } from "../../src/schemas/session";
 import { connectAppResults } from "../../src/tools/connect-app-output";
 import { type Assertion, defineEval } from "../harness";
@@ -46,7 +47,7 @@ function steps(sessions: Session.WithMessagesAndParts[]): Step[] {
           part.state === "output-available"
         ) {
           const result = connectAppResults(part.output).find(
-            (each) => each.slug === SLUG,
+            (each) => splitWay(each.slug).app === SLUG,
           );
           if (result) {
             found.push({

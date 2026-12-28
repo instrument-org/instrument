@@ -794,9 +794,12 @@ export async function createEditorSession(options: EditorSessionOptions) {
 function askBadge(n: number) {
   const badge = document.createElement("span");
   badge.className = "md-ask-badge";
-  badge.contentEditable = "false";
   badge.textContent = String(n);
-  return badge;
+  const slot = document.createElement("span");
+  slot.className = "md-ask-slot";
+  slot.contentEditable = "false";
+  slot.append(badge);
+  return slot;
 }
 
 /**

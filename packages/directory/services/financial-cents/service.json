@@ -1,0 +1,32 @@
+{
+  "slug": "financial-cents",
+  "name": "Financial Cents",
+  "tagline": "Client work for accounting firms.",
+  "benefit": "check deadlines and client tasks",
+  "description": "Financial Cents is practice management software for accounting and bookkeeping firms: projects, client tasks, time, and billing.",
+  "domain": "financial-cents.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Financial Cents MCP server",
+      "endpoint": "https://app.financial-cents.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.financial-cents.com",
+  "category": "tasks",
+  "tier": "listed",
+  "examples": [
+    "Which work is due this week?",
+    "Which clients haven’t answered us?",
+    "Who on the team has too much work?"
+  ],
+  "docsUrl": "https://financial-cents.com/mcp/"
+}

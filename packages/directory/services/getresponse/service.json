@@ -1,0 +1,32 @@
+{
+  "slug": "getresponse",
+  "name": "GetResponse",
+  "tagline": "Email marketing and landing pages.",
+  "benefit": "check your campaigns and contacts",
+  "description": "GetResponse is email marketing software: newsletters, automation, landing pages, contacts, and webinars.",
+  "domain": "getresponse.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "GetResponse MCP server",
+      "endpoint": "https://mcp.getresponse.com/",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.getresponse.com",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "How did my last newsletter do?",
+    "How many subscribers did I gain this month?",
+    "Draft a welcome email"
+  ],
+  "docsUrl": "https://www.getresponse.com/help/how-to-connect-getresponse-mcp-to-your-ai-application.html"
+}

@@ -32,12 +32,9 @@ let animations: { cancel: () => void; keyframes: unknown; on: Element }[] = [];
  */
 function draw({
   cards,
-  layoutWidth,
   pictures,
 }: {
   cards: Box[];
-  /** The first side's width in layout px, its width on screen over the window's zoom. */
-  layoutWidth?: number;
   pictures: { natural: [number, number]; tab: string }[];
 }) {
   const group = document.createElement("div");
@@ -49,7 +46,7 @@ function draw({
     place(side, box);
     if (at === 0) {
       Object.defineProperty(side, "offsetWidth", {
-        value: layoutWidth ?? box.width,
+        value: box.width,
       });
     }
     group.append(side);
@@ -68,6 +65,8 @@ function draw({
       naturalHeight: { value: natural[1] },
       naturalWidth: { value: natural[0] },
     });
+    // The card shows the picture from 20px down.
+    place(image, { height: 320, left: 500 + at * 210, top: 180, width: 226 });
     box.append(image);
     holder.append(box);
   }
@@ -157,22 +156,13 @@ describe("takePictures", () => {
   });
 
   it.each([
-    { covered: 1168, name: "wider", natural: 1168, widerBy: 264, zoom: 1 },
-    { covered: 904, name: "narrower", natural: 640, widerBy: -264, zoom: 1 },
-    // On screen the window's zoom scales what the side panel takes.
-    {
-      covered: 1432,
-      name: "wider, zoomed",
-      natural: 1432,
-      widerBy: 264,
-      zoom: 2,
-    },
+    { covered: 1168, name: "wider", natural: 1168, widerBy: 264 },
+    { covered: 904, name: "narrower", natural: 640, widerBy: -264 },
   ])(
     "lands a picture in a group that comes up $name",
-    ({ covered, natural, widerBy, zoom }) => {
+    ({ covered, natural, widerBy }) => {
       const holder = draw({
         cards: [ONE_SIDE],
-        layoutWidth: ONE_SIDE.width / zoom,
         pictures: [{ natural: [natural, 800], tab: "a" }],
       });
       takePictures(holder, [{ hasTabsRow: false, tab: "a" }], {
@@ -240,6 +230,25 @@ describe("takePictures", () => {
     expect(takePictures(holder, sides, noSplit)).toBeUndefined();
     expect(document.querySelector("[data-tab-pictures-growing]")).toBeNull();
     expect(animations).toEqual([]);
+  });
+
+  it("grows the switch's tab alone from among the others, from where its picture lies", () => {
+    const holder = draw({
+      cards: [ONE_SIDE],
+      pictures: [
+        { natural: [904, 800], tab: "a" },
+        { natural: [904, 800], tab: "b" },
+        { natural: [0, 0], tab: "c" },
+      ],
+    });
+    takePictures(holder, [{ hasTabsRow: false, tab: "b" }], noSplit);
+    expect(landings()).toEqual(["0 0 904 800"]);
+    expect(animations.at(-1)?.keyframes).toEqual({
+      transform: ["translate(382px, 172px) scale(0.25)", "none"],
+    });
+    expect(
+      [...holder.children].map((box) => (box as HTMLElement).style.visibility),
+    ).toEqual(["", "hidden", ""]);
   });
 
   it("grows nothing with reduced motion", () => {

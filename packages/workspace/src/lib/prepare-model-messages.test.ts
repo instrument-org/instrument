@@ -7,6 +7,7 @@ import path from "node:path";
 import { CHAT_FOLDER_NAMES } from "../constants";
 import { workDir } from "./work-dir";
 import { errAsync, ResultAsync } from "neverthrow";
+import { sift } from "radashi";
 import {
   afterEach,
   beforeEach,
@@ -36,9 +37,11 @@ import { liveMessages } from "./chat/activity";
 import { ChatReads } from "./chat-reads";
 import { handoffNotesDir, handoffNotesPath } from "./chat-dir-utils";
 import { ChatWrites } from "./chat-writes";
+import { createMemoryPart } from "./create-memory-part";
 import { TypedError } from "./errors";
 import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
 import { prepareModelMessages, requestNotesIn } from "./prepare-model-messages";
+import { mediaDigest } from "./refused-media";
 import { SESSION_CONTEXT_VERSION } from "./session-baseline";
 import { chatDir, forgetChat, placeChat } from "./record-folders";
 import { SUMMARIZING_LINE } from "./summarizing";
@@ -79,6 +82,21 @@ function withoutProviderOptions(messages: ModelMessage[]) {
       key === "providerOptions" ? undefined : value,
     ),
   ) as unknown;
+}
+
+/** The message of each cache breakpoint a request carries, in order. */
+function markedMessages(messages: ModelMessage[]) {
+  return messages.flatMap((message) =>
+    [
+      message,
+      ...(typeof message.content === "string" ? [] : message.content),
+    ].flatMap((holder) =>
+      "providerOptions" in holder &&
+      holder.providerOptions?.anthropic?.cacheControl
+        ? [message]
+        : [],
+    ),
+  );
 }
 
 /** A tool call id holding what Anthropic's id pattern refuses. */
@@ -190,7 +208,10 @@ describe("prepareModelMessages", () => {
   }
 
   /** An assistant turn whose tool call carries an id and output of our choosing. */
-  function toolCallMessage(output: string): SessionMessage.AssistantWithParts {
+  function toolCallMessage(
+    output: string,
+    toolCallId = HOSTILE_TOOL_CALL_ID,
+  ): SessionMessage.AssistantWithParts {
     const id = StoreId.newMessageId();
     return {
       id,
@@ -217,7 +238,7 @@ describe("prepareModelMessages", () => {
             truncatedByBytes: false,
           },
           state: "output-available",
-          toolCallId: HOSTILE_TOOL_CALL_ID,
+          toolCallId,
           type: "tool-read_file",
         }),
       ],
@@ -422,6 +443,170 @@ describe("prepareModelMessages", () => {
     });
   });
 
+  describe("attached pictures", () => {
+    const seeing = createMockAIGatewayModel({
+      author: "anthropic",
+      contextLength: 1000,
+      features: ["inputImage", "inputText", "outputText", "tools"],
+    });
+
+    /** A message with a picture the chat keeps the only copy of. */
+    async function pictureMessage(
+      text: string,
+    ): Promise<SessionMessage.UserWithParts> {
+      const id = StoreId.newMessageId();
+      const filePath = `${CHAT_FOLDER_NAMES.attachments}/${id}/${text}.png`;
+      const file = path.join(chatDir(chatId), filePath);
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(file, Buffer.from(PNG, "base64"));
+      return {
+        id,
+        metadata: { createdAt: new Date(), sessionId },
+        parts: [
+          { metadata: partMetadata(id), state: "done", text, type: "text" },
+          SessionMessagePart.coerce({
+            data: {
+              files: [
+                {
+                  filename: `${text}.png`,
+                  filePath,
+                  mimeType: "image/png",
+                  modifiedAt: 0,
+                  shown: { height: 1, width: 1 },
+                  size: 68,
+                },
+              ],
+            },
+            metadata: partMetadata(id),
+            type: "data-attachments",
+          }),
+        ],
+        role: "user",
+      };
+    }
+
+    /** The app's own notes after a message another computer sent, on a user message with no words. */
+    function appNote(): SessionMessage.UserWithParts {
+      const id = StoreId.newMessageId();
+      return {
+        id,
+        metadata: { createdAt: new Date(), sessionId },
+        parts: [
+          SessionMessagePart.coerce({
+            data: { date: "2026-10-17" },
+            metadata: partMetadata(id),
+            type: "data-dateChange",
+          }),
+        ],
+        role: "user",
+      };
+    }
+
+    /** Each turn naming an attached picture, and whether the picture goes with it. */
+    function picturesIn(messages: ModelMessage[]) {
+      return messages.flatMap((message) => {
+        if (message.role !== "user" || typeof message.content === "string") {
+          return [];
+        }
+        const text = modelTexts([message]).join("\n");
+        const name = /attachments\/[^/]+\/(\w+)\.png/.exec(text)?.[1];
+        return name === undefined
+          ? []
+          : [
+              {
+                name,
+                saysShown: text.includes("shown below at 1x1"),
+                sent: message.content.some((part) => part.type === "file"),
+              },
+            ];
+      });
+    }
+
+    it("sends one to a model with image input and names it by path to one without", async () => {
+      await save(await pictureMessage("first"));
+
+      expect(picturesIn(await prepare(seeing))).toEqual([
+        { name: "first", saysShown: true, sent: true },
+      ]);
+      expect(
+        picturesIn(await prepare({ ...seeing, features: ["inputText"] })),
+      ).toEqual([{ name: "first", saysShown: false, sent: false }]);
+    });
+
+    it("names one by path once its file is a link or gone", async () => {
+      const message = await pictureMessage("first");
+      await save(message);
+      const file = path.join(
+        chatDir(chatId),
+        CHAT_FOLDER_NAMES.attachments,
+        message.id,
+        "first.png",
+      );
+      const elsewhere = path.join(chatDir(chatId), "elsewhere.png");
+      await fs.rename(file, elsewhere);
+      const byPath = [{ name: "first", saysShown: false, sent: false }];
+
+      expect(picturesIn(await prepare(seeing))).toEqual(byPath);
+      // Windows has no O_NOFOLLOW, so there a link at the file's own name is
+      // opened through (`openOwnFileToRead`).
+      if (process.platform !== "win32") {
+        await fs.symlink(elsewhere, file);
+        expect(picturesIn(await prepare(seeing))).toEqual(byPath);
+      }
+    });
+
+    it("says where one a provider refused was left out, beside a note that allows for it", async () => {
+      await save(await pictureMessage("first"));
+      const failed = failedMessage();
+      await save({
+        ...failed,
+        metadata: {
+          ...failed.metadata,
+          refusedMedia: [mediaDigest(Buffer.from(PNG, "base64"))],
+        },
+      });
+
+      const request = await prepare(seeing);
+
+      expect(picturesIn(request)).toMatchObject([{ sent: false }]);
+      const said = modelTexts(request).join("\n");
+      expect(
+        said
+          .slice(said.indexOf("<uploaded_files>"))
+          .replace(/`[^`]*first\.png`/, "`first.png`"),
+      ).toMatchInlineSnapshot(`
+        "<uploaded_files>
+        The user uploaded these files with this message. They are now available at the paths listed below. Assume they are directly relevant to the user's request.
+        - \`first.png\` (68B), shown below at 1x1
+        You can already see each picture marked as shown below, unless a line in its place says it was left out. Read a picture you can see only to zoom in with \`region\`.
+        </uploaded_files>
+        [image/png omitted: the model's provider refused the request that carried it. If other files were in that request, one of those may be the one it refused: read this one again, by itself, to send it once more. If it is omitted again, convert it to another format and read that, or tell the user it could not be sent.]"
+      `);
+    });
+
+    it("keeps only the newest carried message's picture across a rollover, however many follow", async () => {
+      await save(await pictureMessage("first"));
+      await save(assistantMessage("Looked."));
+      await save(await pictureMessage("second"));
+      await save(appNote());
+      for (let index = 0; index < 4; index++) {
+        await save(assistantMessageWithUsage(`turn ${index}`, 900));
+      }
+      const carried = [
+        { name: "first", saysShown: false, sent: false },
+        { name: "second", saysShown: true, sent: true },
+      ];
+
+      expect(picturesIn(await prepare(seeing))).toEqual(carried);
+
+      await save(await pictureMessage("third"));
+      expect(picturesIn(await prepare(seeing))).toEqual([
+        ...carried,
+        { name: "third", saysShown: true, sent: true },
+      ]);
+    });
+  });
+
   describe("cache breakpoints", () => {
     it("places at most four over a long conversation", async () => {
       // Anthropic accepts four `cache_control` blocks per request and rejects
@@ -434,27 +619,72 @@ describe("prepareModelMessages", () => {
 
       const messages = await prepare();
 
-      let breakpoints = 0;
-      for (const message of messages) {
-        if (message.providerOptions?.anthropic?.cacheControl) {
-          breakpoints++;
-        }
-        if (typeof message.content === "string") {
-          continue;
-        }
-        for (const part of message.content) {
-          if (
-            "providerOptions" in part &&
-            part.providerOptions?.anthropic?.cacheControl
-          ) {
-            breakpoints++;
-          }
-        }
-      }
+      const breakpoints = markedMessages(messages).length;
 
       expect(messages.length).toBeGreaterThan(10);
       expect(breakpoints).toBeGreaterThan(0);
       expect(breakpoints).toBeLessThanOrEqual(4);
+    });
+
+    it("keeps one where the first clearing ends, through later ones", async () => {
+      const steps = Array.from({ length: 6 }, (_, index) =>
+        toolCallMessage(
+          "x".repeat(3000),
+          StoreId.ToolCallSchema.parse(`call/${String(index)}:abc.def`),
+        ),
+      );
+      const idOf = (index: number) => {
+        const id = steps[index]?.id;
+        if (id === undefined) {
+          throw new Error(`No step ${String(index)}`);
+        }
+        return id;
+      };
+      await save(userMessage("Read them all"));
+      for (const step of steps) {
+        await save(step);
+      }
+      /** Clears through step `end` on step `on`, and what is sent then. */
+      const clearedThrough = async (end: number, on: number) => {
+        const saved = await ChatWrites.savePart(
+          {
+            data: { inputsWhole: true, results: 1, through: idOf(end) },
+            metadata: partMetadata(idOf(on)),
+            type: "data-toolResultsCleared",
+          },
+          chatId,
+        );
+        saved._unsafeUnwrap();
+        return prepare();
+      };
+      const resultOf = (message: ModelMessage) =>
+        message.role === "tool"
+          ? message.content.flatMap((part) =>
+              part.type === "tool-result" ? [part.toolCallId] : [],
+            )
+          : [];
+
+      const once = await clearedThrough(1, 4);
+      const twice = await clearedThrough(3, 5);
+
+      for (const messages of [once, twice]) {
+        const marked = markedMessages(messages);
+        expect(marked).toHaveLength(4);
+        expect(marked.flatMap(resultOf)).toContain("call_1_abc_def");
+      }
+      const front = (messages: ModelMessage[]) =>
+        withoutProviderOptions(
+          messages.slice(
+            0,
+            messages.findIndex((message) =>
+              resultOf(message).includes("call_1_abc_def"),
+            ) + 1,
+          ),
+        );
+      expect(front(twice)).toEqual(front(once));
+      expect(withoutProviderOptions(twice)).not.toEqual(
+        withoutProviderOptions(once),
+      );
     });
   });
 
@@ -1215,8 +1445,7 @@ describe("prepareModelMessages", () => {
 
   describe("context budget", () => {
     // 1,000 tokens of window: the reserve caps at a fifth of it, leaving 800
-    // usable, so warn lands at 680 and exhausted at 800. Small enough that a
-    // three-message conversation reaches either.
+    // usable, so a count of 800 fills it.
     const smallWindowModel = createMockAIGatewayModel({ contextLength: 1000 });
 
     /** The boundary the session records, or undefined if it has never reset. */
@@ -1249,13 +1478,6 @@ describe("prepareModelMessages", () => {
         .filter((part) => part.type === "data-contextRollover");
     }
 
-    /** The notice, if this request carries one. */
-    function noticeIn(messages: ModelMessage[]) {
-      return modelTexts(messages).find((text) =>
-        text.includes("<context-budget>"),
-      );
-    }
-
     /** A turn the provider refused for size, which reports no usage at all. */
     function refusedForSize(): SessionMessage.AssistantWithParts {
       const message = assistantMessage("");
@@ -1276,15 +1498,14 @@ describe("prepareModelMessages", () => {
     }
 
     describe("a model whose window is unknown", () => {
-      it("produces no warning and no rollover, however full it is", async () => {
+      it("does not roll over, however full it is", async () => {
         await save(userMessage("First question"));
         for (const text of ["one", "two", "three", "four"]) {
           await save(assistantMessageWithUsage(text, 10_000_000));
         }
 
-        const messages = await prepare(anthropicModel);
+        await prepare(anthropicModel);
 
-        expect(noticeIn(messages)).toBeUndefined();
         expect(await storedBoundary()).toBeUndefined();
       });
 
@@ -1310,37 +1531,19 @@ describe("prepareModelMessages", () => {
     });
 
     describe("a model whose window is known", () => {
-      it("says nothing while there is room", async () => {
-        await save(userMessage("First question"));
-        await save(assistantMessageWithUsage("plenty of room", 100));
-
-        expect(noticeIn(await prepare(smallWindowModel))).toBeUndefined();
-      });
-
-      it("warns once past the threshold, without rewriting history", async () => {
-        await save(userMessage("First question"));
-        await save(assistantMessageWithUsage("getting full", 700));
-
-        const messages = await prepare(smallWindowModel);
-
-        expect(noticeIn(messages)).toContain("tokens of context remain");
-        expect(await storedBoundary()).toBeUndefined();
-      });
-
-      // The reply reported 650 reasoning tokens, which take the reported 100
-      // past the warning at 680 when the request sends its reasoning.
-      const warning = expect.stringContaining("tokens of context remain");
+      // The reply reported 650 reasoning tokens, which take the reported 200
+      // past the usable 800 when the request sends its reasoning.
       it.each([
         {
           failed: false,
           name: "this model's",
-          notice: warning,
+          resets: true,
           sentBy: smallWindowModel,
         },
         {
           failed: false,
           name: "another model's",
-          notice: undefined,
+          resets: false,
           sentBy: createMockAIGatewayModel({
             canonicalId: "another-model",
             contextLength: 1000,
@@ -1349,21 +1552,28 @@ describe("prepareModelMessages", () => {
         {
           failed: true,
           name: "a failed reply's",
-          notice: undefined,
+          resets: false,
           sentBy: smallWindowModel,
         },
       ])(
         "counts $name encrypted reasoning from an earlier turn only when the request sends it",
-        async ({ failed, notice, sentBy }) => {
+        async ({ failed, resets, sentBy }) => {
           await save(userMessage("First question"));
-          await save(assistantMessageWithUsage("First answer", 100));
+          for (let index = 0; index < 4; index++) {
+            await save(assistantMessageWithUsage(`turn ${index}`, 200));
+          }
           await save(userMessage("Second question"));
-          const base = failed
-            ? failedMessage()
-            : assistantMessageWithUsage("", 100, 650);
+          const base = assistantMessageWithUsage("", 200, 650);
           await save({
             ...base,
-            metadata: { ...base.metadata, aiGatewayModel: sentBy },
+            metadata: {
+              ...base.metadata,
+              aiGatewayModel: sentBy,
+              ...(failed && {
+                error: failedMessage().metadata.error,
+                finishReason: "unknown" as const,
+              }),
+            },
             parts: [
               {
                 metadata: partMetadata(base.id),
@@ -1382,86 +1592,11 @@ describe("prepareModelMessages", () => {
           });
           await save(userMessage("Third question"));
 
-          expect(noticeIn(await prepare(smallWindowModel))).toEqual(notice);
+          await prepare(smallWindowModel);
+
+          expect((await storedBoundary()) !== undefined).toBe(resets);
         },
       );
-
-      it("puts the notice last, behind every cache breakpoint", async () => {
-        await save(userMessage("First question"));
-        await save(assistantMessageWithUsage("getting full", 700));
-
-        const messages = await prepare(smallWindowModel);
-
-        const last = messages.at(-1);
-        expect(last?.role).toBe("user");
-        expect(JSON.stringify(last?.content)).toContain("<context-budget>");
-      });
-
-      it("keeps the notice out of the transcript", async () => {
-        await save(userMessage("First question"));
-        await save(assistantMessageWithUsage("getting full", 700));
-
-        await answer(await prepare(smallWindowModel), "noted", 720);
-
-        const stored = await ChatReads.transcript({ sessionId, chatId });
-        expect(JSON.stringify(stored._unsafeUnwrap())).not.toContain(
-          "<context-budget>",
-        );
-      });
-
-      it("says the notice again where it was first said, and no second one at the same status", async () => {
-        await save(userMessage("First question"));
-        await save(assistantMessageWithUsage("getting full", 700));
-        const first = await prepare(smallWindowModel);
-        await answer(first, "noted", 720);
-
-        const later = await prepare(smallWindowModel);
-
-        expect(withoutProviderOptions(later.slice(0, first.length))).toEqual(
-          withoutProviderOptions(first),
-        );
-        expect(requestNotesIn(later)).toEqual([]);
-        expect(
-          modelTexts(later).filter((text) => text.includes("<context-budget>")),
-        ).toHaveLength(1);
-      });
-
-      // The chat's notice names the chat's notes, which a task told only
-      // that one would write over.
-      it("gives a task forked after its chat's notice one naming its own notes", async () => {
-        const chatSessionId = sessionId;
-        await save(userMessage("First question"));
-        await save(assistantMessageWithUsage("getting full", 700));
-        const chatNotes = ownNotes();
-        const answered = assistantMessageWithUsage("noted", 720);
-        await save({
-          ...answered,
-          parts: [
-            ...answered.parts,
-            ...requestNotesIn(await prepare(smallWindowModel)).map((data) => ({
-              data,
-              metadata: partMetadata(answered.id),
-              type: "data-requestNote" as const,
-            })),
-          ],
-        });
-
-        sessionId = StoreId.newSessionId();
-        await ChatWrites.startSession(chatId, {
-          createdAt: new Date(),
-          forkedAt: answered.id,
-          id: sessionId,
-          parent: chatSessionId,
-          startedAs: "Task",
-        });
-        await save(userMessage("Rename the photos."));
-
-        const notes = requestNotesIn(await prepare(smallWindowModel));
-
-        expect(notes.map(({ kind }) => kind)).toEqual(["budget"]);
-        expect(notes[0]?.text).toContain(shellPath(ownNotes()));
-        expect(notes[0]?.text).not.toContain(shellPath(chatNotes));
-      });
     });
 
     describe("a model whose provider reported its window", () => {
@@ -1473,17 +1608,19 @@ describe("prepareModelMessages", () => {
           providerConfigId: `reporting-${StoreId.newSessionId()}`,
         });
 
-      it("budgets against the reported window where the catalog has none", async () => {
+      it("rolls over against the reported window where the catalog has none", async () => {
         const model = reportingModel();
         await save(userMessage("First question"));
-        await save(assistantMessageWithUsage("getting full", 700));
-        expect(noticeIn(await prepare(model))).toBeUndefined();
+        for (let index = 0; index < 4; index++) {
+          await save(assistantMessageWithUsage(`turn ${index}`, 900));
+        }
+        await prepare(model);
+        expect(await storedBoundary()).toBeUndefined();
 
         noteReportedContextLength(model, 1000);
+        await prepare(model);
 
-        expect(noticeIn(await prepare(model))).toContain(
-          "tokens of context remain",
-        );
+        expect(await storedBoundary()).toBeDefined();
       });
 
       it("rolls over against the reported window rather than the catalog's", async () => {
@@ -1513,10 +1650,8 @@ describe("prepareModelMessages", () => {
       it("does not fire when there are too few model turns to reclaim", async () => {
         await fillPast(3);
 
-        const messages = await prepare(smallWindowModel);
+        await prepare(smallWindowModel);
 
-        // Exhausted, so it still says so; it just has nothing to free.
-        expect(noticeIn(messages)).toContain("used all");
         expect(await storedBoundary()).toBeUndefined();
       });
 
@@ -1604,7 +1739,7 @@ describe("prepareModelMessages", () => {
 
         const messages = await prepare(smallWindowModel);
         const notice = modelTexts(messages).find((text) =>
-          text.includes("<context-rollover>"),
+          text.includes("continued in a fresh window"),
         );
 
         // Inlined, not pointed at. An agent told where its notes were did not
@@ -1617,7 +1752,7 @@ describe("prepareModelMessages", () => {
 
         const messages = await prepare(smallWindowModel);
         const notice = modelTexts(messages).find((text) =>
-          text.includes("<context-rollover>"),
+          text.includes("continued in a fresh window"),
         );
 
         expect(notice).toContain("No handoff notes were found");
@@ -1645,7 +1780,7 @@ describe("prepareModelMessages", () => {
         );
         expect(
           modelTexts(later).filter((text) =>
-            text.includes("<context-rollover>"),
+            text.includes("continued in a fresh window"),
           ),
         ).toHaveLength(1);
       });
@@ -1663,7 +1798,7 @@ describe("prepareModelMessages", () => {
         expect(requestNotesIn(later)).toEqual([]);
         expect(
           modelTexts(later).filter((text) =>
-            text.includes("<context-rollover>"),
+            text.includes("continued in a fresh window"),
           ),
         ).toHaveLength(1);
       });
@@ -1674,7 +1809,7 @@ describe("prepareModelMessages", () => {
 
         expect(
           modelTexts(await prepare(smallWindowModel)).some((text) =>
-            text.includes("<context-rollover>"),
+            text.includes("continued in a fresh window"),
           ),
         ).toBe(false);
       });
@@ -1696,7 +1831,7 @@ describe("prepareModelMessages", () => {
 
         const messages = await prepare(smallWindowModel);
         const notice = modelTexts(messages).find((text) =>
-          text.includes("<context-rollover>"),
+          text.includes("continued in a fresh window"),
         );
 
         expect(await storedBoundary()).toBeDefined();
@@ -1822,6 +1957,61 @@ describe("prepareModelMessages", () => {
           // Memory is the workspace's, which every other test here shares.
           await forgetMemory(memoryDir(), "units");
           await forgetMemory(memoryDir(), "city");
+        }
+      });
+
+      /** The memory note a message sent now would carry. */
+      async function memoryNoteNow(messageId = StoreId.newMessageId()) {
+        return createMemoryPart({
+          createdAt: new Date(),
+          history: (
+            await ChatReads.history({ chatId, sessionId })
+          )._unsafeUnwrap(),
+          messageId,
+          sessionId,
+        });
+      }
+
+      // The whole note a rollover saves is on the person's newest message,
+      // which the boundary comes after.
+      it("tells memory on the turn that rolls over and not on the next message", async () => {
+        // Only the chat's own session is told memory.
+        forgetChat(chatId);
+        placeChat(chatId, sessionId);
+        await saveMemory(memoryDir(), {
+          name: "units",
+          text: "Prefers metric units.",
+        });
+        const first = userMessage("First question");
+        const note = await memoryNoteNow(first.id);
+        await save({ ...first, parts: [...first.parts, ...sift([note])] });
+        await save(userMessage("Second question"));
+        for (let index = 0; index < 4; index++) {
+          await save(assistantMessageWithUsage(`turn ${index}`, 900));
+        }
+        // A message sent as the boundary is drawn reads the history then.
+        let toldAtBoundary: unknown = "no rollover";
+        const drawBoundary = ChatWrites.rollover;
+        const rollover = vi
+          .spyOn(ChatWrites, "rollover")
+          .mockImplementation((boundary) =>
+            drawBoundary(boundary).map(async () => {
+              toldAtBoundary = await memoryNoteNow();
+            }),
+          );
+
+        try {
+          const texts = modelTexts(await prepare(smallWindowModel));
+
+          expect(
+            texts.filter((text) => text.includes("Prefers metric units.")),
+          ).toHaveLength(1);
+          expect(await memoryNoteNow()).toBeUndefined();
+          expect(toldAtBoundary).toBeUndefined();
+        } finally {
+          rollover.mockRestore();
+          // Memory is the workspace's, which every other test here shares.
+          await forgetMemory(memoryDir(), "units");
         }
       });
 
@@ -1998,7 +2188,7 @@ describe("prepareModelMessages", () => {
           texts.some((text) => text.includes("Task renamed 12 photos.")),
         ).toBe(false);
         expect(
-          texts.find((text) => text.includes("<context-rollover>")),
+          texts.find((text) => text.includes("continued in a fresh window")),
         ).toContain("Your last step before the cut");
       });
 
@@ -2151,6 +2341,113 @@ describe("prepareModelMessages", () => {
         },
       );
 
+      /**
+       * A step whose command was over 1,200 characters, long enough to clear,
+       * and printed `printed` of them.
+       */
+      function scriptStep(printed: number) {
+        const message = assistantMessageWithUsage("", 900);
+        return {
+          ...message,
+          parts: [
+            SessionMessagePart.coerce({
+              input: { command: `echo ${"c".repeat(1200)}`, yieldMs: 1000 },
+              metadata: { ...partMetadata(message.id), endedAt: new Date() },
+              output: {
+                command: "echo",
+                commands: ["echo"],
+                durationMs: 1,
+                exitCode: 0,
+                omittedBytes: 0,
+                output: "x".repeat(printed),
+              },
+              state: "output-available",
+              toolCallId: StoreId.ToolCallSchema.parse(
+                `call_${message.id.slice(-8)}`,
+              ),
+              type: "tool-bash",
+            }),
+          ],
+        };
+      }
+
+      /** The commands `messages` send that were cleared, and that were not. */
+      function commandsSent(messages: ModelMessage[]) {
+        const sent = JSON.stringify(messages);
+        return {
+          cleared:
+            sent.split("[1205 characters cleared from context]").length - 1,
+          whole: sent.split(`echo ${"c".repeat(1200)}`).length - 1,
+        };
+      }
+
+      async function storedClearings() {
+        const result = await ChatReads.transcript({ sessionId, chatId });
+        return result
+          ._unsafeUnwrap()
+          .flatMap((message) => message.parts)
+          .flatMap((part) =>
+            part.type === "data-toolResultsCleared" ? [part.data] : [],
+          );
+      }
+
+      it("keeps inputs whole where clearing results alone frees enough", async () => {
+        await save(userMessage("Run them all"));
+        for (let index = 0; index < 5; index++) {
+          await save(scriptStep(3000));
+        }
+
+        const messages = await prepareWith(() => Promise.resolve(undefined));
+
+        expect(await storedClearings()).toEqual([
+          expect.objectContaining({ inputsWhole: true, results: 2 }),
+        ]);
+        expect(commandsSent(messages)).toEqual({ cleared: 0, whole: 5 });
+      });
+
+      it("clears inputs too where results alone would not free enough", async () => {
+        await save(userMessage("Run them all"));
+        for (let index = 0; index < 5; index++) {
+          await save(scriptStep(10));
+        }
+        const summarize = vi.fn(() => Promise.resolve(undefined));
+
+        const messages = await prepareWith(summarize);
+
+        expect(await storedClearings()).toEqual([
+          { results: 2, through: expect.any(String) },
+        ]);
+        expect(commandsSent(messages)).toEqual({ cleared: 2, whole: 3 });
+        expect(summarize).not.toHaveBeenCalled();
+      });
+
+      // The newest count is of the request before the clearing, which the next
+      // request is smaller than.
+      it("does not reset on a count from before a clearing", async () => {
+        await save(userMessage("Read them all"));
+        const first = readStep(3000, 900);
+        await save(first);
+        for (let index = 0; index < 3; index++) {
+          await save(readStep(3000, 900));
+        }
+        const newest = readStep(3000, 1100);
+        await save({
+          ...newest,
+          parts: [
+            ...newest.parts,
+            {
+              data: { results: 1, through: first.id },
+              metadata: partMetadata(newest.id),
+              type: "data-toolResultsCleared",
+            },
+          ],
+        });
+
+        await prepare(windowedModel);
+
+        expect(await storedBoundary()).toBeUndefined();
+      });
+
       // A chat records its next clearing on its newest message, which can be
       // the step that started a task; the running task keeps its results.
       it("keeps a task's request as it was when its chat then clears", async () => {
@@ -2249,9 +2546,33 @@ describe("prepareModelMessages", () => {
         expect(summarize).toHaveBeenCalledOnce();
         expect(
           modelTexts(messages).find((text) =>
-            text.includes("<context-rollover>"),
+            text.includes("continued in a fresh window"),
           ),
         ).toContain("Answered a first question.");
+      });
+
+      // A chat brought from a model with a higher working limit: 1,500 is past
+      // this one's 1,000 and well inside the 8,000 its window can take.
+      it.each([
+        ["past the working limit alone, summarizes", 1500, 1],
+        ["past the whole window, rolls over with no summary", 8000, 0],
+      ])("%s", async (_, inputTokens, summaries) => {
+        await save(userMessage("First question"));
+        for (let index = 0; index < 4; index++) {
+          await save(assistantMessageWithUsage(`turn ${index}`, inputTokens));
+        }
+        const summarize = vi.fn(() =>
+          Promise.resolve({ summary: "Answered a first question.", usage: {} }),
+        );
+
+        const messages = await prepareWith(summarize, {
+          ...createMockAIGatewayModel({ contextLength: 10_000 }),
+          autoCompactTokenLimit: 1000,
+        });
+
+        expect(summarize).toHaveBeenCalledTimes(summaries);
+        expect(await storedBoundary()).toBeDefined();
+        expect(modelTexts(messages).join("\n")).not.toContain("turn 0");
       });
 
       it.each(stepCases)(
@@ -2271,7 +2592,7 @@ describe("prepareModelMessages", () => {
 
           const messages = await prepareWith(summarize, model);
           const notice = modelTexts(messages).find((text) =>
-            text.includes("<context-rollover>"),
+            text.includes("continued in a fresh window"),
           );
 
           expect(summarize).toHaveBeenCalledOnce();
@@ -2288,7 +2609,7 @@ describe("prepareModelMessages", () => {
           const later = await prepareWith(undefined, model);
           expect(
             modelTexts(later).find((text) =>
-              text.includes("<context-rollover>"),
+              text.includes("continued in a fresh window"),
             ),
           ).toContain("The user asked a first question.");
         },
@@ -2315,7 +2636,7 @@ describe("prepareModelMessages", () => {
         expect(result).toContain("omitted");
         expect(result?.length).toBeLessThan(25_000);
         expect(
-          texts.find((text) => text.includes("<context-rollover>")),
+          texts.find((text) => text.includes("continued in a fresh window")),
         ).toContain("Your last step before the cut");
       });
 
@@ -2831,17 +3152,7 @@ describe("prepareModelMessages", () => {
         expect(await storedModelChangeParts()).toHaveLength(0);
       });
 
-      it("warns on a count carried over from the model that ran before", async () => {
-        await fillPastOnAnotherModel(4);
-
-        const messages = await prepare(smallWindowModel);
-
-        // The warning is the whole mechanism for carrying a task across a
-        // reset, so it is the one thing a carried-over count must still buy.
-        expect(noticeIn(messages)).toContain("used all");
-      });
-
-      it("does not reset on it, however far past the window it reads", async () => {
+      it("does not reset on a count carried over from the model that ran before", async () => {
         await fillPastOnAnotherModel(4);
 
         await prepare(smallWindowModel);
@@ -2890,7 +3201,7 @@ describe("prepareModelMessages", () => {
         ).toBe(true);
         expect(
           modelTexts(messages).some((text) =>
-            text.includes("<context-rollover>"),
+            text.includes("continued in a fresh window"),
           ),
         ).toBe(false);
       });

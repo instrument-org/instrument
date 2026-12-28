@@ -45,6 +45,8 @@
       "files": ["src/client/**"],
       "rules": {
         "studio/curly-apostrophes": "error",
+        "studio/menu-title-case": "error",
+        "studio/settled-terms": "error",
         "studio/missing-from-presence": [
           "error",
           {
@@ -57,6 +59,19 @@
         ],
         "studio/float-outside-tab": "error",
         "studio/scroll-fade": "error"
+      }
+    },
+    {
+      // Files that list a menu's rows as data.
+      "files": [
+        "src/client/components/window/command-menu-commands.tsx",
+        "src/client/components/window/folder-menu.tsx",
+        "src/electron-main/menus/**",
+        "src/shared/link-menu.ts",
+        "src/shared/menu-actions.ts"
+      ],
+      "rules": {
+        "studio/menu-title-case": ["error", { "labels": true }]
       }
     },
     {
@@ -83,6 +98,8 @@
       "files": ["**/*.test.*"],
       "rules": {
         "studio/curly-apostrophes": "off",
+        "studio/menu-title-case": "off",
+        "studio/settled-terms": "off",
         "studio/missing-from-presence": "off"
       }
     },
@@ -91,7 +108,9 @@
       // render fixtures.
       "files": ["src/client/routes/debug/**", "**/*.test.*"],
       "rules": {
-        "studio/scroll-fade": "off"
+        "studio/menu-title-case": "off",
+        "studio/scroll-fade": "off",
+        "studio/settled-terms": "off"
       }
     },
     {
@@ -196,6 +215,8 @@
         "src/test/**"
       ],
       "rules": {
+        "studio/display-locale": "off",
+        "studio/shown-name": "off",
         "studio/no-word-matching": "off"
       }
     },
@@ -460,6 +481,11 @@
             "message": "window.open is not allowed in the Electron app. Use shell.openExternal or ExternalLink component instead.",
             "object": "window",
             "property": "open"
+          },
+          {
+            "message": "macOS refuses shell.trashItem for a file iCloud Drive keeps. Use trashAndLocate (lib/trash-journaled.ts), with `mayPrompt: false` where no one pressed a button. A path nothing syncs takes `// oxlint-disable-next-line no-restricted-properties -- <why>`.",
+            "object": "shell",
+            "property": "trashItem"
           },
           {
             "message": "sendSync holds the window's thread until the main process answers, and that waits on whatever main is doing. Use ipcRenderer.invoke. A read the first render needs takes `// oxlint-disable-next-line no-restricted-properties -- <why>`.",
@@ -762,6 +788,11 @@
         "message": "window.open is not allowed in the Electron app. Use shell.openExternal or ExternalLink component instead.",
         "object": "window",
         "property": "open"
+      },
+      {
+        "message": "macOS refuses shell.trashItem for a file iCloud Drive keeps. Use trashAndLocate (lib/trash-journaled.ts), with `mayPrompt: false` where no one pressed a button. A path nothing syncs takes `// oxlint-disable-next-line no-restricted-properties -- <why>`.",
+        "object": "shell",
+        "property": "trashItem"
       }
     ],
     "react/exhaustive-deps": "error",
@@ -775,6 +806,8 @@
     "studio/no-router-link": "error",
     "studio/no-shared-shadow-on-float": "error",
     "studio/no-shell-open-path": "error",
+    "studio/shown-name": "error",
+    "studio/display-locale": "error",
     "studio/no-stacked-doc-comments": "error",
     "studio/no-transition-colors": "error",
     "studio/no-webview-pointer-events": "error",

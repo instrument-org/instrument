@@ -1,4 +1,4 @@
-import type { Plugin } from "vite";
+import type { Plugin, Rolldown } from "vite";
 
 import { ValidateEnv } from "@julr/vite-plugin-validate-env";
 import babel from "@rolldown/plugin-babel";
@@ -15,8 +15,13 @@ import { build as viteBuild } from "vite";
 import { analyzer } from "vite-bundle-analyzer";
 
 import { recordBundledPackages } from "./electron-builder/bundled-packages";
+import { licenseComments } from "./electron-builder/license-comments";
 import { noElectronInWorkspace } from "./electron-builder/no-electron-in-workspace";
 import { recordStartupBundle } from "./electron-builder/startup-bundle";
+import {
+  embeddedWasm,
+  oneCopyOfViewerData,
+} from "./electron-builder/viewer-data";
 import { cacheTransforms, transformSalt } from "./scripts/dev-transform-cache";
 import { projectIconFill } from "./scripts/project-icon-fill";
 import { contentSecurityPolicyMeta } from "./src/content-security-policy";
@@ -107,6 +112,28 @@ const previewDefine = {
     process.env.INSTRUMENT_PREVIEW_NAME ?? "",
   ),
 };
+
+// V8 keeps a source file at one byte a character only while every character is
+// below U+0100: a single curly quote doubles what the whole file takes in
+// memory, in every process that loads it. This writes the ones in code as
+// escapes. Comments and tagged templates it leaves as they are, so JSDoc is
+// dropped but for license comments (`licenseComments`), a template spells its
+// own out, and `check-startup-bundle.ts` fails on what is left.
+const oneByteOutput = {
+  charset: "ascii",
+  comments: { annotation: true, jsdoc: false, legal: true },
+} satisfies Rolldown.OutputOptions;
+
+// What main and the renderer ship: compressed, with every name kept, so a stack
+// or a profile from someone's computer reads without its source map.
+const builtOutput = {
+  ...oneByteOutput,
+  minify: {
+    codegen: { removeWhitespace: true },
+    compress: { keepNames: { class: true, function: true } },
+    mangle: false,
+  },
+} satisfies Rolldown.OutputOptions;
 
 let stagingCounter = 0;
 
@@ -251,9 +278,10 @@ function copyVendorAssets(): Plugin {
  * back to `new URL("…wasm", import.meta.url)`, so the build emits its wasm
  * into the renderer's assets, but every viewer is handed the vendor host's
  * copy before it parses (`client/lib/document-viewers.ts`), workers included,
- * so the emitted ones are never fetched. Only an asset byte-identical to a
- * vendored engine goes. Registered on the renderer and its workers, since
- * either can emit one.
+ * so the emitted ones are never fetched. The Excel library's chart engines it
+ * also embeds, and reads from there (`embeddedWasm`). Only an asset
+ * byte-identical to a vendored or embedded engine goes. Registered on the
+ * renderer and its workers, since either can emit one.
  */
 function dropViewerWasmCopies(): Plugin {
   let engines: Buffer[] | undefined;
@@ -261,9 +289,12 @@ function dropViewerWasmCopies(): Plugin {
     apply: "build",
     enforce: "post",
     async generateBundle(_options, bundle) {
-      engines ??= await Promise.all(
-        viewerWasm().map(({ from }) => fs.readFile(from)),
-      );
+      engines ??= [
+        ...(await Promise.all(
+          viewerWasm().map(({ from }) => fs.readFile(from)),
+        )),
+        ...(await embeddedWasm()),
+      ];
       for (const [fileName, output] of Object.entries(bundle)) {
         if (output.type !== "asset" || !fileName.endsWith(".wasm")) {
           continue;
@@ -275,6 +306,37 @@ function dropViewerWasmCopies(): Plugin {
       }
     },
     name: "drop-viewer-wasm-copies",
+  };
+}
+
+/**
+ * Drops each font's older formats where the build has it as WOFF2 too. The
+ * packages' stylesheets list WOFF2 first and Chromium takes the first format
+ * it reads, so the others, kept for old browsers, are never fetched.
+ */
+function dropOldFontFormats(): Plugin {
+  const nameOf = (asset: Rolldown.OutputAsset) => asset.names[0] ?? "";
+  return {
+    apply: "build",
+    enforce: "post",
+    generateBundle(_options, bundle) {
+      const assets = Object.values(bundle).filter(
+        (output) => output.type === "asset",
+      );
+      const woff2 = new Set(
+        assets.map(nameOf).filter((name) => name.endsWith(".woff2")),
+      );
+      for (const asset of assets) {
+        const name = nameOf(asset);
+        if (
+          /\.(?:woff|ttf)$/.test(name) &&
+          woff2.has(name.replace(/\.\w+$/, ".woff2"))
+        ) {
+          delete bundle[asset.fileName];
+        }
+      }
+    },
+    name: "drop-old-font-formats",
   };
 }
 
@@ -433,9 +495,10 @@ function externalizeJustBashInDev(): Plugin {
 
 export default defineConfig(({ command }) => {
   const require = createRequire(import.meta.url);
-  // In dev, ffmpeg, 7-Zip, jq and sqlite3 run from the copies
-  // `ffmpeg:download`, `7zip:download` and `data-tools:download` vendor into
-  // resources/; a packaged build finds them under its own resources path.
+  // In dev, ffmpeg, 7-Zip, Darkline, gawk, jq, sed and sqlite3 run from the
+  // copies `ffmpeg:download`, `7zip:download`, `darkline:download` and
+  // `data-tools:download` vendor into resources/; a packaged build finds them
+  // under its own resources path.
   const ffmpegDir =
     command === "serve"
       ? path.resolve(import.meta.dirname, "resources/ffmpeg")
@@ -443,6 +506,10 @@ export default defineConfig(({ command }) => {
   const sevenZipDir =
     command === "serve"
       ? path.resolve(import.meta.dirname, "resources/7zip")
+      : null;
+  const darklineDir =
+    command === "serve"
+      ? path.resolve(import.meta.dirname, "resources/darkline")
       : null;
   const dataToolsDir =
     command === "serve"
@@ -482,6 +549,11 @@ export default defineConfig(({ command }) => {
             // (`bash-worker.ts`).
             "bash-worker": createRequire(import.meta.url).resolve(
               "@instrument-org/workspace/bash-worker",
+            ),
+            // Reads documents in a thread the agent's shell starts
+            // (`create-workspace-actor.ts` says where it is).
+            "document-text-worker": createRequire(import.meta.url).resolve(
+              "@instrument-org/workspace/document-text-worker",
             ),
             // The Mac apps' MCP server, which the app runs as Node by its
             // own executable (`macAppsServerPath`), as its own file.
@@ -528,6 +600,7 @@ export default defineConfig(({ command }) => {
             }
             warn(warning);
           },
+          output: isProduction ? builtOutput : oneByteOutput,
         },
         sourcemap: isProduction,
         watch: freezeNative ? null : {}, // Rebuild and relaunch on a source change
@@ -542,6 +615,7 @@ export default defineConfig(({ command }) => {
           process.env.INSTRUMENT_VELOPACK_FEED_URL ?? "",
         ),
         __AGENT_BROWSER_DIR__: JSON.stringify(agentBrowserDir),
+        __DARKLINE_DIR__: JSON.stringify(darklineDir),
         __DATA_TOOLS_DIR__: JSON.stringify(dataToolsDir),
         __FFMPEG_DIR__: JSON.stringify(ffmpegDir),
         __SEVEN_ZIP_DIR__: JSON.stringify(sevenZipDir),
@@ -549,6 +623,7 @@ export default defineConfig(({ command }) => {
       plugins: [
         ...(command === "serve" ? [externalizeJustBashInDev()] : []),
         copyVendorAssets(),
+        licenseComments(),
         buildBrowserGuest({ minify: isProduction, record: isProduction }),
         ...(isProduction
           ? [
@@ -610,6 +685,7 @@ export default defineConfig(({ command }) => {
             browser: path.join(process.cwd(), "src/index.html"),
           },
           output: {
+            ...(isProduction ? builtOutput : oneByteOutput),
             // What the window loads before it can draw, as one file. Left to
             // itself, the build cuts the startup graph into a few hundred
             // chunks by which lazy screens share them, and every one is a
@@ -692,7 +768,10 @@ export default defineConfig(({ command }) => {
           : babel({ presets: [reactCompilerPreset()] }),
         tailwindcss(),
         xlsxWorkerDom(),
+        oneCopyOfViewerData(),
         dropViewerWasmCopies(),
+        dropOldFontFormats(),
+        licenseComments(),
         excalidrawFonts(),
         ...(isProduction
           ? [
@@ -734,7 +813,13 @@ export default defineConfig(({ command }) => {
       // build fails without this.
       worker: {
         format: "es",
-        plugins: () => [xlsxWorkerDom(), dropViewerWasmCopies()],
+        plugins: () => [
+          xlsxWorkerDom(),
+          oneCopyOfViewerData(),
+          dropViewerWasmCopies(),
+          licenseComments(),
+        ],
+        rollupOptions: { output: isProduction ? builtOutput : oneByteOutput },
       },
     },
   };

@@ -14,7 +14,6 @@ import {
 import { Kbd } from "@/client/components/ui/kbd";
 import { MenuScrollArea } from "@/client/components/ui/menu-scroll-area";
 import { PlaceIcon } from "@/client/components/window/place-icons";
-import { zoomAtom } from "@/client/atoms/zoom";
 import { cn } from "@/client/lib/utils";
 import { type Icon } from "@phosphor-icons/react";
 import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
@@ -22,9 +21,9 @@ import { CubeIcon } from "@phosphor-icons/react/Cube";
 import { DesktopIcon } from "@phosphor-icons/react/Desktop";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
-import { useAtomValue } from "jotai";
 import { useRef } from "react";
 
+import { AccountIcon } from "./window/account-mark";
 import { AppIcon } from "./window/app-icon";
 
 /**
@@ -110,7 +109,6 @@ export function ComposerAddMenu({
   // Whether this closed because something was chosen, which is the only case
   // where the menu owns where focus lands next. Dismissing it is the user
   // going somewhere themselves, and Radix's own handling is right for that.
-  const zoom = useAtomValue(zoomAtom);
   const chose = useRef<"hand-off" | "prompt" | null>(null);
   // What a place opens, held until this menu is gone rather than run where it
   // was chosen: a surface opened while the menu is still tearing down loses
@@ -127,7 +125,7 @@ export function ComposerAddMenu({
     chose.current = "prompt";
     action.onSelect();
   };
-  // After the skills, the way Connect an app… ends the apps.
+  // After the skills, the way Connect an App… ends the apps.
   const newSkillItem = onNewSkill && (
     <>
       {skills.length > 0 && <DropdownMenuSeparator />}
@@ -138,7 +136,7 @@ export function ComposerAddMenu({
         }}
       >
         <PlusIcon className="size-4" />
-        New skill…
+        New Skill…
       </DropdownMenuItem>
     </>
   );
@@ -178,7 +176,7 @@ export function ComposerAddMenu({
         // other dropdown wears, since this one is read against the edge of the
         // box it hangs off. A row's is that corner less the 4px it sits in by,
         // so a highlighted first or last row curves alongside the menu.
-        className="flex max-h-[min(18rem,calc(var(--radix-dropdown-menu-content-available-height)/var(--content-zoom)))] w-72 flex-col rounded-[20px] p-0 [&_[role=menuitem]]:rounded-2xl"
+        className="flex max-h-[min(18rem,var(--radix-dropdown-menu-content-available-height))] w-72 flex-col rounded-[20px] p-0 [&_[role=menuitem]]:rounded-2xl"
         // Everything on offer here is something the prompt is about to carry,
         // so the caret goes back to the prompt rather than to the button that
         // opened this -- including out of a list, which is a second menu deep
@@ -201,8 +199,7 @@ export function ComposerAddMenu({
           opensNext?.();
         }}
         side="top"
-        // On-screen px, the space Radix offsets in, for a 6px layout gap.
-        sideOffset={6 * zoom}
+        sideOffset={6}
       >
         <MenuScrollArea>
           {view === "apps" && places ? (
@@ -221,12 +218,14 @@ export function ComposerAddMenu({
                     places.onNameApp(app);
                   }}
                 >
-                  <AppIcon
-                    name={app.name}
-                    icon={app.icon}
-                    site={app.site}
-                    size="sm"
-                  />
+                  <AccountIcon face={app.face}>
+                    <AppIcon
+                      name={app.name}
+                      icon={app.icon}
+                      site={app.site}
+                      size="sm"
+                    />
+                  </AccountIcon>
                   {app.name}
                 </DropdownMenuItem>
               ))}
@@ -237,7 +236,7 @@ export function ComposerAddMenu({
                 }}
               >
                 <PlusIcon className="size-4" />
-                Connect an app…
+                Connect an App…
               </DropdownMenuItem>
             </>
           ) : view === "skills" && places ? (

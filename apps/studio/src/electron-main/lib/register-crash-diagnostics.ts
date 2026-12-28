@@ -116,13 +116,15 @@ export function registerCrashDiagnostics(app: Electron.App) {
   const { context, launches } = pastLaunches(app);
   const unclean =
     exit.unclean && !neverOpened(exit.previousPid, launches, context);
-  // Once ready, because the report is redacted with the accounts signed in,
-  // and the stores naming them can only be decrypted then. Imported then too,
-  // since problem reports read the workspace, which loads after the first
-  // window.
+  // Once the keyring has answered, because the report is redacted with the
+  // accounts signed in, and the stores naming them read as empty until then.
+  // Imported once ready, since problem reports read the workspace, which loads
+  // after the first window.
   void app
     .whenReady()
     .then(async () => {
+      const { keyringAnswered } = await import("./key-file");
+      await keyringAnswered;
       const { recordEndedSession } = await import("./problem-reports");
       recordEndedSession({
         crashRecord,

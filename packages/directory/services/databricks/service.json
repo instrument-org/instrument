@@ -1,0 +1,19 @@
+{
+  "slug": "databricks",
+  "name": "Databricks",
+  "tagline": "Notebooks, jobs, and dashboards.",
+  "benefit": "check your jobs and notebooks",
+  "description": "Databricks is a data and AI platform: notebooks, jobs, and dashboards in a company's workspace. Each workspace has its own address, such as <workspace>.cloud.databricks.com on AWS; login.databricks.com finds a person's workspaces. Reached on the web: the user signs in to databricks.com in Instrument's browser.",
+  "domain": "databricks.com",
+  "addresses": ["https://*.cloud.databricks.com"],
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://login.databricks.com",
+  "category": "data",
+  "tier": "listed",
+  "examples": [
+    "Which jobs failed today?",
+    "What does my newest notebook do?",
+    "Which dashboards did I open last?"
+  ]
+}

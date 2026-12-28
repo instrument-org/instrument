@@ -11,6 +11,7 @@ import { z } from "zod";
 import { publisher } from "../../rpc/publisher";
 import { askDecisionModel } from "../decision-model";
 import { APP_SCRIPTS_FORMAT, AppScriptsSchema } from "../mac-apps/app-scripts";
+import { splitWay } from "./app-ways";
 import { AppConnectionStatusSchema } from "./connection-status";
 import { isLoopbackHost } from "./app-address";
 import { APP_PROGRAM_PATH, packageName } from "./manifest";
@@ -106,6 +107,11 @@ const CatalogInterfaceSchema = z.object({
    */
   desktopApp: z.literal(true).optional(),
   endpoint: z.string().optional(),
+  /**
+   * The service's other addresses that take the same key or sign-in, each
+   * an origin: where it uploads files, say (`https://uploads.github.com`).
+   */
+  hosts: z.array(z.string()).optional(),
   /**
    * How the service is reached. A format a build does not know still
    * reads, so a new one ships in rows of a category older builds do not
@@ -328,6 +334,46 @@ const AppWaySchema = z.object({
 export type AppWay = z.output<typeof AppWaySchema>;
 
 /**
+ * A service's API beside its other ways in, whole enough to add to an app
+ * with nothing looked up. A field of the entry rather than one of its
+ * `interfaces`: an interface with a `keyPage` comes before the site, so
+ * listing one there would change how builds that know only interfaces set
+ * the service up (`catalogWayIn`).
+ */
+const CatalogApiSchema = z.object({
+  /**
+   * What it does that the service's other ways in do not, as a phrase that
+   * starts with a verb: "Attach files to tasks and duplicate tasks".
+   */
+  adds: z.string(),
+  /** Where its key goes, in the words an interface's `auth` uses: `pat`, `token`, `header:X-Figma-Token`. */
+  auth: z.string(),
+  /** What a request has to get right, as `apiGuide.conventions`. */
+  conventions: z.string(),
+  endpoint: z.string(),
+  /** The endpoints a request reaches for, as `apiGuide.endpoints`. */
+  endpoints: z.string(),
+  /** Headers every request needs, none of them secret. */
+  headers: z.record(z.string(), z.string()).optional(),
+  /** The service's other addresses that take the same key, as an interface's `hosts`. */
+  hosts: z.array(z.string()).optional(),
+  /** What the service calls its key: `personal access token`. */
+  keyName: z.string(),
+  /** The page where the account holder makes one. */
+  keyPage: z.string(),
+  /** What to do on `keyPage`, in a sentence or two the key card shows. */
+  keySteps: z.string().optional(),
+  /** The cheap request that proves a key. */
+  test: z.object({
+    /** Where the answer names the account the key is for, as a path of keys: `data.email`. */
+    account: z.string().optional(),
+    body: z.unknown().optional(),
+    method: z.enum(["GET", "POST"]).optional(),
+    path: z.string(),
+  }),
+});
+
+/**
  * A service the directory knows how to reach, one product per entry. Seed data
  * is curated by hand and checked in, so the directory works offline and
  * instantly.
@@ -341,6 +387,15 @@ const AppCatalogEntryFieldsSchema = z.object({
    * (`knownAddressAt`).
    */
   addresses: z.array(z.string()).optional(),
+  /**
+   * The service's API, to add beside whatever else an app of it is set up
+   * on (`catalogApi`). One this build cannot read is dropped rather than
+   * costing the entry.
+   */
+  api: z
+    .unknown()
+    .transform((raw) => CatalogApiSchema.safeParse(raw).data)
+    .optional(),
   /**
    * For a service reached through its REST API, what its guide needs beyond
    * the description: the endpoints a request reaches for, what a request has
@@ -388,6 +443,12 @@ const AppCatalogEntryFieldsSchema = z.object({
     .default([]),
   /** Other names a person calls the product by: "jira" for Atlassian, "excel" for OneDrive. */
   aliases: z.array(z.string()).optional(),
+  /**
+   * The service's terms bar an app from asking people for their keys, so
+   * none is ever asked for (`catalogApi`). A key someone already gave is
+   * theirs to go on using.
+   */
+  barsUserKeys: z.literal(true).optional(),
   /**
    * What connecting the service lets the app do for the person, as the words
    * that finish "Connect <name> to": "track your orders, start
@@ -473,6 +534,12 @@ const AppCatalogEntryFieldsSchema = z.object({
    * for one in the address.
    */
   accountHomeTakes: z.literal("email").optional(),
+  /**
+   * Where the service shows an account's picture to anyone, with `{account}`
+   * where its name there goes: what marks the account until the person
+   * chooses something else.
+   */
+  accountPicture: z.string().optional(),
   /**
    * The ways in, tried in the order `instrument app catalog` describes: a hosted MCP
    * server, one that runs here, an API a key opens, the Mac's own app, a
@@ -1021,9 +1088,131 @@ export function catalogApiSignInClient(
   };
 }
 
+/** A service's API as an app is given it (`catalogApi`). */
+export type CatalogApi = {
+  adds?: string;
+  /** Its `auth` as the directory writes it, or `oauth` for one Instrument's own client signs in to. */
+  auth: string;
+  conventions: string;
+  endpoint: string;
+  endpoints: string;
+  headers?: Record<string, string>;
+  /** What the service calls its key; none for one signed in to. */
+  keyName?: string;
+  keyPage?: string;
+  keySteps?: string;
+  test: {
+    account?: string;
+    body?: unknown;
+    method?: "GET" | "POST";
+    path: string;
+  };
+};
+
+/**
+ * The API the directory can add to an app of the service with nothing looked
+ * up: the entry's `api`; else an interface with a key page, or one signed in
+ * to with Instrument's own client, where the entry has the guide and test an
+ * API needs. None where the service's terms bar asking people for keys.
+ */
+export function catalogApi(entry: AppCatalogEntry): CatalogApi | undefined {
+  if (entry.barsUserKeys) {
+    return undefined;
+  }
+  if (entry.api) {
+    return entry.api;
+  }
+  if (entry.apiGuide === undefined) {
+    return undefined;
+  }
+  const { conventions, endpoints, test } = entry.apiGuide;
+  const guide = { conventions, endpoints, test: { path: test } };
+  for (const surface of entry.interfaces) {
+    const { auth, endpoint, format, keyName, keyPage, keySteps } = surface;
+    if (
+      format !== "mcp" &&
+      endpoint !== undefined &&
+      keyPage !== undefined &&
+      auth !== undefined
+    ) {
+      return {
+        ...guide,
+        auth,
+        endpoint,
+        keyName: keyName ?? (auth === "api_key" ? "API key" : "key"),
+        keyPage,
+        ...(keySteps !== undefined && { keySteps }),
+      };
+    }
+  }
+  const signedIn = catalogEntrySignedInApi(entry);
+  return signedIn === undefined
+    ? undefined
+    : { ...guide, auth: "oauth", endpoint: signedIn };
+}
+
+/** The service's API (`catalogApi`), where that is the one at the address. */
+export function catalogApiAt(
+  entry: AppCatalogEntry,
+  address: string,
+): CatalogApi | undefined {
+  const api = catalogApi(entry);
+  return api && sameEndpoint(address, api.endpoint) ? api : undefined;
+}
+
+/** The service's other addresses the directory lists for the API at an address's origin. */
+export function catalogApiHosts(
+  entry: AppCatalogEntry,
+  address: string,
+): string[] {
+  const listed = [...entry.interfaces, ...(entry.api ? [entry.api] : [])];
+  return listed.flatMap(({ endpoint, hosts = [] }) =>
+    sameOrigin(endpoint, address) ? hosts : [],
+  );
+}
+
+/**
+ * Whether the directory lists an address for the service, so a card asking
+ * for its key can say when it does not. A part an account fills in
+ * (`{store}.myshopify.com`) matches any one name.
+ */
+export function isListedAddress(
+  entry: AppCatalogEntry | undefined,
+  address: string,
+): boolean {
+  const url = URL.parse(address);
+  const listed = [
+    ...(entry?.interfaces ?? []),
+    ...(entry?.api ? [entry.api] : []),
+  ];
+  return listed.some(({ endpoint, hosts = [] }) =>
+    [endpoint, ...hosts].some((each) => {
+      if (each === undefined || url === null) {
+        return false;
+      }
+      const [, varying] = /^https:\/\/\{\w+\}(\.[^/{]+)/.exec(each) ?? [];
+      return varying === undefined
+        ? sameOrigin(each, address)
+        : url.protocol === "https:" &&
+            url.host.endsWith(varying) &&
+            /^[\w-]+$/.test(url.host.slice(0, -varying.length));
+    }),
+  );
+}
+
+function sameOrigin(one: string | undefined, other: string): boolean {
+  const origin = URL.parse(other)?.origin;
+  return (
+    one !== undefined &&
+    origin !== undefined &&
+    URL.parse(one)?.origin === origin
+  );
+}
+
 /**
  * Where the key for an app's endpoint is made, and what to do there, when
- * the directory knows: what the key card shows beside the field. For a
+ * the directory knows: what the key card shows beside the field, for the
+ * address the directory lists the key at and no other. For a
  * server that runs on this machine, named by its package or its program,
  * and reads a key from its environment, what its interface calls the key;
  * there is no page for one the app itself shows.
@@ -1032,9 +1221,12 @@ export function catalogKeyHelp(
   slug: string,
   endpoint: string,
 ): undefined | { keyName?: string; page?: string; steps?: string } {
-  const interfaces = findCatalogEntry(slug, endpoint)?.interfaces ?? [];
-  const surface = interfaces.find(
-    (candidate) => candidate.keyPage !== undefined,
+  const entry = findCatalogEntry(splitWay(slug).app, endpoint);
+  const interfaces = entry?.interfaces ?? [];
+  const surface = [...(entry?.api ? [entry.api] : []), ...interfaces].find(
+    (candidate) =>
+      candidate.keyPage !== undefined &&
+      sameOrigin(candidate.endpoint, endpoint),
   );
   if (surface?.keyPage) {
     return {
@@ -1072,8 +1264,10 @@ export function findCatalogEntry(
     catalog.find((entry) => entry.slug === slug) ??
     (endpoint === undefined
       ? undefined
-      : catalog.find((entry) =>
-          entry.interfaces.some((surface) => surface.endpoint === endpoint),
+      : catalog.find(
+          (entry) =>
+            entry.api?.endpoint === endpoint ||
+            entry.interfaces.some((surface) => surface.endpoint === endpoint),
         ))
   );
 }
@@ -1292,7 +1486,7 @@ export function catalogEntryForApp(
   return (
     named ??
     findCatalogEntry(
-      slug,
+      splitWay(slug).app,
       manifest.type === "mcp" ? manifest.url : undefined,
     ) ??
     (manifest.type === "web" && manifest.url !== undefined

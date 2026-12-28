@@ -38,27 +38,21 @@ export function useDropToFit({
       const groups = dropOrder.map((selector) => [
         ...rowElement.querySelectorAll<HTMLElement>(selector),
       ]);
-      // Rects are on-screen px and styles layout px, which part under the
-      // app's zoom; everything below is on-screen.
-      const rowWidth = rowElement.getBoundingClientRect().width;
-      const scale = rowElement.offsetWidth
-        ? rowWidth / rowElement.offsetWidth
-        : 1;
       const widths = groups.map((group) =>
-        group.reduce((sum, element) => sum + widthInFlow(element, scale), 0),
+        group.reduce((sum, element) => sum + widthInFlow(element), 0),
       );
       // The room left with nothing dropped. The slot's own width can't say,
       // since it stops at nought and lets the row overflow past it.
-      const children = [...rowElement.children];
+      const children = [...rowElement.children].filter(takesRoom);
       let room =
-        rowWidth -
-        columnGap(rowElement) * scale * (children.length - 1) -
+        rowElement.getBoundingClientRect().width -
+        columnGap(rowElement) * (children.length - 1) -
         children.reduce(
           (sum, child) =>
             sum +
             (child === slotElement
               ? contentElement.getBoundingClientRect().width
-              : outerWidth(child, scale)),
+              : outerWidth(child)),
           0,
         ) -
         groups.reduce(
@@ -125,26 +119,30 @@ function setDropped(element: HTMLElement, dropped: boolean) {
   element.style.width = dropped ? "max-content" : "";
 }
 
+/** Whether a row's child takes room in it: a dropped one, or a popover's anchor, is out of the flow. */
+function takesRoom(child: Element) {
+  return !["absolute", "fixed"].includes(getComputedStyle(child).position);
+}
+
 function columnGap(element: Element) {
   return Number.parseFloat(getComputedStyle(element).columnGap) || 0;
 }
 
 /** The room a flex item takes, its margins (negative ones too) included. */
-function outerWidth(element: Element, scale: number) {
+function outerWidth(element: Element) {
   const style = getComputedStyle(element);
   return (
     element.getBoundingClientRect().width +
-    ((Number.parseFloat(style.marginLeft) || 0) +
-      (Number.parseFloat(style.marginRight) || 0)) *
-      scale
+    (Number.parseFloat(style.marginLeft) || 0) +
+    (Number.parseFloat(style.marginRight) || 0)
   );
 }
 
 /** An element's width plus the flex gap beside it, which goes with it. */
-function widthInFlow(element: HTMLElement, scale: number) {
+function widthInFlow(element: HTMLElement) {
   const parent = element.parentElement;
   return (
     element.getBoundingClientRect().width +
-    (parent && parent.childElementCount > 1 ? columnGap(parent) * scale : 0)
+    (parent && parent.childElementCount > 1 ? columnGap(parent) : 0)
   );
 }

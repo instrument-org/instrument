@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://sensortower.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "f0ae83550011b37b07b3eaa42a020cfe9d7cc4ab808513a9d160f54798cf7510",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.992,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

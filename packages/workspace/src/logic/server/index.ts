@@ -11,6 +11,7 @@ import {
 import { Hono } from "hono";
 import { type ActorRefFrom, type AnyEventObject, fromCallback } from "xstate";
 
+import { joinHostedLine } from "../../lib/hosted-line";
 import { type WorkspaceConfig } from "../../types";
 import { DEFAULT_APPS_SERVER_PORT, LOOPBACK_HOST } from "./constants";
 import { setupCdpWebSocketBridge } from "./routes/cdp-sockets";
@@ -57,6 +58,7 @@ export const workspaceServerLogic = fromCallback<
     c.set("reportPlatformRefusal", input.workspaceConfig.reportPlatformRefusal);
     if (input.workspaceConfig.hostedLimiter) {
       c.set("hostedLimiter", input.workspaceConfig.hostedLimiter);
+      c.set("joinHostedLine", joinHostedLine);
     }
     c.set("clientInfo", {
       clientArch: process.arch,

@@ -9,7 +9,7 @@ import { fileJournal, identityOf } from "@/electron-main/lib/file-journal";
 import { MAX_WHOLE_READ_BYTES } from "@/electron-main/lib/whole-read-limit";
 
 import { type InitialRPCContext } from "../context";
-import { files } from "./files";
+import { files, finishPlacingLeftovers } from "./files";
 
 // The workspace's projects, which a test sets.
 const listed = vi.hoisted(() => ({
@@ -73,15 +73,34 @@ vi.mock("@/electron-main/stores/machine/preferences", () => ({
 // A Finder alias resolves through the Mac module; here every alias leads to
 // whatever `aliasTargets` names for it.
 const aliasTargets = new Map<string, string>();
-vi.mock("@/electron-main/lib/mac-native", () => ({
-  caseSensitivity: () => Promise.resolve(undefined),
-  finderEntries: () => Promise.resolve([]),
-  renameExclusive: () => Promise.resolve(false),
-  pasteboardFiles: () => Promise.resolve(clipboardState.pasteboard),
-  trashItem: () => Promise.resolve(undefined),
-  resolveAlias: (filePath: string) =>
-    Promise.resolve(aliasTargets.get(filePath)),
+// Whether the Mac's own Trash call refuses, as it does in iCloud Drive, and
+// what NSWorkspace and Finder do after it, which a test sets.
+const mac = vi.hoisted(() => ({
+  finder: vi.fn<(at: string) => Promise<string>>(),
+  recycle: vi.fn<(at: string) => Promise<null>>(),
+  refusesTrash: false,
 }));
+vi.mock(import("@/electron-main/lib/finder-trash"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  trashWithFinder: mac.finder,
+}));
+vi.mock("@/electron-main/lib/mac-native", () => {
+  class TrashNoPermissionError extends Error {}
+  return {
+    caseSensitivity: () => Promise.resolve(undefined),
+    finderEntries: () => Promise.resolve([]),
+    renameExclusive: () => Promise.resolve(false),
+    pasteboardFiles: () => Promise.resolve(clipboardState.pasteboard),
+    TrashNoPermissionError,
+    recycleItem: mac.recycle,
+    trashItem: () =>
+      mac.refusesTrash
+        ? Promise.reject(new TrashNoPermissionError("no permission"))
+        : Promise.resolve(undefined),
+    resolveAlias: (filePath: string) =>
+      Promise.resolve(aliasTargets.get(filePath)),
+  };
+});
 // The app's own data, which `refused-files.ts` rules on, stood in for by
 // whatever folders `closedFolders` names.
 const closedFolders: string[] = [];
@@ -164,6 +183,9 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   closedFolders.length = 0;
+  mac.finder.mockReset();
+  mac.recycle.mockReset();
+  mac.refusesTrash = false;
   workspace.folder = "/nowhere/workspace";
   synced.folder = "/nowhere/synced";
   fakeHome.path = "/nowhere/home";
@@ -761,6 +783,7 @@ it("finds the names a drop would land on, but not one going back into its own fo
 
 it("copies in, keeping both where answered, and one undo takes all of it back", async () => {
   const { shell } = await import("electron");
+  // oxlint-disable-next-line no-restricted-properties -- the stand-in for it
   shell.trashItem = (at: string) => fs.rm(at, { recursive: true });
   const { into, sources } = await placeFixture();
   await fs.writeFile(path.join(into, "notes.txt"), "already here");
@@ -781,6 +804,32 @@ it("copies in, keeping both where answered, and one undo takes all of it back", 
     kind: "copy",
   });
   expect(await fs.readdir(into)).toEqual(["notes.txt"]);
+});
+
+it("undoes a copy the Mac's own Trash call refuses through Finder, and leaves Finder out at launch", async () => {
+  const { into, sources } = await placeFixture();
+  mac.refusesTrash = true;
+  mac.recycle.mockRejectedValue(new Error("refused"));
+  mac.finder.mockRejectedValue(new Error("not allowed"));
+  await call(files.copyInto, { folder: into, paths: sources }, options);
+
+  await call(files.undo, undefined, options);
+  // Finder was asked for each copy, and refused: both wait set aside.
+  expect(mac.finder).toHaveBeenCalledTimes(sources.length);
+  expect(await fs.readdir(into)).toHaveLength(sources.length);
+
+  mac.finder.mockClear();
+  mac.recycle.mockClear();
+  await finishPlacingLeftovers();
+  expect(mac.recycle).toHaveBeenCalledTimes(sources.length);
+  expect(mac.finder).not.toHaveBeenCalled();
+
+  mac.recycle.mockImplementation(async (at) => {
+    await fs.rm(at, { recursive: true });
+    return null;
+  });
+  await finishPlacingLeftovers();
+  expect(await fs.readdir(into)).toEqual([]);
 });
 
 it("refuses a clash it has no answer for, touching nothing", async () => {
@@ -885,6 +934,7 @@ it("moves a project's folder to the Trash only where Delete Project may, judged 
   ].map((project) => ({ ...project, created: new Date(0), name: project.id }));
   const trashed: string[] = [];
   const { shell } = await import("electron");
+  // oxlint-disable-next-line no-restricted-properties -- the stand-in for it
   shell.trashItem = async (at: string) => {
     trashed.push(at);
     await fs.rm(at, { recursive: true });

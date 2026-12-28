@@ -48,6 +48,7 @@ import {
 } from "../../model-text/notes/window-list-model-text";
 import { parseBrowserTargetId } from "../../types";
 import { personPagesOn, SITE_HISTORY_LIMIT } from "../actions/read";
+import { cutNote } from "../cut-note";
 import { ACTIONS_NOT_SHARED, mayShareActions } from "../actions/sharing";
 import { noteBrowserAgentActivity } from "../browser-agent-activity";
 import { recordVisitedHosts } from "../browser-state";
@@ -74,7 +75,6 @@ import { closeTabsOverCap } from "../chat/tab-cap";
 import { chatTabs } from "../chat/chat-page-tabs";
 import { openTablessPage } from "../chat/open-tabless-page";
 import { liveTabTitles } from "../chat/tab-page";
-import { noteTabAskedFor, shownBefore, tabToReuse } from "../chat/tab-reuse";
 import { noteTabCommand, pageOfTab } from "../tab-activity";
 import { agentPathOfFileUrl, isLocalAddress } from "../local-page-address";
 import { recordRaisedAsk } from "../shell-commands/raised-asks";
@@ -670,10 +670,6 @@ export const windowShow = defineCapability({
       description:
         "Open each, or bring up a tab named by its id, even while the user is working on that side, over their tab.",
     }),
-    new: z.boolean().default(false).meta({
-      description:
-        "With --behind, open a page of its own even where the chat has a free one on the site and account.",
-    }),
     anyway: AnywayField.meta({
       description:
         "With --in, show it there even in the tab the user is working in.",
@@ -682,7 +678,7 @@ export const windowShow = defineCapability({
   name: "window.show",
   output: Outcomes,
   render: renderOutcomes,
-  async run({ anyway, behind, front, group, into, new: fresh, targets }, ctx) {
+  async run({ anyway, behind, front, group, into, targets }, ctx) {
     if (behind && front) {
       throw new Error(
         "show takes one of --behind and --front: behind the user's tab, or over it.",
@@ -718,7 +714,6 @@ export const windowShow = defineCapability({
         await showOne(idOf(arg), ctx, {
           behind,
           forWork,
-          fresh,
           front,
           inGroup,
         }),
@@ -727,7 +722,7 @@ export const windowShow = defineCapability({
     return noteShownPages(outcomes, ctx);
   },
   summary:
-    "Show each to the user in a tab of its own, never in place of you: a url, file, folder or app address (a chat, an app, a task, a built-in page). Prints each tab's id, which `agent-browser tab` takes, and where it landed. In a group on screen it opens nothing while the user is working on the side it would open on, or in a tab covering you: --behind opens it behind their tab, --front over it. One web address with --behind is a page for your own browsing: the chat's free page on its site and account unless --new, and no tab while you are alone in the group. A tab's id brings that tab up on its side in its own group, over a tab the user is working in only with --front; the window stays on the user's group. --in shows it in that tab of yours, but not in the tab the user is working in unless --anyway. --group opens into that group and the window stays where it is.",
+    "Show each to the user in a tab of its own, never in place of you: a url, file, folder or app address (a chat, an app, a task, a built-in page). Prints each tab's id, which `agent-browser tab` takes, and where it landed. In a group on screen it opens nothing while the user is working on the side it would open on, or in a tab covering you: --behind opens it behind their tab, --front over it. One web address with --behind is a page for your own browsing, with no tab while you are alone in the group. A tab's id brings that tab up on its side in its own group, over a tab the user is working in only with --front; the window stays on the user's group. --in shows it in that tab of yours, but not in the tab the user is working in unless --anyway. --group opens into that group and the window stays where it is.",
   surfaces: {
     cli: {
       flagNames: { into: "in" },
@@ -772,15 +767,12 @@ async function showOne(
   {
     behind,
     forWork,
-    fresh,
     front,
     inGroup,
   }: {
     behind: boolean;
-    /** It opens a page for the agent's own browsing, which reuse may take up later (a web page with no tab while the chat is alone and up), or goes to the group's free one on its site and account now. */
+    /** It opens a page for the agent's own browsing, with no tab while the chat is alone in its group and up there. */
     forWork: boolean;
-    /** `--new`: a tab of its own, even where reuse would find one. */
-    fresh: boolean;
     front: boolean;
     inGroup: LayoutSnapshot | undefined;
   },
@@ -849,23 +841,6 @@ async function showOne(
     target.kind === "page" &&
     target.url !== undefined &&
     (await isChatAloneAndUp(ctx));
-  const went =
-    forWork && !fresh && target.kind === "page" && target.url !== undefined
-      ? await goToTabOnSite(target.url, ctx, { tabless })
-      : undefined;
-  if (went !== undefined) {
-    const note = await signedOutAppNoteFor({
-      address: arg,
-      role: ctx.role,
-      sessionId: ctx.sessionId,
-    });
-    return {
-      failed: false,
-      said: `${went.said}${note === undefined ? "" : ` ${note.trimEnd()}`}`,
-      tab: went.tab,
-      target: arg,
-    };
-  }
   // One web page opened --behind for the agent's own browsing has no tab
   // there, as a page `agent-browser` opens has none.
   if (tabless && target.url !== undefined) {
@@ -922,7 +897,7 @@ async function showOne(
   const tabId = answer?.tabId;
   noteOpenedPage(answer?.targetId ?? tabId);
   if (forWork && tabId !== undefined) {
-    await keepTabForWork(tabId, answer?.targetId, arg, ctx);
+    await keepTabForWork(tabId, answer?.targetId, ctx);
   }
   // With no window to answer the page still counts as opened: it is the
   // tab's id that is missing, not the page.
@@ -950,13 +925,11 @@ async function showOne(
 
 /**
  * Keeps a tab `show --behind` opened as one the chat opened for its own
- * browsing, which reuse may go to later (`tab-reuse.ts`) and which counts
- * toward `CHAT_HIDDEN_TAB_CAP`.
+ * browsing, which counts toward `CHAT_HIDDEN_TAB_CAP`.
  */
 async function keepTabForWork(
   tabId: string,
   page: string | undefined,
-  url: string,
   ctx: CapabilityContext,
 ): Promise<void> {
   const id = parseBrowserTargetId(tabId);
@@ -965,73 +938,12 @@ async function keepTabForWork(
   }
   const targetId = parseBrowserTargetId(page ?? "") ?? id;
   noteTabCommand({ tabId, targetId }, ctx);
-  noteTabAskedFor(tabId, url);
   await noteOpenedTab(ctx.chatId, id, ctx.sessionId).catch(
     getWorkspaceConfig().captureException,
   );
   void closeTabsOverCap(ctx.chatId).catch(
     getWorkspaceConfig().captureException,
   );
-}
-
-/**
- * Goes to `url` in a tab of the chat's group on its site and account
- * (`tabToReuse`) in place of opening one, saying so. Undefined where there
- * is none, or the window would not change it, which leaves `show` to open a
- * tab as asked.
- */
-async function goToTabOnSite(
-  url: string,
-  ctx: CapabilityContext,
-  { tabless }: { tabless: boolean },
-): Promise<{ said: string; tab: string } | undefined> {
-  const reused = await tabToReuse({
-    chatId: ctx.chatId,
-    sessionId: ctx.sessionId,
-    url,
-  }).catch((error: unknown) => {
-    getWorkspaceConfig().captureException(error);
-    return undefined;
-  });
-  if (reused === undefined) {
-    return undefined;
-  }
-  // A page with no tab goes there as it is, still with none, while the
-  // chat is alone; elsewhere it gets its tab as the window replaces it.
-  if (tabless && tablessPageNamed(reused.id)?.chatId === ctx.chatId) {
-    const went = await getWorkspaceConfig()
-      .browser.sendCommand(reused.targetId, "Page.navigate", { url })
-      .then(() => true)
-      .catch(() => false);
-    if (!went) {
-      return undefined;
-    }
-    noteTabCommand({ tabId: reused.id, targetId: reused.targetId }, ctx);
-    noteBrowserAgentActivity(reused.targetId);
-    noteTabAskedFor(reused.id, url);
-    return {
-      said: `Went to ${url} in tab ${reused.id}, the chat's ${reused.site} page (it showed ${shownBefore(reused)}): ${tablessPlace(reused.id)}. \`--new\` opens a page of its own.`,
-      tab: reused.id,
-    };
-  }
-  const answer = await ask(
-    { kind: "replace", tabId: reused.id, target: { kind: "page", url } },
-    ctx,
-  );
-  if (!answer || answer.error !== undefined || answer.workedIn !== undefined) {
-    return undefined;
-  }
-  const now = answer.tabId ?? reused.id;
-  const targetId =
-    parseBrowserTargetId(answer.targetId ?? "") ?? reused.targetId;
-  noteTabCommand({ tabId: now, targetId }, ctx);
-  noteBrowserAgentActivity(targetId);
-  noteTabAskedFor(now, url);
-  const place = await placeOf(now, ctx);
-  return {
-    said: `Went to ${url} in tab ${now}, the group's ${reused.site} tab (it showed ${shownBefore(reused)})${place ? `: ${place}` : ""}. \`--new\` opens a tab of its own.`,
-    tab: now,
-  };
 }
 
 /**
@@ -1654,7 +1566,11 @@ export const windowGroup = defineCapability({
   },
   summary: `Make a new tab group of tabs, moved out of their groups as ${MOVE_TO_NEW_TAB_GROUP} moves one, in the window the chat works in; the window stays on the group it shows, and the tab the user is working in stays in its group, unless --anyway. The sidebar titles a group by its tabs.`,
   surfaces: {
-    cli: { help: "", positional: ["tabs"], words: ["window", "group"] },
+    cli: {
+      help: "To give the user a link that opens several things in a new tab group when they\nclick it, leaving their tabs where they are, write\n[label](instrument://files?group=<name>&left=<value>&right=<value>): one left\nor right per tab (path where the side does not matter), each value encoded as\nencodeURIComponent does: a full path, an https URL, or a chat, app, task or\nscreen address.",
+      positional: ["tabs"],
+      words: ["window", "group"],
+    },
   },
   text: (said) => said,
   where: CHATS,
@@ -2263,6 +2179,11 @@ function historyText(rows: readonly HistoryRow[]): string {
         .join("\n");
 }
 
+/** The rows a list was asked for, of one more than that many read. */
+function upTo(read: readonly HistoryRow[], limit: number) {
+  return { more: read.length > limit, rows: read.slice(0, limit) };
+}
+
 export const windowHistory = defineCapability({
   input: z.object({
     closed: z.boolean().default(false).meta({
@@ -2279,8 +2200,15 @@ export const windowHistory = defineCapability({
       }),
   }),
   name: "window.history",
-  output: z.array(HistoryRowSchema),
-  render: (rows, { site }) => ({
+  output: z.object({
+    /** Whether there were more rows than the limit. */
+    more: z.boolean(),
+    rows: z.array(HistoryRowSchema),
+  }),
+  render: ({ more, rows }, { limit, site }) => ({
+    ...(more && {
+      stderr: `${cutNote({ rest: `--limit ${limit * 5} shows more of them.`, shown: rows.length, what: "rows" })}\n`,
+    }),
     stdout: `${rows.length === 0 && site !== undefined ? `No page on ${siteNamed(site)} in History.` : historyText(rows)}\n`,
   }),
   async run({ closed, limit, site }, ctx) {
@@ -2297,10 +2225,10 @@ export const windowHistory = defineCapability({
           `history takes --closed or --site, not both: ${NAME} history --site <site>.`,
         );
       }
-      return siteRows(siteNamed(site), limit);
+      return upTo(siteRows(siteNamed(site), limit + 1), limit);
     }
     const answer = await ask(
-      { closedOnly: closed, kind: "history", limit },
+      { closedOnly: closed, kind: "history", limit: limit + 1 },
       ctx,
     );
     if (!answer) {
@@ -2309,14 +2237,14 @@ export const windowHistory = defineCapability({
     if (answer.error !== undefined) {
       throw new Error(answer.error);
     }
-    return answer.history ?? [];
+    return upTo(answer.history ?? [], limit);
   },
   summary:
     "The window's History, newest first, as its History list shows it: the tabs, sides and tab groups closed, each by the id `restore` takes, and the places visited. --closed lists only what was closed; --site <site> only the pages the user visited on a site and every host under it.",
   surfaces: {
     cli: { help: "", words: ["window", "history"] },
   },
-  text: historyText,
+  text: ({ rows }) => historyText(rows),
 });
 
 /** The words a time is printed in: to the minute, in UTC. */

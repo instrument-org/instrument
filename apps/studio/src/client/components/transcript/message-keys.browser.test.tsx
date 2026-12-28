@@ -1,5 +1,5 @@
-// The arrow keys' ring around a message and the scroll that shows it, under
-// the window's zoom. Measured, since jsdom has no layout.
+// The arrow keys' ring around a message and the scroll that shows it.
+// Measured, since jsdom has no layout.
 import { renderInBrowser } from "@/tests/render-browser";
 import { useRef } from "react";
 import { expect, it } from "vitest";
@@ -22,10 +22,10 @@ const VIEW = 400;
 
 let keys: MessageKeysHandle | null = null;
 
-function Keyed({ zoom }: { zoom: number }) {
+function Keyed() {
   const contentRef = useRef<HTMLDivElement>(null);
   return (
-    <div style={{ zoom }}>
+    <div>
       <MessageScrollerProvider>
         <MessageKeys
           contentRef={contentRef}
@@ -78,7 +78,7 @@ function viewport() {
   return element;
 }
 
-/** Where the ring is and how big, in the transcript's layout px. */
+/** Where the ring is and how big, in the transcript. */
 const boxOf = (element: HTMLElement) => ({
   height: element.offsetHeight,
   left: element.offsetLeft,
@@ -86,41 +86,37 @@ const boxOf = (element: HTMLElement) => ({
   width: element.offsetWidth,
 });
 
-it.each([1, 1.5])(
-  "rings a message, and scrolls the one above to just under the top, at %fx zoom",
-  async (zoom) => {
-    await renderInBrowser(<Keyed zoom={zoom} />);
-    expect(keys?.enterFromBox()).toBe(true);
-    const last = stops().at(-1);
-    if (!last) {
-      throw new Error("no stops");
-    }
-    // Eight px off the message on every side.
-    await expect
-      .poll(() => boxOf(ring()))
-      .toEqual({
-        height: last.offsetHeight + 16,
-        left: last.offsetLeft - 8,
-        top: last.offsetTop - 8,
-        width: last.offsetWidth + 16,
-      });
+it("rings a message, and scrolls the one above to just under the top", async () => {
+  await renderInBrowser(<Keyed />);
+  expect(keys?.enterFromBox()).toBe(true);
+  const last = stops().at(-1);
+  if (!last) {
+    throw new Error("no stops");
+  }
+  // Eight px off the message on every side.
+  await expect
+    .poll(() => boxOf(ring()))
+    .toEqual({
+      height: last.offsetHeight + 16,
+      left: last.offsetLeft - 8,
+      top: last.offsetTop - 8,
+      width: last.offsetWidth + 16,
+    });
 
-    last.dispatchEvent(
-      new KeyboardEvent("keydown", { bubbles: true, key: "ArrowUp" }),
-    );
-    const above = stops().at(-2);
-    if (!above) {
-      throw new Error("no stop above");
-    }
-    // Its top 24 px under the pane's, in layout px.
-    await expect
-      .poll(
-        () =>
-          (above.getBoundingClientRect().top -
-            viewport().getBoundingClientRect().top) /
-          zoom,
-      )
-      .toBeCloseTo(24, 0);
-    expect(boxOf(ring()).top).toBe(above.offsetTop - 8);
-  },
-);
+  last.dispatchEvent(
+    new KeyboardEvent("keydown", { bubbles: true, key: "ArrowUp" }),
+  );
+  const above = stops().at(-2);
+  if (!above) {
+    throw new Error("no stop above");
+  }
+  // Its top 24 px under the pane's.
+  await expect
+    .poll(
+      () =>
+        above.getBoundingClientRect().top -
+        viewport().getBoundingClientRect().top,
+    )
+    .toBeCloseTo(24, 0);
+  expect(boxOf(ring()).top).toBe(above.offsetTop - 8);
+});

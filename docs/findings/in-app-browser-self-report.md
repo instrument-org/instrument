@@ -99,7 +99,7 @@ A site refusing a client can answer even a first request with 429, and answer th
 
 On firmer ground than any of this, because it is a read of the code rather than an inference: the CLI's `fill` focuses an element with a script call, sets `value` to empty, and dispatches a `new Event('input')` before inserting text. That event carries `isTrusted` false, so a page is told a user typed when none did. Printable characters then go through `Input.insertText` rather than key events, so no `keydown`, `keypress`, or `keyup` is produced at all.
 
-The same mechanism has a plain correctness cost: setting `value` directly updates React's value tracker, so a controlled input swallows the change, re-renders its old value, and the inserted text lands appended rather than replacing. A field filled twice submits its contents twice over.
+The same clear has a plain correctness cost: setting `value` directly updates React's value tracker, so a controlled input swallows the clear. Text inserted right after it still replaces the old value, unless the page re-renders between the two, when it lands appended and `fill` warns that the length changed. An empty `fill` inserts nothing, so it prints Done and the page puts the old text back.
 
 ## What not to do
 

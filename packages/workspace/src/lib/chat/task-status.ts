@@ -123,10 +123,18 @@ export async function taskStatus({
   isRunning,
   sessionId,
   chatId,
-}: SessionRef & { isRunning: boolean }): Promise<TaskStatus> {
+  title,
+}: SessionRef & {
+  isRunning: boolean;
+  /** The task's name, where the line stands beside it (`latestStepIn`). */
+  title?: string;
+}): Promise<TaskStatus> {
   const ref = { sessionId, chatId };
   if (isRunning) {
-    return { kind: "running", line: (await latestStep(ref)) ?? "Working" };
+    return {
+      kind: "running",
+      line: (await latestStep(ref, title)) ?? "Working",
+    };
   }
   // Read apart from the rest, which holds until the task's own records are
   // written: a card is in the chat's own session's log, whichever computer

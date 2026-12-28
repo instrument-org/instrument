@@ -13,6 +13,7 @@
 - `fail` lines with 2 or more branches, against all lines with 2 or more: how often a batch fails. Under one in five, batching pays.
 - `fail` lines with 1 branch: how often a landing fails on its own, which is what a batch's chance of failing grows from.
 - Waits in `land took` lines on busy days, against the 84-second average and 22-minute worst of 2026-11-27.
+- `tests-for-landing took|gave-up <seconds>` lines: a large test run that waited for a landing (`scripts/wait-for-landing.ts`). Mostly `gave-up` means landings outlast the wait and it only delays the runs. In the week before it, a landing round took a median 145 s with no run of 20 or more test files beside it and 288 s with one beside it for at least half the round, though larger landings also overlap more.
 - No lines with 2 or more branches: landings never overlapped enough to batch, and the queue costs nothing either way.
 
 ## Where to look

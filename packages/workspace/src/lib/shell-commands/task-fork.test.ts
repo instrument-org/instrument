@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatIdSchema, type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { type SessionMessage } from "../../schemas/session/message";
-import { type SessionMessagePart } from "../../schemas/session/message-part";
+import { SessionMessagePart } from "../../schemas/session/message-part";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-model";
@@ -57,10 +57,17 @@ vi.mock(import("../background-processes"), async (importOriginal) => ({
   listBackgroundProcesses: () => jobs.running as never,
 }));
 
+const chatsModel = vi.hoisted(() => ({
+  contextLength: undefined as number | undefined,
+}));
+
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   ...(await importOriginal()),
   fetchModel: () =>
-    Promise.resolve({ ok: true, value: createMockAIGatewayModel() }) as never,
+    Promise.resolve({
+      ok: true,
+      value: createMockAIGatewayModel(chatsModel),
+    }) as never,
 }));
 
 let counter = 0;
@@ -75,6 +82,7 @@ beforeEach(async () => {
   sent.events = [];
   jobs.handed = [];
   jobs.running = [];
+  chatsModel.contextLength = undefined;
   rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "task-fork-"));
   // The chat reaches the home folder read and write, so a test that writes
   // into what it reaches would otherwise write into the real one.
@@ -152,7 +160,7 @@ async function request(sessionId: StoreId.Session) {
     (
       await prepareModelMessages({
         agent: instrumentAgent,
-        model: createMockAIGatewayModel(),
+        model: createMockAIGatewayModel(chatsModel),
         sessionId,
         signal: new AbortController().signal,
         chatId: context.chatId,
@@ -885,5 +893,87 @@ describe("task new", () => {
     const before = await chatGrants(context.chatId);
     await fork();
     expect(await chatGrants(context.chatId)).toEqual(before);
+  });
+});
+
+describe("a chat near its limit", () => {
+  /** Saves a finished step that printed `characters`, or a reply starting a task. */
+  async function step(command: string, characters?: number) {
+    const [, , listed] = conversation(chatSessionId);
+    const id = StoreId.newMessageId();
+    const call = listed?.parts[0];
+    if (listed?.role !== "assistant" || call?.type !== "tool-bash") {
+      throw new Error("the conversation's third message is a finished command");
+    }
+    const metadata = {
+      ...call.metadata,
+      id: StoreId.newPartId(),
+      messageId: id,
+    };
+    const input = { command, explanation: "", yieldMs: 1000 };
+    const toolCallId = StoreId.ToolCallSchema.parse(`call-${id}`);
+    await save({
+      ...listed,
+      id,
+      metadata: {
+        ...listed.metadata,
+        modelId: createMockAIGatewayModel().canonicalId,
+      },
+      parts: [
+        SessionMessagePart.coerce(
+          characters === undefined || call.state !== "output-available"
+            ? {
+                input,
+                metadata,
+                state: "input-available",
+                toolCallId,
+                type: "tool-bash",
+              }
+            : {
+                ...call,
+                input,
+                metadata,
+                output: { ...call.output, output: "x".repeat(characters) },
+                toolCallId,
+              },
+        ),
+      ],
+    });
+    context = { ...context, partId: metadata.id };
+  }
+
+  // The window's usable 1,000 tokens put every step's reported 900 past the
+  // point a chat makes room for its tasks at.
+  beforeEach(() => {
+    chatsModel.contextLength = 1250;
+  });
+
+  it("clears its old results before the tasks of a reply start, and starts them from its next one", async () => {
+    for (let index = 0; index < 5; index++) {
+      await step("cat notes.txt", 3000);
+    }
+    await step("instrument task new --name 'Rename photos'");
+
+    await expect(fork()).rejects.toThrow("not started yet");
+    await expect(fork()).rejects.toThrow("not started yet");
+    expect(sent.events).toEqual([]);
+
+    const chatsNext = await request(chatSessionId);
+    await step("instrument task new --name 'Rename photos'");
+    const { handOffs } = await fork();
+
+    expect(
+      JSON.stringify(chatsNext).match(/cleared from context to save space/g),
+    ).toHaveLength(2);
+    // What the chat has just sent, so the provider's cache serves it.
+    const task = await request(forkId(handOffs));
+    expect(task.slice(0, chatsNext.length)).toEqual(chatsNext);
+  });
+
+  it("starts them at once with no old results to clear", async () => {
+    await step("cat notes.txt", 3000);
+    await step("instrument task new --name 'Rename photos'");
+
+    expect((await fork()).handOffs).toHaveLength(1);
   });
 });

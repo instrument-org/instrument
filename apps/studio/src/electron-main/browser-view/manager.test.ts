@@ -5,11 +5,14 @@ import {
   browserTargetOf,
   StoreId,
 } from "@instrument-org/workspace/electron";
-import { type WebContents } from "electron";
+import { type HandlerDetails, type WebContents } from "electron";
 import { EventEmitter } from "node:events";
+import fs from "node:fs";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { registerExtensionTab } from "./extensions";
+import { checkWheel } from "./wheel-check";
 import { getBrowserViewManager, SESSION_STORAGE_READ_MS } from "./manager";
 import { askBeforeClosingPage, pageMayAskToLeave } from "./page-dialogs";
 import { guests } from "./guest-registry";
@@ -52,6 +55,10 @@ vi.mock("@/electron-main/rpc/publisher", () => ({
   publisher: { publish: vi.fn() },
 }));
 // Quiet: the logger's file needs the app, which runs these tests without one.
+vi.mock(import("./wheel-check"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  checkWheel: vi.fn(),
+}));
 vi.mock("./log", () => ({
   log: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
@@ -70,7 +77,16 @@ vi.mock("../lib/key-file", () => ({
   KEY_FILE_EXTENSION: "json",
   canSaveKeys: () => true,
   decodeKeyFile: (value: string) => value,
-  encodeKeyFile: (json: string) => json,
+  readSealed: (text: string) => Promise.resolve(text),
+  sealedFile: () => (file: string, json: string | undefined) => {
+    if (json === undefined) {
+      fs.rmSync(file, { force: true });
+    } else {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, json);
+    }
+    return Promise.resolve(true);
+  },
 }));
 vi.mock("./extensions", () => ({
   registerExtensionTab: vi.fn(() => () => {}),
@@ -81,11 +97,7 @@ vi.mock("./extensions", () => ({
 vi.mock("../windows/on-screen", () => ({ isDrivenInstance: () => false }));
 // The tabs' histories kept for the next launch, in a folder of the run's own.
 vi.mock("@/electron-main/lib/get-workspace-folder", async () => {
-  const [fs, os, path] = await Promise.all([
-    import("node:fs"),
-    import("node:os"),
-    import("node:path"),
-  ]);
+  const os = await import("node:os");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "manager-browser-"));
   return { workspaceBrowserDir: () => dir, workspaceWindowDir: () => dir };
 });
@@ -183,6 +195,7 @@ describe("getBrowserViewManager", () => {
       } = {},
     ) => {
       const close = vi.fn();
+      const getAllEntries = vi.fn(() => entries);
       const restore = vi.fn(() => Promise.resolve());
       // Each command the guest's debugger is sent, and each restore, in turn.
       const calls: string[] = [];
@@ -238,7 +251,8 @@ describe("getBrowserViewManager", () => {
             canGoBack: () => index > 0,
             canGoForward: () => index < entries.length - 1,
             getActiveIndex: () => index,
-            getAllEntries: () => entries,
+            getAllEntries,
+            getEntryAtIndex: (at: number) => entries[at] ?? null,
             length: () => entries.length,
             restore,
           },
@@ -255,12 +269,32 @@ describe("getBrowserViewManager", () => {
         calls,
         close,
         debugger: debuggerOfGuest,
+        getAllEntries,
         guest,
         params,
         restore,
         sendCommand,
       };
     };
+
+    // Electron gives a wheel's input-event its type and modifiers alone.
+    it("checks a page a wheel reached, where the pointer last was in it", () => {
+      const host = hostWith(1201);
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void getBrowserViewManager()
+        .browser.createTarget(targetId, partition, { webContentsId: 1201 })
+        .catch(() => undefined);
+      const { guest } = attachGuest(host, targetId, 12_010);
+
+      guest.emit("input-event", {}, { modifiers: [], type: "mouseWheel" });
+      guest.emit("input-event", {}, { type: "mouseMove", x: 40, y: 60 });
+      guest.emit("input-event", {}, { modifiers: [], type: "mouseWheel" });
+
+      expect(vi.mocked(checkWheel).mock.calls.map(([, , at]) => at)).toEqual([
+        null,
+        { x: 40, y: 60 },
+      ]);
+    });
 
     it("mounts a guest only in the window that asked for it", () => {
       hostWith(101);
@@ -484,15 +518,32 @@ describe("getBrowserViewManager", () => {
         expect(putBackIn(sendCommand, "https://c.example")).toEqual([]);
       });
 
+      const launch = async (hostId: number) => {
+        vi.resetModules();
+        const { getBrowserViewManager: managerOf } = await import("./manager");
+        const host = Object.assign(new EventEmitter(), { id: hostId });
+        managerOf().bindHost(host as unknown as WebContents);
+        return { host, manager: managerOf() };
+      };
+
+      it("is kept while the page is up without reading its whole history", async () => {
+        const { host, manager } = await launch(341);
+        const targetId = browserTargetOf(StoreId.newTabId());
+        void manager.browser
+          .createTarget(targetId, partition, { webContentsId: 341 })
+          .catch(() => undefined);
+        const { getAllEntries } = attachGuest(host, targetId, 3410, {
+          ...atB,
+          sessionStorage: TOKENS,
+        });
+        // Past the write its coming up asks for.
+        await vi.advanceTimersByTimeAsync(SESSION_STORAGE_READ_MS);
+        getAllEntries.mockClear();
+        await vi.advanceTimersByTimeAsync(3 * SESSION_STORAGE_READ_MS);
+        expect(getAllEntries).not.toHaveBeenCalled();
+      });
+
       it("comes back with a tab on the next launch", async () => {
-        const launch = async (hostId: number) => {
-          vi.resetModules();
-          const { getBrowserViewManager: managerOf } =
-            await import("./manager");
-          const host = Object.assign(new EventEmitter(), { id: hostId });
-          managerOf().bindHost(host as unknown as WebContents);
-          return { host, manager: managerOf() };
-        };
         const before = await launch(711);
         const targetId = browserTargetOf(StoreId.newTabId());
         void before.manager.browser
@@ -682,6 +733,87 @@ describe("getBrowserViewManager", () => {
       expect(opensInFront()).toBe(false);
       guest.emit("before-mouse-event", {}, { type: "mouseDown" });
       expect(opensInFront()).toBe(true);
+    });
+
+    it("opens an agent's tab behind, under an id, only where its page can't go there itself", async () => {
+      const host = Object.assign(hostWith(1256), {
+        isDestroyed: () => true,
+        isFocused: () => false,
+      });
+      const { browser } = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void browser
+        .createTarget(targetId, partition, { webContentsId: 1256 })
+        .catch(() => undefined);
+      const { guest } = attachGuest(host, targetId, 12560);
+      guests.track(guest as unknown as WebContents, "webview");
+      void browser
+        .sendCommand(targetId, "DOM.focus", {})
+        .catch(() => undefined);
+      await vi.advanceTimersByTimeAsync(100);
+      const [openFromPage] = guest.setWindowOpenHandler.mock.calls[0] ?? [];
+      const opened = (overrides: Partial<HandlerDetails>) => {
+        vi.mocked(publisher.publish).mockClear();
+        openFromPage({
+          disposition: "foreground-tab",
+          features: "",
+          frameName: "",
+          ...overrides,
+        });
+        return vi
+          .mocked(publisher.publish)
+          .mock.calls.filter(([event]) => event === "browser.open-in-new-tab")
+          .map(([, sent]) => sent);
+      };
+
+      expect(opened({ url: "https://example.com/report" })).toEqual([]);
+      for (const overrides of [
+        { url: "blob:https://example.com/1f2e" },
+        {
+          disposition: "new-window" as const,
+          features: "noopener,width=600,height=400",
+          url: "https://example.com/share",
+        },
+      ]) {
+        expect(opened(overrides)).toEqual([
+          {
+            background: true,
+            byAgent: true,
+            tabId: expect.any(String),
+            targetId,
+            url: overrides.url,
+          },
+        ]);
+      }
+    });
+
+    it("leaves the keyboard in a page the person comes to while an agent works in it", async () => {
+      const host = Object.assign(hostWith(1261), {
+        isDestroyed: () => false,
+        isFocused: () => true,
+      });
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1261 })
+        .catch(() => undefined);
+      attachGuest(host, targetId, 12610);
+      manager.setHostFocus();
+      const asksForKeyboardBack = async (byPerson: boolean) => {
+        void manager.browser
+          .sendCommand(targetId, "DOM.focus", {})
+          .catch(() => undefined);
+        await vi.advanceTimersByTimeAsync(100);
+        vi.mocked(publisher.publish).mockClear();
+        manager.setGuestFocus(targetId, true, { byPerson });
+        await vi.advanceTimersByTimeAsync(3000);
+        return vi
+          .mocked(publisher.publish)
+          .mock.calls.some(([event]) => event === "browser.restore-host-focus");
+      };
+
+      await expect(asksForKeyboardBack(false)).resolves.toBe(true);
+      await expect(asksForKeyboardBack(true)).resolves.toBe(false);
     });
 
     it("asks to leave only in a page a window shows, not one out of sight", async () => {

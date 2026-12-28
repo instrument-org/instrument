@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { resolveLaunchWorkspace } from "../../lib/open-workspace";
+import * as run from "../../lib/workspace-run";
+import * as lib from "../../lib/workspaces";
 import { type InitialRPCContext } from "../context";
+import * as route from "./workspaces";
 
 const mocks = vi.hoisted(() => ({
   answerSetupByPlacing: vi.fn(),
@@ -15,8 +19,12 @@ const mocks = vi.hoisted(() => ({
     return Promise.resolve("relaunching");
   }),
   restartNow: vi.fn(() => true),
+  revokeSession: vi.fn(() => Promise.resolve()),
   setupUp: false,
   startWorkspace: vi.fn(() => Promise.resolve()),
+  // The sign-ins in each keys folder.
+  tokens: {} as Record<string, Record<string, string>>,
+  trashAndLocate: vi.fn<(at: string) => Promise<void>>(),
   userDataDir: "",
 }));
 
@@ -26,7 +34,9 @@ vi.mock("@/electron-main/rpc/base", () => {
     .errors({ API_ERROR: {}, NOT_FOUND: {}, UNAUTHORIZED: {} });
   return { base, devOnly: base };
 });
-vi.mock("@/electron-main/auth/client", () => ({ revokeSession: vi.fn() }));
+vi.mock("@/electron-main/auth/client", () => ({
+  revokeSession: mocks.revokeSession,
+}));
 vi.mock("@/electron-main/lib/electron-logger", () => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
@@ -49,6 +59,9 @@ vi.mock("@/electron-main/lib/setup-state", () => ({
 vi.mock("@/electron-main/lib/start-workspace", () => ({
   startWorkspace: mocks.startWorkspace,
 }));
+vi.mock("@/electron-main/lib/trash-journaled", () => ({
+  trashAndLocate: mocks.trashAndLocate,
+}));
 vi.mock("@/electron-main/lib/relaunch", () => ({
   canRelaunch: () => true,
   relaunchApp: mocks.relaunchApp,
@@ -58,7 +71,7 @@ vi.mock("@/electron-main/stores/workspace/preferences", () => ({
   isDeveloperMode: () => false,
 }));
 vi.mock("@/electron-main/stores/workspace/session", () => ({
-  readBearerTokensIn: () => ({}),
+  readBearerTokensIn: (keysDir: string) => mocks.tokens[keysDir] ?? {},
 }));
 vi.mock("@/electron-main/platform-api/base-url", () => ({
   platformApiBaseUrl: () => "https://api.example",
@@ -69,24 +82,16 @@ const log = { info: () => {}, warn: () => {} };
 
 let root: string;
 let home: string;
-// Fresh per test: which workspace the process runs is module state.
-let lib: typeof import("../../lib/workspaces");
-let run: typeof import("../../lib/workspace-run");
-let route: typeof import("./workspaces");
 
-beforeEach(async () => {
-  vi.resetModules();
+beforeEach(() => {
   mocks.setupUp = false;
-  lib = await import("../../lib/workspaces");
-  run = await import("../../lib/workspace-run");
-  route = await import("./workspaces");
-  const { resolveLaunchWorkspace } = await import("../../lib/open-workspace");
   root = fs.mkdtempSync(path.join(tmpdir(), "workspaces-place-"));
   mocks.userDataDir = path.join(root, "userData");
   home = path.join(root, "home");
   fs.mkdirSync(mocks.userDataDir);
   fs.mkdirSync(path.join(home, "Documents"), { recursive: true });
-  // A first launch, as setup-environment leaves it.
+  // A first launch, as setup-environment leaves it. Beginning a run replaces
+  // the one the test before left.
   const launched = resolveLaunchWorkspace({
     log,
     packaged: false,
@@ -282,6 +287,49 @@ describe("workspaces.open, from Settings", () => {
     const plain = path.join(home, "Plain");
     fs.mkdirSync(plain);
     expect(await open(plain)).toEqual({ outcome: "not-a-workspace" });
+  });
+});
+
+describe("workspaces.remove", () => {
+  it("ends the workspace's session only once the Trash has taken its folder", async () => {
+    await place({
+      create: true,
+      path: path.join(home, "Documents", "Instrument"),
+    });
+    const { createWorkspace, keysDirOf } =
+      await import("../../lib/workspace-management");
+    const made = createWorkspace({
+      color: "blue",
+      copySignInsFrom: null,
+      developerMode: false,
+      name: "Lab",
+      userDataDir: mocks.userDataDir,
+    });
+    mocks.tokens = {
+      [keysDirOf(mocks.userDataDir, made)]: { "https://api.example": "token" },
+    };
+    const { shell } = await import("electron");
+    // oxlint-disable-next-line no-restricted-properties -- the stand-in for it
+    shell.trashItem = (at) => fs.promises.rm(at, { recursive: true });
+    const remove = () =>
+      call(route.workspaces.remove, { path: made.path }, { context });
+    const ids = () =>
+      lib.readRegistry(mocks.userDataDir).workspaces.map((entry) => entry.id);
+
+    mocks.trashAndLocate.mockRejectedValueOnce(new Error("refused"));
+    await expect(remove()).rejects.toThrow("refused");
+    expect(mocks.revokeSession).not.toHaveBeenCalled();
+    expect(ids()).toEqual(["default", made.id]);
+
+    mocks.trashAndLocate.mockImplementation((at) =>
+      fs.promises.rm(at, { recursive: true }),
+    );
+    await remove();
+    expect(mocks.revokeSession).toHaveBeenCalledExactlyOnceWith(
+      "token",
+      "https://api.example",
+    );
+    expect(ids()).toEqual(["default"]);
   });
 });
 

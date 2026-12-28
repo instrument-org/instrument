@@ -1,0 +1,123 @@
+import { type AskRecord } from "../../schemas/ask";
+import { type DeviceAsk } from "../../schemas/device-ask";
+import { type SessionMessage } from "../../schemas/session/message";
+import { type StoreId } from "../../schemas/store-id";
+import { type DeviceId } from "./device-id";
+import { type SessionStop } from "./standing-stop";
+
+/**
+ * How a turn ended, as this build writes it in a `turnEnded` record. Only
+ * `finished` is a turn that did what it was asked; a reader takes every
+ * other value, one it does not know included, as over without that.
+ */
+export type TurnOutcome =
+  /** It put a card up (a question, a sign-in, files to choose, a permission), and the answer begins the next. */
+  | "card"
+  /** Its process went without ending it, which the device's next one wrote as it opened the chat. */
+  | "cutOff"
+  /** An error or a timeout ended it, or it could not start. */
+  | "failed"
+  | "finished"
+  /** Its reply ran out of room to write, as often as it is given more. */
+  | "limit"
+  /** A stop ended it: the person's, the agent's, the app's as it quit, or a newer message's. */
+  | "stopped";
+
+/** A turn's begin or end, as the device that ran it wrote it. */
+export type TurnRecord = {
+  at: Date;
+  /** The device whose log holds it. */
+  device: DeviceId;
+  /** The message that began the turn. */
+  turn: StoreId.Message;
+} & ({ ask?: string; t: "turnBegan" } | { how: string; t: "turnEnded" });
+
+/** What of a session, and of its chat's own session, says what turns it had. */
+export interface TurnSources {
+  /** The cards of the chat, from its own session. */
+  asks?: readonly AskRecord[] | undefined;
+  /** What the chat's devices asked one another, from its own session. */
+  deviceAsks?: readonly DeviceAsk[] | undefined;
+  /** In the order the session reads them. */
+  messages: readonly SessionMessage.WithParts[];
+  /** Each device's newest stop. */
+  stops?: readonly SessionStop[] | undefined;
+  /** In log place order. */
+  turnRecords?: readonly TurnRecord[] | undefined;
+  writtenBy: ReadonlyMap<string, DeviceId>;
+}
+
+export interface TurnFound {
+  /** The turn ask it ran for, when it was asked for. */
+  ask?: string;
+  /** When it began, by its device's clock. */
+  at: Date;
+  device: DeviceId;
+  /** None while its device's records leave it open. */
+  ended?: { at: Date; how: string };
+  /** The message that began it, which can be another device's. */
+  message: StoreId.Message;
+  /** What its device replied in it, oldest first. */
+  replies: SessionMessage.AssistantWithParts[];
+}
+
+/** Where each message of a session is in it, by id. */
+export type Places = ReadonlyMap<StoreId.Message, number>;
+
+/**
+ * The turns a session's records say it had, in the order they began. A
+ * device runs one turn of a session at a time, so its next ends any its
+ * records left open.
+ */
+export function recordedTurns(
+  { messages, turnRecords = [], writtenBy }: TurnSources,
+  places: Places,
+): TurnFound[] {
+  const turns: TurnFound[] = [];
+  const newest = new Map<DeviceId, TurnFound>();
+  for (const record of turnRecords) {
+    const { at, device, turn: message } = record;
+    const last = newest.get(device);
+    if (record.t === "turnEnded" && last?.message === message) {
+      last.ended ??= { at, how: record.how };
+      continue;
+    }
+    if (last) {
+      last.ended ??= { at, how: "cutOff" };
+    }
+    const turn: TurnFound = {
+      ...(record.t === "turnBegan"
+        ? { ...(record.ask === undefined ? {} : { ask: record.ask }), at }
+        : {
+            // Its begin is in a log that has not arrived, or did not read.
+            at: messages[places.get(message) ?? -1]?.metadata.createdAt ?? at,
+            ended: { at, how: record.how },
+          }),
+      device,
+      message,
+      replies: [],
+    };
+    turns.push(turn);
+    newest.set(device, turn);
+  }
+  for (const message of messages) {
+    if (message.role === "assistant") {
+      turnDuring(turns, {
+        at: message.metadata.createdAt,
+        device: writtenBy.get(message.id),
+      })?.replies.push(message);
+    }
+  }
+  return turns;
+}
+
+/** The recorded turn a device was on as it wrote a message, by its own clock. */
+export function turnDuring(
+  recorded: readonly TurnFound[],
+  message: { at: Date; device: DeviceId | undefined },
+): TurnFound | undefined {
+  const turn = recorded.findLast(
+    ({ at, device }) => device === message.device && at <= message.at,
+  );
+  return turn?.ended && turn.ended.at < message.at ? undefined : turn;
+}

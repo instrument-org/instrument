@@ -34,18 +34,18 @@ function searchAnswer<T extends Record<string, unknown>>(
   found: T,
   failed: string[],
   what: string,
-): { structured: T & { unsearched?: string[] }; text: string } {
-  const structured = {
-    ...found,
-    ...(failed.length > 0 && { unsearched: failed }),
-  };
-  const text = JSON.stringify(structured, null, 2);
+): { after: string[]; structured: T & { unsearched?: string[] } } {
   return {
-    structured,
-    text:
+    after:
       failed.length > 0
-        ? `${text}\n\nThese ${what} failed to answer, so this may be missing results: ${failed.join(", ")}. Say so, or search them again on their own.`
-        : text,
+        ? [
+            `These ${what} failed to answer, so this may be missing results: ${failed.join(", ")}. Say so, or search them again on their own.`,
+          ]
+        : [],
+    structured: {
+      ...found,
+      ...(failed.length > 0 && { unsearched: failed }),
+    },
   };
 }
 
@@ -123,21 +123,24 @@ const MessageId = z
   });
 
 /**
- * Messages newest first, at most `limit` of them, each once: Gmail shows one
- * message in every mailbox it has a label for, and a copy in another mailbox
- * or account has its Message-ID. Only the messages answered have theirs read,
- * since Mail may download each one.
+ * Messages newest first, each once, and whether there were more than fit:
+ * Gmail shows one message in every mailbox it has a label for, and a copy in
+ * another mailbox or account has its Message-ID. `take` is one more than are
+ * answered, and only those answered have their Message-ID read, since Mail
+ * may download each one.
  */
 async function messagesOf(
   output: string,
-  limit: number,
+  take: number,
   context: ToolContext,
-): Promise<Message[]> {
-  const newest = unique(parseRecords(output).map(messageOf), ({ id }) => id)
-    .toSorted((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
-    .slice(0, limit);
+): Promise<{ messages: Message[]; more: boolean }> {
+  const found = unique(
+    parseRecords(output).map(messageOf),
+    ({ id }) => id,
+  ).toSorted((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+  const newest = found.slice(0, take - 1);
   if (newest.length === 0) {
-    return [];
+    return { messages: [], more: false };
   }
   const rfcIds = (
     await runScript(
@@ -146,13 +149,16 @@ async function messagesOf(
       newest.map(({ id }) => id),
     )
   ).split("\u001f");
-  return unique(
-    newest.map((message, i) => ({
-      ...message,
-      link: messageLink(rfcIds[i] ?? ""),
-    })),
-    ({ id, link }) => link ?? id,
-  );
+  return {
+    messages: unique(
+      newest.map((message, i) => ({
+        ...message,
+        link: messageLink(rfcIds[i] ?? ""),
+      })),
+      ({ id, link }) => link ?? id,
+    ),
+    more: found.length > newest.length,
+  };
 }
 
 /** The account and mailbox given, refused where a mailbox is named without its account. */
@@ -359,26 +365,20 @@ export const MAIL_APP: MacAppDefinition = {
           .optional()
           .meta({ description: "Only the unread ones." }),
       },
+      limited: { default: DEFAULT_LIMIT, list: "messages" },
       name: "list_messages",
       output: { messages: z.array(MessageSchema) },
       readOnly: true,
-      run: async (input, context) => {
+      run: async (input, context, take) => {
         const place = placeOf(input);
-        const limit = input.limit ?? DEFAULT_LIMIT;
         const output = await runScript(
           context,
           MAIL_SCRIPTS.list,
-          [
-            place.account,
-            place.mailbox,
-            input.unread ? "1" : "",
-            String(limit),
-          ],
+          [place.account, place.mailbox, input.unread ? "1" : "", String(take)],
           mailPlaceErrors(place),
         );
-        return {
-          structured: { messages: await messagesOf(output, limit, context) },
-        };
+        const { messages, more } = await messagesOf(output, take, context);
+        return { more, structured: { messages } };
       },
     }),
     defineTool({
@@ -390,25 +390,22 @@ export const MAIL_APP: MacAppDefinition = {
         mailbox: Mailbox,
         query: z.string().trim().min(1),
       },
+      limited: { default: DEFAULT_LIMIT, list: "messages" },
       name: "search_messages",
       output: { messages: z.array(MessageSchema), unsearched: Unsearched },
       readOnly: true,
-      run: async (input, context) => {
+      run: async (input, context, take) => {
         const place = placeOf(input);
-        const limit = input.limit ?? DEFAULT_LIMIT;
         const { failed, records } = withFailed(
           await runScript(
             context,
             MAIL_SCRIPTS.search,
-            [input.query, place.account, place.mailbox, String(limit)],
+            [input.query, place.account, place.mailbox, String(take)],
             mailPlaceErrors(place),
           ),
         );
-        return searchAnswer(
-          { messages: await messagesOf(records, limit, context) },
-          failed,
-          "mailboxes",
-        );
+        const { messages, more } = await messagesOf(records, take, context);
+        return { ...searchAnswer({ messages }, failed, "mailboxes"), more };
       },
     }),
     defineTool({
@@ -668,12 +665,11 @@ function noteOf(fields: string[]): Note {
   };
 }
 
-/** Notes most recently changed first, at most `limit` of them. */
-function notesOf(output: string, limit: number): Note[] {
+/** Every note the script printed, most recently changed first. */
+function notesOf(output: string): Note[] {
   return parseRecords(output)
     .map(noteOf)
-    .toSorted((a, b) => (b.modified ?? "").localeCompare(a.modified ?? ""))
-    .slice(0, limit);
+    .toSorted((a, b) => (b.modified ?? "").localeCompare(a.modified ?? ""));
 }
 
 function notesPlaceErrors(
@@ -744,6 +740,7 @@ export const NOTES_APP: MacAppDefinition = {
       description:
         "The notes changed most recently, from every folder but Recently Deleted, or from one.",
       input: { account: NotesAccount, folder: Folder, limit: Limit },
+      limited: { default: DEFAULT_LIMIT, list: "notes" },
       name: "list_notes",
       output: { notes: z.array(NoteSchema) },
       readOnly: true,
@@ -756,11 +753,8 @@ export const NOTES_APP: MacAppDefinition = {
           [account, folder],
           notesPlaceErrors(account, folder),
         );
-        return {
-          structured: {
-            notes: notesOf(output, input.limit ?? DEFAULT_LIMIT),
-          },
-        };
+        const notes = notesOf(output);
+        return { structured: { notes }, total: notes.length };
       },
     }),
     defineTool({
@@ -772,13 +766,13 @@ export const NOTES_APP: MacAppDefinition = {
         limit: Limit,
         query: z.string().trim().min(1),
       },
+      limited: { default: DEFAULT_LIMIT, list: "notes" },
       name: "search_notes",
       output: { notes: z.array(NoteSchema), unsearched: Unsearched },
       readOnly: true,
       run: async (input, context) => {
         const account = input.account ?? "";
         const folder = input.folder ?? "";
-        const limit = input.limit ?? DEFAULT_LIMIT;
         const { failed, records } = withFailed(
           await runScript(
             context,
@@ -787,11 +781,11 @@ export const NOTES_APP: MacAppDefinition = {
             notesPlaceErrors(account, folder),
           ),
         );
-        return searchAnswer(
-          { notes: notesOf(records, limit) },
-          failed,
-          "folders",
-        );
+        const notes = notesOf(records);
+        return {
+          ...searchAnswer({ notes }, failed, "folders"),
+          total: notes.length,
+        };
       },
     }),
     defineTool({
@@ -1042,12 +1036,12 @@ const HistoryDate = (what: string) =>
 
 /**
  * Runs `read` over Messages' history and the person's contacts, and says
- * in the answer when names are missing because Contacts is out of reach.
+ * after the answer when names are missing because Contacts is out of reach.
  */
 async function readHistory<T extends Record<string, unknown>>(
   context: ToolContext,
   read: (history: History, reads: MacAppBackend["messagesHistory"]) => T,
-): Promise<{ structured: T; text: string }> {
+): Promise<{ after: string[]; structured: T }> {
   const { backend } = context;
   const reads = backend.messagesHistory;
   const database = reads.openMessages(
@@ -1056,11 +1050,9 @@ async function readHistory<T extends Record<string, unknown>>(
   );
   try {
     const people = await readPeople(context);
-    const structured = read({ database, people }, reads);
-    const text = JSON.stringify(structured, null, 2);
     return {
-      structured,
-      text: people.available ? text : `${text}\n\n${people.why}`,
+      after: people.available ? [] : [people.why],
+      structured: read({ database, people }, reads),
     };
   } finally {
     database.close();
@@ -1232,6 +1224,7 @@ export const MESSAGES_APP: MacAppDefinition = {
             "Only conversations with this person, by name as Contacts has it or a phone number or email.",
         }),
       },
+      limited: { default: DEFAULT_LIMIT, list: "conversations" },
       name: "list_conversations",
       output: {
         conversations: z.array(
@@ -1258,13 +1251,13 @@ export const MESSAGES_APP: MacAppDefinition = {
       },
       reachesApp: false,
       readOnly: true,
-      run: (input, context) =>
+      run: (input, context, take) =>
         readHistory(context, (history, reads) => ({
           conversations: reads.listConversations(history, {
             ...(input.awaiting_reply !== undefined && {
               awaitingReply: input.awaiting_reply,
             }),
-            limit: input.limit ?? DEFAULT_LIMIT,
+            limit: take,
             ...(input.name !== undefined && { name: input.name }),
             ...(input.since !== undefined && { since: input.since }),
             ...(input.with !== undefined && { with: input.with }),
@@ -1294,17 +1287,18 @@ export const MESSAGES_APP: MacAppDefinition = {
             "A person, by name as Contacts has it or a phone number or email: their messages anywhere, and the person's replies in their one-to-one conversation.",
         }),
       },
+      limited: { default: DEFAULT_LIMIT, list: "messages" },
       name: "search_messages",
       output: { messages: z.array(HistoryMessageSchema) },
       reachesApp: false,
       readOnly: true,
-      run: (input, context) =>
+      run: (input, context, take) =>
         readHistory(context, (history, reads) => ({
           messages: reads.searchMessages(history, {
             ...(input.chat !== undefined && { chat: input.chat }),
             ...(input.from_me !== undefined && { fromMe: input.from_me }),
             ...(input.has !== undefined && { has: input.has }),
-            limit: input.limit ?? DEFAULT_LIMIT,
+            limit: take,
             ...(input.since !== undefined && { since: input.since }),
             ...(input.text !== undefined && { text: input.text }),
             ...(input.until !== undefined && { until: input.until }),
@@ -1334,20 +1328,33 @@ export const MESSAGES_APP: MacAppDefinition = {
         }),
       },
       name: "read_conversation",
-      output: { messages: z.array(HistoryMessageSchema) },
+      output: {
+        messages: z.array(HistoryMessageSchema),
+        more: z.string().optional(),
+      },
       reachesApp: false,
       readOnly: true,
-      run: (input, context) =>
-        readHistory(context, (history, reads) => ({
-          messages: reads.readConversation(history, {
+      run: (input, context) => {
+        const before = input.before ?? DEFAULT_LIMIT / 2;
+        const isLatest = input.around === undefined && input.at === undefined;
+        return readHistory(context, (history, reads) => {
+          const found = reads.readConversation(history, {
             after: input.after ?? DEFAULT_LIMIT / 2,
             ...(input.around !== undefined && { around: input.around }),
             ...(input.at !== undefined && { at: input.at }),
-            before: input.before ?? DEFAULT_LIMIT / 2,
+            // One more of the latest, to tell whether older ones exist.
+            before: isLatest ? before + 1 : before,
             ...(input.chat !== undefined && { chat: input.chat }),
             ...(input.with !== undefined && { with: input.with }),
-          }),
-        })),
+          });
+          return isLatest && found.length > before
+            ? {
+                messages: found.slice(1),
+                more: `These are the latest ${before} messages; the conversation has older ones. Pass a larger before, or at with a date, for them.`,
+              }
+            : { messages: found };
+        });
+      },
     }),
     defineTool({
       description:

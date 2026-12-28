@@ -2,6 +2,7 @@ import { type WindowTab } from "@/shared/window/window-tab";
 import { renderInBrowser } from "@/tests/render-browser";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { expect, it } from "vitest";
+import { page } from "vitest/browser";
 
 import { type Chat } from "./chats";
 import { GroupRowLines } from "./group-row-lines";
@@ -58,11 +59,11 @@ it("shimmers the title of a chat at work on a row that is one line in a short wi
     [TITLE, false],
     ["Working", true],
   ]);
-  document.documentElement.toggleAttribute("data-short-window", true);
+  await page.viewport(1280, 600);
   try {
     expect(shown()).toEqual([[TITLE, true]]);
   } finally {
-    document.documentElement.removeAttribute("data-short-window");
+    await page.viewport(1280, 900);
   }
 });
 
@@ -81,11 +82,11 @@ it("sizes a row in the sidebar's column by its lines: two, and one in a short wi
   );
   const half = document.querySelector<HTMLElement>("[data-row-half]");
   expect(half?.offsetHeight).toBe(40);
-  document.documentElement.toggleAttribute("data-short-window", true);
+  await page.viewport(1280, 600);
   try {
     expect(half?.offsetHeight).toBe(24);
   } finally {
-    document.documentElement.removeAttribute("data-short-window");
+    await page.viewport(1280, 900);
   }
 });
 
@@ -125,7 +126,7 @@ it.each<[string, WindowTab, string[]]>([
         </div>
       </RowSourcesContext>,
     );
-    document.documentElement.toggleAttribute("data-short-window", true);
+    await page.viewport(1280, 600);
     try {
       expect(
         [...document.querySelectorAll(".title-fade")]
@@ -133,7 +134,7 @@ it.each<[string, WindowTab, string[]]>([
           .map((line) => line.textContent),
       ).toEqual(shown);
     } finally {
-      document.documentElement.removeAttribute("data-short-window");
+      await page.viewport(1280, 900);
     }
   },
 );

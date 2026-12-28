@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.gstatic.com/images/branding/product/2x/merchant_center_96dp.png",
+  "license": "trademark",
+  "look": {
+    "digest": "fee2c2ac39306e7c5483364ae12166348d38832415552804f3ce5abd1b444aee",
+    "ink": {
+      "height": 0.781,
+      "light": 0.777,
+      "solidity": 0.998,
+      "width": 0.781,
+      "x": 0.109,
+      "y": 0.109
+    }
+  }
+}

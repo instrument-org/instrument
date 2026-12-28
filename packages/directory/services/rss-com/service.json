@@ -1,0 +1,18 @@
+{
+  "slug": "rss-com",
+  "name": "RSS.com",
+  "tagline": "Podcast hosting.",
+  "benefit": "check your episodes and listeners",
+  "description": "RSS.com hosts podcasts and sends them to Spotify, Apple Podcasts, and other apps, with analytics. Reached on the web: the user signs in to rss.com in Instrument's browser.",
+  "domain": "rss.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.rss.com",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "How many downloads did I get this month?",
+    "Which episode did best?",
+    "Write a description for my next episode"
+  ]
+}

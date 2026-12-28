@@ -22,9 +22,8 @@ import { type ReactNode, type SyntheticEvent } from "react";
 
 import { AppIcon } from "./app-icon";
 import { type AppsBySlug, isSiteOf } from "./apps-by-slug";
-import { nameOf } from "@/shared/window/host-path";
 import { useOwnApps } from "./use-own-apps";
-import { withoutWww } from "@instrument-org/shared";
+import { shownName, withoutWww } from "@instrument-org/shared";
 
 /** One thing a chat made or used, with the mark it is drawn as and where it opens. */
 interface Hold {
@@ -94,13 +93,13 @@ export function HoldMarks({
       icon: path.endsWith("/") ? (
         <SystemFolderIcon className="size-4" />
       ) : (
-        <FileTypeIcon className="size-4" fileName={nameOf(path)} />
+        <FileTypeIcon className="size-4" fileName={shownName(path)} />
       ),
       key: `file:${path}`,
       markKey: path.endsWith("/")
         ? "folder"
-        : `file:${extensionOf(nameOf(path))}`,
-      name: nameOf(path),
+        : `file:${extensionOf(shownName(path))}`,
+      name: shownName(path),
       named: namedFiles,
       target: { chatId, kind: "path" as const, path },
     })),
@@ -118,8 +117,9 @@ export function HoldMarks({
           />
         ),
         key: `app:${slug}`,
-        markKey: `app:${slug}`,
-        name: app?.name ?? slug,
+        // Once for a service, whichever of its accounts the chat used.
+        markKey: `app:${app?.service ?? slug}`,
+        name: app?.title ?? app?.name ?? slug,
         target:
           website === undefined
             ? { href: `/apps/${slug}`, kind: "screen" }

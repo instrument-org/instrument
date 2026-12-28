@@ -90,12 +90,17 @@ const ForgottenMemorySchema = z.object({
 
 /**
  * Moves the named memories to the Trash. Names with no memory are passed
- * over. Answers what `putBack` takes to bring them back, or null when any
- * of them can't come back from the Trash.
+ * over. Answers the names of those moved, and what `putBack` takes to bring
+ * them back, or null when any of them can't come back from the Trash.
  */
 const forgetMemoryRoute = base
   .input(z.object({ names: z.array(z.string()).min(1) }))
-  .output(z.object({ putBack: ForgottenMemorySchema.array().nullable() }))
+  .output(
+    z.object({
+      forgotten: z.string().array(),
+      putBack: ForgottenMemorySchema.array().nullable(),
+    }),
+  )
   .handler(async ({ input }) => {
     // Each recorded as it goes, so one the Trash refused leaves the rest.
     const forgotten = await forgetMemories(memoryDir(), input.names, {
@@ -112,6 +117,7 @@ const forgetMemoryRoute = base
       id === null ? [] : [{ at, ...(chat ? { chat } : {}), name, putBack: id }],
     );
     return {
+      forgotten: forgotten.map(({ name }) => name),
       putBack:
         putBack.length === forgotten.length && putBack.length > 0
           ? putBack

@@ -1,6 +1,5 @@
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { WindowContext } from "@/client/components/window/context";
-import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
 import { useAskCard } from "@/client/components/window/use-ask-card";
 import {
   autoUpdate,
@@ -48,7 +47,6 @@ export function AskButton({
   const floating = useRef<HTMLDivElement>(null);
   // On the body, so out of sight only when it says so.
   const isShown = useIsActiveTab();
-  const zoomStyle = useAppZoomStyle();
   const dismiss = useEffectEvent(() => {
     onDismiss?.();
   });
@@ -89,7 +87,6 @@ export function AskButton({
     return null;
   }
   return createPortal(
-    // Placed in on-screen px by the outer box, and zoomed by the card in it.
     <div
       className="invisible fixed top-0 left-0 z-(--layer-menu)"
       ref={floating}
@@ -97,7 +94,6 @@ export function AskButton({
       <div
         className="rounded-xl bg-popover p-1 text-popover-foreground shadow-float-md"
         data-ask-selection
-        style={zoomStyle}
       >
         <button
           className="flex h-7 items-center rounded-lg px-2.5 text-[13px] leading-none font-medium whitespace-nowrap text-foreground hover:bg-muted active:bg-accent"

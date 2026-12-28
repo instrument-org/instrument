@@ -1,0 +1,19 @@
+{
+  "slug": "kantata",
+  "name": "Kantata",
+  "tagline": "Projects, staffing, and budgets for firms.",
+  "benefit": "check your projects, tasks and budgets",
+  "description": "Kantata, formerly Mavenlink, is professional services software: projects, tasks, time, resource planning, and project finances. Reached on the web: the user signs in to mavenlink.com in Instrument's browser.",
+  "domain": "mavenlink.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.mavenlink.com",
+  "category": "tasks",
+  "aliases": ["Mavenlink"],
+  "tier": "listed",
+  "examples": [
+    "Which projects are behind schedule?",
+    "What tasks are due this week?",
+    "Who has room for more work?"
+  ]
+}

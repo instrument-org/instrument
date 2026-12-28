@@ -132,11 +132,8 @@ import {
   jsonWithTabIds,
   newTabLine,
   onlyTabToClose,
-  movedOpenLine,
-  openOf,
-  reusedTabLine,
-  tabNewOf,
   opensNewTab,
+  pageOpenOf,
   tabClosedOutput,
   tabLetGoOutput,
   tabOutputOf,
@@ -150,12 +147,6 @@ import { recordProgramStart } from "./command-runs";
 import { hostPathArgs, resolveCommandContext, subprocessStdin } from "./utils";
 import { openOwnWorkFileToWrite, readOwnWorkFile, workDir } from "../work-dir";
 import { pageDownloadsNote } from "../chat/page-downloads";
-import {
-  noteTabAskedFor,
-  placeForOpen,
-  shownBefore,
-  tabToReuse,
-} from "../chat/tab-reuse";
 import { pageRefusedPickersNote } from "../chat/page-pickers";
 import { shellPath } from "../shell-path";
 
@@ -167,7 +158,7 @@ export const AGENT_BROWSER_COMMAND = {
 
 export function agentBrowserCommandDescription() {
   return [
-    `Control the in-app browser, the only browser available (never the user's own Chrome, profiles or logins). The first agent-browser command in a session returns its guide, led by what differs in this app: read it before the next (\`agent-browser skills get core\` prints it again).`,
+    `Control the in-app browser, the only browser available (never the user's own Chrome, profiles or logins). The first agent-browser command in a session also returns its guide, led by what differs in this app, so start with the command you need and read the guide before the next (\`agent-browser skills get core\` only prints it again).`,
     `A call ending on a page-changing command (open, click, press, select, ...) ends with the page's interactive snapshot or what changed in it: act on those refs rather than running \`snapshot -i\`. Don't pass session, config, namespace or plugin flags.`,
   ].join("\n");
 }
@@ -461,8 +452,7 @@ const WORKSPACE_HELP_MANAGED = dedent`
 
   Common commands:
     open <url>                  Navigate to a URL
-    tab new [--new] <url>       Go there in the group's free tab on its site
-                                and account, or a new one; --new always opens one
+    tab new <url>               Open a URL in a tab of its own
     read [url]                  Read active page text or fetch a URL
     snapshot -i [--urls]        Get interactive refs, optionally with link URLs
     click @ref                  Click an element, scrolling into view first
@@ -1178,11 +1168,7 @@ export function createAgentBrowserCommand({
     givenArgs: string[],
     ctx: ResolvedCommandContext,
   ) => {
-    // `tab new --new` is the wrapper's, which agent-browser does not know.
-    const tabNew = tabNewOf(givenArgs);
-    // So is `open --here`.
-    const openAt = openOf(givenArgs);
-    const args = tabNew?.args ?? openAt?.args ?? givenArgs;
+    const args = pageOpenOf(givenArgs)?.args ?? givenArgs;
     const workspaceConfig = getWorkspaceConfig();
     const serverPort = getWorkspaceServerPort();
 
@@ -1249,13 +1235,13 @@ export function createAgentBrowserCommand({
       };
     }
     const wait = waitOf(bridgedArgs.args);
-    let resolvedArgs = capWait(bridgedArgs.args, wait);
+    const resolvedArgs = capWait(bridgedArgs.args, wait);
     // The shell call drives a page from here on, which its page card shows
     // while the command runs.
     if (callPartId !== undefined && !isInfoOnly && !browserFreeRead) {
       recordStepPage(callPartId, {
         changesPage: changesWhatPageShows(resolvedArgs),
-        url: (openOf(resolvedArgs) ?? tabNewOf(resolvedArgs))?.url,
+        url: pageOpenOf(resolvedArgs)?.url,
       });
     }
 
@@ -1327,6 +1313,7 @@ export function createAgentBrowserCommand({
       AGENT_BROWSER_ALLOWED_DOMAINS: undefined,
       AGENT_BROWSER_AUTO_CONNECT: undefined,
       AGENT_BROWSER_CA_CERT: undefined,
+      AGENT_BROWSER_CAPABILITIES: undefined,
       AGENT_BROWSER_CAPTURE: undefined,
       AGENT_BROWSER_CDP: undefined,
       AGENT_BROWSER_CDP_HEADERS: undefined,
@@ -1342,11 +1329,13 @@ export function createAgentBrowserCommand({
       AGENT_BROWSER_ENGINE: undefined,
       AGENT_BROWSER_IDLE_TIMEOUT_MS,
       AGENT_BROWSER_INIT_SCRIPTS: undefined,
+      AGENT_BROWSER_MAX_SESSIONS: undefined,
       AGENT_BROWSER_NAMESPACE: undefined,
       // With no window to drive the CLI starts a Chrome of its own, and would
       // otherwise fetch Chrome's release feed to compare its version, then
       // tell the agent to run `install`, which is refused.
       AGENT_BROWSER_NO_VERSION_CHECK: "1",
+      AGENT_BROWSER_OBSERVE: undefined,
       AGENT_BROWSER_PIN_TAB: undefined,
       AGENT_BROWSER_PLUGINS: pluginRegistry,
       AGENT_BROWSER_PROFILE: undefined,
@@ -1419,24 +1408,6 @@ export function createAgentBrowserCommand({
         stdout: `${answer.stdout}${news ?? ""}`,
       };
     }
-    // `tab new <url>` goes to a tab of the group on the address's site
-    // and account where one is free (`tab-reuse.ts`), as `tab <id>` and
-    // then `open <url>` would; one that can't be switched to leaves it to
-    // open a tab as asked.
-    const reuseUrl =
-      drivesChatTabs && tabNew?.fresh !== true
-        ? tabNewOf(resolvedArgs)?.url
-        : undefined;
-    const reused =
-      reuseUrl === undefined
-        ? undefined
-        : await tabToReuse({ chatId, sessionId, url: reuseUrl }).catch(
-            (error: unknown) => {
-              workspaceConfig.captureException(error);
-              return undefined;
-            },
-          );
-    let wentTo: string | undefined;
     const listTabs = () =>
       runAgentBrowser({
         ...spawnOptions,
@@ -1444,100 +1415,6 @@ export function createAgentBrowserCommand({
         cancelSignal: ctx.signal,
         input: undefined,
       });
-    // Makes the group's tab `tabId` the one commands act on, announcing it
-    // first where this session's agent-browser has not seen it yet.
-    const switchTo = async (tabId: string): Promise<boolean> => {
-      let listed = await listTabs();
-      if (
-        listed.exitCode === 0 &&
-        !listsTab(listed.stdout, tabId) &&
-        (await announceChatTab({ chatId, sessionId }, tabId))
-      ) {
-        listed = await listTabs();
-      }
-      if (listed.exitCode !== 0 || !listsTab(listed.stdout, tabId)) {
-        return false;
-      }
-      const switched = await runAgentBrowser({
-        ...spawnOptions,
-        args: [
-          ...connectionArgs,
-          ...withTabLabel(["tab", tabId], 1, listed.stdout),
-        ],
-        cancelSignal: ctx.signal,
-        input: undefined,
-      });
-      return switched.exitCode === 0;
-    };
-    if (reused !== undefined && reuseUrl !== undefined) {
-      if (await switchTo(reused.id)) {
-        const openArgs = ["open", reuseUrl];
-        commandArgs.splice(
-          connectionArgs.length,
-          resolvedArgs.length,
-          ...openArgs,
-        );
-        resolvedArgs = openArgs;
-        noteTabAskedFor(reused.id, reuseUrl);
-        wentTo = reusedTabLine({
-          before: shownBefore(reused),
-          id: reused.id,
-          site: reused.site,
-          url: reuseUrl,
-        });
-      }
-    }
-    // `open <url>` in a tab of the group on another site or account goes to
-    // the group's tab on that one, or a tab of its own where only the
-    // account differs (`placeForOpen`), so each tab stays on its own: a
-    // switch between Google accounts in one tab loads the app again, where
-    // a search in a tab already on the account changes only its `#`.
-    const openUrl =
-      drivesChatTabs && openAt !== undefined && !openAt.here
-        ? openOf(resolvedArgs)?.url
-        : undefined;
-    if (openUrl !== undefined) {
-      // The tab this session last sent a command, which commands act on
-      // until one switches, read without a run of agent-browser's own.
-      const from = tabsActedInBy(sessionId)[0];
-      const place =
-        from === undefined
-          ? undefined
-          : await placeForOpen({ chatId, from, sessionId, url: openUrl }).catch(
-              (error: unknown) => {
-                workspaceConfig.captureException(error);
-                return undefined;
-              },
-            );
-      if (place !== undefined && from !== undefined) {
-        if ("reuse" in place) {
-          if (await switchTo(place.reuse.id)) {
-            noteTabAskedFor(place.reuse.id, openUrl);
-            wentTo = movedOpenLine({
-              from,
-              id: place.reuse.id,
-              site: place.reuse.site,
-              stays: place.from,
-              url: openUrl,
-            });
-          }
-        } else {
-          const openArgs = ["tab", "new", openUrl];
-          commandArgs.splice(
-            connectionArgs.length,
-            resolvedArgs.length,
-            ...openArgs,
-          );
-          resolvedArgs = openArgs;
-          wentTo = movedOpenLine({
-            from,
-            site: place.site,
-            stays: place.from,
-            url: openUrl,
-          });
-        }
-      }
-    }
     // A tab named by the window's id, which `tab <id>` and `tab close <id>`
     // take only as agent-browser's own label for it.
     const tabIdIndex =
@@ -1975,10 +1852,6 @@ export function createAgentBrowserCommand({
       }
     }
 
-    if (wentTo !== undefined) {
-      stdout = `${stdout}${stdout === "" || stdout.endsWith("\n") ? "" : "\n"}${wentTo}`;
-    }
-
     // agent-browser names the tab it closed by its own label, and its
     // connection only lets go of a tab that is the user's, which the window
     // still lists after.
@@ -2039,13 +1912,13 @@ export function createAgentBrowserCommand({
         : []),
     ].filter((note) => note !== undefined);
     for (const note of notes) {
-      // A script reads the command's own output; the note waits for the
-      // end of the bash call.
-      if (isScriptCall()) {
-        currentBrowserFollowUp()?.noteNews(note);
-        continue;
+      // For the end of the bash call, when the call's output does not show
+      // it, as when the command's output went to /dev/null or to `cut`.
+      currentBrowserFollowUp()?.noteNews(scrub(note));
+      // A script reads the command's own output, so the note stays out of it.
+      if (!isScriptCall()) {
+        stdout = `${stdout}${stdout === "" || stdout.endsWith("\n") ? "" : "\n"}${note}`;
       }
-      stdout = `${stdout}${stdout === "" || stdout.endsWith("\n") ? "" : "\n"}${note}`;
     }
 
     const output = {

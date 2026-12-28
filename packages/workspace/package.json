@@ -26,6 +26,9 @@
     "./layout": "./src/lib/workspace-layout.ts",
     "./mac-apps-server": "./src/lib/mac-apps/main.ts",
     "./page-title": "./src/lib/page-title.ts",
+    "./document-text-worker": "./src/lib/document-text/worker.ts",
+    "./office-text-worker": "./src/lib/office-text/worker.ts",
+    "./pdf-pages-worker": "./src/lib/pdf-pages/worker.ts",
     "./program-runner": "./src/lib/program-runner.ts",
     "./records-copier": "./src/lib/local-records/copier-main.ts",
     "./browser-target-id": "./src/schemas/browser-target-id.ts",
@@ -34,6 +37,7 @@
     "./shell-path-probe": "./src/lib/shell-path-probe.ts",
     "./speech-model": "./src/lib/speech-model.ts",
     "./speech-model-urls": "./src/lib/speech-model-urls.ts",
+    "./system-certificates": "./src/lib/system-certificates.ts",
     "./system-proxy": "./src/lib/system-proxy.ts",
     "./test-copy": "./src/lib/test-copy.ts",
     "./work-folders": "./src/lib/work-folders.ts",
@@ -51,7 +55,7 @@
     "eval:chat-titles": "node --disable-warning=ExperimentalWarning --import tsx evals/chat-titles.ts",
     "eval:decision": "node --disable-warning=ExperimentalWarning --import tsx evals/decision/cli.ts",
     "fix:lint": "oxlint --type-aware --fix",
-    "script:agent-usage-report": "node scripts/agent-usage-report.ts",
+    "script:agent-usage-report": "tsx scripts/agent-usage-report.ts",
     "script:chatgpt-account-token": "tsx scripts/chatgpt-account-token.ts",
     "script:check-download-mirror": "tsx scripts/check-download-mirror.ts",
     "script:clt-shim-audit": "cross-env NODE_ENV=development node --import tsx scripts/clt-shim-audit.ts",
@@ -74,13 +78,14 @@
     "script:seed-workspace": "cross-env NODE_ENV=development tsx scripts/seed-workspace.ts",
     "script:try-local-app": "node --import tsx scripts/try-local-app.ts",
     "test": "vitest",
-    "test:ci": "cross-env CI=true vitest --maxWorkers=40%",
+    "test:ci": "vitest run --maxWorkers=40%",
     "turbo:check": "turbo run check:types check:lint",
     "turbo:check-and-test": "turbo run check:types check:lint test:ci",
     "turbo:check:lint:ci": "cross-env CI=true turbo check:lint",
     "turbo:test": "turbo run test test:ci"
   },
   "dependencies": {
+    "@embedpdf/pdfium": "catalog:",
     "@hono/node-server": "^2.1.11",
     "@instrument-org/ai-gateway": "workspace:*",
     "@instrument-org/directory": "workspace:*",
@@ -127,14 +132,12 @@
     "@t3-oss/env-core": "^0.13.8",
     "@types/json-schema": "^7.0.15",
     "@types/mime-types": "^3.0.1",
-    "@types/mock-fs": "^4.13.4",
     "@types/ms": "^2.1.0",
     "@types/node": "catalog:",
     "devtools-protocol": "^0.0.1617013",
     "dotenv": "^16.6.1",
     "fast-check": "^4.10.3",
     "jsdom": "^30.1.2",
-    "mock-fs": "^5.5.0",
     "temporal-polyfill": "1.0.8",
     "tsx": "^4.23.15",
     "typescript": "catalog:",
@@ -142,6 +145,6 @@
   },
   "optionalDependencies": {},
   "engines": {
-    "node": ">=24.24.0"
+    "node": ">=26.15.1"
   }
 }

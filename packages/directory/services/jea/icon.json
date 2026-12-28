@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.jea.com/apple-touch-icon-precomposed.png",
+  "license": "trademark",
+  "look": {
+    "digest": "461e01b41393ee207d817319ccbdf4b46427cf2e77895408b1ca8a2adbb1d497",
+    "ink": {
+      "height": 1,
+      "light": 0.855,
+      "solidity": 0.991,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

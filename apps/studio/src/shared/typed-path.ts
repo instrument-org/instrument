@@ -113,6 +113,7 @@ export function typedFileName(path: TypedPath) {
   if (path.written !== path.shown) {
     return;
   }
+  // oxlint-disable-next-line studio/shown-name -- a typed path can be relative with backslashes, and only its extension is read
   const name = path.shown.split(/[\\/]/).at(-1) ?? "";
   return /^[^.].*\.[^.\s]+$/.test(name) ? name : undefined;
 }

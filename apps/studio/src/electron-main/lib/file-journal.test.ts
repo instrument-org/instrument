@@ -189,8 +189,7 @@ describe("undoing a drop or paste", () => {
         { rename: renameFailing((to) => to === at("from/b.txt")), trash },
       ),
     ).rejects.toMatchObject({
-      message:
-        "Undo stopped partway, so everything was put back as it was: EBUSY",
+      message: "Undo stopped partway, so nothing changed: EBUSY",
       permanent: false,
     });
     expect(await fs.readdir(at("into"))).toEqual(["a.txt", "b.txt"]);
@@ -232,7 +231,7 @@ describe("undoing a drop or paste", () => {
         },
       ),
     ).rejects.toThrow(
-      /Undo stopped partway, and “\.instrument-undone-.*-copy\.txt” couldn’t be put back: EIO/,
+      /Undo stopped partway, and “\.instrument-undone-.*-copy\.txt” couldn’t be restored: EIO/,
     );
     expect(trash).not.toHaveBeenCalled();
     // The stuck copy stays recorded for the next launch; the one never set aside does not.

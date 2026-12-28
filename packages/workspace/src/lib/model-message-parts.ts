@@ -165,7 +165,20 @@ export function viewToolOutputItem(item: ToolOutputItem): ToolOutputItemView {
 
 function decodeMediaData(data: MediaSource): Buffer | undefined {
   if (isTaggedFileData(data)) {
-    return data.type === "data" ? decodeMediaData(data.data) : undefined;
+    switch (data.type) {
+      case "data": {
+        return decodeMediaData(data.data);
+      }
+      // How the SDK converts a file part of ours, whose URL is its bytes.
+      case "url": {
+        return data.url.protocol === "data:"
+          ? decodeMediaData(data.url.href)
+          : undefined;
+      }
+      default: {
+        return undefined;
+      }
+    }
   }
   if (isProviderReference(data)) {
     // Held by the provider, so there are no bytes here to act on.
@@ -291,9 +304,9 @@ async function mapFilePart(
       data: isTaggedFileData(data)
         ? {
             data:
-              data.type === "data" && typeof data.data === "string"
-                ? encodeLikeSource(data.data, edit.bytes, edit.mediaType)
-                : new Uint8Array(edit.bytes),
+              data.type === "data" && typeof data.data !== "string"
+                ? new Uint8Array(edit.bytes)
+                : edit.bytes.toString("base64"),
             type: "data",
           }
         : encodeLikeSource(data, edit.bytes, edit.mediaType),

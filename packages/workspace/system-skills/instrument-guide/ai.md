@@ -13,7 +13,7 @@ Every source a chat's model can come from, as the Providers page names it. A key
 | Instrument | AI access for Instrument accounts. | Instrument account: [Account](instrument://settings/account) | yes | no | yes |
 | ChatGPT | GPT models on your ChatGPT Plus or Pro subscription | Sign-in to the person's subscription: [ChatGPT account](instrument://settings/chatgpt-account) | no | no | yes |
 | Claude | Claude models on your paid Claude plan | Sign-in to the person's subscription: [Claude account](instrument://settings/claude-account) | no | no | yes |
-| Grok | Grok models through your eligible Grok or X subscription | Sign-in to the person's subscription: [Grok account](instrument://settings/grok-account) | yes | yes | yes |
+| Grok | Grok models through your own paid Grok or X subscription | Sign-in to the person's subscription: [Grok account](instrument://settings/grok-account) | yes | yes | yes |
 | Anthropic | Claude models from Anthropic | Key | no | no | yes |
 | Cerebras | Ultra-fast inference with open models like gpt-oss and Qwen | Key | no | no | no |
 | DeepInfra | Cloud platform for running large AI models with flexible pricing | Key | yes | no | no |

@@ -197,7 +197,7 @@ function tell(window: BrowserWindow, view: TabCarryView) {
   }
 }
 
-/** What a window's strip draws of a tab held over it. */
+/** What a window's strip draws of a tab held over it, where the pointer is in its page's px. */
 function incomingView(
   { moving, pointInTab }: Carry,
   target: BrowserWindow,
@@ -205,9 +205,10 @@ function incomingView(
 ): IncomingTab {
   const { id, pathname } = moving.tab;
   const bounds = target.getBounds();
+  const zoom = getAppZoom();
   return {
-    clientX: point.x - bounds.x,
-    clientY: point.y - bounds.y,
+    clientX: (point.x - bounds.x) / zoom,
+    clientY: (point.y - bounds.y) / zoom,
     kind: "incoming",
     pointInTab,
     tab: { id, pathname },

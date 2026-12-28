@@ -62,7 +62,12 @@ export interface CommandFacts {
  * and draws a stand-in picture. What it reads comes from `transcript-data.ts`.
  */
 export interface TranscriptSurface {
-  PagePicture: ComponentType<{ sessionId: StoreId.Session }>;
+  /** Draws `picture`, of `page`, and has pictures taken of the page a session drives. */
+  PagePicture: ComponentType<{
+    page?: string;
+    picture?: string;
+    sessionId: StoreId.Session;
+  }>;
   onOpenFile: (path: string) => void;
   onOpenTask: (id: StoreId.Session) => void;
   onOpenUrl: (url: string) => void;

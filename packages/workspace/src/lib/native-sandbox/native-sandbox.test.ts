@@ -32,6 +32,7 @@ import { bwrapCommand } from "./bwrap";
 import { inheritedEnv } from "../native-env";
 import { REACHABLE_APPS } from "../permissions/apps";
 import { reachOf, type Rule } from "../permissions/rules";
+import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { runtimeLayout } from "../runtime-dir";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
@@ -400,9 +401,8 @@ describe("inheritedEnv", () => {
 });
 
 describe.runIf(seatbeltAvailable())("a wrapped command on this Mac", () => {
-  const home = realpathSync(
-    mkdtempSync(path.join(os.tmpdir(), "native-sandbox-")),
-  );
+  // Short, so a socket in it stays under macOS's 103-byte path limit.
+  const home = realpathSync(mkdtempSync(path.join(os.tmpdir(), "sb-")));
   const closed = path.join(home, "closed");
   const asks = path.join(home, "Documents");
   const granted = path.join(asks, "Acme");
@@ -546,6 +546,48 @@ describe.runIf(seatbeltAvailable())("a wrapped command on this Mac", () => {
     expect((await write(path.join(home, "new"))).exitCode).not.toBe(0);
     expect((await write(path.join(asks, "new"))).exitCode).not.toBe(0);
   });
+
+  it.each([
+    "u2net",
+    // Beside a sign-in the rules ask about.
+    path.join("huggingface", "hub"),
+  ])(
+    "lets a program make ~/.cache/%s on a computer with no ~/.cache yet",
+    async (name) => {
+      const fresh = realpathSync(
+        mkdtempSync(path.join(os.tmpdir(), "seatbelt-no-cache-")),
+      );
+      const models = path.join(fresh, ".cache", name);
+      const spawned = wrapNativeCommand(
+        "/bin/mkdir",
+        ["-p", models],
+        reachOver(fresh, [
+          {
+            level: "allow",
+            path: path.join(fresh, ".cache"),
+            place: "appFiles",
+            source: "place",
+          },
+          {
+            level: "never",
+            path: path.join(fresh, ".cache", "google-chrome"),
+            place: "passwords",
+            source: "place",
+          },
+          {
+            level: "ask",
+            path: path.join(fresh, ".cache", "huggingface", "token"),
+            place: "passwords",
+            source: "place",
+          },
+          { dotEntries: true, level: "ask", path: fresh, source: "place" },
+        ]),
+      );
+      await execa(spawned.file, argsOf(spawned), { reject: false });
+      expect(existsSync(models)).toBe(true);
+      rmSync(fresh, { force: true, recursive: true });
+    },
+  );
 
   it("keeps a closed folder from being carried out by renaming the one above it", async () => {
     const inside = path.join(granted, "Clients");
@@ -744,6 +786,127 @@ describe.runIf(seatbeltAvailable())("a listed place on this Mac", () => {
   });
 });
 
+describe.runIf(seatbeltAvailable())("deleted chats on this Mac", () => {
+  const top = realpathSync(
+    mkdtempSync(path.join(os.tmpdir(), "native-sandbox-deleted-")),
+  );
+  afterAll(() => {
+    rmSync(top, { force: true, recursive: true });
+  });
+  // More than one pattern holds.
+  const deleted = Array.from({ length: 40 }, (_, i) =>
+    ChatIdSchema.parse(`2026-12-20-mend-the-shed-roof-before-spring-${i + 10}`),
+  );
+  const [first] = deleted;
+  const beside = `${first}-tools`;
+
+  const steps = [
+    ["read", 'cat "$1/said.txt"'],
+    [
+      "read in capitals",
+      'cat "$(dirname "$1")/$(basename "$1" | tr a-z A-Z)/said.txt"',
+    ],
+    ["list", 'ls "$1"'],
+    ["look", 'stat "$1/said.txt"'],
+    ["write", 'echo x > "$1/new"'],
+    ["move", 'mv "$1" "$1-moved" && mv "$1-moved" "$1"'],
+  ] as const;
+
+  /** The steps a program held to `rules` may take on each folder. */
+  async function allowed(home: string, folders: string[], rules: Rule[]) {
+    const spawned = wrapNativeCommand(
+      "/bin/sh",
+      [
+        "-c",
+        `for folder; do set -- "$folder"; ${steps
+          .map(([name, step]) => `(${step}) >/dev/null 2>&1 && echo "${name}"`)
+          .join("; ")}; echo --; done`,
+        "sh",
+        ...folders,
+      ],
+      reachOver(home, rules),
+    );
+    const { stdout } = await execa(spawned.file, argsOf(spawned), {
+      reject: false,
+    });
+    return stdout
+      .split("--")
+      .map((each) => each.trim().split("\n"))
+      .slice(0, -1);
+  }
+
+  it.each([
+    { folder: "chats", name: "in a plain folder" },
+    {
+      folder: "Acme (new) [1].+$ {é}|^/chats",
+      name: "in one a pattern has to spell with care",
+    },
+    { folder: 'Acme "new"/chats', name: "in one no pattern can spell" },
+    { folder: "...x/".repeat(120), name: "in one too long for a pattern" },
+    { folder: "Library/chats", listed: true, name: "in a listed place" },
+    { folder: "chats", linked: true, name: "in one reached through a link" },
+  ])("are closed as a rule for each closes them, $name", async (where) => {
+    const home = mkdtempSync(path.join(top, "home-"));
+    const real = path.join(home, where.folder);
+    mkdirSync(real, { recursive: true });
+    const chats = where.linked ? path.join(home, "link") : real;
+    if (where.linked) {
+      symlinkSync(real, chats);
+    }
+    const around: Rule[] = [
+      ...(where.listed
+        ? [
+            {
+              level: "ask" as const,
+              listed: true as const,
+              path: path.dirname(chats),
+              place: "appFiles" as const,
+              source: "place" as const,
+            },
+          ]
+        : []),
+      // The folder around it, so only what keeps it in place refuses a move.
+      {
+        level: "allow",
+        path: where.listed ? chats : path.dirname(chats),
+        source: "system",
+      },
+    ];
+    const closed = (marked: boolean) =>
+      deleted.map(
+        (chat): Rule => ({
+          appData: true,
+          ...(marked && { deletedChat: chat }),
+          level: "never",
+          path: path.join(chats, chat),
+          source: "system",
+        }),
+      );
+
+    for (const chat of [beside, ...deleted]) {
+      mkdirSync(path.join(chats, chat), { recursive: true });
+      writeFileSync(path.join(chats, chat, "said.txt"), "s");
+    }
+
+    const folders = [
+      chats,
+      ...[beside, first, deleted.at(-1)].map((chat) =>
+        path.join(chats, `${chat}`),
+      ),
+    ];
+    const found = await allowed(home, folders, [...around, ...closed(true)]);
+    expect(found).toEqual([
+      ["list", "write"],
+      steps.map(([name]) => name),
+      [""],
+      [""],
+    ]);
+    expect(await allowed(home, folders, [...around, ...closed(false)])).toEqual(
+      found,
+    );
+  });
+});
+
 describe.runIf(bwrapAvailable())("a wrapped command on this Linux", () => {
   const home = realpathSync(
     mkdtempSync(path.join(os.tmpdir(), "native-sandbox-")),
@@ -920,6 +1083,33 @@ describe.skipIf(onWindows)("bwrapArgs", () => {
     expect(args).toContain("--bind ~/.cache ~/.cache");
     expect(args).toContain("--tmpfs ~/.cache/google-chrome ");
     expect(args).toContain("--tmpfs ~/.cache/instrument-desktop-updater ");
+    rmSync(home, { force: true, recursive: true });
+  });
+
+  it("makes ~/.cache where the rules open it, so a first download has somewhere to go", () => {
+    const home = realpathSync(
+      mkdtempSync(path.join(os.tmpdir(), "bwrap-no-cache-")),
+    );
+    const args = bwrapArgs(
+      reachOver(home, [
+        {
+          level: "allow",
+          path: path.join(home, ".cache"),
+          place: "appFiles",
+          source: "place",
+        },
+        {
+          level: "never",
+          path: path.join(home, ".cache", "google-chrome"),
+          place: "passwords",
+          source: "place",
+        },
+        { dotEntries: true, level: "ask", path: home, source: "place" },
+      ]),
+    )
+      .join(" ")
+      .replaceAll(home, "~");
+    expect(args).toContain("--bind ~/.cache ~/.cache");
     rmSync(home, { force: true, recursive: true });
   });
 
@@ -1260,9 +1450,7 @@ describe.runIf(seatbeltAvailable())("the Seatbelt launcher", () => {
 describe.skipIf(onWindows || !seatbeltAvailable())(
   "a program that may not listen on a port",
   () => {
-    const dir = realpathSync(
-      mkdtempSync(path.join(os.tmpdir(), "no-tcp-listener-")),
-    );
+    const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "sb-")));
 
     afterAll(() => {
       rmSync(dir, { force: true, recursive: true });

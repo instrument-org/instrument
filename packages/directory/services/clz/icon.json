@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://static.clz.com/img/clz/favicon-512.png",
+  "license": "trademark",
+  "look": {
+    "digest": "058a574cd5eb35ef15edeb543512b53dbdead890142d2135f3d9b70cd2e084b5",
+    "ink": {
+      "height": 1,
+      "light": 0.629,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

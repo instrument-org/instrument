@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://codesignal.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "841b90f1cd932f83d4392e57d0d655278ac6f1d54e7520e44e7daaad6049159c",
+    "ink": {
+      "height": 1,
+      "light": 0.146,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

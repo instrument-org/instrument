@@ -118,6 +118,7 @@ export function withGroupClosed(
     namedForDraft?: string | undefined;
     pinned?: boolean;
     project?: string | undefined;
+    sidePanel?: boolean;
   },
 ): TabsModel {
   const { name, namedByLink, namedForDraft, project, ...rest } = place;

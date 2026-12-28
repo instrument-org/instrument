@@ -39,11 +39,14 @@ import {
   startAgentCompletionNotifications,
   unmarkTurnFromPhone,
 } from "./agent-completion-notifications";
+import { askOnceChatFinished } from "./feedback-question";
 import { timeBootStep, timeBootStepSync } from "./boot-timing";
 import { createWorkspaceActor } from "./create-workspace-actor";
 import { startDeviceStatus, whenPhoneUsesWorkspace } from "./device-status";
+import { startPhoneRequestTiming } from "./phone-request-timing";
 import { captureServerException } from "./capture-server-exception";
 import { logger } from "./electron-logger";
+import { checkDisks } from "./notices";
 import {
   getWorkspaceFolder,
   workspaceMachineDir,
@@ -108,7 +111,9 @@ export function startWorkspace(): Promise<void> {
     });
     await timeBootStep("adoptFinderView", adoptFinderViewOnce);
     timeBootStepSync("openDrafts", () => {
-      openDrafts(deviceId);
+      openDrafts(deviceId, {
+        onDiskFull: () => void checkDisks({ saveFailed: true }),
+      });
     });
     void settleLaunchSends(deviceId, recordsCopier);
     // Their session is in the workspace's machine folder, and a window's
@@ -231,12 +236,14 @@ export function startWorkspace(): Promise<void> {
         // running; elsewhere no window means the app is quitting.
         canRevealChat: () => !quitsWithLastWindow() || getAppWindow() !== null,
         deviceId,
+        onFinished: askOnceChatFinished,
         revealChat,
         whenPhone: whenPhoneUsesWorkspace,
         workspaceConfig,
         workspaceRef,
       }),
     );
+    void startPhoneRequestTiming({ whenPhone: whenPhoneUsesWorkspace });
     timeBootStepSync("startAppIconAttention", () => {
       startAppIconAttention({ appWindow: getAppWindow });
     });

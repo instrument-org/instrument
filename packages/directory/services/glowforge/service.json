@@ -1,0 +1,18 @@
+{
+  "slug": "glowforge",
+  "name": "Glowforge",
+  "tagline": "Designs for your laser cutter.",
+  "benefit": "find your laser projects",
+  "description": "Glowforge makes laser cutters and engravers. Its web app has a person’s designs, a catalog, and settings for printing. Reached on the web: the user signs in to glowforge.com in Instrument's browser.",
+  "domain": "glowforge.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.glowforge.com",
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "Which designs have I saved?",
+    "What settings work for this material?",
+    "Find a design for a wooden sign"
+  ]
+}

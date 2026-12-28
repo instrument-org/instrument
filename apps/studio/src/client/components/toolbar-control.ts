@@ -20,7 +20,7 @@ export const TOOLBAR_ICON_BUTTON_CLASSNAME = cn(
 export const TOOLBAR_FIELD_CLASSNAME =
   "h-7 rounded-lg bg-(--field-fill) ring-1 ring-foreground/[0.07] ring-inset [--field-fill:color-mix(in_oklab,var(--foreground)_4.5%,var(--background))] focus-within:ring-foreground/25 focus-within:[--field-fill:var(--card)]";
 
-// The one outlined word button that ends a bar (Chat, Feedback, a
+// The one outlined word button that ends a bar (Chat, Browser, a
 // viewer's Extract, the preview's Open): a hairline ring and no fill until
 // hover.
 export const TOOLBAR_OUTLINED_BUTTON_CLASSNAME =

@@ -147,8 +147,8 @@ it("refuses what the rules close, reports it, and leaves the rest alone", async 
   expect(refusals).toMatchInlineSnapshot(`
     [
       ""~/Documents/a.txt" needs the person's yes first.",
-      ""~/new.md" does not exist, so no card can ask for it. List "~" to check the name. A new file or folder can't go directly in the home folder: make it in your work folder or in a folder the person already has.",
-      ""~/newproj" does not exist, so no card can ask for it. List "~" to check the name. A new file or folder can't go directly in the home folder: make it in your work folder or in a folder the person already has.",
+      ""~/new.md" does not exist, so no card can ask for it. List "~" to check the name. For something new, make a folder in "~" with \`mkdir\`, which needs no yes, and work in it.",
+      ""~/newproj" does not exist, so no card can ask for it. List "~" to check the name. For something new, make a folder in "~" with \`mkdir\`, which needs no yes, and work in it.",
     ]
   `);
 });

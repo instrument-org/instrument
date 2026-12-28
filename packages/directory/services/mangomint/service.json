@@ -1,0 +1,18 @@
+{
+  "slug": "mangomint",
+  "name": "Mangomint",
+  "tagline": "Salon and spa bookings.",
+  "benefit": "check appointments and staff schedules",
+  "description": "Mangomint is salon and spa software: appointments, online booking, staff, checkout, and client messages. Reached on the web: the user signs in to mangomint.com in Instrument's browser.",
+  "domain": "mangomint.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.mangomint.com",
+  "category": "calendar",
+  "tier": "listed",
+  "examples": [
+    "What’s on the schedule today?",
+    "Which appointments aren’t confirmed?",
+    "Which openings do we have tomorrow?"
+  ]
+}

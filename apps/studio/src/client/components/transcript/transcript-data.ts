@@ -12,12 +12,11 @@ import {
   type ChatId,
   type ChildTask,
   type VideoInTheMaking,
-  type DeveloperNote,
-  type DeveloperNoteBody,
   isToolPart,
   type SessionMessagePart,
   type StepPart,
   type StoreId,
+  type TaskRow,
   type TranscriptMessage,
   type Turn,
   workCardOf,
@@ -47,10 +46,6 @@ export const LiveChatContext = createContext<ChatId | undefined>(undefined);
 export interface TranscriptRecords {
   /** The commands the chat and its tasks left going, and those that have since ended. */
   commands: readonly CommandFacts[];
-  developerNotes: {
-    bodies: Readonly<Record<string, DeveloperNoteBody>>;
-    notes: readonly DeveloperNote[];
-  };
   /** Where a path a call named is on this computer. */
   hostPathOf: (path: string) => null | string;
   /** Every part of the chat's messages, which an opened step is read whole from. */
@@ -75,7 +70,6 @@ function useLiveChat(): ChatId | undefined {
 }
 
 const NO_MESSAGES: readonly TranscriptMessage[] = [];
-const NO_NOTES: readonly DeveloperNote[] = [];
 
 /** An opened step's call or thought, read whole; nothing is read while it is closed. */
 export function useStepPart(
@@ -162,9 +156,31 @@ export function useTaskFacts(
   id: StoreId.Session,
   from?: StoreId.Message,
 ): TaskCardFacts | undefined {
+  return factsAmong(useTasks(), id, from);
+}
+
+/** What a box says of each of its tasks: none for one still being started. */
+export function useBoxFacts(
+  rows: readonly TaskRow[],
+): (TaskCardFacts | undefined)[] {
+  const tasks = useTasks();
+  return rows.map(
+    ({ from, sessionId }) => sessionId && factsAmong(tasks, sessionId, from),
+  );
+}
+
+/** The tasks the transcript's chat started, once read. */
+function useTasks(): readonly ChildTask[] | undefined {
   const records = use(TranscriptRecordsContext);
   const live = useChatTasks(useLiveChat());
-  const tasks = records ? records.tasks : live.data;
+  return records ? records.tasks : live.data;
+}
+
+function factsAmong(
+  tasks: readonly ChildTask[] | undefined,
+  id: StoreId.Session,
+  from: StoreId.Message | undefined,
+): TaskCardFacts | undefined {
   const task = tasks?.find((each) => each.id === id);
   if (tasks && !task) {
     return { failed: false, gone: true, stoppable: false, working: false };
@@ -297,6 +313,8 @@ export function useDrivenPage(sessionId: StoreId.Session | undefined):
   | {
       favicon?: string;
       loadStage?: LoadStage;
+      /** The tab its picture is kept under. */
+      pictureOf: string;
       /** The tab it is drawn in, which showing it brings up. */
       tabId: string;
       title?: string;
@@ -310,46 +328,10 @@ export function useDrivenPage(sessionId: StoreId.Session | undefined):
     tab && {
       ...(tab.favicon && { favicon: tab.favicon }),
       ...(nav.url !== null && { loadStage: nav.loadStage }),
+      pictureOf: tab.id,
       tabId: tabIdOfPage(tab),
       ...(tab.title && { title: tab.title }),
       ...(url && { url }),
     }
   );
-}
-
-/** A session's developer notes. */
-export function useDeveloperNotes({
-  chatId,
-  sessionId,
-}: {
-  chatId: ChatId;
-  sessionId: StoreId.Session;
-}): readonly DeveloperNote[] {
-  const records = use(TranscriptRecordsContext);
-  const live = useQuery(
-    rpcClient.workspace.message.live.developerNotes.experimental_liveOptions({
-      input: records ? skipToken : { id: chatId, sessionId },
-    }),
-  );
-  return records ? records.developerNotes.notes : (live.data ?? NO_NOTES);
-}
-
-/** What a note's card shows; undefined until it has been read. */
-export function useDeveloperNoteBody({
-  chatId,
-  note,
-  sessionId,
-}: {
-  chatId: ChatId;
-  note: string;
-  sessionId: StoreId.Session;
-}): DeveloperNoteBody | null | undefined {
-  const records = use(TranscriptRecordsContext);
-  const live = useQuery({
-    ...rpcClient.workspace.message.developerNoteBody.queryOptions({
-      input: records ? skipToken : { id: chatId, note, sessionId },
-    }),
-    gcTime: 0,
-  });
-  return records ? (records.developerNotes.bodies[note] ?? null) : live.data;
 }

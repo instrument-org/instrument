@@ -17,7 +17,7 @@ import { APP_NAME } from "@instrument-org/shared";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { format } from "date-fns/format";
+import { timeOfDay } from "@/client/lib/date-words";
 import { capitalize } from "radashi";
 import { useState } from "react";
 
@@ -240,7 +240,7 @@ function PlanUsage({ accountId }: { accountId: string }) {
           </p>
           <div className="flex shrink-0 items-center gap-1">
             {usage.dataUpdatedAt > 0 && (
-              <span>Updated {format(usage.dataUpdatedAt, "h:mm a")}</span>
+              <span>Updated {timeOfDay(usage.dataUpdatedAt)}</span>
             )}
             <Button
               aria-label="Refresh usage"

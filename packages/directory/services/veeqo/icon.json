@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.veeqo.com/favicon/apple-touch-icon-180x180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "144a14888a078c4d994f9d9d18f98505b9764f943ec1c9aa9ae4883a542b9e2d",
+    "ink": {
+      "height": 1,
+      "light": 0.993,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

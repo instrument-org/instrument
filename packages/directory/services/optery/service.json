@@ -1,0 +1,32 @@
+{
+  "slug": "optery",
+  "name": "Optery",
+  "tagline": "Finds and removes your details online.",
+  "benefit": "check which sites show your details",
+  "description": "Optery finds and removes personal information such as home addresses and phone numbers from data broker sites.",
+  "domain": "optery.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Optery MCP server",
+      "endpoint": "https://mcp.optery.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.optery.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Which sites list my address?",
+    "What’s been removed this month?",
+    "Which removals are still pending?"
+  ],
+  "docsUrl": "https://help.optery.com/en/article/how-to-connect-to-the-model-context-protocol-mcp-156etd2/"
+}

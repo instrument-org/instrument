@@ -57,6 +57,7 @@ import {
 import { listChatIds } from "./chat-records";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { type ChatActivity } from "./activity";
+import { appUseInChats } from "./app-use";
 import {
   archiveChat,
   type Chat,
@@ -89,7 +90,12 @@ import { stuckFile } from "../../test/helpers/stuck-file";
 import { CopierClient } from "../local-records/copier-client";
 import { spawnCopier } from "../local-records/copier-process";
 import { localRecordsLayout } from "../local-records/local-layout";
-import { blobPath, readBlobPromptly, writeBlob } from "../records/blobs";
+import {
+  blobName,
+  blobPath,
+  readBlobPromptly,
+  writeBlob,
+} from "../records/blobs";
 import { workspaceLayout } from "../workspace-layout";
 
 const running = vi.hoisted(() => {
@@ -253,13 +259,21 @@ async function agentSays(
     commands = [],
     error,
     failed = false,
+    failedApps = [],
+    hosts = [],
     finished = true,
     finishedMinute,
+    handOffs,
+    inChat,
     minute = 0,
     providerConfigId,
   }: {
     /** The apps a shell call of the step reached, as its facts record them. */
     apps?: string[];
+    /** The apps whose every call in the step failed. */
+    failedApps?: string[];
+    /** The sites the step's browser reached. */
+    hosts?: string[];
     commands?: string[];
     /** The error the step ended in, when it ended in one. */
     error?: SessionMessage.Assistant["metadata"]["error"];
@@ -268,6 +282,10 @@ async function agentSays(
     finished?: boolean;
     /** When the step finished, when later than it began. */
     finishedMinute?: number;
+    /** The tasks its commands started. */
+    handOffs?: StoreId.Session[];
+    /** The chat's own session, for a reply of one of its tasks. */
+    inChat?: StoreId.Session;
     minute?: number;
     /** The connection the step ran on. */
     providerConfigId?: string;
@@ -301,6 +319,12 @@ async function agentSays(
           commands: [command],
           durationMs: 0,
           exitCode: 0,
+          ...(handOffs && {
+            handOffs: handOffs.map((id) => ({
+              kind: "created" as const,
+              sessionId: id,
+            })),
+          }),
           omittedBytes: 0,
           output: "",
         },
@@ -308,20 +332,20 @@ async function agentSays(
         toolCallId: `call_${StoreId.newPartId()}`,
         type: "tool-bash" as const,
       })),
-      ...(apps.length > 0
+      ...(apps.length + failedApps.length + hosts.length > 0
         ? [
             {
               data: {
-                apps: apps.map((app) => ({
+                apps: [...apps, ...failedApps].map((app) => ({
                   app,
                   calls: 1,
-                  failed: 0,
+                  failed: failedApps.includes(app) ? 1 : 0,
                   ms: 10,
                   tool: "search",
                 })),
                 counts: [],
                 files: [],
-                hosts: [],
+                hosts,
                 settled: true,
                 step: StoreId.newPartId(),
               },
@@ -338,7 +362,7 @@ async function agentSays(
   };
   const saved = await ChatWrites.saveMessageWithParts(
     message,
-    await chatFor(sessionId),
+    await chatFor(inChat ?? sessionId),
   );
   expect(saved.isOk()).toBe(true);
   return messageId;
@@ -1269,6 +1293,48 @@ describe("listChats", () => {
     ]);
   });
 
+  it("says how many of the tasks boxed together are done while one works", async () => {
+    const chatId = await freshChat();
+    const sessionId = await session(chatId, "Groceries");
+    await userSays(chatId, sessionId, "price these three shops", 1);
+    const [done, failed, going] = [
+      await fileTask(sessionId, "Corner shop"),
+      await fileTask(sessionId, "Market"),
+      await fileTask(sessionId, "Bakery"),
+    ];
+    await agentSays(chatId, sessionId, "", {
+      commands: ["instrument task new"],
+      handOffs: [done, failed, going],
+      minute: 2,
+    });
+    await agentSays(chatId, done, "Milk is $3.", {
+      inChat: sessionId,
+      minute: 3,
+    });
+    await agentSays(chatId, failed, "", {
+      failed: true,
+      error: {
+        kind: "unknown",
+        message: "The model stopped answering",
+      },
+      inChat: sessionId,
+      minute: 3,
+    });
+    running.value = [
+      {
+        chat: sessionId,
+        step: "Reading the price list",
+        sessionId: going,
+        title: "Bakery",
+        updatedAt: at(4).getTime(),
+      },
+    ];
+
+    const [chat] = await listChats();
+
+    expect(chat?.latest).toMatchObject({ kind: "step", text: "1 of 3 done" });
+  });
+
   it("is working while its own agent is alive, saying what it is doing", async () => {
     const chatId = await freshChat();
     const sessionId = await session(chatId, "Groceries");
@@ -1314,6 +1380,101 @@ describe("listChats", () => {
 
   // A note a stop leaves is written into the chat while its own turn may
   // still be going, and starts nothing: the turn's step is still its step.
+  describe("since when a chat stands where it does", () => {
+    const taskFinished = (sessionId: StoreId.Session, task: StoreId.Session) =>
+      noteSays(sessionId, 30, (metadata) => ({
+        data: {
+          events: [
+            {
+              activeMs: 0,
+              cachedTokens: 0,
+              handle: "t1",
+              sessionId: task,
+              status: "done",
+              title: "Grocery list",
+              tokens: 0,
+            },
+          ],
+        },
+        metadata,
+        type: "data-taskEvent",
+      }));
+    const since = async () => {
+      const [chat] = await listChats();
+      return [chat?.status, chat?.statusSince] as const;
+    };
+
+    it("counts a turn, the task it left at work and the turn its finish starts as one stretch", async () => {
+      const chatId = await freshChat();
+      const sessionId = await session(chatId, "Groceries");
+      await userSays(chatId, sessionId, "hello", 1);
+      await agentSays(chatId, sessionId, "Hi.", { minute: 2 });
+      await userSays(chatId, sessionId, "make me a grocery list", 10);
+      alive.value = new Set([sessionId]);
+      expect(await since()).toEqual(["working", at(10).getTime()]);
+
+      await agentSays(chatId, sessionId, "Starting it.", { minute: 11 });
+      const task = await fileTask(sessionId);
+      await taskFinished(sessionId, task);
+      expect(await since()).toEqual(["working", at(10).getTime()]);
+
+      await agentSays(chatId, sessionId, "Done.", {
+        finishedMinute: 33,
+        minute: 31,
+      });
+      alive.value = new Set();
+      expect(await since()).toEqual(["idle", at(33).getTime()]);
+    });
+
+    it("begins at Try again, not at the message it tries again", async () => {
+      const sessionId = await session(await freshChat(), "Groceries");
+      const chatId = await chatFor(sessionId);
+      const asked = await userSays(chatId, sessionId, "make me a list", 1);
+      await agentSays(chatId, sessionId, "", { failed: true, minute: 2 });
+      const pressedAt = Date.now();
+      const began = await ChatWrites.turnBegan(chatId, sessionId, {
+        after: asked,
+      });
+      expect(began.isOk()).toBe(true);
+      alive.value = new Set([sessionId]);
+      const [status, beganAt] = await since();
+      expect(status).toBe("working");
+      expect(beganAt).toBeGreaterThanOrEqual(pressedAt);
+    });
+
+    it("has none while only a wake is on its way", async () => {
+      const chatId = await freshChat();
+      const sessionId = await session(chatId, "Groceries");
+      await userSays(chatId, sessionId, "make me a grocery list", 1);
+      await agentSays(chatId, sessionId, "Done.", { minute: 2 });
+      pendingWakes.value = new Set([await chatFor(sessionId)]);
+      expect(await since()).toEqual(["working", undefined]);
+    });
+
+    it("is when the turn that failed ended", async () => {
+      const chatId = await freshChat();
+      const sessionId = await session(chatId, "Groceries");
+      await userSays(chatId, sessionId, "make me a grocery list", 1);
+      await agentSays(chatId, sessionId, "", {
+        failed: true,
+        finishedMinute: 7,
+        minute: 2,
+      });
+      expect(await since()).toEqual(["failed", at(7).getTime()]);
+    });
+
+    it("is when the question it waits on was asked", async () => {
+      const chatId = await freshChat();
+      const sessionId = await session(chatId, "Groceries");
+      await userSays(chatId, sessionId, "make me a grocery list", 1);
+      await agentAsks(chatId, sessionId);
+      const [chat] = await listChats();
+      expect(chat?.status).toBe("waiting");
+      expect(chat?.statusSince).toBeGreaterThan(at(1).getTime());
+      expect(chat?.statusSince).toBe(chat?.latest?.at);
+    });
+  });
+
   it("names its turn's step past a note a stopped task leaves mid-turn", async () => {
     const chatId = await freshChat();
     const sessionId = await session(chatId, "Counts", 1);
@@ -1852,6 +2013,26 @@ describe("listChats", () => {
     expect(cutOff?.status).not.toBe("stopped");
   });
 
+  it("says nothing of the person's Stop once Try again starts a turn on the same message", async () => {
+    const sessionId = await session(await freshChat(), "Seedlings", 1);
+    const chatId = await chatFor(sessionId);
+    await userSays(chatId, sessionId, "when do I pot these on?", 1);
+    await markChatStopped(chatId, at(2));
+    expect((await listChats())[0]?.status).toBe("stopped");
+
+    const messages = await ChatReads.transcript({ chatId, sessionId });
+    const [asked] = messages._unsafeUnwrap();
+    if (!asked) {
+      throw new Error("the message was not written");
+    }
+    const began = await ChatWrites.turnBegan(chatId, sessionId, {
+      after: asked.id,
+    });
+    const ended = await ChatWrites.turnEnded(chatId, sessionId, "finished");
+    expect([began.isOk(), ended.isOk()]).toEqual([true, true]);
+    expect((await listChats())[0]?.status).toBe("idle");
+  });
+
   it("reads a reply that is only the files it handed over by what it wrote", async () => {
     const chatId = await freshChat();
     const sessionId = await session(chatId, "Compare");
@@ -1890,7 +2071,8 @@ describe("listChats", () => {
       "Here it is.\n\n```files\n/Users/sam/Instrument/groceries/list.md\n```",
       {
         // A script's call, which the command's words never name.
-        apps: ["notion"],
+        // Its API and its tools are the one app.
+        apps: ["notion.api", "notion"],
         commands: ["python3 notion.py"],
         minute: 2,
       },
@@ -1918,6 +2100,35 @@ describe("listChats", () => {
       ],
       sites: ["www.instacart.com", "www.costco.com", "www.target.com"],
     });
+  });
+
+  it("tells which apps a chat and its tasks used, leaving out failed calls and earlier use", async () => {
+    const chatId = await freshChat();
+    const sessionId = await session(chatId, "Groceries");
+    await userSays(chatId, sessionId, "make me a grocery list", 1);
+    await agentSays(chatId, sessionId, "Here it is.", {
+      apps: ["notion.api", "notion"],
+      failedApps: ["slack"],
+      hosts: ["instacart.com"],
+      minute: 2,
+    });
+    const task = await fileTask(sessionId);
+    await agentSays(chatId, task, "Found them.", {
+      apps: ["apple-reminders"],
+      inChat: sessionId,
+      minute: 3,
+    });
+    const used = async (since: number) =>
+      (await appUseInChats(since)).map((use) =>
+        "app" in use ? use.app : use.host,
+      );
+
+    expect((await used(0)).toSorted()).toEqual([
+      "apple-reminders",
+      "instacart.com",
+      "notion",
+    ]);
+    expect(await used(Date.now() + 60_000)).toEqual([]);
   });
 
   it("holds what was selected in a folder the user sent from, in place of the folder", async () => {
@@ -2789,7 +3000,8 @@ describe.skipIf(process.platform === "win32")(
       const chatId = await chatFor(sessionId);
       await userSays(chatId, sessionId, "what is in this picture", 1);
       const local = chatDir(chatId);
-      const image = await writeBlob(local, Buffer.from("png"), "image/png");
+      const image = blobName(Buffer.from("png"), "image/png");
+      await writeBlob(local, image, Buffer.from("png"));
       const written = writingChatRecords();
       if (!written) {
         throw new Error("No records are in place");
@@ -2827,6 +3039,7 @@ describe.skipIf(process.platform === "win32")(
         fs.mkdirSync(path.dirname(file), { recursive: true });
         return stuckFile(file);
       });
+      fs.writeFileSync(path.join(folderDataDir, "workspace.json"), "{}");
 
       const copier = new CopierClient({
         connect: () =>

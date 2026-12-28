@@ -35,10 +35,13 @@ const HOME_MAX_TRAVERSAL = 20_000;
 export async function shellFs(
   layout: WorkspaceFsLayout,
   {
+    grantMade,
     keep,
     maxFileReadSize = SANDBOX_MAX_BYTES,
     projectFolders,
   }: {
+    /** Grants the chat a new folder it made directly in the home folder; see `rulesFs`. */
+    grantMade?: (folder: string) => Promise<void>;
     keep?: KeepOriginal;
     /**
      * The largest file a read takes whole, past which it fails with `EFBIG`
@@ -70,6 +73,7 @@ export async function shellFs(
   const refusals = new Set<string>();
   const listings: Listings = { count: 0 };
   const fs = await buildBashFs(layout, {
+    ...(grantMade && { grantMade }),
     homeWalkBudget,
     ...(keep && { keep }),
     listings,

@@ -1,9 +1,6 @@
-import ms from "ms";
 import { z } from "zod";
 
-import { type AIGatewayProviderConfig } from "../../schemas/provider-config";
-import { baseURLWithDefault } from "../providers/base-url-with-default";
-import { setProviderAuthHeaders } from "../providers/set-auth-headers";
+import { askLocalServer, type LocalServerConfig } from "./ask-local-server";
 
 /**
  * Tokens of context a chat needs to work in. A chat's first request (system
@@ -12,8 +9,6 @@ import { setProviderAuthHeaders } from "../providers/set-auth-headers";
  * it rolls over.
  */
 export const CHAT_CONTEXT_LENGTH_FLOOR = 65_536;
-
-const PROBE_TIMEOUT = ms("3 seconds");
 
 /** The window one loaded model was loaded with. */
 interface LoadedModel {
@@ -98,11 +93,6 @@ const PROBES: { path: string; read: (body: unknown) => LoadedModel[] }[] = [
   },
 ];
 
-type LocalServerConfig = Pick<
-  AIGatewayProviderConfig.Type,
-  "apiKey" | "baseURL" | "type"
->;
-
 /**
  * The models a local server says it has loaded, with the window of each. Each
  * server reports it at an address of its own, outside the OpenAI API, so every
@@ -112,24 +102,10 @@ type LocalServerConfig = Pick<
 async function fetchLoadedModels(
   config: LocalServerConfig,
 ): Promise<LoadedModel[]> {
-  const root = baseURLWithDefault(config)
-    .replace(/\/+$/, "")
-    .replace(/\/v1$/, "");
-  const headers = new Headers();
-  setProviderAuthHeaders(headers, config);
-
   const loaded = await Promise.all(
-    PROBES.map(async ({ path, read }) => {
-      try {
-        const response = await fetch(`${root}${path}`, {
-          headers,
-          signal: AbortSignal.timeout(PROBE_TIMEOUT),
-        });
-        return response.ok ? read(await response.json()) : [];
-      } catch {
-        return [];
-      }
-    }),
+    PROBES.map(async ({ path, read }) =>
+      read(await askLocalServer(config, path)),
+    ),
   );
   return loaded.flat();
 }

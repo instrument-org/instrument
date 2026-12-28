@@ -15,6 +15,7 @@ import {
   signalRefusalNote,
   withShimNotes,
 } from "./exec-shim";
+import { gitBinaryPath } from "../git";
 import { type NativeReach } from "../native-sandbox";
 import { withShellOutputSink } from "./output-sink";
 
@@ -70,6 +71,27 @@ describe("execShim", () => {
     expect(result.stderr).toBe("err\n");
     expect(seen.join("")).toContain("out\n");
     expect(seen.join("")).toContain("err\n");
+  });
+
+  // A command left running is read from its sink, not from what its shim returns.
+  it("masks git's credential lines on their way to a sink", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "git-lines-"));
+    const config = path.join(dir, "config");
+    await fs.writeFile(config, '[demo]\n\tline = "password=tok3n"\n');
+    const seen: string[] = [];
+    await withShellOutputSink(
+      (text) => {
+        seen.push(text);
+      },
+      () =>
+        execShim(
+          gitBinaryPath(),
+          ["config", "--file", config, "demo.line"],
+          {},
+        ),
+    );
+    await fs.rm(dir, { force: true, recursive: true });
+    expect(seen.join("")).toBe("password=***\n");
   });
 
   // The program handles the closed pipe and exits 0, as one that finished.
@@ -369,6 +391,35 @@ describe("shimOutput", () => {
     );
   });
 
+  // Windows ends a program with an exit code of its choosing, never a signal.
+  it.skipIf(process.platform === "win32")(
+    "gives a program a signal ended the status a shell does, and names it",
+    async () => {
+      const result = await runNode(
+        "process.stderr.write('half a line'); process.kill(process.pid, 'SIGKILL')",
+      );
+
+      expect(result.exitCode).toBe(137);
+      expect(shimOutput(result, "node").stderr).toBe(
+        "half a line\nnode was killed by signal 9 (SIGKILL).\n",
+      );
+    },
+  );
+
+  it("does not report the signal that stopped its call as the program's end", async () => {
+    const controller = new AbortController();
+    const running = execShim(
+      process.execPath,
+      ["-e", "setInterval(() => {}, 1000)"],
+      { cancelSignal: controller.signal },
+    );
+    controller.abort();
+    const result = await running;
+
+    expect(result.exitCode).toBeUndefined();
+    expect(shimOutput(result, "node").stderr).not.toContain("signal");
+  });
+
   // rg reports no matches this way, and git diff --quiet reports a difference
   // this way. Both are answers, not failures, so neither may grow a diagnostic.
   it("leaves empty output alone when the process ran and exited non-zero", async () => {
@@ -399,14 +450,14 @@ describe("shimOutput", () => {
 describe("mapStreams", () => {
   it("applies the transform to both streams, leaving stdout's credentials to the shell", () => {
     const { shownAs, ...streams } = mapStreams(
-      { stderr: "password=b", stdout: "password=a" },
+      { stderr: "https://b@host", stdout: "https://a@host" },
       (text) => `${text}!`,
     );
     expect(streams).toEqual({
-      stderr: "password=***",
-      stdout: "password=a!",
+      stderr: "https://***@host!",
+      stdout: "https://a@host!",
     });
-    expect(shownAs(streams.stdout)).toBe("password=***");
+    expect(shownAs(streams.stdout)).toBe("https://***@host!");
   });
 });
 

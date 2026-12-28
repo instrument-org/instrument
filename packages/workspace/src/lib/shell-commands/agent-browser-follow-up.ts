@@ -13,11 +13,13 @@ import { opensNewTab } from "./agent-browser-tab-ids";
  * half of all clicks and two in five navigations, each a full model round trip
  * spent asking what the previous command did. Attaching the answer saves that
  * step. The cost lands on the other half, a click followed by another click or
- * by a read, so the snapshot is `snapshot -i --delta`: the whole page after a
- * navigation, and after an action on the same page only what changed in it,
- * which is a line when nothing did. The delta baseline is the CLI's own, kept
- * per tab and reset by a URL change, and refs survive across snapshots of one
- * document, so a ref from the earlier snapshot still names the same element.
+ * by a read, so the snapshot is `snapshot -i --delta`: one line when nothing
+ * changed, and only the changed lines when the CLI finds them well short of the
+ * whole page. The page comes whole at another address, with no earlier
+ * `--delta` snapshot to compare with, or when much of it changed. The baseline
+ * is the CLI's own, kept per tab, reset by a URL change and set by `--delta`
+ * snapshots, never by a plain `snapshot -i`. Refs survive across snapshots of
+ * one document, so a ref from an earlier snapshot still names the same element.
  */
 export const PageAfterSchema = z.object({
   /** The subcommand that changed the page, which the note names. */
@@ -359,11 +361,10 @@ const NO_CONTROLS = "(no interactive elements)";
 const FULL_SNAPSHOT_CHAR_BUDGET = 10_000;
 
 /**
- * Characters of a delta's changed region shown as the page's own lines. The
- * CLI's delta is the span from the first changed line to the last, so a
- * change near the top and another near the bottom carry the whole page
- * between them: on real task history a click's delta averaged as long as a
- * full snapshot. Past this the delta is told as the controls it changed.
+ * Characters of a delta's added lines shown as the page prints them. They are
+ * the lines that changed, or, where the CLI finds that too long to send, every
+ * line from the first change to the last, which can be most of the page. Past
+ * this the delta is told as the controls it changed.
  */
 const DELTA_CHAR_BUDGET = 2000;
 
@@ -620,7 +621,7 @@ export type BrowserFailure = z.output<typeof BrowserFailureSchema>;
 /** The most failures a call names, the earliest first; past that it counts them. */
 const MAX_BROWSER_FAILURES = 3;
 
-/** The most lines a call keeps of what its script's commands had to say; a looping script's further ones are dropped. */
+/** The most lines a call ends with of what its commands had to say; a looping script's further ones are dropped. */
 const MAX_BROWSER_NEWS = 8;
 
 /** Longest a failed command is quoted, so a `fill` with a page of text stays a line. */
@@ -653,7 +654,7 @@ export class BrowserFollowUp {
   /** How many commands failed past the ones kept. */
   #moreFailures = 0;
 
-  /** What a script's commands would have ended their output with, in order. */
+  /** What the call's commands ended their output with, or would have for a script, in order. */
   #news: string[] = [];
 
   /** Whether a script of the call ran a command, which no command list shows. */
@@ -661,13 +662,11 @@ export class BrowserFollowUp {
 
   /**
    * Keeps a line a command ends its output with (who else used the tab, a
-   * popup the page opened) for the end of the call, where the command's
-   * output went to a script.
+   * popup the page opened) for the end of the call, where the call's output
+   * may not show it.
    */
   noteNews(line: string) {
-    if (this.#news.length < MAX_BROWSER_NEWS) {
-      this.#news.push(line.trimEnd());
-    }
+    this.#news.push(line.trimEnd());
   }
 
   /** What the last read of the page went ahead without, where it did. */
@@ -678,12 +677,18 @@ export class BrowserFollowUp {
     this.#stillLoading = line?.trimEnd();
   }
 
-  /** The kept lines, once. */
-  takeNews(): string[] {
+  /**
+   * The kept lines that `output`, the call's as the model reads it, does not
+   * show in full, as when the command's output went to `/dev/null`. Once.
+   */
+  takeNews(output: string): string[] {
+    const unshown = this.#news
+      .filter((line) => !output.includes(line))
+      .slice(0, MAX_BROWSER_NEWS);
     const news =
       this.#stillLoading === undefined
-        ? this.#news
-        : [...this.#news, this.#stillLoading];
+        ? unshown
+        : [...unshown, this.#stillLoading];
     this.#news = [];
     this.#stillLoading = undefined;
     return news;
@@ -1014,30 +1019,17 @@ export function savedScreenshotPath(stdout: string): string | undefined {
   return SCREENSHOT_SAVED.exec(stdout)?.[1]?.trim() || undefined;
 }
 
-const DeltaSchema = z.object({
-  changes: z.array(
-    z.object({
-      field: z.string().optional(),
-      node: z.object({ name: z.string(), role: z.string() }).optional(),
-      op: z.string(),
-      ref: z.string(),
-      value: z.unknown().optional(),
-    }),
-  ),
-  kind: z.literal("delta"),
-  treeChange: z.object({ lines: z.array(z.string()) }),
-});
+/** The line a delta opens with. A page's own lines all open with `- `. */
+const DELTA_HEADER = /^delta r\d+→r\d+$/;
 
 /**
  * Read what `snapshot -i --delta` printed into the shape the note renders.
  *
- * A delta arrives as the CLI's JSON, which restates every added element twice
- * (once as a ref operation, once as a tree line). Only the tree lines and the
- * removed refs are kept, the removed refs first, since they are ours to state
- * and the element names in the tree lines are the page's text. Anything that
- * does not parse as a delta is read as a full snapshot rather than dropped,
- * with the options of each closed select folded into a line
- * ({@link foldSnapshotText}).
+ * Of a delta only the added tree lines and the removed refs are kept, the
+ * removed refs first, since they are ours to state and the element names in the
+ * tree lines are the page's text. Anything that does not open as a delta is
+ * read as a full snapshot rather than dropped, with the options of each closed
+ * select folded into a line ({@link foldSnapshotText}).
  */
 export function parseFollowUpSnapshot(
   output: string,
@@ -1056,49 +1048,42 @@ export function parseFollowUpSnapshot(
   if (body.length === 1 && body[0]?.trim() === NO_CONTROLS) {
     return undefined;
   }
-  if (body[0]?.trimStart().startsWith("{")) {
-    const delta = parseDelta(body.join("\n"));
-    if (delta) {
-      const removed = delta.changes
-        .filter(({ op }) => op === "remove")
-        .map(({ ref }) => ref);
-      const goneShown = withinBudget(removed, GONE_CHAR_BUDGET);
-      const gone =
-        removed.length > 0
-          ? [
-              `No longer on the page: ${goneShown.join(", ")}${removed.length > goneShown.length ? `, and ${removed.length - goneShown.length} more` : ""}`,
-            ]
-          : [];
-      if (delta.treeChange.lines.join("\n").length <= DELTA_CHAR_BUDGET) {
-        return {
-          after,
-          kind: "delta",
-          text: [...gone, ...delta.treeChange.lines].join("\n"),
-        };
-      }
-      const changed = delta.changes.flatMap(
-        ({ field, node, op, ref, value }) =>
-          op === "add" && node
-            ? [
-                `- ${node.role} ${JSON.stringify(node.name)} [ref=${ref.slice(1)}]`,
-              ]
-            : op === "replace"
-              ? [
-                  `- ${ref} ${field ?? "name"} is now ${typeof value === "string" && value !== "" ? JSON.stringify(value) : "empty"}`,
-                ]
-              : [],
-      );
-      const kept = withinBudget(changed, DELTA_CHAR_BUDGET);
-      return {
-        after,
-        kind: "delta",
-        ...(changed.length > kept.length
-          ? { omittedLines: changed.length - kept.length }
-          : {}),
-        summarized: true,
-        text: [...gone, ...kept].join("\n"),
-      };
+  if (DELTA_HEADER.test(first)) {
+    const { added, addedRefs, removedRefs, renamed } = parseDelta(
+      body.slice(1),
+    );
+    const goneShown = withinBudget(removedRefs, GONE_CHAR_BUDGET);
+    const gone =
+      removedRefs.length > 0
+        ? [
+            `No longer on the page: ${goneShown.join(", ")}${removedRefs.length > goneShown.length ? `, and ${removedRefs.length - goneShown.length} more` : ""}`,
+          ]
+        : [];
+    if (added.join("\n").length <= DELTA_CHAR_BUDGET) {
+      return { after, kind: "delta", text: [...gone, ...added].join("\n") };
     }
+    const changed = [
+      ...renamed.map(
+        ({ field, ref, value }) =>
+          `- ${ref} ${field} is now ${value === "" ? "empty" : JSON.stringify(value)}`,
+      ),
+      ...added
+        .filter((line) => {
+          const ref = LINE_REF.exec(line)?.[1];
+          return ref !== undefined && addedRefs.has(`@${ref}`);
+        })
+        .map((line) => line.trimStart()),
+    ];
+    const kept = withinBudget(changed, DELTA_CHAR_BUDGET);
+    return {
+      after,
+      kind: "delta",
+      ...(changed.length > kept.length
+        ? { omittedLines: changed.length - kept.length }
+        : {}),
+      summarized: true,
+      text: [...gone, ...kept].join("\n"),
+    };
   }
   // Folded ahead of the cut, so the lines a closed select's options took go
   // to the controls after it.
@@ -1127,13 +1112,42 @@ function withinBudget(lines: readonly string[], budget: number): string[] {
   return kept;
 }
 
-function parseDelta(text: string) {
-  try {
-    const parsed = DeltaSchema.safeParse(JSON.parse(text));
-    return parsed.success ? parsed.data : undefined;
-  } catch {
-    return undefined;
+/** The ref in a control's own brackets, past a name that may hold brackets too. */
+const LINE_REF = /^ *- [A-Za-z]+(?: "(?:[^"\\]|\\.)*")? \[[^\]]*\bref=(e\d+)\]/;
+
+/**
+ * The lines of a delta after its header, as `format_snapshot_delta_hunks` in
+ * the CLI's `output.rs` prints them: hunks of tree lines, each under an
+ * `@@ line N` and marked `- ` or `+ `, then what happened to each ref. A tree
+ * line can itself read like a ref's line, so the two are told apart by the
+ * blank line that ends a hunk, which no marked line can be.
+ */
+function parseDelta(lines: readonly string[]) {
+  const added: string[] = [];
+  const addedRefs = new Set<string>();
+  const removedRefs: string[] = [];
+  const renamed: { field: string; ref: string; value: string }[] = [];
+  let inHunk = false;
+  for (const line of lines) {
+    if (line === "" || line.startsWith("@@ ")) {
+      inHunk = line !== "";
+    } else if (line.startsWith("removed: ")) {
+      removedRefs.push(...line.slice("removed: ".length).split(", "));
+    } else if (inHunk) {
+      if (line.startsWith("+ ")) {
+        added.push(line.slice(2));
+      }
+    } else if (line.startsWith("+ ")) {
+      addedRefs.add(line.slice(2));
+    } else {
+      const [, ref, field, value] =
+        /^~ (@e\d+) (\w+):(?: (.*))?$/.exec(line) ?? [];
+      if (ref !== undefined && field !== undefined) {
+        renamed.push({ field, ref, value: value ?? "" });
+      }
+    }
   }
+  return { added, addedRefs, removedRefs, renamed };
 }
 
 /**

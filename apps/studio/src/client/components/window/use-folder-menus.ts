@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import {
   type FileSystemHandle,
   type FileSystemItem,
@@ -24,7 +25,6 @@ import {
   type useKeptInPlace,
 } from "./finder-actions";
 import { type FolderMenuActions } from "./folder-menu";
-import { segmentsOf } from "@/shared/window/host-path";
 import { type LookTarget } from "./look-at";
 import { type useFinderFileActions } from "./use-finder-file-actions";
 import { type useFolderDrop } from "./use-folder-drop";
@@ -190,7 +190,7 @@ export function useFolderMenus({
         isKept: kept !== undefined,
         onToggle: bookmarkRow(
           async () => ({
-            title: segmentsOf(itemPath).at(-1) ?? itemPath,
+            title: shownName(itemPath),
             url: address,
           }),
           { kept },
@@ -214,7 +214,7 @@ export function useFolderMenus({
       folderOnScreenPath === undefined
         ? undefined
         : {
-            into: segmentsOf(folderOnScreenPath).at(-1) ?? folderOnScreenPath,
+            into: shownName(folderOnScreenPath),
             onPaste: () => {
               afterMenu.current = () => {
                 focusBrowser();

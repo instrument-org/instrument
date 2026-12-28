@@ -822,3 +822,18 @@ describe("AddProviderSheet", () => {
     });
   });
 });
+
+it("goes on to the default model from a subscription out of usage", async () => {
+  onTestFinished(() => {
+    delete finished.claude;
+  });
+  finished.claude = { outcome: { kind: "out-of-usage" } };
+  renderWithProviders(sheet);
+  await screen.findByText("Claude");
+  const claude = document.querySelector('[data-connect-row="claude"]');
+  fireEvent.click(claude?.querySelector("button") ?? document.body);
+  fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+  expect(
+    await screen.findByRole("heading", { name: "Choose a default model" }),
+  ).toBeDefined();
+});

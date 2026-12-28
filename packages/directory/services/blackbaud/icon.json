@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://sky.blackbaudcdn.net/static/skyux-design-tokens/7.10.0/assets/images/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "90dd4b484a0ad3fb853a530dcaa86b3a9b2a6bea37fef356bad40cead947f454",
+    "ink": {
+      "height": 1,
+      "light": 0.724,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

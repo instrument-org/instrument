@@ -1,0 +1,18 @@
+{
+  "slug": "schoolai",
+  "name": "SchoolAI",
+  "tagline": "AI for classrooms.",
+  "benefit": "check your class spaces and students",
+  "description": "SchoolAI gives teachers AI spaces for students, with progress they can follow, and tools for planning. Reached on the web: the user signs in to schoolai.com in Instrument's browser.",
+  "domain": "schoolai.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.schoolai.com",
+  "category": "ai",
+  "tier": "listed",
+  "examples": [
+    "Which students need help?",
+    "Summarize today’s student chats",
+    "Make a space about the water cycle"
+  ]
+}

@@ -29,7 +29,10 @@ import {
 import { fromPromise } from "xstate";
 
 import { type AnyAgent } from "../agents/types";
-import { classifyProviderError } from "../lib/classify-provider-error";
+import {
+  classifyProviderError,
+  refusesImageInput,
+} from "../lib/classify-provider-error";
 import { fetchWithActivity } from "../lib/fetch-activity";
 import { readRetryHeaders } from "../lib/provider-retry";
 import {
@@ -39,6 +42,8 @@ import {
 import { describeErrorCause } from "../lib/describe-error-cause";
 import { extraUsageOf } from "../lib/extra-usage";
 import { getCurrentDate } from "../lib/get-current-date";
+import { onLeftHostedLine } from "../lib/hosted-line";
+import { savedReplyFile } from "../lib/reply-files";
 import { isStorageFullError } from "../lib/is-storage-full-error";
 import { writingChatRecords } from "../lib/records/chat-records";
 import { isToolPart } from "../lib/is-tool-part";
@@ -48,7 +53,7 @@ import {
   requestNote,
   requestNotesIn,
 } from "../lib/prepare-model-messages";
-import { refusalCandidates, suspectsRefusedMedia } from "../lib/refused-media";
+import { blamedMedia, carriesImage } from "../lib/refused-media";
 import { summarizeBeforePriceStep } from "../lib/price-step-summary";
 import { shellCommandFromToolName } from "../lib/repair-shell-command-tool-call";
 import { repairArgumentKinds } from "../lib/repair-tool-argument-kinds";
@@ -224,10 +229,17 @@ export const llmRequestLogic = fromPromise<
 
   const providerId = input.model.params.provider;
   const modelId = input.model.canonicalId;
+  const { reasoning } = input.model;
   const assistantMessage: SessionMessage.Assistant = {
     id: StoreId.newMessageId(),
     metadata: {
-      aiGatewayModel: input.model,
+      // Without the sentences on its thinking levels, which only the model
+      // picker shows. The levels stay: a call made beside the finished reply
+      // (`next-message.ts`, `work-summary.ts`) reads how to ask from them.
+      aiGatewayModel: {
+        ...input.model,
+        ...(reasoning && { reasoning: omit(reasoning, ["descriptions"]) }),
+      },
       createdAt: getCurrentDate(),
       finishReason: "unknown",
       modelId,
@@ -381,8 +393,8 @@ export const llmRequestLogic = fromPromise<
     chatId: input.chatId,
   });
   if (turnNote !== undefined) {
-    // After everything stored, like the budget notice, and said again just
-    // before the reply on every later request.
+    // After everything stored, and said again just before the reply on every
+    // later request.
     messagesResult.value.push(requestNote(turnNote.kind, turnNote.text));
   }
 
@@ -430,8 +442,8 @@ export const llmRequestLogic = fromPromise<
   // closes every block only when the step finishes. Words before a search and
   // after it are separate paragraphs the model wrote, streamed back to back
   // with nothing between them, so a search ends the text part and the words
-  // after it start another.
-  let isTextCutBySearch = false;
+  // after it start another. A picture the model draws does the same.
+  let isTextCut = false;
   const startTextPart = (
     providerMetadata: SessionMessagePart.TextPart["providerMetadata"],
   ): SessionMessagePart.TextPart => ({
@@ -464,6 +476,8 @@ export const llmRequestLogic = fromPromise<
     }
     currentTextPart = undefined;
   };
+  /** What each file the model sent is shown as, so one sent again is not shown twice. */
+  const shownFiles = new Set<string>();
   const reasoningMap: Record<string, SessionMessagePart.ReasoningPart> = {};
   let msToFirstChunk: number | undefined;
   let msToFinish: number | undefined;
@@ -521,6 +535,12 @@ export const llmRequestLogic = fromPromise<
   let reasoningPartsOpened = 0;
   const reasoningPartsWithWords = new Set<string>();
   let saidOrCalled = false;
+
+  // The chunk timeout measures a provider's silence, so it starts over as the
+  // request leaves the app's own line and is sent.
+  using _leftLine = onLeftHostedLine(input.sessionId, () => {
+    input.self.send({ type: "llmRequest.chunkReceived" });
+  });
 
   try {
     // Fetch AI SDK model at the last moment before making the LLM request
@@ -626,6 +646,7 @@ export const llmRequestLogic = fromPromise<
         repliedWithContent = true;
       }
       if (
+        part.type === "file" ||
         part.type === "tool-input-start" ||
         part.type === "tool-call" ||
         (part.type === "text-delta" && part.text.trim() !== "")
@@ -635,7 +656,7 @@ export const llmRequestLogic = fromPromise<
       if (isNativeSearchPart(part, request.ownToolNames, nativeCallIds)) {
         if (currentTextPart) {
           await endTextPart();
-          isTextCutBySearch = true;
+          isTextCut = true;
         }
         continue;
       }
@@ -703,7 +724,25 @@ export const llmRequestLogic = fromPromise<
           break;
         }
         case "file": {
-          // Not supported yet
+          const shown = await savedReplyFile({
+            bytes: part.file.uint8Array,
+            chatId: input.chatId,
+            mediaType: part.file.mediaType,
+          });
+          if (shownFiles.has(shown)) {
+            break;
+          }
+          shownFiles.add(shown);
+          if (currentTextPart) {
+            await endTextPart();
+            isTextCut = true;
+          }
+          await endSupersededReasoning();
+          await writes.savePart({
+            ...startTextPart(undefined),
+            state: "done",
+            text: shown,
+          });
           break;
         }
         case "finish-step": {
@@ -883,9 +922,9 @@ export const llmRequestLogic = fromPromise<
           break;
         }
         case "text-delta": {
-          if (!currentTextPart && isTextCutBySearch) {
+          if (!currentTextPart && isTextCut) {
             currentTextPart = startTextPart(part.providerMetadata);
-            isTextCutBySearch = false;
+            isTextCut = false;
           }
           if (currentTextPart) {
             const textPart = currentTextPart;
@@ -902,12 +941,12 @@ export const llmRequestLogic = fromPromise<
         }
         case "text-end": {
           await endTextPart(part.providerMetadata);
-          isTextCutBySearch = false;
+          isTextCut = false;
           break;
         }
         case "text-start": {
           currentTextPart = startTextPart(part.providerMetadata);
-          isTextCutBySearch = false;
+          isTextCut = false;
           break;
         }
         case "steering-message": {
@@ -1323,9 +1362,15 @@ export const llmRequestLogic = fromPromise<
     // The refused part is in the records and every later request replays it,
     // so the media this request newly carried is blamed here, and left out of
     // the next request (`lib/refused-media.ts`). Nothing to blame when it
-    // newly carried no media, and the error is handled as any other.
+    // newly carried no media, and the error is handled as any other. A model
+    // that says it takes no images at all is sent none after this.
     if (
-      suspectsRefusedMedia({
+      refusesImageInput(error) &&
+      (await carriesImage(messagesResult.value))
+    ) {
+      assistantMessage.metadata.refusedImageInput = true;
+    } else {
+      const refused = await blamedMedia({
         error,
         history: await ChatReads.history({
           chatId: input.chatId,
@@ -1333,10 +1378,9 @@ export const llmRequestLogic = fromPromise<
         })
           .map(({ messages }) => messages)
           .unwrapOr([]),
+        messages: messagesResult.value,
         model: input.model,
-      })
-    ) {
-      const refused = await refusalCandidates(messagesResult.value);
+      });
       if (refused.length > 0) {
         assistantMessage.metadata.refusedMedia = refused;
       }

@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import type { ToastLine } from "@/client/lib/toast-list";
 import { aboutChat, moreWords } from "@/client/components/toast-leads";
 import { SelectionBar } from "@/client/components/selection-bar";
@@ -144,7 +145,7 @@ export function WorkingFilesSection() {
                       <span className="flex-1 text-muted-foreground">
                         {rest.length === 1
                           ? "1 more chat"
-                          : `${rest.length.toLocaleString()} more chats`}
+                          : `${rest.length.toLocaleString(displayLocale)} more chats`}
                       </span>
                       <span className="text-caption text-muted-foreground tabular-nums">
                         {formatByteSize(
@@ -380,7 +381,7 @@ async function putBack(
     }
   }
   if (failure !== undefined) {
-    toast.error("Couldn’t put the working files back", {
+    toast.error("Couldn’t restore the working files", {
       cause: failure,
       description: `They’re in the ${osConventions().trash}.`,
       line: titlesLine(stuck),

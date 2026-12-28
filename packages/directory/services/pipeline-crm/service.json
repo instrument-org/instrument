@@ -1,0 +1,18 @@
+{
+  "slug": "pipeline-crm",
+  "name": "Pipeline CRM",
+  "tagline": "Sales pipeline software.",
+  "benefit": "check your deals and activities",
+  "description": "Pipeline CRM is sales software for business teams: deals, contacts, activities, and reports. Reached on the web: the user signs in to pipelinecrm.com in Instrument's browser.",
+  "domain": "pipelinecrm.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.pipelinecrm.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which deals should close this month?",
+    "Which deals haven’t moved lately?",
+    "Who should I call today?"
+  ]
+}

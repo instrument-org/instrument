@@ -94,6 +94,18 @@ describe("appChanged", () => {
     ]);
   });
 
+  it("tells a key let to go further as that alone, and logs no sign-in for it", async () => {
+    const hosts = ["https://uploads.example.com"];
+    actionLog().clear();
+    expect(
+      await heard(() => appChanged("drafts", { event: "connected", hosts })),
+    ).toEqual([
+      "app.updated",
+      { event: "connected", hosts, name: "Drafts", slug: "drafts" },
+    ]);
+    expect(await actionLog().read({ since: 0 })).toEqual([]);
+  });
+
   it("tells only the lists when nobody did anything the chat should hear", async () => {
     expect(await heard(() => appChanged("drafts"))).toEqual(["app.updated"]);
   });
@@ -142,6 +154,20 @@ describe("appChanged", () => {
     }
     const event = await appEventOf("notion-2", { event: "connected" });
     expect(event.unnamedSiblings).toEqual(["notion"]);
+
+    // A further connection of one is that app, whose own is no sibling.
+    await seedApp("notion.api", {
+      name: "Notion",
+      setup: {
+        auth: { kind: "bearer" },
+        service: "notion",
+        test: { path: "/v1/users/me" },
+        type: "api",
+        url: "https://api.notion.com",
+      },
+    });
+    const further = await appEventOf("notion.api", { event: "connected" });
+    expect(further.unnamedSiblings).toEqual(["notion-2"]);
   });
 
   it("names an app that is gone by its slug", async () => {

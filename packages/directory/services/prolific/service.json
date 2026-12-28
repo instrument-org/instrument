@@ -1,0 +1,18 @@
+{
+  "slug": "prolific",
+  "name": "Prolific",
+  "tagline": "Paid research studies.",
+  "benefit": "check studies and earnings",
+  "description": "Prolific connects researchers with people who take part in paid online studies. Reached on the web: the user signs in to prolific.com in Instrument's browser.",
+  "domain": "prolific.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.prolific.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "Which studies can I take now?",
+    "How much have I earned this month?",
+    "How many responses has my study gotten?"
+  ]
+}

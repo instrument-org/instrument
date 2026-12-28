@@ -1,12 +1,9 @@
+import { shownName } from "@instrument-org/shared";
 import { AttachedItemPreview } from "@/client/components/attached-item-preview";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { SystemFolderIcon } from "@/client/components/icons/folder-glyph";
 import { useGesturesFor } from "@/client/hooks/use-open-target";
-import {
-  asFolderPath,
-  displayPath,
-  folderLabel,
-} from "@/client/lib/path-utils";
+import { asFolderPath, displayPath } from "@/client/lib/path-utils";
 import { showInFolder } from "@/client/lib/show-in-files";
 import { type SessionMessageDataPart } from "@instrument-org/workspace/client";
 import { useContext } from "react";
@@ -41,7 +38,7 @@ export function SentFolderChips({
         target={{ kind: "path", path }}
         icon={<SystemFolderIcon className="size-4 shrink-0" />}
         key={folder.path}
-        label={folderLabel(folder.path)}
+        label={shownName(folder.path)}
         onAuxClick={clicks?.onAuxClick}
         onClick={(event) => {
           if (clicks) {

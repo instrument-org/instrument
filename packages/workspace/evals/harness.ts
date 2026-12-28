@@ -29,6 +29,7 @@ import {
 } from "../src/electron";
 import { type WorkspaceActorRef } from "../src/machines/workspace";
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
+import { type StoredAppKey } from "../src/lib/apps/origin-bound";
 import { siteOf } from "../src/lib/apps/same-site";
 import { registerInstalledApps } from "../src/lib/apps/step-probes";
 import { pythonBaseReady } from "../src/lib/python-base";
@@ -95,6 +96,7 @@ import { type Action, type HistoryAction } from "../src/lib/actions/schema";
 import { type ActivityEntry } from "../src/lib/activity/schema";
 import { insertActivity } from "../src/lib/activity/store";
 import {
+  answerAddresses,
   answerSignIn,
   cardOnlySignIns,
   endSignIn,
@@ -114,6 +116,7 @@ import {
   createStandInWindow,
   type ListedBookmark,
 } from "./lib/stand-in-window";
+import { systemTmpdir } from "./lib/eval-tmpdir";
 import { EVAL_MACHINE_DIR_NAME, recordRun } from "./lib/run-record";
 import { grantCaseFolders, startRun } from "./lib/start-run";
 import { type StartsTask } from "./lib/start-task";
@@ -670,6 +673,12 @@ export interface EvalCase {
    */
   signInsAnswerAs?: Record<string, "connected" | "declined">;
   /**
+   * That the person pastes the stand-in services' key (`STAND_IN_KEY`) on a
+   * card that asks for one, saved and tested as the app does it. Goes with
+   * `signInsAnswerAs`; without it a key card stays open.
+   */
+  answersKeyCards?: true;
+  /**
    * The other sites a connected answer records as setting cookies in the
    * window's browser while the user signed in, as the app records them, so
    * the wake carries them.
@@ -1134,8 +1143,22 @@ export async function runEvals(
 
   makeToolBinIn(runtimeDir);
 
+  const savedKeys = new Map<string, StoredAppKey[]>();
+  const memoryApps = createMemoryAppsConfig();
+  const saveKeys = (slug: string, keys: StoredAppKey[]) => {
+    savedKeys.set(slug, keys);
+  };
   const appsConfig = {
-    ...createMemoryAppsConfig(),
+    ...memoryApps,
+    forget: (slug: string) => {
+      savedKeys.delete(slug);
+      return memoryApps.forget(slug);
+    },
+    getCredentials: (slug: string) =>
+      Promise.resolve(savedKeys.get(slug) ?? []),
+    storedFor: async () => [
+      ...new Set([...savedKeys.keys(), ...(await memoryApps.storedFor())]),
+    ],
     // Without answers, a `sign-in` app's card stays open, as one nobody clicks.
     ...(evals.some(
       (evalCase) =>
@@ -1297,9 +1320,7 @@ export async function runEvals(
         // `memory forget` an agent runs.
         trashItem: (target) =>
           fs.promises.rm(target, { force: true, recursive: true }),
-        uvBinPath: await uvInItsOwnFolder(
-          path.join(workspaceRootDir, EVAL_MACHINE_DIR_NAME, "uv-bin"),
-        ),
+        uvBinPath: await uvInItsOwnFolder(),
         // The uutils Studio vendors, so the shell's GNU text commands are the
         // app's; EVAL_BUILTINS_ONLY=1 leaves them the shell's own, to compare.
         ...(process.env.EVAL_BUILTINS_ONLY === "1" || !fs.existsSync(UUTILS_DIR)
@@ -1356,6 +1377,7 @@ export async function runEvals(
     );
     const appFixtures = await seedConnectedApps(declaredApps, {
       apps: appsConfig,
+      saveKeys,
     });
     for (const app of declaredApps) {
       write(
@@ -1498,6 +1520,11 @@ export async function runEvals(
         // The apps whose sign-in card the conversation put up, for
         // `signInsEndAs` to end once its turn settles.
         const signInCards = new Set<string>();
+        // Rows asking for a saved key to go further, by the app and its addresses.
+        const addressRows = new Map<
+          string,
+          { hosts: string[]; slug: string }
+        >();
         const ownToolsStarted = new Set<string>();
         // The commands of the run's own `bash` calls in flight, by call.
         const ownCommandsInFlight = new Map<string, string>();
@@ -1916,11 +1943,19 @@ export async function runEvals(
                 part.state === "output-available"
               ) {
                 for (const row of askedOnCard(part.output)) {
+                  if (row.hosts !== undefined) {
+                    addressRows.set([row.slug, ...row.hosts].join(" "), {
+                      hosts: row.hosts,
+                      slug: row.slug,
+                    });
+                    continue;
+                  }
                   // A web app's row is a sign-in too, on its site, and a
                   // command line's is leave to use the one it has.
                   if (
                     row.kind === "sign-in" ||
                     row.kind === "web" ||
+                    (row.kind === "key" && evalCase.answersKeyCards) ||
                     row.command !== undefined
                   ) {
                     signInCards.add(row.slug);
@@ -2050,6 +2085,15 @@ export async function runEvals(
         }
 
         if (evalCase.signInsAnswerAs && !stoppedBy && outcome !== "timeout") {
+          for (const { hosts, slug } of addressRows.values()) {
+            await new Promise((resolve) => setTimeout(resolve, SIGN_IN_GAP_MS));
+            const answer = evalCase.signInsAnswerAs[slug] ?? "connected";
+            write(
+              `${evalPrefix(label)}${c.dim}${slug}'s key to ${hosts.join(", ")}: ${answer}${c.reset}\n`,
+            );
+            await answerAddresses(slug, hosts, answer, { saveKeys });
+          }
+          addressRows.clear();
           for (const slug of signInCards) {
             await new Promise((resolve) => setTimeout(resolve, SIGN_IN_GAP_MS));
             const answer = evalCase.signInsAnswerAs[slug] ?? "connected";
@@ -2063,6 +2107,7 @@ export async function runEvals(
               siteStandIns?.signedIn();
             }
             await answerSignIn(slug, answer, {
+              saveKeys,
               ...(served ? {} : { account: "you@example.com" }),
               ...(evalCase.signInCookieSites && {
                 cookieSites: evalCase.signInCookieSites,
@@ -2590,17 +2635,25 @@ function privateFoldersFor(evalCase: EvalCase) {
  * This computer's `uv`, linked in a folder with nothing else in it, as the
  * app ships it: the shell looks for programs beside `uv` first, and beside
  * Homebrew's is everything Homebrew installed, ahead of a case's stand-ins.
+ *
+ * The folder is in the system's temp folder, one for every run, since the
+ * sandbox closes other drives and the home folder, where `INSTRUMENT_EVAL_TMPDIR`
+ * may point: a `uv` there is refused, and every `pip install` with it.
  */
-async function uvInItsOwnFolder(folder: string): Promise<string> {
+async function uvInItsOwnFolder(): Promise<string> {
   const { stdout } = await execa({ reject: false })`which uv`;
   const found = stdout.trim();
   if (!found) {
     return "uv";
   }
+  const folder = path.join(systemTmpdir(), `${APP_NAME_SLUG}-eval-uv`);
   fs.mkdirSync(folder, { recursive: true });
   const link = path.join(folder, path.basename(found));
-  fs.rmSync(link, { force: true });
-  fs.symlinkSync(fs.realpathSync(found), link);
+  // Swapped in whole, since another run may be starting `uv` by it.
+  const fresh = `${folder}-${process.pid}`;
+  fs.rmSync(fresh, { force: true });
+  fs.symlinkSync(fs.realpathSync(found), fresh);
+  fs.renameSync(fresh, link);
   return link;
 }
 

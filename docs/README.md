@@ -15,20 +15,20 @@ Each has its own README carrying the section's conventions and a full index of i
 | [`decisions/`](decisions/README.md) | Why we chose one approach over another | Dated, never rewritten, superseded instead |
 | [`findings/`](findings/README.md) | Non-obvious issues, what we tried, what might resolve them | Carries a `**Status:**` line |
 | [`plans/`](plans/README.md) | Execution plans for non-trivial work | One folder; opens with `Status: open\|done\|superseded\|dropped.` |
-| [`changes/`](changes/README.md) | Screenshot-backed summaries of user-facing changes | Dated snapshots, preserved as written |
 | [`follow-ups/`](follow-ups/README.md) | Checks we owe later: what we are waiting to learn and the evidence that will answer it | Carries a `**Status:**` and a `**Check after:**`; closed with a result |
 | [`reviews/`](reviews/README.md) | Code reviews: what range each read and what came of each finding | Dated; each finding's `Status:` updated as it is fixed or declined |
+| [`case-studies/`](case-studies/README.md) | Beliefs we acted on that turned out wrong, and what each taught | A lesson line first; kept as written, later views added at the end |
 
 Some research, plans and ledgers that are not about this repo's code are kept in the private `internal` reference (`agent-reference get internal --path`), whose `docs/README.md` indexes them.
 
-The distinction that matters most: **architecture is corrected, decisions and changes are superseded.** If an architecture doc says something no longer true, fix the sentence. If a decision turned out wrong, write a new dated one that references it and add a pointer to the old one — the original reasoning stays intact, because the reason a choice looked right at the time is the thing worth keeping.
+The distinction that matters most: **architecture is corrected, decisions are superseded.** If an architecture doc says something no longer true, fix the sentence. If a decision turned out wrong, write a new dated one that references it and add a pointer to the old one — the original reasoning stays intact, because the reason a choice looked right at the time is the thing worth keeping.
 
 ## Keeping it honest
 
 - A `Status:` line is the first thing a reader checks and the first thing to go stale. When work lands, update the plan or finding that describes it in the same change.
 - Prefer specifics over labels: "phases 1-3 landed, phase 4 not started" beats "in progress".
 - Link code paths so a doc stays tied to the source. `pnpm check:docs` (in `check-and-test`, CI and `scripts/land.sh`) fails on a link that goes nowhere, a path an architecture doc or index names that no longer exists, and code citing a doc that is gone, so a rename fixes the docs it breaks in the same change.
-- The indexes of `plans/`, `findings/`, `decisions/` and `follow-ups/` are generated from each file's title and status line by `pnpm fix`; never edit them by hand. The indexes of `architecture/` and `principles/` are written by hand for their descriptions, and the check fails when a file is missing from one.
+- The indexes of `plans/`, `findings/`, `decisions/`, `follow-ups/` and `case-studies/` are generated from each file's title and status line by `pnpm fix`; never edit them by hand. The indexes of `architecture/` and `principles/` are written by hand for their descriptions, and the check fails when a file is missing from one.
 - Leave out anything tied to one machine, person, or moment: local paths, sibling checkout names, branch names, in-flight PR state.
 
 ## Naming third parties, and describing our own browser

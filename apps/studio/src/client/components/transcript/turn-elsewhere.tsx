@@ -1,8 +1,10 @@
+import { shownName } from "@instrument-org/shared";
 import { type ChatNote } from "@/client/components/billing/chat-note";
 import { ReplyNote, ReplyNoteButton } from "@/client/components/reply-note";
 import { type WorkspaceDevice } from "@/client/components/settings/computers-section";
 import { formatElapsed } from "@/client/lib/format-time";
 import { thisComputerInLine } from "@/client/components/computer-picker";
+import { osConventions } from "@/client/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -193,13 +195,13 @@ function ElsewhereRow({
 }
 
 /**
- * What came of a turn another computer refused, as the note over the box
- * says it, by the reason that computer gave.
+ * What came of a turn a computer refused, as the note over the box says it,
+ * by the reason that computer gave.
  */
 function refusedTitle(
   name: string,
   turn: TurnElsewhere,
-  fromName: string,
+  { fromName, modelName }: { fromName: string; modelName: string | undefined },
 ): string {
   switch (turn.reason) {
     case "expired": {
@@ -215,8 +217,8 @@ function refusedTitle(
       return `The attached files didn’t reach ${name}`;
     }
     case "no-model": {
-      return turn.model
-        ? `${name} doesn’t have ${turn.model.name}`
+      return modelName
+        ? `${name} doesn’t have ${modelName}`
         : `${name} has no default model`;
     }
     case "unknown-kind": {
@@ -228,18 +230,26 @@ function refusedTitle(
   }
 }
 
+/** A computer's name as a line that opens with it has it: “This Mac”. */
+function atLineStart(name: string): string {
+  return name === thisComputerInLine() ? osConventions().computer : name;
+}
+
 /**
  * The note over the reply box about a turn asked of another computer that
  * needs the person: the computer asleep a while, the turn refused there,
  * or no answer. Run here runs it on this computer, gone once pressed;
  * Choose model picks another of that computer's models where it lists any;
  * Try again asks once more. A message moved from a computer that finished
- * it first offers to run on the new one too.
+ * it first offers to run on the new one too. One this computer
+ * refused (`isHere`) is only offered to run here.
  */
 export function turnElsewhereNote({
   asleep,
   canChooseModel,
+  isHere,
   isRunningHere,
+  modelName,
   name,
   onChooseModel,
   onRunHere,
@@ -252,6 +262,10 @@ export function turnElsewhereNote({
   asleep: boolean;
   /** The computer lists models this build reads, one of which can be chosen. */
   canChooseModel: boolean;
+  /** Whether the computer asked is this one. */
+  isHere: boolean;
+  /** What the model it was asked for on is called. */
+  modelName?: string | undefined;
   /** The computer the message was moved from, for one moved. */
   fromName: string;
   /** Another computer awake to run it, beside this one. */
@@ -266,6 +280,31 @@ export function turnElsewhereNote({
   onTryAgain: () => void;
   turn: TurnElsewhere;
 }): ChatNote | undefined {
+  const refused = refusedTitle(atLineStart(name), turn, {
+    fromName: atLineStart(fromName),
+    modelName,
+  });
+  if (turn.status === "refused" && isHere && turn.reason !== "finished") {
+    return {
+      holdsSend: false,
+      rank: "quiet",
+      render: () => (
+        <ReplyNote
+          action={
+            <ReplyNoteButton kind="filled" onClick={onRunHere}>
+              Run here
+            </ReplyNoteButton>
+          }
+          icon={LaptopIcon}
+          tone="neutral"
+        >
+          {turn.reason === "no-model"
+            ? `${atLineStart(name)} couldn’t run this message`
+            : refused}
+        </ReplyNote>
+      ),
+    };
+  }
   // The one way on where the other computer has no model and none can be
   // chosen for it from here.
   const isRunHereLead =
@@ -322,7 +361,7 @@ export function turnElsewhereNote({
           onDismiss={onDismiss}
           tone="neutral"
         >
-          {refusedTitle(name, turn, fromName)}
+          {refused}
         </ReplyNote>
       ),
     };
@@ -346,7 +385,7 @@ export function turnElsewhereNote({
           icon={WarningIcon}
           tone="warn"
         >
-          {refusedTitle(name, turn, fromName)}
+          {refused}
         </ReplyNote>
       ),
     };
@@ -369,8 +408,8 @@ export function turnElsewhereNote({
           tone="neutral"
         >
           {turn.status === "refused"
-            ? refusedTitle(name, turn, fromName)
-            : `${name} didn’t answer`}
+            ? refused
+            : `${atLineStart(name)} didn’t answer`}
         </ReplyNote>
       ),
     };
@@ -391,7 +430,7 @@ export function onlyHereName(
     ...(draft?.attached ?? []).map((item) => item.path),
     ...(draft?.asks ?? []).map((ask) => ask.path),
   ].find((at) => !isInside(at, workspaceFolder));
-  return outside === undefined ? undefined : lastName(outside);
+  return outside === undefined ? undefined : shownName(outside);
 }
 
 /**
@@ -424,16 +463,6 @@ export function keptHereBy(
     }
   }
   return undefined;
-}
-
-/** The last name of a path, whichever way it is written. */
-function lastName(at: string): string {
-  return (
-    at
-      .replace(/[/\\]+$/, "")
-      .split(/[/\\]/)
-      .at(-1) ?? at
-  );
 }
 
 /**

@@ -6,6 +6,8 @@ import {
 } from "@instrument-org/workspace/client";
 import { describe, expect, it, vi } from "vitest";
 
+import { userEvent } from "vitest/browser";
+
 import { renderInBrowser } from "../../tests/render-browser";
 import { PermissionAsksFoot } from "./permission-asks";
 import { TabIdSchema } from "@/shared/tabs";
@@ -78,6 +80,47 @@ describe("the page wait card", () => {
       (name) => button(name).getBoundingClientRect().top,
     );
     expect(new Set(tops).size).toBe(1);
+  });
+});
+
+describe("the folder card", () => {
+  it("shows Limit access… once the keyboard is in the folder's row", async () => {
+    const { queryClient } = await renderInBrowser(
+      <PermissionAsksFoot
+        chatId={chatId}
+        sendPicked={() => Promise.resolve()}
+      />,
+    );
+    queryClient.setQueryData(
+      rpcClient.workspace.chats.live.asks.experimental_liveOptions({
+        input: { id: chatId },
+      }).queryKey,
+      [
+        {
+          answerable: true,
+          askedAt: new Date(0),
+          askers: [{ at: new Date(0), sessionId: StoreId.newSessionId() }],
+          computer: "Studio Mac",
+          device: DeviceIdSchema.parse("dev_MAC00000"),
+          here: true,
+          id: "ask-0",
+          kind: "folder",
+          status: "open",
+          target: "/Users/sam/Pantry",
+        },
+      ],
+    );
+    await vi.waitFor(() => button("Limit access…"));
+    const opacity = () => getComputedStyle(button("Limit access…")).opacity;
+    expect(opacity()).toBe("0");
+
+    // Show in Finder, then Limit access…, then past the row.
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(button("Limit access…"));
+    expect(opacity()).toBe("1");
+    await userEvent.tab();
+    expect(opacity()).toBe("0");
   });
 });
 

@@ -240,11 +240,6 @@ export function createDevToolsMenu({
                 ...menuSymbol("ladybug"),
               },
               { ...shortcutMenuItem("captureWindow"), ...menuSymbol("camera") },
-              {
-                click: commandsFocusedWindow("toggleDeveloperStrip"),
-                label: "Toggle Developer Strip",
-                ...menuSymbol("rectangle.bottomhalf.filled"),
-              },
             ]
           : []),
         { type: "separator" as const },
@@ -320,12 +315,15 @@ export function createHelpMenu({
   openHelp,
   reportProblem,
   shortcutGuide,
+  skipSetup,
 }: {
   /** The app's own Help page, first, as a Mac app's Help menu opens its help. */
   openHelp?: () => void;
   reportProblem?: () => void;
   /** Its menu row, chord and all, which the app window draws from its own chords. */
   shortcutGuide?: MenuItemConstructorOptions;
+  /** Asks to skip setup, while there is one to skip. */
+  skipSetup?: () => void;
 } = {}): MenuItemConstructorOptions {
   return {
     label: "Help",
@@ -365,6 +363,18 @@ export function createHelpMenu({
         ? ([
             { type: "separator" },
             shortcutGuide,
+          ] satisfies MenuItemConstructorOptions[])
+        : []),
+      ...(skipSetup
+        ? ([
+            { type: "separator" },
+            {
+              // Not the function itself: a menu click passes it the menu item.
+              click: () => {
+                skipSetup();
+              },
+              label: "Skip Setup…",
+            },
           ] satisfies MenuItemConstructorOptions[])
         : []),
     ],

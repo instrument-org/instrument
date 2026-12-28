@@ -143,7 +143,6 @@ test("a prompt for a new chat has Edit, Copy and Send", async () => {
     "- paragraph: What their AI costs.
     - text: Prompt for a new chat
     - paragraph: Find what Zendesk, Intercom and Freshdesk charge for each conversation their AI resolves.
-    - button "Copy body"
     - button "Edit"
     - button "Copy"
     - button "Send""
@@ -179,7 +178,6 @@ test("a prompt already sent says when, and opens its chat", async () => {
     "- paragraph: What their AI costs.
     - text: Prompt for a new chat
     - paragraph: Find what Zendesk charges per resolution.
-    - button "Copy body"
     - text: Sent Mar 5, 2024
     - button "Copy"
     - button "Open chat""
@@ -210,7 +208,6 @@ test("a prompt for another app's agent only copies", async () => {
   await expect(ariaSnapshot(screen.locator)).resolves.toMatchInlineSnapshot(`
     "- text: Prompt for Claude Code
     - paragraph: Add a comparison table under the plan cards.
-    - button "Copy body"
     - button "Copy""
   `);
 });

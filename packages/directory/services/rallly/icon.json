@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://rallly.co/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.672,
+      "light": 0.562,
+      "solidity": 0.991,
+      "width": 0.672,
+      "x": 0.172,
+      "y": 0.172
+    },
+    "digest": "a3f38fd97be33a303b343919bc11c19baa0c626625ff81e60e619c1d122eed74",
+    "ink": {
+      "height": 1,
+      "light": 0.824,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

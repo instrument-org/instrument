@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { type FileTab } from "@/client/atoms/window";
 import { atom } from "jotai";
 
@@ -71,7 +72,7 @@ export function lookTargetOf({
         kind: "file",
         tab: {
           hostPath,
-          name: hostPath.split(/[/\\]/).at(-1) ?? picture.filename,
+          name: shownName(hostPath),
         },
       }
     : { kind: "picture", picture };

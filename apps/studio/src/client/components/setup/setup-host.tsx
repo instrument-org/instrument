@@ -1,6 +1,8 @@
 import { SetupNetworkStatusPill } from "@/client/components/network-status/network-status-pill";
 import { Toaster } from "@/client/components/ui/toaster";
 import { useHoldWindow } from "@/client/hooks/use-hold-window";
+import { HelpMenu } from "@/client/components/window/app-menu-bar";
+import { isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { TOOLBAR_HEIGHT } from "@/shared/constants";
 import { SETUP_STEPS, type SetupStep } from "@/shared/setup";
@@ -149,10 +151,16 @@ function SetupScreen({
           height: `${TOOLBAR_HEIGHT}px`,
           // Clear of the system's caption buttons, off the Mac.
           paddingRight:
-            "calc(100vw / var(--app-zoom) - (env(titlebar-area-x, 0px) + env(titlebar-area-width, 100vw)) / var(--app-zoom) + 8px)",
+            "calc(100vw - (env(titlebar-area-x, 0px) + env(titlebar-area-width, 100vw)) + 8px)",
         }}
       >
         <SetupNetworkStatusPill />
+        {/* Level with the system's buttons, in the band's top 32px. */}
+        {!isMacOS() && (
+          <div className="flex h-8 items-center self-start">
+            <HelpMenu />
+          </div>
+        )}
       </div>
       <SetupPageSwitch depth={SETUP_STEPS.indexOf(step)} page={step}>
         <Page

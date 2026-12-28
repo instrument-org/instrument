@@ -1,0 +1,19 @@
+{
+  "slug": "embark",
+  "name": "Embark",
+  "tagline": "Dog DNA results.",
+  "benefit": "check your dog’s DNA results",
+  "description": "Embark tests a dog’s DNA for breed, ancestry, relatives, and health. Reached on the web: the user signs in to embarkvet.com in Instrument's browser.",
+  "domain": "embarkvet.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.embarkvet.com",
+  "signIn": "https://app.embarkvet.com/sign-in",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "What breeds is my dog?",
+    "Are there any health risks to know about?",
+    "Has my dog matched with any relatives?"
+  ]
+}

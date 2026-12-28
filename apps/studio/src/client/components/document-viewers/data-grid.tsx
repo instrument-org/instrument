@@ -3,7 +3,6 @@ import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-contr
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { guestBottomCorners } from "@/client/lib/guest-bottom-radius";
 import { logger } from "@/client/lib/logger";
-import { cssZoomOf } from "@/client/lib/middle-truncate";
 import { cn, commandKeyHeld } from "@/client/lib/utils";
 import { type ReferenceElement } from "@floating-ui/dom";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
@@ -927,7 +926,7 @@ export function DataGrid({
                     copyBlock(readSelection(copyHeaders));
                   }}
                 >
-                  Copy selection
+                  Copy Selection
                   <ContextMenuShortcut>
                     {formatAcceleratorText("CmdOrCtrl+C")}
                   </ContextMenuShortcut>
@@ -951,7 +950,7 @@ export function DataGrid({
                     setCopyHeaders(!copyHeaders);
                   }}
                 >
-                  Include headers
+                  Include Headers
                 </ContextMenuCheckboxItem>
               </>
             )}
@@ -982,7 +981,7 @@ export function DataGrid({
                     setSorting([]);
                   }}
                 >
-                  Reset sort and filter
+                  Reset Sort and Filter
                 </ContextMenuItem>
               </>
             )}
@@ -1362,7 +1361,7 @@ function GridEditMenuItems({
         <>
           <ContextMenuSeparator />
           <ContextMenuItem onSelect={onEdit}>
-            Edit cell
+            Edit Cell
             <ContextMenuShortcut>
               {formatAcceleratorText("Enter")}
             </ContextMenuShortcut>
@@ -1376,14 +1375,14 @@ function GridEditMenuItems({
               edit.onInsertRow(firstRow, "above");
             }}
           >
-            Insert row above
+            Insert Row Above
           </ContextMenuItem>
           <ContextMenuItem
             onSelect={() => {
               edit.onInsertRow(lastRow, "below");
             }}
           >
-            Insert row below
+            Insert Row Below
           </ContextMenuItem>
           <ContextMenuItem
             onSelect={() => {
@@ -1392,8 +1391,8 @@ function GridEditMenuItems({
             variant="destructive"
           >
             {rowCount > 1
-              ? `Delete ${rowCount.toLocaleString(displayLocale)} rows`
-              : "Delete row"}
+              ? `Delete ${rowCount.toLocaleString(displayLocale)} Rows`
+              : "Delete Row"}
           </ContextMenuItem>
         </>
       )}
@@ -1403,7 +1402,7 @@ function GridEditMenuItems({
           {`Rename “${columnName(firstColumn) || "column"}”`}
         </ContextMenuItem>
       )}
-      <ContextMenuItem onSelect={edit.onAddColumn}>Add column</ContextMenuItem>
+      <ContextMenuItem onSelect={edit.onAddColumn}>Add Column</ContextMenuItem>
     </>
   );
 }
@@ -1449,10 +1448,7 @@ function HeaderCell({
         {sorted === "desc" && <CaretDownIcon className="size-3 shrink-0" />}
       </button>
       {/* Dragging the edge resizes; the handle is the full height of the
-          header so it can be grabbed without aiming. The drag is the grid's
-          own rather than the table's resize handler, which adds the
-          pointer's on-screen px to a width in layout px and so outruns the
-          pointer under the app's zoom. */}
+          header so it can be grabbed without aiming. */}
       <div
         className="absolute inset-y-0 right-0 w-1 cursor-col-resize touch-none hover:bg-brand-500/60"
         onDoubleClick={() => {
@@ -1463,11 +1459,10 @@ function HeaderCell({
           event.preventDefault();
           const handle = event.currentTarget;
           handle.setPointerCapture(event.pointerId);
-          const zoom = cssZoomOf(handle);
           const startX = event.clientX;
           const startSize = column.getSize();
           const move = (moved: PointerEvent) => {
-            onResize(startSize + (moved.clientX - startX) / zoom);
+            onResize(startSize + moved.clientX - startX);
           };
           const end = () => {
             handle.removeEventListener("pointermove", move);

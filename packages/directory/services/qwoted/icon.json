@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://app.qwoted.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.703,
+      "light": 0.921,
+      "solidity": 0.84,
+      "width": 0.875,
+      "x": 0.063,
+      "y": 0.141
+    },
+    "digest": "8edaa3629496e62c46a890132523c2a8d91ed4280d031a220ff7cdf938a2a0d0",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

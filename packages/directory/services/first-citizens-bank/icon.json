@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.firstcitizens.com/etc.clientlibs/firstcitizens/clientlibs/clientlib-aem/resources/favicon/apple-touch-icon.png?v=2",
+  "license": "trademark",
+  "look": {
+    "digest": "5a3967db172fe7ac3002abf9b3cf71c01726142bc5be653870ee440af1e3786c",
+    "ink": {
+      "height": 1,
+      "light": 0.274,
+      "solidity": 0.864,
+      "width": 0.906,
+      "x": 0.047,
+      "y": 0
+    }
+  }
+}

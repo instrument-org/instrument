@@ -6,7 +6,7 @@ type SiteDataKind = BrowserSite["siteData"][number];
 
 /** What the browser profile, its history and the workspace's apps say, before it is grouped by site. */
 export interface SiteReads {
-  /** The workspace's own apps, by the address each reaches. */
+  /** The workspace's own apps, by each address it is reached at. */
   apps: { slug: string; url: string }[];
   /** Cookies by the host they were set for, a domain cookie's with its leading dot. */
   cookies: { count: number; host: string }[];
@@ -141,7 +141,9 @@ export function groupSites(reads: SiteReads): BrowserSite[] {
   for (const { slug, url } of reads.apps) {
     const host = URL.parse(url)?.hostname;
     const row = host ? rows.get(registrableDomainOf(host)) : undefined;
-    row?.setUpAs.push(slug);
+    if (row && !row.setUpAs.includes(slug)) {
+      row.setUpAs.push(slug);
+    }
   }
   return [...rows.values()].map(({ hostSet, kinds, ...row }) => ({
     ...row,

@@ -27,6 +27,7 @@ export function probeSandbox(
 ): ProbeResult {
   try {
     execFileSync(file, args, {
+      killSignal: "SIGKILL",
       stdio: ["ignore", "ignore", "pipe"],
       timeout: PROBE_TIMEOUT_MS,
     });

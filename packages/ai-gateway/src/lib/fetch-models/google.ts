@@ -7,7 +7,7 @@ import { type AIGatewayProviderConfig } from "../../schemas/provider-config";
 import { addHeuristicTags } from "../add-heuristic-tags";
 import { TypedError } from "../errors";
 import { fetchJson } from "../fetch-json";
-import { getModelFeatures } from "../get-model-features";
+import { featuresByModelId } from "../get-model-features";
 import { apiURL } from "../providers/api-url";
 import { getProviderMetadata } from "../providers/metadata";
 import { setProviderAuthHeaders } from "../providers/set-auth-headers";
@@ -70,8 +70,6 @@ export function fetchAndParseGoogleModels(
           canonicalModelId = AIGatewayModel.CanonicalIdSchema.parse(modelId);
         }
 
-        const features = getModelFeatures(canonicalModelId);
-
         const params = { provider: config.type, providerConfigId: config.id };
 
         return addHeuristicTags(
@@ -79,7 +77,7 @@ export function fetchAndParseGoogleModels(
             author,
             canonicalId: canonicalModelId,
             contextLength: model.inputTokenLimit,
-            features,
+            ...featuresByModelId(canonicalModelId),
             name: model.displayName,
             params,
             providerId,

@@ -252,14 +252,15 @@ export const CALENDAR_APP: MacAppDefinition = {
           .optional()
           .meta({ description: "The last day, included." }),
       },
+      limited: { list: "events" },
       name: "list_events",
       output: { events: z.array(EventSchema) },
       readOnly: true,
-      run: async (input, context) => ({
+      run: async (input, context, take) => ({
         structured: {
           events: await runHelper(
             context,
-            ["events", ...helperFlags(input)],
+            ["events", ...helperFlags({ ...input, limit: take })],
             z.array(EventSchema),
           ),
         },
@@ -549,10 +550,11 @@ export const REMINDERS_APP: MacAppDefinition = {
         tag: z.string().min(1).optional(),
         urgent: z.literal(true).optional(),
       },
+      limited: { list: "reminders" },
       name: "list_reminders",
       output: { reminders: z.array(ReminderSchema) },
       readOnly: true,
-      run: async ({ due_after, due_before, ...rest }, context) => ({
+      run: async ({ due_after, due_before, ...rest }, context, take) => ({
         structured: {
           reminders: await runHelper(
             context,
@@ -562,6 +564,7 @@ export const REMINDERS_APP: MacAppDefinition = {
                 ...rest,
                 "due-after": due_after,
                 "due-before": due_before,
+                limit: take,
               }),
             ],
             z.array(ReminderSchema),
@@ -666,14 +669,15 @@ export const CONTACTS_APP: MacAppDefinition = {
       description:
         "People whose name, nickname, company, title, email or phone holds every word of search, with their emails, phones, addresses and birthday; everyone without search.",
       input: { limit: Limit, search: z.string().min(1).optional() },
+      limited: { list: "contacts" },
       name: "search_contacts",
       output: { contacts: z.array(ContactSchema) },
       readOnly: true,
-      run: async (input, context) => ({
+      run: async (input, context, take) => ({
         structured: {
           contacts: await runHelper(
             context,
-            ["contacts", ...helperFlags(input)],
+            ["contacts", ...helperFlags({ ...input, limit: take })],
             z.array(ContactSchema),
           ),
         },

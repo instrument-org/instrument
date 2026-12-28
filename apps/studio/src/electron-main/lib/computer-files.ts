@@ -97,7 +97,7 @@ export function computerFileBase() {
 export function hostPathOfComputerFileUrl(
   url: URL,
   expectedToken = token,
-  hostPaths: path.PlatformPath = path,
+  hostPaths: typeof path = path,
 ): string | undefined {
   if (url.hostname !== `${HOST_PREFIX}${expectedToken}`) {
     return;
@@ -120,7 +120,7 @@ export function hostPathOfComputerFileUrl(
  */
 export function hostPathOfUrlPath(
   decoded: string,
-  hostPaths: path.PlatformPath = path,
+  hostPaths: typeof path = path,
 ): string | undefined {
   const hostPath = /^\/[A-Z]:\//i.test(decoded) ? decoded.slice(1) : decoded;
   // A backslash separates names in a Windows path, and in every path on

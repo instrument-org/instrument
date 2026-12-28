@@ -1,5 +1,3 @@
-import { blockToolbarButtonClassName } from "@/client/components/code-block";
-import { CopyButton } from "@/client/components/copy-button";
 import {
   Dialog,
   DialogContent,
@@ -16,18 +14,30 @@ import {
   AppRecentChats,
   useAppRecentChats,
 } from "@/client/components/window/app-ask";
-import { accountMention } from "@/client/lib/account-mention";
+import { AccountDialog } from "@/client/components/window/account-dialog";
+import {
+  AccountMark,
+  accountName,
+  isPlain,
+} from "@/client/components/window/account-mark";
 import { AppIcon } from "@/client/components/window/app-icon";
 import {
   isUsableOnSite,
   siteHostOf,
 } from "@/client/components/window/app-website";
+import {
+  furtherConnections,
+  hasSeveral,
+  withArticle,
+} from "@/client/components/window/app-connection-words";
+import { AppConnections } from "@/client/components/window/app-connections";
 import { useContentDrag } from "@/client/components/window/drag/content-drag";
 import {
   AccountRow,
   AccountsCard,
   AddAccountRow,
   AskCard,
+  FailureDetails,
   ThingsToDo,
 } from "@/client/components/window/app-page-parts";
 import { PageSection } from "@/client/components/window/page-section";
@@ -95,14 +105,14 @@ import { useModalBack } from "@/client/hooks/use-modal-back";
 import { planOfApp } from "@/client/lib/ai-apps";
 import { appMentionToken, splitAppMentions } from "@/client/lib/app-mention";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { cn, osConventions } from "@/client/lib/utils";
+import { osConventions } from "@/client/lib/utils";
 import { macAppPermission, privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { toast } from "@/client/lib/toast";
 import { ArrowBendDownRightIcon } from "@phosphor-icons/react/ArrowBendDownRight";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { UserIcon } from "@phosphor-icons/react/User";
-import { SITE_SIGN_IN_WORDS } from "@instrument-org/workspace/client";
+import { SITE_SIGN_IN_WORDS, splitWay } from "@instrument-org/workspace/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { withoutWww, APP_NAME_SLUG } from "@instrument-org/shared";
 import { useAtom, useAtomValue, useStore } from "jotai";
@@ -125,7 +135,7 @@ export function AppFront({
   onToAccount,
   onToApps,
   reportsScreen = true,
-  slug: openedFor,
+  slug: opened,
 }: {
   /** Puts the page at another account of its service in place of the one it was opened for, once that one is removed. */
   onToAccount?: (slug: string) => void;
@@ -133,9 +143,10 @@ export function AppFront({
   onToApps: () => void;
   /** Whether the front tells the conversation it is the screen up; off inside a draft, which says that itself. */
   reportsScreen?: boolean;
-  /** The app the page was opened for: any account of a service opens the service's one page. */
+  /** The app the page was opened for: any account of a service opens the service's one page, and any of an app's connections the app's. */
   slug: string;
 }) {
+  const openedFor = splitWay(opened).app;
   const { ask: askWindow, browser, openPage, openScreen } = useWindow();
   // A line asked here goes to the box beside the app's page in its group,
   // or opens its draft there.
@@ -189,7 +200,7 @@ export function AppFront({
     !isNewAccount(openedApp) &&
     !givesSignIn(openedApp)
       ? openedApp
-      : (accounts.find((each) => each.status === "connected") ??
+      : (accounts.find((each) => each.connectedHere) ??
         command ??
         accounts.find((each) => each === openedApp) ??
         accounts[0]);
@@ -247,7 +258,7 @@ export function AppFront({
   const site = drawn?.site;
   const icon = drawn?.icon;
   const home = app?.home ?? entry?.home ?? site;
-  const isConnected = app?.status === "connected";
+  const isConnected = app?.connectedHere === true;
   // Worked on its own site in the window's browser: the site is the app, so
   // opening it is what the page leads with.
   const isWeb = app?.type === "web";
@@ -259,12 +270,17 @@ export function AppFront({
   useModalBack(() => {
     setIsInspecting(false);
   }, isInspecting);
-  const isBrowsable =
-    isConnected && (app.type === "mcp" || app.type === "mcp-local");
+  // They are its direct connection's, whichever of its connections that is.
+  const direct = (app ? [app, ...app.ways] : []).find(
+    (each) =>
+      each.status === "connected" &&
+      (each.type === "mcp" || each.type === "mcp-local"),
+  );
+  const isBrowsable = direct !== undefined;
   const runsHere =
-    isBrowsable &&
-    (app.type === "mcp-local" ||
-      /^https?:\/\/(?:127\.|localhost|\[::1\])/.test(app.endpoint));
+    direct?.type === "mcp-local" ||
+    (direct?.type === "mcp" &&
+      /^https?:\/\/(?:127\.|localhost|\[::1\])/.test(direct.endpoint));
   const [reading, setReading] = useState<InspectorReading>();
   const { askAgent, connect, isConnecting } = useConnectFromDirectory();
   // A Connect pressed off this page opened it to connect here
@@ -314,7 +330,7 @@ export function AppFront({
           }
         : {}),
       slug,
-      standing: app?.status ?? "not-set-up",
+      standing: isConnected ? "connected" : (app?.status ?? "not-set-up"),
     },
     screen: "apps" as const,
   };
@@ -351,9 +367,6 @@ export function AppFront({
   const domain =
     macApp !== undefined ? undefined : home ? new URL(home).host : undefined;
   const examples = entry?.examples ?? [];
-  // One of the Mac's own apps runs on a server the app ships, so connecting
-  // it installs nothing; macOS asks the person itself on first use.
-  const isBundled = app?.type === "mcp-local" && app.bundled;
 
   // An AI signs in to its site and its plan in rows of their own.
   const plan = planOfApp({ service, slug });
@@ -361,7 +374,7 @@ export function AppFront({
   // X searches on the Grok plan and is worked on its site, a row each.
   const xApp = app?.type === "web" && app.plan === "grok" ? app : undefined;
   // Every account of the service is a row once one of them is connected.
-  const hasRows = accounts.some((each) => each.status === "connected");
+  const hasRows = accounts.some((each) => each.connectedHere);
   const rows =
     isOnAiSite || xApp
       ? otherAccounts
@@ -375,6 +388,9 @@ export function AppFront({
     (each) => isNewAccount(each) && !takesSignIn(each),
   );
   const isRow = rows.some((each) => each.slug === slug);
+  // One of the Mac's own apps runs on a server the app ships, so connecting
+  // it installs nothing; macOS asks the person itself on first use.
+  const isBundled = app?.type === "mcp-local" && app.bundled;
   // The one account, connected, with no ways in of its own to show: its
   // standing is the line under the name, and its upkeep is the head's menu.
   const [onlyRow] = rows.length === 1 ? rows : [];
@@ -382,7 +398,9 @@ export function AppFront({
     onlyRow !== undefined &&
     onlyRow.slug === slug &&
     !isNewAccount(onlyRow) &&
-    !hasWaysIn(onlyRow);
+    !hasWaysIn(onlyRow) &&
+    // One that can have accounts beside it has a row as they would.
+    (entry?.offersAnotherAccount !== true || isBundled);
   // Not connected yet: the card that connects it is what the page offers,
   // with no box to ask it.
   // A folder every chat may use is all a service worked on its site needs,
@@ -403,40 +421,43 @@ export function AppFront({
   // and no requests, set up or not.
   const isAskable = extensionWay === undefined;
   // Two accounts or more, past any still being added: each row opens its
-  // own, the head opens none, and the box names which the chat may use.
+  // own, the head opens none.
   const added =
     isOnAiSite || xApp ? [] : accounts.filter((each) => !isNewAccount(each));
   const isSeveral = added.length > 1;
-  const boxAccounts = isSeveral
-    ? added.map((each) => ({
-        label: accountTitle(each, entry?.name),
-        slug: each.slug,
-      }))
-    : undefined;
+  // What a chip for the page names: the service where it has several accounts.
+  const mention = { name, slug: isSeveral ? service : slug };
+  // Its further connections, where its own is drawn another way than as a
+  // row. While the page only asks for its own, those that need something: one
+  // that was disconnected or never made here has no record.
+  const further = app && !isRow ? furtherConnections(app) : [];
+  const showsFurther = isSettingUp
+    ? further.some(({ connection }) => connection !== undefined)
+    : further.length > 0;
+  // The connections whose keys get a section of their own: with several, each
+  // key is replaced on its connection's row, unless there is more than one.
+  const withKeys = (app ? [app, ...app.ways] : []).filter(
+    (each) =>
+      each.status === "connected" &&
+      each.keys.length > (app && hasSeveral(app) ? 1 : 0),
+  );
   // Remove leaves the page only with the service's last account.
   const onLastRemoved = accounts.length > 1 ? undefined : onToApps;
   // Puts a line in the box to edit and send, on the end of what it has.
   const putInBox = (line: string) => {
     const box = boxRef.current;
-    const token = appMentionToken(
-      boxAccounts
-        ? accountMention({
-            accounts: boxAccounts,
-            name,
-            pick: { kind: "all" },
-          })
-        : { name, slug },
-    );
+    const token = appMentionToken(mention);
     if (!box) {
       ask(`${token}: ${line}`);
       return;
     }
-    // The line goes after the box's own chip, with the account picked on
-    // it; with the chip taken out, the app's goes in with the line.
+    // The line goes after the box's own chip; with the chip taken out, the
+    // app's goes in with the line.
     const hasChip = splitAppMentions(box.snapshot().prompt).some(
       (segment) =>
         segment.type === "app" &&
-        accounts.some((each) => each.slug === segment.app.slug),
+        (segment.app.slug === mention.slug ||
+          accounts.some((each) => each.slug === segment.app.slug)),
     );
     box.focusEnd();
     box.insertText(hasChip ? line : `${token} ${line}`);
@@ -588,6 +609,14 @@ export function AppFront({
           <AppThenSteps name={name} slug={app.slug} />
         ) : null}
 
+        {app && showsFurther ? (
+          <AccountsCard>
+            <div className="py-2">
+              <AppConnections app={app} name={name} onlyFurther />
+            </div>
+          </AccountsCard>
+        ) : null}
+
         {/* What it is good for, before it is connected and there is a box to
           ask it. */}
         {isSettingUp && isAskable && examples.length > 0 ? (
@@ -691,10 +720,9 @@ export function AppFront({
         {boxTabId === undefined || isSettingUp ? null : (
           <div className="mt-8">
             <AppAskBox
-              accounts={boxAccounts}
               inputRef={boxRef}
-              name={name}
-              slug={slug}
+              name={mention.name}
+              slug={mention.slug}
               tabId={boxTabId}
             />
           </div>
@@ -710,7 +738,7 @@ export function AppFront({
           <ThingsToDo lines={examples} onPick={putInBox} />
         )}
 
-        {isBrowsable && !isSettingUp ? (
+        {direct !== undefined && !isSettingUp ? (
           <div className="mt-8">
             <PageSection title="What Instrument can do">
               <AppCapabilities
@@ -727,7 +755,7 @@ export function AppFront({
                   setIsInspecting(true);
                 }}
                 shown={4}
-                slug={slug}
+                slug={direct.slug}
               />
             </PageSection>
           </div>
@@ -742,18 +770,19 @@ export function AppFront({
           />
         )}
 
-        {isConnected && app.keys.length > 0 ? (
-          <div className="mt-8">
+        {withKeys.map((each) => (
+          <div className="mt-8" key={each.slug}>
             <AppKeys
-              keys={app.keys}
+              hosts={each.credentialHosts ?? []}
+              keys={each.keys}
               name={name}
-              origin={app.credentialOrigin}
-              slug={slug}
+              origin={each.credentialOrigin}
+              slug={each.slug}
             />
           </div>
-        ) : null}
+        ))}
 
-        {isBrowsable ? (
+        {direct !== undefined ? (
           <Dialog
             onOpenChange={(isOpen) => {
               setIsInspecting(isOpen);
@@ -779,7 +808,7 @@ export function AppFront({
                     onPick={(item) => {
                       setInspectingAction(item.name);
                     }}
-                    slug={slug}
+                    slug={direct.slug}
                   />
                 </div>
               ) : (
@@ -802,7 +831,7 @@ export function AppFront({
                     name={name}
                     onReading={setReading}
                     runsHere={runsHere}
-                    slug={slug}
+                    slug={direct.slug}
                   />
                 </>
               )}
@@ -834,7 +863,7 @@ function asksForSignIn(app: App): boolean {
  * until its sign-in lands.
  */
 function isNewAccount(app: App): boolean {
-  return app.neverConnected === true && app.status !== "connected";
+  return app.neverConnected === true && !app.connectedHere;
 }
 
 /** Whether an app connects by a sign-in, on its site or through OAuth. */
@@ -848,7 +877,7 @@ function takesSignIn(app: App): boolean {
  */
 function accountTitle(app: App, serviceName: string | undefined): string {
   return (
-    app.account ??
+    accountName(app) ??
     (app.slug === app.service || app.name !== serviceName ? app.name : app.slug)
   );
 }
@@ -913,7 +942,45 @@ function AppAccountRow({
     isSignedOut && !hasWaysIn(app),
   );
   const title = accountTitle(app, serviceName);
-  const lead = hasAvatar ? <AccountAvatar title={title} /> : undefined;
+  const [isEditing, setIsEditing] = useState(false);
+  const edit = () => {
+    setIsEditing(true);
+  };
+  const face = { label: title, look: app.look };
+  // The row's own mark, once there is something to tell apart; pressing it
+  // or the name edits the account.
+  const lead = isPlain(app.look) ? undefined : hasAvatar ||
+    app.look.isChosen ? (
+    <button
+      aria-label="Edit account"
+      className="cursor-default rounded-full hover:opacity-80"
+      onClick={edit}
+      tabIndex={-1}
+      type="button"
+    >
+      <AccountMark face={face} size={28} />
+    </button>
+  ) : undefined;
+  const dialog = (
+    <AccountDialog
+      app={app}
+      onOpenChange={setIsEditing}
+      open={isEditing}
+      serviceIcon={app.icon}
+      serviceSite={app.site}
+    />
+  );
+  const titled = (
+    <button
+      className="max-w-full cursor-default truncate"
+      onClick={edit}
+      type="button"
+    >
+      {title}
+    </button>
+  );
+  // The account itself, where the person calls it something else.
+  const account = app.look.name === undefined ? undefined : app.account;
   const open = onOpen ? (
     <Button
       className="text-foreground"
@@ -928,13 +995,14 @@ function AppAccountRow({
     <AppMenuButton
       app={app}
       scope="account"
-      name={app.account ?? name}
+      name={title}
       {...(onRemoved && { onRemoved })}
     />
   );
   if (hasWaysIn(app)) {
     return (
       <div>
+        {dialog}
         <AccountRow
           end={
             <>
@@ -943,7 +1011,8 @@ function AppAccountRow({
             </>
           }
           lead={lead}
-          title={title}
+          {...(account !== undefined && { line: account })}
+          title={titled}
         />
         <AppWaysIn
           app={app}
@@ -954,45 +1023,52 @@ function AppAccountRow({
       </div>
     );
   }
+  const standing =
+    waitingIn !== undefined && !isConnected
+      ? undefined
+      : isConnected
+        ? "Connected"
+        : isUsableOnSite(app)
+          ? "Using the website"
+          : isSignedOut
+            ? "Signed out"
+            : waitingLine(app);
   return (
-    <AccountRow
-      end={
-        <>
-          {isSignedOut ? (
-            <ConnectControls
-              kind={app.type === "web" ? "web" : "sign-in"}
-              label="Sign in again"
-              name={name}
-              onStarted={settle}
-              primary={false}
-              slug={app.slug}
-              startsIn={due}
-            />
-          ) : (
-            open
-          )}
-          {menu}
-        </>
-      }
-      isWarning={
-        !isConnected && !isUsableOnSite(app) && waitingIn === undefined
-      }
-      lead={lead}
-      line={
-        waitingIn !== undefined && !isConnected ? (
-          <SignInWaitingLine where={waitingIn} />
-        ) : isConnected ? (
-          "Connected"
-        ) : isUsableOnSite(app) ? (
-          "Using the website"
-        ) : isSignedOut ? (
-          "Signed out"
-        ) : (
-          waitingLine(app)
-        )
-      }
-      title={title}
-    />
+    <>
+      {dialog}
+      <AccountRow
+        end={
+          <>
+            {isSignedOut ? (
+              <ConnectControls
+                kind={app.type === "web" ? "web" : "sign-in"}
+                label="Sign in again"
+                name={name}
+                onStarted={settle}
+                primary={false}
+                slug={app.slug}
+                startsIn={due}
+              />
+            ) : (
+              open
+            )}
+            {menu}
+          </>
+        }
+        isWarning={
+          !isConnected && !isUsableOnSite(app) && waitingIn === undefined
+        }
+        lead={lead}
+        line={
+          standing === undefined
+            ? waitingIn && <SignInWaitingLine where={waitingIn} />
+            : account === undefined
+              ? standing
+              : `${account} · ${standing}`
+        }
+        title={titled}
+      />
+    </>
   );
 }
 
@@ -1114,7 +1190,7 @@ function NewAccountRow({
           </>
         )
       }
-      lead={hasAvatar ? <AccountAvatar /> : undefined}
+      lead={hasAvatar ? <NewAccountMark /> : undefined}
       line={
         waitingIn !== undefined ? (
           <SignInWaitingLine where={waitingIn} />
@@ -1135,41 +1211,11 @@ function NewAccountRow({
   );
 }
 
-/** Tones an account's avatar takes, picked by its title so each keeps one. */
-const AVATAR_TONES = [
-  "bg-brand-600",
-  "bg-warning-500",
-  "bg-success-700",
-  "bg-brown-500",
-  "bg-yellow-700",
-];
-
-/**
- * An account's initial in a circle, telling a service's accounts apart at
- * a glance; with no title, the dashed circle of one still being added.
- */
-function AccountAvatar({ title }: { title?: string }) {
-  if (title === undefined) {
-    return (
-      <span className="grid size-7 shrink-0 place-items-center rounded-full border-[1.5px] border-dashed border-muted-foreground/50 text-muted-foreground">
-        <UserIcon className="size-3.5" />
-      </span>
-    );
-  }
-  const tone =
-    AVATAR_TONES[
-      Array.from({ length: title.length }, (_, at) =>
-        title.charCodeAt(at),
-      ).reduce((sum, code) => sum + code, 0) % AVATAR_TONES.length
-    ];
+/** The dashed circle of an account still being added. */
+function NewAccountMark() {
   return (
-    <span
-      className={cn(
-        "grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-semibold text-white",
-        tone,
-      )}
-    >
-      {title.charAt(0).toUpperCase()}
+    <span className="grid size-7 shrink-0 place-items-center rounded-full border-[1.5px] border-dashed border-muted-foreground/50 text-muted-foreground">
+      <UserIcon className="size-3.5" />
     </span>
   );
 }
@@ -1375,6 +1421,9 @@ function AppSetUp({
                 (app.connection?.error && !isBundled)
               ? `Sign in to ${name}`
               : `Connect ${name}`;
+  const elsewhere =
+    app?.elsewhere ??
+    app?.ways.find((each) => each.elsewhere !== undefined)?.elsewhere;
   // Before anything is set up, a server that runs on this computer is named
   // on the card, which makes its Connect the go-ahead to run it.
   const localServer = app === undefined ? entry?.localServer : undefined;
@@ -1405,9 +1454,9 @@ function AppSetUp({
       "Try again, or let Instrument look for another way."
     ) : app?.status === "stale" ? (
       "Try again to connect it as it is now."
-    ) : app?.elsewhere !== undefined ? (
+    ) : elsewhere !== undefined ? (
       // "Connected on Sam's MacBook Air as sam@example.com."
-      `${app.elsewhere.charAt(0).toUpperCase()}${app.elsewhere.slice(1)}.`
+      `${elsewhere.charAt(0).toUpperCase()}${elsewhere.slice(1)}.`
     ) : app !== undefined && isUsableOnSite(app) ? (
       `Chats use ${siteHostOf(app)} until you sign in again.`
     ) : app?.status === "needs-sign-in" &&
@@ -1629,30 +1678,7 @@ function AppSetUp({
         ) : runs && !isBundled ? (
           runs
         ) : isFailed && app.connection?.error ? (
-          <details className="text-xs text-muted-foreground">
-            <summary className="w-fit cursor-default hover:text-foreground">
-              Details
-            </summary>
-            <div className="group/detail relative mt-2 rounded-lg bg-muted/60 px-3 py-2 select-text">
-              <pre className="max-h-32 scrollbar-thin scrollbar-color overflow-auto scroll-fade-y pr-7 font-mono text-xs leading-5 wrap-break-word whitespace-pre-wrap text-foreground/80">
-                {app.connection.error}
-              </pre>
-              {/* `focus-within` as well as hover: the button stays in the tab
-              order while it is transparent. */}
-              <div className="absolute top-2 right-2 opacity-0 group-hover/detail:opacity-100 focus-within:opacity-100">
-                <CopyButton
-                  className={blockToolbarButtonClassName}
-                  iconSize={12}
-                  onCopy={async () => {
-                    await navigator.clipboard.writeText(
-                      app.connection?.error ?? "",
-                    );
-                  }}
-                  tooltip="Copy"
-                />
-              </div>
-            </div>
-          </details>
+          <FailureDetails error={app.connection.error} />
         ) : null}
       </AskCard>
       {otherWays.length > 0 && entry ? (
@@ -1713,9 +1739,4 @@ function OtherWays({
       </div>
     </section>
   );
-}
-
-/** A word with its article: "a token", "an API key". */
-function withArticle(word: string): string {
-  return `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
 }

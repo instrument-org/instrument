@@ -9,7 +9,8 @@
 // mark covers its own line, the next line that is not blank, and the lines
 // after that indented deeper than it, so a prop's multi-line value is covered
 // whole; when that line is JSX text, its wrapped lines at the same indent are
-// too. The mark's removal counts as a change. A mark quoted in a code span
+// too. The mark's removal counts as a change; the same words at another indent,
+// wrapped elsewhere or in another place in the file do not. A mark quoted in a code span
 // (`// copy: neil` in prose) is an example and covers nothing.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -32,7 +33,14 @@ const git = (...args: string[]) =>
   execFileSync("git", args, { encoding: "utf8", maxBuffer: 1 << 28 });
 const indent = (line: string) => line.length - line.trimStart().length;
 
-type Span = { first: number; last: number; person: string; words: string };
+type Span = {
+  first: number;
+  last: number;
+  person: string;
+  /** Everything the mark covers, each run of white space one space. */
+  text: string;
+  words: string;
+};
 
 /** The 1-based line spans a file's marks cover. */
 function spans(lines: string[]): Span[] {
@@ -58,6 +66,11 @@ function spans(lines: string[]): Span[] {
       first: index + 1,
       last: last + 1,
       person,
+      text: lines
+        .slice(next, last + 1)
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim(),
       words: first.trim(),
     });
   });
@@ -77,11 +90,19 @@ for (const entry of git(
 )
   .split("\n")
   .filter(Boolean)) {
-  const [, file = "", renamed = file] = entry.split("\t");
+  const [status, file = "", renamed = file] = entry.split("\t");
   if (!CHECKED.test(file)) continue;
   const before = git("show", `${base}:${file}`);
   if (!MARK.test(before)) continue;
-  const marked = spans(before.split("\n"));
+  const kept =
+    status === "D" ? [] : spans(git("show", `:${renamed}`).split("\n"));
+  const marked = spans(before.split("\n")).filter((span) => {
+    const same = kept.findIndex(
+      (after) => after.person === span.person && after.text === span.text,
+    );
+    if (same !== -1) kept.splice(same, 1);
+    return same === -1;
+  });
   const hunks = git(
     "diff",
     "--cached",

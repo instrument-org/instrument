@@ -392,9 +392,17 @@ const live = {
 // `<webview>` guests, so keyboard commands (zoom, back/forward) trust this
 // instead of asking the guest directly.
 const syncFocus = base
-  .input(z.object({ focused: z.boolean(), targetId: BrowserTargetIdSchema }))
+  .input(
+    z.object({
+      byPerson: z.boolean().optional(),
+      focused: z.boolean(),
+      targetId: BrowserTargetIdSchema,
+    }),
+  )
   .handler(({ input }) => {
-    getBrowserViewManager().setGuestFocus(input.targetId, input.focused);
+    getBrowserViewManager().setGuestFocus(input.targetId, input.focused, {
+      byPerson: input.byPerson,
+    });
   });
 
 // Whether a slot shows a guest or the pool parks it, reported by the pool on
@@ -914,7 +922,7 @@ const readPageText = base
   .handler(({ input }) => getBrowserViewManager().readPageText(input.targetId));
 
 /**
- * What is selected in a tab's page and the control its cursor is in,
+ * What is selected in a tab's page and the text field its cursor is in,
  * whichever frame they are in, for a message sent beside it.
  */
 const readPageWords = base

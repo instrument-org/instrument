@@ -1,0 +1,18 @@
+{
+  "slug": "eklipse",
+  "name": "Eklipse",
+  "tagline": "Clips from your streams.",
+  "benefit": "find clips from your last stream",
+  "description": "Eklipse finds highlights in Twitch, YouTube, and Kick streams, makes vertical clips with captions, and schedules them. Reached on the web: the user signs in to eklipse.gg in Instrument's browser.",
+  "domain": "eklipse.gg",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.eklipse.gg",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "Which clips came from my last stream?",
+    "Which clips are scheduled?",
+    "Write a caption for this clip"
+  ]
+}

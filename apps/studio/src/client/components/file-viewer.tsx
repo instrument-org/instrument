@@ -7,7 +7,10 @@ import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { SoftKey } from "@/client/components/soft-key";
 import { FileMark } from "@/client/components/window/file-mark";
-import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
+import {
+  getComputerThumbnailUrl,
+  versionOfComputerFileUrl,
+} from "@/client/lib/computer-file-url";
 import {
   LazyArchiveViewer,
   LazyCsvViewer,
@@ -700,7 +703,7 @@ const VIEWERS = {
         size: 1024,
         // System previews do not depend on the app's theme.
         theme: "light",
-        version: URL.parse(file.url)?.searchParams.get("version") ?? undefined,
+        version: versionOfComputerFileUrl(file.url),
       });
       return imageLoadError || !previewUrl ? (
         <div className="flex size-full items-center justify-center">
@@ -1113,6 +1116,8 @@ export function FileViewer({
         opensWith: isInRow,
         savesAs: fileActions.showDownload,
         shares: fileRowRuns.share !== undefined,
+        showsInFileManager:
+          fileActions.showReveal && fileRowRuns.showInFileManager !== undefined,
         showsInFiles: fileActions.showReveal,
       },
       { noun: "item", words: fileRowWords() },
@@ -1125,6 +1130,9 @@ export function FileViewer({
       openWith: { run: () => {} },
       saveAs: { run: () => void handleDownload() },
       ...(fileRowRuns.share ? { share: fileRowRuns.share } : {}),
+      ...(fileRowRuns.showInFileManager
+        ? { showInFileManager: fileRowRuns.showInFileManager }
+        : {}),
       showInFiles: {
         run: () => {
           handleRevealInFolder();

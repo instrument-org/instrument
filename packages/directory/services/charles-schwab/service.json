@@ -9,7 +9,7 @@
   "interfaces": [],
   "home": "https://client.schwab.com",
   "category": "money",
-  "aliases": ["schwab"],
+  "aliases": ["schwab", "td ameritrade"],
   "tier": "listed",
   "rank": 51,
   "examples": [

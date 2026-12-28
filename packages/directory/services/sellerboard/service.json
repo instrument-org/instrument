@@ -1,0 +1,18 @@
+{
+  "slug": "sellerboard",
+  "name": "sellerboard",
+  "tagline": "Profit tracking for Amazon sellers.",
+  "benefit": "check your Amazon profit and fees",
+  "description": "sellerboard tracks sales, fees, advertising, and profit for Amazon sellers, with inventory and review requests. Reached on the web: the user signs in to sellerboard.com in Instrument's browser.",
+  "domain": "sellerboard.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.sellerboard.com",
+  "category": "stores",
+  "tier": "listed",
+  "examples": [
+    "What was my profit yesterday?",
+    "Which products lose money?",
+    "When should I reorder?"
+  ]
+}

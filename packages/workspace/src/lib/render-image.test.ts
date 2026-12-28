@@ -6,6 +6,7 @@ import path from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { pngHeaderBytes } from "../test/helpers/png-header";
+import { withTempDir } from "../test/helpers/temp-dir";
 import { FFMPEG_PATH } from "./ffmpeg";
 import {
   exceedsDecodeBudget,
@@ -41,6 +42,26 @@ async function drawTestImage(args: string[]) {
     { encoding: "buffer" },
   );
   return Buffer.from(result.stdout);
+}
+
+/** The darkest pixel of an image, 0 being black. */
+async function darkestGray(image: Buffer | undefined) {
+  const gray = await execa(
+    FFMPEG_PATH,
+    [
+      "-v",
+      "error",
+      "-i",
+      "pipe:0",
+      "-f",
+      "rawvideo",
+      "-pix_fmt",
+      "gray",
+      "pipe:1",
+    ],
+    { encoding: "buffer", input: image },
+  );
+  return Math.min(...Buffer.from(gray.stdout));
 }
 
 /**
@@ -212,6 +233,8 @@ describe("measureImage", () => {
 });
 
 describe("renderImage", () => {
+  const dir = withTempDir("render-image");
+
   it("resizes to the target and stays lossless when it fits", async () => {
     const result = await renderImage({
       bytes: landscape,
@@ -258,22 +281,40 @@ describe("renderImage", () => {
       target: { height: 60, width: 60 },
     });
 
-    const rgb = await execa(
-      FFMPEG_PATH,
-      [
-        "-v",
-        "error",
-        "-i",
-        "pipe:0",
-        "-f",
-        "rawvideo",
-        "-pix_fmt",
-        "gray",
-        "pipe:1",
-      ],
-      { encoding: "buffer", input: renderedImage(result)?.bytes },
+    expect(await darkestGray(renderedImage(result)?.bytes)).toBeGreaterThan(
+      230,
     );
-    expect(Math.min(...Buffer.from(rgb.stdout))).toBeGreaterThan(230);
+  }, 30_000);
+
+  it("reads the largest of an icon file's sizes", async () => {
+    const icon = path.join(dir.path, "app.ico");
+    await execa(FFMPEG_PATH, [
+      "-v",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      "color=black:size=16x16:duration=1:rate=1",
+      "-f",
+      "lavfi",
+      "-i",
+      "color=white:size=64x64:duration=1:rate=1",
+      "-map",
+      "0",
+      "-map",
+      "1",
+      icon,
+    ]);
+
+    const result = await renderImage({
+      bytes: await fs.readFile(icon),
+      maxBytes: MAX_BYTES,
+      target: { height: 64, width: 64 },
+    });
+
+    expect(await darkestGray(renderedImage(result)?.bytes)).toBeGreaterThan(
+      230,
+    );
   }, 30_000);
 
   it("falls back to JPEG when the byte budget is too small for PNG", async () => {

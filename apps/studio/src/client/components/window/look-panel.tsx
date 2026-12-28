@@ -16,7 +16,7 @@ import { fileUrlOf } from "@/shared/file-url";
 import { pageOfPress } from "@/client/lib/page-keyboard";
 import { currentOs } from "@/client/lib/utils";
 import { isTypingTarget } from "@/client/lib/is-typing-target";
-import { dialogMaxSize } from "@/client/hooks/use-app-zoom";
+import { dialogMaxSize } from "@/client/lib/window-max-size";
 import { cn } from "@/client/lib/utils";
 import { type DrawnIn } from "@/shared/kept-state";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
@@ -219,6 +219,7 @@ export function LookPanel({
           // say, and a part too long for the panel scrolls under its title.
           folder ? null : part ? "flex flex-col" : "h-full",
         )}
+        closesForLink
         // Most of the window, the way Quick Look fills it, whatever the zoom.
         maxHeight={LOOK_HEIGHT}
         // A document's shape rather than the window's: on a wide screen
@@ -232,7 +233,7 @@ export function LookPanel({
               ? `max(${LOOK_MIN_WIDTH}, ${part.width + LOOK_CONTENT_SIDES}px)`
               : mediaShape
                 ? mediaWidth(mediaShape)
-                : "min(calc(88vw / var(--content-zoom)), calc(85vh * 1.25 / var(--content-zoom)), 64rem)"
+                : "min(88vw, calc(85vh * 1.25), 64rem)"
         }
         ref={setContent}
         {...(mediaShape ? { style: { height: mediaHeight(mediaShape) } } : {})}
@@ -359,7 +360,7 @@ function ContentInPanel({
   );
 }
 
-const LOOK_HEIGHT = "calc(85vh / var(--content-zoom))";
+const LOOK_HEIGHT = "85vh";
 
 /** Narrower than this, the head's name and actions would not fit. */
 const LOOK_MIN_WIDTH = "28rem";
@@ -383,12 +384,12 @@ type MediaShape = {
  */
 function mediaWidth({ aspect, chrome, sides, width }: MediaShape) {
   const height = dialogMaxSize("height", LOOK_HEIGHT);
-  return `max(${LOOK_MIN_WIDTH}, min(calc(88vw / var(--content-zoom)), ${width + sides}px, calc((${height} - ${chrome}px) * ${aspect} + ${sides}px)))`;
+  return `max(${LOOK_MIN_WIDTH}, min(88vw, ${width + sides}px, calc((${height} - ${chrome}px) * ${aspect} + ${sides}px)))`;
 }
 
 /** The panel's height for a video or a picture, matching `mediaWidth`. */
 function mediaHeight({ aspect, chrome, sides, width }: MediaShape) {
-  const most = dialogMaxSize("width", "calc(88vw / var(--content-zoom))");
+  const most = dialogMaxSize("width", "88vw");
   return `min(${dialogMaxSize("height", LOOK_HEIGHT)}, calc(${chrome}px + (min(${most}, ${width + sides}px) - ${sides}px) / ${aspect}))`;
 }
 
@@ -421,14 +422,11 @@ function flyFrom(
     start.right > 0 &&
     start.top < window.innerHeight &&
     start.left < window.innerWidth;
-  if (!onScreen || end.width === 0 || panel.offsetWidth === 0) {
+  if (!onScreen || end.width === 0) {
     return;
   }
-  // The rects are on-screen px, and the panel's transform is in its own
-  // layout px, which the app's zoom scales.
-  const zoom = end.width / panel.offsetWidth;
-  const x = (start.left + start.width / 2 - (end.left + end.width / 2)) / zoom;
-  const y = (start.top + start.height / 2 - (end.top + end.height / 2)) / zoom;
+  const x = start.left + start.width / 2 - (end.left + end.width / 2);
+  const y = start.top + start.height / 2 - (end.top + end.height / 2);
   panel.style.setProperty(`${prefix}-translate-x`, `${x}px`);
   panel.style.setProperty(`${prefix}-translate-y`, `${y}px`);
   panel.style.setProperty(

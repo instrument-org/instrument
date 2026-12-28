@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://reedsy.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "3d82a27d69c02c0e0969249842ec28f523e9b8fedcfcfc6f75762abc5b654fb4",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

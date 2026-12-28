@@ -2,14 +2,14 @@
   "$schema": "https://agent-reference.dev/schema/agent-reference.schema.json",
   "references": {
     "electron": {
-      "source": "npm:electron@45.8.2",
+      "source": "npm:electron@46.0.0-beta.7",
       "directory": ".",
       "description": "The Electron apps/studio builds against. docs/api/ covers the APIs this build ships, lib/ the browser and renderer JS behind them, spec/ the maintainers' tests. DEPS pins the Chromium and Node it bundles, and patches/ holds Electron's changes to each (patches/chromium, patches/node). Chromium itself is too large to be a reference; read a file at that version from GitHub's mirror, raw.githubusercontent.com/chromium/chromium/<chromium_version>/<path>. directory is \".\" and it reports unverified because the repository root manifest is @electron-ci/dev-root and default_app/ claims the package name without a version; both are deliberate."
     },
     "node": {
       "source": "github:nodejs/node",
-      "ref": "v24.24.0",
-      "description": "The Node.js Electron 45.8.2 bundles (DEPS node_version), which the main process and the workspace server run on; libuv is deps/uv. Move ref with electron."
+      "ref": "v26.15.1",
+      "description": "The Node.js Electron 46.0.0-beta.7 bundles (DEPS node_version), which the main process and the workspace server run on; libuv is deps/uv. Move ref with electron."
     },
     "electron-chrome-extensions": {
       "source": "npm:electron-chrome-extensions@4.10.0",
@@ -96,6 +96,22 @@
         "openwork": {
           "source": "github:different-ai/openwork",
           "description": "OpenWork: an opencode-based Electron desktop agent, the nearest product to Studio, with an org control plane in ee/ (source-available, not MIT). Browser secrets the agent never sees: docs/private-values.md and apps/desktop/electron/private-values.mjs. MCP Apps drawn in chat: apps/app/src/components/chat/mcp-app-frame.tsx. Computer use: packages/computer-use (Swift, C#, X11). Scheduled runs: packages/automations and apps/desktop/electron/automation-runner.mjs. The opt-in microVM sandbox: packages/sandbox-microsandbox and apps/server/src/local-sandbox-runtime.ts. xlsx tools for the agent: packages/workbook. TLA+ models of its state machines: specs/formal."
+        },
+        "orca": {
+          "source": "github:stablyai/orca",
+          "description": "Orca: an Electron workspace for running coding agents, with a built-in browser agents drive through agent-browser, a phone app and a headless server. docs/ARCHITECTURE.md maps the processes: the runtime (src/main/runtime) runs in main, in a child process (src/main/backend-desktop) or without Electron (src/main/orcad). src/main/browser is the browser: extensions/ its own Chrome extension runtime, identity/ the user agent, plus import/, webauthn/, guest-lifecycle/ and site-settings/. Also src/main/automations (scheduled runs), hang-watchdog, macos-permissions and speech; native/ the per-OS helpers; mobile/ and cloud/ the phone app and its relay. docs/agents-md-refs/ is short notes on Windows, Linux and macOS traps. The closest app to Studio, but it changes by the hour with little review: read it for the browser, system and process code, and leave out src/renderer, native-chat and bots."
+        },
+        "cindy": {
+          "source": "github:makecindy/cindy",
+          "description": "Cindy: a Chinese-built Electron and phone app for running coding agents. Worth reading for a few things: hidden and slept windows (apps/desktop/src/renderer/lib/hiddenAnimationGate.ts, renderLoopWatchdog.ts), agent process priority and cleanup per OS (apps/desktop/src/main/agent-process-priority.ts, claude-orphan-reaper.ts), and moving between a direct connection and a relay (packages/agent-net, packages/device-link/src/transport.ts). docs/performance/ has how to run a long Electron memory test. Its code comments were deleted in December 2026: for the reasons, read the same path at 06dfba48e9 (`git show 06dfba48e9:<path>`). Leave out maker-ipc, the chat store and anything named index.ts under packages/maker-core."
+        },
+        "signal-desktop": {
+          "source": "github:signalapp/Signal-Desktop",
+          "description": "Signal's desktop app, a mature Electron app outside AI. ts/updater is its own updater per platform, app/ the main process (SystemTrayService.main.ts, WindowsNotifications.main.ts, crashReports.main.ts, global_errors.main.ts, permissions.std.ts), ts/sql the encrypted SQLite store and its migrations (main.main.ts and WalCheckpoints.std.ts above all), ts/jobs its retrying job queue. Its issue tracker is a good place to look up an Electron, GPU or Windows symptom. Leave out ts/groups, ts/state and ts/components. AGPL-3.0: learn from it, copy no code."
+        },
+        "joplin": {
+          "source": "github:laurent22/joplin",
+          "description": "Joplin: a notes app for desktop and phone that syncs through a plain folder, Dropbox, OneDrive or WebDAV with no server of its own, the nearest peer to Studio's records in a synced folder. packages/tools/fuzzer tests sync with seeded random actions across devices; packages/lib/file-api.ts notices changes in a folder something else also writes; packages/lib/Synchronizer.ts and packages/lib/services/synchronizer/ are the sync and its conflict tests; readme/dev/spec/conflict_auto_merge.md is when a text merge is safe. Its sync locks (sync_lock.md, LockHandler.ts) are switched off, and its desktop shell is dated. AGPL-3.0 unless a folder has its own license: learn from it, copy no code."
         }
       }
     },
@@ -128,15 +144,15 @@
       "description": "The document viewers apps/studio embeds, one package per format. They publish under the @extend-ai npm scope from repositories in the extend-hq GitHub org, so neither name leads to the other.",
       "references": {
         "@extend-ai/react-xlsx": {
-          "source": "npm:@extend-ai/react-xlsx@0.15.0",
+          "source": "npm:@extend-ai/react-xlsx@0.26.1",
           "description": "Spreadsheet viewer. src/types.ts carries the props, src/controller.tsx the hook driving them, and src/xlsx-worker.ts with src/wasm.ts the worker that parses a workbook."
         },
         "@extend-ai/react-docx": {
-          "source": "npm:@extend-ai/react-docx@0.15.0",
+          "source": "npm:@extend-ai/react-docx@0.15.5",
           "description": "Word viewer and editor, the react-viewer package of a monorepo whose sibling packages hold the document model, the OOXML reader, and the layout engine. src/editor.tsx is the editing surface."
         },
         "@extend-ai/react-pptx": {
-          "source": "npm:@extend-ai/react-pptx@0.1.2",
+          "source": "npm:@extend-ai/react-pptx@0.7.0",
           "description": "Slide viewer. src/ReactPptxViewer.tsx is the component, src/types.ts its props, and src/parse.ts the deck reader behind them."
         }
       }
@@ -175,6 +191,14 @@
         "goose": {
           "source": "github:block/goose",
           "description": "Block's local agent (Rust) with a CLI and an Electron desktop app (ui/desktop); crates/goose is the agent loop and crates/goose-mcp its built-in MCP extensions."
+        },
+        "hermes-agent": {
+          "source": "github:NousResearch/hermes-agent",
+          "description": "Hermes: Nous Research's personal assistant agent (Python), reached from a terminal, a desktop app and chat apps. Memory in agent/memory_manager.py and tools/memory_tool.py; skills it writes and tidies itself in tools/skill_manager_tool.py, agent/background_review.py and agent/curator.py; scheduled jobs in cron/, whose AGENTS.md gives the failure behind each rule. agent/error_classifier.py sorts provider errors by what to do about them, and agent/prompt_caching.py and prompt_cache_clock.py are what each provider caches. apps/desktop/electron/ has small files on Windows, Linux and GPU failures; leave out its main.ts and agent/compaction."
+        },
+        "openclaw": {
+          "source": "github:openclaw/openclaw",
+          "description": "OpenClaw: a personal assistant (TypeScript) that runs on a person's own computer and is reached from chat apps and its Mac, Linux and phone apps (apps/). docs/concepts/ explains its memory, compaction, sessions and queuing. src/cron is scheduled jobs, extensions/memory-core memory, extensions/browser its managed Chrome, src/process stopping commands and what they started. Its code comments were deleted in December 2026: for the reasons, read the same path at e53f981aa67 (`git show e53f981aa67:<path>`). Leave out src/gateway and src/auto-reply."
         }
       }
     },

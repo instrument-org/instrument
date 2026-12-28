@@ -6,6 +6,7 @@ Nothing here carries a status or a date. If a statement stops being true, correc
 
 ## Index
 
+- [feedback-question.md](feedback-question.md) — the question asked on a card at the sidebar's foot: when it is due, what puts it away, and how its answers are sent and counted.
 - [system-overview.md](system-overview.md) — the top-level map: packages and layering, chats, tasks, and the app window, main-vs-renderer topology, on-disk layout, and how an agent turn flows end to end. **Start here.**
 - [workspace-placement.md](workspace-placement.md): which workspace folder a process runs, how setup places a new one, how one moves, what a launch does with a folder it can't open, and which folders are allowed.
 - [guides.md](guides.md): local HTML pages that declare themselves a guide: the declaration main reads from disk, `window.instrument.guide`, a step's request written into a chat's box for the person to send, and where each step stands.

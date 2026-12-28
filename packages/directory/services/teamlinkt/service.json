@@ -1,0 +1,18 @@
+{
+  "slug": "teamlinkt",
+  "name": "TeamLinkt",
+  "tagline": "Team schedules and messages.",
+  "benefit": "check your team’s schedule",
+  "description": "TeamLinkt is for sports teams and leagues: schedules, attendance, messages, registration, and scores. Reached on the web: the user signs in to teamlinkt.com in Instrument's browser.",
+  "domain": "teamlinkt.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.teamlinkt.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "When is our next game?",
+    "Who’s coming to practice?",
+    "Draft a message to the team"
+  ]
+}

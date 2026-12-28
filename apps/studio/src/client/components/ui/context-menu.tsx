@@ -1,4 +1,3 @@
-import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
 import { useChromeCollisionPadding } from "@/client/hooks/use-chrome-inset";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
 import { cn } from "@/client/lib/utils";
@@ -118,17 +117,15 @@ function ContextMenuContent({
     <ContextMenuPrimitive.Portal container={container}>
       <ContextMenuPrimitive.Content
         className={cn(
-          // `--content-zoom` divisor cancels Radix's zoomed-px available-height
-          // against this content's self-applied CSS `zoom` (see select.tsx).
           // It carries no enter or exit animation: a menu is there on the
           // frame after the press and gone on the frame after a pick.
-          "z-(--layer-menu) max-h-[calc(var(--radix-context-menu-content-available-height)/var(--content-zoom))] min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-xl bg-popover p-1 text-popover-foreground shadow-float-sm scroll-fade-none",
+          "z-(--layer-menu) max-h-(--radix-context-menu-content-available-height) min-w-[8rem] overflow-x-hidden overflow-y-auto rounded-xl bg-popover p-1 text-popover-foreground shadow-float-sm scroll-fade-none",
           className,
         )}
         collisionPadding={chromeCollisionPadding}
         data-slot="context-menu-content"
         {...releaseGuard}
-        style={useAppZoomStyle(style)}
+        style={style}
         {...props}
       />
     </ContextMenuPrimitive.Portal>
@@ -289,7 +286,7 @@ function ContextMenuSubContent({
         )}
         collisionPadding={chromeCollisionPadding}
         data-slot="context-menu-sub-content"
-        style={useAppZoomStyle(style)}
+        style={style}
         {...props}
       />
     </ContextMenuPrimitive.Portal>

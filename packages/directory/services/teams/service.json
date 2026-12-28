@@ -40,7 +40,7 @@
   ],
   "macBundleIds": ["com.microsoft.teams2"],
   "category": "mail",
-  "aliases": ["microsoft teams"],
+  "aliases": ["microsoft teams", "ms teams"],
   "family": "microsoft",
   "tier": "listed",
   "rank": 70,

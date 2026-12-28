@@ -484,6 +484,7 @@ describe("PromptEditor in a browser", () => {
           }}
         >
           <PromptEditor
+            apps={[]}
             {...editorProps}
             autoFocus
             bounds={null}

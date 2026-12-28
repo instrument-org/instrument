@@ -1,10 +1,12 @@
 import { expect, it } from "vitest";
 
+import { type WorkspaceRPCContext } from "../../../../rpc/base";
 import { VisitIdSchema } from "../../../../schemas/browser-target-id";
 import { browserTargetOf } from "../../../../types";
 import { lastBrowserAgentActivity } from "../../../browser-agent-activity";
 import { applyInbox } from "../inbox";
 import { type InboxMessage } from "../../protocol";
+import { createMockServices } from "../../../../test/helpers/mock-services";
 import {
   recordingWorkspace,
   type WorkspaceCall,
@@ -16,14 +18,16 @@ it("registers each guest main has up with the window browser machine as a run st
     browserTargetOf(VisitIdSchema.parse("tab_01M3G55N35541T2M6SWPS72GMG")),
   ];
   const sent: WorkspaceCall[] = [];
-  const context = {
-    workspaceRef: recordingWorkspace({
-      onCall: (event) => {
-        sent.push(event);
-      },
+  const context: WorkspaceRPCContext = {
+    hasStarted: true,
+    services: createMockServices({
+      workspace: recordingWorkspace({
+        onCall: (event) => {
+          sent.push(event);
+        },
+      }),
     }),
   };
-  // The fields of the workspace's context the handler reads.
   const [left, untouched] = targetIds;
   const workedAt = Date.now() - 60_000;
   const message: InboxMessage = {
@@ -31,7 +35,7 @@ it("registers each guest main has up with the window browser machine as a run st
     targetIds,
     type: "registerTabGuests",
   };
-  await applyInbox([message], context as never);
+  await applyInbox([message], context);
   expect(sent).toEqual(
     targetIds.map((targetId) => ({
       type: "registerBrowserTarget",

@@ -91,7 +91,7 @@ beforeEach(async () => {
       path.join(root.path, "machine"),
     ),
   });
-  const workspaceRef = recordingWorkspace({
+  const workspace = recordingWorkspace({
     onCall: () => {
       sent += 1;
     },
@@ -100,7 +100,7 @@ beforeEach(async () => {
     models: { ...NO_MODELS, getAIProviderConfigs: () => configs },
     browser,
     tabHost: {},
-    workspace: workspaceRef,
+    workspace,
   });
   chatId = await chatFor(StoreId.newSessionId());
   (

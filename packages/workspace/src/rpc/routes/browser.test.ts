@@ -3,7 +3,6 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { noteBrowserAgentActivity } from "../../lib/browser-agent-activity";
 import { noteTabCommand } from "../../lib/tab-activity";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { type Workspace } from "../../lib/workspace";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
@@ -28,9 +27,6 @@ vi.mock("../../lib/chat/activity", () => ({
 const context = {
   hasStarted: true,
   services: createMockServices({ workspace: {} as Workspace }),
-  workspaceConfig: getWorkspaceConfig(),
-  // The handler sends the workspace nothing.
-  workspaceRef: {} as Workspace,
 };
 
 describe("browser.live.agentActivity", () => {

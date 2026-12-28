@@ -46,7 +46,7 @@ let trashed: string[];
  * A workspace with no session running unless `running` says one is
  * still active, which notes each call it gets in `sent`.
  */
-function fakeWorkspaceRef({
+function fakeWorkspace({
   running = () => false,
   sent = [],
   trashing = [],
@@ -63,7 +63,7 @@ function fakeWorkspaceRef({
   });
 }
 
-const workspaceRef = fakeWorkspaceRef();
+const workspace = fakeWorkspace();
 const browser = createStubBrowserConfig();
 
 beforeEach(async () => {
@@ -107,7 +107,7 @@ describe("trashChat", () => {
       tabHost: {},
       id: chat,
       trash,
-      workspaceRef,
+      workspace,
     });
     // The title its first message was being named with, arriving late.
     const titled = await updateSessionTitle({
@@ -136,7 +136,7 @@ describe("trashChat", () => {
       tabHost: {},
       id: chat,
       trash,
-      workspaceRef,
+      workspace,
     });
 
     expect(result.isOk()).toBe(true);
@@ -170,7 +170,7 @@ describe("trashChat", () => {
         }),
       },
       trash,
-      workspaceRef,
+      workspace,
     });
 
     expect(closed).toEqual(opened.map(({ id }) => id));
@@ -192,7 +192,7 @@ describe("trashChat", () => {
       tabHost: {},
       id: chat,
       trash,
-      workspaceRef,
+      workspace,
     });
 
     const { chats } = await readPermissionSettings();
@@ -231,7 +231,7 @@ describe("trashChat", () => {
       tabHost: {},
       id: chat,
       trash,
-      workspaceRef,
+      workspace,
     });
 
     expect(result.isOk()).toBe(true);
@@ -257,7 +257,7 @@ describe("trashChat", () => {
       tabHost: {},
       id: chat,
       trash,
-      workspaceRef,
+      workspace,
     });
 
     expect(result.isOk()).toBe(true);
@@ -293,7 +293,7 @@ describe("trashChat", () => {
       tabHost: {},
       id: chat,
       trash,
-      workspaceRef,
+      workspace,
     });
     let settled = false;
     void pending.finally(() => {
@@ -325,7 +325,7 @@ describe("trashChat", () => {
       tabHost: {},
       id: chat,
       trash,
-      workspaceRef: fakeWorkspaceRef({ sent }),
+      workspace: fakeWorkspace({ sent }),
     });
     let settled = false;
     void pending.finally(() => {
@@ -351,7 +351,7 @@ describe("trashChat", () => {
       tabHost: {},
       id: chat,
       trash,
-      workspaceRef: fakeWorkspaceRef({ sent, trashing: [chat] }),
+      workspace: fakeWorkspace({ sent, trashing: [chat] }),
     });
 
     expect(result.isErr()).toBe(true);
@@ -378,7 +378,7 @@ describe("trashChat", () => {
       tabHost: {},
       id: chat,
       trash,
-      workspaceRef: fakeWorkspaceRef({
+      workspace: fakeWorkspace({
         running: () => running,
       }),
     });
@@ -408,7 +408,7 @@ describe("trashChat", () => {
       tabHost: {},
       id: chat,
       trash,
-      workspaceRef,
+      workspace,
     });
 
     expect(result.isOk()).toBe(true);
@@ -435,7 +435,7 @@ describe("trashChat", () => {
       tabHost: {},
       id: chat,
       trash,
-      workspaceRef,
+      workspace,
     });
 
     expect(result.isOk()).toBe(true);
@@ -469,7 +469,7 @@ describe("trashChat", () => {
       tabHost: {},
       id: chat,
       trash,
-      workspaceRef,
+      workspace,
     });
     const putBack = result.isOk() ? result.value.putBack : null;
     expect(putBack).toEqual(["item-0", "item-1"]);
@@ -531,7 +531,7 @@ describe("trashChat", () => {
       tabHost: {},
       id: chat,
       trash,
-      workspaceRef,
+      workspace,
     });
     const putBack = result.isOk() ? result.value.putBack : null;
 
@@ -593,7 +593,7 @@ describe("trashChat", () => {
       tabHost: {},
       id: chat,
       trash,
-      workspaceRef,
+      workspace,
     });
     const putBack = result.isOk() ? result.value.putBack : null;
     // The app ended just after a put back moved a folder of the chat made
@@ -623,7 +623,7 @@ describe("trashChat", () => {
       tabHost: {},
       id: chat,
       trash,
-      workspaceRef,
+      workspace,
     });
 
     expect(result.isOk() && result.value.putBack).toBeNull();

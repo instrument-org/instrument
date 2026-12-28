@@ -572,7 +572,7 @@ const create = base
           // start, or before that turn answered it.
           if (fromDraft !== undefined && stored !== undefined) {
             noteStored(fromDraft, stored);
-            context.workspaceRef.runTurn({
+            context.services.workspace.runTurn({
               id,
               ifIdle: true,
               model,
@@ -603,7 +603,7 @@ const create = base
                   chatId,
                   messageId: edits,
                   sessionId: finalSessionId,
-                  workspaceRef: context.workspaceRef,
+                  workspace: context.services.workspace,
                 }).catch((error: unknown) => {
                   throw error instanceof TypedError.Conflict ||
                     error instanceof TypedError.NotFound ||
@@ -805,7 +805,7 @@ const create = base
                 chatId,
                 send,
                 sessionId: finalSessionId,
-                workspaceRef: context.workspaceRef,
+                workspace: context.services.workspace,
               })
             ) {
               const waits = { sessionId: finalSessionId, whenDone: send.id };
@@ -817,7 +817,7 @@ const create = base
           }
 
           const message = await write({ prompt });
-          context.workspaceRef.addMessage({
+          context.services.workspace.addMessage({
             id,
             ...(interrupt && { interrupt }),
             message,

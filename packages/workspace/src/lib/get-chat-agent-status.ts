@@ -10,12 +10,12 @@ import { shownWhenDone } from "./chat/when-done";
 
 export function getChatAgentStatus({
   id,
-  workspaceRef,
+  workspace,
 }: {
   id: ChatId;
-  workspaceRef: Workspace;
+  workspace: Workspace;
 }) {
-  const sessionRefs = workspaceRef.sessionRefsByChatId.get(id) ?? [];
+  const sessionRefs = workspace.sessionRefsByChatId.get(id) ?? [];
   const sessionActors = sessionRefs.map((sessionRef) => {
     const sessionSnapshot = sessionRef.getSnapshot();
     const { whenDone } = sessionSnapshot.context;

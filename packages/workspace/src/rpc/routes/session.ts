@@ -100,7 +100,7 @@ const run = base
       }
     }
 
-    context.workspaceRef.runTurn({
+    context.services.workspace.runTurn({
       id,
       ifIdle,
       model: modelResult.value,
@@ -160,7 +160,7 @@ const undoSend = base
       (await takeBackQueued({
         chatId: input.id,
         messageId: input.messageId,
-        workspaceRef: context.workspaceRef,
+        workspace: context.services.workspace,
       })) ?? (await takeBackAskedTurn(input.id, input.messageId));
     return taken === "sent"
       ? { sent: true }
@@ -189,7 +189,7 @@ const editWhenDoneMessage = base
       chatId: input.id,
       id: input.whenDone,
       prompt: input.prompt,
-      workspaceRef: context.workspaceRef,
+      workspace: context.services.workspace,
     });
     if (edited === undefined) {
       return { sent: true };
@@ -209,7 +209,7 @@ const removeWhenDone = base
     const [taken] = takeWhenDone({
       chatId: input.id,
       ids: [input.whenDone],
-      workspaceRef: context.workspaceRef,
+      workspace: context.services.workspace,
     });
     if (taken === undefined) {
       return { sent: true };
@@ -231,7 +231,7 @@ const sendWhenDoneNow = base
   .output(type<{ sent?: true }>())
   .handler(async ({ context, input }) => {
     const sessions =
-      context.workspaceRef.sessionRefsByChatId.get(input.id) ?? [];
+      context.services.workspace.sessionRefsByChatId.get(input.id) ?? [];
     const holder = sessions.find((ref) =>
       ref
         .getSnapshot()
@@ -240,7 +240,7 @@ const sendWhenDoneNow = base
     const [taken] = takeWhenDone({
       chatId: input.id,
       ids: [input.whenDone],
-      workspaceRef: context.workspaceRef,
+      workspace: context.services.workspace,
     });
     if (taken === undefined || holder === undefined) {
       return { sent: true };
@@ -255,7 +255,7 @@ const sendWhenDoneNow = base
       }
       throw error;
     }
-    context.workspaceRef.addMessage({
+    context.services.workspace.addMessage({
       id: input.id,
       message,
       model: taken.model,
@@ -274,7 +274,7 @@ const stopAndSend = base
   .handler(({ context, input }) => {
     stopAndSendWhenDone({
       chatId: input.id,
-      workspaceRef: context.workspaceRef,
+      workspace: context.services.workspace,
     });
   });
 

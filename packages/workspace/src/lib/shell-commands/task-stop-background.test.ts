@@ -39,7 +39,7 @@ vi.mock(import("../chat/activity"), async (importOriginal) => ({
   isWorking: () => working.value,
 }));
 
-const workspaceRef = recordingWorkspace({
+const workspace = recordingWorkspace({
   onCall: (event) => {
     sent.events.push(event);
     // A stopped session goes idle.
@@ -72,7 +72,7 @@ beforeEach(async () => {
     services: createMockServices({
       browser,
       tabHost: {},
-      workspace: workspaceRef,
+      workspace,
     }),
     sessionId: StoreId.newSessionId(),
   };

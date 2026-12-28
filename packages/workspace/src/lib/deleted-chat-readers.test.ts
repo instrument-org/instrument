@@ -113,7 +113,7 @@ const PRINTED = path.join(fs.realpathSync(os.tmpdir()), "labels.pdf");
 const model = AIGatewayModelURI.Schema.parse(
   "openai/gpt-5?provider=openai&providerConfigId=test",
 );
-const workspaceRef = recordingWorkspace();
+const workspace = recordingWorkspace();
 
 /** Each chat's page is live, and stays. */
 const browser: BrowserConfig = {
@@ -139,7 +139,7 @@ const services = createMockServices({
   apps,
   browser,
   tabHost,
-  workspace: workspaceRef,
+  workspace,
 });
 
 let rootDir: string;
@@ -166,8 +166,6 @@ beforeAll(async () => {
   context = {
     hasStarted: true,
     services,
-    workspaceConfig: getWorkspaceConfig(),
-    workspaceRef,
   };
   await writeApp({
     guide: "",
@@ -445,7 +443,7 @@ async function targetsOf({ id, session }: Made): Promise<unknown> {
     clientWs: socket,
     sessionId: session,
     tabHost,
-    workspace: workspaceRef,
+    workspace,
     workspaceRef: { send: () => undefined },
   });
   const ask = JSON.stringify({ id: 1, method: "Target.getTargets" });
@@ -480,12 +478,12 @@ function madeVideoOf({ id, session }: Made) {
 describe("a deleted chat", () => {
   it.each<[string, () => Promise<unknown>]>([
     ["chat/chat-records", () => Promise.resolve(listChatIds())],
-    ["chat/chats", () => listChats(workspaceRef)],
+    ["chat/chats", () => listChats(workspace)],
     [
       "chat/live-chat-list",
       async () => {
         const stop = new AbortController();
-        for await (const rows of liveChatList(workspaceRef, stop.signal)) {
+        for await (const rows of liveChatList(workspace, stop.signal)) {
           stop.abort();
           return rows;
         }
@@ -496,12 +494,12 @@ describe("a deleted chat", () => {
       "chat-info",
       () => getChatInfos(NO_MODELS, { direction: "desc", sortBy: "updatedAt" }),
     ],
-    ["working-files", () => listWorkingFiles(workspaceRef, STUB_TRASH)],
+    ["working-files", () => listWorkingFiles(workspace, STUB_TRASH)],
     [
       "capabilities/chats",
       () => capabilityRunner("chats", "list")(["--all"], scopeOf(kept)),
     ],
-    ["chat/running-on", () => askedWorkOn(workspaceRef, chatRecords().device)],
+    ["chat/running-on", () => askedWorkOn(workspace, chatRecords().device)],
     [
       "chat/tasks-elsewhere",
       async () => {
@@ -518,7 +516,7 @@ describe("a deleted chat", () => {
 
   /** What each reader says of one chat, by its id. */
   const byId: [string, (chat: Made) => unknown][] = [
-    ["chat/chats", ({ id }) => chatById(workspaceRef, id)],
+    ["chat/chats", ({ id }) => chatById(workspace, id)],
     ["chat-info", ({ id }) => getChatInfo(NO_MODELS, id)],
     ["rpc/routes/chats", ({ id }) => call(chats.byId, { id }, { context })],
     [
@@ -562,7 +560,7 @@ describe("a deleted chat", () => {
           chatId: id,
           models: NO_MODELS,
           upTo: lastMessage,
-          workspace: workspaceRef,
+          workspace,
         }),
     ],
     ["chat/chat-for-agent", ({ id }) => chatPlaces(id)],
@@ -580,7 +578,7 @@ describe("a deleted chat", () => {
         undoChatChanges(
           [
             {
-              after: (await chatById(workspaceRef, id))?.title ?? title,
+              after: (await chatById(workspace, id))?.title ?? title,
               before: title,
               chat: id,
               field: "title",
@@ -738,7 +736,7 @@ describe("a deleted chat", () => {
     [
       "chat/tasks-elsewhere",
       () =>
-        answerAsksLeftHere(workspaceRef, {
+        answerAsksLeftHere(workspace, {
           failTurn: () => Promise.resolve(),
           runTurn: () => Promise.resolve(),
           startTask: (chatId, _session, { id }) =>
@@ -763,14 +761,14 @@ describe("a deleted chat", () => {
   }
 
   it("leaves its name for another chat to take", async () => {
-    const { taken } = await namesBeside(workspaceRef, gone.id);
+    const { taken } = await namesBeside(workspace, gone.id);
 
     expect(taken).toContain(nameKey(kept.title));
     expect(taken).not.toContain(nameKey(deleted.title));
   });
 
   it("is no folder the app cannot read", async () => {
-    expect(await listInvalidChatFolders(workspaceRef)).toEqual([]);
+    expect(await listInvalidChatFolders(workspace)).toEqual([]);
   });
 
   it("still says a draft sent into it was sent", async () => {
@@ -793,7 +791,7 @@ describe("a deleted chat", () => {
   it("keeps its work folder when the app clears empty ones", () => {
     for (const { id } of [deleted, kept]) {
       fs.rmSync(path.join(workFolder(id), "labels.csv"));
-      reapWorkDir(id, workspaceRef);
+      reapWorkDir(id, workspace);
     }
 
     expect(fs.existsSync(workFolder(kept.id))).toBe(false);

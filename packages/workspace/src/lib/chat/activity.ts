@@ -51,7 +51,7 @@ export function isWorking(
 ) {
   const status = getChatAgentStatus({
     id: chatId,
-    workspaceRef: workspace,
+    workspace,
   });
   return (
     status.isOk() &&
@@ -73,7 +73,7 @@ export function waitsLongOffline(
 ): boolean {
   const status = getChatAgentStatus({
     id: chatId,
-    workspaceRef: workspace,
+    workspace,
   });
   const alive = status.isOk()
     ? status.value.sessionActors.filter((actor) =>
@@ -96,7 +96,7 @@ export function isOtherSessionWorking(
   chatId: ChatId,
   sessionId: StoreId.Session,
 ) {
-  const status = getChatAgentStatus({ id: chatId, workspaceRef: workspace });
+  const status = getChatAgentStatus({ id: chatId, workspace });
   return (
     status.isOk() &&
     status.value.sessionActors.some(

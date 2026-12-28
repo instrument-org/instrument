@@ -1008,7 +1008,7 @@ const trashChatRoute = base
       id,
       tabHost: context.services.tabHost,
       trash: context.services.trash,
-      workspaceRef: context.workspaceRef,
+      workspace: context.services.workspace,
     });
     if (result.isErr()) {
       throw toORPCError(result.error, errors);

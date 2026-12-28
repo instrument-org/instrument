@@ -71,8 +71,6 @@ async function listen() {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
     services: createMockServices({ workspace }),
-    workspaceConfig: getWorkspaceConfig(),
-    workspaceRef: workspace,
   };
   const stop = new AbortController();
   const words: AgentWord[] = [];

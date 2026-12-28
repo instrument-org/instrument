@@ -3,7 +3,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { WorkspaceDirSchema } from "../../schemas/paths";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { usePlaces } from "../../test/helpers/use-places";
@@ -17,9 +16,6 @@ function createContext(): WorkspaceRPCContext {
   return {
     hasStarted: true,
     services: createMockServices(),
-    workspaceConfig: getWorkspaceConfig(),
-    // These routes never read the workspace.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
   };
 }
 

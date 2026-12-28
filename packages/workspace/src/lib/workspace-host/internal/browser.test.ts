@@ -11,7 +11,6 @@ import {
 } from "../../../test/helpers/mock-chat-config";
 import { browserTargetOf } from "../../../types";
 import { forgetTab, noteTabCommand } from "../../tab-activity";
-import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { nextInboxBatch } from "../../../test/helpers/inbox-batch";
 import { createMockServices } from "../../../test/helpers/mock-services";
@@ -57,8 +56,6 @@ function browser() {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
     services: createMockServices(services),
-    workspaceConfig: getWorkspaceConfig(),
-    workspaceRef: workspace,
   };
   return hostClientInProcess(context).internal;
 }

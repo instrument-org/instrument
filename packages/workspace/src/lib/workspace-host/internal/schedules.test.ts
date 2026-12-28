@@ -31,8 +31,6 @@ function host() {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
     services: createMockServices({ workspace }),
-    workspaceConfig: getWorkspaceConfig(),
-    workspaceRef: workspace,
   };
   return hostClientInProcess(context);
 }

@@ -2,7 +2,6 @@ import { call } from "@orpc/server";
 import { describe, expect, it } from "vitest";
 
 import { holdWake } from "../../../lib/chat/wake-queue";
-import { getWorkspaceConfig } from "../../../lib/workspace-config";
 import { StoreId } from "../../../schemas/store-id";
 import { chatFor } from "../../../test/helpers/chat-record";
 import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
@@ -22,7 +21,7 @@ describe("counting the work a quit would stop", () => {
   it("counts a chat about to hear how its task ended, and one at work once", async () => {
     const atWork = await chatFor(StoreId.newSessionId());
     const resting = await chatFor(StoreId.newSessionId());
-    const workspaceRef = recordingWorkspace({
+    const workspace = recordingWorkspace({
       state: {
         sessionRefsByChatId: new Map([
           [atWork, [sessionActor({ alive: true })]],
@@ -34,9 +33,7 @@ describe("counting the work a quit would stop", () => {
       const options = {
         context: {
           hasStarted: true,
-          services: createMockServices({ workspace: workspaceRef }),
-          workspaceConfig: getWorkspaceConfig(),
-          workspaceRef,
+          services: createMockServices({ workspace }),
         },
       };
       const agents = await call(

@@ -42,9 +42,6 @@ let stop: () => void;
 const context = (): WorkspaceRPCContext => ({
   hasStarted: true,
   services: createMockServices({ preferences: {} }),
-  workspaceConfig: getWorkspaceConfig(),
-  // These routes never read the workspace.
-  workspaceRef: undefined as never,
 });
 
 beforeEach(async () => {

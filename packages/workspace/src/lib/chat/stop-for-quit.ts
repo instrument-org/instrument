@@ -27,10 +27,8 @@ const QUIT_NOTICE = { by: "app", wakesChat: false } satisfies StopNotice;
  * long as an agent is, since its answer is what the next launch gets the
  * video by.
  */
-export async function stopAgentsForQuit(
-  workspaceRef: Workspace,
-): Promise<void> {
-  const { sessionRefsByChatId } = workspaceRef;
+export async function stopAgentsForQuit(workspace: Workspace): Promise<void> {
+  const { sessionRefsByChatId } = workspace;
   const alive = [...sessionRefsByChatId].flatMap(([chatId, refs]) =>
     refs.flatMap((ref) => {
       const snapshot = ref.getSnapshot();

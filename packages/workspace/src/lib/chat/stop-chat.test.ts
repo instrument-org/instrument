@@ -20,7 +20,7 @@ import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
 
 // A workspace with no session of any chat running in this process.
-const workspaceRef = recordingWorkspace();
+const workspace = recordingWorkspace();
 
 describe("stopChat of a chat with tasks asked of other computers", () => {
   let rootDir: string;
@@ -69,7 +69,7 @@ describe("stopChat of a chat with tasks asked of other computers", () => {
     });
     expect(answer.isOk()).toBe(true);
     await stopChat(chatId, {
-      services: createMockServices({ workspace: workspaceRef }),
+      services: createMockServices({ workspace }),
     });
 
     const states = (

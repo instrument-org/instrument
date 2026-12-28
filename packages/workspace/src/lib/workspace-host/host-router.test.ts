@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../rpc/base";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
-import { getWorkspaceConfig } from "../workspace-config";
 import { hostClientInProcess } from "../../test/helpers/host-client-in-process";
 import { applyInbox } from "./internal/inbox";
 import { ChatIdSchema } from "../../schemas/chat-id";
@@ -14,10 +13,6 @@ function context(): WorkspaceRPCContext {
   return {
     hasStarted: true,
     services: createMockServices({ models: NO_MODELS }),
-    workspaceConfig: getWorkspaceConfig(),
-    // Nothing here reads the actor, so the cast spares the test booting a
-    // workspace machine it would not use.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
   };
 }
 

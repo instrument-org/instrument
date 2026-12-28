@@ -13,7 +13,6 @@ import { setChatModel } from "../../lib/chat-settings";
 import { ChatWrites } from "../../lib/chat-writes";
 import { draftsUnderWayIn, forgetDraft } from "../../lib/drafts/under-way";
 import { forgetChatFolders } from "../../lib/record-folders";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
@@ -71,11 +70,8 @@ const context: WorkspaceRPCContext = {
     browser,
     tabHost: {},
     apps,
-    workspace: {} as WorkspaceRPCContext["workspaceRef"],
+    workspace: {} as WorkspaceRPCContext["services"]["workspace"],
   }),
-  workspaceConfig: getWorkspaceConfig(),
-  // The route reads the records alone.
-  workspaceRef: {} as WorkspaceRPCContext["workspaceRef"],
 };
 
 beforeEach(async () => {
@@ -153,10 +149,6 @@ function sender(id: ChatId, turns: WorkspaceCall[] = []) {
               workspace: recordingWorkspace({
                 onCall: (each) => turns.push(each),
               }),
-            }),
-            workspaceConfig: getWorkspaceConfig(),
-            workspaceRef: recordingWorkspace({
-              onCall: (each) => turns.push(each),
             }),
           },
         },

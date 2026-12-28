@@ -174,13 +174,13 @@ export async function retractKeepingRollover({
 export async function takeBackQueued({
   chatId,
   messageId,
-  workspaceRef,
+  workspace,
 }: {
   chatId: ChatId;
   messageId: StoreId.Message;
-  workspaceRef: Workspace;
+  workspace: Workspace;
 }): Promise<TakenBack | "sent" | undefined> {
-  const sessions = workspaceRef.sessionRefsByChatId.get(chatId) ?? [];
+  const sessions = workspace.sessionRefsByChatId.get(chatId) ?? [];
   const queuedIn = (ref: (typeof sessions)[number]) =>
     ref
       .getSnapshot()

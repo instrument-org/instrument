@@ -22,12 +22,6 @@ const context: WorkspaceRPCContext = {
   get services(): never {
     throw new WorkspaceNotStartedError();
   },
-  get workspaceConfig(): never {
-    throw new WorkspaceNotStartedError();
-  },
-  get workspaceRef(): never {
-    throw new WorkspaceNotStartedError();
-  },
 };
 const chatId = ChatIdSchema.parse("asked-early");
 

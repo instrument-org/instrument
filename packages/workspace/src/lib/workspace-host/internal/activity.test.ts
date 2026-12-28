@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { actionLog } from "../../actions/log";
-import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { createMockServices } from "../../../test/helpers/mock-services";
 import {
@@ -16,12 +15,7 @@ function activity() {
     hasStarted: true,
     services: createMockServices({
       personData: RECORDED_HISTORY,
-      workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
     }),
-    workspaceConfig: getWorkspaceConfig(),
-    // Nothing here reads the actor, so the cast spares the test booting a
-    // workspace machine it would not use.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
   };
   return hostClientInProcess(context).internal.activity;
 }

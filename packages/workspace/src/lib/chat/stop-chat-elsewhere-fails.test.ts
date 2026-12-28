@@ -14,7 +14,7 @@ import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { spyOnReports } from "../../test/helpers/report-spy";
 
-const workspaceRef = recordingWorkspace();
+const workspace = recordingWorkspace();
 
 vi.mock(import("./tasks-elsewhere"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -39,7 +39,7 @@ describe("stopChat when tasks on other computers can't be read", () => {
       const reports = spyOnReports();
       await expect(
         stopChat(chatId, {
-          services: createMockServices({ workspace: workspaceRef }),
+          services: createMockServices({ workspace }),
         }),
       ).resolves.not.toThrow();
       // The task asks and the chat's own turn asked elsewhere.

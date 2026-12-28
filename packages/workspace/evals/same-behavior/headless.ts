@@ -363,7 +363,10 @@ export async function runHeadless({
   };
   const read: { chatId: string; messages: unknown[]; sessionId: string }[] = [];
   const hearing = new AbortController();
-  const takeHeard = hearHostEvents(workspace.workspaceRef, hearing.signal);
+  const takeHeard = hearHostEvents(
+    workspace.context.services.workspace,
+    hearing.signal,
+  );
   try {
     let client = clientOf(workspace);
     for (const scenario of chosen) {

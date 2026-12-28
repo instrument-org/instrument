@@ -10,7 +10,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { recordAction } from "../../lib/actions/log";
 import { loadModelPicks, modelPicks } from "../../lib/settings/model-picks";
 import { closeHeldStores } from "../../lib/synced-store/held-stores";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { workspacePlaces } from "../../lib/workspace-places";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { withTempDir } from "../../test/helpers/temp-dir";
@@ -39,9 +38,6 @@ let controller: AbortController;
 const context = (): WorkspaceRPCContext => ({
   hasStarted: true,
   services: createMockServices({ models: NO_MODELS }),
-  workspaceConfig: getWorkspaceConfig(),
-  // These routes never read the workspace.
-  workspaceRef: undefined as never,
 });
 const set = (input: { choice?: typeof HIGH; modelURI: typeof GPT }) =>
   call(models.setDefaultModelURI, input, { context: context() });

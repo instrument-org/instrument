@@ -1352,7 +1352,7 @@ export async function buildEvalWorkspace(
         services,
       })),
     };
-    const { workspaceRef } = context;
+    const { workspace } = context.services;
     // Awaited, unlike the app's: a case's first command may read them. A run
     // launching beside another can lose the swap into the shared runtime's
     // `skills/` to it, which leaves the other's copy of the same skills, so a
@@ -1372,7 +1372,6 @@ export async function buildEvalWorkspace(
     }
     return {
       context,
-      workspaceRef,
       appsConfig,
       saveKeys,
       closeBrowsers,
@@ -1380,7 +1379,7 @@ export async function buildEvalWorkspace(
       siteStandIns,
       standInWindow,
       stop: () => {
-        workspaceRef.stop();
+        workspace.stop();
       },
     };
   } catch (error) {
@@ -1471,7 +1470,6 @@ export async function runEvals(
 
   const {
     context,
-    workspaceRef,
     appsConfig,
     saveKeys,
     closeBrowsers,
@@ -1487,6 +1485,7 @@ export async function runEvals(
     runtimeDir,
     workspaceRootDir,
   });
+  const { workspace } = context.services;
   const grokPlans = evals.flatMap((evalCase) => evalCase.grokPlan ?? []);
   // Closed however the run ends, so a throw leaves no Chrome running.
   try {
@@ -1572,7 +1571,7 @@ export async function runEvals(
           // Drawn, as a page shown beside the chat is, for what an agent
           // is told only of a page on screen.
           for (const shown of await standInWindow.lay(evalCase.layout)) {
-            workspaceRef.acquireBrowserPresence(
+            workspace.acquireBrowserPresence(
               BrowserTargetIdSchema.parse(shown),
             );
           }
@@ -1968,7 +1967,7 @@ export async function runEvals(
                   const until = Date.now() + ANSWER_AFTER_TURN_MAX_MS;
                   while (
                     ask.askers.some((asker) =>
-                      isWorking(workspaceRef, id, asker.sessionId),
+                      isWorking(workspace, id, asker.sessionId),
                     ) &&
                     Date.now() < until
                   ) {
@@ -2207,7 +2206,7 @@ export async function runEvals(
           // The wake asks for what the task needs; its card is answered below
           // only once that turn has put it up.
           if (evalCase.signInsAnswerAs) {
-            await waitForTreeQuiet(workspaceRef, id, {
+            await waitForTreeQuiet(workspace, id, {
               timeoutMs: remainingMs() ?? DEFAULT_MAX_RUN_SECONDS * 1000,
             });
           }
@@ -2322,7 +2321,7 @@ export async function runEvals(
               ),
             );
           } else if (followUp.settled && evalCase.kind === "chat") {
-            await waitForTreeQuiet(workspaceRef, id, {
+            await waitForTreeQuiet(workspace, id, {
               timeoutMs: remainingMs() ?? DEFAULT_MAX_RUN_SECONDS * 1000,
             });
           }
@@ -2350,7 +2349,7 @@ export async function runEvals(
             );
             if (taskToStop) {
               const { timeouts } = await timeOutTaskTurn(
-                workspaceRef,
+                workspace,
                 { chatId: id, sessionId: taskToStop.id },
                 Date.now() + (remainingMs() ?? DEFAULT_MAX_RUN_SECONDS * 1000),
               );
@@ -2378,7 +2377,7 @@ export async function runEvals(
             write(
               `${evalPrefix(label)}${c.dim}Quit, then Continue${c.reset}\n`,
             );
-            await stopAgentsForQuit(workspaceRef);
+            await stopAgentsForQuit(workspace);
             await killAllBackgroundProcesses();
             await call(
               sessionRoute.run,
@@ -2394,7 +2393,7 @@ export async function runEvals(
             continue;
           }
           const steering =
-            isTimed(followUp) && isWorking(workspaceRef, id, sessionId);
+            isTimed(followUp) && isWorking(workspace, id, sessionId);
           write(
             `${evalPrefix(label)}${c.dim}Follow-up${steering ? " (mid-turn)" : ""}: ${followUp.prompt.slice(0, 60)}${c.reset}\n`,
           );
@@ -2459,7 +2458,7 @@ export async function runEvals(
             evalCase.outlivesTurn) &&
           !stoppedBy
         ) {
-          const settled = await waitForTreeQuiet(workspaceRef, id, {
+          const settled = await waitForTreeQuiet(workspace, id, {
             timeoutMs: remainingMs() ?? DEFAULT_MAX_RUN_SECONDS * 1000,
             untilBackgroundEnds: evalCase.outlivesTurn,
           });

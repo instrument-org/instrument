@@ -20,13 +20,13 @@ export const tabHostInbox = {
       agentAt?: Map<BrowserTargetId, number>;
       targetIds: BrowserTargetId[];
     },
-    { workspaceRef },
+    { services },
   ) => {
     for (const [targetId, at] of agentAt ?? []) {
       keepBrowserAgentActivity(targetId, at);
     }
     for (const targetId of targetIds) {
-      workspaceRef.registerBrowserTarget(targetId);
+      services.workspace.registerBrowserTarget(targetId);
     }
   },
 } satisfies InboxHandlers;

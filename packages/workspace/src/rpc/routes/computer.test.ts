@@ -5,7 +5,6 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { type HostFiles } from "../../lib/host-files";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { createMockServices } from "../../test/helpers/mock-services";
@@ -30,10 +29,6 @@ function createContext(files: HostFiles = {}): WorkspaceRPCContext {
   return {
     hasStarted: true,
     services: createMockServices({ files }),
-    workspaceConfig: getWorkspaceConfig(),
-    // The listing never reads the workspace, so the cast spares the test
-    // starting a workspace it would not use.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
   };
 }
 

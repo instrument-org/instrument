@@ -330,7 +330,7 @@ function shutdown(exitCode = 0) {
   }
   isShuttingDown = true;
   process.exitCode = exitCode;
-  context.workspaceRef.stop();
+  context.services.workspace.stop();
   rl.close();
 }
 

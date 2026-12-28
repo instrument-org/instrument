@@ -93,7 +93,7 @@ async function chat() {
 }
 
 const sent: WorkspaceCall[] = [];
-const workspaceRef = recordingWorkspace({
+const workspace = recordingWorkspace({
   onCall: (event) => {
     sent.push(event);
     working.clear();
@@ -111,7 +111,7 @@ async function edit(
     chatId,
     messageId,
     sessionId,
-    workspaceRef,
+    workspace,
   });
   const draft = said(sessionId, "user", text);
   if (draft.role !== "user") {
@@ -164,7 +164,7 @@ describe("editing a message", () => {
       models: NO_MODELS,
       upTo: replyTwo,
       version: two,
-      workspace: workspaceRef,
+      workspace,
     });
 
     const branchSession = sessionOfChat(branch) ?? StoreId.newSessionId();
@@ -184,7 +184,7 @@ describe("editing a message", () => {
 
     const stoppedBy = async (messageId: StoreId.Message) => {
       const before = sent.length;
-      await beginEdit({ chatId, messageId, sessionId, workspaceRef });
+      await beginEdit({ chatId, messageId, sessionId, workspace });
       return sent
         .slice(before)
         .map((event) =>
@@ -240,7 +240,7 @@ describe("editing a message", () => {
           browser,
           tabHost: {},
           apps,
-          workspace: workspaceRef,
+          workspace,
         }),
         sessionId,
         ...(without ? { without } : {}),
@@ -265,7 +265,7 @@ describe("editing a message", () => {
         chatId,
         messageId: messages[1]?.id ?? StoreId.newMessageId(),
         sessionId,
-        workspaceRef,
+        workspace,
       }),
     ).rejects.toThrow("to edit");
     expect(sent).toHaveLength(before);

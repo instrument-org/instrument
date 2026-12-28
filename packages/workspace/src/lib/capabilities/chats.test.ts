@@ -87,7 +87,7 @@ vi.mock(import("../chat/activity"), async (importOriginal) => ({
     }),
 }));
 // No session has a live agent here.
-const workspaceRef = recordingWorkspace({
+const workspace = recordingWorkspace({
   state: { sessionRefsByChatId: { get: () => [] } },
   onCall: (event) => {
     sent.value.push(event);
@@ -260,7 +260,7 @@ async function turn(...commands: string[]) {
       apps,
       browser,
       tabHost,
-      workspace: workspaceRef,
+      workspace,
     }),
   });
   const results = [];
@@ -767,7 +767,7 @@ describe("instrument chats history", () => {
         browser,
         tabHost,
         apps,
-        workspace: workspaceRef,
+        workspace,
       }),
       sessionId: StoreId.newSessionId(),
     });
@@ -801,7 +801,7 @@ describe("instrument chats rename", () => {
       "
     `);
     expect(
-      (await chatById(workspaceRef, ChatIdSchema.parse("porto")))?.title,
+      (await chatById(workspace, ChatIdSchema.parse("porto")))?.title,
     ).toBe("A week in Porto");
     expect(renamed.changes).toMatchInlineSnapshot(`
       [
@@ -868,7 +868,7 @@ describe("instrument chats archive and unarchive", () => {
       "
     `);
     expect(
-      (await chatById(workspaceRef, ChatIdSchema.parse("lisbon")))?.archived,
+      (await chatById(workspace, ChatIdSchema.parse("lisbon")))?.archived,
     ).toBe(false);
     expect(back.changes).toHaveLength(1);
   });
@@ -910,7 +910,7 @@ describe("instrument chats archive and unarchive", () => {
       ]
     `);
     expect(
-      (await chatById(workspaceRef, ChatIdSchema.parse("organizer")))?.archived,
+      (await chatById(workspace, ChatIdSchema.parse("organizer")))?.archived,
     ).toBe(false);
   });
 
@@ -980,7 +980,7 @@ describe("instrument chats archive and unarchive", () => {
     const marks = await Promise.all(
       ["lisbon", "porto", "groceries"].map(
         async (id) =>
-          (await chatById(workspaceRef, ChatIdSchema.parse(id)))?.archived,
+          (await chatById(workspace, ChatIdSchema.parse(id)))?.archived,
       ),
     );
     expect(marks).toEqual([true, false, true]);
@@ -1038,9 +1038,9 @@ describe("instrument chats mark-read and mark-unread", () => {
         },
       ]
     `);
-    expect((await chatById(workspaceRef, lisbon))?.unread).toBe(false);
+    expect((await chatById(workspace, lisbon))?.unread).toBe(false);
     const groceries = await chatById(
-      workspaceRef,
+      workspace,
       ChatIdSchema.parse("groceries"),
     );
     expect(groceries?.unread).toBe(true);
@@ -1056,14 +1056,14 @@ describe("instrument chats mark-read and mark-unread", () => {
           browser,
           tabHost,
           apps,
-          workspace: workspaceRef,
+          workspace,
         }),
       ),
     ).toMatchObject({
       skipped: 1,
       undone: 2,
     });
-    expect((await chatById(workspaceRef, lisbon))?.unread).toBe(true);
+    expect((await chatById(workspace, lisbon))?.unread).toBe(true);
   });
 
   it("asks which chats, and takes no ids with --all", async () => {
@@ -1124,7 +1124,7 @@ describe("instrument chats stop", () => {
       ]
     `);
     expect(
-      (await chatById(workspaceRef, ChatIdSchema.parse("porto")))?.working,
+      (await chatById(workspace, ChatIdSchema.parse("porto")))?.working,
     ).toBe(true);
     expect(stop.changes).toEqual([]);
   });
@@ -1168,7 +1168,7 @@ describe("instrument chats project", () => {
       "
     `);
     expect(
-      (await chatById(workspaceRef, ChatIdSchema.parse("porto")))?.project,
+      (await chatById(workspace, ChatIdSchema.parse("porto")))?.project,
     ).toBe(travel.id);
     expect(filed.changes).toEqual([
       { after: travel.id, before: null, chat: "lisbon", field: "project" },
@@ -1251,7 +1251,7 @@ describe("instrument chats project", () => {
       "
     `);
     expect(
-      (await chatById(workspaceRef, ChatIdSchema.parse("lisbon")))?.project,
+      (await chatById(workspace, ChatIdSchema.parse("lisbon")))?.project,
     ).toBeUndefined();
   });
 });
@@ -1267,7 +1267,7 @@ describe("a task's instrument chats", () => {
         browser,
         tabHost,
         apps,
-        workspace: workspaceRef,
+        workspace,
       }),
       sessionId: StoreId.newSessionId(),
     });
@@ -1278,7 +1278,7 @@ describe("a task's instrument chats", () => {
       "
     `);
     expect(
-      (await chatById(workspaceRef, ChatIdSchema.parse("lisbon")))?.archived,
+      (await chatById(workspace, ChatIdSchema.parse("lisbon")))?.archived,
     ).toBe(false);
   });
 });
@@ -1299,7 +1299,7 @@ describe("undoChatChanges", () => {
           browser,
           tabHost,
           apps,
-          workspace: workspaceRef,
+          workspace,
         }),
       ),
     ).toMatchObject({
@@ -1310,9 +1310,9 @@ describe("undoChatChanges", () => {
     const porto = ChatIdSchema.parse("porto");
     expect(await chatRecordTitle(porto)).toBe("Untitled chat 2");
     expect(
-      (await chatById(workspaceRef, ChatIdSchema.parse("groceries")))?.archived,
+      (await chatById(workspace, ChatIdSchema.parse("groceries")))?.archived,
     ).toBe(false);
-    const lisbon = await chatById(workspaceRef, ChatIdSchema.parse("lisbon"));
+    const lisbon = await chatById(workspace, ChatIdSchema.parse("lisbon"));
     expect(lisbon?.project).toBeUndefined();
   });
 
@@ -1334,7 +1334,7 @@ describe("undoChatChanges", () => {
           browser,
           tabHost,
           apps,
-          workspace: workspaceRef,
+          workspace,
         }),
       ),
     ).toEqual({
@@ -1348,10 +1348,10 @@ describe("undoChatChanges", () => {
       "Porto, in the end",
     );
     expect(
-      (await chatById(workspaceRef, ChatIdSchema.parse("groceries")))?.archived,
+      (await chatById(workspace, ChatIdSchema.parse("groceries")))?.archived,
     ).toBe(false);
     expect(
-      (await chatById(workspaceRef, ChatIdSchema.parse("lisbon")))?.archived,
+      (await chatById(workspace, ChatIdSchema.parse("lisbon")))?.archived,
     ).toBe(false);
   });
 });
@@ -1372,7 +1372,7 @@ describe("a chat filed under a project on a folder of the user's", () => {
           browser,
           tabHost,
           apps,
-          workspace: workspaceRef,
+          workspace,
         }),
       })
     )._unsafeUnwrap();
@@ -1401,7 +1401,7 @@ describe("a chat filed under a project on a folder of the user's", () => {
         browser,
         tabHost,
         apps,
-        workspace: workspaceRef,
+        workspace,
       }),
     });
   }
@@ -1473,7 +1473,7 @@ describe("instrument chats schedule", () => {
     expect(set.exitCode).toBe(0);
     expect(set.stdout).toContain("Scheduled this chat.\nEvery day at 8:00 AM");
     expect(set.stdout).toContain("Thu, Sep 17, 2026, 8:00 AM EDT");
-    const schedule = (await chatById(workspaceRef, own.chatId))?.schedule;
+    const schedule = (await chatById(workspace, own.chatId))?.schedule;
     expect(schedule).toMatchObject({
       name: "Every day at 8:00 AM",
       paused: false,
@@ -1490,7 +1490,7 @@ describe("instrument chats schedule", () => {
           browser,
           tabHost,
           apps,
-          workspace: workspaceRef,
+          workspace,
         }),
       ),
     ).toEqual({
@@ -1500,9 +1500,7 @@ describe("instrument chats schedule", () => {
         { after: schedule, before: null, chat: own.chatId, field: "schedule" },
       ],
     });
-    expect(
-      (await chatById(workspaceRef, own.chatId))?.schedule,
-    ).toBeUndefined();
+    expect((await chatById(workspace, own.chatId))?.schedule).toBeUndefined();
   });
 
   it("pauses, resumes and stops it", async () => {
@@ -1510,17 +1508,15 @@ describe("instrument chats schedule", () => {
     expect((await one("instrument chats schedule --pause")).stdout).toContain(
       "Paused this chat's schedule.",
     );
-    expect((await chatById(workspaceRef, own.chatId))?.schedule?.paused).toBe(
+    expect((await chatById(workspace, own.chatId))?.schedule?.paused).toBe(
       true,
     );
     await one("instrument chats schedule --resume");
-    expect((await chatById(workspaceRef, own.chatId))?.schedule?.paused).toBe(
+    expect((await chatById(workspace, own.chatId))?.schedule?.paused).toBe(
       false,
     );
     await one("instrument chats schedule --stop");
-    expect(
-      (await chatById(workspaceRef, own.chatId))?.schedule,
-    ).toBeUndefined();
+    expect((await chatById(workspace, own.chatId))?.schedule).toBeUndefined();
   });
 
   it("says why a rule is refused", async () => {

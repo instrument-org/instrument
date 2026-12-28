@@ -65,7 +65,7 @@ const alive = new Set<StoreId.Session>();
 // The machine records what it was sent, and a message it is sent starts a
 // turn in its session at once, as `addMessage` spawns one; which sessions
 // have a turn running is `alive`.
-const workspaceRef = recordingWorkspace({
+const workspace = recordingWorkspace({
   state: {
     sessionRefsByChatId: {
       get: () =>
@@ -88,7 +88,7 @@ const services = createMockServices({
   models: NO_MODELS,
   browser,
   tabHost: {},
-  workspace: workspaceRef,
+  workspace,
 });
 
 /** What `chat.settled` said, by chat. */
@@ -100,7 +100,7 @@ beforeAll(() => {
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
   });
-  startChatSettle(workspaceRef);
+  startChatSettle(workspace);
   startChatWake(services, {
     askActions: askActionsFor(services),
   });
@@ -170,7 +170,7 @@ describe("a chat whose wake never starts its turn", () => {
 
     expect(turnsStarted(chatId)).toEqual([]);
     await vi.waitFor(async () => {
-      expect((await chatById(workspaceRef, chatId))?.unread).toBe(true);
+      expect((await chatById(workspace, chatId))?.unread).toBe(true);
     });
     expect(settlesOf(chatId)).toHaveLength(1);
   });
@@ -213,7 +213,7 @@ describe("a chat settling", () => {
     });
     await settledDown();
     expect(settlesOf(chatId)).toHaveLength(1);
-    expect((await chatById(workspaceRef, chatId))?.unread).toBe(true);
+    expect((await chatById(workspace, chatId))?.unread).toBe(true);
   });
 
   // The person's Stop settles the chat like any end, and says whose it was,
@@ -236,7 +236,7 @@ describe("a chat settling", () => {
       ]);
     });
     await settledDown();
-    expect((await chatById(workspaceRef, chatId))?.unread).toBe(false);
+    expect((await chatById(workspace, chatId))?.unread).toBe(false);
   });
 
   // The chat replied while its task worked, and the person stopped the
@@ -261,7 +261,7 @@ describe("a chat settling", () => {
       expect(settlesOf(chatId)).toEqual([{ id: chatId, sessionId: own }]);
     });
     await settledDown();
-    expect((await chatById(workspaceRef, chatId))?.unread).toBe(true);
+    expect((await chatById(workspace, chatId))?.unread).toBe(true);
   });
 
   it("does not settle while a task's finish is on its way to the chat", async () => {
@@ -331,7 +331,7 @@ describe("a chat that settles with nothing new in it", () => {
     await settledDown();
 
     expect(settlesOf(chatId)).toHaveLength(1);
-    expect((await chatById(workspaceRef, chatId))?.unread).toBe(false);
+    expect((await chatById(workspace, chatId))?.unread).toBe(false);
   });
 
   // The quit writes the chat a note naming the task it cut off, and stops
@@ -350,6 +350,6 @@ describe("a chat that settles with nothing new in it", () => {
     await settledDown();
 
     expect(settlesOf(chatId)).toHaveLength(1);
-    expect((await chatById(workspaceRef, chatId))?.unread).toBe(false);
+    expect((await chatById(workspace, chatId))?.unread).toBe(false);
   });
 });

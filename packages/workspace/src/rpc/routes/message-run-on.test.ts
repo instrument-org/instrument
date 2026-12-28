@@ -14,7 +14,6 @@ import { makeDraftFolder } from "../../lib/drafts/draft-folder";
 import { draftsUnderWayIn, forgetDraft } from "../../lib/drafts/under-way";
 import { chatDir, forgetChatFolders } from "../../lib/record-folders";
 import { DEVICE_B, DEVICE_C } from "../../lib/records/test-records";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { TypedError } from "../../lib/errors";
@@ -59,9 +58,6 @@ function context(): WorkspaceRPCContext {
     services: createMockServices({
       workspace: recordingWorkspace({ onCall: (event) => sent.push(event) }),
     }),
-    workspaceConfig: getWorkspaceConfig(),
-    // A send for another computer asks nothing of the workspace.
-    workspaceRef: recordingWorkspace({ onCall: (event) => sent.push(event) }),
   };
 }
 

@@ -14,7 +14,6 @@ import { ChatReads } from "../../lib/chat-reads";
 import { ChatWrites } from "../../lib/chat-writes";
 import { TypedError } from "../../lib/errors";
 import { sessionOfChat } from "../../lib/record-folders";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { workspacePlaces } from "../../lib/workspace-places";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
@@ -68,8 +67,6 @@ describe("chats.tasks", () => {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
     services,
-    workspaceConfig: getWorkspaceConfig(),
-    workspaceRef: workspace,
   };
 
   it("refuses the window and a record that is no chat, since nothing lists every chat's tasks", async () => {
@@ -152,8 +149,6 @@ describe("chats.live.tasks", () => {
     const context: WorkspaceRPCContext = {
       hasStarted: true,
       services,
-      workspaceConfig: getWorkspaceConfig(),
-      workspaceRef: workspace,
     };
     const controller = new AbortController();
     const live = await call(
@@ -179,8 +174,6 @@ describe("chats.live.taskTitles", () => {
     const context: WorkspaceRPCContext = {
       hasStarted: true,
       services,
-      workspaceConfig: getWorkspaceConfig(),
-      workspaceRef: workspace,
     };
     const pantry = await chatFor(StoreId.newSessionId());
     const controller = new AbortController();
@@ -240,25 +233,6 @@ describe("chats.live.activity", () => {
           },
         }),
       }),
-      workspaceConfig: getWorkspaceConfig(),
-      // Only the snapshot's session refs are read.
-      workspaceRef: recordingWorkspace({
-        state: {
-          sessionRefsByChatId: new Map([
-            [
-              chatId,
-              [
-                sessionRef(own, ["agent.alive"]),
-                sessionRef(StoreId.newSessionId(), ["agent.done"]),
-              ],
-            ],
-            [
-              otherChatId,
-              [sessionRef(StoreId.newSessionId(), ["agent.alive"])],
-            ],
-          ]),
-        },
-      }),
     };
     const controller = new AbortController();
     const live = await call(
@@ -280,8 +254,6 @@ describe("chats.live.info", () => {
     const context: WorkspaceRPCContext = {
       hasStarted: true,
       services,
-      workspaceConfig: getWorkspaceConfig(),
-      workspaceRef: workspace,
     };
     const sessionId = sessionOfChat(chatId);
     if (!sessionId) {
@@ -313,8 +285,6 @@ describe("chats.rename", () => {
     const context: WorkspaceRPCContext = {
       hasStarted: true,
       services,
-      workspaceConfig: getWorkspaceConfig(),
-      workspaceRef: workspace,
     };
     const start = Date.now();
     await renameChat(chatId, "Pantry restock");
@@ -355,8 +325,6 @@ describe("a change to a chat that is not saved", () => {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
     services,
-    workspaceConfig: getWorkspaceConfig(),
-    workspaceRef: workspace,
   };
   it.each([
     [
@@ -377,8 +345,6 @@ describe("chats.setModel", () => {
     const context: WorkspaceRPCContext = {
       hasStarted: true,
       services,
-      workspaceConfig: getWorkspaceConfig(),
-      workspaceRef: workspace,
     };
     const chat = await chatFor(StoreId.newSessionId());
     const sonnet = AIGatewayModelURI.Schema.parse(
@@ -419,8 +385,6 @@ describe("chats.live.folders", () => {
     const context: WorkspaceRPCContext = {
       hasStarted: true,
       services,
-      workspaceConfig: getWorkspaceConfig(),
-      workspaceRef: workspace,
     };
     const granted = fs.mkdtempSync(path.join(os.tmpdir(), "granted-"));
     const controller = new AbortController();
@@ -445,8 +409,6 @@ describe("chats.sendPrompt", () => {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
     services,
-    workspaceConfig: getWorkspaceConfig(),
-    workspaceRef: workspace,
   };
   const REPLY =
     "Start it as its own chat:\n\n```message\n---\nmessage: prompt\n---\nFind the prices\n```\n\n```message\n---\nmessage: prompt\nto: Claude Code\n---\nAdd a table\n```";
@@ -527,8 +489,6 @@ describe("chats.feedbackPicture", () => {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
     services,
-    workspaceConfig: getWorkspaceConfig(),
-    workspaceRef: workspace,
   };
   const PNG =
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";

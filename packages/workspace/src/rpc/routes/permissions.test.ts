@@ -61,7 +61,6 @@ import {
   updateChatPermissions,
 } from "../../lib/permissions/rules";
 import { chatDir, sessionOfChat } from "../../lib/record-folders";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { workspacePlaces } from "../../lib/workspace-places";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
@@ -150,10 +149,6 @@ function createContext(): WorkspaceRPCContext {
   return {
     hasStarted: true,
     services: createMockServices({ apps }),
-    workspaceConfig: getWorkspaceConfig(),
-    // These routes never read the workspace, so the cast spares the test
-    // starting a workspace it would not use.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
   };
 }
 
@@ -310,13 +305,6 @@ describe("permissions.answer", () => {
           sent.push(event);
         },
       }),
-    }),
-    workspaceConfig: getWorkspaceConfig(),
-    // A wake asks only `addMessage`, which hands a session its note.
-    workspaceRef: recordingWorkspace({
-      onCall: (event) => {
-        sent.push(event);
-      },
     }),
   });
 

@@ -156,7 +156,7 @@ export async function stopChat(
   const whenDone = takeWhenDone({
     chatId,
     ...(sessionId ? { sessionId } : {}),
-    workspaceRef: services.workspace,
+    workspace: services.workspace,
   });
   const whenDoneDrafts = whenDone.flatMap(({ fromDraft }) =>
     fromDraft === undefined ? [] : [fromDraft],

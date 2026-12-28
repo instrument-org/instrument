@@ -11,7 +11,6 @@ import {
   resolveChat,
   sessionOfChat,
 } from "../../lib/record-folders";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
@@ -57,8 +56,6 @@ function createContext(): WorkspaceRPCContext {
   return {
     hasStarted: true,
     services: createMockServices({ trash: STUB_TRASH, workspace }),
-    workspaceConfig: getWorkspaceConfig(),
-    workspaceRef: workspace,
   };
 }
 

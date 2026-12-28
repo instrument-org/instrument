@@ -30,7 +30,6 @@ import { newDeviceId } from "../../lib/records/device-id";
 import { localRecordsLayout } from "../../lib/local-records/local-layout";
 import { type ChatId } from "../../schemas/chat-id";
 import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { workspacePlaces } from "../../lib/workspace-places";
 import { WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
@@ -72,15 +71,6 @@ const context = () => ({
         }
       },
     }),
-  }),
-  workspaceConfig: getWorkspaceConfig(),
-  // A wake asks only `addMessage`, which hands a session its note.
-  workspaceRef: recordingWorkspace({
-    onCall: (event) => {
-      if (event.type === "addMessage") {
-        sent.push(event);
-      }
-    },
   }),
 });
 

@@ -6,7 +6,6 @@ import { ChatIdSchema } from "../../../schemas/chat-id";
 import { StoreId } from "../../../schemas/store-id";
 import { dropsBetween, resetConnectionDrops } from "../../connection-drops";
 import { simulateSandboxOff } from "../../native-sandbox";
-import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { nextInboxBatch } from "../../../test/helpers/inbox-batch";
 import { createMockServices } from "../../../test/helpers/mock-services";
@@ -14,13 +13,7 @@ import { createMockServices } from "../../../test/helpers/mock-services";
 function internal() {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
-    services: createMockServices({
-      workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
-    }),
-    workspaceConfig: getWorkspaceConfig(),
-    // Nothing here reads the actor, so the cast spares the test booting a
-    // workspace machine it would not use.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    services: createMockServices(),
   };
   return hostClientInProcess(context).internal;
 }

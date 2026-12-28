@@ -17,8 +17,6 @@ function context(): WorkspaceRPCContext {
   return {
     hasStarted: true,
     services: createMockServices({ workspace }),
-    workspaceConfig: getWorkspaceConfig(),
-    workspaceRef: workspace,
   };
 }
 

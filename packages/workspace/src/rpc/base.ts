@@ -2,9 +2,7 @@ import { type AIGatewayTypedError } from "@instrument-org/ai-gateway";
 import { type ErrorMap, type ORPCErrorConstructorMap, os } from "@orpc/server";
 
 import { type TypedError } from "../lib/errors";
-import { type Workspace } from "../lib/workspace";
 import { type WorkspaceServices } from "../lib/workspace-services";
-import { type WorkspaceConfig } from "../types";
 
 export interface WorkspaceRPCContext {
   /**
@@ -16,8 +14,6 @@ export interface WorkspaceRPCContext {
   services: WorkspaceServices;
   /** The window that made the call, where a host has more than one. */
   webContentsId?: number;
-  workspaceConfig: WorkspaceConfig;
-  workspaceRef: Workspace;
 }
 
 const ORPC_ERRORS = {

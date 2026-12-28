@@ -23,7 +23,7 @@ const running = new Set<ChatId>();
 // The workspace is more than a test builds; this stands in for the parts
 // the move and a chat's row read, which chats run a session and which are
 // being trashed, read again at each use.
-const workspaceRef = recordingWorkspace({
+const workspace = recordingWorkspace({
   state: {
     chatsBeingTrashed: [],
     get sessionRefsByChatId() {
@@ -80,9 +80,7 @@ function undoableTrash(): WorkspaceTrash {
 
 /** The chats whose work folders are listed. */
 async function listedIds(trash: WorkspaceTrash) {
-  return (await listWorkingFiles(workspaceRef, trash)).map(
-    (each) => each.chatId,
-  );
+  return (await listWorkingFiles(workspace, trash)).map((each) => each.chatId);
 }
 
 /** A chat someone sent a message in, its work folder holding `files`. */
@@ -132,7 +130,7 @@ describe("listWorkingFiles", () => {
       await chatWith("Empty", {}),
     ];
 
-    const listed = (await listWorkingFiles(workspaceRef, STUB_TRASH)).filter(
+    const listed = (await listWorkingFiles(workspace, STUB_TRASH)).filter(
       (each) => ids.includes(each.chatId),
     );
 
@@ -151,7 +149,7 @@ describe("listWorkingFiles", () => {
       path.join(dir, "incremental/lib.o"),
     );
 
-    const listed = (await listWorkingFiles(workspaceRef, STUB_TRASH)).find(
+    const listed = (await listWorkingFiles(workspace, STUB_TRASH)).find(
       (each) => each.chatId === chatId,
     );
 
@@ -167,7 +165,7 @@ describe("listWorkingFiles", () => {
       fs.writeFileSync(path.join(outside, "deep/big.bin"), "x".repeat(900));
       fs.symlinkSync(outside, path.join(workDir(chatId), "documents"));
 
-      const listed = (await listWorkingFiles(workspaceRef, STUB_TRASH)).find(
+      const listed = (await listWorkingFiles(workspace, STUB_TRASH)).find(
         (each) => each.chatId === chatId,
       );
 
@@ -184,7 +182,7 @@ describe("trashWorkingFiles", () => {
     const trashed = await trashWorkingFiles({
       chatId,
       trash,
-      workspaceRef,
+      workspace,
     });
 
     const putBack = trashed._unsafeUnwrap().putBack;
@@ -196,7 +194,7 @@ describe("trashWorkingFiles", () => {
       chatId,
       putBack: putBack ?? "",
       trash,
-      workspaceRef,
+      workspace,
     });
 
     expect(
@@ -212,7 +210,7 @@ describe("trashWorkingFiles", () => {
     const trashed = await trashWorkingFiles({
       chatId,
       trash: undoableTrash(),
-      workspaceRef,
+      workspace,
     });
 
     expect(trashed._unsafeUnwrapErr().message).toBe(
@@ -225,7 +223,7 @@ describe("trashWorkingFiles", () => {
     const trash = undoableTrash();
     const chatId = await chatWith("Again", { "old.md": "old" });
     const putBack = (
-      await trashWorkingFiles({ chatId, trash, workspaceRef })
+      await trashWorkingFiles({ chatId, trash, workspace })
     )._unsafeUnwrap().putBack;
     fs.mkdirSync(workDir(chatId), { recursive: true });
     fs.writeFileSync(path.join(workDir(chatId), "new.md"), "new");
@@ -235,7 +233,7 @@ describe("trashWorkingFiles", () => {
         chatId,
         putBack: putBack ?? "",
         trash,
-        workspaceRef,
+        workspace,
       }),
     ).rejects.toThrow("This chat has made new files since.");
     expect(fs.readdirSync(workDir(chatId))).toEqual(["new.md"]);
@@ -245,7 +243,7 @@ describe("trashWorkingFiles", () => {
     const trash = undoableTrash();
     const chatId = await chatWith("Started", { "old.md": "old" });
     const putBack = (
-      await trashWorkingFiles({ chatId, trash, workspaceRef })
+      await trashWorkingFiles({ chatId, trash, workspace })
     )._unsafeUnwrap().putBack;
     fs.mkdirSync(workDir(chatId), { recursive: true });
     running.add(chatId);
@@ -255,7 +253,7 @@ describe("trashWorkingFiles", () => {
         chatId,
         putBack: putBack ?? "",
         trash,
-        workspaceRef,
+        workspace,
       }),
     ).rejects.toThrow("This chat started working");
     // The shell's folder is still the one it is in.

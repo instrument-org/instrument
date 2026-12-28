@@ -21,14 +21,14 @@ const POLL_MS = 50;
  * it. Resolves once the turn's agent is gone, or at `deadline`.
  */
 export async function timeOutTaskTurn(
-  workspaceRef: Workspace,
+  workspace: Workspace,
   { chatId, sessionId }: { chatId: ChatId; sessionId: StoreId.Session },
   deadline: number,
 ): Promise<{ timeouts: number }> {
   let timeouts = 0;
   let seen = false;
   while (Date.now() < deadline) {
-    const session = workspaceRef.sessionRefsByChatId
+    const session = workspace.sessionRefsByChatId
       .get(chatId)
       ?.find(
         (ref) =>

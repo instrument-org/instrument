@@ -15,7 +15,6 @@ import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { folderReach } from "../chat/folder-reach";
 import { createLocalBashEnv } from "../create-bash-env";
-import { getWorkspaceConfig } from "../workspace-config";
 import { workspaceLayout } from "../workspace-layout";
 import { appLevel } from "./apps";
 import { locationLevel } from "./location";
@@ -32,10 +31,6 @@ const context = () => ({
   context: {
     hasStarted: true,
     services: createMockServices(NO_APP),
-    workspaceConfig: getWorkspaceConfig(),
-    // The routes called here never read the actor ref, so the cast spares
-    // the test a workspace machine.
-    workspaceRef: undefined as never,
   },
 });
 

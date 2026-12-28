@@ -253,7 +253,7 @@ const quit = {
   ),
   /** Every agent at work stopped (`stopAgentsForQuit`). */
   stopAgents: base.handler(({ context }) =>
-    stopAgentsForQuit(context.workspaceRef),
+    stopAgentsForQuit(context.services.workspace),
   ),
   /**
    * Agent-started servers and watchers ended, since they outlive the turn

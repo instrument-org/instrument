@@ -107,7 +107,7 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
 }));
 
 const sent: unknown[] = [];
-const workspaceRef = recordingWorkspace({
+const workspace = recordingWorkspace({
   onCall: (event) => {
     sent.push(event);
   },
@@ -116,7 +116,7 @@ const services = createMockServices({
   models: NO_MODELS,
   browser,
   tabHost: {},
-  workspace: workspaceRef,
+  workspace,
 });
 
 beforeAll(() => {
@@ -1375,7 +1375,7 @@ describe("tasks started together", () => {
       atWork.delete(id);
       await taskTurn(chatId, id, "Through.");
     }
-    await noteTasksLeftUntold(workspaceRef, nextStart());
+    await noteTasksLeftUntold(workspace, nextStart());
     expect((await partsIn(chatId, 1))[0]?.events).toHaveLength(3);
 
     stopped(chatId, tasks[0], false);
@@ -1392,7 +1392,7 @@ describe("tasks started together", () => {
       atWork.delete(id);
       await taskTurn(chatId, id, "Through.");
     }
-    await noteTasksLeftUntold(workspaceRef, nextStart());
+    await noteTasksLeftUntold(workspace, nextStart());
     expect((await partsIn(chatId, 2)).at(-1)).toMatchObject({
       earlier: ["t1"],
       foundAtLaunch: true,
@@ -1621,8 +1621,8 @@ describe("a task cut off by a crash whose note was never written", () => {
       marking.mockRestore();
     });
 
-    await noteTasksLeftUntold(workspaceRef, nextStart());
-    await noteTasksLeftUntold(workspaceRef, nextStart());
+    await noteTasksLeftUntold(workspace, nextStart());
+    await noteTasksLeftUntold(workspace, nextStart());
 
     expect(await partsIn(chatId, 1)).toMatchObject([
       { events: [{ sessionId: taskSession, stoppedBy: "app" }] },
@@ -1639,8 +1639,8 @@ describe("a task that ended just before the app closed", () => {
     await taskTurn(chatId, taskSession, "The vault has 40 notes.");
     const sentBefore = sent.length;
 
-    await noteTasksLeftUntold(workspaceRef, nextStart());
-    await noteTasksLeftUntold(workspaceRef, nextStart());
+    await noteTasksLeftUntold(workspace, nextStart());
+    await noteTasksLeftUntold(workspace, nextStart());
 
     const [note, ...more] = await partsIn(chatId, 1);
     expect(more).toEqual([]);
@@ -1691,7 +1691,7 @@ describe("a task that ended just before the app closed", () => {
     });
     await taskTurn(chatId, taskSession, "The vault has 40 notes.");
 
-    await noteTasksLeftUntold(workspaceRef, nextStart());
+    await noteTasksLeftUntold(workspace, nextStart());
 
     const [note] = await partsIn(chatId, 1);
     if (!note) {
@@ -1717,20 +1717,17 @@ describe("a task that ended just before the app closed", () => {
     const launchedAt = new Date();
     const since = await chatWithTask();
     await taskTurn(since.chatId, since.taskSession, "The vault has 40 notes.");
-    await noteTasksLeftUntold(workspaceRef, launchedAt);
+    await noteTasksLeftUntold(workspace, launchedAt);
     expect(await notesIn(since.chatId)).toEqual([]);
 
     const stopped = await chatWithTask();
     await taskTurn(stopped.chatId, stopped.taskSession, undefined);
-    await noteTasksLeftUntold(workspaceRef, nextStart());
+    await noteTasksLeftUntold(workspace, nextStart());
     expect(await notesIn(stopped.chatId)).toEqual([]);
 
     const old = await chatWithTask();
     await taskTurn(old.chatId, old.taskSession, "The vault has 40 notes.");
-    await noteTasksLeftUntold(
-      workspaceRef,
-      new Date(Date.now() + ms("25 hours")),
-    );
+    await noteTasksLeftUntold(workspace, new Date(Date.now() + ms("25 hours")));
     expect(await notesIn(old.chatId)).toEqual([]);
   });
 
@@ -1750,7 +1747,7 @@ describe("a task that ended just before the app closed", () => {
     // The edited message's new version.
     await writtenIn(chatId);
 
-    await noteTasksLeftUntold(workspaceRef, nextStart());
+    await noteTasksLeftUntold(workspace, nextStart());
 
     expect(await notesIn(chatId)).toEqual([]);
   });
@@ -2027,7 +2024,7 @@ describe("a task the app's quit cut off", () => {
     const ended = await ChatWrites.turnEnded(chatId, taskSession, "cutOff");
     ended._unsafeUnwrap();
 
-    await noteTasksLeftUntold(workspaceRef, nextStart());
+    await noteTasksLeftUntold(workspace, nextStart());
 
     expect(await notesIn(chatId)).toMatchObject([
       { sessionId: taskSession, stoppedBy: "app" },

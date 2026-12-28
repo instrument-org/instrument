@@ -2,7 +2,6 @@ import { type OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
 import { MessageChannel } from "node:worker_threads";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { servicesOfConfig } from "../../../test/helpers/services-of-config";
 import {
@@ -337,12 +336,7 @@ it.each<{
     void save(apps.oauth?.store, tokens);
     const { quit } = hostClientInProcess({
       hasStarted: true,
-      services: createMockServices({
-        workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
-      }),
-      workspaceConfig: getWorkspaceConfig(),
-      // The quit's last stage reads no actor.
-      workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+      services: createMockServices(),
     }).internal.control;
     const quitting = quit.disposeRecords();
     setImmediate(() => {

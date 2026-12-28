@@ -308,7 +308,7 @@ async function bootHost(
     let isStarted = false;
     try {
       await host.internal.control.quit.disposeRecords();
-      hostContext().workspaceRef.stop();
+      hostContext().services.workspace.stop();
       isStarted = true;
     } catch {
       // It never started.

@@ -9,7 +9,6 @@ import { recordAsk } from "../../chat/asks";
 import { ChatWrites } from "../../chat-writes";
 import { createSession } from "../../create-session";
 import { forgetDraft, noteDraftWaits } from "../../drafts/under-way";
-import { getWorkspaceConfig } from "../../workspace-config";
 import { workspacePlaces } from "../../workspace-places";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { createMockServices } from "../../../test/helpers/mock-services";
@@ -21,8 +20,6 @@ function chats() {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
     services: createMockServices({ workspace }),
-    workspaceConfig: getWorkspaceConfig(),
-    workspaceRef: workspace,
   };
   return hostClientInProcess(context).internal.chats;
 }

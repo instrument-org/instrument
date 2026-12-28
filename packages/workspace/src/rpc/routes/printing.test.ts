@@ -13,7 +13,6 @@ import { openAsks } from "../../lib/chat/open-asks";
 import { canonicalizeThroughMissing } from "../../lib/host-path";
 import { sessionOfChat } from "../../lib/record-folders";
 import { workDir } from "../../lib/work-dir";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
@@ -88,13 +87,6 @@ describe("the print card", () => {
           sent.push(event);
         },
       }),
-    }),
-    workspaceConfig: getWorkspaceConfig(),
-    // A wake asks only `addMessage`, which hands a session its note.
-    workspaceRef: recordingWorkspace({
-      onCall: (event) => {
-        sent.push(event);
-      },
     }),
   });
 
@@ -252,7 +244,7 @@ describe("the print card", () => {
         browser,
         tabHost: {},
         apps,
-        workspace: context().workspaceRef,
+        workspace: context().services.workspace,
       }),
     );
 

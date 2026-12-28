@@ -24,7 +24,6 @@ import {
   sessionId,
 } from "../../records/test-records";
 import { openStepFacts, settleStepFacts } from "../../transcript/step-facts";
-import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { setMainServicesOverPort } from "../../../test/helpers/main-services-over-port";
 import { usePlaces } from "../../../test/helpers/use-places";
@@ -40,13 +39,7 @@ vi.mock(import("../../migrate-legacy-tasks"), async (importOriginal) => ({
 function control() {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
-    services: createMockServices({
-      workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
-    }),
-    workspaceConfig: getWorkspaceConfig(),
-    // Nothing here reads the actor, so the cast spares the test booting a
-    // workspace machine it would not use.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    services: createMockServices(),
   };
   return hostClientInProcess(context).internal.control;
 }

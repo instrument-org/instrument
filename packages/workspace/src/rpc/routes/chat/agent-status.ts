@@ -10,9 +10,9 @@ import { base } from "../../base";
  * start on news of its own (`chatsWithWakeOnItsWay`) and that has none alive
  * counts one: stopped now, it would never hear it.
  */
-function agentsAtWork(workspaceRef: Workspace): Map<ChatId, number> {
+function agentsAtWork(workspace: Workspace): Map<ChatId, number> {
   const atWork = new Map<ChatId, number>();
-  for (const [chatId, sessionRefs] of workspaceRef.sessionRefsByChatId) {
+  for (const [chatId, sessionRefs] of workspace.sessionRefsByChatId) {
     const alive = sessionRefs.filter((sessionRef) =>
       sessionRef.getSnapshot().hasTag("agent.alive"),
     );
@@ -33,7 +33,7 @@ const aliveAgentCount = base
   .output(z.object({ count: z.number() }))
   .handler(({ context }) => {
     let count = 0;
-    for (const agents of agentsAtWork(context.workspaceRef).values()) {
+    for (const agents of agentsAtWork(context.services.workspace).values()) {
       count += agents;
     }
     return { count };
@@ -44,7 +44,7 @@ const aliveChatCount = base
   .input(z.void())
   .output(z.object({ count: z.number() }))
   .handler(({ context }) => ({
-    count: agentsAtWork(context.workspaceRef).size,
+    count: agentsAtWork(context.services.workspace).size,
   }));
 
 export const agentStatus = {

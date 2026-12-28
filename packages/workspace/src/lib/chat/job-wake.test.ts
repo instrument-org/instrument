@@ -54,7 +54,7 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
 }));
 
 const sent: unknown[] = [];
-const workspaceRef = recordingWorkspace({
+const workspace = recordingWorkspace({
   onCall: (event) => {
     sent.push(event);
   },
@@ -76,7 +76,7 @@ beforeAll(() => {
       models: NO_MODELS,
       browser,
       tabHost: {},
-      workspace: workspaceRef,
+      workspace,
     }),
     {
       debounceMs: DEBOUNCE_MS,

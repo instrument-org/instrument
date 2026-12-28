@@ -4,7 +4,6 @@ import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { StoreId } from "../../../schemas/store-id";
 import { chatFor } from "../../../test/helpers/chat-record";
 import { setChatSchedule } from "../../chat-settings";
-import { getWorkspaceConfig } from "../../workspace-config";
 import { workspacePlaces } from "../../workspace-places";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
@@ -17,8 +16,6 @@ function tray() {
   const context: WorkspaceRPCContext = {
     hasStarted: true,
     services: createMockServices({ workspace }),
-    workspaceConfig: getWorkspaceConfig(),
-    workspaceRef: workspace,
   };
   return hostClientInProcess(context).internal.tray;
 }

@@ -9,7 +9,6 @@ import {
   setProjectFolders,
 } from "../../lib/chat/project-folders-file";
 import { PROJECT_FILE_NAME, projectsDir } from "../../lib/chat/projects";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { type WorkspaceRPCContext } from "../base";
 import { projects } from "./projects";
@@ -40,10 +39,6 @@ function createContext(): WorkspaceRPCContext {
   return {
     hasStarted: true,
     services: createMockServices(),
-    workspaceConfig: getWorkspaceConfig(),
-    // These routes never read the workspace, so the cast spares the test
-    // starting a workspace it would not use.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
   };
 }
 

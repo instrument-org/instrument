@@ -9,7 +9,6 @@ import { ChatReads } from "../../lib/chat-reads";
 import { ChatWrites } from "../../lib/chat-writes";
 import { recordMessageChanged } from "../../lib/record-changes";
 import { sessionOfChat } from "../../lib/record-folders";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { type SessionMessage } from "../../schemas/session/message";
@@ -40,8 +39,6 @@ const records = withTestRecords();
 const context: WorkspaceRPCContext = {
   hasStarted: true,
   services: createMockServices({ workspace }),
-  workspaceConfig: getWorkspaceConfig(),
-  workspaceRef: workspace,
 };
 
 let controller: AbortController;

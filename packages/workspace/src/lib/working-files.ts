@@ -110,18 +110,18 @@ export async function listWorkingFiles(
 export function trashWorkingFiles({
   chatId,
   trash,
-  workspaceRef,
+  workspace,
 }: {
   chatId: ChatId;
   trash: WorkspaceTrash;
-  workspaceRef: Workspace;
+  workspace: Workspace;
 }): ResultAsync<{ putBack: null | string }, TypedError.Type> {
   if (resolveChat(chatId) === undefined) {
     return errAsync(
       new TypedError.NotFound("That chat is not there any more."),
     );
   }
-  if (chatAtWork(chatId, workspaceRef)) {
+  if (chatAtWork(chatId, workspace)) {
     return errAsync(
       new TypedError.Conflict(
         "This chat is working. Try again when it’s done.",
@@ -186,18 +186,18 @@ export async function putBackWorkingFiles({
   chatId,
   putBack,
   trash,
-  workspaceRef,
+  workspace,
 }: {
   chatId: ChatId;
   putBack: string;
   trash: WorkspaceTrash;
-  workspaceRef: Workspace;
+  workspace: Workspace;
 }): Promise<void> {
   const { putBackFromTrash } = trash;
   if (!putBackFromTrash || resolveChat(chatId) === undefined) {
     throw new Error("Those files can’t be restored.");
   }
-  if (chatAtWork(chatId, workspaceRef)) {
+  if (chatAtWork(chatId, workspace)) {
     throw new Error(
       "This chat started working, so its files are still in the Trash.",
     );
@@ -227,11 +227,11 @@ export async function putBackWorkingFiles({
 }
 
 /** Whether a session of the chat, its tasks' included, or a command it left running is at work. */
-function chatAtWork(chatId: ChatId, workspaceRef: Workspace): boolean {
-  if (workspaceRef.chatsBeingTrashed.includes(chatId)) {
+function chatAtWork(chatId: ChatId, workspace: Workspace): boolean {
+  if (workspace.chatsBeingTrashed.includes(chatId)) {
     return true;
   }
-  const running = (workspaceRef.sessionRefsByChatId.get(chatId) ?? []).some(
+  const running = (workspace.sessionRefsByChatId.get(chatId) ?? []).some(
     (ref) => ref.getSnapshot().status === "active",
   );
   return (

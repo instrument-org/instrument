@@ -27,7 +27,6 @@ import { openAsks } from "../../lib/chat/open-asks";
 import { ChatReads } from "../../lib/chat-reads";
 import { ChatWrites } from "../../lib/chat-writes";
 import { sessionOfChat } from "../../lib/record-folders";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
@@ -74,7 +73,7 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
 }));
 
 const sent: WorkspaceCall[] = [];
-const workspaceRef = recordingWorkspace({
+const workspace = recordingWorkspace({
   onCall: (event) => {
     sent.push(event);
   },
@@ -86,10 +85,8 @@ const context = () => ({
     browser,
     tabHost: {},
     apps,
-    workspace: workspaceRef,
+    workspace,
   }),
-  workspaceConfig: getWorkspaceConfig(),
-  workspaceRef,
 });
 
 const owners: StoreId.Session[] = [];
@@ -106,7 +103,7 @@ beforeAll(() => {
       browser,
       tabHost: {},
       apps,
-      workspace: workspaceRef,
+      workspace,
     }),
   );
   startChatWake(
@@ -115,7 +112,7 @@ beforeAll(() => {
       browser,
       tabHost: {},
       apps,
-      workspace: workspaceRef,
+      workspace,
     }),
     {
       askActions: askActionsFor(
@@ -124,7 +121,7 @@ beforeAll(() => {
           browser,
           tabHost: {},
           apps,
-          workspace: workspaceRef,
+          workspace,
         }),
       ),
     },
@@ -628,7 +625,7 @@ describe("session.stop", () => {
         { context: context() },
       );
 
-      expect((await chatById(workspaceRef, chatId))?.status).toBe(status);
+      expect((await chatById(workspace, chatId))?.status).toBe(status);
     },
   );
 
@@ -675,7 +672,12 @@ describe("session.editWhenDone", () => {
     const answer = await call(
       session.editWhenDone,
       { id: chatId, prompt: "beta edited", whenDone: "when-done-1" },
-      { context: { ...context(), workspaceRef: holding } },
+      {
+        context: {
+          ...context(),
+          services: createMockServices({ workspace: holding }),
+        },
+      },
     );
 
     expect(answer).toEqual({ draftId: "draft-1" });

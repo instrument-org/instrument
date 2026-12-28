@@ -74,7 +74,7 @@ vi.mock(import("../chat/activity"), async (importOriginal) => ({
   isWorking: () => working.value(),
 }));
 
-const workspaceRef = recordingWorkspace({
+const workspace = recordingWorkspace({
   onCall: (event) => {
     sent.events.push(event);
   },
@@ -106,7 +106,7 @@ beforeEach(async () => {
       apps,
       browser,
       tabHost: {},
-      workspace: workspaceRef,
+      workspace,
     }),
     sessionId: StoreId.newSessionId(),
   };

@@ -18,25 +18,16 @@ async function freshInbox() {
   };
 }
 
-/** The context of a started workspace, whose config and actor nothing here reads. */
+/** The context of a started workspace, whose services nothing here reads. */
 const started: WorkspaceRPCContext = {
   hasStarted: true,
-  services: createMockServices({
-    workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
-  }),
-  workspaceConfig:
-    undefined as unknown as WorkspaceRPCContext["workspaceConfig"],
-  workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+  services: createMockServices(),
 };
 
 /** What the host's context is before the workspace has started: reading it throws. */
 const notStarted: WorkspaceRPCContext = {
-  hasStarted: true,
-  services: createMockServices(),
-  get workspaceConfig(): never {
-    throw new WorkspaceNotStartedError();
-  },
-  get workspaceRef(): never {
+  hasStarted: false,
+  get services(): never {
     throw new WorkspaceNotStartedError();
   },
 };

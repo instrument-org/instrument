@@ -39,13 +39,11 @@ import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
 import { addWay, setUpFromDirectory } from "../../lib/apps/set-up";
 import { loadApp } from "../../lib/apps/store";
 import { runAppTest } from "../../lib/apps/test-app";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import {
   memoryOAuth,
   memorySignInPages,
 } from "../../test/helpers/memory-sign-in-pages";
 import { serveRegisteredClient } from "../../test/helpers/serve-registered-client";
-import { type WorkspaceRPCContext } from "../base";
 import { publisher } from "../publisher";
 import { isReportableRPCError } from "../report-policy";
 import { apps } from "./apps";
@@ -126,10 +124,6 @@ function options() {
         },
         personData: {},
       }),
-      workspaceConfig: getWorkspaceConfig(),
-      // Nothing here reads the actor, so the cast spares the test booting a
-      // workspace machine it would not use.
-      workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
     },
   };
 }

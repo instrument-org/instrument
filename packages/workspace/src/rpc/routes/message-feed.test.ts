@@ -14,7 +14,6 @@ import {
   type TranscriptFeed,
   type TranscriptFeedEvent,
 } from "../../lib/transcript/feed";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { llmRequestLogic } from "../../logic/llm-request";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
@@ -113,8 +112,6 @@ async function replyFollowedByAReader() {
           ...services,
           workspace: recordingWorkspace(),
         }),
-        workspaceConfig: getWorkspaceConfig(),
-        workspaceRef: recordingWorkspace(),
       },
       signal: reading.signal,
     },
@@ -287,8 +284,6 @@ it("says which message brought changed instructions as it is sent", async () => 
           ...services,
           workspace: recordingWorkspace(),
         }),
-        workspaceConfig: getWorkspaceConfig(),
-        workspaceRef: recordingWorkspace(),
       },
       signal: reading.signal,
     },

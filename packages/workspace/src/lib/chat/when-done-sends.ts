@@ -3,8 +3,8 @@ import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
 import { type WhenDoneSend } from "./when-done";
 
-function liveSessions(workspaceRef: Workspace, chatId: ChatId) {
-  return (workspaceRef.sessionRefsByChatId.get(chatId) ?? []).filter(
+function liveSessions(workspace: Workspace, chatId: ChatId) {
+  return (workspace.sessionRefsByChatId.get(chatId) ?? []).filter(
     (ref) => ref.getSnapshot().status === "active",
   );
 }
@@ -18,14 +18,14 @@ export function waitForTurnEnd({
   chatId,
   send,
   sessionId,
-  workspaceRef,
+  workspace,
 }: {
   chatId: ChatId;
   send: WhenDoneSend;
   sessionId: StoreId.Session;
-  workspaceRef: Workspace;
+  workspace: Workspace;
 }): boolean {
-  const sessionRef = liveSessions(workspaceRef, chatId).find(
+  const sessionRef = liveSessions(workspace, chatId).find(
     (ref) => ref.getSnapshot().context.sessionId === sessionId,
   );
   if (sessionRef === undefined) {
@@ -46,14 +46,14 @@ export function takeWhenDone({
   chatId,
   ids,
   sessionId,
-  workspaceRef,
+  workspace,
 }: {
   chatId: ChatId;
   ids?: readonly string[];
   sessionId?: StoreId.Session;
-  workspaceRef: Workspace;
+  workspace: Workspace;
 }): WhenDoneSend[] {
-  return liveSessions(workspaceRef, chatId).flatMap((sessionRef) => {
+  return liveSessions(workspace, chatId).flatMap((sessionRef) => {
     const { context } = sessionRef.getSnapshot();
     if (sessionId !== undefined && context.sessionId !== sessionId) {
       return [];
@@ -80,14 +80,14 @@ export function editWhenDone({
   chatId,
   id,
   prompt,
-  workspaceRef,
+  workspace,
 }: {
   chatId: ChatId;
   id: string;
   prompt: string;
-  workspaceRef: Workspace;
+  workspace: Workspace;
 }): undefined | WhenDoneSend {
-  for (const sessionRef of liveSessions(workspaceRef, chatId)) {
+  for (const sessionRef of liveSessions(workspace, chatId)) {
     const send = sessionRef
       .getSnapshot()
       .context.whenDone.find((each) => each.id === id);
@@ -106,12 +106,12 @@ export function editWhenDone({
  */
 export function stopAndSendWhenDone({
   chatId,
-  workspaceRef,
+  workspace,
 }: {
   chatId: ChatId;
-  workspaceRef: Workspace;
+  workspace: Workspace;
 }): boolean {
-  const sessionRef = liveSessions(workspaceRef, chatId).find(
+  const sessionRef = liveSessions(workspace, chatId).find(
     (ref) => ref.getSnapshot().context.whenDone.length > 0,
   );
   sessionRef?.send({ reason: "superseded", type: "stop" });

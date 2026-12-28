@@ -5,7 +5,6 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { rememberLoadedSkill } from "../../lib/loaded-skill";
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { shellPath } from "../../lib/workspace-fs-layout";
 import { ChatDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
@@ -39,10 +38,6 @@ function createContext(): WorkspaceRPCContext {
   return {
     hasStarted: true,
     services,
-    workspaceConfig: getWorkspaceConfig(),
-    // runBash never reads the workspace, so the cast spares the test starting
-    // a workspace it would not use.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
   };
 }
 

@@ -14,12 +14,12 @@ import { base } from "../../base";
 import { recordChanges } from "../../../lib/record-changes";
 
 /** The sessions of one chat whose agent is alive, its tasks' included. */
-function getChatActivity(id: ChatId, workspaceRef: Workspace): ChatAgentStatus {
+function getChatActivity(id: ChatId, workspace: Workspace): ChatAgentStatus {
   return {
     chatId: id,
     sessionActors: getChatAgentStatus({
       id,
-      workspaceRef,
+      workspace,
     }).value.sessionActors.filter((sessionActor) =>
       sessionActor.tags.includes("agent.alive"),
     ),
@@ -39,7 +39,7 @@ export const liveChatActivity = base
           live: false,
         }),
       ],
-      read: () => getChatActivity(input.id, context.workspaceRef),
+      read: () => getChatActivity(input.id, context.services.workspace),
     })) {
       if (
         previousState === undefined ||

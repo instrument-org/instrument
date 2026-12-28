@@ -34,7 +34,7 @@ const presence = base
   .output(eventIterator(PresenceSchema))
   .handler(async function* ({ context, input, signal }) {
     invariant(signal, "presence subscription requires an AbortSignal");
-    context.workspaceRef.acquireBrowserPresence(input.targetId);
+    context.services.workspace.acquireBrowserPresence(input.targetId);
 
     try {
       yield { active: true as const };
@@ -52,7 +52,7 @@ const presence = base
         );
       });
     } finally {
-      context.workspaceRef.releaseBrowserPresence(input.targetId);
+      context.services.workspace.releaseBrowserPresence(input.targetId);
     }
   });
 

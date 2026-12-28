@@ -4,7 +4,6 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
@@ -38,12 +37,7 @@ async function ensure() {
           return Promise.resolve();
         },
       },
-      workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
     }),
-    workspaceConfig: getWorkspaceConfig(),
-    // The route never reads the workspace, so the cast spares the test
-    // starting a workspace it would not use.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
   };
   await call(window.ensure, undefined, { context });
 }

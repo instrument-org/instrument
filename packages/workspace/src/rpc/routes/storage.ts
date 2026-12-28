@@ -114,7 +114,7 @@ const trashWorkingFilesRoute = base
     const result = await trashWorkingFiles({
       chatId: input.chatId,
       trash: context.services.trash,
-      workspaceRef: context.workspaceRef,
+      workspace: context.services.workspace,
     });
     if (result.isErr()) {
       throw toORPCError(result.error, errors);
@@ -130,7 +130,7 @@ const putBackWorkingFilesRoute = base
       chatId: input.chatId,
       putBack: input.putBack,
       trash: context.services.trash,
-      workspaceRef: context.workspaceRef,
+      workspace: context.services.workspace,
     }),
   );
 

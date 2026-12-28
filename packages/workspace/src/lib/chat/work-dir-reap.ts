@@ -28,16 +28,16 @@ const SYSTEM_LITTER = new Set([".DS_Store"]);
  * turn left behind when the app quit or crashed before it ended are reaped
  * when the workspace starts.
  */
-export function startWorkDirReap(workspaceRef: Workspace): void {
+export function startWorkDirReap(workspace: Workspace): void {
   try {
-    reapWorkDirs(workspaceRef);
+    reapWorkDirs(workspace);
   } catch (error) {
     report(error);
   }
   void (async () => {
     for await (const { id } of publisher.subscribe("session.done")) {
       try {
-        reapWorkDir(id, workspaceRef);
+        reapWorkDir(id, workspace);
       } catch (error) {
         report(error);
       }
@@ -49,7 +49,7 @@ export function startWorkDirReap(workspaceRef: Workspace): void {
  * Removes every chat's work folder that `reapWorkDir` would: each one
  * empty, of a chat that is still there, with nothing of the chat's at work.
  */
-export function reapWorkDirs(workspaceRef: Workspace): void {
+export function reapWorkDirs(workspace: Workspace): void {
   let names: string[];
   try {
     names = readdirSync(workspacePlaces().workFoldersDir);
@@ -59,7 +59,7 @@ export function reapWorkDirs(workspaceRef: Workspace): void {
   for (const name of names) {
     const chatId = ChatIdSchema.safeParse(name);
     if (chatId.success) {
-      reapWorkDir(chatId.data, workspaceRef);
+      reapWorkDir(chatId.data, workspace);
     }
   }
 }
@@ -74,14 +74,14 @@ export function reapWorkDirs(workspaceRef: Workspace): void {
  * between: a new session's first command makes the folder only after this
  * has run.
  */
-export function reapWorkDir(chatId: ChatId, workspaceRef: Workspace): boolean {
+export function reapWorkDir(chatId: ChatId, workspace: Workspace): boolean {
   if (resolveChat(chatId) === undefined) {
     return false;
   }
-  if (workspaceRef.chatsBeingTrashed.includes(chatId)) {
+  if (workspace.chatsBeingTrashed.includes(chatId)) {
     return false;
   }
-  const running = (workspaceRef.sessionRefsByChatId.get(chatId) ?? []).some(
+  const running = (workspace.sessionRefsByChatId.get(chatId) ?? []).some(
     (ref) => ref.getSnapshot().status === "active",
   );
   if (running) {

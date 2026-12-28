@@ -23,7 +23,7 @@ import { type ProcessWide, workspaceConfigOf } from "../config-of-services";
  * a script that logs what the workspace's actors do. Throws where the
  * workspace fails to start, leaving the report to the caller; answers what
  * the workspace's calls are served with: its services, the workspace among
- * them, and the same workspace as `workspaceRef`.
+ * them.
  */
 export async function startWorkspace(
   {
@@ -35,9 +35,7 @@ export async function startWorkspace(
     processWide: ProcessWide;
   },
   options: ConstructorParameters<typeof Workspace>[1] = {},
-): Promise<
-  Pick<WorkspaceRPCContext, "services" | "workspaceConfig" | "workspaceRef">
-> {
+): Promise<Pick<WorkspaceRPCContext, "services">> {
   // Read before the config is published, which every use of the chat index
   // needs, so each one after it answers from memory.
   const { chatsDir, workspaceDbFile, workspaceMachineDir } = places;
@@ -48,12 +46,9 @@ export async function startWorkspace(
       kept: workspaceDbFile && keptDeletions(workspaceDbFile),
     }),
   ]);
-  const workspaceConfig = workspaceConfigOf({
-    places,
-    processWide,
-    services: input.services,
-  });
-  setWorkspaceConfig(workspaceConfig);
+  setWorkspaceConfig(
+    workspaceConfigOf({ places, processWide, services: input.services }),
+  );
   installProcessWide({ processWide, services: input.services });
 
   let workspace: Workspace;
@@ -67,5 +62,5 @@ export async function startWorkspace(
   workspace.start();
   void modelPicks.settle();
   void suggestNextMessage.settle();
-  return { services, workspaceConfig, workspaceRef: workspace };
+  return { services };
 }

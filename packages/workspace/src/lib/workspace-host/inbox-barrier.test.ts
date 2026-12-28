@@ -30,12 +30,7 @@ function channel(): MessageChannel {
 /** The host's context, whose config and workspace nothing here reads. */
 const context: WorkspaceRPCContext = {
   hasStarted: true,
-  services: createMockServices({
-    workspace: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
-  }),
-  workspaceConfig:
-    undefined as unknown as WorkspaceRPCContext["workspaceConfig"],
-  workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+  services: createMockServices(),
 };
 
 /**

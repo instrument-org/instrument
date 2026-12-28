@@ -45,6 +45,35 @@ function scheduleText(schedule: Schedule, nowMs: number): string {
   return `${schedule.name}${state}${where}${next}\nRule: ${JSON.stringify(schedule.rule)}`;
 }
 
+/** Words that, given alone, ask to see the schedule. */
+const SHOW_WORDS = new Set(["list", "show", "status"]);
+
+/**
+ * The input with a subcommand typed where the name goes (`schedule list`,
+ * `schedule stop`) read as what it asks for, since a name given alone renames
+ * the schedule.
+ */
+function withSubcommandRead<
+  T extends {
+    name?: string | undefined;
+    pause: boolean;
+    resume: boolean;
+    rule?: string | undefined;
+    stop: boolean;
+  },
+>(input: T): T {
+  const { name, pause, resume, rule, stop } = input;
+  if (name === undefined || rule !== undefined || pause || resume || stop) {
+    return input;
+  }
+  if (SHOW_WORDS.has(name)) {
+    return { ...input, name: undefined };
+  }
+  return name === "pause" || name === "resume" || name === "stop"
+    ? { ...input, name: undefined, [name]: true }
+    : input;
+}
+
 export const chatsSchedule = defineCapability({
   input: z.object({
     name: z
@@ -68,7 +97,8 @@ export const chatsSchedule = defineCapability({
   }),
   name: "chats.schedule",
   output: z.string(),
-  async run({ name, pause, resume, rule, stop }, ctx) {
+  async run(input, ctx) {
+    const { name, pause, resume, rule, stop } = withSubcommandRead(input);
     const now = Date.now();
     const had = (await chatSchedule(ctx.chatId))?.schedule ?? null;
     const asked = [pause, resume, stop, rule !== undefined].filter(Boolean);

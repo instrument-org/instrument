@@ -580,7 +580,6 @@ export function WindowShell({
                         onClose={() => {
                           sidePanel.setOpen(false);
                         }}
-                        onDismiss={sidePanel.dismissFloat}
                       />
                     )}
                   </AnimatePresence>

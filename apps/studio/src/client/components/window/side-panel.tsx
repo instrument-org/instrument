@@ -204,6 +204,7 @@ import {
   type SidePanelView,
   sidePanelViewAtom,
   useSidePanel,
+  releaseHeldBackAtom,
 } from "./side-panel-state";
 import { useWindowTabs } from "./window-tabs";
 import { panelPickBeside } from "@/shared/window/beside-chat";
@@ -338,18 +339,15 @@ export function SidePanelRail({
 /**
  * The side panel floating over the group's far edge, in a window with no
  * room for it beside the group: shown by the person all the same, by its
- * chord or a chat's crumb. Escape puts it away, wherever the caret is, and a
- * pick that changes the tab up or another group coming up takes it off the
- * group.
+ * chord or a chat's crumb. Escape closes it, wherever the caret is, and so
+ * does a pick that changes the tab up.
  */
 export function SidePanelFloat({
   group,
   onClose,
-  onDismiss,
 }: {
   group: string | undefined;
   onClose: () => void;
-  onDismiss: () => void;
 }) {
   const setSlot = useSetAtom(sidePanelSlotAtom);
   const width = useAtomValue(sidePanelWidthAtom);
@@ -358,18 +356,19 @@ export function SidePanelFloat({
   const side = layout?.sides[layout.focused];
   const up = side?.tabs.find((tab) => tab.id === side.up);
   const where = [
-    group ?? "",
     up?.id ?? "",
     up === undefined ? "" : up.kind === "screen" ? up.href : up.url,
   ].join("\n");
-  const was = useRef(where);
-  const dismiss = useEffectEvent(onDismiss);
-  useEffect(() => {
-    if (was.current !== where) {
-      dismiss();
-    }
-  }, [where]);
   const close = useEffectEvent(onClose);
+  const was = useRef({ group, where });
+  useEffect(() => {
+    const before = was.current;
+    was.current = { group, where };
+    // Another group coming up with its own panel floating keeps it.
+    if (before.group === group && before.where !== where) {
+      close();
+    }
+  }, [group, where]);
   const panelRef = useRef<HTMLElement>(null);
   useEffect(() => {
     // Whatever in the panel takes Escape first (the search, a menu) keeps it.
@@ -1378,11 +1377,13 @@ function AddAppRow({ openAppsPage }: { openAppsPage: OpenAddress }) {
 
 /**
  * A chat picked from the panel: the group it is open in comes up, with its
- * panel open; else it opens in this tab.
+ * panel open even where the person had closed it, so the list stays in view
+ * from one chat to the next; else it opens in this tab.
  */
 function useOpenChat(group: string, open: OpenAddress) {
   const windowTabs = useWindowTabs();
   const showChatGroup = useShowChatGroup();
+  const releaseHeldBack = useSetAtom(releaseHeldBackAtom);
   return (chat: ChatId) => {
     const there = windowTabs.chatTab(chat)?.group;
     if (!showChatGroup(chat, { from: group })) {
@@ -1391,6 +1392,7 @@ function useOpenChat(group: string, open: OpenAddress) {
     }
     if (there !== undefined && there !== group) {
       windowTabs.setGroupOwn(there, { sidePanel: true });
+      releaseHeldBack(there);
     }
   };
 }

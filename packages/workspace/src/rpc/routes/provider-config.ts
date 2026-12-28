@@ -153,14 +153,16 @@ const setEnabled = base
       });
     }
     if (input.enabled && turned?.type === "grok-account") {
-      await grokPlanSwitchedOnHere().catch((error: unknown) => {
-        config.captureException(
-          new Error("Telling X a Grok account is back on failed", {
-            cause: error,
-          }),
-          { area: "auth" },
-        );
-      });
+      await grokPlanSwitchedOnHere(context.services.apps).catch(
+        (error: unknown) => {
+          config.captureException(
+            new Error("Telling X a Grok account is back on failed", {
+              cause: error,
+            }),
+            { area: "auth" },
+          );
+        },
+      );
     }
   });
 

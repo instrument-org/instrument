@@ -347,7 +347,7 @@ describe("one app with several ways", () => {
     const connected = await otherWays(apps, plotwise, "chat");
     const api = (await loadApp("plotwise.api"))._unsafeUnwrap();
     const toItsApi = await otherWays(apps, api, "chat");
-    await recordConnection("plotwise.api", { status: "declined" });
+    await recordConnection(apps, "plotwise.api", { status: "declined" });
 
     expect({
       ...beside,
@@ -405,7 +405,7 @@ describe("one app with several ways", () => {
 
   it("keeps an app off the setup a connected way of it is on, whose key would go", async () => {
     await addWay(apps, "plotwise", "api");
-    await recordConnection("plotwise.api", { status: "connected" });
+    await recordConnection(apps, "plotwise.api", { status: "connected" });
     const api = `type: api\nurl: ${KEY.origin}\nauth: { kind: bearer }\ntest: { path: /me }\n`;
 
     const set = await (await inChat("chat", api))("setup", "plotwise");
@@ -445,7 +445,7 @@ describe("one app with several ways", () => {
     await addWay(apps, "plotwise", "api");
     await connect("plotwise.api");
     await app("account", "plotwise.api", "sam@example.com");
-    await recordConnection("plotwise", { status: "needs-sign-in" });
+    await recordConnection(apps, "plotwise", { status: "needs-sign-in" });
 
     const answer = await dispatch(
       "apps.list",
@@ -684,7 +684,7 @@ describe("a request to an address the key does not go to", () => {
       "instrument app: The key for shelfmark goes only to https://api.shelfmark.example. A link the service gave you that carries its own signature takes no key: use curl.
       "
     `);
-    await recordHostsAnswered("shelfmark", [UPLOADS], "declined");
+    await recordHostsAnswered(apps, "shelfmark", [UPLOADS], "declined");
     expect(await refusal(`${UPLOADS}/photos`)).toMatchInlineSnapshot(`
       "instrument app: The key for shelfmark goes only to https://api.shelfmark.example. The user turned down sending it to https://uploads.shelfmark.example; ask again only if they bring it up. A link the service gave you that carries its own signature takes no key: use curl.
       "

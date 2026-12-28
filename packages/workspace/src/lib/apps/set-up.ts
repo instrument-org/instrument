@@ -16,7 +16,7 @@ import {
   serviceFields,
 } from "./catalog-setups";
 import { appChanged } from "./changed";
-import { readConnection, recordConnection } from "./connection";
+import { recordConnection } from "./connection";
 import { isEqual } from "radashi";
 import {
   type AppManifest,
@@ -243,7 +243,7 @@ async function startConnecting({
       slug,
     });
   } else {
-    await recordConnection(slug, {
+    await recordConnection(apps, slug, {
       status:
         manifest.type === "mcp-local"
           ? "needs-approval"
@@ -252,7 +252,7 @@ async function startConnecting({
             : "needs-key",
     });
   }
-  await appChanged(slug);
+  await appChanged(apps, slug);
 }
 
 /**
@@ -416,7 +416,11 @@ export async function addWay(
         }
       : { kind: "not-listed" };
   }
-  if (!beside && ownWayId(manifest) === id && (await isUnconnected(app))) {
+  if (
+    !beside &&
+    ownWayId(manifest) === id &&
+    (await isUnconnected(apps, app))
+  ) {
     if (reachedSameWay(app.manifest, manifest)) {
       return { kind: "ready", slug: app.slug, wrote: false };
     }
@@ -552,10 +556,13 @@ export async function moveToSite(
 }
 
 /** Whether an app has connected nowhere: on no computer that has said so, and not on this one. */
-export async function isUnconnected(app: AppInfo): Promise<boolean> {
+export async function isUnconnected(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+  app: AppInfo,
+): Promise<boolean> {
   return (
     app.neverConnected === true &&
-    (await readConnection(app.slug))?.status !== "connected"
+    (await apps.connections.get(app.slug))?.status !== "connected"
   );
 }
 
@@ -572,7 +579,7 @@ export async function switchWayIn(
   to: "sign-in" | "token",
 ): Promise<boolean> {
   const loaded = await loadApp(slug);
-  if (loaded.isErr() || !(await isUnconnected(loaded.value))) {
+  if (loaded.isErr() || !(await isUnconnected(apps, loaded.value))) {
     return false;
   }
   const entry = catalogEntryForApp(slug, loaded.value.manifest);
@@ -655,9 +662,11 @@ function nextFreeSlug(base: string, taken: Set<string>): string {
  * its services.
  */
 export async function setUpSite({
+  apps,
   name,
   url,
 }: {
+  apps: Pick<WorkspaceAppsConfig, "connections">;
   name: string;
   url: string;
 }): Promise<{ slug: AppSlug }> {
@@ -669,9 +678,9 @@ export async function setUpSite({
       URL.parse(app.manifest.url)?.origin === origin,
   );
   if (already) {
-    if ((await readConnection(already.slug))?.status === "declined") {
-      await recordConnection(already.slug, { status: "needs-sign-in" });
-      await appChanged(already.slug);
+    if ((await apps.connections.get(already.slug))?.status === "declined") {
+      await recordConnection(apps, already.slug, { status: "needs-sign-in" });
+      await appChanged(apps, already.slug);
     }
     return { slug: already.slug };
   }
@@ -688,8 +697,8 @@ export async function setUpSite({
     name,
     slug,
   });
-  await recordConnection(slug, { status: "needs-sign-in" });
-  await appChanged(slug);
+  await recordConnection(apps, slug, { status: "needs-sign-in" });
+  await appChanged(apps, slug);
   return { slug };
 }
 

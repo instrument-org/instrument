@@ -1520,7 +1520,9 @@ export async function runEvals(
       );
     }
     if (grokPlans.length > 0) {
-      const slug = (await grokPlanSignedInHere()) ?? "an app on X's site";
+      const slug =
+        (await grokPlanSignedInHere(context.services.apps)) ??
+        "an app on X's site";
       write(
         `${c.dim}App       :${c.reset} ${slug} ${c.dim}searching on the Grok stand-in${c.reset}\n`,
       );
@@ -1528,7 +1530,7 @@ export async function runEvals(
     for (const server of _.unique(
       runs.flatMap((run) => run.evalCase.macApps?.connected ?? []),
     )) {
-      await connectMacApp(server);
+      await connectMacApp(appsConfig, server);
       write(
         `${c.dim}App       :${c.reset} ${server} ${c.dim}connected, on the stand-in server${c.reset}\n`,
       );
@@ -2213,7 +2215,7 @@ export async function runEvals(
             write(
               `${evalPrefix(label)}${c.dim}Sign-in to ${slug} ends: ${evalCase.signInsEndAs.ended ?? "failed"}${c.reset}\n`,
             );
-            await endSignIn(slug, evalCase.signInsEndAs);
+            await endSignIn(context.services.apps, slug, evalCase.signInsEndAs);
           }
           signInCards.clear();
         }

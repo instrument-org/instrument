@@ -461,7 +461,7 @@ export async function seedTools(
   );
   await recordConnected(app.slug, { apps });
   if (signInLapsed) {
-    await recordConnection(app.slug, {
+    await recordConnection(apps, app.slug, {
       error: "The service no longer accepts the sign-in.",
       status: "needs-sign-in",
     });

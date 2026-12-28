@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { call } from "@orpc/server";
 import fs from "node:fs";
@@ -23,6 +24,8 @@ import {
 } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
+
+const apps = createMemoryAppsConfig();
 
 // What the printer does with a job, which a test sets: no paper is sent.
 const printer = vi.hoisted(() => ({
@@ -71,6 +74,7 @@ describe("the print card", () => {
   const context = () => ({
     hasStarted: true,
     services: createMockServices({
+      apps,
       printing: undefined,
       workspace: recordingWorkspace({
         onCall: (event) => {
@@ -236,7 +240,7 @@ describe("the print card", () => {
 
     await driveAsks(
       chatId,
-      createMockServices({ workspace: context().workspaceRef }),
+      createMockServices({ apps, workspace: context().workspaceRef }),
     );
 
     expect(printer.sent).toEqual([]);

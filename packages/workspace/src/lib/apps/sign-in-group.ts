@@ -1,7 +1,7 @@
 import { type WorkspaceAppsConfig } from "../../types";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { accountHere } from "./account";
-import { type AppConnection, readConnection } from "./connection";
+import { type AppConnection } from "./connection";
 import { type CardRowAsk } from "./card-row";
 import { keyOrigins, sentAppKeys } from "./credential-origin";
 import { type AppInfo, loadApp } from "./store";
@@ -87,7 +87,7 @@ export async function signInProgress(
     card.map(async (row) => {
       const { hosts, plan, slug } = row;
       const [connection, loaded] = await Promise.all([
-        readConnection(slug),
+        apps.connections.get(slug),
         loadApp(slug),
       ]);
       if (loaded.isErr()) {

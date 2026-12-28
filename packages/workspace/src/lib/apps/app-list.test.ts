@@ -103,7 +103,7 @@ describe("readAppList", () => {
     await seedAsana();
     await named(STUDIO, "Mac Studio");
     await stands(STUDIO, "asana");
-    await recordConnection("asana.api", {
+    await recordConnection(apps, "asana.api", {
       manifestHash: (await loadApp("asana.api"))._unsafeUnwrap().manifestHash,
       status: "connected",
     });

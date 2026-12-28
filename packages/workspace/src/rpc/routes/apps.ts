@@ -27,7 +27,6 @@ import {
   disconnectWholeApp,
   forgetAccount,
   nameAppAccount,
-  readConnection,
   recordConnection,
   recordHostsAnswered,
 } from "../../lib/apps/connection";
@@ -139,7 +138,7 @@ const allow = appBase
       manifest.runtime !== "bundled" &&
       input.allowedToRun !== describeLocalLaunch(manifest, name)
     ) {
-      await appChanged(input.slug);
+      await appChanged(context.services.apps, input.slug);
       throw errors.API_ERROR({
         message: `${name} now runs ${describeLocalLaunch(manifest, name)}. Check that before you allow it.`,
       });
@@ -167,14 +166,14 @@ async function allowApp(
     (await askMacosForBundledApp(manifest)) === "denied"
   ) {
     const detail = macosRefusalError(macApp);
-    await settleConnection(slug, { error: detail, status: "failed" });
+    await settleConnection(apps, slug, { error: detail, status: "failed" });
     return {
       checks: [{ detail, name: "macos", status: "fail" }],
       passed: false,
       slug,
     };
   }
-  await settleConnection(slug, {
+  await settleConnection(apps, slug, {
     approvedManifestHash: manifestHash,
     status: "needs-approval",
   });
@@ -191,7 +190,7 @@ async function allowApp(
   if (failure?.name === "credential") {
     return report;
   }
-  await appChanged(slug, {
+  await appChanged(apps, slug, {
     detail: report.passed
       ? manifest.type === "cli"
         ? undefined
@@ -262,10 +261,10 @@ const setUp = appBase
     if (input.add === true) {
       await addAppToWorkspace(result.slug);
       await dropServiceToSetUp(input.slug);
-      await appChanged(result.slug);
+      await appChanged(apps, result.slug);
     }
     const loaded = await loadApp(result.slug);
-    const standing = (await readConnection(result.slug))?.status;
+    const standing = (await apps.connections.get(result.slug))?.status;
     if (loaded.isOk() && standing !== "connected") {
       const { manifest, manifestHash, name } = loaded.value;
       // A server that runs here is allowed by a Connect pressed on a card
@@ -279,7 +278,7 @@ const setUp = appBase
         // Nothing runs until the steps are done, when the test that follows
         // the last one finds the go-ahead on record.
         if (isAllowedToRun) {
-          await settleConnection(result.slug, {
+          await settleConnection(apps, result.slug, {
             approvedManifestHash: manifestHash,
             status: "needs-steps",
           });
@@ -292,7 +291,7 @@ const setUp = appBase
         await allowApp(apps, result.slug, loaded.value, signal);
       }
     }
-    const status = (await readConnection(result.slug))?.status;
+    const status = (await apps.connections.get(result.slug))?.status;
     return { ...result, signsIn: status === "needs-sign-in" };
   });
 
@@ -312,14 +311,16 @@ const dismiss = appBase
       slug: AppSlugSchema,
     }),
   )
-  .handler(async ({ input: { hosts, plan, slug } }) => {
+  .handler(async ({ context, input: { hosts, plan, slug } }) => {
+    const { apps } = context.services;
+
     if (plan !== undefined) {
-      await appChanged(slug, { event: "declined", plan });
+      await appChanged(apps, slug, { event: "declined", plan });
     } else if (hosts !== undefined) {
-      await recordHostsAnswered(slug, hosts, "declined");
-      await appChanged(slug, { event: "declined", hosts });
+      await recordHostsAnswered(apps, slug, hosts, "declined");
+      await appChanged(apps, slug, { event: "declined", hosts });
     } else {
-      await settleConnection(slug, { status: "declined" });
+      await settleConnection(apps, slug, { status: "declined" });
     }
   });
 
@@ -330,10 +331,12 @@ const dismiss = appBase
  * shows the new place for the user to confirm.
  */
 async function requireShownOrigin({
+  apps,
   errors,
   origin,
   slug,
 }: {
+  apps: Pick<WorkspaceAppsConfig, "connections">;
   errors: {
     API_ERROR: (options: { message: string }) => Error;
     NOT_FOUND: (options: { message: string }) => Error;
@@ -344,7 +347,7 @@ async function requireShownOrigin({
   const app = await appNamed(slug, errors);
   const current = credentialOrigin(app.manifest);
   if (current !== origin) {
-    await appChanged(slug);
+    await appChanged(apps, slug);
     throw errors.API_ERROR({
       message: `The app now points at ${current} instead of ${origin}. Check the new address before going on.`,
     });
@@ -402,7 +405,7 @@ async function requireShownHosts({
 }): Promise<string[]> {
   const asked = await otherKeyHosts(apps, slug, manifest);
   if (asked.some((address) => !shown.includes(address))) {
-    await appChanged(slug);
+    await appChanged(apps, slug);
     throw errors.API_ERROR({
       message: `The app now sends its key to ${asked.join(" and ")} too. Check the new address before going on.`,
     });
@@ -429,7 +432,7 @@ async function keepTestedKeys(
 ): Promise<void> {
   await saveGivenKeys(apps, slug, given);
   const isStill = watchSignIn(slug);
-  await recordConnection(slug, () =>
+  await recordConnection(apps, slug, () =>
     isStill()
       ? {
           account,
@@ -484,6 +487,7 @@ const setCredential = appBase
     // A key is approved for the origin the card showed, and goes nowhere
     // else: a manifest pointed elsewhere later asks again.
     const { manifest, manifestHash } = await requireShownOrigin({
+      apps,
       errors,
       origin,
       slug,
@@ -511,7 +515,8 @@ const setCredential = appBase
         })
       : undefined;
     if (tried !== undefined) {
-      const wasRefused = (await readConnection(slug))?.keyRefused === true;
+      const wasRefused =
+        (await apps.connections.get(slug))?.keyRefused === true;
       if (tried.keyRefused) {
         return { outcome: wasRefused ? "refused-again" : "refused" } as const;
       }
@@ -538,7 +543,7 @@ const setCredential = appBase
       );
     } else {
       await saveGivenKeys(apps, slug, { hosts, keys, origin });
-      await forgetAccount(slug);
+      await forgetAccount(apps, slug);
       report = await runAppTest({
         apps,
         signal: withDeadline(signal, 60_000),
@@ -546,14 +551,14 @@ const setCredential = appBase
       });
     }
     if (report.passed) {
-      await appChanged(slug, {
+      await appChanged(apps, slug, {
         detail: "the key was tested and works",
         event: "connected",
       });
       return { outcome: "saved" } as const;
     }
     const failure = report.checks.find((check) => check.status === "fail");
-    await appChanged(slug, {
+    await appChanged(apps, slug, {
       detail: failure?.detail.split("\n")[0],
       event: "failed",
     });
@@ -580,6 +585,8 @@ const allowKeyHosts = appBase
     }),
   )
   .handler(async ({ context, errors, input }) => {
+    const { apps } = context.services;
+
     const { chatId, hosts, origin, slug } = input;
     if (hosts.some((host) => keyAddress(host) !== host)) {
       throw new ORPCError("BAD_REQUEST", {
@@ -587,6 +594,7 @@ const allowKeyHosts = appBase
       });
     }
     const { manifest, name } = await requireShownOrigin({
+      apps,
       errors,
       origin,
       slug,
@@ -600,13 +608,13 @@ const allowKeyHosts = appBase
         origin,
       }))
     ) {
-      await appChanged(slug);
+      await appChanged(apps, slug);
       throw errors.API_ERROR({
         message: `${name} has no saved key to send there.`,
       });
     }
-    await recordHostsAnswered(slug, hosts, "allowed");
-    await appChanged(slug, { event: "connected", hosts });
+    await recordHostsAnswered(apps, slug, hosts, "allowed");
+    await appChanged(apps, slug, { event: "connected", hosts });
   });
 
 /**
@@ -635,6 +643,7 @@ const replaceCredential = appBase
 
     const { key, origin, slug } = input;
     const { manifest, manifestHash } = await requireShownOrigin({
+      apps,
       errors,
       origin,
       slug,
@@ -679,13 +688,15 @@ const replaceCredential = appBase
  */
 const disconnect = appBase
   .input(z.object({ slug: AppSlugSchema }))
-  .handler(async ({ input: { slug } }) => {
+  .handler(async ({ context, input: { slug } }) => {
+    const { apps } = context.services;
+
     const loaded = await loadApp(slug);
     const app = loaded.isOk() ? loaded.value : undefined;
     if (splitWay(slug).way === undefined) {
-      await disconnectWholeApp(slug);
+      await disconnectWholeApp(apps, slug);
     } else {
-      await disconnectApp(app?.slug ?? slug);
+      await disconnectApp(apps, app?.slug ?? slug);
     }
     recordAction({
       did: "disconnected",
@@ -712,18 +723,20 @@ function actionName(slug: AppSlug, app: AppInfo | undefined): string {
 const remove = appBase
   .input(z.object({ slug: AppSlugSchema }))
   .output(z.object({ service: z.string().optional() }))
-  .handler(async ({ input: { slug } }) => {
+  .handler(async ({ context, input: { slug } }) => {
+    const { apps } = context.services;
+
     const loaded = await loadApp(slug);
     const app = loaded.isOk() ? loaded.value : undefined;
     const service =
       app !== undefined && splitWay(slug).way === undefined
         ? catalogEntryForApp(slug, app.manifest)?.slug
         : undefined;
-    await disconnectWholeApp(slug, { event: "removed" });
-    await forgetSharedLook(slug);
+    await disconnectWholeApp(apps, slug, { event: "removed" });
+    await forgetSharedLook(apps, slug);
     await removeApp(slug);
     await removeLocalServer(slug);
-    await appChanged(slug);
+    await appChanged(apps, slug);
     recordAction({
       did: "removed",
       kind: "app",
@@ -776,6 +789,7 @@ const startOAuth = appBase
       return { status: "set-up-again" as const };
     }
     await requireShownOrigin({
+      apps,
       errors,
       origin: input.origin,
       slug: input.slug,
@@ -823,8 +837,8 @@ const startOAuth = appBase
  */
 const cancelOAuth = appBase
   .input(z.object({ slug: AppSlugSchema }))
-  .handler(async ({ input }) => {
-    await stopSignIn(input.slug);
+  .handler(async ({ context, input }) => {
+    await stopSignIn(context.services.apps, input.slug);
   });
 
 /**
@@ -850,6 +864,8 @@ const addConnection = appBase
   .input(z.object({ id: z.string(), slug: AppSlugSchema }))
   .output(z.object({ signsIn: z.boolean(), slug: z.string() }))
   .handler(async ({ context, errors, input, signal }) => {
+    const { apps } = context.services;
+
     const added = await addWay(context.services.apps, input.slug, input.id, {
       signal,
     });
@@ -861,8 +877,8 @@ const addConnection = appBase
             : `${(await appNamed(input.slug, errors)).name} has no other way to connect.`,
       });
     }
-    await appChanged(added.slug);
-    const status = (await readConnection(added.slug))?.status;
+    await appChanged(apps, added.slug);
+    const status = (await apps.connections.get(added.slug))?.status;
     return { signsIn: status === "needs-sign-in", slug: added.slug };
   });
 
@@ -879,10 +895,12 @@ const addSite = appBase
     }),
   )
   .output(z.object({ slug: z.string() }))
-  .handler(async ({ input }) => {
-    const { slug } = await setUpSite(input);
+  .handler(async ({ context, input }) => {
+    const { apps } = context.services;
+
+    const { slug } = await setUpSite({ apps, ...input });
     await addAppToWorkspace(slug);
-    await appChanged(slug);
+    await appChanged(apps, slug);
     return { slug };
   });
 
@@ -941,18 +959,21 @@ const setLook = appBase
       slug: AppSlugSchema,
     }),
   )
-  .handler(async ({ input: { mark, name, slug } }) => {
+  .handler(async ({ context, input: { mark, name, slug } }) => {
+    const { apps } = context.services;
+
     const loaded = await loadApp(slug);
     const isWhose =
       name !== undefined &&
       /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(name) &&
       loaded.isOk() &&
-      accountLabel(loaded.value, await readConnection(slug)) === undefined;
+      accountLabel(loaded.value, await apps.connections.get(slug)) ===
+        undefined;
     if (isWhose) {
-      await nameAppAccount(slug, name).catch(badRequestIfRefused);
+      await nameAppAccount(apps, slug, name).catch(badRequestIfRefused);
     }
     if (mark !== undefined || (name !== undefined && !isWhose)) {
-      await setAccountLook(slug, {
+      await setAccountLook(apps, slug, {
         ...(mark && {
           mark:
             mark.type === "picture"
@@ -965,7 +986,7 @@ const setLook = appBase
         ...(name !== undefined && !isWhose && { name }),
       }).catch(badRequestIfRefused);
     }
-    await appChanged(slug);
+    await appChanged(apps, slug);
   });
 
 /** The person giving an app they added another name: refused for one the directory names. */
@@ -976,9 +997,9 @@ const rename = appBase
       slug: AppSlugSchema,
     }),
   )
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
     await renameApp(input.slug, input.name).catch(badRequestIfRefused);
-    await appChanged(input.slug);
+    await appChanged(context.services.apps, input.slug);
   });
 
 /** The red/green loop, from the app's page. */
@@ -990,7 +1011,7 @@ const test = appBase
       signal: withDeadline(signal, 60_000),
       slug: input.slug,
     });
-    await appChanged(input.slug);
+    await appChanged(context.services.apps, input.slug);
     return report;
   });
 

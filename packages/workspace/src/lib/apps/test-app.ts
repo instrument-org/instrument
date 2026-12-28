@@ -14,7 +14,6 @@ import { bundledMacApp } from "./bundled-mac-app";
 import {
   type AppConnection,
   type ConnectionPatch,
-  readConnection,
   recordConnection,
 } from "./connection";
 import {
@@ -163,7 +162,11 @@ export async function runAppTest({
 
   if (app.manifest.type === "web") {
     return finishWeb(
-      await testWebApp({ app: { ...app, manifest: app.manifest }, checks }),
+      await testWebApp({
+        apps,
+        app: { ...app, manifest: app.manifest },
+        checks,
+      }),
     );
   }
   const signIn = commandSignInFor(app.manifest);
@@ -373,6 +376,7 @@ export async function runAppTest({
       return finish(report());
     }
     const mcpResult = await withAppMcpClient({
+      apps,
       keys,
       manifest,
       manifestHash: app.manifestHash,
@@ -526,7 +530,7 @@ export async function runAppTest({
       ...(await stepProbesHere(way)),
       taken: stepsTakenAmong(
         way,
-        (await readConnection(tested.slug))?.stepsTaken,
+        (await apps.connections.get(tested.slug))?.stepsTaken,
       ),
     });
     return states.find(
@@ -545,7 +549,7 @@ export async function runAppTest({
     result: AppTestReport,
     patch: (current?: AppConnection) => ConnectionPatch,
   ): Promise<AppTestReport> {
-    const connection = await recordConnection(slug, (current) =>
+    const connection = await recordConnection(apps, slug, (current) =>
       isStill() ? patch(current) : undefined,
     );
     return connection === undefined ? dropped(result) : result;
@@ -600,7 +604,8 @@ export async function runAppTest({
       : { kind: "unsupported" as const };
     const cannot = commandCannotConnect(entry, standing);
     const isApproved =
-      (await readConnection(slug))?.approvedManifestHash === app.manifestHash;
+      (await apps.connections.get(slug))?.approvedManifestHash ===
+      app.manifestHash;
     checks.push(
       cannot !== undefined
         ? { name: "command", ...failure(cannot) }
@@ -717,9 +722,11 @@ function accountNamed(
  * Whether that session still holds shows only when a page loads.
  */
 async function testWebApp({
+  apps,
   app,
   checks,
 }: {
+  apps: Pick<WorkspaceAppsConfig, "connections">;
   app: AppInfo & { manifest: WebAppManifest };
   checks: AppTestCheck[];
 }): Promise<AppTestReport> {
@@ -733,7 +740,7 @@ async function testWebApp({
     name: "guide",
     status: "pass",
   });
-  const connection = await readConnection(slug);
+  const connection = await apps.connections.get(slug);
   checks.push(await webCredentialCheck({ app, connection }));
   const findings = scanAppRecord({
     keys: [],

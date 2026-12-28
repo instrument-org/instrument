@@ -110,7 +110,7 @@ describe("setUpFromDirectory", () => {
 
   it("sets a second account up beside the first", async () => {
     await setUpFromDirectory({ apps, slug: "notion" });
-    await recordConnection("notion", { status: "connected" });
+    await recordConnection(apps, "notion", { status: "connected" });
 
     expect(await setUpFromDirectory({ apps, slug: "notion" })).toEqual({
       kind: "set-up",
@@ -138,7 +138,7 @@ describe("setUpFromDirectory", () => {
     });
     onTestFinished(resetServedAppCatalog);
     await setUpFromDirectory({ apps, slug: "google-drive" });
-    await recordConnection("google-drive", { status: "connected" });
+    await recordConnection(apps, "google-drive", { status: "connected" });
     await setUpFromDirectory({ apps, slug: "google-drive" });
 
     expect(await manifestOf("google-drive")).toMatchObject({
@@ -172,7 +172,7 @@ describe("setUpFromDirectory", () => {
         url: "https://fig-mcp.instacart.com/mcp",
       },
     });
-    await recordConnection("instacart", {
+    await recordConnection(apps, "instacart", {
       error: "Incompatible auth server",
       status: "failed",
     });
@@ -222,7 +222,7 @@ describe("setUpFromDirectory", () => {
         url: "https://mcp.slack.com/mcp",
       },
     });
-    await recordConnection(AppSlugSchema.parse("slack"), {
+    await recordConnection(apps, AppSlugSchema.parse("slack"), {
       status: "connected",
     });
 
@@ -403,7 +403,7 @@ describe("a key beside the sign-in", () => {
   it("leaves an app that has connected as it is", async () => {
     serveGithubWithSignIn();
     await setUpFromDirectory({ apps, slug: "github" });
-    await recordConnection("github", { status: "connected" });
+    await recordConnection(apps, "github", { status: "connected" });
 
     expect(
       await switchWayIn(apps, AppSlugSchema.parse("github"), "token"),
@@ -469,7 +469,7 @@ describe("addWay", () => {
       },
     });
     if (connected) {
-      await recordConnection("plotwise", { status: "connected" });
+      await recordConnection(apps, "plotwise", { status: "connected" });
     }
   }
 
@@ -544,7 +544,7 @@ describe("addWay", () => {
 
   it("hands over its guide with nothing a site alone would have", async () => {
     await setUpFromDirectory({ apps, slug: "asana", way: "site" });
-    await recordConnection("asana", { status: "connected" });
+    await recordConnection(apps, "asana", { status: "connected" });
     const guide = async () => readAppGuide(AppSlugSchema.parse("asana"));
     const alone = await guide();
     expect(alone).toContain(" call or request reaches it.");
@@ -639,7 +639,7 @@ describe("addWay", () => {
   it("leaves a connected way on the setup it has", async () => {
     await plotwise({ api: KEYED });
     await addWay(apps, "plotwise", "api");
-    await recordConnection("plotwise.api", { status: "connected" });
+    await recordConnection(apps, "plotwise.api", { status: "connected" });
 
     await plotwise({
       api: { ...KEYED, endpoint: "https://v2.plotwise.example" },
@@ -762,6 +762,7 @@ describe("setUpSite", () => {
   it("writes a web app at a plain http address on the local network, with its port", async () => {
     expect(
       await setUpSite({
+        apps,
         name: "Home Assistant",
         url: "http://homeassistant.local:8123/lovelace/0",
       }),
@@ -774,7 +775,11 @@ describe("setUpSite", () => {
 
   it("writes a web app at the page's origin, named, waiting on a sign-in", async () => {
     expect(
-      await setUpSite({ name: "G2", url: "https://www.g2.com/categories/crm" }),
+      await setUpSite({
+        apps,
+        name: "G2",
+        url: "https://www.g2.com/categories/crm",
+      }),
     ).toEqual({ slug: "g2" });
     const app = (await loadApp("g2"))._unsafeUnwrap();
     expect({ manifest: app.manifest, name: app.name }).toMatchInlineSnapshot(`
@@ -796,25 +801,35 @@ describe("setUpSite", () => {
     // The directory's own slug would make the app read as its service.
     { name: "Linear", slug: "linear-2" },
   ])("slugs $name as $slug", async ({ name, slug }) => {
-    expect(await setUpSite({ name, url: "https://example.com/" })).toEqual({
+    expect(
+      await setUpSite({ apps, name, url: "https://example.com/" }),
+    ).toEqual({
       slug,
     });
   });
 
   it("numbers a slug another app has", async () => {
-    await setUpSite({ name: "Acme", url: "https://acme.example/" });
+    await setUpSite({ apps, name: "Acme", url: "https://acme.example/" });
 
     expect(
-      await setUpSite({ name: "Acme", url: "https://shop.acme.example/" }),
+      await setUpSite({
+        apps,
+        name: "Acme",
+        url: "https://shop.acme.example/",
+      }),
     ).toEqual({ slug: "acme-2" });
   });
 
   it("takes up a web app already at the origin rather than adding another", async () => {
-    await setUpSite({ name: "Acme", url: "https://acme.example/" });
-    await recordConnection("acme", { status: "declined" });
+    await setUpSite({ apps, name: "Acme", url: "https://acme.example/" });
+    await recordConnection(apps, "acme", { status: "declined" });
 
     expect(
-      await setUpSite({ name: "Other", url: "https://acme.example/pricing" }),
+      await setUpSite({
+        apps,
+        name: "Other",
+        url: "https://acme.example/pricing",
+      }),
     ).toEqual({ slug: "acme" });
     expect((await loadApp("acme"))._unsafeUnwrap().name).toBe("Acme");
     expect((await apps.connections.get("acme"))?.status).toBe("needs-sign-in");

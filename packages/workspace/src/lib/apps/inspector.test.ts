@@ -14,7 +14,7 @@ import {
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
-import { readConnection, recordConnection } from "./connection";
+import { recordConnection } from "./connection";
 import { saveGivenKeys } from "./credential-origin";
 import { inspectorTools, runInspectorRead } from "./inspector";
 import { runAppTest } from "./test-app";
@@ -142,7 +142,7 @@ describe("the inspector's calls to an MCP app", () => {
     await expect(look("keyed.tools")).resolves.toMatchObject({
       kind: "needs-key",
     });
-    expect((await readConnection("keyed"))?.status).toBe("needs-key");
+    expect((await apps.connections.get("keyed"))?.status).toBe("needs-key");
   });
 
   it("says an app that is not here, or not an MCP app, is not found", async () => {
@@ -191,7 +191,7 @@ describe("an app's key the service refuses", () => {
       setup: { auth: { kind: "bearer" }, type: "mcp", url: `${origin}/mcp` },
     });
     await giveKey("first");
-    await recordConnection("keyed", { status: "connected" });
+    await recordConnection(apps, "keyed", { status: "connected" });
   });
 
   afterEach(async () => {
@@ -224,7 +224,7 @@ describe("an app's key the service refuses", () => {
   it.each(refusals)("takes the app off connected, from %s", async (_, run) => {
     await run();
 
-    expect((await readConnection("keyed"))?.status).not.toBe("connected");
+    expect((await apps.connections.get("keyed"))?.status).not.toBe("connected");
   });
 
   it("leaves an app the inspector is only forbidden connected", async () => {
@@ -232,7 +232,7 @@ describe("an app's key the service refuses", () => {
 
     await look("keyed");
 
-    expect((await readConnection("keyed"))?.status).toBe("connected");
+    expect((await apps.connections.get("keyed"))?.status).toBe("connected");
   });
 
   it.each(refusals)(
@@ -242,7 +242,7 @@ describe("an app's key the service refuses", () => {
 
       await run();
 
-      expect((await readConnection("keyed"))?.status).toBe("connected");
+      expect((await apps.connections.get("keyed"))?.status).toBe("connected");
     },
   );
 });

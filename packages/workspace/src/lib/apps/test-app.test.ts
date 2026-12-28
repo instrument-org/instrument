@@ -228,7 +228,7 @@ describe("an API app's key", () => {
     };
     await putApp(slug, "Keyed", manifest);
     vi.mocked(withAppMcpClient).mockImplementationOnce(async () => {
-      await disconnectApp(slug);
+      await disconnectApp(apps, slug);
       return answered([]);
     });
 
@@ -245,7 +245,7 @@ describe("an API app's key", () => {
       url: `${approved.origin}/mcp`,
     });
     vi.mocked(withAppMcpClient).mockImplementationOnce(async () => {
-      await disconnectApp(slug);
+      await disconnectApp(apps, slug);
       return answered([]);
     });
 

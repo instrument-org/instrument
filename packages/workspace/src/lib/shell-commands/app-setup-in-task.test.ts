@@ -219,7 +219,7 @@ describe("app documents from a task", () => {
     ]);
     expect(made.exitCode).toBe(0);
     const { manifestHash } = (await loadApp("task-docs"))._unsafeUnwrap();
-    await recordConnection("task-docs", {
+    await recordConnection(apps, "task-docs", {
       connectedAt: 1,
       manifestHash,
       status: "connected",

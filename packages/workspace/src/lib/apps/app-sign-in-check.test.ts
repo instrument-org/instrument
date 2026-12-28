@@ -4,7 +4,6 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { noteConnection, resetConnectionDrops } from "../connection-drops";
 import { setWorkspaceInFront } from "../in-front";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import { forgetThenPublish, startAppSignInChecks } from "./app-sign-in-check";
 import { forgetRemovedApps } from "./connection";
@@ -18,6 +17,7 @@ vi.mock(import("./sign-in-lost"), async (importOriginal) => ({
   checkAppSignIns: vi.fn(),
 }));
 
+const apps = createMemoryAppsConfig();
 const asked = vi.mocked(checkAppSignIns);
 
 beforeEach(() => {
@@ -34,7 +34,7 @@ afterEach(() => {
 /** Runs the checks on a clock the test moves. */
 function start() {
   vi.useFakeTimers({ now: ms("1 day") });
-  onTestFinished(startAppSignInChecks());
+  onTestFinished(startAppSignInChecks(apps));
 }
 
 it("asks at the start, then as a window comes forward once the last look is stale", async () => {
@@ -80,16 +80,10 @@ it("counts a look that couldn't read what is stored as none, and asks again", as
 
 it("forgets an app removed before the start and one removed since, and publishes where the others stand", async () => {
   vi.spyOn(console, "info").mockReturnValue();
-  const { apps } = getWorkspaceConfig();
   const { deviceId } = workspacePlaces();
   await forgetApps();
-  await forgetRemovedApps();
-  const config = createMemoryAppsConfig();
-  setWorkspaceConfig({ ...getWorkspaceConfig(), apps: config });
-  onTestFinished(async () => {
-    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
-    await forgetApps();
-  });
+  await forgetRemovedApps(apps);
+  onTestFinished(forgetApps);
   const setup = {
     auth: { kind: "none" },
     type: "mcp",
@@ -97,7 +91,7 @@ it("forgets an app removed before the start and one removed since, and publishes
   };
   for (const slug of ["notes", "plans", "tasks"]) {
     await seedApp(slug, { name: slug, setup });
-    await config.connections.change(slug, () => ({
+    await apps.connections.change(slug, () => ({
       status: "connected",
       updatedAt: 1,
     }));
@@ -107,15 +101,15 @@ it("forgets an app removed before the start and one removed since, and publishes
     store.apply([{ key: appKey(AppSlugSchema.parse(slug)), t: "del" }]);
   await remove("notes");
 
-  await forgetThenPublish();
+  await forgetThenPublish(apps);
 
-  expect(await config.storedFor()).toEqual(["plans", "tasks"]);
+  expect(await apps.storedFor()).toEqual(["plans", "tasks"]);
   expect(store.get(`sign-in/${deviceId}/plans`)).toMatchObject({
     status: "connected",
   });
 
   await remove("plans");
   await vi.waitFor(async () => {
-    expect(await config.storedFor()).toEqual(["tasks"]);
+    expect(await apps.storedFor()).toEqual(["tasks"]);
   });
 });

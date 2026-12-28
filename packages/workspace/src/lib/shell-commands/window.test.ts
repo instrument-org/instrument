@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { createCommandContext, EMPTY_BYTES, InMemoryFs } from "just-bash";
 import os from "node:os";
 import path from "node:path";
@@ -43,6 +44,8 @@ import { browserTargetOf } from "../../types";
 import { createWindowCommand } from "./window";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+
+const apps = createMemoryAppsConfig();
 
 const workspace = recordingWorkspace();
 
@@ -640,7 +643,7 @@ function run(
     chatId,
     layout,
     role: options.role ?? "chat",
-    services: createMockServices({ ...NO_APP, workspace }),
+    services: createMockServices({ ...NO_APP, apps, workspace }),
     sessionId: options.sessionId ?? StoreId.newSessionId(),
   }).execute(
     args,

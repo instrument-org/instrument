@@ -268,7 +268,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     const serve = vi.mocked(fetch).getMockImplementation();
     vi.mocked(fetch).mockImplementation(async (input, init) => {
       if (String(input) === "https://graph.microsoft.com/v1.0/me") {
-        await disconnectApp(slug);
+        await disconnectApp(apps, slug);
       }
       return serve?.(input, init) ?? new Response(null, { status: 404 });
     });
@@ -296,7 +296,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     const page = browser.comeBack({ code: "the-code", state });
     await held.reached;
 
-    await disconnectApp(slug);
+    await disconnectApp(apps, slug);
     held.release();
 
     expect(await page).toEqual({ kind: "expired" });
@@ -394,7 +394,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       slug,
     });
     const { manifestHash } = (await loadApp(slug))._unsafeUnwrap();
-    await recordConnection(slug, {
+    await recordConnection(apps, slug, {
       connectedAt: 1,
       manifestHash,
       status: "connected",
@@ -595,7 +595,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
         slug,
       });
       const { manifestHash } = (await loadApp(slug))._unsafeUnwrap();
-      await recordConnection(slug, {
+      await recordConnection(apps, slug, {
         connectedAt: 1,
         manifestHash,
         status: "connected",
@@ -633,7 +633,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     });
 
     it.each([
-      ["stopped", () => stopSignIn(added)],
+      ["stopped", () => stopSignIn(apps, added)],
       [
         "refused",
         (state: string) => browser.comeBack({ code: "a-wrong-code", state }),

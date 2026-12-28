@@ -1903,6 +1903,7 @@ export function createAgentBrowserCommand({
                     sessionId,
                   }),
                   await signedOutAppSiteNote({
+                    apps: services.apps,
                     browser: workspaceConfig.browser,
                     role,
                     sessionId,

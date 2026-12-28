@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { createCommandContext, EMPTY_BYTES, InMemoryFs } from "just-bash";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -42,6 +43,8 @@ import { installReporter } from "../reporter";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+
+const apps = createMemoryAppsConfig();
 
 const workspace = recordingWorkspace();
 
@@ -136,7 +139,7 @@ async function run(
   return createAgentBrowserCommand({
     chatId,
     layout: await sessionLayout({ chatId, sessionId }),
-    services: createMockServices(),
+    services: createMockServices({ apps }),
     sessionId,
   }).execute(args, ctx);
 }
@@ -268,7 +271,7 @@ describe("a tab on an HTML file", () => {
     await createAgentBrowserCommand({
       chatId: CHAT_ID,
       layout: await sessionLayout({ chatId: CHAT_ID, sessionId: TASK_SESSION }),
-      services: createMockServices(),
+      services: createMockServices({ apps }),
       sessionId: TASK_SESSION,
     }).execute(["tab", page], ctx);
 
@@ -467,7 +470,7 @@ describe("a task's tab", () => {
           chatId: CHAT_ID,
           sessionId: TASK_SESSION,
         }),
-        services: createMockServices(),
+        services: createMockServices({ apps }),
         sessionId: TASK_SESSION,
       }).execute(args, ctx);
       const ran = (await agentBrowserRuns()).map(({ args: given }) =>
@@ -594,7 +597,7 @@ describe("tab new on a site the group has a tab on", () => {
     await createAgentBrowserCommand({
       chatId: CHAT_ID,
       layout: await sessionLayout({ chatId: CHAT_ID, sessionId: TASK_SESSION }),
-      services: createMockServices(),
+      services: createMockServices({ apps }),
       sessionId: TASK_SESSION,
     }).execute(args, ctx);
     return (await agentBrowserRuns()).map(({ args: given }) =>
@@ -652,7 +655,7 @@ describe("open in a tab on another Google account than the address", () => {
     await createAgentBrowserCommand({
       chatId: CHAT_ID,
       layout: await sessionLayout({ chatId: CHAT_ID, sessionId: TASK_SESSION }),
-      services: createMockServices(),
+      services: createMockServices({ apps }),
       sessionId: TASK_SESSION,
     }).execute(args, ctx);
     return (await agentBrowserRuns()).map(({ args: given }) =>

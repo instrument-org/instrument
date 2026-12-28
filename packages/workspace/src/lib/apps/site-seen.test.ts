@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
-import { readConnection, recordConnection, recordSiteSeen } from "./connection";
+import { recordConnection, recordSiteSeen } from "./connection";
 import { createMemoryAppsConfig } from "./memory-config";
 import { setUpFromDirectory } from "./set-up";
 import { loadApp } from "./store";
@@ -26,7 +26,7 @@ afterEach(async () => {
 
 async function seen(slug: string, state: "signed-in" | "signed-out") {
   const app = (await loadApp(slug))._unsafeUnwrap();
-  return recordSiteSeen(slug, {
+  return recordSiteSeen(apps, slug, {
     by: "chat",
     manifest: app.manifest,
     manifestHash: app.manifestHash,
@@ -57,11 +57,14 @@ describe("recordSiteSeen", () => {
 
   it("leaves a direct connection as it is", async () => {
     await setUpFromDirectory({ apps, slug: "linear" });
-    await recordConnection("linear", { status: "connected", toolCount: 12 });
+    await recordConnection(apps, "linear", {
+      status: "connected",
+      toolCount: 12,
+    });
 
     await seen("linear", "signed-out");
 
-    expect(await readConnection("linear")).toMatchObject({
+    expect(await apps.connections.get("linear")).toMatchObject({
       site: { by: "chat", state: "signed-out" },
       status: "connected",
       toolCount: 12,
@@ -72,9 +75,11 @@ describe("recordSiteSeen", () => {
     await setUpFromDirectory({ apps, slug: "linear" });
     await seen("linear", "signed-in");
 
-    await recordConnection("linear", { status: "connected" });
+    await recordConnection(apps, "linear", { status: "connected" });
 
-    expect((await readConnection("linear"))?.site?.state).toBe("signed-in");
+    expect((await apps.connections.get("linear"))?.site?.state).toBe(
+      "signed-in",
+    );
   });
 
   it("keeps what is seen under a further connection's name on its app, which has the site", async () => {
@@ -90,10 +95,10 @@ describe("recordSiteSeen", () => {
 
     await seen("linear.tools", "signed-in");
 
-    expect(await readConnection("linear")).toMatchObject({
+    expect(await apps.connections.get("linear")).toMatchObject({
       site: { by: "chat", state: "signed-in" },
       status: "connected",
     });
-    expect(await readConnection("linear.tools")).toBeUndefined();
+    expect(await apps.connections.get("linear.tools")).toBeUndefined();
   });
 });

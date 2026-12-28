@@ -26,11 +26,7 @@ import { chatDir } from "../record-folders";
 import { ChatRecords, writingChatRecords } from "../records/chat-records";
 import { newDeviceId } from "../records/device-id";
 import { appEventOf } from "./changed";
-import {
-  type AppConnectionStatus,
-  disconnectWholeApp,
-  readConnection,
-} from "./connection";
+import { type AppConnectionStatus, disconnectWholeApp } from "./connection";
 import { startAppEvents } from "./events";
 import { AppSlugSchema } from "./manifest";
 import { createMemoryAppsConfig } from "./memory-config";
@@ -239,7 +235,7 @@ async function chatWithCard({
 }
 
 async function setStatus(slug: string, status: AppConnectionStatus) {
-  const was = await readConnection(slug);
+  const was = await apps.connections.get(slug);
   await apps.connections.change(slug, () => ({
     ...was,
     ...(status === "connected" ? { account: "you@example.com" } : {}),
@@ -254,7 +250,7 @@ async function answerRow(
   event: "connected" | "declined" | "failed",
 ) {
   await setStatus(slug, event);
-  publisher.publish("app.event", await appEventOf(slug, { event }));
+  publisher.publish("app.event", await appEventOf(apps, slug, { event }));
   await new Promise((resolve) => setTimeout(resolve, 20));
 }
 
@@ -544,8 +540,8 @@ describe("Not now from another computer", () => {
     await driveAsks(chatId, createMockServices({ apps, workspace }));
     await new Promise((resolve) => setTimeout(resolve, 40));
 
-    expect((await readConnection("docs"))?.status).toBe("declined");
-    expect((await readConnection("gmail"))?.status).toBe("declined");
+    expect((await apps.connections.get("docs"))?.status).toBe("declined");
+    expect((await apps.connections.get("gmail"))?.status).toBe("declined");
     expect(
       wakes()
         .filter((wake) => wake.chatId === chatId)
@@ -604,8 +600,8 @@ describe("Not now from another computer", () => {
       stop();
     }
 
-    expect((await readConnection("drive"))?.status).toBe("declined");
-    expect((await readConnection("gmail"))?.status).toBe("connected");
+    expect((await apps.connections.get("drive"))?.status).toBe("declined");
+    expect((await apps.connections.get("gmail"))?.status).toBe("connected");
     expect(await openAsks(chatId)).toEqual([]);
     expect(wakes().filter((wake) => wake.chatId === chatId)).toHaveLength(1);
     expect(writes).toBeLessThan(8);
@@ -698,7 +694,7 @@ describe("a card's row asking for X's Grok plan", () => {
     });
 
     expect(await openAsks(chatId)).toEqual([]);
-    expect((await readConnection("x"))?.status).toBe("connected");
+    expect((await apps.connections.get("x"))?.status).toBe("connected");
   });
 
   it("waits again for the plan signed in from the folded card's row", async () => {
@@ -748,7 +744,7 @@ describe("a card's row asking for X's Grok plan", () => {
     await driveAsks(chatId, createMockServices({ apps, workspace }));
     await new Promise((resolve) => setTimeout(resolve, 40));
 
-    expect((await readConnection("x"))?.status).toBe("connected");
+    expect((await apps.connections.get("x"))?.status).toBe("connected");
     expect(await openAsks(chatId)).toEqual([]);
     expect(xEvents(chatId)).toEqual([
       { event: "declined", plan: "grok", slug: "x" },
@@ -800,7 +796,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
         undefined,
       );
     }
-    const connection = await readConnection("shelfmark");
+    const connection = await apps.connections.get("shelfmark");
     woken.mockClear();
     return { chatId, connection, sessionId };
   }
@@ -824,7 +820,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
   ) => {
     publisher.publish(
       "app.event",
-      await appEventOf("shelfmark", { event, ...(hosts && { hosts }) }),
+      await appEventOf(apps, "shelfmark", { event, ...(hosts && { hosts }) }),
     );
   };
 
@@ -876,7 +872,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
       ]);
     });
     expect(await asked(chatId)).toEqual([]);
-    expect(await readConnection("shelfmark")).toEqual(connection);
+    expect(await apps.connections.get("shelfmark")).toEqual(connection);
 
     // Allow, pressed later on the card left in the chat, is one it waits on.
     await waitInChat("shelfmark", chatId);
@@ -914,7 +910,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
       ]);
     });
     expect(await asked(chatId)).toEqual([]);
-    expect(await readConnection("shelfmark")).toEqual({
+    expect(await apps.connections.get("shelfmark")).toEqual({
       ...connection,
       declinedHosts: [UPLOADS],
     });
@@ -926,7 +922,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
   ] as const)("closes once %s, waking nobody", async (_, event) => {
     const { chatId } = await chatAskingFor(UPLOADS);
 
-    await disconnectWholeApp("shelfmark", { event });
+    await disconnectWholeApp(apps, "shelfmark", { event });
 
     await vi.waitFor(async () => {
       expect(await asked(chatId)).toEqual([]);
@@ -959,7 +955,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
       undefined,
     );
 
-    await disconnectWholeApp("shelfmark");
+    await disconnectWholeApp(apps, "shelfmark");
 
     await vi.waitFor(() => {
       expect(told(chatId)).toEqual([
@@ -984,9 +980,9 @@ describe("a card's row asking for an app's saved key to go further", () => {
       undefined,
     );
 
-    await disconnectWholeApp("linear");
+    await disconnectWholeApp(apps, "linear");
     // One at a time, so the first was dealt with once this one is.
-    await disconnectWholeApp("shelfmark");
+    await disconnectWholeApp(apps, "shelfmark");
 
     await vi.waitFor(async () => {
       expect(await asked(chatId)).toEqual([]);
@@ -1011,7 +1007,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
     );
     expect(await asked(chatId)).toEqual([UPLOADS]);
 
-    await disconnectWholeApp("shelfmark");
+    await disconnectWholeApp(apps, "shelfmark");
 
     await vi.waitFor(async () => {
       expect(await asked(chatId)).toEqual([]);

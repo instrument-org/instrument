@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { type AppEvent, appChanged } from "./changed";
 import { type SignInCookieSite } from "../../schemas/session/message-data-part";
 import { type ChatId } from "../../schemas/chat-id";
@@ -32,12 +33,13 @@ type ConnectionOutcome =
  * the user's doing (connected, declined, or a server refused).
  */
 export async function settleConnection(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: string,
   outcome: ConnectionOutcome,
 ): Promise<void> {
   if (outcome.status === "connected") {
     const at = Date.now();
-    await recordConnection(slug, {
+    await recordConnection(apps, slug, {
       // The person may have signed in as someone else this time.
       account: undefined,
       connectedAt: at,
@@ -51,11 +53,11 @@ export async function settleConnection(
       status: "connected",
     });
   } else {
-    await recordConnection(slug, outcome);
+    await recordConnection(apps, slug, outcome);
   }
   const happened = eventOf(outcome);
   if (happened) {
-    await appChanged(slug, happened);
+    await appChanged(apps, slug, happened);
   }
 }
 
@@ -88,6 +90,7 @@ function eventOf(
  * it is.
  */
 export async function signedInOnSite(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   { manifest, manifestHash, slug }: AppInfo,
   {
     chatId,
@@ -99,7 +102,7 @@ export async function signedInOnSite(
   },
 ): Promise<void> {
   if (manifest.type !== "web") {
-    await recordSiteSeen(slug, {
+    await recordSiteSeen(apps, slug, {
       by: "person",
       manifest,
       manifestHash,
@@ -110,7 +113,7 @@ export async function signedInOnSite(
   if (chatId !== undefined) {
     await waitInChat(slug, chatId);
   }
-  await settleConnection(slug, {
+  await settleConnection(apps, slug, {
     manifestHash,
     ...(cookieSites.length === 0 ? {} : { signInCookieSites: cookieSites }),
     status: "connected",

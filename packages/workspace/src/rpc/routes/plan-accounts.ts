@@ -173,6 +173,8 @@ export const grokAccount = {
         context,
         input: { chatId, forApp, forVideo, opensIn },
       }): Promise<GrokSignInResult | { error: string; outcome: "failed" }> => {
+        const { apps } = context.services;
+
         const config = context.workspaceConfig;
         try {
           if (forApp !== undefined && chatId !== undefined) {
@@ -186,7 +188,7 @@ export const grokAccount = {
             if (forVideo) {
               videoProviderConnected(forVideo);
             }
-            await grokPlanSignedInHere().catch((error: unknown) => {
+            await grokPlanSignedInHere(apps).catch((error: unknown) => {
               config.captureException(
                 new Error("Setting up X after a Grok sign-in failed", {
                   cause: error,
@@ -196,7 +198,7 @@ export const grokAccount = {
             });
           }
           if (result.outcome === "declined" && forApp !== undefined) {
-            await appChanged(forApp, { event: "declined", plan: "grok" });
+            await appChanged(apps, forApp, { event: "declined", plan: "grok" });
           }
           recordSignIn("Grok", result.outcome);
           return result;

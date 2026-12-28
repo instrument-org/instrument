@@ -9,7 +9,6 @@ import { z } from "zod";
 import {
   type AppConnection,
   isConnected,
-  readConnection,
   recordConnection,
   recordSiteSeen,
 } from "../lib/apps/connection";
@@ -294,7 +293,7 @@ async function askFor(
   const { manifest, manifestHash, name, slug } = loaded.value;
   const signIn = commandSignInFor(manifest);
   if (signIn !== undefined) {
-    return askForCommand(signIn, loaded.value);
+    return askForCommand(apps, signIn, loaded.value);
   }
   const entry = catalogEntryForApp(slug, manifest);
   if (
@@ -310,7 +309,7 @@ async function askFor(
   }
   const connection = await connectionAsMacosSays(
     manifest,
-    await readConnection(slug),
+    await apps.connections.get(slug),
   );
   // An app's steps may all be done already, which only running its checks
   // says: then it connects here, with no card, or waits on what it needs
@@ -327,7 +326,7 @@ async function askFor(
         })
       ).passed);
   const waitsOnSteps =
-    hasSteps && (await readConnection(slug))?.status === "needs-steps";
+    hasSteps && (await apps.connections.get(slug))?.status === "needs-steps";
   // X's search runs on the Grok plan, which X asked for with none signed in
   // here asks for once a search needs it: its site is signed in already, or
   // an X tool was refused for want of the plan in this chat lately.
@@ -370,7 +369,7 @@ async function askFor(
       return failure(requested, unseen);
     }
     if (seenSignedIn) {
-      await recordSiteSeen(slug, {
+      await recordSiteSeen(apps, slug, {
         by: "chat",
         manifest,
         manifestHash,
@@ -422,7 +421,7 @@ async function askFor(
   if (kind !== "none") {
     // What the user does on the card or the app's page comes back as an
     // app event, which settles the call's sign-in ask (`lib/apps/events.ts`).
-    await recordConnection(slug, {
+    await recordConnection(apps, slug, {
       // The chat opened the site before asking (refused above otherwise), so
       // asking for a web app's sign-in is its word that it loaded signed out.
       ...(kind === "web"
@@ -596,14 +595,14 @@ async function toSite(
   if (manifest.type === "web") {
     return { slug };
   }
-  const unconnected = await isUnconnected(app);
+  const unconnected = await isUnconnected(apps, app);
   const site = await siteSetup(app);
   if (site === undefined) {
     return failure(`${slug}.site`, noSiteKnown(app, { unconnected }));
   }
   if (beside || !unconnected) {
     if (looked.seenSignedIn) {
-      await recordSiteSeen(slug, {
+      await recordSiteSeen(apps, slug, {
         by: "chat",
         manifest,
         manifestHash,
@@ -612,7 +611,7 @@ async function toSite(
     }
     return {
       name,
-      ...(!isConnected(await readConnection(slug), manifestHash) && {
+      ...(!isConnected(await apps.connections.get(slug), manifestHash) && {
         notConnected: true,
       }),
       ...(looked.seenSignedIn && { seen: true }),
@@ -692,7 +691,7 @@ async function askForAddresses(
     return refused(noKeyToSend(slug));
   }
   if (
-    !isConnected(await readConnection(slug), manifestHash) ||
+    !isConnected(await apps.connections.get(slug), manifestHash) ||
     (await sentAppKeys(apps, slug, manifest)).length === 0
   ) {
     return refused(
@@ -730,10 +729,11 @@ async function askForAddresses(
  * card could only fail.
  */
 async function askForCommand(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   signIn: CommandSignIn,
   { manifest, manifestHash, name, slug }: AppInfo,
 ): Promise<ConnectAppResult> {
-  if (isConnected(await readConnection(slug), manifestHash)) {
+  if (isConnected(await apps.connections.get(slug), manifestHash)) {
     return { name, slug, state: "connected" };
   }
   const standing = canGiveSignIn(signIn)
@@ -743,7 +743,7 @@ async function askForCommand(
   if (cannot !== undefined) {
     return { message: cannot, slug, state: "failure" };
   }
-  await recordConnection(slug, {
+  await recordConnection(apps, slug, {
     account: standing.kind === "signed-in" ? standing.account : undefined,
     // An earlier yes ended with whatever has it asked for again.
     approvedManifestHash: undefined,

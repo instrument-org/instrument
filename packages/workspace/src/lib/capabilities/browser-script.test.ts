@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { okAsync } from "neverthrow";
 import { ChildProcess, spawn, spawnSync } from "node:child_process";
 import { realpathSync, writeSync } from "node:fs";
@@ -31,6 +32,8 @@ import { answerChannel, openScriptChannel } from "./channel";
 import { ensurePythonRuntime } from "./python-runtime";
 import { AGENT_BROWSER_STUB_MESSAGE } from "./stub";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+
+const apps = createMemoryAppsConfig();
 
 // The agent-browser CLI is answered here; `node` and everything else the
 // shell starts run for real. The command starts the CLI through execa on
@@ -216,7 +219,7 @@ function asked() {
 async function shell() {
   return createLocalBashEnv({
     chatId,
-    services: createMockServices(NO_APP),
+    services: createMockServices({ ...NO_APP, apps }),
     sessionId,
   });
 }
@@ -491,7 +494,7 @@ describe("the page a bash call drives", () => {
             await createLocalBashEnv({
               callPartId: step,
               chatId,
-              services: createMockServices(NO_APP),
+              services: createMockServices({ ...NO_APP, apps }),
               sessionId,
             })
           ).exec(run)
@@ -533,11 +536,11 @@ describe("the page a bash call drives", () => {
               createLocalBashEnv({
                 callPartId: step,
                 chatId,
-                services: createMockServices(NO_APP),
+                services: createMockServices({ ...NO_APP, apps }),
                 sessionId,
               }),
             ),
-            services: createMockServices(NO_APP),
+            services: createMockServices({ ...NO_APP, apps }),
             sessionId,
           }),
         );

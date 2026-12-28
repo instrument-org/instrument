@@ -28,14 +28,14 @@ type AppEventLine = SessionMessageDataPart.AppEventDataPart["events"][number];
 
 /** The workspace's apps as a chat's agent is told about them: each one's name and whether it is connected on this computer, its further ways with it. */
 export async function currentChatApps(): Promise<ToldApps> {
-  const { apps: config } = getWorkspaceConfig();
+  const config = getWorkspaceConfig();
   const { deviceId } = workspacePlaces();
   const { apps } = await listApps();
   const everyWay = await withWays(apps);
   const waysOf = waysByApp(everyWay);
   const connections = await connectionsAsMacosSays(
     everyWay,
-    await config.connections.list(),
+    await config.apps.connections.list(),
   );
   return Object.fromEntries(
     await Promise.all(

@@ -60,7 +60,7 @@ async function withInspectorClient<T>({
     status: "needs-key" | "needs-sign-in",
     message: string,
   ) =>
-    recordConnection(slug, (): ConnectionPatch | undefined =>
+    recordConnection(apps, slug, (): ConnectionPatch | undefined =>
       isStill() ? { error: message.slice(0, 300), status } : undefined,
     );
   let keys: Awaited<ReturnType<typeof requireAppKeys>>;
@@ -77,6 +77,7 @@ async function withInspectorClient<T>({
     return { kind: "needs-key" as const, message };
   }
   const result = await withAppMcpClient({
+    apps,
     keys,
     manifest,
     manifestHash,

@@ -56,15 +56,16 @@ export interface SignInOutcome {
  * it are woken through the real app-event path.
  */
 export async function endSignIn(
+  apps: WorkspaceAppsConfig,
   slug: string,
   { detail, ended }: SignInOutcome,
 ): Promise<void> {
-  await recordConnection(slug, {
+  await recordConnection(apps, slug, {
     ...(ended ? { ended } : {}),
     error: detail,
     status: "failed",
   });
-  await appChanged(slug, {
+  await appChanged(apps, slug, {
     detail,
     ...(ended ? { ended } : {}),
     event: "failed",
@@ -95,11 +96,12 @@ export async function answerAddresses(
     );
   }
   await recordHostsAnswered(
+    apps,
     slug,
     hosts,
     answer === "connected" ? "allowed" : "declined",
   );
-  await appChanged(slug, { event: answer, hosts });
+  await appChanged(apps, slug, { event: answer, hosts });
 }
 
 /**
@@ -125,8 +127,8 @@ export async function answerSignIn(
   } = {},
 ): Promise<void> {
   if (answer === "declined") {
-    await recordConnection(slug, { status: "declined" });
-    await appChanged(slug, { event: "declined" });
+    await recordConnection(apps, slug, { status: "declined" });
+    await appChanged(apps, slug, { event: "declined" });
     return;
   }
   const loaded = await loadApp(slug);
@@ -157,7 +159,7 @@ export async function answerSignIn(
       signal: AbortSignal.timeout(30_000),
       slug,
     });
-    await appChanged(slug, {
+    await appChanged(apps, slug, {
       detail: report.passed
         ? "the key was tested and works"
         : report.checks.find((check) => check.status === "fail")?.detail,
@@ -168,7 +170,7 @@ export async function answerSignIn(
   // A command line's card gives leave to use the sign-in the command has,
   // which the app then reads from the command itself.
   if (manifest.type === "cli") {
-    await recordConnection(slug, {
+    await recordConnection(apps, slug, {
       approvedManifestHash: loaded.value.manifestHash,
       status: "needs-approval",
     });
@@ -177,15 +179,17 @@ export async function answerSignIn(
       signal: AbortSignal.timeout(30_000),
       slug,
     });
-    await appChanged(slug, { event: report.passed ? "connected" : "failed" });
+    await appChanged(apps, slug, {
+      event: report.passed ? "connected" : "failed",
+    });
     return;
   }
-  await recordConnection(slug, {
+  await recordConnection(apps, slug, {
     ...(account === undefined ? {} : { account }),
     ...(cookieSites === undefined ? {} : { signInCookieSites: cookieSites }),
     connectedAt: Date.now(),
     manifestHash: loaded.value.manifestHash,
     status: "connected",
   });
-  await appChanged(slug, { event: "connected" });
+  await appChanged(apps, slug, { event: "connected" });
 }

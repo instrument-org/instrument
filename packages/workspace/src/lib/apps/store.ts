@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { APP_NAME, WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import { err, ok, type Result } from "neverthrow";
 import { createHash } from "node:crypto";
@@ -13,7 +14,6 @@ import {
 } from "../synced-store/synced-store";
 import { type SyncedOp } from "../synced-store/synced-record";
 import { macAppNamed } from "../mac-apps/bundled-apps";
-import { getWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import { publisher } from "../../rpc/publisher";
 import { APP_COMMAND } from "../../model-text/commands/app-command";
@@ -1307,13 +1307,14 @@ export async function signInsPublishedBy(device: DeviceId): Promise<string[]> {
  * (`hasConnected`), so the app is marked first and stays listed.
  */
 export async function unpublishSignIn(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   device: DeviceId,
   slug: string,
 ): Promise<void> {
   const key = signInKey(device, slug);
   const store = await appsStore();
   await store.exclusive(async () => {
-    const { connections } = getWorkspaceConfig().apps;
+    const { connections } = apps;
     if (
       store.get(key) === undefined ||
       (await connections.get(slug)) !== undefined

@@ -86,6 +86,8 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { workspacePlaces } from "./workspace-places";
 import { createMockServices } from "../test/helpers/mock-services";
 
+const apps = createMemoryAppsConfig();
+
 /**
  * A deleted chat keeps its folder, so each of these would still find it there
  * if it looked for itself. All of them ask the index (`record-folders.ts`)
@@ -128,7 +130,6 @@ beforeAll(async () => {
           }
         : {},
     ),
-    apps: createMemoryAppsConfig(),
     // Each chat's page is live, and stays.
     browser: {
       ...getWorkspaceConfig().browser,
@@ -147,10 +148,10 @@ beforeAll(async () => {
       path.join(rootDir, "machine"),
     ),
   });
-  startAppEvents(createMockServices({ workspace: workspaceRef }));
+  startAppEvents(createMockServices({ apps, workspace: workspaceRef }));
   context = {
     hasStarted: true,
-    services: createMockServices({ workspace: workspaceRef }),
+    services: createMockServices({ apps, workspace: workspaceRef }),
     workspaceConfig: getWorkspaceConfig(),
     workspaceRef,
   };
@@ -224,7 +225,7 @@ function groupOfChats() {
 }
 
 async function setAppStatus(status: AppConnectionStatus) {
-  await getWorkspaceConfig().apps.connections.change(APP, () => ({
+  await apps.connections.change(APP, () => ({
     status,
     updatedAt: Date.now(),
   }));
@@ -382,7 +383,7 @@ function scopeOf({ id, session }: Made) {
   return {
     chatId: id,
     role: "chat" as const,
-    services: createMockServices({ workspace: workspaceRef }),
+    services: createMockServices({ apps, workspace: workspaceRef }),
     sessionId: session,
   };
 }
@@ -564,7 +565,7 @@ describe("a deleted chat", () => {
               field: "title",
             },
           ],
-          createMockServices({ workspace: workspaceRef }),
+          createMockServices({ apps, workspace: workspaceRef }),
         ).then(({ undone }) => undone),
     ],
     ["chat/children", ({ id }) => listChildTasks(id)],
@@ -585,7 +586,7 @@ describe("a deleted chat", () => {
           chatId: id,
           modelURI: model,
           prompt: "And the lids?",
-          services: createMockServices({ workspace: workspaceRef }),
+          services: createMockServices({ apps, workspace: workspaceRef }),
           sessionId: session,
         }),
     ],
@@ -644,7 +645,7 @@ describe("a deleted chat", () => {
         toBoth(({ id }) =>
           wakeChatForApp(
             [{ event: "connected", name: "Jam Swap", slug: APP }],
-            createMockServices({ workspace: workspaceRef }),
+            createMockServices({ apps, workspace: workspaceRef }),
             id,
             { quiet: true },
           ),
@@ -659,7 +660,7 @@ describe("a deleted chat", () => {
             chatId: id,
             debounceMs: 0,
             part: { data: { events: [] }, type: "data-taskEvent" },
-            services: createMockServices({ workspace: workspaceRef }),
+            services: createMockServices({ apps, workspace: workspaceRef }),
           });
           return Promise.resolve();
         }),
@@ -674,14 +675,15 @@ describe("a deleted chat", () => {
     ],
     [
       "chat/drive-asks (at launch)",
-      () => driveOwedAsks(createMockServices({ workspace: workspaceRef })),
+      () =>
+        driveOwedAsks(createMockServices({ apps, workspace: workspaceRef })),
     ],
     [
       "chat/drive-asks (a file printed)",
       () =>
         answerPrintedFile(
           AbsolutePathSchema.parse(PRINTED),
-          createMockServices({ workspace: workspaceRef }),
+          createMockServices({ apps, workspace: workspaceRef }),
         ),
     ],
     [
@@ -702,11 +704,14 @@ describe("a deleted chat", () => {
           path.join(rootDir, "machine", "video-jobs.json"),
           JSON.stringify(Object.fromEntries([deleted, kept].map(madeVideoOf))),
         );
-        await startVideoJobs(createMockServices({ workspace: workspaceRef }), {
-          checkMs: () => 0,
-          tries: 1,
-          wakeMs: 0,
-        });
+        await startVideoJobs(
+          createMockServices({ apps, workspace: workspaceRef }),
+          {
+            checkMs: () => 0,
+            tries: 1,
+            wakeMs: 0,
+          },
+        );
       },
     ],
     [

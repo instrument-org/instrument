@@ -6,7 +6,7 @@ import path from "node:path";
 import { isPlainObject } from "radashi";
 import { z } from "zod";
 
-import { isConnected, readConnection } from "../apps/connection";
+import { isConnected } from "../apps/connection";
 import { accountHere } from "../apps/account";
 import { isMcpManifest } from "../apps/manifest";
 import { bundledMacApp } from "../apps/bundled-mac-app";
@@ -397,6 +397,7 @@ async function serverGuidance(
     const keys = await requireAppKeys(ctx.services.apps, app.slug, manifest);
     const result = await atPaceOf(app, ctx, false, (paced) =>
       withAppMcpClient({
+        apps: ctx.services.apps,
         keys,
         manifest,
         manifestHash: app.manifestHash,
@@ -819,6 +820,7 @@ export const appsCall = defineCapability({
       // Counted from here, so waiting in line takes none of it.
       const signal = withTimeout(ctx.signal, timeoutMs);
       return withAppMcpClient({
+        apps,
         keys,
         manifest,
         manifestHash: app.manifestHash,
@@ -880,7 +882,7 @@ export const appsCall = defineCapability({
           `${redact(result.error.message)}${result.error.cause instanceof AppPausedError ? "" : `\n${TOO_MANY_HINT}`}`,
         );
       }
-      await noteIfSignInLost(app.slug, manifest, result.error, isStill);
+      await noteIfSignInLost(apps, app.slug, manifest, result.error, isStill);
       const again = await needsUserAgain(apps, app, ctx.role, result.error);
       if (again !== undefined) {
         throw again;
@@ -1064,6 +1066,7 @@ export const appsTools = defineCapability({
     const redact = await redactorFor(apps, app.slug, manifest, keys);
     const result = await atPaceOf(app, ctx, false, (paced) =>
       withAppMcpClient({
+        apps,
         keys,
         manifest,
         manifestHash: app.manifestHash,
@@ -1077,7 +1080,7 @@ export const appsTools = defineCapability({
       }),
     );
     if (result.isErr()) {
-      await noteIfSignInLost(app.slug, manifest, result.error, isStill);
+      await noteIfSignInLost(apps, app.slug, manifest, result.error, isStill);
       throw (
         (await needsUserAgain(apps, app, ctx.role, result.error)) ??
         new CapabilityFailure(redact(result.error.message))
@@ -1504,7 +1507,13 @@ export const appsRequest = defineCapability({
           ...request,
           slug: app.slug,
         }).catch(async (error: unknown) => {
-          await noteIfSignInLost(app.slug, manifest, { cause: error }, isStill);
+          await noteIfSignInLost(
+            apps,
+            app.slug,
+            manifest,
+            { cause: error },
+            isStill,
+          );
           throw (
             (await needsUserAgain(apps, app, ctx.role, { cause: error })) ??
             error
@@ -1515,7 +1524,7 @@ export const appsRequest = defineCapability({
         const turnedAway =
           signed.result.isOk() && signed.result.value.status === 401;
         if (turnedAway) {
-          await noteSignInLost(app.slug, isStill);
+          await noteSignInLost(apps, app.slug, isStill);
         }
         return {
           keys: [bearerKey(signed.token)],
@@ -1541,8 +1550,9 @@ export const appsRequest = defineCapability({
           app: app.slug,
           declined:
             asked !== undefined &&
-            (await readConnection(app.slug))?.declinedHosts?.includes(asked) ===
-              true,
+            (await apps.connections.get(app.slug))?.declinedHosts?.includes(
+              asked,
+            ) === true,
           name: app.name,
           origins,
           role: ctx.role,
@@ -1691,6 +1701,7 @@ export const appsResources = defineCapability({
     const redact = await redactorFor(apps, app.slug, manifest, keys);
     const result = await atPaceOf(app, ctx, false, (paced) =>
       withAppMcpClient({
+        apps,
         keys,
         manifest,
         manifestHash: app.manifestHash,
@@ -1704,7 +1715,7 @@ export const appsResources = defineCapability({
       }),
     );
     if (result.isErr()) {
-      await noteIfSignInLost(app.slug, manifest, result.error, isStill);
+      await noteIfSignInLost(apps, app.slug, manifest, result.error, isStill);
       throw (
         (await needsUserAgain(apps, app, ctx.role, result.error)) ??
         new CapabilityFailure(redact(result.error.message))
@@ -1799,6 +1810,7 @@ export const appsRead = defineCapability({
     const redact = await redactorFor(apps, app.slug, manifest, keys);
     const result = await atPaceOf(app, ctx, false, (paced) =>
       withAppMcpClient({
+        apps,
         keys,
         manifest,
         manifestHash: app.manifestHash,
@@ -1812,7 +1824,7 @@ export const appsRead = defineCapability({
       }),
     );
     if (result.isErr()) {
-      await noteIfSignInLost(app.slug, manifest, result.error, isStill);
+      await noteIfSignInLost(apps, app.slug, manifest, result.error, isStill);
       throw (
         (await needsUserAgain(apps, app, ctx.role, result.error)) ??
         new CapabilityFailure(redact(result.error.message))
@@ -1880,7 +1892,7 @@ export const appsList = defineCapability({
     ),
     invalid: z.array(z.object({ message: z.string(), slug: z.string() })),
   }),
-  async run() {
+  async run(_input, { services }) {
     const config = getWorkspaceConfig();
     const [{ apps, invalid }, recorded] = await Promise.all([
       listApps(),
@@ -1890,7 +1902,7 @@ export const appsList = defineCapability({
     const waysOf = waysByApp(everyWay);
     const connections = await connectionsAsMacosSays(everyWay, recorded);
     const elsewhere = await connectedElsewhere(apps);
-    const looks = await accountLooks(apps);
+    const looks = await accountLooks(services.apps, apps);
     const noSignInAt = await Promise.all(
       apps.map(async ({ manifest, slug }) =>
         manifest.type === "web" &&

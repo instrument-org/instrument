@@ -64,7 +64,7 @@ describe("the apps a session starts with", () => {
     await writeApp("Linear", "linear", "Issues are `/issues`.\n\nTeams first.");
     await connect("linear");
 
-    const text = await buildAppsContextText();
+    const text = await buildAppsContextText(apps);
     expect(text).toContain("- linear (Linear, mcp): connected");
     expect(text).toContain(READ_THE_GUIDE_FIRST);
     expect(text).not.toContain("Issues are");
@@ -72,13 +72,13 @@ describe("the apps a session starts with", () => {
 
   it("points at the directory's X for X's search until an X app is here", async () => {
     const hint = "Searching X and reading its threads is Instrument's own";
-    expect(await buildAppsContextText()).toContain(hint);
+    expect(await buildAppsContextText(apps)).toContain(hint);
 
     await seedApp("x", {
       name: "X",
       setup: { type: "web", url: "https://x.com" },
     });
-    expect(await buildAppsContextText()).not.toContain(hint);
+    expect(await buildAppsContextText(apps)).not.toContain(hint);
   });
 
   it("says where X's search and its site each stand", async () => {
@@ -87,7 +87,7 @@ describe("the apps a session starts with", () => {
       setup: { type: "web", url: "https://x.com" },
     });
     const row = async () =>
-      (await buildAppsContextText())
+      (await buildAppsContextText(apps))
         .split("\n")
         .find((line) => line.startsWith("- x "));
 
@@ -122,7 +122,7 @@ describe("the apps a session starts with", () => {
       updatedAt: Date.now(),
     }));
 
-    const lines = (await buildAppsContextText()).split("\n");
+    const lines = (await buildAppsContextText(apps)).split("\n");
     expect(lines).toContain(
       "- shopify (Shopify, web at https://admin.shopify.com): not checked on this computer yet",
     );
@@ -133,7 +133,7 @@ describe("the apps a session starts with", () => {
     await writeApp("Linear", "linear", "");
     await connect("linear");
 
-    expect(await buildAppsContextText()).not.toContain(WEB_APPS_UNCHECKED);
+    expect(await buildAppsContextText(apps)).not.toContain(WEB_APPS_UNCHECKED);
   });
 
   it("says the not-checked standing and the Google accounts once, however many rows they mark", async () => {
@@ -164,7 +164,7 @@ describe("the apps a session starts with", () => {
       });
     }
 
-    const text = await buildAppsContextText();
+    const text = await buildAppsContextText(apps);
     const count = (part: string) => text.split(part).length - 1;
     expect(count("- ")).toBeGreaterThanOrEqual(200);
     expect(count("not checked on this computer yet")).toBe(201);
@@ -197,7 +197,7 @@ describe("the apps a session starts with", () => {
       updatedAt: 1,
     });
 
-    expect(await buildAppsContextText()).toContain(
+    expect(await buildAppsContextText(apps)).toContain(
       "- craft (Craft, mcp): not connected; connected on another computer as sam@example.com",
     );
   });
@@ -228,7 +228,7 @@ describe("the apps a session starts with", () => {
     });
 
     try {
-      expect(await buildAppsContextText()).not.toContain("connected on");
+      expect(await buildAppsContextText(apps)).not.toContain("connected on");
     } finally {
       await fs.rm(path.join(devicesDir, OTHER_COMPUTER), {
         force: true,
@@ -247,7 +247,7 @@ describe("the apps a session starts with", () => {
       updatedAt: 1,
     });
 
-    expect(await buildAppsContextText()).not.toContain("another computer");
+    expect(await buildAppsContextText(apps)).not.toContain("another computer");
   });
 
   it.each([
@@ -275,7 +275,7 @@ describe("the apps a session starts with", () => {
         updatedAt: 0,
       }));
 
-      expect((await buildAppsContextText()).split("\n")).toContain(
+      expect((await buildAppsContextText(apps)).split("\n")).toContain(
         `- tella (Tella, mcp, account not named): ${standing}`,
       );
     },
@@ -305,7 +305,9 @@ describe("the apps a session starts with", () => {
         updatedAt: 0,
       }));
 
-      expect(await buildAppsContextText()).not.toContain("account not named");
+      expect(await buildAppsContextText(apps)).not.toContain(
+        "account not named",
+      );
     },
   );
 
@@ -335,7 +337,7 @@ describe("the apps a session starts with", () => {
       }));
     }
     const list = async () =>
-      (await buildAppsContextText()).split("\nThe directory")[0];
+      (await buildAppsContextText(apps)).split("\nThe directory")[0];
 
     expect(await list()).toMatchInlineSnapshot(`
       "Apps in this workspace, by the id the \`instrument app\` command names each by (\`instrument app list\` for the current standing):
@@ -355,7 +357,7 @@ describe("the apps a session starts with", () => {
     `);
 
     for (const slug of Object.keys(sites)) {
-      await nameAppAccount(AppSlugSchema.parse(slug), "sam@example.com");
+      await nameAppAccount(apps, AppSlugSchema.parse(slug), "sam@example.com");
     }
     expect(await list()).toMatchInlineSnapshot(`
       "Apps in this workspace, by the id the \`instrument app\` command names each by (\`instrument app list\` for the current standing):
@@ -381,7 +383,7 @@ describe("the apps a session starts with", () => {
       }));
     };
     const list = async () =>
-      (await buildAppsContextText()).split("\nThe directory")[0];
+      (await buildAppsContextText(apps)).split("\nThe directory")[0];
     await add("youtube-music", "https://music.youtube.com");
     await add(
       "gmail",
@@ -425,7 +427,7 @@ describe("the apps a session starts with", () => {
         status: "needs-sign-in",
         updatedAt: 3,
       }));
-      return (await buildAppsContextText())
+      return (await buildAppsContextText(apps))
         .split("\n")
         .find((line) => line.startsWith("- slack"));
     };
@@ -460,7 +462,7 @@ describe("the apps a session starts with", () => {
       }));
     }
 
-    const row = (await buildAppsContextText())
+    const row = (await buildAppsContextText(apps))
       .split("\n")
       .find((line) => line.startsWith("- linear"));
     expect(row).toBeDefined();
@@ -483,7 +485,7 @@ describe("the apps a session starts with", () => {
       updatedAt: 0,
     }));
 
-    expect(await buildAppsContextText()).not.toContain("signed in from");
+    expect(await buildAppsContextText(apps)).not.toContain("signed in from");
   });
 });
 
@@ -508,7 +510,7 @@ async function seedConnection(
 
 /** The list of apps, without the directory that follows it. */
 const listed = async () =>
-  (await buildAppsContextText()).split("\nThe directory")[0];
+  (await buildAppsContextText(apps)).split("\nThe directory")[0];
 
 const OAUTH = { auth: { kind: "oauth" }, type: "mcp" };
 const KEYED = {
@@ -664,20 +666,20 @@ describe("apps installed on this computer", () => {
     registerInstalledApps((bundleIds) =>
       Promise.resolve(new Set(bundleIds.filter((id) => id === "md.obsidian"))),
     );
-    expect(await buildAppsContextText()).toContain(
+    expect(await buildAppsContextText(apps)).toContain(
       "Installed on this computer and not connected: Obsidian (obsidian).",
     );
     await seedApp("obsidian", {
       name: "Obsidian",
       setup: { command: "obsidian", service: "obsidian", type: "cli" },
     });
-    expect(await buildAppsContextText()).not.toContain(
+    expect(await buildAppsContextText(apps)).not.toContain(
       "Installed on this computer",
     );
   });
 
   it("names none where nothing says what is installed", async () => {
-    expect(await buildAppsContextText()).not.toContain(
+    expect(await buildAppsContextText(apps)).not.toContain(
       "Installed on this computer",
     );
   });
@@ -686,7 +688,7 @@ describe("apps installed on this computer", () => {
 describe("apps to set up on this computer", () => {
   it("names each by the directory's name and slug, and an extension apart", async () => {
     await addServicesToSetUp(["gmail", "slack", "1password"]);
-    const line = (await buildAppsContextText())
+    const line = (await buildAppsContextText(apps))
       .split("\n")
       .find((each) => each.startsWith("The user picked these"));
     expect(line).toMatchInlineSnapshot(
@@ -695,6 +697,8 @@ describe("apps to set up on this computer", () => {
   });
 
   it("says nothing when none is waiting", async () => {
-    expect(await buildAppsContextText()).not.toContain("The user picked these");
+    expect(await buildAppsContextText(apps)).not.toContain(
+      "The user picked these",
+    );
   });
 });

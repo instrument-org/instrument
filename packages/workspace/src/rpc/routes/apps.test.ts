@@ -20,7 +20,6 @@ import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { type AppEvent } from "../../lib/apps/changed";
 import {
   type ConnectionPatch,
-  readConnection,
   recordConnection,
 } from "../../lib/apps/connection";
 import { askMacosForBundledApp } from "../../lib/apps/mac-app";
@@ -165,7 +164,7 @@ async function seed(
   await seedApp(slug, { name, setup });
   const { manifestHash } = (await loadApp(slug))._unsafeUnwrap();
   if (standing) {
-    await recordConnection(slug, standing);
+    await recordConnection(appsConfig, slug, standing);
   }
   return manifestHash;
 }
@@ -210,7 +209,7 @@ describe("setUp", () => {
 
     await press(RUNS);
 
-    expect(await readConnection("stopwatch")).toMatchObject({
+    expect(await appsConfig.connections.get("stopwatch")).toMatchObject({
       approvedManifestHash,
       status: "needs-steps",
     });
@@ -222,7 +221,7 @@ describe("setUp", () => {
 
     await press(RUNS);
 
-    expect(await readConnection("stopwatch")).toMatchObject({
+    expect(await appsConfig.connections.get("stopwatch")).toMatchObject({
       approvedManifestHash,
     });
     expect(tested).toHaveBeenCalledTimes(1);
@@ -242,7 +241,7 @@ describe("setUp", () => {
     await press(allowedToRun);
 
     expect(
-      (await readConnection("stopwatch"))?.approvedManifestHash,
+      (await appsConfig.connections.get("stopwatch"))?.approvedManifestHash,
     ).toBeUndefined();
     expect(tested).not.toHaveBeenCalled();
   });
@@ -253,7 +252,7 @@ describe("setUp", () => {
 
     await press();
 
-    expect(await readConnection("stopwatch")).toMatchObject({
+    expect(await appsConfig.connections.get("stopwatch")).toMatchObject({
       status: "failed",
     });
     expect(tested).not.toHaveBeenCalled();
@@ -276,7 +275,7 @@ describe("allow", () => {
 
     await call(apps.allow, { allowedToRun: RUNS, slug: "timer" }, options());
 
-    expect(await readConnection("timer")).toMatchObject({
+    expect(await appsConfig.connections.get("timer")).toMatchObject({
       approvedManifestHash,
     });
     expect(tested).toHaveBeenCalledTimes(1);
@@ -310,7 +309,7 @@ describe("allow", () => {
       ),
     ).rejects.toThrow(/clock-mcp/);
 
-    expect(await readConnection("timer")).toBeUndefined();
+    expect(await appsConfig.connections.get("timer")).toBeUndefined();
     expect(tested).not.toHaveBeenCalled();
   });
 });
@@ -323,7 +322,9 @@ describe("dismiss", () => {
 
     await call(apps.dismiss, { slug: "drive" }, options());
 
-    expect(await readConnection("drive")).toMatchObject({ status: "declined" });
+    expect(await appsConfig.connections.get("drive")).toMatchObject({
+      status: "declined",
+    });
     expect(said).toEqual([{ event: "declined", slug: "drive" }]);
   });
 
@@ -335,7 +336,7 @@ describe("dismiss", () => {
 
     await call(apps.dismiss, { ...asked, slug: "drive" }, options());
 
-    expect(await readConnection("drive")).toMatchObject({
+    expect(await appsConfig.connections.get("drive")).toMatchObject({
       status: "connected",
       ...(asked.hosts && { declinedHosts: asked.hosts }),
     });
@@ -366,8 +367,8 @@ describe("taking an app away", () => {
   it("ends every connection of an app at once, and leaves it set up", async () => {
     await call(apps.disconnect, { slug: "notion" }, options());
 
-    expect(await readConnection("notion")).toBeUndefined();
-    expect(await readConnection("notion.api")).toBeUndefined();
+    expect(await appsConfig.connections.get("notion")).toBeUndefined();
+    expect(await appsConfig.connections.get("notion.api")).toBeUndefined();
     expect(await isHere("notion")).toBe(true);
     expect(said).toEqual([{ event: "disconnected", slug: "notion" }]);
     expect(recordAction).toHaveBeenCalledWith({
@@ -380,8 +381,10 @@ describe("taking an app away", () => {
   it("ends the app's own connection alone by its name among the others", async () => {
     await call(apps.disconnect, { slug: "notion.tools" }, options());
 
-    expect(await readConnection("notion")).toBeUndefined();
-    expect((await readConnection("notion.api"))?.status).toBe("connected");
+    expect(await appsConfig.connections.get("notion")).toBeUndefined();
+    expect((await appsConfig.connections.get("notion.api"))?.status).toBe(
+      "connected",
+    );
     expect(recordAction).toHaveBeenCalledWith({
       did: "disconnected",
       kind: "app",
@@ -396,7 +399,7 @@ describe("taking an app away", () => {
 
     expect(await isHere("notion")).toBe(false);
     expect(await isHere("notion.api")).toBe(false);
-    expect(await readConnection("notion.api")).toBeUndefined();
+    expect(await appsConfig.connections.get("notion.api")).toBeUndefined();
     expect(said).toEqual([{ event: "removed", slug: "notion" }]);
     expect(recordAction).toHaveBeenCalledWith({
       did: "removed",
@@ -412,7 +415,9 @@ describe("taking an app away", () => {
 
     expect(await isHere("notion")).toBe(true);
     expect(await isHere("notion.api")).toBe(false);
-    expect((await readConnection("notion"))?.status).toBe("connected");
+    expect((await appsConfig.connections.get("notion"))?.status).toBe(
+      "connected",
+    );
   });
 });
 
@@ -498,13 +503,13 @@ describe("the keys a person gives an app", () => {
       answers({ passed: true });
       await expect(give()).rejects.toThrow("disk full");
       expect(await saved()).toEqual([OLD]);
-      expect(await readConnection("keyed")).toMatchObject(REFUSED);
+      expect(await appsConfig.connections.get("keyed")).toMatchObject(REFUSED);
 
       answers({ passed: true, toolCount: 3 });
       await give();
       expect(await saved()).toEqual([NEW]);
       const { manifestHash } = (await loadApp("keyed"))._unsafeUnwrap();
-      const connection = await readConnection("keyed");
+      const connection = await appsConfig.connections.get("keyed");
       expect(connection).toMatchObject({
         manifestHash,
         status: "connected",
@@ -543,7 +548,9 @@ describe("the keys a person gives an app", () => {
       await expect(give()).resolves.toEqual({ outcome: "saved" });
 
       expect(await saved()).toEqual([NEW]);
-      expect((await readConnection("keyed"))?.account).toBeUndefined();
+      expect(
+        (await appsConfig.connections.get("keyed"))?.account,
+      ).toBeUndefined();
       expect(waitInChat).toHaveBeenCalledWith("keyed", CHAT);
       expect(said).toEqual([{ event: "connected", slug: "keyed" }]);
     });
@@ -604,7 +611,7 @@ describe("the keys a person gives an app", () => {
           [expect.objectContaining({ trying: [{ value: "n3w" }] })],
         ]);
         expect(await saved()).toEqual([OLD]);
-        expect(await readConnection("keyed")).toMatchObject({
+        expect(await appsConfig.connections.get("keyed")).toMatchObject({
           account: "robin@example.com",
           status: "connected",
         });
@@ -631,7 +638,9 @@ describe("the keys a person gives an app", () => {
 
       expect(tested).toHaveBeenCalledOnce();
       expect(await saved()).toEqual([NEW]);
-      expect((await readConnection("keyed"))?.account).toBe("sam@example.com");
+      expect((await appsConfig.connections.get("keyed"))?.account).toBe(
+        "sam@example.com",
+      );
       expect(said).toEqual([{ event: "connected", slug: "keyed" }]);
     });
 
@@ -696,7 +705,9 @@ describe("the keys a person gives an app", () => {
 
       expect(keptAsTested).toEqual([OLD]);
       expect(await saved()).toEqual([NEW]);
-      expect((await readConnection("keyed"))?.account).toBe("sam@example.com");
+      expect((await appsConfig.connections.get("keyed"))?.account).toBe(
+        "sam@example.com",
+      );
       expect(said).toEqual([]);
     });
 
@@ -746,7 +757,7 @@ describe("the keys a person gives an app", () => {
       expect(waitInChat).toHaveBeenCalledWith("keyed", CHAT, {
         hosts: [UPLOADS],
       });
-      const connection = await readConnection("keyed");
+      const connection = await appsConfig.connections.get("keyed");
       expect(connection?.status).toBe("connected");
       expect(connection?.declinedHosts).toBeUndefined();
       expect(said).toEqual([{ event: "connected", slug: "keyed" }]);
@@ -870,7 +881,7 @@ describe("startOAuth", () => {
     expect(browser.expected).toEqual([page.href]);
 
     await call(apps.cancelOAuth, { slug }, options());
-    expect(await readConnection("outlook")).toMatchObject({
+    expect(await appsConfig.connections.get("outlook")).toMatchObject({
       status: "needs-sign-in",
     });
     expect(

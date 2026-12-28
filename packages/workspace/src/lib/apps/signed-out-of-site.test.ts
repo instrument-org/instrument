@@ -36,15 +36,15 @@ beforeEach(async () => {
     setup: { type: "web", url: "https://nottasky.example" },
   });
   // Set while its own sign-in ran, so they say nothing of its site.
-  await recordConnection("drawing", {
+  await recordConnection(apps, "drawing", {
     ...SIGNED_IN,
     signInCookieSites: [{ cookies: 1, site: "tasky.example" }],
   });
-  await recordConnection("tasky", {
+  await recordConnection(apps, "tasky", {
     ...SIGNED_IN,
     signInCookieSites: [{ cookies: 2, site: "idp.example" }],
   });
-  await recordConnection("notes", { ...SIGNED_IN });
+  await recordConnection(apps, "notes", { ...SIGNED_IN });
 });
 
 afterEach(async () => {
@@ -72,7 +72,7 @@ const STANDING = {
 
 describe("markSignedOutOfSite", () => {
   it("signs every app out on its site, leaving a direct connection standing", async () => {
-    await markSignedOutOfSite(undefined);
+    await markSignedOutOfSite(apps, undefined);
 
     expect(await standings()).toEqual({
       drawing: "connected, signed-out",
@@ -87,7 +87,7 @@ describe("markSignedOutOfSite", () => {
     ["drawing.example", { drawing: "connected, signed-out" }],
     ["elsewhere.example", {}],
   ])("signs out on %s alone the app it signs in", async (site, left) => {
-    await markSignedOutOfSite(site);
+    await markSignedOutOfSite(apps, site);
 
     expect(await standings()).toEqual({ ...STANDING, ...left });
   });

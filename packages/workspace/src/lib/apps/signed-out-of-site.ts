@@ -1,4 +1,4 @@
-import { getWorkspaceConfig } from "../workspace-config";
+import { type WorkspaceAppsConfig } from "../../types";
 import { catalogEntryForApp } from "./catalog";
 import { type AppConnection, recordSiteSeen } from "./connection";
 import { type AppManifest, type AppSlug } from "./manifest";
@@ -14,11 +14,12 @@ import { listApps } from "./store";
  * its own, so its connection stands.
  */
 export async function markSignedOutOfSite(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   site: string | undefined,
 ): Promise<void> {
-  const { apps } = await listApps();
-  const connections = await getWorkspaceConfig().apps.connections.list();
-  for (const { manifest, manifestHash, slug } of apps) {
+  const { apps: present } = await listApps();
+  const connections = await apps.connections.list();
+  for (const { manifest, manifestHash, slug } of present) {
     const connection = connections[slug];
     const isSignedIn =
       manifest.type === "web"
@@ -32,7 +33,7 @@ export async function markSignedOutOfSite(
           isOnSite(host, site),
         ))
     ) {
-      await recordSiteSeen(slug, {
+      await recordSiteSeen(apps, slug, {
         by: "person",
         manifest,
         manifestHash,

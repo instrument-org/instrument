@@ -1,5 +1,4 @@
 import { type WorkspaceAppsConfig } from "../../types";
-import { getWorkspaceConfig } from "../workspace-config";
 import {
   apiNotAdded,
   apiReference,
@@ -54,10 +53,13 @@ interface Standing {
   records: Record<string, AppConnection>;
 }
 
-async function standingOf(app: AppInfo): Promise<Standing> {
+async function standingOf(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+  app: AppInfo,
+): Promise<Standing> {
   const [connections, records] = await Promise.all([
     withWays([app]),
-    getWorkspaceConfig().apps.connections.list(),
+    apps.connections.list(),
   ]);
   return { app, connections, records };
 }
@@ -87,7 +89,7 @@ export async function reachFor(
           : message,
     };
   }
-  const standing = await standingOf(loaded.value);
+  const standing = await standingOf(apps, loaded.value);
   const suiting = standing.connections.filter(
     ({ manifest }) => ownWayId(manifest) === reach,
   );
@@ -105,7 +107,7 @@ export async function reachFor(
     // The name of the kind reached for is one to add, where it has none.
     const isKind = way === reach;
     return {
-      refused: await refusal(standing, {
+      refused: await refusal(apps, standing, {
         asked: isKind || working.length > 0 ? [] : suiting,
         missing:
           is !== undefined
@@ -126,7 +128,7 @@ export async function reachFor(
     return {
       refused:
         working.length === 0
-          ? await refusal(standing, {
+          ? await refusal(apps, standing, {
               asked: suiting,
               missing: { kind: "none", reach },
               reach,
@@ -141,7 +143,7 @@ export async function reachFor(
   }
   const askedWay = asked && splitWay(asked.slug).way;
   return {
-    refused: await refusal(standing, {
+    refused: await refusal(apps, standing, {
       asked: asked ? [asked] : [],
       missing:
         asked === undefined || askedWay === undefined || askedWay === reach
@@ -247,6 +249,7 @@ function siteToTry({ app, records }: Standing): SiteToTry | undefined {
 }
 
 async function refusal(
+  apps: Pick<WorkspaceAppsConfig, "connections" | "oauth">,
   standing: Standing,
   {
     asked,
@@ -269,7 +272,7 @@ async function refusal(
   const [only] = asked.length === 1 ? asked : [];
   const steps =
     toAdd === undefined
-      ? await stepsFor(standing, asked)
+      ? await stepsFor(apps, standing, asked)
       : [{ next: toAdd, to: `its ${reach === "api" ? "API" : "tools"}` }];
   // What an app is set up on is its site's own row where that is a site.
   if (
@@ -278,7 +281,7 @@ async function refusal(
     !asked.includes(app) &&
     app.manifest.type !== "web"
   ) {
-    steps.push(...(await stepsFor(standing, [app])));
+    steps.push(...(await stepsFor(apps, standing, [app])));
   }
   return reachRefusal({
     app: app.slug,
@@ -300,12 +303,13 @@ async function refusal(
 
 /** What would connect each of an app's connections, where anything would. */
 async function stepsFor(
+  apps: Pick<WorkspaceAppsConfig, "connections" | "oauth">,
   { records }: Standing,
   each: readonly AppInfo[],
 ): Promise<{ next: NextStep; to: string }[]> {
   const steps = await Promise.all(
     each.map(async (one) => {
-      const next = await nextStep(one, records[one.slug]);
+      const next = await nextStep(apps, one, records[one.slug]);
       const { way } = splitWay(one.slug);
       return next === undefined
         ? []
@@ -355,6 +359,7 @@ function whyNot(record: AppConnection | undefined): string | undefined {
 
 /** What would connect one that is set up; nothing where only its site is left. */
 async function nextStep(
+  apps: Pick<WorkspaceAppsConfig, "connections" | "oauth">,
   each: AppInfo,
   record: AppConnection | undefined,
 ): Promise<NextStep | undefined> {
@@ -370,7 +375,7 @@ async function nextStep(
     // Moving an app to its site is for one that has connected nowhere; any
     // other has its site beside it.
     const site =
-      splitWay(slug).way === undefined && (await isUnconnected(each))
+      splitWay(slug).way === undefined && (await isUnconnected(apps, each))
         ? await siteSetup(each)
         : undefined;
     return site && { kind: "site", slug, url: site.url };
@@ -379,7 +384,7 @@ async function nextStep(
   const waitsOnUser =
     record?.status === "failed"
       ? auth === "oauth"
-        ? !(await hasSignIn(slug))
+        ? !(await hasSignIn(apps, slug))
         : record.keyRefused === true
       : record?.status !== "connected";
   // One that takes nothing of the user is connected by its test alone, and so
@@ -391,8 +396,11 @@ async function nextStep(
 }
 
 /** Whether a sign-in is saved here, so a server that did not answer is tried again before the user is asked for another. */
-async function hasSignIn(slug: string): Promise<boolean> {
-  const { oauth } = getWorkspaceConfig().apps;
+async function hasSignIn(
+  apps: Pick<WorkspaceAppsConfig, "oauth">,
+  slug: string,
+): Promise<boolean> {
+  const { oauth } = apps;
   return (await oauth?.store.getTokens(slug)) !== undefined;
 }
 
@@ -506,6 +514,7 @@ export function apiStep(slug: string, { adds, auth, keyName }: CatalogApi) {
  * connecting it takes. Undefined where asking for the name would add no API.
  */
 export async function apiToAdd(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   name: string,
   role: Role,
 ): Promise<{ reference: string; toConnect: string } | undefined> {
@@ -524,7 +533,7 @@ export async function apiToAdd(
     return undefined;
   }
   const next = loaded.isOk()
-    ? stepToAdd(await standingOf(loaded.value), way)
+    ? stepToAdd(await standingOf(apps, loaded.value), way)
     : directorySetsUp(entry)
       ? apiStep(slug, api)
       : undefined;
@@ -580,7 +589,7 @@ export async function otherWays(
   if (loaded.isErr() || reach === undefined) {
     return undefined;
   }
-  const standing = await standingOf(loaded.value);
+  const standing = await standingOf(apps, loaded.value);
   const { app, connections, records } = standing;
   const others = connections.filter(
     (each) => each.slug !== inUse.slug && ownWayId(each.manifest) !== undefined,
@@ -596,7 +605,7 @@ export async function otherWays(
       ? undefined
       : api === undefined
         ? stepToAdd(standing, "api")
-        : await nextStep(api, records[api.slug]);
+        : await nextStep(apps, api, records[api.slug]);
   return otherWaysText({
     // Only an API the directory has or the app does: a listing says nothing
     // of one nobody knows of.

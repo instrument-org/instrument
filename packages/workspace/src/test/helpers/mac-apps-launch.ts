@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -74,7 +75,10 @@ export function macAppsStandIn(
  * leaves it: under the Mac app's name, with the
  * go-ahead and the test on record for the manifest as written.
  */
-export async function connectMacApp(server: string) {
+export async function connectMacApp(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+  server: string,
+) {
   const app = macAppNamed(server);
   if (app === undefined) {
     throw new Error(`no Mac app server is called ${server}`);
@@ -94,7 +98,7 @@ export async function connectMacApp(server: string) {
     slug,
   });
   const { manifestHash } = (await loadApp(slug))._unsafeUnwrap();
-  await recordConnection(slug, {
+  await recordConnection(apps, slug, {
     approvedManifestHash: manifestHash,
     manifestHash,
     status: "connected",

@@ -1,4 +1,5 @@
 // turn end: packages/workspace/src/{model-text,agents,tools}/**, packages/directory/services/**
+import { createMemoryAppsConfig } from "../lib/apps/memory-config";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -106,6 +107,8 @@ import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model"
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { MOCK_WORKSPACE_ROOT } from "../test/helpers/mock-workspace-root";
 import { createMockServices } from "../test/helpers/mock-services";
+
+const apps = createMemoryAppsConfig();
 
 /**
  * The bytes the model reads, pinned whole: the system prompt, the session's
@@ -337,7 +340,7 @@ describe.skipIf(WINDOWS)("the context message", () => {
         model,
         sessionId,
       },
-      createMockServices(),
+      createMockServices({ apps }),
     );
     return messages.map((message) =>
       message.parts

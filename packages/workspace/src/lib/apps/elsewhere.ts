@@ -1,8 +1,8 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { computerName } from "../chat/asks";
 import { mayDeviceBeInUse } from "../records/device-file";
 import { type DeviceId } from "../records/device-id";
 import { localRecordsLayout } from "../local-records/local-layout";
-import { getWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import {
   type AppInfo,
@@ -98,16 +98,17 @@ export function connectedElsewhereClauses(
  * Every account an app of the workspace is named with, in its setup or by any
  * computer's sign-in: all a chat's records can say of them.
  */
-export async function namedAppAccounts(): Promise<string[]> {
-  const config = getWorkspaceConfig();
+export async function namedAppAccounts(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+): Promise<string[]> {
   const places = workspacePlaces();
-  const [{ apps }, connections, elsewhere] = await Promise.all([
+  const [{ apps: present }, connections, elsewhere] = await Promise.all([
     listApps(),
-    config.apps.connections.list(),
+    apps.connections.list(),
     signInsElsewhere(places.deviceId),
   ]);
   const accounts = [
-    ...(await withWays(apps)).map(({ manifest }) => manifest.account),
+    ...(await withWays(present)).map(({ manifest }) => manifest.account),
     ...Object.values(connections).map(({ account }) => account),
     ...[...elsewhere.values()].flat().map(({ account }) => account),
   ];

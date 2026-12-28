@@ -123,6 +123,7 @@ it("connects an app reached by a command once its last step is done, and waits a
   expect(await statusOf("obsidian")).toBe("connected");
   // Said once, to the chat whose card waits on it.
   expect(vi.mocked(appChanged).mock.calls).toContainEqual([
+    apps,
     "obsidian",
     { event: "connected" },
   ]);
@@ -130,7 +131,7 @@ it("connects an app reached by a command once its last step is done, and waits a
   expect(
     vi
       .mocked(appChanged)
-      .mock.calls.filter(([, happened]) => happened?.event === "connected"),
+      .mock.calls.filter(([, , happened]) => happened?.event === "connected"),
   ).toHaveLength(1);
 
   here.version = "Command line interface is not enabled.";
@@ -226,7 +227,7 @@ it("runs a server an app ships once its steps are done, on a go-ahead given whil
   await setUpFromDirectory({ apps, signal, slug: "fantastical" });
   const { manifestHash } = (await loadApp("fantastical"))._unsafeUnwrap();
   // What Connect leaves on a card that said what would run.
-  await recordConnection("fantastical", {
+  await recordConnection(apps, "fantastical", {
     approvedManifestHash: manifestHash,
     status: "needs-steps",
   });
@@ -288,7 +289,7 @@ it("keeps a step the person marked done, through the go-ahead to run and a look 
 it("asks again for a step nothing can check when the server does not start, and connects once it does", async () => {
   await setUpFromDirectory({ apps, signal, slug: "busycontacts" });
   const { manifestHash } = (await loadApp("busycontacts"))._unsafeUnwrap();
-  await recordConnection("busycontacts", {
+  await recordConnection(apps, "busycontacts", {
     approvedManifestHash: manifestHash,
     status: "needs-steps",
   });

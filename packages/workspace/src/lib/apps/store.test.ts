@@ -121,7 +121,7 @@ describe("a web app's connection at launch", () => {
       status: "connected",
       updatedAt: 0,
     }));
-    await publishAppSignIns();
+    await publishAppSignIns(apps);
     const connection = await apps.connections.get(inbox);
     return connection?.manifestHash;
   }
@@ -158,7 +158,7 @@ describe("a command's connection at launch", () => {
       status: "connected",
       updatedAt: 0,
     }));
-    await publishAppSignIns();
+    await publishAppSignIns(apps);
 
     expect((await apps.connections.get(obsidian))?.manifestHash).toBe(
       (await loadApp(obsidian))._unsafeUnwrap().manifestHash,
@@ -232,7 +232,7 @@ describe("writing an app", () => {
     expect((await appsStore()).get(appKey(slug))).toBeUndefined();
     expect((await loadApp(slug))._unsafeUnwrap().local).toBe(true);
 
-    await recordConnection(slug, { status: "connected" });
+    await recordConnection(apps, slug, { status: "connected" });
 
     expect(await lastLine(shared)).toMatchObject(line);
     expect(await lastLine(local)).toMatchObject({
@@ -283,8 +283,8 @@ describe("writing an app", () => {
       name: "Lapsed",
       setup: { type: "web", url: "https://lapsed.example.com" },
     });
-    await recordConnection("lapsed", { status: "connected" });
-    await recordConnection("lapsed", { status: "needs-sign-in" });
+    await recordConnection(apps, "lapsed", { status: "connected" });
+    await recordConnection(apps, "lapsed", { status: "needs-sign-in" });
 
     const never = (await listApps()).apps
       .filter((app) => app.neverConnected === true)
@@ -304,7 +304,7 @@ describe("writing an app", () => {
       name: "Notion",
       setup: { type: "web", url: "https://www.notion.so" },
     });
-    await recordConnection("notion", { status: "connected" });
+    await recordConnection(apps, "notion", { status: "connected" });
     await dropServiceToSetUp("figma");
 
     expect(await listServicesToSetUp()).toEqual(["linear"]);
@@ -559,11 +559,11 @@ describe("each computer's sign-ins", () => {
   it("go from this computer when it disconnects the app, leaving the others'", async () => {
     const { deviceId } = workspacePlaces();
     await seedApp("drafts", { name: "Drafts", setup: drafts });
-    await recordConnection("drafts", { status: "connected" });
+    await recordConnection(apps, "drafts", { status: "connected" });
     await publishSignIn(other, "drafts", standing);
     expect(await publishedOn(deviceId)).toMatchObject({ status: "connected" });
 
-    await disconnectApp("drafts");
+    await disconnectApp(apps, "drafts");
 
     expect(await publishedOn(deviceId)).toBeUndefined();
     expect(await publishedOn(other)).toMatchObject({ status: "connected" });
@@ -582,7 +582,7 @@ describe("each computer's sign-ins", () => {
       status: "connected",
     }));
 
-    await publishAppSignIns();
+    await publishAppSignIns(apps);
     await apps.connections.remove("held");
 
     expect([...(await appsStore()).entries(`sign-in/`).keys()]).toEqual([
@@ -613,7 +613,7 @@ describe("each computer's sign-ins", () => {
       }));
     }
 
-    await publishAppSignIns();
+    await publishAppSignIns(apps);
 
     expect([...(await appsStore()).entries(`sign-in/`).keys()]).toEqual([
       `sign-in/${deviceId}/drafts`,

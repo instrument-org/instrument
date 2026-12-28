@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
 import { AIGatewayModelURI, fetchModel } from "@instrument-org/ai-gateway";
 import { call } from "@orpc/server";
 import fs from "node:fs";
@@ -43,6 +44,8 @@ import {
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
 
+const apps = createMemoryAppsConfig();
+
 // Whether a session has a turn running is the workspace's to say,
 // which a test has none of: none is, so a wake would start one, and no task
 // is at work.
@@ -74,7 +77,7 @@ const workspaceRef = recordingWorkspace({
 });
 const context = () => ({
   hasStarted: true,
-  services: createMockServices({ workspace: workspaceRef }),
+  services: createMockServices({ apps, workspace: workspaceRef }),
   workspaceConfig: getWorkspaceConfig(),
   workspaceRef,
 });
@@ -87,9 +90,11 @@ beforeAll(() => {
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
   });
-  startJobWake(createMockServices({ workspace: workspaceRef }));
-  startChatWake(createMockServices({ workspace: workspaceRef }), {
-    askActions: askActionsFor(createMockServices({ workspace: workspaceRef })),
+  startJobWake(createMockServices({ apps, workspace: workspaceRef }));
+  startChatWake(createMockServices({ apps, workspace: workspaceRef }), {
+    askActions: askActionsFor(
+      createMockServices({ apps, workspace: workspaceRef }),
+    ),
   });
 });
 

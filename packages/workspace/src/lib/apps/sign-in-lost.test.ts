@@ -52,7 +52,7 @@ async function writeConnectedApp(slug: string, manifest: AppManifest) {
     slug: AppSlugSchema.parse(slug),
   });
   const app = await loadApp(slug);
-  await recordConnection(slug, {
+  await recordConnection(apps, slug, {
     connectedAt: 1000,
     manifestHash: app._unsafeUnwrap().manifestHash,
     status: "connected",
@@ -95,7 +95,7 @@ describe("noteSignInLost", () => {
   it("moves a connected app to needing its sign-in and keeps when it connected", async () => {
     await writeConnectedApp("notion", oauthMcp);
 
-    await noteSignInLost("notion", watchSignIn("notion"));
+    await noteSignInLost(apps, "notion", watchSignIn("notion"));
 
     expect(await apps.connections.get("notion")).toMatchObject({
       connectedAt: 1000,
@@ -105,9 +105,9 @@ describe("noteSignInLost", () => {
   });
 
   it("leaves an app that was never connected as it stands", async () => {
-    await recordConnection("notion", { status: "declined" });
+    await recordConnection(apps, "notion", { status: "declined" });
 
-    await noteSignInLost("notion", watchSignIn("notion"));
+    await noteSignInLost(apps, "notion", watchSignIn("notion"));
 
     expect(await apps.connections.get("notion")).toMatchObject({
       status: "declined",
@@ -134,7 +134,7 @@ describe("checkAppSignIns", () => {
       ),
     );
 
-    const lost = await checkAppSignIns({});
+    const lost = await checkAppSignIns({ apps });
 
     expect(lost).toEqual([{ slug: "refused", why: "no-sign-in" }]);
     const connections = await apps.connections.list();
@@ -151,7 +151,7 @@ describe("checkAppSignIns", () => {
     await writeConnectedApp("refused", oauthMcp);
     vi.spyOn(apps, "storedFor").mockRejectedValue(new Error("EBUSY"));
 
-    await expect(checkAppSignIns()).rejects.toThrow("EBUSY");
+    await expect(checkAppSignIns({ apps })).rejects.toThrow("EBUSY");
 
     expect(withAppMcpClient).not.toHaveBeenCalled();
     expect((await apps.connections.get("refused"))?.status).toBe("connected");
@@ -166,7 +166,7 @@ describe("checkAppSignIns", () => {
       );
     });
 
-    expect(await checkAppSignIns()).toEqual([]);
+    expect(await checkAppSignIns({ apps })).toEqual([]);
     expect((await apps.connections.get("refused"))?.status).toBe("connected");
   });
 
@@ -182,13 +182,13 @@ describe("checkAppSignIns", () => {
         url: "https://app.asana.com/api/1.0",
       },
     });
-    await recordConnection("asana.api", {
+    await recordConnection(apps, "asana.api", {
       manifestHash: (await loadApp("asana.api"))._unsafeUnwrap().manifestHash,
       status: "connected",
     });
 
     // Its tokens are gone (`emptyOAuthStore`), so nothing is asked.
-    expect(await checkAppSignIns({})).toEqual([
+    expect(await checkAppSignIns({ apps })).toEqual([
       { slug: "asana.api", why: "no-sign-in" },
     ]);
     const { deviceId } = workspacePlaces();

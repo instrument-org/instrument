@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { Bash, createCommandContext, EMPTY_BYTES, InMemoryFs } from "just-bash";
 import { eventsOf } from "../../test/helpers/browser-events";
 import {
@@ -72,6 +73,8 @@ import {
 import { NETWORK_IDLE_GAVE_UP, namedWaitGaveUp } from "./agent-browser-wait";
 import { createMockServices } from "../../test/helpers/mock-services";
 
+const apps = createMemoryAppsConfig();
+
 vi.mock("execa");
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:child_process")>();
@@ -88,7 +91,7 @@ function commandFor(chatId: ChatId, sessionId: StoreId.Session) {
       createAgentBrowserCommand({
         chatId,
         layout: await sessionLayout({ chatId, sessionId }),
-        services: createMockServices(),
+        services: createMockServices({ apps }),
         sessionId,
       }).execute(args, ctx),
   };
@@ -1540,7 +1543,7 @@ describe("agent-browser routing", () => {
         createAgentBrowserCommand({
           chatId,
           layout: await sessionLayout({ chatId, sessionId }),
-          services: createMockServices(),
+          services: createMockServices({ apps }),
           sessionId,
         }),
       ],
@@ -1635,7 +1638,7 @@ describe("agent-browser routing", () => {
       const call = createAgentBrowserCommand({
         chatId,
         layout: await sessionLayout({ chatId, sessionId }),
-        services: createMockServices(),
+        services: createMockServices({ apps }),
         sessionId,
       });
       return (args: string[]) => call.execute(args, commandCtx);
@@ -1720,7 +1723,7 @@ describe("agent-browser routing", () => {
       const call = createAgentBrowserCommand({
         chatId,
         layout: await sessionLayout({ chatId, sessionId }),
-        services: createMockServices(),
+        services: createMockServices({ apps }),
         sessionId,
       });
 
@@ -1751,7 +1754,7 @@ describe("agent-browser routing", () => {
       const call = createAgentBrowserCommand({
         chatId,
         layout: await sessionLayout({ chatId, sessionId }),
-        services: createMockServices(),
+        services: createMockServices({ apps }),
         sessionId,
       });
 
@@ -2162,7 +2165,7 @@ describe("agent-browser routing", () => {
           createAgentBrowserCommand({
             chatId,
             layout,
-            services: createMockServices(),
+            services: createMockServices({ apps }),
             sessionId,
           }),
         ],

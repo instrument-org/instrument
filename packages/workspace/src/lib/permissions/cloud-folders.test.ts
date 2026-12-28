@@ -94,9 +94,9 @@ it("tells a chat where an app's allowed folder is, and nothing of one that asks"
     setup: { service: "dropbox", type: "web", url: "https://www.dropbox.com" },
   });
   const folder = `dropbox's files at \`${shellPath(path.join(home, "Dropbox"))}\``;
-  expect(await buildAppsContextText()).not.toContain(folder);
+  expect(await buildAppsContextText(apps)).not.toContain(folder);
   await setDropbox("allow");
-  expect(await buildAppsContextText()).toContain(folder);
+  expect(await buildAppsContextText(apps)).toContain(folder);
 });
 
 it.each(["box", "dropbox", "google-drive", "icloud", "onedrive"])(

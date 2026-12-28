@@ -40,7 +40,6 @@ import {
   disconnectApp,
   disconnectWholeApp,
   nameAppAccount,
-  readConnection,
   recordSiteSeen,
 } from "../apps/connection";
 import {
@@ -462,13 +461,13 @@ function listByCategory(entries: AppCatalogEntry[]) {
   return `${entries.length} services, by category, most used first; after \`${ALSO_LABEL}\`, services by id alone; websites the user signs in to come last in each, the most used by id. \`${APP_COMMAND.name} catalog <words>\` for what one is, how it is reached, and the line that sets it up; \`${APP_COMMAND.name} catalog <category>\` for every service in one.\n\n${groups.join("\n\n")}\n`;
 }
 
-async function runDisconnect(slug: string) {
+async function runDisconnect(apps: WorkspaceAppsConfig, slug: string) {
   const app = await requireApp(slug);
   // A way's name ends that way alone, `linear.tools` where the app's own
   // setup is on them too.
   await (splitWay(slug).way === undefined
-    ? disconnectWholeApp(app.slug)
-    : disconnectApp(app.slug));
+    ? disconnectWholeApp(apps, app.slug)
+    : disconnectApp(apps, app.slug));
   return ok(
     `Disconnected ${slug}. It stays set up; ${TOOL_NAMES.connectApp} asks the user again.\n`,
   );
@@ -482,7 +481,7 @@ async function runGuide(
 ) {
   const written = text?.trim();
   if (!written && (await loadApp(slug)).isErr()) {
-    const listed = await apiToAdd(slug, role);
+    const listed = await apiToAdd(apps, slug, role);
     if (listed !== undefined) {
       const { reference, toConnect } = listed;
       recordAppGuideHandOff({
@@ -529,7 +528,10 @@ async function runGuide(
 }
 
 /** The accounts the user has of an app's service, or nothing where this is the only one. */
-async function accountsOfItsService(app: AppInfo): Promise<string> {
+async function accountsOfItsService(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+  app: AppInfo,
+): Promise<string> {
   const service = serviceOfApp(app);
   if (service === undefined) {
     return "";
@@ -540,8 +542,8 @@ async function accountsOfItsService(app: AppInfo): Promise<string> {
     return "";
   }
   const accounts = [await requireApp(base), ...others];
-  const connections = await getWorkspaceConfig().apps.connections.list();
-  const looks = await accountLooks(accounts);
+  const connections = await apps.connections.list();
+  const looks = await accountLooks(apps, accounts);
   return `\n${serviceAccounts(
     findCatalogEntry(service, undefined)?.name ?? app.name,
     accounts.map((each) => ({
@@ -572,7 +574,7 @@ async function guideAndBeside(
     );
   }
   const [, ...ways] = way === undefined ? await withWays([app]) : [];
-  const beside = `${await accountsOfItsService(app)}${reference ?? ""}${await addressesOf(apps, app)}${ways
+  const beside = `${await accountsOfItsService(apps, app)}${reference ?? ""}${await addressesOf(apps, app)}${ways
     .filter((each) => wayReference(each) !== undefined)
     .map((each) => `${guideOfWay(each.slug)}\n`)
     .join("")}${(await otherWays(apps, app, role)) ?? ""}`;
@@ -590,6 +592,7 @@ async function guideAndBeside(
 }
 
 async function runIcon(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: string,
   source: string | undefined,
   readShellFile: CapabilityContext["readShellFile"],
@@ -622,13 +625,17 @@ async function runIcon(
   }
   await setAppIcon(app.slug, bytes, checked.fileName);
   recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
-  await appChanged(app.slug);
+  await appChanged(apps, app.slug);
   return ok(
     `${app.slug} is drawn with ${source} now, everywhere it appears.\n`,
   );
 }
 
-async function runRename(slug: string, name: string) {
+async function runRename(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+  slug: string,
+  name: string,
+) {
   const app = await requireApp(slug);
   const named = await renameApp(app.slug, name).catch((error: unknown) => {
     throw error instanceof AppRenameRefused
@@ -636,13 +643,17 @@ async function runRename(slug: string, name: string) {
       : error;
   });
   recordSetupTouch({ existedBefore: true, kind: "app", name: named });
-  await appChanged(app.slug);
+  await appChanged(apps, app.slug);
   return ok(`${app.slug} is ${named} wherever it appears now.\n`);
 }
 
-async function runSite(slug: string, state: "signed-in" | "signed-out") {
+async function runSite(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+  slug: string,
+  state: "signed-in" | "signed-out",
+) {
   const app = await requireApp(slug);
-  await recordSiteSeen(app.slug, {
+  await recordSiteSeen(apps, app.slug, {
     by: "chat",
     manifest: app.manifest,
     manifestHash: app.manifestHash,
@@ -659,6 +670,7 @@ async function runSite(slug: string, state: "signed-in" | "signed-out") {
 }
 
 async function runAccount(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   input: z.output<typeof AccountInput>,
   { readShellFile, role }: Pick<CapabilityContext, "readShellFile" | "role">,
 ) {
@@ -670,16 +682,16 @@ async function runAccount(
     throw new CapabilityFailure(APP_SETUP_IS_THE_CHATS, "refused");
   }
   if (look !== undefined) {
-    return changeLook(app, look);
+    return changeLook(apps, app, look);
   }
   if (clear) {
-    await nameAppAccount(app.slug, undefined);
+    await nameAppAccount(apps, app.slug, undefined);
     recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
-    await appChanged(app.slug);
+    await appChanged(apps, app.slug);
     return ok(`${app.slug} no longer names an account.\n`);
   }
   if (named === "") {
-    const connection = await readConnection(app.slug);
+    const connection = await apps.connections.get(app.slug);
     const here = accountHere(app, connection);
     const last = accountLabel(app, connection);
     return ok(
@@ -688,7 +700,7 @@ async function runAccount(
         : `${last === undefined ? `${app.slug} names no account yet.` : `${app.slug} was last named ${last}, which ${connection?.status === "connected" ? "may not be who it is signed in as on this computer" : "is not signed in on this computer"}.`} Name it with \`${APP_COMMAND.name} account ${app.slug} '<account>'\` once you have seen which one it is.\n`,
     );
   }
-  const manifest = await nameAppAccount(app.slug, named).catch(
+  const manifest = await nameAppAccount(apps, app.slug, named).catch(
     (error: unknown) => {
       throw error instanceof AccountNameRefused
         ? new CapabilityFailure(error.message, "refused")
@@ -696,7 +708,7 @@ async function runAccount(
     },
   );
   recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
-  await appChanged(app.slug);
+  await appChanged(apps, app.slug);
   const service = catalogEntryForApp(app.slug, manifest)?.slug;
   const siblings =
     service === undefined ? [] : await otherAppsOfService(app.slug, service);
@@ -707,7 +719,7 @@ async function runAccount(
       ? ` It opens at ${manifest.url}, that account's own address.`
       : "";
   return ok(
-    `${app.slug} is ${app.name} (${named}) wherever it appears now.${moved}${await besideAnotherAccount(app.slug)}${await nameUnnamedToo(siblings, "before you reply")}\n`,
+    `${app.slug} is ${app.name} (${named}) wherever it appears now.${moved}${await besideAnotherAccount(app.slug)}${await nameUnnamedToo(apps, siblings, "before you reply")}\n`,
   );
 }
 
@@ -744,15 +756,19 @@ async function lookChange(
       };
 }
 
-async function changeLook(app: AppInfo, change: AccountLookChange) {
+async function changeLook(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+  app: AppInfo,
+  change: AccountLookChange,
+) {
   const { slug } = app;
-  await setAccountLook(slug, change).catch((error: unknown) => {
+  await setAccountLook(apps, slug, change).catch((error: unknown) => {
     throw error instanceof AccountLookRefused
       ? new CapabilityFailure(error.message, "refused")
       : error;
   });
   recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
-  await appChanged(slug);
+  await appChanged(apps, slug);
   const said = [
     change.name === undefined
       ? undefined
@@ -766,15 +782,15 @@ async function changeLook(app: AppInfo, change: AccountLookChange) {
         : `wears that ${change.mark?.type ?? "picture"} on the app's icon`,
   ].filter((words) => words !== undefined);
   // Every app of Google's signed in to the account shows the same.
-  const { apps } = await listApps();
-  const looks = await accountLooks(apps);
+  const { apps: present } = await listApps();
+  const looks = await accountLooks(apps, present);
   const own = looks.get(slug);
-  const label = accountLabel(app, await readConnection(slug));
-  const connections = await getWorkspaceConfig().apps.connections.list();
+  const label = accountLabel(app, await apps.connections.get(slug));
+  const connections = await apps.connections.list();
   const shared =
     catalogEntryForApp(slug, app.manifest)?.family === "google" &&
     label !== undefined
-      ? apps
+      ? present
           .filter(
             (each) =>
               each.slug !== slug &&
@@ -815,11 +831,12 @@ function hasOwnAccount(manifest: AppManifest): boolean {
  * account is plain.
  */
 async function nameUnnamedToo(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   siblings: AppInfo[],
   before: string,
 ): Promise<string> {
-  const askable = await unnamedToAsk(siblings);
-  const connections = await getWorkspaceConfig().apps.connections.list();
+  const askable = await unnamedToAsk(apps, siblings);
+  const connections = await apps.connections.list();
   const later = siblings
     .filter(
       (app) =>
@@ -883,6 +900,7 @@ function endpointOf(manifest: AppManifest): string {
  * nothing was held or the app still connects as it did.
  */
 async function signOutWhereReachChanged(
+  apps: WorkspaceAppsConfig,
   slug: AppSlug,
   before: AppManifest,
   after: AppManifest,
@@ -893,7 +911,7 @@ async function signOutWhereReachChanged(
   ) {
     return "";
   }
-  const { apps } = getWorkspaceConfig();
+
   const [keys, connection, tokens] = await Promise.all([
     apps.getCredentials(slug),
     apps.connections.get(slug),
@@ -902,7 +920,7 @@ async function signOutWhereReachChanged(
   if (keys.length === 0 && connection === undefined && tokens === undefined) {
     return "";
   }
-  await disconnectApp(slug);
+  await disconnectApp(apps, slug);
   return ` It connects ${endpointOf(after) === endpointOf(before) ? "another way" : "somewhere else"} now, so the key or sign-in it had is cleared and the user signs in again: ask with ${TOOL_NAMES.connectApp}.`;
 }
 
@@ -924,7 +942,12 @@ async function refuseOverConnectedWay(app: AppInfo, manifest: AppManifest) {
   }
 }
 
-async function runSetup(slug: string, text: string | undefined, role: Role) {
+async function runSetup(
+  apps: WorkspaceAppsConfig,
+  slug: string,
+  text: string | undefined,
+  role: Role,
+) {
   const app = await requireApp(slug);
   const written = text?.trim();
   if (!written) {
@@ -965,12 +988,13 @@ async function runSetup(slug: string, text: string | undefined, role: Role) {
   await refuseOverConnectedWay(app, read.app.manifest);
   await writeAppSetup(app.slug, parsed);
   const signedOut = await signOutWhereReachChanged(
+    apps,
     app.slug,
     app.manifest,
     read.app.manifest,
   );
   recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
-  await appChanged(app.slug);
+  await appChanged(apps, app.slug);
   const retest =
     manifestHash(read.app.manifest) === app.manifestHash
       ? ""
@@ -1324,7 +1348,12 @@ async function runNew(
     slug,
   });
   const signedOut = existing.isOk()
-    ? await signOutWhereReachChanged(slug, existing.value.manifest, manifest)
+    ? await signOutWhereReachChanged(
+        apps,
+        slug,
+        existing.value.manifest,
+        manifest,
+      )
     : "";
   recordSetupTouch({
     existedBefore: existing.isOk(),
@@ -1377,7 +1406,7 @@ async function runNew(
     : "";
   const unnamed =
     siblings.length > 0
-      ? await nameUnnamedToo(siblings, `before ${TOOL_NAMES.connectApp}`)
+      ? await nameUnnamedToo(apps, siblings, `before ${TOOL_NAMES.connectApp}`)
       : "";
   const barred =
     manifest.type === "api" && entry?.barsUserKeys
@@ -1755,7 +1784,7 @@ export const appsSetup = defineCapability({
   }),
   name: "apps.setup",
   output: Said,
-  run: ({ app, text }, ctx) => runSetup(app, text, ctx.role),
+  run: ({ app, text }, ctx) => runSetup(ctx.services.apps, app, text, ctx.role),
   summary:
     "The app's setup as YAML: how the service is reached and signed in to, and what it is called there.",
   surfaces: {
@@ -1776,7 +1805,8 @@ export const appsIcon = defineCapability({
   }),
   name: "apps.icon",
   output: Said,
-  run: ({ app, file }, ctx) => runIcon(app, file, ctx.readShellFile),
+  run: ({ app, file }, ctx) =>
+    runIcon(ctx.services.apps, app, file, ctx.readShellFile),
   summary:
     "Draw the app with this icon: a square SVG, or a square PNG of at least 128px, in place of its site's or its Mac app's.",
   surfaces: {
@@ -1797,7 +1827,7 @@ export const appsRename = defineCapability({
   }),
   name: "apps.rename",
   output: Said,
-  run: ({ app, name }) => runRename(app, name),
+  run: ({ app, name }, { services }) => runRename(services.apps, app, name),
   summary:
     "Give an app another name, shown wherever it appears. An app from the directory keeps the directory's name.",
   surfaces: {
@@ -1862,7 +1892,7 @@ export const appsAccount = defineCapability({
   input: AccountInput,
   name: "apps.account",
   output: Said,
-  run: (input, ctx) => runAccount(input, ctx),
+  run: (input, ctx) => runAccount(ctx.services.apps, input, ctx),
   summary:
     'Name the account the app is signed in as, the way the user would know it ("name@example.com", "Acme workspace"), so two apps for one service can be told apart; it shows wherever the app does. Also sets the name and the picture, emoji or icon the user tells the account apart by in Instrument.',
   surfaces: {
@@ -1883,7 +1913,8 @@ export const appsSite = defineCapability({
   }),
   name: "apps.site",
   output: Said,
-  run: ({ app: slug, state }) => runSite(slug, state),
+  run: ({ app: slug, state }, { services }) =>
+    runSite(services.apps, slug, state),
   summary:
     "Record whether the app's site loaded signed in or signed out in the browser, which the app's page shows.",
   surfaces: {
@@ -1900,7 +1931,7 @@ export const appsDisconnect = defineCapability({
   input: z.object({ app: AppField }),
   name: "apps.disconnect",
   output: Said,
-  run: ({ app }) => runDisconnect(app),
+  run: ({ app }, { services }) => runDisconnect(services.apps, app),
   summary: "Take the app's key or sign-in away. The app stays set up.",
   surfaces: {
     cli: { help: "", positional: ["app"], words: ["app", "disconnect"] },

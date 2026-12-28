@@ -43,7 +43,7 @@ describe("appChanged", () => {
   it("tells the lists, and the chat what the user did under the app's own name", async () => {
     expect(
       await heard(() =>
-        appChanged("drafts", { detail: "12 tools", event: "connected" }),
+        appChanged(apps, "drafts", { detail: "12 tools", event: "connected" }),
       ),
     ).toEqual([
       "app.updated",
@@ -77,17 +77,17 @@ describe("appChanged", () => {
         status: "connected",
         updatedAt: 0,
       }));
-      const event = await appEventOf("tella", { event: "connected" });
+      const event = await appEventOf(apps, "tella", { event: "connected" });
       expect(event.signedInFrom).toBe(from);
     },
   );
 
   it("keeps a sign-in going through or failing in the action log, by the app's name", async () => {
     actionLog().clear();
-    await appChanged("drafts", { event: "connected" });
-    await appChanged("drafts", { detail: "no key", event: "failed" });
-    await appChanged("drafts", { event: "declined" });
-    await appChanged("drafts", { event: "disconnected" });
+    await appChanged(apps, "drafts", { event: "connected" });
+    await appChanged(apps, "drafts", { detail: "no key", event: "failed" });
+    await appChanged(apps, "drafts", { event: "declined" });
+    await appChanged(apps, "drafts", { event: "disconnected" });
     const logged = await actionLog().read({ since: 0 });
     actionLog().clear();
     expect(logged.map(({ at: _at, ...action }) => action)).toEqual([
@@ -100,7 +100,9 @@ describe("appChanged", () => {
     const hosts = ["https://uploads.example.com"];
     actionLog().clear();
     expect(
-      await heard(() => appChanged("drafts", { event: "connected", hosts })),
+      await heard(() =>
+        appChanged(apps, "drafts", { event: "connected", hosts }),
+      ),
     ).toEqual([
       "app.updated",
       { event: "connected", hosts, name: "Drafts", slug: "drafts" },
@@ -109,7 +111,9 @@ describe("appChanged", () => {
   });
 
   it("tells only the lists when nobody did anything the chat should hear", async () => {
-    expect(await heard(() => appChanged("drafts"))).toEqual(["app.updated"]);
+    expect(await heard(() => appChanged(apps, "drafts"))).toEqual([
+      "app.updated",
+    ]);
   });
 
   it("tells the chat the site a web app is worked on", async () => {
@@ -118,7 +122,7 @@ describe("appChanged", () => {
       setup: { type: "web", url: "https://drive.google.com" },
     });
     expect(
-      await heard(() => appChanged("drive", { event: "connected" })),
+      await heard(() => appChanged(apps, "drive", { event: "connected" })),
     ).toEqual([
       "app.updated",
       {
@@ -154,7 +158,7 @@ describe("appChanged", () => {
         updatedAt: 0,
       }));
     }
-    const event = await appEventOf("notion-2", { event: "connected" });
+    const event = await appEventOf(apps, "notion-2", { event: "connected" });
     expect(event.unnamedSiblings).toEqual(["notion"]);
 
     // A further connection of one is that app, whose own is no sibling.
@@ -168,14 +172,19 @@ describe("appChanged", () => {
         url: "https://api.notion.com",
       },
     });
-    const further = await appEventOf("notion.api", { event: "connected" });
+    const further = await appEventOf(apps, "notion.api", {
+      event: "connected",
+    });
     expect(further.unnamedSiblings).toEqual(["notion-2"]);
   });
 
   it("names an app that is gone by its slug", async () => {
-    expect(await heard(() => appChanged("gone", { event: "removed" }))).toEqual(
-      ["app.updated", { event: "removed", name: "gone", slug: "gone" }],
-    );
+    expect(
+      await heard(() => appChanged(apps, "gone", { event: "removed" })),
+    ).toEqual([
+      "app.updated",
+      { event: "removed", name: "gone", slug: "gone" },
+    ]);
   });
 
   it("gives a sign-in of the app's own that failed the site to sign in on instead", async () => {
@@ -189,13 +198,13 @@ describe("appChanged", () => {
     });
     expect(
       await heard(async () => {
-        await appChanged("linear", {
+        await appChanged(apps, "linear", {
           detail: "access_denied: AADSTS65001",
           ended: "refused",
           event: "failed",
         });
         // A local server's failure has no site to go to.
-        await appChanged("drafts", { detail: "exit 1", event: "failed" });
+        await appChanged(apps, "drafts", { detail: "exit 1", event: "failed" });
       }),
     ).toMatchInlineSnapshot(`
       [

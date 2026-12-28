@@ -625,6 +625,7 @@ export const windowRead = defineCapability({
       throw new Error(outsideFile(answer.tabId ?? tab));
     }
     const note = await signedOutAppNoteFor({
+      apps: ctx.services.apps,
       address: page?.url,
       role: ctx.role,
       sessionId: ctx.sessionId,
@@ -838,6 +839,8 @@ async function showOne(
     inGroup: LayoutSnapshot | undefined;
   },
 ): Promise<Outcome> {
+  const { apps } = ctx.services;
+
   // Only the user switches the window to a group: one switched by a chat
   // working out of sight takes the screen from what they are doing.
   if (isGroupId(arg)) {
@@ -923,6 +926,7 @@ async function showOne(
       };
     }
     const note = await signedOutAppNoteFor({
+      apps,
       address: arg,
       role: ctx.role,
       sessionId: ctx.sessionId,
@@ -979,6 +983,7 @@ async function showOne(
   // A page on the site of an app that needs a sign-in says the page's
   // sign-in is not the app's.
   const note = await signedOutAppNoteFor({
+    apps,
     address: arg,
     role: ctx.role,
     sessionId: ctx.sessionId,

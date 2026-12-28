@@ -1,7 +1,7 @@
 import { type WorkspaceAppsConfig } from "../../types";
 import { wayOfApp } from "./app-way";
 import { appChanged } from "./changed";
-import { readConnection, recordStepsTaken } from "./connection";
+import { recordStepsTaken } from "./connection";
 import { type McpConnectionError } from "./mcp/client";
 import {
   isTakenOnTrust,
@@ -43,8 +43,9 @@ export async function appSteps(
   if (way === undefined) {
     return undefined;
   }
-  const status = (await readConnection(app.slug))?.status;
+  const status = (await apps.connections.get(app.slug))?.status;
   await recordStepsTaken(
+    apps,
     app.slug,
     app.manifest,
     [...(taken ?? [])].flatMap((index) => {
@@ -55,7 +56,10 @@ export async function appSteps(
   const look = async () =>
     stepStates(way, {
       ...(await stepProbesHere(way)),
-      taken: stepsTakenAmong(way, (await readConnection(app.slug))?.stepsTaken),
+      taken: stepsTakenAmong(
+        way,
+        (await apps.connections.get(app.slug))?.stepsTaken,
+      ),
     });
   let all = await look();
   const before = all.filter((each) => each.index < way.before);
@@ -75,7 +79,11 @@ export async function appSteps(
         const { passed } = await runAppTest({ apps, signal, slug });
         // The last step done is the person connecting the app, which a chat
         // waiting on its card hears as it hears a sign-in.
-        await appChanged(app.slug, passed ? { event: "connected" } : undefined);
+        await appChanged(
+          apps,
+          app.slug,
+          passed ? { event: "connected" } : undefined,
+        );
       })().finally(() => testing.delete(app.slug));
     testing.set(app.slug, test);
     await test;
@@ -83,7 +91,7 @@ export async function appSteps(
     all = await look();
   }
   // Connected, what is left to show is what the person may still do.
-  return (await readConnection(app.slug))?.status === "connected"
+  return (await apps.connections.get(app.slug))?.status === "connected"
     ? all.filter((each) => each.index >= way.before)
     : all.filter((each) => each.index < way.before);
 }
@@ -109,7 +117,7 @@ export async function stepUndoneAfterFailedCall(
   signal?: AbortSignal,
   reason?: McpConnectionError["reason"],
 ): Promise<string | undefined> {
-  if ((await readConnection(slug))?.status !== "connected") {
+  if ((await apps.connections.get(slug))?.status !== "connected") {
     return undefined;
   }
   const deadline = AbortSignal.timeout(AFTER_FAILED_CALL_MS);
@@ -118,7 +126,7 @@ export async function stepUndoneAfterFailedCall(
     await runAppTest({ apps, signal: lookSignal, slug }).catch(() => undefined);
   }
   const states = await appSteps(apps, slug, lookSignal).catch(() => undefined);
-  if ((await readConnection(slug))?.status === "connected") {
+  if ((await apps.connections.get(slug))?.status === "connected") {
     return undefined;
   }
   return states?.find((each) => each.state === "next")?.step.text;

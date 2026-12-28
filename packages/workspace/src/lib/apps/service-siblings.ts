@@ -1,4 +1,4 @@
-import { getWorkspaceConfig } from "../workspace-config";
+import { type WorkspaceAppsConfig } from "../../types";
 import { accountHere } from "./account";
 import { splitWay } from "./app-ways";
 import { catalogEntryForApp } from "./catalog";
@@ -49,10 +49,13 @@ export function serviceNamesAccount(manifest: AppManifest): boolean {
  * service can say who it is signed in as. A web app is named only from a
  * page that shows its account, and is left out.
  */
-export async function unnamedToAsk(apps: AppInfo[]): Promise<string[]> {
-  const { connections } = getWorkspaceConfig().apps;
+export async function unnamedToAsk(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+  siblings: AppInfo[],
+): Promise<string[]> {
+  const { connections } = apps;
   const askable = await Promise.all(
-    apps.map(async (app) => {
+    siblings.map(async (app) => {
       if (!serviceNamesAccount(app.manifest)) {
         return false;
       }
@@ -64,5 +67,5 @@ export async function unnamedToAsk(apps: AppInfo[]): Promise<string[]> {
       );
     }),
   );
-  return apps.filter((_, index) => askable[index]).map((app) => app.slug);
+  return siblings.filter((_, index) => askable[index]).map((app) => app.slug);
 }

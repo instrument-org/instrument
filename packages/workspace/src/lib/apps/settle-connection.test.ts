@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
-import { readConnection, recordConnection } from "./connection";
+import { recordConnection } from "./connection";
 import { createMemoryAppsConfig } from "./memory-config";
 import { signedInOnSite } from "./settle-connection";
 import { loadApp } from "./store";
@@ -33,15 +33,15 @@ async function seeded(slug: string, setup: Record<string, unknown>) {
 describe("signedInOnSite", () => {
   it("connects a web app on its manifest, as whoever signed in this time, with the sites the sign-in left cookies on", async () => {
     const app = await seeded("grok", { type: "web", url: "https://grok.com" });
-    await recordConnection("grok", {
+    await recordConnection(apps, "grok", {
       account: "sam@example.com",
       seenSignedIn: true,
       status: "needs-sign-in",
     });
 
-    await signedInOnSite(app, { cookieSites: X_COOKIES });
+    await signedInOnSite(apps, app, { cookieSites: X_COOKIES });
 
-    const connection = await readConnection("grok");
+    const connection = await apps.connections.get("grok");
     expect(connection).toMatchObject({
       manifestHash: app.manifestHash,
       signInCookieSites: X_COOKIES,
@@ -57,11 +57,11 @@ describe("signedInOnSite", () => {
       type: "mcp",
       url: "https://mcp.chat.example.com/mcp",
     });
-    await recordConnection("chat", { status: "needs-sign-in" });
+    await recordConnection(apps, "chat", { status: "needs-sign-in" });
 
-    await signedInOnSite(app, { cookieSites: [] });
+    await signedInOnSite(apps, app, { cookieSites: [] });
 
-    expect(await readConnection("chat")).toMatchObject({
+    expect(await apps.connections.get("chat")).toMatchObject({
       site: { by: "person", state: "signed-in" },
       status: "needs-sign-in",
     });

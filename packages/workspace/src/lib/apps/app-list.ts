@@ -369,7 +369,7 @@ export async function readAppList(apps: WorkspaceAppsConfig): Promise<AppList> {
   );
   const computers = await computersConnectedOn(present);
   const elsewhere = connectedElsewhereClauses(computers);
-  const looks = await accountLooks(present);
+  const looks = await accountLooks(apps, present);
   const icons = {
     directoryIcons: await directoryIcons(places.directoryIconsDir),
     macIconStyle: apps.macIconStyle?.(),

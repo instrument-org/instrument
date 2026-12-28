@@ -3,9 +3,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { publisher } from "../../rpc/publisher";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { actionLog } from "../actions/log";
+import { createMemoryAppsConfig } from "./memory-config";
 import { listApps, loadApp, readAppGuide } from "./store";
 import { grokPlanSignedInHere, grokPlanSwitchedOnHere } from "./x-app";
 import { isXApp } from "./x-site";
+
+const apps = createMemoryAppsConfig();
 
 afterEach(async () => {
   await forgetApps();
@@ -44,7 +47,7 @@ describe("an app on X's site", () => {
 
 describe("a Grok plan signed in on this computer", () => {
   it("sets up X where the workspace has no app on its site", async () => {
-    const { answered, said } = await heard(grokPlanSignedInHere);
+    const { answered, said } = await heard(() => grokPlanSignedInHere(apps));
 
     expect(answered).toBe("x");
     expect(said).toEqual(["app.updated"]);
@@ -73,7 +76,7 @@ describe("a Grok plan signed in on this computer", () => {
       setup: { type: "web", url: "https://twitter.com" },
     });
 
-    const { answered, said } = await heard(grokPlanSignedInHere);
+    const { answered, said } = await heard(() => grokPlanSignedInHere(apps));
 
     expect(answered).toBeUndefined();
     expect(said).toEqual([
@@ -97,12 +100,12 @@ describe("a Grok plan signed in on this computer", () => {
       setup: { type: "web", url: "https://twitter.com" },
     });
 
-    expect((await heard(grokPlanSwitchedOnHere)).said).toEqual([
+    expect((await heard(() => grokPlanSwitchedOnHere(apps))).said).toEqual([
       "app.updated",
       expect.objectContaining({ event: "connected", plan: "grok" }),
     ]);
     await forgetApps();
-    expect((await heard(grokPlanSwitchedOnHere)).said).toEqual([]);
+    expect((await heard(() => grokPlanSwitchedOnHere(apps))).said).toEqual([]);
     expect((await listApps()).apps).toEqual([]);
   });
 
@@ -116,7 +119,7 @@ describe("a Grok plan signed in on this computer", () => {
       },
     });
 
-    expect(await grokPlanSignedInHere()).toBe("x-2");
+    expect(await grokPlanSignedInHere(apps)).toBe("x-2");
     expect((await loadApp("x-2"))._unsafeUnwrap().manifest).toEqual({
       type: "web",
       url: "https://x.com",

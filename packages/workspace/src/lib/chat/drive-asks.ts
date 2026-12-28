@@ -26,11 +26,7 @@ import { recordAnswer } from "../actions/read";
 import { appEventOf } from "../apps/changed";
 import { appChanged } from "../apps/changed";
 import { isSameRow, rowAsk } from "../apps/card-row";
-import {
-  readConnection,
-  recordConnection,
-  recordHostsAnswered,
-} from "../apps/connection";
+import { recordConnection, recordHostsAnswered } from "../apps/connection";
 import { signInProgress } from "../apps/sign-in-group";
 import { signInsSettled } from "../../model-text/notes/sign-in-progress-model-text";
 import { ChatReads } from "../chat-reads";
@@ -174,6 +170,8 @@ async function step(
   services: WorkspaceServices,
   started: Promise<void>[],
 ): Promise<boolean> {
+  const { apps } = services;
+
   const { ask, askers, live, pending } = state;
   const { stage } = ask;
   if (stage.is === "closed") {
@@ -273,12 +271,12 @@ async function step(
     for (const app of (await signInProgress(services.apps, ask.apps)) ?? []) {
       if (app.standing !== "connected" && app.standing !== "declined") {
         if (app.hosts !== undefined) {
-          await recordHostsAnswered(app.slug, app.hosts, "declined");
+          await recordHostsAnswered(apps, app.slug, app.hosts, "declined");
         } else if (app.plan === undefined) {
-          await recordConnection(app.slug, { status: "declined" });
+          await recordConnection(apps, app.slug, { status: "declined" });
         }
         const { slug, ...asked } = rowAsk(app);
-        await appChanged(slug, { event: "declined", ...asked });
+        await appChanged(apps, slug, { event: "declined", ...asked });
       }
     }
     return refreshSignIn(chatId, ask.id, undefined, services);
@@ -1107,6 +1105,8 @@ export async function refreshSignIn(
   services: WorkspaceServices,
   { quiet = false }: { quiet?: boolean } = {},
 ): Promise<boolean> {
+  const { apps } = services;
+
   const state = (await chatAskStates(chatId)).find(
     ({ ask, live }) => live && ask.id === askId && ask.device === thisDevice(),
   );
@@ -1170,8 +1170,8 @@ export async function refreshSignIn(
       others.map((app) => {
         const { slug, ...told } = rowAsk(app);
         return app.standing === "connected"
-          ? connectedEvent(slug, ask.askedAt, told)
-          : appEventOf(slug, { event: "declined", ...told });
+          ? connectedEvent(apps, slug, ask.askedAt, told)
+          : appEventOf(apps, slug, { event: "declined", ...told });
       }),
     )),
   ];
@@ -1209,15 +1209,16 @@ type AppEventLine = SessionMessageDataPart.AppEventDataPart["events"][number];
  * were told with that one.
  */
 async function connectedEvent(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: string,
   since: Date,
   asked: Omit<ReturnType<typeof rowAsk>, "slug">,
 ): Promise<AppEventLine> {
   if (asked.plan !== undefined || asked.hosts !== undefined) {
-    return appEventOf(slug, { event: "connected", ...asked });
+    return appEventOf(apps, slug, { event: "connected", ...asked });
   }
-  const connection = await readConnection(slug);
-  const { signInCookieSites, ...told } = await appEventOf(slug, {
+  const connection = await apps.connections.get(slug);
+  const { signInCookieSites, ...told } = await appEventOf(apps, slug, {
     ...(connection?.toolCount === undefined
       ? {}
       : { detail: `${connection.toolCount} tools` }),

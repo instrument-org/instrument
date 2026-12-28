@@ -194,26 +194,26 @@ export async function startInHost(): Promise<void> {
     loadAppSignIns(keyFiles),
     loadModelRoutes(storedModelRoutesFromMain(main), console),
   ]);
-  setHostContext(
-    await startWorkspace({
-      aiGatewayApp,
-      launchedAt: start.launchedAt,
-      places: workspacePlaces(),
-      processWide,
-      services: servicesFromMain({
-        main,
-        modelCaches,
-        start,
-        state: mainState,
-      }),
+  const started = await startWorkspace({
+    aiGatewayApp,
+    launchedAt: start.launchedAt,
+    places: workspacePlaces(),
+    processWide,
+    services: servicesFromMain({
+      main,
+      modelCaches,
+      start,
+      state: mainState,
     }),
-  );
+  });
+  setHostContext(started);
   startMovingDefaultModel({ setupAsks, state: mainState });
   void setFirstMediaModels();
   // Once the workspace can report, which a shell that fails to start does.
   warmBashWorker();
-  void forgetThenPublish();
-  startAppSignInChecks();
+  const { apps } = started.services;
+  void forgetThenPublish(apps);
+  startAppSignInChecks(apps);
   startDeviceModels({
     deviceId: thisDevice(),
     devicesDir: runningDevicesFolder().devicesDir,

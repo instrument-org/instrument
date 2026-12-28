@@ -6,6 +6,8 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { type WorkspaceConfig } from "../../types";
 import { type WorkspaceRPCContext } from "../base";
+import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
+import { createMockServices } from "../../test/helpers/mock-services";
 import { grokAccount } from "./plan-accounts";
 
 const mocks = vi.hoisted(() => ({
@@ -65,8 +67,11 @@ vi.mock(import("../../lib/chat/sign-in-wake"), async (importOriginal) => ({
   videoProviderConnected: mocks.videoProviderConnected,
 }));
 
+const apps = createMemoryAppsConfig();
+
 const options = {
   context: {
+    services: createMockServices({ apps }),
     workspaceConfig: {
       captureException: vi.fn(),
     } as Partial<WorkspaceConfig> as WorkspaceConfig,
@@ -114,7 +119,7 @@ describe("grokAccount.signIn", () => {
     await call(grokAccount.signIn, { forApp: "x", opensIn: "app" }, options);
 
     // The plan's, never the site's connection.
-    expect(mocks.appChanged).toHaveBeenCalledWith("x", {
+    expect(mocks.appChanged).toHaveBeenCalledWith(apps, "x", {
       event: "declined",
       plan: "grok",
     });

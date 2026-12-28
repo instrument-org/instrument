@@ -28,10 +28,11 @@ export const apps = {
   /** The picture kept for the account the app `slug` is signed in to, for main to draw (`accountPictureUrl`). */
   accountPicture: base
     .input(type<{ slug: AppSlug }>())
-    .handler(async ({ input: { slug } }) => {
+    .handler(async ({ context, input: { slug } }) => {
       const loaded = await loadApp(slug);
       return loaded.isOk()
-        ? (await accountLooks([loaded.value])).get(slug)?.picture
+        ? (await accountLooks(context.services.apps, [loaded.value])).get(slug)
+            ?.picture
         : undefined;
     }),
   /**
@@ -51,15 +52,17 @@ export const apps = {
   /** Marks signed out every app the data of `site`, or of all sites, signed in (`markSignedOutOfSite`). */
   markSignedOutOfSite: base
     .input(type<{ site: string | undefined }>())
-    .handler(({ input }) => markSignedOutOfSite(input.site)),
+    .handler(({ context, input }) =>
+      markSignedOutOfSite(context.services.apps, input.site),
+    ),
   /** The person said they signed in on the app's site, whose sign-in left cookies on `cookieSites` (`signedInOnSite`). */
   signedInOnSite: base
-    .input(type<Parameters<typeof signedInOnSite>[1] & { slug: string }>())
-    .handler(async ({ errors, input: { slug, ...signedIn } }) => {
+    .input(type<Parameters<typeof signedInOnSite>[2] & { slug: string }>())
+    .handler(async ({ context, errors, input: { slug, ...signedIn } }) => {
       const loaded = await loadApp(slug);
       if (loaded.isErr()) {
         throw errors.NOT_FOUND({ message: loaded.error.message });
       }
-      await signedInOnSite(loaded.value, signedIn);
+      await signedInOnSite(context.services.apps, loaded.value, signedIn);
     }),
 };

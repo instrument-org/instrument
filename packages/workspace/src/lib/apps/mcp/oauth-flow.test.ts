@@ -210,7 +210,7 @@ describe("a sign-in to an MCP server", () => {
       const { state } = await startedSignIn({ apps, slug });
       vi.spyOn(Client.prototype, "connect").mockResolvedValue();
       vi.spyOn(Client.prototype, "listTools").mockImplementation(async () => {
-        await disconnectApp(slug);
+        await disconnectApp(apps, slug);
         return answer();
       });
 
@@ -227,7 +227,7 @@ describe("a sign-in to an MCP server", () => {
     await browser.comeBack({ code: "the-code", state });
     vi.spyOn(Client.prototype, "connect").mockResolvedValue();
     vi.spyOn(Client.prototype, "listTools").mockImplementation(async () => {
-      await disconnectApp(slug);
+      await disconnectApp(apps, slug);
       await store.clearTokens(slug);
       return { tools: [] };
     });
@@ -306,7 +306,7 @@ describe("a sign-in to an MCP server", () => {
     takeSignIns();
     const { answer, page } = await redeem(state, "the-code");
 
-    await disconnectApp(slug);
+    await disconnectApp(apps, slug);
     answer();
 
     expect(await page).toEqual({ kind: "expired" });
@@ -369,7 +369,7 @@ describe("a sign-in to an MCP server", () => {
     setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
     await setUpApp("other");
     await startedSignIn({ apps, lapseMs: 50, slug });
-    await disconnectApp(slug);
+    await disconnectApp(apps, slug);
 
     // One started after it, which lapses after it would have.
     await startedSignIn({ apps, lapseMs: 50, slug: "other" });
@@ -393,7 +393,7 @@ describe("a sign-in to an MCP server", () => {
     );
 
     expect(browser.expected).toEqual([]);
-    expect(await stopSignIn(slug)).toBe(false);
+    expect(await stopSignIn(apps, slug)).toBe(false);
     expect(await apps.connections.list()).toEqual({});
   });
 
@@ -402,7 +402,7 @@ describe("a sign-in to an MCP server", () => {
     const clear = store.clearClientInformation;
     vi.spyOn(store, "clearClientInformation").mockImplementation(
       async (...args) => {
-        await stopSignIn(slug);
+        await stopSignIn(apps, slug);
         await clear(...args);
       },
     );

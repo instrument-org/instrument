@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../../types";
 import { createHash } from "node:crypto";
 
 import { TOOL_NAMES } from "../../../tools/name";
@@ -6,7 +7,6 @@ import { type Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { err, type Result } from "neverthrow";
 
 import { type PacedCall } from "../app-pace";
-import { readConnection } from "../connection";
 import { type PlacedKey } from "../keys";
 import { type LocalMcpAppManifest, type McpAppManifest } from "../manifest";
 import {
@@ -29,6 +29,7 @@ import { mcpAuthProviderForCommand } from "./tool-auth";
  * user agreed to run, so they are asked again rather than silently obeyed.
  */
 export async function withAppMcpClient<T>({
+  apps,
   keys,
   manifest,
   manifestHash,
@@ -37,6 +38,7 @@ export async function withAppMcpClient<T>({
   signal,
   slug,
 }: {
+  apps: Pick<WorkspaceAppsConfig, "connections" | "oauth">;
   keys: PlacedKey[];
   manifest: LocalMcpAppManifest | McpAppManifest;
   manifestHash: string;
@@ -64,7 +66,7 @@ export async function withAppMcpClient<T>({
     });
   }
 
-  const connection = await readConnection(slug);
+  const connection = await apps.connections.get(slug);
   if (connection?.approvedManifestHash !== manifestHash) {
     return err({
       message:

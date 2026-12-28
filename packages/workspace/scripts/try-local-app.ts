@@ -119,7 +119,7 @@ async function main(): Promise<number> {
   }
 
   // What the user's click on the card records.
-  await recordConnection(slug, {
+  await recordConnection(config.apps, slug, {
     approvedManifestHash: manifestHash,
     status: "needs-approval",
   });
@@ -136,6 +136,7 @@ async function main(): Promise<number> {
   }
 
   const tools = await withAppMcpClient({
+    apps: config.apps,
     keys: [],
     manifest,
     manifestHash,
@@ -151,6 +152,7 @@ async function main(): Promise<number> {
 
   if (callTool) {
     const result = await withAppMcpClient({
+      apps: config.apps,
       keys: [],
       manifest,
       manifestHash,

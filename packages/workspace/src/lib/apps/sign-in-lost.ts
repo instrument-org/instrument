@@ -1,4 +1,4 @@
-import { getWorkspaceConfig } from "../workspace-config";
+import { type WorkspaceAppsConfig } from "../../types";
 import { performSignedInRequest } from "./api-oauth";
 import { isConnected, recordConnection } from "./connection";
 import { type AppManifest } from "./manifest";
@@ -51,10 +51,11 @@ export function signInLost(
  * (`watchSignIn`). Answers whether it moved.
  */
 export async function noteSignInLost(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: string,
   isStill: () => boolean,
 ): Promise<boolean> {
-  const recorded = await recordConnection(slug, (current) =>
+  const recorded = await recordConnection(apps, slug, (current) =>
     current?.status === "connected" && isStill()
       ? { error: SIGN_IN_LOST, status: "needs-sign-in" }
       : undefined,
@@ -67,13 +68,14 @@ export async function noteSignInLost(
  * otherwise, for a call's failure path to run before it tells the agent.
  */
 export async function noteIfSignInLost(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: string,
   manifest: AppManifest,
   failure: { cause?: unknown; reason?: string },
   isStill: () => boolean,
 ): Promise<void> {
   if (signInLost(manifest, failure)) {
-    await noteSignInLost(slug, isStill);
+    await noteSignInLost(apps, slug, isStill);
   }
 }
 
@@ -89,15 +91,17 @@ export async function noteIfSignInLost(
  * stored for the apps can't be read, which says nothing about a sign-in.
  */
 export async function checkAppSignIns({
+  apps,
   signal,
 }: {
+  apps: WorkspaceAppsConfig;
   signal?: AbortSignal;
-} = {}): Promise<{ slug: string; why: string }[]> {
-  await getWorkspaceConfig().apps.storedFor();
-  const { apps } = await listApps();
-  const connections = await getWorkspaceConfig().apps.connections.list();
+}): Promise<{ slug: string; why: string }[]> {
+  await apps.storedFor();
+  const { apps: present } = await listApps();
+  const connections = await apps.connections.list();
   const lost: { slug: string; why: string }[] = [];
-  for (const app of await withWays(apps)) {
+  for (const app of await withWays(present)) {
     if (signal?.aborted) {
       break;
     }
@@ -112,12 +116,13 @@ export async function checkAppSignIns({
     const deadline = AbortSignal.timeout(CHECK_TIMEOUT_MS);
     const checkSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
     const why = await whySignInLost({
+      apps,
       manifest,
       manifestHash,
       signal: checkSignal,
       slug,
     });
-    if (why !== undefined && (await noteSignInLost(slug, isStill))) {
+    if (why !== undefined && (await noteSignInLost(apps, slug, isStill))) {
       lost.push({ slug, why });
     }
   }
@@ -129,11 +134,13 @@ export async function checkAppSignIns({
  * undefined while it is still taken, or might be.
  */
 async function whySignInLost({
+  apps,
   manifest,
   manifestHash,
   signal,
   slug,
 }: {
+  apps: Pick<WorkspaceAppsConfig, "connections" | "oauth">;
   manifest: AppManifest;
   manifestHash: string;
   signal: AbortSignal;
@@ -144,6 +151,7 @@ async function whySignInLost({
       return undefined;
     }
     const result = await withAppMcpClient({
+      apps,
       keys: [],
       manifest,
       manifestHash,

@@ -108,7 +108,7 @@ describe("computersConnectedOn", () => {
     );
     // What a problem report takes out: the name in its setup, which no
     // connection has, and the one it is signed in as elsewhere.
-    expect((await namedAppAccounts()).toSorted()).toEqual([
+    expect((await namedAppAccounts(apps)).toSorted()).toEqual([
       "Garden Club",
       "sam@example.com",
     ]);

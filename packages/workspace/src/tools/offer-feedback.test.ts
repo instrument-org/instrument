@@ -178,7 +178,7 @@ describe("offer_feedback", () => {
         slug: AppSlugSchema.parse(slug),
       });
       if (connected) {
-        await recordConnection(slug, {
+        await recordConnection(apps, slug, {
           manifestHash: (await loadApp(slug))._unsafeUnwrap().manifestHash,
           status: "connected",
         });

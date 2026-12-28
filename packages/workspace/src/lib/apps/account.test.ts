@@ -171,13 +171,13 @@ async function signIn(account: string) {
 
 /** The app's row in what a chat starts with, as the agent reads it. */
 async function row() {
-  return (await buildAppsContextText())
+  return (await buildAppsContextText(apps))
     .split("\n")
     .find((line) => line.startsWith("- "));
 }
 
 async function toldOnConnect() {
-  return (await appEventOf(slug, { event: "connected" })).account;
+  return (await appEventOf(apps, slug, { event: "connected" })).account;
 }
 
 beforeEach(async () => {
@@ -198,7 +198,7 @@ describe("the account an app is signed in as", () => {
   it("is not the last one's after signing in again, until it is named", async () => {
     const store = await onComputer();
     await signIn("work");
-    await nameAppAccount(slug, "Acme workspace");
+    await nameAppAccount(apps, slug, "Acme workspace");
     expect(await toldOnConnect()).toBe("Acme workspace");
     expect(await row()).toMatchInlineSnapshot(
       `"- teamchat (Teamchat, mcp): connected as Acme workspace, signed in from Instrument's browser, 1 tools"`,
@@ -218,15 +218,15 @@ describe("the account an app is signed in as", () => {
     await onComputer();
     await signIn("work");
     const first = getWorkspaceConfig();
-    await nameAppAccount(slug, "Acme workspace");
+    await nameAppAccount(apps, slug, "Acme workspace");
 
     await onComputer();
     await signIn("club");
     expect(await toldOnConnect()).toBeUndefined();
-    await nameAppAccount(slug, "Book club");
+    await nameAppAccount(apps, slug, "Book club");
     expect(await toldOnConnect()).toBe("Book club");
     // Reports take out the names on every computer.
-    expect((await namedAppAccounts()).toSorted()).toEqual([
+    expect((await namedAppAccounts(apps)).toSorted()).toEqual([
       "Acme workspace",
       "Book club",
     ]);
@@ -238,8 +238,8 @@ describe("the account an app is signed in as", () => {
   it("is not known after a new key", async () => {
     await onComputer();
     await signIn("work");
-    await nameAppAccount(slug, "Acme workspace");
-    await forgetAccount(slug);
+    await nameAppAccount(apps, slug, "Acme workspace");
+    await forgetAccount(apps, slug);
     expect(await toldOnConnect()).toBeUndefined();
   });
 
@@ -252,12 +252,12 @@ describe("the account an app is signed in as", () => {
     });
     const { manifest, manifestHash } = (await loadApp(etsy))._unsafeUnwrap();
     const see = (state: "signed-in" | "signed-out") =>
-      recordSiteSeen(etsy, { by: "chat", manifest, manifestHash, state });
+      recordSiteSeen(apps, etsy, { by: "chat", manifest, manifestHash, state });
     const account = async () =>
-      (await appEventOf(etsy, { event: "connected" })).account;
+      (await appEventOf(apps, etsy, { event: "connected" })).account;
 
     await see("signed-in");
-    await nameAppAccount(etsy, "sam@example.com");
+    await nameAppAccount(apps, etsy, "sam@example.com");
     await see("signed-in");
     expect(await account()).toBe("sam@example.com");
 
@@ -273,18 +273,18 @@ describe("the account an app is signed in as", () => {
       name: "Gmail",
       setup: { type: "web", url: "https://mail.google.com/mail/u/0/" },
     });
-    await nameAppAccount(gmail, "sam@example.com");
+    await nameAppAccount(apps, gmail, "sam@example.com");
 
     await onComputer();
     const { manifest, manifestHash } = (await loadApp(gmail))._unsafeUnwrap();
-    await recordSiteSeen(gmail, {
+    await recordSiteSeen(apps, gmail, {
       by: "chat",
       manifest,
       manifestHash,
       state: "signed-in",
     });
-    expect((await appEventOf(gmail, { event: "connected" })).account).toBe(
-      "sam@example.com",
-    );
+    expect(
+      (await appEventOf(apps, gmail, { event: "connected" })).account,
+    ).toBe("sam@example.com");
   });
 });

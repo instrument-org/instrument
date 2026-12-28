@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../types";
 import ms from "ms";
 import { ok } from "neverthrow";
 import { dedent } from "radashi";
@@ -11,7 +12,7 @@ import {
   recordFeedbackOffer,
   recordSiteSuggested,
 } from "../lib/feedback-offers";
-import { isConnected, readConnection } from "../lib/apps/connection";
+import { isConnected } from "../lib/apps/connection";
 import { siteOf } from "../lib/apps/same-site";
 import { loadApp } from "../lib/apps/store";
 import { maySuggestApp, suggestableSite } from "../lib/apps/suggestion";
@@ -129,7 +130,7 @@ const offerFeedbackCapability = defineCapability({
       description: dedent`
         Offer to send the Instrument team a write-up of something broken in Instrument itself: its browser, shell, file tools, or an app connection failing in a way neither the request nor the site explains. Offer even when you found a way around it, since the team may not know. The user sees your heading and reason on a card, can read your write-up, and decides whether to send it with the chat. Not for a site that is down or refuses you, a model refusing, a missing permission, your own mistake, or anything the user did. Also the only way to send, or offer to send, the team anything the user asks you to, whatever it is about, and what a message means by the card that sends them an answer; a message block can't reach them. Set userAsked, and ask no question first, since the card is the question. The card is the whole offer, so your reply carries on with the work. It returns at once.
       `,
-      execute: async ({ chatId, input, sessionId }) => {
+      execute: async ({ chatId, input, sessionId }, services) => {
         if (sessionRole(chatId, sessionId) !== "chat") {
           return ok({ offered: false as const, reason: "background" as const });
         }
@@ -150,7 +151,9 @@ const offerFeedbackCapability = defineCapability({
               });
             }
           }
-          const suggestion = await suggest(input.apps, { asked });
+          const suggestion = await suggest(services.apps, input.apps, {
+            asked,
+          });
           if (suggestion !== undefined) {
             return ok({ offered: true as const, suggestion });
           }
@@ -277,12 +280,13 @@ export function offeredIn(messages: readonly SessionMessage.WithParts[]) {
  * didn't ask.
  */
 async function suggest(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   slugs: readonly string[],
   { asked }: { asked: boolean },
 ): Promise<
   undefined | { apps: { name: string; site: string }[]; name: string }
 > {
-  const apps: { name: string; site: string }[] = [];
+  const present: { name: string; site: string }[] = [];
   for (const slug of new Set(slugs)) {
     const loaded = await loadApp(slug);
     if (loaded.isErr()) {
@@ -292,19 +296,21 @@ async function suggest(
     const host = suggestableSite(loaded.value);
     if (
       host === undefined ||
-      !isConnected(await readConnection(slug), manifestHash) ||
+      !isConnected(await apps.connections.get(slug), manifestHash) ||
       (!asked && !(await maySuggestApp(loaded.value)))
     ) {
       continue;
     }
     await recordSiteSuggested(host);
-    apps.push({ name, site: siteOf(host) });
+    present.push({ name, site: siteOf(host) });
   }
-  return apps.length === 0
+  return present.length === 0
     ? undefined
     : {
-        apps,
-        name: new Intl.ListFormat("en-GB").format(apps.map(({ name }) => name)),
+        apps: present,
+        name: new Intl.ListFormat("en-GB").format(
+          present.map(({ name }) => name),
+        ),
       };
 }
 

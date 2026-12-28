@@ -32,7 +32,6 @@ import { chatDir, sessionOfChat } from "../record-folders";
 import { workDir } from "../work-dir";
 import { withRaisedAsks } from "../shell-commands/raised-asks";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
-import { readConnection } from "./connection";
 import { connectionAsMacosSays, lookAgainAtBundledMacApps } from "./mac-app";
 import { AppManifestSchema } from "./manifest";
 import { setUpFromDirectory } from "./set-up";
@@ -96,7 +95,7 @@ async function chatWith(
   onTestFinished(installMacosAccess(access));
   await mkdir(chatDir(chatId), { recursive: true });
   await mkdir(workDir(chatId), { recursive: true });
-  await connectMacApp(server);
+  await connectMacApp(apps, server);
   // The chat's own session, whose log a card is written to.
   const sessionId = sessionOfChat(chatId) ?? StoreId.newSessionId();
   await ChatWrites.startSession(chatId, {
@@ -544,7 +543,7 @@ describe("connecting a Mac app from the directory", () => {
       runtime: "bundled",
       type: "mcp-local",
     });
-    expect((await readConnection("apple-notes"))?.status).toBe(
+    expect((await apps.connections.get("apple-notes"))?.status).toBe(
       "needs-approval",
     );
     const guide = await readAppGuide(app.slug);

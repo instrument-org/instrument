@@ -103,6 +103,7 @@ describe("signedOutAppNoteFor", () => {
     const sessionId = StoreId.newSessionId();
     const note = () =>
       signedOutAppNoteFor({
+        apps,
         address: "https://app.slack.com/client/T0/C0",
         role: "chat",
         sessionId,

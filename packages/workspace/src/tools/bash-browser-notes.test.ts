@@ -7,6 +7,7 @@ import { killSessionBackgroundProcesses } from "../lib/background-processes";
 import { noteTabCommand } from "../lib/tab-activity";
 import { getWorkspaceConfig } from "../lib/workspace-config";
 import { type ChatId } from "../schemas/chat-id";
+import { type WorkspaceServices } from "../lib/workspace-services";
 import { StoreId } from "../schemas/store-id";
 import { answerAgentBrowser } from "../test/helpers/agent-browser-runs";
 import { answerTabs } from "../test/helpers/answer-tabs";
@@ -34,12 +35,13 @@ describe("what a browser command says of a page that asks for a human check", ()
   let chatId: ChatId;
   let sessionId: StoreId.Session;
   let note: string;
+  let services: WorkspaceServices;
 
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), "bash-browser-notes-"));
     const chatRoot = path.join(root, "tasks", `01k${"abn".padEnd(23, "0")}`);
     await fs.mkdir(path.join(chatRoot, "work"), { recursive: true });
-    ({ chatId } = createMockChatConfigForDir(chatRoot, { model }));
+    ({ chatId, services } = createMockChatConfigForDir(chatRoot, { model }));
     sessionId = StoreId.newSessionId();
     const targetId = browserTargetOf(StoreId.newTabId());
     noteTabCommand({ tabId: targetId, targetId }, { chatId, sessionId });
@@ -66,13 +68,17 @@ describe("what a browser command says of a page that asks for a human check", ()
   async function bash(command: string, yieldMs = 30_000) {
     const input = { command, yieldMs };
     const output = (
-      await runTool(BashTool, {
-        chatId,
-        input,
-        model,
-        sessionId,
-        signal: new AbortController().signal,
-      })
+      await runTool(
+        BashTool,
+        {
+          chatId,
+          input,
+          model,
+          sessionId,
+          signal: new AbortController().signal,
+        },
+        services,
+      )
     )._unsafeUnwrap();
     const read = BashTool.toModelOutput({ input, output, toolCallId: "1" });
     if (read.type !== "text") {

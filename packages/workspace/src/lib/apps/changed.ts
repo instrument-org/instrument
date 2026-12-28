@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { publisher } from "../../rpc/publisher";
 import { recordAction } from "../actions/log";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
@@ -11,7 +12,6 @@ import {
 } from "./service-siblings";
 import { loadApp } from "./store";
 import { maySuggestApp } from "./suggestion";
-import { getWorkspaceConfig } from "../workspace-config";
 import { signsInDirectly, webInsteadUrl } from "./site";
 
 type AppEventPayload = Omit<
@@ -35,6 +35,7 @@ export type AppEvent =
  * before an app's folder goes to the trash.
  */
 export async function appChanged(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: string,
   happened?: Happened,
 ): Promise<void> {
@@ -42,7 +43,7 @@ export async function appChanged(
   if (!happened) {
     return;
   }
-  const event = await appEventOf(slug, happened);
+  const event = await appEventOf(apps, slug, happened);
   publisher.publish("app.event", event);
   // The person signed in to a plan, or let a key go further, and not to the app.
   const did =
@@ -77,6 +78,7 @@ type Happened = {
 
 /** What the chat is told of something the user did to an app, in the app's own name and account. */
 export async function appEventOf(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: string,
   happened: Happened,
 ): Promise<AppEventPayload> {
@@ -92,9 +94,7 @@ export async function appEventOf(
   }
   const manifest = app?.manifest;
   const recorded =
-    manifest === undefined
-      ? undefined
-      : await getWorkspaceConfig().apps.connections.get(slug);
+    manifest === undefined ? undefined : await apps.connections.get(slug);
   const connection = happened.event === "connected" ? recorded : undefined;
   // A connected app is told as whom it is signed in, any other by the name
   // it goes by.
@@ -116,7 +116,7 @@ export async function appEventOf(
   const unnamedSiblings =
     service === undefined
       ? []
-      : await unnamedToAsk(await otherAppsOfService(slug, service));
+      : await unnamedToAsk(apps, await otherAppsOfService(slug, service));
   return {
     ...(account === undefined ? {} : { account }),
     ...(manifest?.type === "api" ? { api: true as const } : {}),

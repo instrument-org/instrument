@@ -14,6 +14,8 @@ import {
 import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { type KeyFileRead, type WorkspaceConfig } from "../../types";
 import { type WorkspaceRPCContext } from "../base";
+import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
+import { createMockServices } from "../../test/helpers/mock-services";
 import { providerConfig } from "./provider-config";
 
 const mocks = vi.hoisted(() => ({
@@ -77,6 +79,7 @@ const keyFiles: NonNullable<WorkspaceConfig["keyFiles"]> = {
 
 // The workspace itself is never reached on these paths.
 const context = {
+  services: createMockServices({ apps: createMemoryAppsConfig() }),
   workspaceConfig: {
     ...getWorkspaceConfig(),
     allAIProviderConfigs: () => [grokAccount, ...keyConnections()],

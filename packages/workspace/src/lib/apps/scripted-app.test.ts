@@ -38,7 +38,6 @@ import {
   getAppCatalog,
   resetServedAppCatalog,
 } from "./catalog";
-import { readConnection } from "./connection";
 import { setUpFromDirectory } from "./set-up";
 import { registerInstalledApps } from "./step-probes";
 import { loadApp } from "./store";
@@ -273,7 +272,9 @@ describe("a Mac app the directory has scripts for", () => {
       runtime: "bundled",
       type: "mcp-local",
     });
-    expect((await readConnection("tickmark"))?.status).toBe("needs-steps");
+    expect((await apps.connections.get("tickmark"))?.status).toBe(
+      "needs-steps",
+    );
     registerInstalledApps(() =>
       Promise.resolve(new Set(["com.example.tickmark"])),
     );
@@ -282,7 +283,9 @@ describe("a Mac app the directory has scripts for", () => {
       signal: AbortSignal.timeout(5000),
       slug: app.slug,
     });
-    expect((await readConnection("tickmark"))?.status).toBe("needs-approval");
+    expect((await apps.connections.get("tickmark"))?.status).toBe(
+      "needs-approval",
+    );
     expect(standIn.calls()).toEqual([]);
   });
 
@@ -305,7 +308,7 @@ describe("a Mac app the directory has scripts for", () => {
 
   it("answers a chat's call with what the script printed, its values as argv", async () => {
     const chat = await chatNamed("scripted-app-call");
-    await connectMacApp("tickmark");
+    await connectMacApp(apps, "tickmark");
     const tools = await chat.exec("instrument app tools tickmark");
     expect(tools.result.stdout).toContain("add_count");
     expect(tools.result.stdout).toContain("list_counters");
@@ -324,7 +327,7 @@ describe("a Mac app the directory has scripts for", () => {
     const chat = await chatNamed("scripted-app-refused", {
       macAppAccess: () => Promise.resolve("unknown"),
     });
-    await connectMacApp("tickmark");
+    await connectMacApp(apps, "tickmark");
     standIn.refuse(["tickmark"]);
     const { asks, result } = await chat.exec(
       `instrument app call tickmark list_counters '{}'`,
@@ -345,7 +348,7 @@ describe("a Mac app the directory has scripts for", () => {
     const chat = await chatNamed("scripted-app-standing", {
       macAppAccess: () => Promise.resolve("denied"),
     });
-    await connectMacApp("tickmark");
+    await connectMacApp(apps, "tickmark");
     const { asks, result } = await chat.exec(
       `instrument app call tickmark list_counters '{}'`,
     );

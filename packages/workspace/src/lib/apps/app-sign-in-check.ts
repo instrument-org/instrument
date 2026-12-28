@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import ms from "ms";
 
 import { isOffline } from "../connection-drops";
@@ -17,7 +18,7 @@ const STALE_MS = ms("15 minutes");
  * nothing here tells the person itself. Skipped with no connection, since an app that cannot be reached
  * says nothing about its sign-in. Answers the stop.
  */
-export function startAppSignInChecks(): () => void {
+export function startAppSignInChecks(apps: WorkspaceAppsConfig): () => void {
   let checkedAt: number | undefined;
   let checking = false;
   const check = async () => {
@@ -28,7 +29,7 @@ export function startAppSignInChecks(): () => void {
     }
     checking = true;
     try {
-      const lost = await checkAppSignIns();
+      const lost = await checkAppSignIns({ apps });
       checkedAt = Date.now();
       if (lost.length > 0) {
         console.info(
@@ -53,11 +54,14 @@ export function startAppSignInChecks(): () => void {
  * is for what was removed while the app was closed. Settles once it is
  * written, and never fails.
  */
-export async function forgetThenPublish(): Promise<void> {
+export async function forgetThenPublish(
+  apps: WorkspaceAppsConfig,
+): Promise<void> {
   const couldNotForget = (error: unknown) => {
     console.warn("[app-sign-ins] Could not forget removed apps", error);
   };
   await forgetAppsAsRemoved({
+    apps,
     onError: couldNotForget,
     onForgot: (forgot) => {
       console.info(
@@ -65,7 +69,7 @@ export async function forgetThenPublish(): Promise<void> {
       );
     },
   }).catch(couldNotForget);
-  await publishAppSignIns().catch((error: unknown) => {
+  await publishAppSignIns(apps).catch((error: unknown) => {
     console.warn("[app-sign-ins] Could not publish app sign-ins", error);
   });
 }

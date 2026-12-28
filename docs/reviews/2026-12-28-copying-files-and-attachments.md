@@ -2,7 +2,7 @@
 
 Reviewed: `28b2bf486f..d5fc024611`
 
-Two readers who had not seen the work read its nine commits in this range: `14d93924ff`, `5d5f024027`, `3ed1190b97`, `1363f55301`, `76e3441f50`, `80f81b785c`, `d0b7bd695e`, `615b111346` and `d5fc024611`. One read how a file only lent to the app is copied into a draft and sent (A to G), the other how pictures are read and files are copied to the clipboard (H to M). N came from checking I. Each fix has a test that fails on the code reviewed.
+Two readers who had not seen the work read its nine commits in this range: `14d93924ff`, `5d5f024027`, `3ed1190b97`, `1363f55301`, `76e3441f50`, `80f81b785c`, `d0b7bd695e`, `615b111346` and `d5fc024611`. One read how a file only lent to the app is copied into a draft and sent (A to G), the other how pictures are read and files are copied to the clipboard (H to M). N came from checking I, and O from running the app. Each fix has a test that fails on the code reviewed.
 
 ## Findings
 
@@ -96,7 +96,15 @@ Two readers who had not seen the work read its nine commits in this range: `14d9
 - Where: [render-image.ts:152](/packages/workspace/src/lib/render-image.ts#L152)
 - What: The fix for I covered the viewer, thumbnails and the clipboard, and left the agent's own read passing the black picture to the model.
 
+### O. Sending a large file copied it again, with the message box shut
+
+- Status: fixed `68b2c677d7`
+- Where: [write-uploaded-attachments.ts:99](/packages/workspace/src/lib/write-uploaded-attachments.ts#L99)
+- What: A send copies each file in the draft's folder into the chat's attachments, and on macOS that wrote every byte. With 16 GB attached the box was locked for 45 seconds.
+- Note: from another disk to the draft's folder is still a full copy, which the box stays open for.
+
 ## Not covered
 
-- No fix here has been tried in the running app, on Windows or on Linux.
+- A to C and O were tried in the running app on macOS, C by loading the page again and not by closing the window. The other fixes were not, and none was tried by hand on Windows or Linux.
+- No file was dragged out of Messages, Photos or Mail.
 - No real scanner's TIFF, and no file kept only in iCloud, was tried.

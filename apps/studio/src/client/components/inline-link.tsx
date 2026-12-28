@@ -296,6 +296,7 @@ function splitFirstWord(
 export function ChipButton({
   className,
   onActivate,
+  tabIndex = 0,
   ...props
 }: Omit<React.ComponentProps<"span">, "onClick" | "onKeyDown" | "role"> & {
   onActivate: (event: {
@@ -317,7 +318,7 @@ export function ChipButton({
         }
       }}
       role="button"
-      tabIndex={0}
+      tabIndex={tabIndex}
     />
   );
 }

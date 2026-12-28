@@ -4,6 +4,8 @@ Date: 2026-12-22
 
 Partly supersedes [Keep running behind a menu bar icon](2026-12-07-keep-running-behind-a-menu-bar-icon.md): what the menu lists and the icon's dots.
 
+The working dot's color is superseded by [The menu bar icon is one color](2026-12-26-the-menu-bar-icon-is-one-color.md).
+
 ## Context
 
 The menu listed every chat that needed the person first, and the icon carried an orange dot while any did. A card is answered within minutes or never: a chat the person walked away from keeps its question open for good. So a few chats from weeks back sat above the one just scheduled, and the dot never went out. The icon is there for scheduled chats, and most of what it showed had nothing to do with them.

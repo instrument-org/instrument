@@ -1,4 +1,5 @@
 import os from "node:os";
+import { setImmediate } from "node:timers/promises";
 import path from "node:path";
 import ms from "ms";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -73,7 +74,11 @@ vi.mock("electron", () => ({
   },
 }));
 vi.mock("@/electron-main/lib/electron-logger", () => {
-  const quiet = { info: () => undefined, warn: () => undefined };
+  const quiet = {
+    error: () => undefined,
+    info: () => undefined,
+    warn: () => undefined,
+  };
   return { logger: { scope: () => quiet } };
 });
 vi.mock("@/electron-main/lib/main-place", () => ({
@@ -104,15 +109,27 @@ vi.mock("./kept-notifications", () => ({
     return Promise.resolve();
   },
 }));
+/** What the reply of each chat asks in its words, once its check answers. */
+const replies = vi.hoisted(() => ({
+  questionOf: (_chatId: string): Promise<string | undefined> =>
+    Promise.resolve(undefined),
+}));
 vi.mock("./workspace-host-client", () => ({
   hostClient: () => {
-    electron.asked += 1;
-    const read = <T>(what: T) =>
-      phone.readsChats
+    const read = <T>(what: T) => {
+      electron.asked += 1;
+      return phone.readsChats
         ? Promise.resolve(what)
         : Promise.reject(new Error("The run of the host ended"));
+    };
     return {
-      internal: { chats: { openAsks: () => read(kept.asks) } },
+      internal: {
+        chats: {
+          openAsks: () => read(kept.asks),
+          replyQuestion: ({ chatId }: { chatId: string }) =>
+            replies.questionOf(chatId),
+        },
+      },
       workspace: {
         chats: { byId: () => read(kept.chat) },
         devices: {
@@ -324,8 +341,37 @@ describe("settledNotice", () => {
       body,
       offered = [],
       platform = "darwin",
-    }: { body?: string; offered?: string[]; platform?: NodeJS.Platform } = {},
-  ) => settledNotice({ asks, body, offered: new Set(offered), platform });
+      question,
+    }: {
+      body?: string;
+      offered?: string[];
+      platform?: NodeJS.Platform;
+      question?: string;
+    } = {},
+  ) =>
+    settledNotice({
+      asks,
+      body,
+      offered: new Set(offered),
+      platform,
+      question,
+    });
+
+  it.each([
+    ["darwin", { body: "The cart is ready.", subtitle: "Swap the pretzels?" }],
+    ["win32", { body: "Swap the pretzels?\nThe cart is ready." }],
+  ] as const)(
+    "puts a question asked in the reply’s words over it on %s",
+    (platform, shown) => {
+      expect(
+        settled([], {
+          body: "The cart is ready.",
+          platform,
+          question: "Swap the pretzels?",
+        }),
+      ).toEqual({ ...shown, asksInWords: true });
+    },
+  );
 
   it.each([
     ["a folder", folderAsk(), true, "Can Instrument use “Documents”?"],
@@ -417,6 +463,11 @@ describe("needsYouNotice", () => {
     expect(needsYouNotice({ notice: reply, status: "idle" })).toBeUndefined();
   });
 
+  it("tells of a question the reply asks in its words", () => {
+    const asks = { ...reply, asksInWords: true as const };
+    expect(needsYouNotice({ notice: asks, status: "idle" })).toBe(asks);
+  });
+
   it("says nothing more of a card a notification told of already", () => {
     expect(
       needsYouNotice({ notice: reply, status: "waiting" }),
@@ -482,11 +533,21 @@ describe("what the workspace tells of a chat", () => {
     electron.shown = [];
     electron.inFront = false;
     electron.mode = "unfocused";
+    replies.questionOf = () => Promise.resolve(undefined);
   });
 
-  it("notifies of a settled chat from the news alone, asking the host nothing more", async () => {
+  /** Tells the reader of a chat settling, and waits for its notification, which the reader does not. */
+  async function tellSettled(
+    reader: ReturnType<typeof startReader>,
+    change?: Partial<Settled>,
+  ) {
+    await reader.news?.(settled(change));
+    await setImmediate();
+  }
+
+  it("notifies of a settled chat from the news and what its reply asks, reading nothing more of it", async () => {
     const onFinished = vi.fn();
-    await startReader({ onFinished }).news?.(settled());
+    await tellSettled(startReader({ onFinished }));
     expect(electron.shown).toEqual(["Flights: Two flights fit."]);
     expect(onFinished).toHaveBeenCalledOnce();
     expect(electron.asked).toBe(0);
@@ -494,7 +555,7 @@ describe("what the workspace tells of a chat", () => {
 
   it("says nothing of a chat the person stopped", async () => {
     const onFinished = vi.fn();
-    await startReader({ onFinished }).news?.(settled({ by: "person" }));
+    await tellSettled(startReader({ onFinished }), { by: "person" });
     expect(electron.shown).toEqual([]);
     expect(onFinished).not.toHaveBeenCalled();
   });
@@ -502,22 +563,22 @@ describe("what the workspace tells of a chat", () => {
   it("notifies of a scheduled run with the app in front, and of no other chat", async () => {
     electron.inFront = true;
     const reader = startReader();
-    await reader.news?.(settled());
+    await tellSettled(reader);
     expect(electron.shown).toEqual([]);
-    await reader.news?.(settled({ scheduledRun: true }));
+    await tellSettled(reader, { scheduledRun: true });
     expect(electron.shown).toEqual(["Flights: Two flights fit."]);
   });
 
   it("leaves the reply to a phone's draft to the phone, but for a card to answer here, once", async () => {
     const reader = startReader();
     markTurnFromPhone(CHAT);
-    await reader.news?.(settled());
+    await tellSettled(reader);
     expect(electron.shown).toEqual([]);
     markTurnFromPhone(CHAT);
-    await reader.news?.(settled({ asks: [questionAsk()] }));
+    await tellSettled(reader, { asks: [questionAsk()] });
     expect(electron.shown).toHaveLength(1);
     // The mark was for the one turn.
-    await reader.news?.(settled());
+    await tellSettled(reader);
     expect(electron.shown).toHaveLength(2);
   });
 
@@ -530,12 +591,38 @@ describe("what the workspace tells of a chat", () => {
       title: "Flights",
       type: "taskAsked",
     });
-    await reader.news?.(settled({ asks: [ask] }));
+    await tellSettled(reader, { asks: [ask] });
     expect(electron.shown).toEqual([
       "Flights: Can Instrument use “Documents”?",
       "Flights: Two flights fit.",
     ]);
     expect(electron.asked).toBe(0);
+  });
+
+  it("tells of a question asked in words where only chats that need the person are told of", async () => {
+    electron.mode = "needs-you";
+    const reader = startReader();
+    await tellSettled(reader);
+    expect(electron.shown).toEqual([]);
+    replies.questionOf = () => Promise.resolve("Book the 9 AM one?");
+    await tellSettled(reader);
+    expect(electron.shown).toHaveLength(1);
+    expect(electron.shown[0]).toContain("Book the 9 AM one?");
+  });
+
+  it("tells of one chat while the check of another's reply is out", async () => {
+    replies.questionOf = (chatId) =>
+      chatId === CHAT
+        ? new Promise(() => undefined)
+        : Promise.resolve(undefined);
+    const reader = startReader();
+    await tellSettled(reader);
+    await tellSettled(reader, {
+      chatId: ChatIdSchema.parse("weather"),
+      lastWords: "No rain today.",
+      title: "Weather",
+    });
+    expect(electron.shown).toEqual(["Weather: No rain today."]);
   });
 });
 

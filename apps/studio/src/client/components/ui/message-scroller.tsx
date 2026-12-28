@@ -1,3 +1,4 @@
+import { type ChatBadge } from "@/client/components/window/chat-mark";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { cn } from "@/client/lib/utils";
@@ -224,32 +225,33 @@ function MessageScroller({
 // self-disables (inert, hidden) when there is nothing to scroll toward. `busy`
 // rings the button with a spinner, so a reader scrolled away from the end can
 // see that content is still arriving there; the caret stays put underneath it,
-// since the button does the same thing either way. `waiting` puts an amber
+// since the button does the same thing either way. `badge` puts an amber
 // question mark on its corner, for a question down there that the work is
-// stopped on. `unseen` puts the green dot of an unread chat there, for a reply
-// that landed out of view; the question, which needs the person, goes over it.
+// stopped on, or a red exclamation mark, for a reply down there that stopped
+// short. `unseen` puts the green dot of an unread chat there, for a reply
+// that landed out of view; the badge goes over it.
 function MessageScrollerButton({
+  badge,
   busy = false,
   children,
   className,
   direction = "end",
   onClick,
   unseen = false,
-  waiting = false,
   ...props
 }: React.ComponentProps<typeof Button> & {
+  badge?: ChatBadge | undefined;
   busy?: boolean;
   direction?: "end" | "start";
   unseen?: boolean;
-  waiting?: boolean;
 }) {
   const owner = useScrollOwner();
   const scrollable = useMessageScrollerScrollable();
   const isActive = direction === "start" ? scrollable.start : scrollable.end;
-  // Springs in the question mark as its question arrives, and the dot as its
-  // reply does.
-  const { dotRef } = useDotArrival(waiting);
-  const { dotRef: unseenRef } = useDotArrival(unseen && !waiting);
+  // Springs in the badge as its question or its stop arrives, and the dot as
+  // its reply does.
+  const { dotRef } = useDotArrival(badge !== undefined);
+  const { dotRef: unseenRef } = useDotArrival(unseen && badge === undefined);
   return (
     <Button
       className={cn(
@@ -306,15 +308,19 @@ function MessageScrollerButton({
               thickness={1.5}
             />
           ) : null}
-          {waiting ? (
+          {badge ? (
             // Its edge is as wide as the button's own, and the shadow lifts it
             // off the button, whose fill is the color of that edge.
             <span
               aria-hidden
-              className="pointer-events-none absolute -top-1 -right-1 grid size-4 place-items-center rounded-full bg-warning-500 text-[10px] leading-none font-bold text-white shadow-(--shadow-badge) ring-1 ring-background"
+              className={cn(
+                "pointer-events-none absolute -top-1 -right-1 grid size-4 place-items-center rounded-full text-[10px] leading-none font-bold text-white shadow-(--shadow-badge) ring-1 ring-background",
+                badge === "asking" ? "bg-warning-500" : "bg-destructive",
+              )}
+              data-scroll-badge={badge}
               ref={dotRef}
             >
-              ?
+              {badge === "asking" ? "?" : "!"}
             </span>
           ) : unseen ? (
             <span

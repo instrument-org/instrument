@@ -1,7 +1,8 @@
 import { type WindowTab } from "@/shared/window/window-tab";
-import { type ChatId } from "@instrument-org/workspace/client";
 import { useLayoutEffect, useRef } from "react";
 
+import { type ChatNeed, chatNeedOf } from "./chat-mark";
+import { type Chat } from "./chats";
 import { type ScreenNames } from "./screen-presentation";
 import {
   chatOfTab,
@@ -104,29 +105,32 @@ export function useGroupLeadUpkeep(
 }
 
 /**
- * Whether a chat in one of the groups has a reply unseen where its sidebar
- * row would show the dot: any tab of a group, but the tabs up in the group on
- * screen, which are seen.
+ * What the chats in these groups have for the person, for the button that
+ * brings the sidebar back: the strongest thing any of their rows would show
+ * (`chatNeedOf`). A reply in a tab up in the group on screen is left out,
+ * since it is seen.
  */
-export function isUnreadInGroups({
+export function needInGroups({
+  chats,
   groupUp,
   groups,
-  unread,
 }: {
+  chats: readonly Chat[];
   groupUp: string | undefined;
   groups: readonly { group: string; layout: GroupLayout }[];
-  unread: ReadonlySet<ChatId>;
-}): boolean {
-  return groups.some(({ group, layout }) =>
-    (rowSidesOf(layout) ?? []).some((side) =>
-      side.tabs.some((tab) => {
-        const chat = chatOfTab(tab);
-        return (
-          chat !== undefined &&
-          unread.has(chat) &&
-          !(group === groupUp && side.up.id === tab.id)
-        );
-      }),
+}): ChatNeed | undefined {
+  const byId = new Map(chats.map((chat) => [chat.id, chat]));
+  return chatNeedOf(
+    groups.flatMap(({ group, layout }) =>
+      (rowSidesOf(layout) ?? []).flatMap((side) =>
+        side.tabs.map((tab) => {
+          const id = chatOfTab(tab);
+          const chat = id && byId.get(id);
+          return chat && group === groupUp && side.up.id === tab.id
+            ? { ...chat, unread: false }
+            : chat;
+        }),
+      ),
     ),
   );
 }

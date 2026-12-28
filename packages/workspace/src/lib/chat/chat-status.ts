@@ -19,7 +19,8 @@ export type ChatStatus = z.output<typeof ChatStatusSchema>;
  * - **working**: something of the chat's is moving. Its own turn, from the
  *   moment a message reaches its session until that turn ends; a task at
  *   work; or a wake on its way to start a turn.
- * - **waiting**: a card or a question waits on the user. It outranks work,
+ * - **waiting**: a card or a question waits on the user, or a reply not yet
+ *   read left them one in its words. It outranks work,
  *   being the part only the user can move along, unless they have written
  *   since it was asked: the turn their message starts is what the chat is on
  *   until it ends.

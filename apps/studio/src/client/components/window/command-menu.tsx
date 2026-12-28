@@ -1,7 +1,6 @@
 import { displayLocale } from "@/client/lib/display-locale";
 import { featuresAtom } from "@/client/atoms/features";
 import { pastedAddressInField } from "@/client/lib/pasted-address";
-import { hasRunLeft } from "@/client/lib/schedule-times";
 import { noResultsFor } from "@/client/lib/no-results";
 import { SystemThemeIcon } from "@/client/components/icons/system-theme-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
@@ -60,11 +59,7 @@ import {
 } from "@/client/components/window/apps-by-slug";
 import { useShowChatGroup } from "@/client/components/window/chat-group";
 import { ChatMessageCount } from "@/client/components/window/chat-message-count";
-import {
-  isAtWork,
-  ChatMarkIcon,
-  chatStateIcon,
-} from "@/client/components/window/chat-mark";
+import { ChatMark } from "@/client/components/window/chat-mark";
 import {
   activityLabel,
   byLastUserMessage,
@@ -165,7 +160,6 @@ import { BroomIcon } from "@phosphor-icons/react/Broom";
 import { CubeIcon } from "@phosphor-icons/react/Cube";
 import { CodeIcon } from "@phosphor-icons/react/Code";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/ArrowsClockwise";
-import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { FlaskIcon } from "@phosphor-icons/react/Flask";
 import { KeyboardIcon } from "@phosphor-icons/react/Keyboard";
@@ -312,11 +306,9 @@ type Item = {
   isHere?: boolean;
   /** Whether what the row opens is kept as a bookmark, which its end marks with the chat list's star. */
   isBookmarked?: boolean;
-  /** Whether a chat's icon wears the unread dot, as in a tab. */
-  isUnread?: boolean;
-  /** Whether a chat's icon is the spinner, as a working group's row is. */
-  isWorking?: boolean;
-  icon: ReactNode;
+  /** The chat the row is, or closed tabs led by one: its mark leads the row in place of an icon, and its name is in bold while it is unread. */
+  chat?: Chat | undefined;
+  icon?: ReactNode;
   id: string;
   /** A file's name, cut in its middle when the row is short of room, with its folder giving way first. */
   isFileName?: true;
@@ -1226,6 +1218,7 @@ export function useCommandMenuRows({
                 id: `closed:${entry.id}`,
                 name: titleOfTab(entry.tab),
                 value: (ranges) => ({
+                  chat: chats.find((each) => each.id === chatOfTab(entry.tab)),
                   detail:
                     entry.tabCount > 1
                       ? `Recently closed · ${entry.tabCount} tabs`
@@ -1806,16 +1799,8 @@ export function useCommandMenuRows({
         project?.name ??
         (chat.archived ? "Archived" : undefined),
       isBookmarked: bookmarkedChats.has(chat.id),
-      isUnread: chat.unread,
-      isWorking: isAtWork(chat),
+      chat,
       ending: <ChatEnding appsBySlug={appsBySlug} chat={chat} now={now} />,
-      icon:
-        chatStateIcon(chat) ??
-        (hasRunLeft(chat.schedule, now.getTime()) ? (
-          <ClockIcon />
-        ) : (
-          <ChatCircleIcon />
-        )),
       id: `chat:${chat.id}`,
       label: chat.title,
       ...(isOpen ? {} : { navigates: true as const }),
@@ -2315,12 +2300,10 @@ function CommandMenuList({
 /** A tab group in the list, as its row in the sidebar (`GroupRowLines`). */
 function GroupRowText({
   shownProject,
-  isHere,
   ranges,
   row,
 }: {
   shownProject: Project | undefined;
-  isHere: boolean;
   ranges: null | number[];
   row: OpenGroupRow;
 }) {
@@ -2338,7 +2321,6 @@ function GroupRowText({
         ) : undefined
       }
       held={own?.lead}
-      isOnScreen={isHere}
       name={own?.name}
       sides={row.sides}
       titleRanges={ranges}
@@ -2659,6 +2641,7 @@ function ResultRows({
                     row.groupRow
                       ? "flex-col items-stretch py-1.5"
                       : itemClassName,
+                    row.chat?.unread && "font-semibold text-foreground",
                   )}
                   data-selected={row.id === selection.id}
                   id={`${listId}-${virtualItem.index}`}
@@ -2673,22 +2656,22 @@ function ResultRows({
                   {row.groupRow ? (
                     <GroupRowText
                       shownProject={row.groupShownProject}
-                      isHere={row.isHere === true}
                       ranges={row.ranges}
                       row={row.groupRow}
                     />
                   ) : (
                     <>
-                      {/* The dot outside the icon's fade, so it reads as it does in a tab. */}
-                      <ChatMarkIcon
-                        isUnread={row.isUnread === true}
-                        isWorking={row.isWorking === true}
-                        icon={
-                          <span className="flex size-4 shrink-0 items-center justify-center opacity-60">
-                            {row.icon}
-                          </span>
-                        }
-                      />
+                      {row.chat ? (
+                        <ChatMark
+                          chat={row.chat}
+                          className="opacity-60"
+                          size={16}
+                        />
+                      ) : (
+                        <span className="flex size-4 shrink-0 items-center justify-center opacity-60">
+                          {row.icon}
+                        </span>
+                      )}
                       {row.excerpt ? (
                         <ExcerptText excerpt={row.excerpt} title={row.label} />
                       ) : (

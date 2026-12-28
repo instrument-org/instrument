@@ -7,6 +7,7 @@ import { startHandedFileOpens } from "./handed-file-open";
 import { startJobWake } from "./job-wake";
 import { startNextMessageSuggestions } from "./next-message";
 import { startRatingCards } from "./rating-card";
+import { startReplyChecks } from "./reply-check";
 import { startChatRetitle } from "./retitle";
 import { startSignInWake } from "./sign-in-wake";
 import { startVideoJobs } from "./video-jobs";
@@ -30,7 +31,8 @@ import { type WorkspaceServices } from "../workspace-services";
  * marks a chat unread each time it settles, the one that tells the app of
  * turns and cards and settles the drafts turns came from, the one that adds the card
  * asking how a chat went, the one that writes the line a finished turn's work
- * folds into, the one that opens beside the chat a page, spreadsheet or
+ * folds into, the one that checks whether a settled chat's reply waits on
+ * the person, the one that opens beside the chat a page, spreadsheet or
  * document its finished turn handed over, the one that writes the
  * chat's transcript into its folder as each turn ends, the one that
  * records the folder of each chat this computer has no name for, the one that
@@ -63,6 +65,7 @@ export function attachChats(services: WorkspaceServices): void {
   startNextMessageSuggestions(services);
   startRatingCards(services);
   startWorkSummaries(services);
+  startReplyChecks(services);
   startHandedFileOpens(services);
   startChatUnreadOnSettle();
   startTellingAppOfChats(services);

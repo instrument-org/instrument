@@ -178,6 +178,7 @@
             "src/lib/chat/job-wake.ts",
             "src/lib/chat/next-message.ts",
             "src/lib/chat/organize.ts",
+            "src/lib/chat/reply-check.ts",
             "src/lib/chat/retitle.ts",
             "src/lib/chat/sign-in-wake.ts",
             "src/lib/chat/stop-chat.ts",

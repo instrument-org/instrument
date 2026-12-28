@@ -46,15 +46,12 @@ const UNITS = [
 export function ChatTime({
   chat,
   className,
-  isUnread,
 }: {
-  chat: Pick<Chat, "status" | "statusSince">;
+  chat: Pick<Chat, "status" | "statusSince" | "unread">;
   className?: string;
-  /** Whether the chat's icon wears the unread dot. */
-  isUnread: boolean;
 }) {
   const now = useSyncExternalStore(clockSubscriber(MINUTE_MS), getSharedNow);
-  const state = timedStateOf(chat, isUnread);
+  const state = timedStateOf(chat);
   const since = chat.statusSince;
   const length = since === undefined ? undefined : lengthOf(now - since);
   if (!state || since === undefined || !length) {
@@ -109,17 +106,17 @@ function momentWords(since: number, now: number): string {
     : `${dayOfYear(at, now)}, ${timeOfDay(at)}`;
 }
 
-function timedStateOf(
-  { status }: Pick<Chat, "status">,
-  isUnread: boolean,
-): TimedState | undefined {
+function timedStateOf({
+  status,
+  unread,
+}: Pick<Chat, "status" | "unread">): TimedState | undefined {
   switch (status) {
     case "failed":
     case "limited": {
       return "stopped";
     }
     case "idle": {
-      return isUnread ? "done" : undefined;
+      return unread ? "done" : undefined;
     }
     case "stopped": {
       return undefined;

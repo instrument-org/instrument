@@ -203,6 +203,7 @@ import { UserMessage } from "../user-message";
 import { ChatSeparatorRow } from "../chat-separator";
 import { setArchived, trashChat } from "../window/chat-actions";
 import { chatListed, chatListOptions } from "../window/chat-list-query";
+import { type ChatBadge, chatBadgeOf } from "../window/chat-mark";
 import { askChatHead } from "../window/chat-head-requests";
 import { ChatLoading } from "../window/chat-loading";
 import { useChatTasks } from "../window/child-tasks-query";
@@ -722,13 +723,15 @@ export function ChatConversation({
   const isSettlingTurn = useTurnSettleWindow(isChatAlive);
   const isFollowingOutput = isChatAlive || isFollowingSubmit || isSettlingTurn;
 
-  // A question the chat is stopped on, which a reader scrolled back from the
-  // end is told about by the scroll button rather than taken down to.
-  const { data: isWaiting = false } = useQuery({
+  // A question the chat is stopped on, or a reply that stopped short, which a
+  // reader scrolled back from the end is told about by the scroll button
+  // rather than taken down to.
+  const { data: badge } = useQuery({
     ...chatListOptions(),
     select: (chats) =>
-      chats.find((chat) => chat.id === id)?.status === "waiting",
+      chatBadgeOf(chats.find((chat) => chat.id === id)) ?? null,
   });
+  const isWaiting = badge === "asking";
   const { data: isStopped = false } = useQuery({
     ...chatListOptions(),
     select: (chats) =>
@@ -2310,10 +2313,10 @@ export function ChatConversation({
                   <div className="absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-background to-transparent" />
                   <div className="absolute inset-x-0 bottom-4 flex justify-center">
                     <JumpToLatest
+                      badge={badge ?? undefined}
                       busy={isAgentRunning}
                       kept={keptTranscript}
                       newestReply={messagesQuery.data && newestReply(messages)}
-                      waiting={isWaiting}
                     />
                   </div>
                 </MessageScrollerFoot>
@@ -2517,20 +2520,20 @@ function madeImage(part: TranscriptPart) {
 
 /**
  * The button to the end, with a question mark for a question the chat waits
- * on, or a green dot for a reply that landed since the reader was last there.
+ * on, an exclamation mark for a reply that stopped short, or a green dot for a reply that landed since the reader was last there.
  * It spins while the chat works or one of its tasks does, whose card or line
  * is at the end.
  */
 function JumpToLatest({
+  badge,
   busy,
   kept,
   newestReply: newest,
-  waiting,
 }: {
+  badge: ChatBadge | undefined;
   busy: boolean;
   kept: KeptTranscript;
   newestReply: NewestReply;
-  waiting: boolean;
 }) {
   const isTaskWorking = useRunningWork().some((item) => item.kind === "task");
   const scrollable = useMessageScrollerScrollable();
@@ -2541,11 +2544,11 @@ function JumpToLatest({
   });
   return (
     <MessageScrollerButton
+      badge={badge}
       busy={busy || isTaskWorking}
       // A slide counts as room left to scroll while it runs.
       className="pointer-events-auto group-data-sliding/message-scroller:opacity-0"
       unseen={hasUnseen}
-      waiting={waiting}
     />
   );
 }

@@ -26,9 +26,8 @@ import { useStore } from "jotai";
 import { unique } from "radashi";
 import { useRef, useState } from "react";
 
-import { ChatGlyph } from "./chat-glyph";
 import { chatListOptions } from "./chat-list-query";
-import { ChatMarkIcon, chatStateIcon, isAtWork } from "./chat-mark";
+import { ChatMark } from "./chat-mark";
 import { type Chat } from "./chats";
 import {
   chatsStoppedByClose,
@@ -315,15 +314,7 @@ function ChatList({ chats }: { chats: readonly Chat[] }) {
         {chats.slice(0, MOST_LISTED).map((chat) => (
           <li className="flex h-9 items-center gap-2.5 px-3" key={chat.id}>
             <span className="flex shrink-0 text-muted-foreground">
-              <ChatMarkIcon
-                isUnread={chat.unread}
-                isWorking={isAtWork(chat)}
-                icon={
-                  chatStateIcon(chat, "size-4") ?? (
-                    <ChatGlyph chat={chat.id} className="size-4" />
-                  )
-                }
-              />
+              <ChatMark chat={chat} size={16} />
             </span>
             <span className="min-w-0 truncate">
               {chat.title.trim() || UNTITLED_CHAT_TITLE}

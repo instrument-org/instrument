@@ -3,11 +3,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-// The menu bar and tray icon: the app's glyph in one color, plain, or with a
-// still green dot cut into its top corner while a chat runs. Each state in a
-// black glyph, for light menu bars and taskbars, and a white one, for dark
-// ones and Linux top bars, with the dot in the system's own green for that
-// background. Each at 16px and 32px (@2x).
+// The menu bar and tray icon: the app's glyph, plain, or with a still dot of
+// the same color cut into its top corner while a chat runs. Each state in
+// black, for light taskbars and the Mac's menu bar, whose system tints it, and
+// in white, for dark taskbars and Linux top bars. Each at 16px and 32px (@2x).
 //
 // Run from the repository root:
 //   node apps/studio/scripts/generate-menu-bar-icons.ts
@@ -27,14 +26,10 @@ if (!glyphPath) {
 // The dot on a 32px canvas: its center, its radius, and the clear ring cut
 // around it so it reads apart from the glyph. Small, like the dots other
 // menu bar icons wear.
-const DOT = { cx: 26.5, cy: 5.5, gap: 1.5, r: 4.6 };
+const DOT = { cx: 26.5, cy: 5.5, gap: 2.5, r: 4.6 };
 
-// The dot's color per state, on a light bar (black glyph) and a dark one
-// (white glyph): Apple's system green for each appearance.
-const DOT_COLORS = {
-  idle: undefined,
-  working: { black: "#34C759", white: "#30D158" },
-} as const;
+/** Whether each state's icon has the dot. */
+const HAS_DOT = { idle: false, working: true } as const;
 
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "menu-bar-icon-"));
 try {
@@ -45,7 +40,7 @@ try {
       svg,
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 40 440 440" width="440" height="440"><path d="${glyphPath}" fill="${color}"/></svg>`,
     );
-    for (const [state, colors] of Object.entries(DOT_COLORS)) {
+    for (const [state, hasDot] of Object.entries(HAS_DOT)) {
       const name = `${state}-${color}`;
       const big = path.join(out, `${name}@2x.png`);
       const args = [
@@ -54,7 +49,7 @@ try {
         svg,
         "-resize",
         "32x32",
-        ...(colors
+        ...(hasDot
           ? [
               "(",
               "-size",
@@ -71,7 +66,7 @@ try {
               "-compose",
               "Over",
               "-fill",
-              colors[color],
+              color,
               "-draw",
               `circle ${DOT.cx},${DOT.cy} ${DOT.cx},${DOT.cy - DOT.r}`,
             ]

@@ -303,6 +303,9 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
     case "data-fileVersions": {
       return `<data-fileVersions files="${String(part.data.files.length)}" />`;
     }
+    case "data-replyQuestion": {
+      return `<data-replyQuestion>${part.data.question}</data-replyQuestion>`;
+    }
     case "data-workSummary": {
       return `<data-workSummary>${part.data.words}</data-workSummary>`;
     }

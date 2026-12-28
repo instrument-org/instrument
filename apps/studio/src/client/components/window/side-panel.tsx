@@ -84,7 +84,6 @@ import {
   nextRunTimes,
   type Schedule,
 } from "@instrument-org/workspace/client";
-import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
@@ -155,7 +154,7 @@ import {
   shortActivityLabel,
   withBookmarks,
 } from "./chats";
-import { ChatMarkIcon, chatStateIcon, isAtWork } from "./chat-mark";
+import { ChatMark } from "./chat-mark";
 import { useShowChatGroup } from "./chat-group";
 import { useDeleteChat } from "./delete-chat";
 import { holds } from "./drag/landing";
@@ -1611,8 +1610,8 @@ function useScheduledRows(group: string) {
 
 /**
  * The scheduled chats, soonest first, above Chats: each row with the chat's
- * mark, a clock until the chat is at work, asking or stopped, and its next run
- * in the date column, its schedule in a tooltip, and Run Now, Pause and Stop
+ * mark, its title in bold while it is unread, and its next run in the date
+ * column, its schedule in a tooltip, and Run Now, Pause and Stop
  * Scheduling on a right-click. Cut off after {@link SCHEDULED_SHOWN}; the
  * heading lists every one, as the menu bar's All Scheduled Chats does.
  */
@@ -1688,23 +1687,17 @@ function ScheduledSection({
                   }}
                   type="button"
                 >
-                  <ChatMarkIcon
-                    icon={
-                      <span className="grid size-4 shrink-0 place-items-center text-foreground/65">
-                        {chatStateIcon(chat, "size-4") ?? (
-                          <ClockIcon
-                            className={cn(
-                              "size-4",
-                              schedule.paused && "text-foreground/30",
-                            )}
-                          />
-                        )}
-                      </span>
-                    }
-                    isUnread={chat.unread}
-                    isWorking={isAtWork(chat)}
-                  />
-                  <span className="min-w-0 flex-1 truncate">{chat.title}</span>
+                  <span className="flex shrink-0 text-foreground/65">
+                    <ChatMark chat={chat} size={16} />
+                  </span>
+                  <span
+                    className={cn(
+                      "min-w-0 flex-1 truncate",
+                      chat.unread && "font-semibold text-foreground",
+                    )}
+                  >
+                    {chat.title}
+                  </span>
                   <span className="shrink-0 text-xs text-muted-foreground">
                     {schedule.paused ? "Paused" : shortRunTime(next, now)}
                   </span>

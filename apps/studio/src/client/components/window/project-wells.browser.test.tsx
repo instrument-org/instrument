@@ -183,6 +183,71 @@ it("shows the group up in a folded well under its head", async () => {
   expect(rowsIn("travel")).toEqual([trip]);
 });
 
+it("keeps a group with a chat asking out of a folded well, and once answered until another group is up", async () => {
+  await withProjects([{ id: "travel" }]);
+  await newIn(TRAVEL);
+  const id = ChatIdSchema.parse("2026-12-02-lisbon");
+  const say = async (change: Partial<Chat>) => {
+    sharedQueryClient.setQueryData(chatListOptions().queryKey, [
+      {
+        archived: false,
+        firstAsk: "",
+        holds: { apps: [], files: [], sites: [] },
+        id,
+        lastUserMessageAt: 0,
+        messageCount: 0,
+        sessionId: StoreId.newSessionId(),
+        starred: false,
+        status: "idle",
+        title: "Lisbon",
+        titleByApp: true,
+        unread: false,
+        unreadByUser: false,
+        working: false,
+        ...change,
+      },
+    ]);
+    await settled();
+  };
+  await say({});
+  window.__studioDrive?.goto(`/chats/${id}`);
+  await settled();
+  const asking = up();
+  await userEvent.click(
+    page.elementLocator(
+      document.querySelector(`[data-group-row="${asking}"]`) ?? document.body,
+    ),
+    { button: "right" },
+  );
+  await userEvent.click(
+    page.getByRole("menuitem", { name: "Move to Project" }),
+  );
+  await userEvent.click(
+    page
+      .getByRole("menu")
+      .last()
+      .getByRole("menuitem", { name: /Travel$/ }),
+  );
+  await settled();
+  expect(rowsIn("travel")).toHaveLength(2);
+
+  // Folded with the group up, which goes away with the rest until it asks.
+  await userEvent.click(travelHead());
+  await settled();
+  expect(rowsIn("travel")).toEqual([]);
+  await say({ status: "waiting" });
+  expect(rowsIn("travel")).toEqual([asking]);
+  await expect.element(travelHead()).toMatchTextContent("Travel2");
+  await say({ status: "working", working: true });
+  expect(rowsIn("travel")).toEqual([asking]);
+
+  runWindowCommand("newChat");
+  await settled();
+  await expect.poll(() => rowsIn("travel")).toEqual([]);
+  await say({ status: "failed" });
+  expect(rowsIn("travel")).toEqual([asking]);
+});
+
 it("numbers the rows it shows, a folded well's head standing for the group last up in it", async () => {
   await withProjects([{ id: "travel" }]);
   const initial = looseRows();

@@ -35,11 +35,11 @@ import {
   SEND_KEYS_TITLE,
   sendKeyTitle,
 } from "@instrument-org/shared/key-address-copy";
-import { app, BrowserWindow, Notification, powerMonitor } from "electron";
+import { app, type BrowserWindow, Notification, powerMonitor } from "electron";
 import { fork, unique } from "radashi";
 
 import { type KeptNotification } from "../stores/workspace/state";
-import { createChatNotifications } from "./chat-notifications";
+import { chatNotifications } from "./chat-in-front";
 import { type KnownFacts } from "./agent-facts";
 import { type AgentReader } from "./follow-agent";
 import { followHost } from "./follow-host";
@@ -52,8 +52,6 @@ import { AWAY_AFTER_SECONDS, createPhoneNotices } from "./phone-notices";
 // Keep notifications reachable until dismissed or clicked so their event
 // handlers stay alive.
 const liveNotifications = new Set<Notification>();
-
-const chatNotifications = createChatNotifications<BrowserWindow>();
 
 /** Notes a chat coming up in a window's tab or going down, which takes its notifications away while that window has the keyboard. */
 export function noteChatOnScreen(
@@ -212,7 +210,7 @@ export function cardsAtRest(asks: readonly Ask[]): Ask[] {
  * What a settled chat's notification says: what its turn ended on, under
  * the line of the first card this computer can answer when none of the
  * chat's notifications told of that card already, with whether the card
- * gets its buttons. The card's line alone for a turn that said nothing, and
+ * gets its buttons, or else under the question the reply asks in its words. The card's line alone for a turn that said nothing, and
  * nothing at all for one that also left no such card (a task steered, a
  * note read): that is not a reply, and the person was not waiting on it.
  */
@@ -221,19 +219,32 @@ export function settledNotice({
   body,
   offered,
   platform,
+  question,
 }: {
   asks: readonly Ask[];
   /** The turn's last words. */
   body: string | undefined;
   offered: ReadonlySet<string>;
   platform: NodeJS.Platform;
+  /** What the reply waits on the person for, with no card (`internal.chats.replyQuestion`). */
+  question?: string;
 }):
-  | { body: string; card?: { buttons: boolean; id: string }; subtitle?: string }
+  | {
+      asksInWords?: true;
+      body: string;
+      card?: { buttons: boolean; id: string };
+      subtitle?: string;
+    }
   | undefined {
   const ask = cardToAnswer(asks);
   const notice = ask && !offered.has(ask.id) ? cardNotice(ask) : undefined;
   if (!ask || !notice) {
-    return body === undefined ? undefined : { body };
+    if (body === undefined || question === undefined) {
+      return body === undefined ? undefined : { body };
+    }
+    return platform === "darwin"
+      ? { asksInWords: true, body, subtitle: question }
+      : { asksInWords: true, body: `${question}\n${body}` };
   }
   const card = { buttons: notice.buttons, id: ask.id };
   // macOS puts the card's line over the reply; elsewhere it is the body.
@@ -267,8 +278,8 @@ export function phoneNotice({
 
 /**
  * What the notification says when only chats that need the person are told
- * of (`needs-you`): what it says otherwise where that tells of a card, or that
- * the chat's turn broke off, which may have left no words. None for a chat
+ * of (`needs-you`): what it says otherwise where that tells of a card or of a
+ * question the reply asks in its words, or that the chat's turn broke off, which may have left no words. None for a chat
  * that finished.
  */
 export function needsYouNotice({
@@ -279,7 +290,7 @@ export function needsYouNotice({
   notice: ReturnType<typeof settledNotice>;
   status: Chat["status"] | undefined;
 }): ReturnType<typeof settledNotice> {
-  if (notice?.card) {
+  if (notice?.card || notice?.asksInWords) {
     return notice;
   }
   return status === "failed" || status === "limited"
@@ -589,11 +600,13 @@ export function startAgentCompletionNotifications({
     if (fromPhone && cardToAnswer(asks) === undefined) {
       return;
     }
+    const question = await questionOf(id);
     const settled = settledNotice({
       asks,
       body,
       offered,
       platform: process.platform,
+      ...(question !== undefined && { question }),
     });
     const onlyNeedsYou =
       getWorkspacePreferences().get("agentCompletionNotifications") ===
@@ -636,7 +649,7 @@ export function startAgentCompletionNotifications({
       onClick: () => {
         revealChat(id);
       },
-      sound: cardToAnswer(asks) ? "ask" : "done",
+      sound: cardToAnswer(asks) || notice.asksInWords ? "ask" : "done",
       ...(notice.subtitle !== undefined && { subtitle: notice.subtitle }),
       title,
     });
@@ -731,6 +744,18 @@ export function startAgentCompletionNotifications({
           });
       },
     };
+  }
+
+  /** What the chat's reply asks in its words and waits for; none when that can't be told. */
+  async function questionOf(chatId: ChatId): Promise<string | undefined> {
+    try {
+      return await hostClient().internal.chats.replyQuestion({ chatId });
+    } catch (error) {
+      logger
+        .scope("agentCompletionNotifications")
+        .warn("Failed to read what the reply asks for notification", error);
+      return undefined;
+    }
   }
 
   /**
@@ -993,7 +1018,14 @@ export function startAgentCompletionNotifications({
         onFinished();
       }
       if (settleIsNews(news)) {
-        await showNotification({ ...news, fromPhone });
+        // Not awaited: the check of one chat's reply never holds another's.
+        void showNotification({ ...news, fromPhone }).catch(
+          (error: unknown) => {
+            logger
+              .scope("agentCompletionNotifications")
+              .error("Failed to notify of a chat that settled", error);
+          },
+        );
       }
     },
     what: "the notifications of chats",

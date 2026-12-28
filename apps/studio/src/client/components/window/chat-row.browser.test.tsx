@@ -220,7 +220,7 @@ function barOf(row: HTMLElement) {
   };
 }
 
-/** A state dot in front of the title, which no row wears. */
+/** The unread dot on the chat's mark. */
 function dotOf(row: HTMLElement) {
   return row.querySelector<HTMLElement>("[data-chat-mark]");
 }
@@ -602,30 +602,28 @@ describe("ChatRow", () => {
     },
   );
 
-  it.each<[string, Partial<Chat>, boolean]>([
-    ["working", { status: "working", working: true }, true],
-    ["asking", { status: "waiting", working: true }, false],
-    ["quiet", {}, false],
-  ])(
-    "shimmers its title at one line when %s: %s",
-    async (_, overrides, shimmers) => {
-      const { row } = await renderRow(chat(overrides), { density: "one" });
-      expect(row.querySelector(".shiny-text")?.textContent ?? null).toBe(
-        shimmers ? TITLE : null,
-      );
-    },
-  );
-
   it.each(["one", "two", "three"] as const)(
-    "shows the asking bubble at %s lines only while it waits",
+    "shows the badge once at %s lines, on the mark, while it waits or has stopped",
     async (density) => {
       const { rows } = await renderRows(
-        [chat({ status: "waiting" }), chat({ unread: true })],
+        [
+          chat({ status: "waiting" }),
+          chat({ status: "failed" }),
+          chat({ unread: true }),
+        ],
         { density },
       );
       expect(
-        rows.map((row) => row.querySelectorAll("[data-chat-asks]").length),
-      ).toEqual([1, 0]);
+        rows.map((row) =>
+          [...row.querySelectorAll<HTMLElement>("[data-chat-badge]")].map(
+            (badge) => badge.dataset.chatBadge,
+          ),
+        ),
+      ).toEqual([["asking"], ["stopped"], []]);
+      // The words say the state with no icon of their own.
+      for (const row of rows) {
+        expect(peekOf(row)?.querySelector("svg") ?? null).toBeNull();
+      }
     },
   );
 
@@ -686,7 +684,7 @@ describe("ChatRow", () => {
     expect(names.map((name) => name.textContent)).toEqual(["Money"]);
   });
 
-  it("shows the step in brand while working, and the question behind a gray asking bubble while waiting", async () => {
+  it("shows the step in brand while working, and the question while waiting", async () => {
     const { rows } = await renderRows([
       chat({
         // The workspace names a working chat's step in `latest`, the same
@@ -717,7 +715,6 @@ describe("ChatRow", () => {
     expect(peekOf(working)?.textContent).toBe("Reading the automation");
     const peek = peekOf(waiting);
     expect(peek?.textContent).toBe("Reuse the old CSR, or generate a new one?");
-    expect(peek?.querySelector("svg.text-foreground\\/80")).not.toBeNull();
   });
 
   it("shows only Instrument is working until a task starts", async () => {

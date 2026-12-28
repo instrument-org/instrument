@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { askMaps, mapsFlags, mapsHelper } from "../maps/ask-maps";
 import { fastestOrder } from "../maps/fastest-order";
+import { report } from "../reporter";
 import { workDir } from "../work-dir";
 import { type CapabilityContext, defineCapability, type Where } from "./define";
 
@@ -627,8 +628,12 @@ async function orderPicture(
       { ...ctx, signal: AbortSignal.any(signals) },
     );
     return file;
-  } catch {
+  } catch (error) {
     ctx.signal?.throwIfAborted();
+    // Apple turning a map away is expected; an answer that can't be read is a bug.
+    if (error instanceof SyntaxError || error instanceof z.ZodError) {
+      report(error);
+    }
     return undefined;
   }
 }

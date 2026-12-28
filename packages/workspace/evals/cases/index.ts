@@ -22,6 +22,7 @@ import { APP_ACCOUNT_NAMING_EVALS } from "./app-account-naming";
 import { APP_ACCOUNT_PICK_EVALS } from "./app-account-pick";
 import { APP_GUIDE_MEMORY_EVALS } from "./app-guide-memory";
 import { NEXT_MESSAGE_EVALS } from "./next-message";
+import { REPLY_CHECK_EVALS } from "./reply-check";
 import { APP_SCRIPTING_EVALS } from "./app-scripting";
 import { APP_SCRIPTING_API_EVALS } from "./app-scripting-api";
 import { APP_SIGN_IN_CARD_EVALS } from "./app-sign-in-card";
@@ -178,6 +179,7 @@ export const EVALS = [
   ...APP_ACCOUNT_NAMING_EVALS,
   ...APP_ACCOUNT_PICK_EVALS,
   ...NEXT_MESSAGE_EVALS,
+  ...REPLY_CHECK_EVALS,
   ...APP_SCRIPTING_EVALS,
   ...APP_SCRIPTING_API_EVALS,
   ...APP_SIGN_IN_CARD_EVALS,

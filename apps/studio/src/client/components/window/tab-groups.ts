@@ -55,6 +55,7 @@ import {
   tabsIn,
   type WindowTabs,
 } from "@/shared/window/tab-model";
+import { type ChatNeed, chatNeedOf } from "./chat-mark";
 import { openLinkAddress } from "./open-link-address";
 import {
   asksForStart,
@@ -82,13 +83,15 @@ import {
  * state its row shows, a new chat its draft names up with the keyboard, or
  * tabs alone. A chat's state is the chat's own, so every row with a tab up
  * on one chat shows it. A group is `pinned` by its own pin, and listed in
- * its `project`, whatever its chats are filed under.
+ * its `project`, whatever its chats are filed under. `need` is the strongest
+ * thing any chat in it has for the person, whichever tab is up (`chatNeedOf`).
  */
 export type TabGroup =
   | {
       chat: Chat;
       group: string;
       kind: "chat";
+      need?: ChatNeed;
       pinned: boolean;
       project?: string;
       title: string;
@@ -97,6 +100,7 @@ export type TabGroup =
       draft: Draft;
       group: string;
       kind: "draft";
+      need?: ChatNeed;
       pinned: boolean;
       project?: string;
       title: string;
@@ -104,6 +108,7 @@ export type TabGroup =
   | {
       group: string;
       kind: "tabs";
+      need?: ChatNeed;
       pinned: boolean;
       project?: string;
       title: string;
@@ -154,8 +159,12 @@ function openEntry(
     state: WindowTabs;
   },
 ): TabGroup {
+  const need = chatNeedOf(
+    tabsIn(state, group).map((tab) => byId.get(chatOfTab(tab) ?? "")),
+  );
   const own = {
     group,
+    ...(need === undefined ? {} : { need }),
     pinned: state.groups?.[group]?.pinned === true,
     project: state.groups?.[group]?.project,
   };

@@ -14,7 +14,7 @@ it("builds no copy of its own in the workspace's host", () => {
 
 it("reads no workspace where it is in the host before its start installs the copier", async () => {
   const { deviceId, rootDir } = workspacePlaces();
-  // The host as it is between its link and its start: no config set yet.
+  // The host as it is between its link and its start: no places installed yet.
   vi.resetModules();
   const host = await import("./held-copies");
   host.refuseRecordsCopiesHere();

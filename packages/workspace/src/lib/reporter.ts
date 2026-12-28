@@ -57,9 +57,9 @@ export function installUnseenReporter(processWide: Unseen): () => void {
 }
 
 /**
- * Tells of an error as bad as a crash that the person has no sign of
- * (`WorkspaceConfig.reportUnseenError`), and does nothing where the process
- * has no one to tell. Throws before one is installed.
+ * Tells of an error as bad as a crash that the person has no sign of, and
+ * does nothing where what is installed has no one to tell. Throws before
+ * {@link installUnseenReporter}.
  */
 export function reportUnseenError(
   ...args: Parameters<NonNullable<Unseen["reportUnseenError"]>>

@@ -144,7 +144,7 @@ const ComputerRefusalSchema = z.object({
   /** The host path asked for, `~` expanded. */
   path: z.string(),
   /**
-   * `app` is the app's own data (`WorkspaceConfig.isRefusedFile`), which it
+   * `app` is the app's own data (`isRefusedFile` of `fileChecks`), which it
    * keeps closed whatever the system allows; the rest are the system's.
    */
   reason: z.enum(["account", "app", "system"]) satisfies z.ZodType<

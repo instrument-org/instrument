@@ -1703,10 +1703,10 @@ describe("instrument chats new", () => {
         sessionId,
         ...(startedFrom && { startedFrom }),
       });
-      const saved = await ChatWrites.sendMessage(
-        message._unsafeUnwrap(),
-        chatId,
-      );
+      if (message.isErr() || !message.value) {
+        throw new Error("no message to send");
+      }
+      const saved = await ChatWrites.sendMessage(message.value, chatId);
       expect(saved.isOk()).toBe(true);
     };
     await send({ chat: asker.chatId, title: "Tidy up my chats" });

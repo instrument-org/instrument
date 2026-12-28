@@ -1189,6 +1189,90 @@ describe("the chat's billing notice", () => {
     ).toBeDefined();
   });
 
+  describe("a Claude plan close to a limit", () => {
+    const WORK =
+      "anthropic/claude-sonnet-5-5?provider=claude-account&providerConfigId=work" as AIGatewayModelURI.Type;
+    const HOME =
+      "anthropic/claude-sonnet-5-5?provider=claude-account&providerConfigId=home" as AIGatewayModelURI.Type;
+    const near = /^You’ve used \d+% of your Claude plan/;
+    const resetsAt = () => Math.floor(Date.now() / 1000) + 3600;
+    const reply = (
+      providerConfigId: string,
+      percentUsed: number,
+      { limit = "five_hour", reset = resetsAt() } = {},
+    ) => ({
+      id: `msg_${providerConfigId}_${String(percentUsed)}_${limit}`,
+      metadata: {
+        aiGatewayModel: {
+          name: "Claude",
+          params: { provider: "claude-account", providerConfigId },
+        },
+        createdAt: new Date(),
+        planUsage: { limit, percentUsed, resetsAt: reset },
+        sessionId: "s",
+      },
+      parts: [],
+      role: "assistant",
+    });
+    const harness = (
+      modelURI: AIGatewayModelURI.Type,
+      ...messages: object[]
+    ) => (
+      <ChatNoteHarness
+        isAgentRunning={false}
+        messages={messages as unknown as SessionMessage.WithParts[]}
+        modelURI={modelURI}
+      />
+    );
+
+    beforeEach(() => {
+      // Noon, so a reset an hour on is later today and never "tomorrow at".
+      vi.useFakeTimers({ now: new Date(2026, 5, 10, 12), toFake: ["Date"] });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+    });
+
+    it("says so from 80%, and each limit stays dismissed until its reset", async () => {
+      const { rerender } = renderWithProviders(
+        harness(WORK, reply("work", 86)),
+      );
+      expect(
+        await screen.findByText(
+          /^You’ve used 86% of your Claude plan for this session\. It resets at /,
+        ),
+      ).toBeDefined();
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      rerender(harness(WORK, reply("work", 90)));
+      expect(screen.queryByText(near)).toBeNull();
+
+      rerender(harness(WORK, reply("work", 89, { limit: "seven_day" })));
+      expect(await screen.findByText(/89% .* for this week\./)).toBeDefined();
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      rerender(harness(WORK, reply("work", 91)));
+      expect(screen.queryByText(near)).toBeNull();
+
+      rerender(
+        harness(WORK, reply("work", 82, { reset: resetsAt() + 18_000 })),
+      );
+      expect(
+        await screen.findByText(/82% .* for this session\./),
+      ).toBeDefined();
+    });
+
+    it("goes by the last reply on the chat's own account, until the reset", async () => {
+      const messages = [reply("work", 86), reply("home", 40)];
+      const { rerender } = renderWithProviders(harness(WORK, ...messages));
+      expect(await screen.findByText(near)).toBeDefined();
+      rerender(harness(HOME, ...messages));
+      expect(screen.queryByText(near)).toBeNull();
+      rerender(harness(WORK, ...messages, reply("work", 79.9)));
+      expect(screen.queryByText(near)).toBeNull();
+      rerender(harness(WORK, reply("work", 86, { reset: resetsAt() - 3601 })));
+      expect(screen.queryByText(near)).toBeNull();
+    });
+  });
+
   const untimedChatGPTStop = (hoursAgo: number) =>
     [
       {

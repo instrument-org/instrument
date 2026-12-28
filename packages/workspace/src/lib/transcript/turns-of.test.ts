@@ -768,6 +768,27 @@ describe("turnsOf", () => {
     ).not.toHaveProperty("thought");
   });
 
+  it.each([
+    [
+      "**Checking the invoice**\n\nIt is in `Downloads`.",
+      "Checking the invoice\n\nIt is in Downloads.",
+    ],
+    ["**Checking the inv", "Checking the inv"],
+  ])("reads the thought %j as a plain line", (text, words) => {
+    const thought = message("assistant", (id) => [
+      {
+        metadata: meta(id),
+        state: "streaming",
+        text,
+        type: "reasoning",
+      } as SessionMessagePart.Type,
+    ]);
+    const [turn] = turnsOf([typed("Do the thing"), thought], {
+      isRunning: true,
+    });
+    expect(turn?.live).toMatchObject({ thought: { explanation: words } });
+  });
+
   it("draws no row for a thought with no words, so Thinking holds until there are some", () => {
     const [turn] = turnsOf(
       [

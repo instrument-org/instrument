@@ -9,8 +9,8 @@ import { rpcClient } from "../rpc/client";
 import { downloadBlob } from "./download-blob";
 
 /**
- * Copies an image's pixels or a text file's text, or the file itself where its
- * bytes turn out to be neither (a GIF, whose pixels the app can't read).
+ * Copies an image's pixels or a text file's text, or the file itself where it
+ * has neither to give (an SVG, or a GIF, whose pixels the app can't read).
  */
 export async function copyFileToClipboard({
   hostPath,

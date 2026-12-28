@@ -1,4 +1,4 @@
-// turn end, regenerating: apps/studio/src/client/components/message-error.tsx, apps/studio/src/client/components/task-event-note.tsx, apps/studio/src/client/components/billing/*.tsx, apps/studio/src/client/components/network-status/*.tsx, apps/studio/src/client/lib/billing.ts, apps/studio/src/client/lib/connect-copy.ts, apps/studio/src/client/lib/extra-usage.ts, apps/studio/src/client/lib/failed-load-copy.ts, apps/studio/src/client/lib/parse-platform-api-error.ts, apps/studio/src/client/lib/plan-account-stop.ts, packages/workspace/src/lib/describe-message-error.ts, packages/workspace/system-skills/instrument-guide/troubles.md
+// turn end, regenerating: apps/studio/src/client/components/message-error.tsx, apps/studio/src/client/components/task-event-note.tsx, apps/studio/src/client/components/billing/*.tsx, apps/studio/src/client/components/network-status/*.tsx, apps/studio/src/client/lib/billing.ts, apps/studio/src/client/lib/connect-copy.ts, apps/studio/src/client/lib/extra-usage.ts, apps/studio/src/client/lib/failed-load-copy.ts, apps/studio/src/client/lib/parse-platform-api-error.ts, apps/studio/src/client/lib/plan-account-stop.ts, apps/studio/src/client/lib/plan-usage.ts, packages/workspace/src/lib/describe-message-error.ts, packages/workspace/system-skills/instrument-guide/troubles.md
 import { useChatNote } from "@/client/components/billing/chat-note";
 import { MessageError } from "@/client/components/message-error";
 import { NetworkStatusIndicator } from "@/client/components/network-status/network-status-pill";
@@ -138,10 +138,12 @@ function reply(
   {
     createdAt = NOW,
     extraUsage,
+    planUsage,
     savedKey,
   }: {
     createdAt?: Date;
     extraUsage?: { planResetsAt: number };
+    planUsage?: { limit: string; percentUsed: number; resetsAt: number };
     /** The saved key it ran on, while the person still has it. */
     savedKey?: string;
   } = {},
@@ -157,6 +159,7 @@ function reply(
       createdAt,
       ...(error && { error }),
       ...(extraUsage && { extraUsage }),
+      ...(planUsage && { planUsage }),
       sessionId: "ses_chat",
     },
     parts: [],
@@ -560,6 +563,17 @@ async function usageLimits() {
         ),
       SUBSCRIPTIONS.filter(([provider]) => provider === "claude-account"),
     )),
+    `- Close to a Claude plan's limit, no error: ${await seen(
+      <Note
+        message={reply(undefined, "claude-account", {
+          planUsage: {
+            limit: "five_hour",
+            percentUsed: 86,
+            resetsAt: Math.floor(RESETS_AT.getTime() / 1000),
+          },
+        })}
+      />,
+    )}`,
     `- Running on Claude extra usage, no error: ${await seen(
       <Note
         message={reply(undefined, "claude-account", {

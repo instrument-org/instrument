@@ -324,6 +324,20 @@ export namespace SessionMessage {
       .optional()
       .catch(undefined),
     /**
+     * How much of the person's Claude plan was used as of this reply, where
+     * Claude Code said: `limit` is its name for the limit ("five_hour",
+     * "seven_day"), and `resetsAt` is in seconds since the epoch. Absent on a
+     * reply served from extra usage.
+     */
+    planUsage: z
+      .object({
+        limit: z.string(),
+        percentUsed: z.number(),
+        resetsAt: z.number(),
+      })
+      .optional()
+      .catch(undefined),
+    /**
      * Digests of the media this reply's refused request newly carried, which
      * the next request leaves out, and every later one once that request is
      * accepted (`lib/refused-media.ts`). Only on a reply whose error refused

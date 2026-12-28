@@ -67,6 +67,19 @@ const ran = (id: StoreId.Message) => {
 };
 
 describe("findInTranscript", () => {
+  it("finds a name whose underscores are part of the code", () => {
+    const reply = message("assistant", (id) => [
+      said(id, "Read `__init__.py`"),
+    ]);
+    expect(
+      findInTranscript({
+        messages: [typed("Look"), reply],
+        query: "__init__.py",
+        sessionId,
+      }),
+    ).toMatchObject([{ count: 1 }]);
+  });
+
   it("counts the words each turn shows, and apart those its fold hides", () => {
     const first = typed("Find the apple");
     const messages = [

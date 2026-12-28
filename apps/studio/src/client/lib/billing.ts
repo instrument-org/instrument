@@ -712,7 +712,7 @@ function recordedOutcome(reason: string | undefined) {
 }
 
 /** The share of an allowance at which the chat first mentions it. */
-const USAGE_WARNING_PERCENT = 80;
+export const USAGE_WARNING_PERCENT = 80;
 
 /**
  * The quiet line over the reply box once 80% of the trial or of any usage

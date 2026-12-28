@@ -1,3 +1,4 @@
+import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import {
   HANDOFF_NOTES_FOLDER_NAME,
   isInterruptedByClosing,
@@ -247,6 +248,16 @@ export function thoughtText(text: string): string {
   return text.replaceAll("[REDACTED]", "");
 }
 
+/**
+ * A thought's opening words as the plain line a working row shows. A bold
+ * heading still arriving, or cut short, loses its marks too.
+ */
+function thoughtLine(text: string): string {
+  return stripMarkdown(thoughtText(text).slice(0, THOUGHT_CHARS))
+    .replaceAll(/^\*\*(?=\S)|\*+$/gm, "")
+    .trim();
+}
+
 function transcriptParts(
   part: SessionMessagePart.Type,
   siblings: readonly SessionMessagePart.Type[],
@@ -262,11 +273,12 @@ function transcriptParts(
     case "reasoning": {
       // A thought with no words yet draws nothing: a model that keeps them to
       // itself would flash a row that goes again as the part ends.
-      return thoughtText(part.text).trim() === ""
+      const words = thoughtLine(part.text);
+      return words === ""
         ? []
         : [
             {
-              explanation: thoughtText(part.text).slice(0, THOUGHT_CHARS),
+              explanation: words,
               metadata: part.metadata,
               status: part.state === "streaming" ? "running" : "done",
               tool: "reasoning",

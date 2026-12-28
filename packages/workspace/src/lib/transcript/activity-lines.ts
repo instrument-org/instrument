@@ -1,3 +1,4 @@
+import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import { type ToolName } from "../../tools/types";
 import { getToolNameByType } from "../get-tool-name-by-type";
 import { type ActivityRow, type TurnStep } from "./turns-of";
@@ -147,7 +148,7 @@ export function activityWords(
   return [
     ...(heading === undefined ? [] : [heading]),
     ...lines.map((line) =>
-      line.kind === "call" ? line.label : line.part.text,
+      line.kind === "call" ? line.label : stripMarkdown(line.part.text),
     ),
   ];
 }

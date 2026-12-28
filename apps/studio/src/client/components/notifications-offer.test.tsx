@@ -98,7 +98,11 @@ function said(
   const id = StoreId.newMessageId();
   const message = {
     id,
-    metadata: { createdAt, sessionId: SESSION },
+    metadata: {
+      createdAt,
+      sessionId: SESSION,
+      ...(role === "assistant" && { finishedAt: createdAt }),
+    },
     parts: [
       {
         metadata: {

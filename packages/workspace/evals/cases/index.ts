@@ -90,6 +90,7 @@ import { IMAGE_TOOL_CHOICE_EVALS } from "./image-tool-choice";
 import { INTERRUPTION_EVALS } from "./interruptions";
 import { INSTRUMENT_GUIDE_EVALS } from "./instrument-guide";
 import { LOCATION_EVALS } from "./location";
+import { MAPS_EVALS } from "./maps";
 import { MAC_PHOTOS_EVALS } from "./mac-photos";
 import { MEMORY_EVALS } from "./memory";
 import { MESSAGE_BLOCK_EVALS } from "./message-blocks";
@@ -282,6 +283,7 @@ export const EVALS = [
   ...THINKING_OUT_LOUD_EVALS,
   ...TIME_ZONE_EVALS,
   ...LOCATION_EVALS,
+  ...MAPS_EVALS,
   ...ADMIN_SETTINGS_EVALS,
   ...SETTINGS_LINKS_EVALS,
   ...SOURCE_LINKS_EVALS,

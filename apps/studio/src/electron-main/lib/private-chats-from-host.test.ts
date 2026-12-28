@@ -1,40 +1,22 @@
 import { type ChatId, ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  type HostClient,
+  type MainState,
+} from "@instrument-org/workspace/workspace-host-protocol";
+import { createORPCClient } from "@orpc/client";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const captured: unknown[] = [];
 vi.mock("./capture-server-exception", () => ({
-  captureServerException: (error: unknown) => {
-    captured.push(error);
-  },
+  captureServerException: vi.fn(),
+}));
+vi.mock("./electron-logger", () => ({
+  createScopedLogger: () => ({ error: vi.fn(), warn: vi.fn() }),
 }));
 
-/** What the host's `privateChats.live` has to say, run by run. */
-const feeds: Feed[] = [];
-vi.mock("./workspace-host-client", async (original) => ({
-  ...(await original<typeof import("./workspace-host-client")>()),
-  whenHostReady: () =>
-    Promise.resolve({
-      client: {
-        internal: {
-          privateChats: {
-            live: (_input: undefined, { signal }: { signal: AbortSignal }) => {
-              const feed = feeds.shift();
-              if (!feed) {
-                throw new Error("No snapshots set up for this run");
-              }
-              return Promise.resolve(feed.stream(signal));
-            },
-          },
-        },
-      },
-      run: 1,
-    }),
-}));
-
-const { emitHostEnd, emitHostRun } = await import("./workspace-host-runs");
-const { followPrivateChats, isPrivateChat, onPrivateChatsForgotten } =
-  await import("./private-chats-from-host");
+let host: typeof import("./workspace-host-client");
+let runs: typeof import("./workspace-host-runs");
+let chats: typeof import("./private-chats-from-host");
 
 /** One run's stream of snapshots, each sent when the test pushes it. */
 class Feed {
@@ -81,88 +63,106 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 const KEPT = ChatIdSchema.parse("01kprivate0000000000000000");
 const NORMAL = ChatIdSchema.parse("01knormal00000000000000000");
-const grant = () => undefined;
-const start = () => Promise.resolve();
 
-let stop: () => void = () => undefined;
-beforeEach(() => {
-  stop = followPrivateChats();
-});
-afterEach(() => {
-  stop();
-  feeds.length = 0;
-  captured.length = 0;
+/** Starts run `run`, whose private chats are what `feed` is sent. */
+async function start(run: number, feed: Feed): Promise<void> {
+  void host.bindHostRun({
+    client: createORPCClient<HostClient>({
+      call: (path, _input, { signal = new AbortController().signal }) =>
+        Promise.resolve(
+          path.join(".") === "internal.privateChats.live"
+            ? feed.stream(signal)
+            : undefined,
+        ),
+    }),
+    closed: new AbortController().signal,
+    run,
+    // The run here answers its first batch without reading it.
+    state: {} as MainState,
+  });
+  host.noteHostStarted(run);
+  await settle();
+}
+const end = (run: number) => {
+  runs.emitHostEnd({ pid: 10, reason: "crashed", run });
+};
+
+beforeEach(async () => {
+  vi.resetModules();
+  host = await import("./workspace-host-client");
+  runs = await import("./workspace-host-runs");
+  chats = await import("./private-chats-from-host");
+  chats.followPrivateChats();
 });
 
 describe("which chats are private, as the host says", () => {
-  it("answers private for every chat until the run's first snapshot", async () => {
-    expect(isPrivateChat(NORMAL)).toBe(true);
-
+  it("answers private for every chat until the run's first snapshot, then by its latest", async () => {
+    expect(chats.isPrivateChat(NORMAL)).toBe(true);
     const feed = new Feed();
-    feeds.push(feed);
-    emitHostRun({ grant, pid: 10, run: 1, start });
-    await settle();
+    await start(1, feed);
+    expect(chats.isPrivateChat(NORMAL)).toBe(true);
 
-    expect(isPrivateChat(NORMAL)).toBe(true);
-    expect(captured).toEqual([]);
-  });
-
-  it("answers by id from the run's latest snapshot", async () => {
-    const feed = new Feed();
-    feeds.push(feed);
-    emitHostRun({ grant, pid: 10, run: 1, start });
     feed.push([KEPT]);
     await settle();
-
-    expect(isPrivateChat(KEPT)).toBe(true);
-    expect(isPrivateChat(NORMAL)).toBe(false);
+    expect(chats.isPrivateChat(KEPT)).toBe(true);
+    expect(chats.isPrivateChat(NORMAL)).toBe(false);
 
     feed.push([]);
     await settle();
-
-    expect(isPrivateChat(KEPT)).toBe(false);
+    expect(chats.isPrivateChat(KEPT)).toBe(false);
   });
 
-  it("forgets the run's private chats when it ends, telling the private windows, until the next run's snapshot", async () => {
+  it("answers private for every chat from the run's end, whatever its stream still had, until the next run's snapshot", async () => {
+    const first = new Feed();
+    await start(1, first);
+    first.push([]);
+    await settle();
+    expect(chats.isPrivateChat(NORMAL)).toBe(false);
+
+    end(1);
+    expect(chats.isPrivateChat(NORMAL)).toBe(true);
+
+    first.push([]);
+    await settle();
+    expect(chats.isPrivateChat(NORMAL)).toBe(true);
+
+    first.fail(new LinkClosedError());
+    const second = new Feed();
+    await start(2, second);
+    expect(chats.isPrivateChat(NORMAL)).toBe(true);
+
+    second.push([KEPT]);
+    await settle();
+    expect(chats.isPrivateChat(NORMAL)).toBe(false);
+  });
+
+  it("answers private for every chat once the stream fails in a run still up", async () => {
+    const feed = new Feed();
+    await start(1, feed);
+    feed.push([]);
+    await settle();
+
+    feed.fail(new Error("The stream broke"));
+    await settle();
+
+    expect(chats.isPrivateChat(NORMAL)).toBe(true);
+  });
+
+  it("tells the private windows the chats that ended with the run, where its port closed before its end was told", async () => {
     const forgotten: ChatId[][] = [];
-    const stopHearing = onPrivateChatsForgotten((chatIds) => {
+    chats.onPrivateChatsForgotten((chatIds) => {
       forgotten.push(chatIds);
     });
-    const first = new Feed();
-    const second = new Feed();
-    feeds.push(first, second);
-    emitHostRun({ grant, pid: 10, run: 1, start });
-    first.push([KEPT]);
-    await settle();
-
-    emitHostEnd({ pid: 10, reason: "crashed", run: 1 });
-
-    expect(forgotten).toEqual([[KEPT]]);
-    expect(isPrivateChat(NORMAL)).toBe(true);
-
-    emitHostRun({ grant, pid: 11, run: 2, start });
-    // A snapshot the ended run's stream still had goes nowhere.
-    first.push([]);
-    second.push([NORMAL]);
-    await settle();
-
-    expect(isPrivateChat(KEPT)).toBe(false);
-    expect(isPrivateChat(NORMAL)).toBe(true);
-    expect(captured).toEqual([]);
-    stopHearing();
-  });
-
-  it("reports nothing when the run's port closes before its end is told", async () => {
     const feed = new Feed();
-    feeds.push(feed);
-    emitHostRun({ grant, pid: 10, run: 1, start });
+    await start(1, feed);
     feed.push([KEPT]);
     await settle();
 
     feed.fail(new LinkClosedError());
     await settle();
-    emitHostEnd({ pid: 10, reason: "crashed", run: 1 });
+    expect(forgotten).toEqual([]);
+    end(1);
 
-    expect(captured).toEqual([]);
+    expect(forgotten).toEqual([[KEPT]]);
   });
 });

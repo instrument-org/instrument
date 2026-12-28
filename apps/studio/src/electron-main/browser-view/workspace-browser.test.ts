@@ -17,10 +17,13 @@ const page = browserTargetOf(StoreId.newTabId());
 // The workspace, naming the folder of the chat that last acted in the page.
 vi.mock("../lib/follow-host", () => ({
   followHost: ((_open, { each }) => {
-    void each({
-      entries: [[page, "/work/acted-in/downloads"]],
-      whole: true,
-    } as Parameters<typeof each>[0]);
+    void each(
+      {
+        entries: [[page, "/work/acted-in/downloads"]],
+        whole: true,
+      } as Parameters<typeof each>[0],
+      { isRunOver: false },
+    );
   }) satisfies typeof followHost,
 }));
 vi.mock("../lib/get-workspace-folder", () => ({}));

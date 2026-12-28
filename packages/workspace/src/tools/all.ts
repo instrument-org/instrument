@@ -13,6 +13,7 @@ import { LoadSkill } from "./load-skill";
 import { OfferFeedback } from "./offer-feedback";
 import { PickFiles } from "./pick-files";
 import { ReadFile } from "./read-file";
+import { SendToUser } from "./send-to-user";
 import { Unavailable } from "./unavailable";
 import { WebFetch } from "./web-fetch";
 import { WebSearch } from "./web-search";
@@ -30,6 +31,7 @@ export const TOOLS = {
   OfferFeedback,
   PickFiles,
   ReadFile,
+  SendToUser,
   Unavailable,
   WebFetch,
   WebSearch,
@@ -50,6 +52,7 @@ export const TOOLS_BY_NAME = {
   [TOOLS.OfferFeedback.name]: TOOLS.OfferFeedback,
   [TOOLS.PickFiles.name]: TOOLS.PickFiles,
   [TOOLS.ReadFile.name]: TOOLS.ReadFile,
+  [TOOLS.SendToUser.name]: TOOLS.SendToUser,
   [TOOLS.Unavailable.name]: TOOLS.Unavailable,
   [TOOLS.WebFetch.name]: TOOLS.WebFetch,
   [TOOLS.WebSearch.name]: TOOLS.WebSearch,

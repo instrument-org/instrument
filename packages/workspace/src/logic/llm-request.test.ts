@@ -486,6 +486,47 @@ describe("llmRequestLogic", () => {
     `);
   });
 
+  it("saves what send_to_user says as words of the reply, before the calls after it", async () => {
+    const message = "| Shelf | Labels |\n|---|---|\n| A | 12 |";
+    const input = JSON.stringify({ message });
+    const { messages } = await createAndRunTestMachine({
+      chunks: [
+        { id: "send", toolName: "send_to_user", type: "tool-input-start" },
+        { delta: input, id: "send", type: "tool-input-delta" },
+        {
+          input,
+          toolCallId: "send",
+          toolName: "send_to_user",
+          type: "tool-call",
+        },
+        { id: "read", toolName: "read_file", type: "tool-input-start" },
+        {
+          input: JSON.stringify({ filePath: "shelves.txt" }),
+          toolCallId: "read",
+          toolName: "read_file",
+          type: "tool-call",
+        },
+      ],
+    });
+    const parts =
+      messages.findLast(({ role }) => role === "assistant")?.parts ?? [];
+    expect(
+      parts
+        .filter(({ type }) => type !== "step-start")
+        .map((part) =>
+          part.type === "text" ? [part.type, part.state, part.text] : part.type,
+        ),
+    ).toEqual([
+      "tool-send_to_user",
+      ["text", "done", message],
+      "tool-read_file",
+    ]);
+    const call = parts.find(({ type }) => type === "tool-send_to_user");
+    expect(parts.find(({ type }) => type === "text")?.metadata).toMatchObject({
+      sentBy: call?.metadata.id,
+    });
+  });
+
   it("joins reasoning deltas into one done reasoning part", async () => {
     const { messages } = await createAndRunTestMachine({
       chunks: [

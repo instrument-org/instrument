@@ -517,6 +517,38 @@ export const llmRequestLogic = fromPromise<
   }
 
   const toolCalls: Record<string, SessionMessagePart.ToolPart> = {};
+  /** The words each `send_to_user` call sends, by the call's part. */
+  const sentTextParts = new Map<StoreId.Part, SessionMessagePart.TextPart>();
+  /**
+   * Shows what a `send_to_user` call says as words of the reply, as the call
+   * is written. The part is made with the first of them, so it stands where
+   * the call does among the step's others.
+   */
+  const saveSentText = async (call: SessionMessagePart.ToolPart) => {
+    if (call.type !== "tool-send_to_user") {
+      return;
+    }
+    const text = call.input?.message;
+    // Partial input can hold any value the model has half written.
+    if (typeof text !== "string" || text.trim() === "") {
+      return;
+    }
+    const started =
+      sentTextParts.get(call.metadata.id) ?? startTextPart(undefined);
+    const isDone = call.state !== "input-streaming";
+    const sent: SessionMessagePart.TextPart = {
+      ...started,
+      metadata: {
+        ...started.metadata,
+        ...(isDone && { endedAt: getCurrentDate() }),
+        sentBy: call.metadata.id,
+      },
+      state: isDone ? "done" : "streaming",
+      text: isDone ? text.trimEnd() : text,
+    };
+    sentTextParts.set(call.metadata.id, sent);
+    await writes.savePart(sent);
+  };
   // xAI names each page its hosted search read once as the search ends and
   // again as the answer cites it; the message keeps one source per page.
   const sourceURLs = new Set<string>();
@@ -998,6 +1030,7 @@ export const llmRequestLogic = fromPromise<
             toolCalls[part.toolCallId] = updatedPart;
             await writes.savePart(updatedPart);
             pendingInputParses.delete(existingPart.metadata.id);
+            await saveSentText(updatedPart);
           } else if (existingPart) {
             // Unexpected state, but don't throw - just log
             report(new Error("Unexpected tool call state"), {
@@ -1032,6 +1065,7 @@ export const llmRequestLogic = fromPromise<
             };
             toolCalls[part.toolCallId] = newPart;
             await writes.savePart(newPart);
+            await saveSentText(newPart);
           }
           break;
         }
@@ -1117,6 +1151,7 @@ export const llmRequestLogic = fromPromise<
               };
               toolCalls[part.id] = updatedPart;
               await writes.savePart(updatedPart);
+              await saveSentText(updatedPart);
             }
           }
           break;

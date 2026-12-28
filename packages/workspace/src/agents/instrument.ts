@@ -99,6 +99,7 @@ export const instrumentAgent = setupAgent({
     "OfferFeedback",
     "PickFiles",
     "ReadFile",
+    "SendToUser",
     "WebFetch",
     "WebSearch",
     "WriteFile",

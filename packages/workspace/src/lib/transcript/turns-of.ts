@@ -671,12 +671,12 @@ function isReplyOpen(slice: readonly TranscriptMessage[]): boolean {
   return reply !== undefined && reply.metadata.finishedAt === undefined;
 }
 
-/** A turn of one message the person sent that the agent has not read. */
+/** A turn of one message the person sent that the agent has not read, and any wakes since. */
 function isUnreadMessage(slice: readonly TranscriptMessage[] | undefined) {
   const [message] = slice ?? [];
   return (
-    slice?.length === 1 &&
-    message?.role === "user" &&
+    message !== undefined &&
+    slice?.every((each) => each.role === "user") === true &&
     opensTurn(message) &&
     !joinedMidTurn(message)
   );
@@ -846,7 +846,12 @@ function startsScheduledRun(message: TranscriptMessage): boolean {
 /** Whether the newest of a turn's messages ended with words the agent finished saying. */
 function endedInWords(slice: readonly TranscriptMessage[]): boolean {
   const last = slice.findLast((message) => message.role === "assistant");
-  if (!last || last !== slice.at(-1) || isStillGoing(last)) {
+  if (
+    !last ||
+    last !== slice.at(-1) ||
+    isReplyOpen(slice) ||
+    isStillGoing(last)
+  ) {
     return false;
   }
   const said = last.parts.findLast(
@@ -1084,7 +1089,8 @@ function openerOf(message: TranscriptMessage): TurnOpener {
 /**
  * A turn's rows and what its fold covers. Words said between calls stay where
  * they were said while the turn is open; once its work folds, they move into
- * the run they were said in, out of sight behind the fold.
+ * the run they were said in, out of sight behind the fold. Words sent to be
+ * read whole stay where they are.
  */
 function foldedTurnRows(
   plainRows: TurnRow[],
@@ -1146,6 +1152,7 @@ function rowsOf(
       tucksWords &&
       saidAfter &&
       !isRunEnd &&
+      !words.some(isSentRow) &&
       words.every((row) => row.kind === "text")
     ) {
       rows.splice(at + 1);
@@ -1421,6 +1428,11 @@ export function isAside(row: TurnRow): boolean {
   return (
     row.kind === "note" || row.kind === "video-spaces" || row.kind === "videos"
   );
+}
+
+/** Words the agent sent to be read whole (`send_to_user`), which its reply does not say again. */
+function isSentRow(row: TurnRow): boolean {
+  return row.kind === "text" && row.part.metadata.sentBy !== undefined;
 }
 
 /** A video's space, or a clip that came: always in view, whatever its turn folds. */
@@ -1789,7 +1801,8 @@ function isRunningRow(row: ActivityRow): boolean {
  * anything answers the message at once, so it stays above the fold. Notes
  * under the reply (what the turn did to the person's setup or chats) are
  * outside the work and stay in view, so they keep nothing open. A video's
- * space or a clip that came stays in view wherever it is.
+ * space, a clip that came, or words sent to be read whole stay in view
+ * wherever they are.
  */
 function foldedRows(
   all: readonly TurnRow[],
@@ -1844,7 +1857,11 @@ function foldedRows(
     return none;
   }
   return {
-    ids: new Set(work.filter((row) => !isVideoRow(row)).map((row) => row.id)),
+    ids: new Set(
+      work
+        .filter((row) => !isVideoRow(row) && !isSentRow(row))
+        .map((row) => row.id),
+    ),
     lineAt: work[0]?.id,
   };
 }
@@ -2009,11 +2026,16 @@ function liveOf(
   };
 }
 
-/** The thought the last message ends on, when no words or call have followed it. */
+/**
+ * The thought the last message ends on, when no words or call have followed
+ * it. A wake that lands while the reply is unfinished does not end it.
+ */
 function thoughtGoingOn(
   body: readonly TranscriptMessage[],
 ): StepPart | undefined {
-  const last = body.at(-1);
+  const last = isReplyOpen(body)
+    ? body.findLast((message) => message.role === "assistant")
+    : body.at(-1);
   if (last?.role !== "assistant") {
     return undefined;
   }

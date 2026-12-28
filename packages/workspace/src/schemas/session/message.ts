@@ -744,6 +744,11 @@ export namespace SessionMessage {
         )
         .filter(
           (part) =>
+            // The call that sent them carries these words to the model.
+            part.type !== "text" || part.metadata.sentBy === undefined,
+        )
+        .filter(
+          (part) =>
             // A call still in input-* (one the provider ran and never
             // answered) makes the AI SDK throw in toModelMessages.
             !isToolPart(part) ||

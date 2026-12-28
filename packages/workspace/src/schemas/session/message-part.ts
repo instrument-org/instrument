@@ -60,6 +60,11 @@ export namespace SessionMessagePart {
   // Metadata types for each specific part type
   export interface TextPartMetadata extends BaseMetadata {
     endedAt?: Date;
+    /**
+     * The `send_to_user` call these words were sent with. The person reads
+     * them here, and the model in the call's input.
+     */
+    sentBy?: StoreId.Part;
   }
 
   export type ToolPart = Pick<

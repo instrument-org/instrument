@@ -33,6 +33,21 @@ export function isShown(element: Element, { opacity = false } = {}) {
 }
 
 /**
+ * The dialog open in front of the screen, if one is. It keeps the keyboard
+ * from everything behind it. Its own focus trap can't: the window hears no
+ * event as a page takes the keyboard.
+ */
+export function dialogInFront(): HTMLElement | null {
+  return (
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        '[data-slot="dialog-content"][data-state="open"], [data-slot="alert-dialog-content"][data-state="open"]',
+      ),
+    ].findLast((dialog) => isShown(dialog)) ?? null
+  );
+}
+
+/**
  * The side of the tab group on screen that has the keyboard, which every
  * chord meaning "the tab up" acts on, whatever holds the caret. Null while
  * no tab group is on screen.

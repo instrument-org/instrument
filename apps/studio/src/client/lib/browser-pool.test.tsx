@@ -916,6 +916,24 @@ describe("the keyboard between the window and a page", () => {
     expect(document.activeElement).toBe(guest());
   });
 
+  it("stays in a dialog opened before a page sent the keyboard came up", async () => {
+    const dialog = document.createElement("div");
+    dialog.dataset.slot = "dialog-content";
+    dialog.dataset.state = "open";
+    const name = document.createElement("input");
+    dialog.append(name);
+    giveKeyboardTo(target);
+    document.body.append(dialog);
+    try {
+      name.focus();
+      showOverSlot(target, inlineBounds, slot);
+      await Promise.resolve();
+      expect(document.activeElement).toBe(name);
+    } finally {
+      dialog.remove();
+    }
+  });
+
   it("is not in a parked page as far as a chord can tell", () => {
     guest(behind).focus();
     expect(pageHoldingKeyboard()).toBeNull();

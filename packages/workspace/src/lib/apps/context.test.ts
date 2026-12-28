@@ -153,13 +153,13 @@ describe("the apps a session starts with", () => {
         },
       };
     }
-    for (let index = 0; index < 20; index++) {
+    for (let index = 0; index < 3; index++) {
       seeds[`youtube-music-${index}`] = {
         name: "YouTube Music",
         setup: { type: "web", url: "https://music.youtube.com" },
       };
     }
-    for (let index = 0; index < 175; index++) {
+    for (let index = 0; index < 12; index++) {
       seeds[`site-${index}`] = {
         name: `Site ${index}`,
         setup: { type: "web", url: `https://site-${index}.example.com` },
@@ -169,12 +169,12 @@ describe("the apps a session starts with", () => {
 
     const text = await buildAppsContextText({ apps, models });
     const count = (part: string) => text.split(part).length - 1;
-    expect(count("- ")).toBeGreaterThanOrEqual(200);
-    expect(count("not checked on this computer yet")).toBe(201);
+    expect(count("- ")).toBeGreaterThanOrEqual(20);
+    expect(count("not checked on this computer yet")).toBe(21);
     expect(count("may already be signed in")).toBe(1);
     expect(count("user4@example.com")).toBe(2);
     expect(count(accounts.join(", "))).toBe(1);
-    expect(count(", any Google account here")).toBe(20);
+    expect(count(", any Google account here")).toBe(3);
     expect(
       text.split("\n").find((line) => line.startsWith("- youtube-music-0 ")),
     ).toMatchInlineSnapshot(

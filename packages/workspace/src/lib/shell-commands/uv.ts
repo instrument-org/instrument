@@ -16,7 +16,12 @@ import {
   pythonLayerEnv,
   trustedSkillFolder,
 } from "../skill-environments";
-import { getUvBinPath, nearestVenv, withPythonVersionNote } from "../uv";
+import {
+  getUvBinPath,
+  nearestVenv,
+  venvSitePackages,
+  withPythonVersionNote,
+} from "../uv";
 import { venvToInstallInto } from "../venv";
 import { workspacePlaces } from "../workspace-places";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
@@ -81,7 +86,8 @@ export function createUvCommand(chatId: ChatId, layout: WorkspaceFsLayout) {
             UV_NO_SYNC: "1",
             UV_PROJECT_ENVIRONMENT: skill.venv,
             VIRTUAL_ENV: skill.venv,
-            ...(skill.layer && pythonLayerEnv(skill.layer, env.PYTHONPATH)),
+            ...(skill.layer &&
+              pythonLayerEnv(venvSitePackages(skill.layer), env.PYTHONPATH)),
           }
         : env,
       hostCwd,

@@ -293,7 +293,9 @@ function clearedInput(
  * Every stored tool call in `messages` whose input may be cleared, oldest
  * first: not one that handed over an app guide, since a guide the model wrote
  * (`app guide <slug> <<EOF`) is in front of it only in that command, and the
- * request gate reads the hand-off from the history.
+ * request gate reads the hand-off from the history; and not a message sent
+ * with `send_to_user`, which the user can still see and ask about, and the
+ * model reads only there.
  */
 function toolCalls(
   messages: readonly SessionMessage.WithParts[],
@@ -302,6 +304,7 @@ function toolCalls(
     message.parts.flatMap((part) =>
       isToolPart(part) &&
       part.providerExecuted !== true &&
+      part.type !== "tool-send_to_user" &&
       !handsOverAppGuides(part)
         ? [{ messageId: message.id, part }]
         : [],

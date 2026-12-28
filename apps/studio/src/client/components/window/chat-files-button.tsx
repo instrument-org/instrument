@@ -274,9 +274,9 @@ function ListedFile({
     onLeave();
   };
   const menuExtras: FileMenuExtras = {
+    onLeave,
     ...(tabId !== undefined && {
       onShowInChat: () => {
-        onLeave();
         jumpToReply(tabId, file);
       },
     }),

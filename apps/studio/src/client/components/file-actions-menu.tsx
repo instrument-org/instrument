@@ -35,8 +35,20 @@ import {
 /** What a chat's list of files adds to a file's menu. */
 export type FileMenuExtras = Pick<
   ComponentProps<typeof FileActionsMenuItems>,
-  "onShowInChat"
+  "onLeave" | "onShowInChat"
 >;
+
+/** The rows that put something up in this window, which a list the menu is in would cover. */
+const LEAVING_ROWS = new Set<OpenDestination["id"]>([
+  "info",
+  "open",
+  "openNewGroup",
+  "openSplit",
+  "openNewTab",
+  "preview",
+  "showInChat",
+  "showInFiles",
+]);
 
 /**
  * A file's rows wherever the app draws it (a reply's card or link, a file's
@@ -53,6 +65,7 @@ export function FileActionsMenuItems({
   isBookmarked = false,
   menuComponents,
   onAddToChat,
+  onLeave,
   onShowInChat,
   opening,
   previews = false,
@@ -68,6 +81,8 @@ export function FileActionsMenuItems({
   isBookmarked?: boolean;
   menuComponents: MenuComponents;
   onAddToChat?: (() => void) | undefined;
+  /** Closes the list the menu is in, ahead of a row that puts something up in this window. */
+  onLeave?: (() => void) | undefined;
   /** Scrolls the chat to the message that has the file. */
   onShowInChat?: (() => void) | undefined;
   /** Open, the window's places and Add to Bookmarks, where the menu opens the file. */
@@ -169,7 +184,21 @@ export function FileActionsMenuItems({
       {hasVersionActions && rows.length > 0 && <Separator />}
       <LinkRowItems
         components={menuComponents}
-        destinations={rows}
+        destinations={
+          onLeave
+            ? rows.map((row) =>
+                LEAVING_ROWS.has(row.id)
+                  ? {
+                      ...row,
+                      run: () => {
+                        onLeave();
+                        row.run();
+                      },
+                    }
+                  : row,
+              )
+            : rows
+        }
         icons={{
           showInFiles: <ShowInFolderIcon className="size-4" kind="file" />,
         }}

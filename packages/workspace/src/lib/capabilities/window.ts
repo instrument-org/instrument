@@ -69,6 +69,7 @@ import { recordVisitedHosts } from "../browser-state";
 import { ChatStateSchema, chatStateOf } from "../chat/chat-state";
 import { listChats } from "../chat/chats";
 import { recordAsk } from "../chat/asks";
+import { closeOncePageFinished } from "../chat/watch-handed-page";
 import { closeOnceCheckPasses } from "../chat/watch-human-check";
 import { actOnTabs } from "../chat/act-on-tabs";
 import {
@@ -1582,8 +1583,11 @@ export const windowWait = defineCapability({
       { page: { title: page.title, url: page.url } },
     );
     recordRaisedAsk(askId);
-    const closesItself = await watchHumanCheck(page.id, askId, ctx);
-    return `${isLeftBehind ? "Left" : "Brought up"} tab ${page.id} ("${page.title || page.url}") ${isLeftBehind ? "behind the tab the user is working in, " : ""}with a card ${ABOVE_REPLY_BOX} titled "${title.trim()}", your reason, ${isLeftBehind ? `${WAIT_CARD_WORDS.show}, ` : ""}${WAIT_CARD_WORDS.done} and ${WAIT_CARD_WORDS.skip}.${place ? ` Tab ${page.id}: ${place}.` : ""} Your turn ends here; their answer wakes you${closesItself ? ", and so does the human check there being passed, which closes the card" : ""}.`;
+    const closesOn = await watchHandedPage(page.id, askId, ctx, {
+      reason: reason.trim(),
+      title: title.trim(),
+    });
+    return `${isLeftBehind ? "Left" : "Brought up"} tab ${page.id} ("${page.title || page.url}") ${isLeftBehind ? "behind the tab the user is working in, " : ""}with a card ${ABOVE_REPLY_BOX} titled "${title.trim()}", your reason, ${isLeftBehind ? `${WAIT_CARD_WORDS.show}, ` : ""}${WAIT_CARD_WORDS.done} and ${WAIT_CARD_WORDS.skip}.${place ? ` Tab ${page.id}: ${place}.` : ""} Your turn ends here; their answer wakes you${closesOn === "check" ? ", and so does the human check there being passed, which closes the card" : closesOn === "finished" ? ", and so does the page showing that they have finished, which closes the card" : ""}.`;
   },
   summary: `Hand the user a page of this chat's for what only they can do there (sign in, prove they are a person) and wait: a card shows your title and reason with ${WAIT_CARD_WORDS.done} and ${WAIT_CARD_WORDS.skip}, your turn ends, and their answer wakes you.`,
   surfaces: {
@@ -1597,20 +1601,33 @@ export const windowWait = defineCapability({
   },
 });
 
-/** Has a card close once its page's human check passes, answering whether the page is one that can be seen to. */
-async function watchHumanCheck(
+/**
+ * Has a card close by itself, answering on what: its page's human check being
+ * passed, where the page is one that can be seen to, and otherwise the page
+ * showing the person has finished. Nothing for a page that can't be read.
+ */
+async function watchHandedPage(
   tabId: string,
   askId: string,
   ctx: CapabilityContext,
-): Promise<boolean> {
-  const { browser, tabHost } = ctx.services;
+  asked: { reason: string; title: string },
+): Promise<"check" | "finished" | undefined> {
+  const { browser, models, tabHost } = ctx.services;
   const targetId = pageOfTab(tabId) ?? parseBrowserTargetId(tabId);
   if (targetId === null) {
-    return false;
+    return undefined;
   }
   const check = await browser.humanCheck?.(targetId).catch(() => undefined);
   if (check?.documentId === undefined) {
-    return false;
+    if (!browser.pageStanding) {
+      return undefined;
+    }
+    closeOncePageFinished(
+      { askId, browser, chatId: ctx.chatId, models, tabHost },
+      targetId,
+      asked,
+    ).catch(report);
+    return "finished";
   }
   const { documentId, url } = check;
   closeOnceCheckPasses(
@@ -1618,7 +1635,7 @@ async function watchHumanCheck(
     targetId,
     { documentId, url },
   ).catch(report);
-  return true;
+  return "check";
 }
 
 /** A group's layout as every window's list has it, by its id; undefined for one none has. */

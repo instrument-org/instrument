@@ -1622,7 +1622,10 @@ function guestHandle(
           toast.error("Couldn’t print the page", { cause: error });
         });
     },
-    reload: ({ ignoreCache = false } = {}) => {
+    reload: ({ byItself = false, ignoreCache = false } = {}) => {
+      if (!byItself) {
+        allowSound();
+      }
       guard(() => {
         if (ignoreCache) {
           webview.reloadIgnoringCache();
@@ -1654,10 +1657,12 @@ function guestHandle(
       !isLeaving &&
       guard(() => {
         if (direction === "back" && webview.canGoBack()) {
+          allowSound();
           webview.goBack();
           return true;
         }
         if (direction === "forward" && webview.canGoForward()) {
+          allowSound();
           webview.goForward();
           return true;
         }

@@ -6,6 +6,10 @@
  * drives them through the `BrowserConfig` this builds. Chrome's own target
  * ids are kept behind the window's `tab_` ids, one flat session per page.
  */
+import {
+  pageStandingOf,
+  READ_PAGE_STANDING,
+} from "@instrument-org/shared/page-standing";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -581,6 +585,10 @@ export async function launchSharedChrome(
             url: page.url,
           })),
         ),
+      pageStanding: async (targetId) =>
+        pageStandingOf([
+          { origin: "", raw: await evaluate(targetId, READ_PAGE_STANDING) },
+        ]),
       // The page's own width, and, in a pinned side, the zoom that draws it
       // there: the app's or the agent's, since no person zooms here.
       pageLayout: async (targetId) => {

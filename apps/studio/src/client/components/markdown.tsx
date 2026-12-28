@@ -916,6 +916,8 @@ const MarkdownLink = ({
       <a
         {...props}
         className={cn("cursor-pointer!", className)}
+        // Its address is the app's own page, which names nothing elsewhere.
+        draggable={false}
         href={href}
         onClick={handleHashLinkClick}
       >

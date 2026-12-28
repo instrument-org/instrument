@@ -69,6 +69,7 @@ let nextId = 1;
 interface Frame {
   frameTreeNodeId: number;
   origin: string;
+  parent: Frame | null;
   send: ReturnType<typeof vi.fn>;
   url: string;
 }
@@ -86,12 +87,14 @@ function guest() {
   const main: Frame = {
     frameTreeNodeId: 1,
     origin: PAGE,
+    parent: null,
     send,
     url: `${PAGE}/room`,
   };
   const widget: Frame = {
     frameTreeNodeId: 2,
     origin: WIDGET,
+    parent: main,
     send: vi.fn(),
     url: `${WIDGET}/embed`,
   };
@@ -132,11 +135,17 @@ function request(
   });
 }
 
-/** What the preload of one frame reports, the page's own unless another is named. */
-function report(contents: WebContents, kinds: string, frame?: Frame) {
+/** What the preload of one frame reports, the page's own unless another is named, and which of its requests it says are answered. */
+function report(
+  contents: WebContents,
+  kinds: string,
+  frame?: Frame,
+  answered = "",
+) {
   mocks.ipc.get(PAGE_CAPTURE_CHANNEL)?.(
     { sender: contents, senderFrame: frame ?? contents.mainFrame },
     kinds,
+    answered,
   );
 }
 
@@ -172,7 +181,7 @@ describe("a frame's microphone and camera", () => {
     emit("did-navigate", {}, `${PAGE}/left`);
   });
 
-  it("leaves a main frame's grant to the page's own report", async () => {
+  it("counts what the main frame was let have as in use until its preload reports on it", async () => {
     const { contents, emit, targetId } = guest();
 
     await request(contents, {
@@ -181,14 +190,36 @@ describe("a frame's microphone and camera", () => {
       securityOrigin: `${PAGE}/`,
     });
 
-    expect(isCapturing(contents)).toBe(false);
-    expect(captureOf(targetId)).toBeUndefined();
-    report(contents, "audio,video");
+    expect(captureOf(targetId)).toMatchObject({
+      pausable: false,
+      using: { audio: true, video: true },
+    });
+    report(contents, "audio,video", undefined, "audio,video");
     expect(captureOf(targetId)).toMatchObject({
       pausable: true,
       using: { audio: true, video: true },
     });
     report(contents, "");
+    expect(isCapturing(contents)).toBe(false);
+    emit("did-navigate", {}, `${PAGE}/left`);
+  });
+
+  it("keeps a request its preload never answered in use, and stops it by loading the page again", async () => {
+    const { contents, emit, fake, targetId } = guest();
+    const ask = {
+      isMainFrame: true,
+      mediaTypes: ["audio" as const],
+      securityOrigin: `${PAGE}/`,
+    };
+    await request(contents, ask);
+    await request(contents, ask);
+    report(contents, "audio", undefined, "audio");
+    report(contents, "");
+
+    expect(isCapturing(contents)).toBe(true);
+    stopCapture(targetId);
+
+    expect(fake.reload).toHaveBeenCalledOnce();
     expect(isCapturing(contents)).toBe(false);
     emit("did-navigate", {}, `${PAGE}/left`);
   });
@@ -204,7 +235,7 @@ describe("a frame's microphone and camera", () => {
       mediaTypes: ["audio"],
       securityOrigin: `${PAGE}/`,
     });
-    report(contents, "video");
+    report(contents, "video", undefined, "video");
     expect(captureOf(targetId)?.using).toEqual({ audio: true, video: true });
 
     report(contents, "");
@@ -271,7 +302,7 @@ describe("a frame's microphone and camera", () => {
       mediaTypes: ["audio"],
       securityOrigin: `${PAGE}/`,
     });
-    report(contents, "audio");
+    report(contents, "audio", undefined, "audio");
 
     stopCapture(targetId);
 

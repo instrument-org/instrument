@@ -25,6 +25,8 @@ Core AI agents, workflow logic, RPC, and tools.
 
 Judgment a feature needs comes from the model the chat runs on: a side call like a chat's title (`generate-title-from-user-message.ts`), or a note telling the chat's agent what to do at the moment it applies, like the account naming in the note after a sign-in (`app-event-model-text.ts`). The decision model (`lib/decision-model.ts`) reaches only people signed in to Instrument or with their own OpenRouter key, so it may only improve on something that works without it: `docs/principles/decision-models-are-sugar.md`.
 
+A new kind of request outside a chat's or task's own turns spends the person's AI usage. One that makes something they see and expect (a title, a suggested message) needs no ask. One they would not expect, because nothing on screen shows it or it can repeat with nobody asking, waits for a yes from the person you work for, told what sets it off, how often, and its size beside a chat step. Either way it records a purpose of its own (`activityTelemetry`), so History lists it, and anything that can repeat has a cap.
+
 ## Context messages
 
 - `session-context` message (system prompt + `agent.getMessages`) is the session's baseline: written once when the session first needs model input, then reused byte for byte, so the request prefix a provider cache is keyed on does not move. `lib/session-baseline.ts` holds the whole rule. A task sends its own baseline once it has one, else the one it inherited.

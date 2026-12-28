@@ -8,6 +8,7 @@ import { publisher } from "../../rpc/publisher";
 import {
   type AnswerRef,
   type AskRecord,
+  type AskRecordAsker,
   isAdminDecisionHereOnly,
   isAdminOnlyDecision,
   type Outcome,
@@ -923,7 +924,8 @@ const setWakes = new Map<string, Promise<void>>();
  * A question of a set wakes once for the set: each of its questions but
  * the last to be told leaves its note without starting a turn, and the
  * last wakes the session once it is at rest, which the returned promise
- * settles on. The ask is written woken only after that.
+ * settles on. The ask is written woken only after that. The page cards one
+ * step put up wake their session once too, on the last of them closed.
  */
 async function wake(
   chatId: ChatId,
@@ -992,7 +994,11 @@ async function wake(
     if (part === undefined) {
       continue;
     }
-    if (quiet || ofSet?.last === false) {
+    if (
+      quiet ||
+      ofSet?.last === false ||
+      (await waitsOnOtherPages(chatId, ask, asker))
+    ) {
       await saveNote(chatId, asker.sessionId, part);
     } else if (ofSet) {
       delivering = enqueueWake({
@@ -1047,6 +1053,55 @@ async function lastOfSet(
       other.set !== ask.set ||
       other.device !== ask.device ||
       (other.stage.is === "closed" && (other.stage.woken || !after(other))),
+  );
+}
+
+/**
+ * Whether the person still has another page to finish of those the asker's
+ * step handed them with this one: its card is up, or closed and about to wake
+ * the session after this one. Five sites to sign in to, a card each, wake the
+ * chat once.
+ */
+async function waitsOnOtherPages(
+  chatId: ChatId,
+  ask: AskRecord,
+  { partId, sessionId }: AskRecordAsker,
+): Promise<boolean> {
+  const isPage = (each: AskRecord) =>
+    each.kind === "permission" && each.on === "page";
+  if (!isPage(ask) || partId === undefined) {
+    return false;
+  }
+  const states = await chatAskStates(chatId);
+  const position = states.findIndex((state) => state.ask.id === ask.id);
+  const otherParts = states.flatMap(({ ask: other, askers, live }, index) => {
+    const isWaiting =
+      other.stage.is === "closed"
+        ? !other.stage.woken &&
+          other.stage.outcome.kind !== "left" &&
+          index > position
+        : live;
+    const asked = askers.find((each) => each.sessionId === sessionId)?.partId;
+    return other.id !== ask.id &&
+      other.device === ask.device &&
+      isPage(other) &&
+      isWaiting &&
+      asked !== undefined
+      ? [asked]
+      : [];
+  });
+  if (otherParts.length === 0 || otherParts.includes(partId)) {
+    return otherParts.length > 0;
+  }
+  // Calls made side by side in one step are parts of one message.
+  const history = await ChatReads.history({ chatId, sessionId });
+  return (
+    history.isOk() &&
+    history.value.messages.some(
+      ({ parts }) =>
+        parts.some((part) => part.metadata.id === partId) &&
+        parts.some((part) => otherParts.includes(part.metadata.id)),
+    )
   );
 }
 
@@ -1762,16 +1817,19 @@ export async function driveOwedAsks(
 }
 
 /**
- * Closes a page's card because the human check the page was has been passed
- * (`watch-human-check.ts`), unless an answer to it is already on its way.
+ * Closes a page's card because of what the page shows, unless an answer to it
+ * is already on its way: the human check it was has been passed
+ * (`watch-human-check.ts`), or the person has done what the card asks
+ * (`watch-handed-page.ts`).
  */
-export async function closePassedCheck(
+export async function closePageCard(
   { browser, chatId, tabHost }: ChatTabsOptions,
   ask: PermissionAskRecord,
+  seen: { checkPassed: true } | { pageFinished: true },
 ): Promise<void> {
   const outcome = permissionOutcome({
     answer: "allowed",
-    checkPassed: true,
+    ...seen,
     kind: ask.on,
     target: ask.target,
     ...(await pageNow({ browser, chatId, tabHost }, ask)),

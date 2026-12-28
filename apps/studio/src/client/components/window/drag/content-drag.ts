@@ -1,21 +1,24 @@
 import { type FileDragProps, useFileDrag } from "@/client/hooks/use-file-drag";
 import { hostPathOfFileUrl } from "@/shared/file-url";
+import { isInstrumentAddress } from "@instrument-org/shared";
 import { isSlip, type Point, SLIP_PX } from "./landing";
 import {
-  type DragEvent,
+  type DragEvent as ReactDragEvent,
   type PointerEvent as ReactPointerEvent,
   useEffect,
   useRef,
   useState,
 } from "react";
+import { z } from "zod";
 
 /**
  * Content a press can carry out of where it is: a file or folder on the
  * computer, by its path, or a link, by its address. Unlike a piece of the
  * window (a tab, a group's row, a bookmark), content is held by the
- * system's drag, so it can leave the app, and every place here that takes
- * it takes it the way it takes the same thing dragged in from the Finder or
- * another browser (`useSystemDrags`).
+ * system's drag, and every place here that takes it takes it the way it
+ * takes the same thing dragged in from the Finder or another browser
+ * (`useSystemDrags`). A file and a web page's link can leave the app; a
+ * link only the app opens can't (`isAppOnly`).
  */
 export type Content =
   | { hostPath: string; kind: "file" }
@@ -61,7 +64,7 @@ export function isOwnLinkSlip(point: Point) {
 }
 
 /** Follows this window's own link over the window, for `isOwnLinkSlip` at its end. */
-function followLink(event: globalThis.DragEvent) {
+function followLink(event: DragEvent) {
   if (linkInAir) {
     linkInAir.last =
       event.type === "dragleave" && event.relatedTarget === null
@@ -126,6 +129,58 @@ function holdTabInAir(tab: string, content: Content) {
   }
 }
 
+/**
+ * What a link only the app opens is carried as, a type no other app reads:
+ * dropped on the desktop, in another app or on a web page it leaves nothing.
+ */
+const APP_LINK_TYPE = "application/x-instrument-link";
+
+const AppLinkSchema = z.object({ title: z.string(), url: z.string() });
+
+/** Whether a link means nothing outside the app: one of its own addresses, or a folder's, which another app would take as the folder itself. */
+function isAppOnly(url: string) {
+  return isInstrumentAddress(url) || /^file:/i.test(url);
+}
+
+/** Whether a drag carries a link only the app opens, from this window or another. */
+export function carriesAppLink(transfer: DataTransfer) {
+  return transfer.types.includes(APP_LINK_TYPE);
+}
+
+/** The link only the app opens that a drop carries. */
+export function appLinkOfDrop(transfer: DataTransfer) {
+  const data = transfer.getData(APP_LINK_TYPE);
+  return data === "" ? undefined : AppLinkSchema.parse(JSON.parse(data));
+}
+
+/**
+ * Hands an editor a link only the app opens that was let go on it, as the
+ * drop of any other link: an editor reads a drop's words, which this one's
+ * drag leaves out.
+ */
+export function dropAppLinkInEditor(event: DragEvent) {
+  const link = event.dataTransfer && appLinkOfDrop(event.dataTransfer);
+  const { target } = event;
+  if (!link || !(target instanceof HTMLElement) || !target.isContentEditable) {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  const dataTransfer = new DataTransfer();
+  for (const [type, data] of Object.entries(linkTransfer(link))) {
+    dataTransfer.setData(type, data);
+  }
+  target.dispatchEvent(
+    new DragEvent("drop", {
+      bubbles: true,
+      cancelable: true,
+      clientX: event.clientX,
+      clientY: event.clientY,
+      dataTransfer,
+    }),
+  );
+}
+
 /** The pieces of a link a drop target reads: its address listed, as text, and as markup carrying its name. */
 function linkTransfer({ title, url }: { title: string; url: string }) {
   const anchor = document.createElement("a");
@@ -186,7 +241,7 @@ export function useContentDrag(
       ? fileDrag
       : {
           ...fileDrag,
-          onDragStart: (event: DragEvent) => {
+          onDragStart: (event: ReactDragEvent) => {
             fileDrag.onDragStart(event);
             holdTabInAir(tab, content);
           },
@@ -199,7 +254,7 @@ export function useContentDrag(
       endLinkDrag();
       endTabInAir();
     },
-    onDragStart: (event: DragEvent) => {
+    onDragStart: (event: ReactDragEvent) => {
       startLinkDrag(event, content);
       if (tab !== undefined) {
         holdTabInAir(tab, content);
@@ -213,13 +268,20 @@ export function useContentDrag(
  * rides as a chip with what letting go does under it, as a tab does
  * (`DragLayer`), and past the window the pointer alone carries it.
  */
-function startLinkDrag(event: DragEvent, link: { title: string; url: string }) {
+function startLinkDrag(
+  event: ReactDragEvent,
+  link: { title: string; url: string },
+) {
   const transfer = event.dataTransfer;
   // A link inside something else that drags (a chip inside a row) is the
   // one held.
   event.stopPropagation();
   transfer.clearData();
-  for (const [type, data] of Object.entries(linkTransfer(link))) {
+  const { title, url } = link;
+  const carried = isAppOnly(url)
+    ? { [APP_LINK_TYPE]: JSON.stringify({ title, url }) }
+    : linkTransfer(link);
+  for (const [type, data] of Object.entries(carried)) {
     transfer.setData(type, data);
   }
   transfer.effectAllowed = "copyLink";

@@ -924,6 +924,7 @@ function MailLink({
   return (
     <EmailLink
       className={cn(INLINE_CHIP_CLASS_NAME, className)}
+      draggable
       email={address}
       title={address}
     >
@@ -1063,7 +1064,6 @@ function WebLink({
   const anchor = (
     <ExternalLink
       {...props}
-      draggable={false}
       {...dragProps}
       className={cn(INLINE_LINK_CLASS_NAME, className)}
       href={href}

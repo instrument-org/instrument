@@ -171,6 +171,8 @@ const SEATBELT_LAUNCHER = path.resolve(
   "../../../apps/studio/native/mac-helper/.build/bridge/instrument-seatbelt",
 );
 
+const MAC_HELPER = path.join(path.dirname(SEATBELT_LAUNCHER), "instrument-mac");
+
 const uvBinPath = AbsolutePathSchema.parse(
   await execa({ reject: false })`which uv`.then(
     ({ stdout }) => stdout.trim() || "/usr/bin/uv",
@@ -216,6 +218,11 @@ const places: WorkspacePlaces = {
     .then(() => ({
       seatbeltHelperPath: AbsolutePathSchema.parse(SEATBELT_LAUNCHER),
     }))
+    .catch(() => ({}))),
+  // The helper the same build makes, which `instrument maps` asks.
+  ...(await fs
+    .access(MAC_HELPER)
+    .then(() => ({ macHelperBinPath: AbsolutePathSchema.parse(MAC_HELPER) }))
     .catch(() => ({}))),
   // MXC's launcher, so programs on Windows are held as they are in the app.
   // Without it they run unsandboxed there, and a check of the sandbox proves

@@ -98,6 +98,8 @@ interface BehindPlace {
   /** Why it opens, for what the person opened. */
   from?: Opening;
   group: string;
+  /** The person opened it, so it may play sound once they look at it. */
+  isPersons?: boolean;
   id?: StoreId.Tab;
   /** The guest is already at the address, so nothing loads again. */
   isLoaded?: boolean;
@@ -216,6 +218,8 @@ interface PageTabPlace {
   id?: StoreId.Tab;
   /** The guest is already at the address, so nothing loads again. */
   isLoaded?: boolean;
+  /** The person opened it, so it may play sound even where the window has not the keyboard, as when they clicked in a page. */
+  isPersons?: boolean;
   /** A tab of its own right after the one its group has up, as a link opened in a new tab lands. */
   newTab?: boolean;
   replacing?: WindowTab;
@@ -242,6 +246,7 @@ function openTab(
     group: into,
     id: given,
     isLoaded = false,
+    isPersons = false,
     newTab = false,
     replacing,
     returnAs,
@@ -267,7 +272,9 @@ function openTab(
   // Read now: by the time the guest is up, the window may have lost focus
   // to whatever the page opened.
   const guest = {
-    ...(url !== undefined && document.hasFocus() ? { allowSound: true } : {}),
+    ...(isPersons || (url !== undefined && document.hasFocus())
+      ? { allowSound: true }
+      : {}),
     id: firstVisitOf(id),
     ...(isLoaded ? { isLoaded: true } : {}),
     ...(url && !isLoaded ? (returnAs ? { restoreUrl: url } : { url }) : {}),
@@ -650,11 +657,20 @@ export function BrowserTabs({
       open: (url, options) => openTab(openWithGuest, url, options),
       openBehind: (
         url,
-        { after, from, group, id: given, isLoaded = false, openedBy },
+        {
+          after,
+          from,
+          group,
+          id: given,
+          isLoaded = false,
+          isPersons = false,
+          openedBy,
+        },
       ) => {
         const id = given ?? StoreId.newTabId();
         openWithGuest(
           {
+            ...(isPersons ? { allowSound: true } : {}),
             id: firstVisitOf(id),
             ...(isLoaded ? { isLoaded: true } : {}),
             ...(url && !isLoaded ? { url } : {}),
@@ -1184,7 +1200,7 @@ function FileWatch({
 async function reloadKeepingScroll(guest: GuestHandle) {
   const at = await guest.run("[scrollX, scrollY]").catch(() => null);
   const url = guest.url();
-  guest.reload();
+  guest.reload({ byItself: true });
   const parsed = z.tuple([z.number(), z.number()]).safeParse(at);
   if (!parsed.success || (parsed.data[0] === 0 && parsed.data[1] === 0)) {
     return;

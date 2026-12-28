@@ -28,6 +28,7 @@ Instrument browses websites in its own tabs, with the sign-ins the person has in
 - **Chats**: The user's chats: their history turn by turn, which need them, and start, message, rename, archive, star, file, mark read or stop them.
 - **Images**: Makes an image with an AI image model and saves it.
 - **Location**: The user's approximate location: city, region, country, time zone and rough coordinates.
+- **Maps** (Mac): Apple Maps: places with address, phone and website, travel times and directions, the quickest order for several stops, and pictures of a map or a street.
 - **Memory**: What you keep about the user for every chat.
 - **Printers** (Mac and Windows): This computer's printers: preview a PDF or HTML page as it prints, then put up a card to print it.
 - **Question**: Take down a question of yours that what happened since has settled. The user can no longer answer it.

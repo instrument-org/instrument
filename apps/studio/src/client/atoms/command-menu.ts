@@ -32,16 +32,16 @@ export interface CommandMenuPage {
 /**
  * Whether the command menu (Cmd+K) is open. Renderer-owned view state, so the
  * native menu's chord reaches it through the window's command stream. Opening
- * or closing it forgets the page it was called up from, the tab it was
- * picking a group for, and that it listed every tab group or a tab's actions.
+ * it forgets the page the last one was called up from, the tab it was picking
+ * a group for, and that it listed every tab group or a tab's actions.
  */
 export const commandMenuOpenAtom = atom(
   (get) => get(openAtom),
   (_get, set, open: boolean) => {
-    set(pageAtom, null);
-    set(movingTabAtom, undefined);
     // Left as it is on closing, so the menu goes away in the state it was in.
     if (open) {
+      set(pageAtom, null);
+      set(movingTabAtom, undefined);
       set(allTabsAtom, false);
       set(openedOnAllTabsAtom, false);
       set(tabActionsAtom, false);
@@ -51,17 +51,19 @@ export const commandMenuOpenAtom = atom(
   },
 );
 
-/** The page the open command menu was called up from, if any. */
-export const commandMenuPageAtom = atom((get) =>
-  get(openAtom) ? get(pageAtom) : null,
-);
+/**
+ * The page the command menu was called up from, if any: the menu open, or the
+ * one that last closed until the next opens.
+ */
+export const commandMenuPageAtom = atom((get) => get(pageAtom));
 
 /**
- * The tab, by its id, that the open command menu lists tab groups to move
- * to, in place of its own rows (Move Tab to Tab Group…).
+ * The tab, by its id, that the command menu lists tab groups to move to, in
+ * place of its own rows (Move Tab to Tab Group…): of the menu open, or of the
+ * one that last closed until the next opens.
  */
 export const commandMenuMovingTabAtom = atom(
-  (get) => (get(openAtom) ? get(movingTabAtom) : undefined),
+  (get) => get(movingTabAtom),
   (_get, set, tab: string | undefined) => {
     set(movingTabAtom, tab);
   },

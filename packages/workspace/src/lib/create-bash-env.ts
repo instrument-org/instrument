@@ -61,6 +61,7 @@ import { computersList } from "./capabilities/computers";
 import { COMPUTERS_COMMAND } from "../model-text/commands/computers-command";
 import { createComputersCommand } from "./shell-commands/computers";
 import { locationGet } from "./capabilities/location";
+import { mapsSearch } from "./capabilities/maps";
 import { type CapabilityScope } from "./capabilities/context";
 import { scriptSurfaceOpen } from "./capabilities/script-surface";
 import {
@@ -77,7 +78,9 @@ import { createInstrumentCommand } from "./shell-commands/instrument";
 import { INSTRUMENT_COMMAND } from "../model-text/commands/instrument-command";
 import { createActivityCommand } from "./shell-commands/activity";
 import { createLocationCommand } from "./shell-commands/location";
+import { createMapsCommand } from "./shell-commands/maps";
 import { LOCATION_COMMAND } from "../model-text/commands/location-command";
+import { MAPS_COMMAND } from "../model-text/commands/maps-command";
 import { ACTIVITY_COMMAND } from "../model-text/commands/activity-command";
 import { DOCUMENTS_COMMAND } from "../model-text/commands/documents-command";
 import { createDocumentsCommand } from "./shell-commands/documents";
@@ -873,8 +876,9 @@ function describedCommandNames(): string[] {
 /**
  * What this computer's shell has beyond the bash tool's description: the
  * commands only its platform, or a program of its own, answers (`ps`, `top`,
- * `tasklist`), `instrument printers` where this computer prints, and
- * `instrument location` where the app can look the place up. Told
+ * `tasklist`), `instrument printers` where this computer prints,
+ * `instrument location` where the app can look the place up, and
+ * `instrument maps` on a Mac. Told
  * in the session's system information and in a note when it changes, so
  * the tool definition stays the same on every computer.
  * Empty when there are none.
@@ -897,6 +901,9 @@ export function computerCommandsText(services: AvailabilityServices): string {
       : "",
     unavailableReason(locationGet, "chat", services) === undefined
       ? LOCATION_COMMAND.computerLine
+      : "",
+    unavailableReason(mapsSearch, "chat", services) === undefined
+      ? MAPS_COMMAND.computerLine
       : "",
     SCHEDULED_CHATS_LINE,
     unavailableReason(computersList, "chat", services) === undefined
@@ -1169,6 +1176,7 @@ export async function createLocalBashEnv({
         },
         { ...BOOKMARKS_COMMAND, command: createBookmarksCommand(scope) },
         { ...LOCATION_COMMAND, command: createLocationCommand(scope) },
+        { ...MAPS_COMMAND, command: createMapsCommand(scope) },
         { ...SETTINGS_COMMAND, command: createSettingsCommand(scope) },
         { ...MESSAGE_COMMAND, command: createMessageCommand(scope) },
         { ...QUESTION_COMMAND, command: createQuestionCommand(scope) },

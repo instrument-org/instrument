@@ -32,7 +32,7 @@ import {
   recordPick,
 } from "../../lib/chat/asks";
 import {
-  closePassedCheck,
+  closePageCard,
   driveAsks,
   driveOwedAsks,
 } from "../../lib/chat/drive-asks";
@@ -1799,7 +1799,9 @@ describe("permissions.answer", () => {
 
       const passed = await raise();
       const sentBefore = sent.length;
-      await closePassedCheck({ browser, chatId, tabHost }, passed);
+      await closePageCard({ browser, chatId, tabHost }, passed, {
+        checkPassed: true,
+      });
       await driveAsks(chatId, context().services);
       expect(await openAsks(chatId)).toEqual([]);
       expect(await outcomeOf(passed.id)).toMatchObject({
@@ -1812,10 +1814,53 @@ describe("permissions.answer", () => {
 
       const skipped = await raise();
       await answer(chatId, skipped.id, "declined");
-      await closePassedCheck({ browser, chatId, tabHost }, skipped);
+      await closePageCard({ browser, chatId, tabHost }, skipped, {
+        checkPassed: true,
+      });
       expect(await outcomeOf(skipped.id)).toMatchObject({
         outcome: { data: { answer: "declined" } },
       });
+    });
+
+    it("wakes the chat once for the pages one call handed over, after the last", async () => {
+      const { chatId, own } = await chatWithTask();
+      chatIdNow = chatId;
+      const pages = { browser, chatId, tabHost };
+      onTestFinished(answerTabs(tabHost, () => ({ pages: [] })));
+      const raise = async (asking: StoreId.Part) => {
+        const id = await recordAsk(
+          { chatId, partId: asking, sessionId: own, signal: undefined },
+          "page",
+          StoreId.newTabId(),
+          { page: { title: "Sign in", url: "https://example.com/" } },
+        );
+        const ask = (await chatAskStates(chatId)).find(
+          (state) => state.ask.id === id,
+        )?.ask;
+        if (ask?.kind !== "permission") {
+          throw new Error("no card was raised");
+        }
+        return ask;
+      };
+      const partId = StoreId.newPartId();
+      // One left up by an earlier call, which holds nothing back.
+      await raise(StoreId.newPartId());
+      const [first, second, third] = [
+        await raise(partId),
+        await raise(partId),
+        await raise(partId),
+      ];
+      const sentBefore = sent.length;
+
+      await closePageCard(pages, second, { pageFinished: true });
+      await driveAsks(chatId, context().services);
+      expect(wokenSince(sentBefore)).toEqual([]);
+
+      // Two closed before either is told: the later one wakes.
+      await closePageCard(pages, third, { pageFinished: true });
+      await closePageCard(pages, first, { pageFinished: true });
+      await driveAsks(chatId, context().services);
+      expect(wokenSince(sentBefore)).toHaveLength(1);
     });
 
     it("says where a page with no tab is, never that it closed, while the chat is in no group", async () => {
@@ -1847,7 +1892,7 @@ describe("permissions.answer", () => {
         if (ask?.kind !== "permission") {
           throw new Error("no card was raised");
         }
-        await closePassedCheck(chat, ask);
+        await closePageCard(chat, ask, { checkPassed: true });
         const stage = (await stateOf())?.stage;
         return stage && "outcome" in stage ? stage.outcome : undefined;
       };

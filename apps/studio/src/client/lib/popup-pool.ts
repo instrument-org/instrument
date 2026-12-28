@@ -406,7 +406,10 @@ function popupHandle(
     print: () => {
       act("print");
     },
-    reload: ({ ignoreCache = false } = {}) => {
+    reload: ({ byItself = false, ignoreCache = false } = {}) => {
+      if (!byItself) {
+        allowSound();
+      }
       act(ignoreCache ? "reloadIgnoringCache" : "reload");
     },
     run: (code) => mainClient.browser.popup.run.call({ code, targetId }),
@@ -421,6 +424,7 @@ function popupHandle(
           ? (state()?.canGoBack ?? false)
           : (state()?.canGoForward ?? false);
       if (can) {
+        allowSound();
         act(direction);
       }
       return can;

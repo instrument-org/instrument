@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-87 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+88 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -32,6 +32,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.browser.listTargets` | call | electron |
 | `services.browser.memoryLevel` | call | electron |
 | `services.browser.pageLayout` | call | electron |
+| `services.browser.pageStanding` | call | electron |
 | `services.browser.sendCommand` | json | electron |
 | `services.browser.setAgentFileRoots` | call | electron |
 | `services.browser.tabSound` | call | electron |

@@ -423,6 +423,7 @@ function PermissionAskCard({
         dismiss={letGo}
         done={choice("allowed")}
         elsewhere={elsewhere}
+        place={stack.length > 1 ? `1 of ${stack.length}` : undefined}
         skip={choice("declined")}
       />
     );
@@ -1133,6 +1134,7 @@ function PageWaitCard({
   dismiss,
   done,
   elsewhere,
+  place,
   skip,
 }: {
   ask: Ask;
@@ -1140,6 +1142,8 @@ function PageWaitCard({
   dismiss: Omit<Parameters<typeof AnswerButton>[0], "children">;
   done: Omit<Parameters<typeof AnswerButton>[0], "children">;
   elsewhere: string | undefined;
+  /** Where it is among several cards waiting ("1 of 5"). */
+  place: string | undefined;
   skip: Omit<Parameters<typeof AnswerButton>[0], "children">;
 }) {
   const windowTabs = useWindowTabs();
@@ -1208,7 +1212,14 @@ function PageWaitCard({
           onClick={showPage}
           type="button"
         >
-          <span className="text-sm font-medium">{title}</span>
+          <span className="flex items-baseline justify-between gap-x-3">
+            <span className="min-w-0 text-sm font-medium">{title}</span>
+            {place ? (
+              <span className="shrink-0 text-xs text-faint-foreground tabular-nums">
+                {place}
+              </span>
+            ) : null}
+          </span>
           {asker?.reason ? (
             <span className="text-[13px] text-muted-foreground">
               {asker.reason}
@@ -1261,6 +1272,7 @@ function PageWaitCard({
         type="button"
       >
         <ChatBoxHead
+          end={place}
           icon={
             <PageFavicon
               className="size-4.5"

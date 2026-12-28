@@ -90,6 +90,16 @@ describe("permissionAnswerModelNote for a waited-on page", () => {
       },
       `The human check in tab tab_1 is gone, so the card closed by itself. It is now at https://shop.example.com/cart ("Cart"). Look at the page before going on.`,
     ],
+    [
+      {
+        answer: "allowed",
+        kind: "page",
+        page: { title: "Your orders", url: "https://shop.example.com/orders" },
+        pageFinished: true,
+        target: "tab_1",
+      },
+      `The page in tab tab_1 looks like the user has finished what you waited on them for, so the card closed by itself; they pressed nothing. It is now at https://shop.example.com/orders ("Your orders"). Look at the page before going on, and wait on them there again if something is still theirs to do.`,
+    ],
     // A sign-in that finished in a tab of its own closes the one the card
     // was on, so its address is only where it stood when asked.
     [

@@ -46,6 +46,7 @@ const PURPOSE_LABELS: Record<ActivityRequest["purpose"], string> = {
   "ambient-ideas": "Tab ideas",
   image: "Image",
   other: "Other",
+  "page-check": "Page check",
   "run-check": "Run check",
   "settings-search": "Settings search",
   task: "Task",

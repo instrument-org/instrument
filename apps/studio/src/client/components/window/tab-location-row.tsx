@@ -22,6 +22,7 @@ import {
   isExtensionPageUrl,
 } from "@/client/components/window/browser-extensions";
 import {
+  type Content,
   contentOfAddress,
   useContentDrag,
 } from "@/client/components/window/drag/content-drag";
@@ -194,9 +195,15 @@ export function TabLocationRow({
   // leaves them: a place that changes under words half typed, as a page its
   // own redirect or an agent's press moves on does, leaves them as they are.
   const [typedIn, setTypedIn] = useState<string | null>(null);
-  const fieldContent = address
-    ? contentOfAddress(address, title || bookmarkTitleOf(location, iCloudApps))
-    : undefined;
+  const addressTitle = title || bookmarkTitleOf(location, iCloudApps);
+  // A folder goes as a link to it, never as the folder, which a drop on the
+  // desktop would copy whole.
+  const fieldContent: Content | undefined =
+    address === undefined || address === ""
+      ? undefined
+      : location.kind === "folder"
+        ? { kind: "link", title: addressTitle, url: address }
+        : contentOfAddress(address, addressTitle);
   // A press on the field is a click that edits it, so a link drags out of
   // it only once held. A web page's drags from its site button alone, as a
   // browser's does (`SiteInfo`).

@@ -3,7 +3,7 @@ import CoreServices
 import EventKit
 import Foundation
 
-// Calendar, Reminders, Contacts, Photos and Music through Apple's own frameworks. Every
+// Calendar, Reminders, Contacts, Photos, Music and Maps through Apple's own frameworks. Every
 // answer is one line of JSON on stdout; a failure is a sentence on stderr
 // and a non-zero exit.
 //
@@ -36,6 +36,12 @@ import Foundation
 //   instrument-mac set-favorite --ids <id,id> [--favorite true|false]
 //   instrument-mac playlists
 //   instrument-mac songs [--search <words>] [--artist <a>] [--album <a>] [--genre <g>] [--kind <k>] [--playlist <id or name>] [--sort added|played|plays] [--limit <n>]
+//   instrument-mac places --near <place> [--search <words>] [--categories <c,c>] [--within <meters>] [--limit <n>]
+//   instrument-mac place --place <place>
+//   instrument-mac directions --from <place> --to <place> [--mode driving|walking|cycling|transit] [--depart <time>|--arrive <time>] [--avoid tolls,highways] [--alternatives] [--steps]
+//   instrument-mac travel-times --from <json> --to <json> [--mode <m>] [--depart <time>|--arrive <time>] [--avoid tolls,highways]
+//   instrument-mac map --places <json> --folder <folder> [--mode <m>] [--satellite] [--traffic]
+//   instrument-mac look-around --place <place> --folder <folder>
 //   instrument-mac icloud-folders
 //   instrument-mac finder-favorites
 //   instrument-mac pick-photos --to <folder> [--title <t>]
@@ -45,6 +51,10 @@ import Foundation
 // --tags <one per line>, --url <link>, --images <path, one per line>,
 // --early <15m|2h|1d|1w|1mo>, --repeat <RRULE>, --location <json {address,
 // when: arriving|leaving, radius}>, --parent <id> and --section <name>.
+//
+// A <place> is a Place ID, "<latitude>,<longitude>", an address, or a name
+// with its city. A <time> is a date and time as below, at the place it is
+// about where it has no offset.
 //
 // A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30
 // (local time), with an optional Z or offset. A calendar or list is named
@@ -505,6 +515,13 @@ case "songs":
   await requireMusicAccess()
   emit(songsAnswer())
 
+case "places": emit(await placesAnswer())
+case "place": emit(await placeNamedAnswer())
+case "directions": emit(await directionsAnswer())
+case "travel-times": emit(await travelTimesAnswer())
+case "map": emit(await mapAnswer())
+case "look-around": emit(await lookAroundAnswer())
+
 // The app folders the Finder shows at the top of iCloud Drive: every app's
 // container the system has not flagged hidden, by the app's own name, at its
 // Documents folder, which is what the Finder opens. Reading the containers
@@ -581,6 +598,6 @@ case "print":
 
 default:
   fail(
-    "\(command) is not a command: calendars, lists, add-list, rename-list, delete-list, events, reminders, add-event, update-event, delete-event, add-reminder, complete-reminder, update-reminder, delete-reminder, contacts, add-contact, update-contact, delete-contact, groups, add-to-group, remove-from-group, albums, photos, export, icloud-folders, finder-favorites, pick-photos, print, or access."
+    "\(command) is not a command: calendars, lists, add-list, rename-list, delete-list, events, reminders, add-event, update-event, delete-event, add-reminder, complete-reminder, update-reminder, delete-reminder, contacts, add-contact, update-contact, delete-contact, groups, add-to-group, remove-from-group, albums, photos, export, places, place, directions, travel-times, map, look-around, icloud-folders, finder-favorites, pick-photos, print, or access."
   )
 }

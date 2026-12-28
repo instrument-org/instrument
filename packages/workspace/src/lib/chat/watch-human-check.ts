@@ -3,7 +3,7 @@ import { sleep } from "radashi";
 import { type BrowserConfig, type BrowserTargetId } from "../../types";
 import { chatAskStates } from "./asks";
 import { type ChatTabsOptions } from "./chat-page-tabs";
-import { closePassedCheck } from "./drive-asks";
+import { closePageCard } from "./drive-asks";
 
 const LOOK_EVERY_MS = 1000;
 
@@ -39,7 +39,9 @@ export async function closeOnceCheckPasses(
       // A guest that went away mid-look has not passed.
       .catch(() => false);
     if (passed) {
-      await closePassedCheck({ browser, chatId, tabHost }, ask);
+      await closePageCard({ browser, chatId, tabHost }, ask, {
+        checkPassed: true,
+      });
       return;
     }
   }

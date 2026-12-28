@@ -223,3 +223,19 @@ describe("ExternalLink", () => {
     );
   });
 });
+
+it("stays put under a drag, all but where its caller says it drags", () => {
+  renderWithProviders(
+    <>
+      <ExternalLink href="https://example.com/terms">Terms</ExternalLink>
+      <ExternalLink draggable href="https://example.com/source">
+        Source
+      </ExternalLink>
+    </>,
+  );
+  expect(
+    ["Terms", "Source"].map(
+      (name) => screen.getByRole<HTMLAnchorElement>("link", { name }).draggable,
+    ),
+  ).toEqual([false, true]);
+});

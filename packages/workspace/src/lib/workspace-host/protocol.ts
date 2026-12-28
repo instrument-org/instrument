@@ -96,7 +96,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 39;
+export const HOST_PROTOCOL_VERSION = 40;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -508,6 +508,7 @@ const browserRows = {
   listTargets: "call",
   memoryLevel: "call",
   pageLayout: "call",
+  pageStanding: "call",
   sendCommand: "json",
   setAgentFileRoots: "call",
   tabSound: "call",
@@ -935,6 +936,7 @@ export const WHY_IN_MAIN = {
   "services.browser.listTargets": "electron",
   "services.browser.memoryLevel": "electron",
   "services.browser.pageLayout": "electron",
+  "services.browser.pageStanding": "electron",
   "services.browser.sendCommand": "electron",
   "services.browser.setAgentFileRoots": "electron",
   "services.browser.tabSound": "electron",

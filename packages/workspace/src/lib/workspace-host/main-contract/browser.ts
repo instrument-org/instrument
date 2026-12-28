@@ -78,6 +78,7 @@ export function browserFromMain(
       humanCheckPassed: browser.humanCheckPassed,
       memoryLevel: browser.memoryLevel,
       pageLayout: browser.pageLayout,
+      pageStanding: browser.pageStanding,
       zoomOutForAgent: browser.zoomOutForAgent,
     }),
   };

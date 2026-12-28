@@ -137,7 +137,7 @@ export interface TabsAsk {
  * The guest of a page tab a change opens, as main makes it once the tab is
  * kept: at `url`, or back on the page it last stood on with `restoreUrl`
  * where nothing is kept for it, or as it is for a page already at its
- * address (`isLoaded`). `allowSound` unmutes it for a page the person opened
+ * address (`isLoaded`). `allowSound` lets it play sound once shown, for a page the person opened
  * from the window while it had focus, since every guest starts muted.
  */
 export interface TabGuestOpen {

@@ -2831,8 +2831,8 @@ code[data-stream-frame=""] {
   }
 }
 
-/* A question card's choices beside the detail of the one on show, which share
-   one shade. Opaque, so a table's held first column covers what scrolls under
+/* A question card's choices beside the detail of the one on show, whose row and
+   detail share one shade. Opaque, so a table's held first column covers what scrolls under
    it, and mixed from the box's own fill (`chat-box`). */
 .question-beside {
   --question-shade: color-mix(in oklab, var(--foreground) 5%, #ffffff);

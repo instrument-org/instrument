@@ -5,6 +5,10 @@ import {
   READ_PAGE_TEXT,
 } from "@instrument-org/shared/page-text";
 import {
+  pageStandingOf,
+  READ_PAGE_STANDING,
+} from "@instrument-org/shared/page-standing";
+import {
   historyStandingOn,
   wholeHistory,
 } from "@/electron-main/browser-view/guest-history";
@@ -67,6 +71,7 @@ import { noop, sleep, throttle } from "radashi";
 
 import { isDrivenInstance } from "../windows/on-screen";
 import {
+  passCommandMenuChordToPage,
   runGuestCommandMenuChord,
   runGuestChordAheadOfPage,
 } from "../menus/app-window";
@@ -264,11 +269,14 @@ import { createPutAwaySound } from "./put-away-sound";
 import {
   agentArrives,
   allowSoundForPerson,
+  allowSoundOnceShown,
+  carrySound,
   hasSoundNews,
   setMutedByAgent,
   setMutedByPerson,
+  soundShown,
   soundState,
-  startMuted,
+  startSound,
   takeSoundNews,
 } from "./tab-sound";
 import { offerChordToPage } from "./unused-page-chords";
@@ -501,6 +509,8 @@ export interface BrowserViewManager {
     targetId: BrowserTargetId,
     device: DeviceEmulation | null,
   ) => void;
+  /** Presses the Command Menu's chord in a page, by its guest's contents id, for the page's own use. */
+  passCommandMenuChord: (guestId: number) => void;
   // Record renderer-reported DOM focus/blur on a guest's `<webview>` element,
   // which is what tells a person taking the guest from focus the agent's own
   // command caused. `webContents.isFocused()` is unreliable for `<webview>`
@@ -571,7 +581,7 @@ export interface BrowserViewManager {
   // browser does, and is remembered for the site (`site-zoom.ts`).
   zoomGuest: (targetId: BrowserTargetId, factor: number) => void;
   // Let a guest play sound, as a page the person opened from the window
-  // does (every guest starts muted).
+  // does (every guest starts muted), from when a slot first shows it.
   allowSound: (targetId: BrowserTargetId) => void;
   // Mute or unmute guests for the person, from a speaker they clicked: only
   // they can unmute a page they muted (`tab-sound.ts`).
@@ -1326,9 +1336,9 @@ function createBrowserViewManager(): BrowserViewManager {
       mayPageGoTo: mayOpenFromPage,
     });
     askBeforeSendingFormAgain(guest, entry, pageDialogsOf);
-    // Muted until a person uses the page or an agent unmutes it on purpose
-    // (`tab-sound.ts`).
-    startMuted(guest);
+    // Muted until a person uses the page or an agent unmutes it on purpose,
+    // unless the person just went back to its tab (`tab-sound.ts`).
+    startSound(guest, targetId);
     startPageZoom(guest);
     // Keep the guest's timers and animations running while the Studio window
     // is minimized or occluded (e.g. the agent works while the user is in
@@ -2055,6 +2065,9 @@ function createBrowserViewManager(): BrowserViewManager {
       hasCrashed = true;
     });
     bindGuest(entry, popup, { adopted: true });
+    if (!byAgent) {
+      allowSoundForPerson(popup);
+    }
     // Attached before its page commits, so the page reads the identity its
     // request carried (`page-identity.ts`) rather than the default.
     ensureDebuggerAttached(entry);
@@ -2561,6 +2574,9 @@ function createBrowserViewManager(): BrowserViewManager {
     hostId: number,
   ) {
     const returnTo = historyOfGuest(existing.targetId);
+    if (existing.webContents && !existing.webContents.isDestroyed()) {
+      carrySound(existing.webContents, existing.targetId);
+    }
     // The page goes on: what waits for it to go waits on, and its reload is no visit.
     const { destructionListeners } = existing;
     existing.destructionListeners = new Set();
@@ -3192,6 +3208,14 @@ function createBrowserViewManager(): BrowserViewManager {
         (await humanCheckPassed(guest, check))
       );
     },
+    pageStanding: async (targetId) => {
+      const guest = entries.get(targetId)?.asleep
+        ? null
+        : liveGuestOf(targetId);
+      return guest
+        ? pageStandingOf(await readEveryFrame(guest, READ_PAGE_STANDING))
+        : undefined;
+    },
     isGuestBusy: (targetId) => {
       const entry = entries.get(targetId);
       const guest = entry?.webContents;
@@ -3723,6 +3747,15 @@ function createBrowserViewManager(): BrowserViewManager {
         }
       }
     },
+    passCommandMenuChord: (guestId) => {
+      const entry = guests.entryOf(guestId);
+      if (entry) {
+        // The chord that opened the menu may still hold the page's keys for
+        // the window, which would take this one too.
+        keysForWindow.returned(entry.targetId);
+      }
+      passCommandMenuChordToPage(guestId);
+    },
     setEmulatedDevice,
     setGuestFocus,
     zoomGuest: (targetId, factor) => {
@@ -3784,6 +3817,9 @@ function createBrowserViewManager(): BrowserViewManager {
           if (entry.webContents && !entry.spare) {
             selectExtensionTab(entry.webContents);
           }
+          if (entry.webContents && !entry.webContents.isDestroyed()) {
+            soundShown(entry.webContents);
+          }
         }
         // Another window showing this tab says so only while this one shows it.
         if (changed) {
@@ -3821,7 +3857,7 @@ function createBrowserViewManager(): BrowserViewManager {
     allowSound: (targetId) => {
       const guest = liveGuestOf(targetId);
       if (guest) {
-        allowSoundForPerson(guest);
+        allowSoundOnceShown(guest, entries.get(targetId)?.shown === true);
       }
     },
     setSoundMutedByPerson: (targetIds, muted) => {

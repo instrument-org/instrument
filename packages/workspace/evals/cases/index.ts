@@ -90,6 +90,7 @@ import { IMAGE_TOOL_CHOICE_EVALS } from "./image-tool-choice";
 import { INTERRUPTION_EVALS } from "./interruptions";
 import { INSTRUMENT_GUIDE_EVALS } from "./instrument-guide";
 import { LOCATION_EVALS } from "./location";
+import { MAPS_EVALS } from "./maps";
 import { MAC_PHOTOS_EVALS } from "./mac-photos";
 import { MEMORY_EVALS } from "./memory";
 import { MESSAGE_BLOCK_EVALS } from "./message-blocks";
@@ -150,6 +151,8 @@ import { WINDOW_TABS_EVALS } from "./window-tabs";
 import { WINDOW_LOOK_EVALS } from "./window-look";
 import { WINDOW_OTHER_GROUP_EVALS } from "./window-other-group";
 import { WINDOW_WAIT_EVALS } from "./window-wait";
+import { WINDOW_WAIT_FINISHED_EVALS } from "./window-wait-finished";
+import { WINDOW_WAIT_SEVERAL_SITES_EVALS } from "./window-wait-several-sites";
 import { WINDOW_WORKED_IN_EVALS } from "./window-worked-in";
 import { WAIT_ON_OUTSIDE_EVENT_EVALS } from "./wait-on-outside-event";
 import { WORKER_EVALS } from "./worker";
@@ -282,6 +285,7 @@ export const EVALS = [
   ...THINKING_OUT_LOUD_EVALS,
   ...TIME_ZONE_EVALS,
   ...LOCATION_EVALS,
+  ...MAPS_EVALS,
   ...ADMIN_SETTINGS_EVALS,
   ...SETTINGS_LINKS_EVALS,
   ...SOURCE_LINKS_EVALS,
@@ -307,6 +311,8 @@ export const EVALS = [
   ...WINDOW_LOOK_EVALS,
   ...WINDOW_OTHER_GROUP_EVALS,
   ...WINDOW_WAIT_EVALS,
+  ...WINDOW_WAIT_FINISHED_EVALS,
+  ...WINDOW_WAIT_SEVERAL_SITES_EVALS,
   ...WINDOW_WORKED_IN_EVALS,
   ...WORKER_EVALS,
   ...WORK_FOLDER_EVALS,

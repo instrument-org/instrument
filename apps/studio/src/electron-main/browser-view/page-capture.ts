@@ -36,7 +36,9 @@ type MediaType = "audio" | "video";
  * the origin let have them in that guest, the ask waiting on the person, what
  * the page is using now (as the preload of each of its frames reports from
  * that frame's own tracks) and whether that is paused, and what it was
- * refused and why. What a frame below the main one was let have (`frames`)
+ * refused and why. What the main frame was let have counts as in use from
+ * that moment until its preload reports the request answered (`unreported`),
+ * so a page that opens a device past the preload's wrapper still shows it. What a frame below the main one was let have (`frames`)
  * also counts as in use until the tab loads another document or the person
  * stops it, whatever its preload reports, so Stop and Pause, which reach only
  * frames whose preload hears them, are never trusted to have ended it. What
@@ -71,6 +73,8 @@ interface PageCapture {
   /** What the page's frames are sharing together, from `reports`. */
   sharing: GuestCapture["sharing"];
   system: GuestCapture["system"];
+  /** How many requests of the main frame's were let through for each device with no word from its preload yet. */
+  unreported: { audio: number; video: number };
   /** What the page's frames are using together, from `reports`. */
   using: CaptureDevices;
 }
@@ -82,6 +86,13 @@ interface FrameCapture {
 }
 
 const NONE: CaptureDevices = { audio: false, video: false };
+
+/** Whether a page may be using a device its preload has not reported on, which only a reload is sure to end. */
+const isUnseen = (state: PageCapture) =>
+  state.frames.audio ||
+  state.frames.video ||
+  state.unreported.audio > 0 ||
+  state.unreported.video > 0;
 
 const pages = new Map<number, PageCapture>();
 
@@ -96,11 +107,12 @@ const devicesOf = (types: Iterable<MediaType>): CaptureDevices => {
 
 /**
  * What a page is using or may be: what its frames' preloads report of their
- * tracks, and what a frame below the main one was let have.
+ * tracks, what the main frame was let have that its preload has not reported
+ * on, and what a frame below the main one was let have.
  */
 const usingOf = (state: PageCapture): CaptureDevices => ({
-  audio: state.using.audio || state.frames.audio,
-  video: state.using.video || state.frames.video,
+  audio: state.using.audio || state.frames.audio || state.unreported.audio > 0,
+  video: state.using.video || state.frames.video || state.unreported.video > 0,
 });
 
 /** Answers a waiting ask's requests, and lets it go. */
@@ -128,6 +140,7 @@ function stateOf(contents: WebContents): PageCapture {
       shareAsked: "",
       sharing: null,
       system: null,
+      unreported: { audio: 0, video: 0 },
       using: NONE,
     };
     pages.set(contents.id, state);
@@ -151,6 +164,7 @@ function stateOf(contents: WebContents): PageCapture {
       page.reports.clear();
       page.using = NONE;
       page.frames = NONE;
+      page.unreported = { audio: 0, video: 0 };
       page.paused = false;
       page.refused = null;
       page.blocked = null;
@@ -267,8 +281,9 @@ function sendDevices(contents: WebContents, origin: string) {
 
 /**
  * Lets the page have what it asked for once the system lets the app, and
- * answers. What a frame below the main one asked for (`frameTypes`) is kept
- * as what the page may be using.
+ * answers. What the main frame asked for is kept as what the page may be
+ * using until its preload reports on it, and what a frame below it asked for
+ * (`frameTypes`) until the page goes.
  */
 function grant(
   contents: WebContents,
@@ -297,6 +312,11 @@ function grant(
           audio: state.frames.audio || frameTypes.includes("audio"),
           video: state.frames.video || frameTypes.includes("video"),
         };
+        for (const type of types) {
+          if (!frameTypes.includes(type)) {
+            state.unreported[type] += 1;
+          }
+        }
         sendDevices(contents, origin);
       }
       changed();
@@ -533,7 +553,7 @@ export function listCaptures(): GuestCapture[] {
         blocked: state.blocked,
         devices: { audio: site.audioDevice, video: site.videoDevice },
         origin,
-        pausable: !state.frames.audio && !state.frames.video,
+        pausable: !isUnseen(state),
         paused: state.paused,
         refused: state.refused
           ? { audio: state.refused.audio, video: state.refused.video }
@@ -565,9 +585,9 @@ function contentsOf(targetId: BrowserTargetId): WebContents | null {
 /**
  * Ends what the page is capturing, the way the person's Stop asks: the
  * tracks end as though the device went away, and the page needs a fresh
- * click to have them again unless its site was told always. Nothing reaches
- * the tracks of a frame below the main one, so a page with a frame let have
- * a device loads again, which ends every track in it.
+ * click to have them again unless its site was told always. A page that may
+ * be using a device its preload has not reported on, a frame's included,
+ * loads again, which ends every track in it.
  */
 export function stopCapture(targetId: BrowserTargetId) {
   const contents = contentsOf(targetId);
@@ -577,8 +597,9 @@ export function stopCapture(targetId: BrowserTargetId) {
   const state = stateOf(contents);
   state.granted = "";
   state.paused = false;
-  if (state.frames.audio || state.frames.video) {
+  if (isUnseen(state)) {
     state.frames = NONE;
+    state.unreported = { audio: 0, video: 0 };
     changed();
     contents.reload();
     log.info(`media stopped by reload guest=${contents.id}`);
@@ -605,19 +626,19 @@ export function stopScreenShare(targetId: BrowserTargetId) {
 
 /**
  * Pause sends silence and a black picture on the page's tracks without ending
- * them; resume turns them back on. A page with a frame let have a device is
- * left as it is, since the frame's tracks would stay on.
+ * them; resume turns them back on. A page that may be using a device its
+ * preload has not reported on is left as it is, since that track would stay on.
  */
 export function pauseCapture(targetId: BrowserTargetId, paused: boolean) {
   const contents = contentsOf(targetId);
   if (!contents) {
     return;
   }
-  const { frames } = stateOf(contents);
-  if (paused && (frames.audio || frames.video)) {
+  const state = stateOf(contents);
+  if (paused && isUnseen(state)) {
     return;
   }
-  stateOf(contents).paused = paused;
+  state.paused = paused;
   sendToFrames(contents, PAGE_CAPTURE_PAUSE_CHANNEL, [paused]);
   log.info(`media paused=${String(paused)} guest=${contents.id}`);
   changed();
@@ -677,56 +698,70 @@ export async function systemRefusal(
 }
 
 /**
- * Takes what a guest's preload says its page is capturing. A page's own
- * scripts can raise the same event the preload listens for, so a report
- * counts only from a page whose origin was granted the devices in that guest,
- * or let ask to share a screen: otherwise it could only be a page claiming a
- * call or a share it cannot have.
+ * Takes what a guest's preload says its page is capturing, and which of its
+ * requests (`answered`) opened or failed since it last said. The preload's
+ * wrapper runs in the page's own world, so a report counts only from a page
+ * whose origin was granted the devices in that guest, or let ask to share a
+ * screen.
  */
 export function listenForPageCapture() {
-  ipcMain.on(PAGE_CAPTURE_CHANNEL, (event, kinds: unknown) => {
-    const contents = event.sender;
-    if (typeof kinds !== "string" || !guests.get(contents.id)) {
-      return;
-    }
-    const all = kinds.split(",");
-    const using = {
-      audio: all.includes("audio"),
-      video: all.includes("video"),
-    };
-    const sharing = all.includes("screen")
-      ? "screen"
-      : all.includes("window")
-        ? "window"
-        : null;
-    const frame = event.senderFrame;
-    if (!frame) {
-      return;
-    }
-    const origin = originOf(frame.url);
-    if (
-      ((using.audio || using.video) && !grantedTo(contents, origin)) ||
-      (sharing && (!origin || pages.get(contents.id)?.shareAsked !== origin))
-    ) {
-      return;
-    }
-    const state = stateOf(contents);
-    const before = { sharing: state.sharing, using: state.using };
-    state.reports.set(frame.frameTreeNodeId, { sharing, using });
-    combineReports(state);
-    if (
-      state.using.audio === before.using.audio &&
-      state.using.video === before.using.video &&
-      state.sharing === before.sharing
-    ) {
-      return;
-    }
-    if (!state.using.audio && !state.using.video) {
-      state.paused = false;
-    }
-    log.info(
-      `media using guest=${contents.id} frame=${frame.frameTreeNodeId} audio=${String(state.using.audio)} video=${String(state.using.video)} sharing=${state.sharing ?? "none"}`,
-    );
-    changed();
-  });
+  ipcMain.on(
+    PAGE_CAPTURE_CHANNEL,
+    (event, kinds: unknown, answered: unknown) => {
+      const contents = event.sender;
+      if (typeof kinds !== "string" || !guests.get(contents.id)) {
+        return;
+      }
+      const all = kinds.split(",");
+      const using = {
+        audio: all.includes("audio"),
+        video: all.includes("video"),
+      };
+      const sharing = all.includes("screen")
+        ? "screen"
+        : all.includes("window")
+          ? "window"
+          : null;
+      const frame = event.senderFrame;
+      if (!frame) {
+        return;
+      }
+      const origin = originOf(frame.url);
+      if (
+        ((using.audio || using.video) && !grantedTo(contents, origin)) ||
+        (sharing && (!origin || pages.get(contents.id)?.shareAsked !== origin))
+      ) {
+        return;
+      }
+      const state = stateOf(contents);
+      const before = { sharing: state.sharing, using: usingOf(state) };
+      state.reports.set(frame.frameTreeNodeId, { sharing, using });
+      combineReports(state);
+      const wasUnseen = isUnseen(state);
+      if (typeof answered === "string" && frame.parent === null) {
+        for (const type of ["audio", "video"] as const) {
+          const count = answered
+            .split(",")
+            .filter((each) => each === type).length;
+          state.unreported[type] = Math.max(0, state.unreported[type] - count);
+        }
+      }
+      const now = usingOf(state);
+      if (
+        now.audio === before.using.audio &&
+        now.video === before.using.video &&
+        state.sharing === before.sharing &&
+        isUnseen(state) === wasUnseen
+      ) {
+        return;
+      }
+      if (!state.using.audio && !state.using.video) {
+        state.paused = false;
+      }
+      log.info(
+        `media using guest=${contents.id} frame=${frame.frameTreeNodeId} audio=${String(state.using.audio)} video=${String(state.using.video)} sharing=${state.sharing ?? "none"}`,
+      );
+      changed();
+    },
+  );
 }

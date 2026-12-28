@@ -254,11 +254,13 @@ jobs:
       - if: runner.os == 'Linux'
         name: Start a keyring
         # A person's desktop has one, and without it the app saves no provider's
-        # key, which the smoke test's stand-in model needs. On the user's session
-        # bus, where the app looks for it (setup-dbus-env.ts).
+        # key, which the smoke test's stand-in model needs. The session bus's
+        # address is set for the app's launch too, as a desktop's login sets it:
+        # Chromium reads it as it starts, before the app can fill it in.
         run: |
           sudo apt-get install -y gnome-keyring
           export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
+          echo "DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" >> "$GITHUB_ENV"
           printf 'smoke-test' | gnome-keyring-daemon --unlock --components=secrets --daemonize
       # See smoke-test.yml: a runner can never show the Command Line Tools
       # dialog, so this asserts the reachable invariant instead.

@@ -1368,7 +1368,14 @@ function rowsOf(
         part.type !== "data-modelChange" &&
         drawsNote(part)
       ) {
-        rows.push({ id: part.metadata.id, kind: "note", part });
+        // What a turn did is recorded once it is over, after the card it
+        // ended on, and happened before that card asked anything.
+        const before = rows.findLastIndex((row) => !isCardOf(row, message));
+        rows.splice(before + 1, 0, {
+          id: part.metadata.id,
+          kind: "note",
+          part,
+        });
       }
     }
     if (outcome && outcome.draws !== "none") {
@@ -1417,6 +1424,11 @@ function rowsOf(
     }
   }
   return rows;
+}
+
+/** Whether a row is a card this message put up. */
+function isCardOf(row: TurnRow, message: TranscriptMessage): boolean {
+  return row.kind === "ask" && row.part.metadata.messageId === message.id;
 }
 
 /** A row beside the turn's work and words: what happened, or a video it asked for. */

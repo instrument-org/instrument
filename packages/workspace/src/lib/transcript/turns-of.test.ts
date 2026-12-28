@@ -1696,6 +1696,27 @@ describe("the work card", () => {
     },
   );
 
+  it("puts what the turn did above the card it ended on", () => {
+    const [turn] = turnsOf(
+      [
+        typed("Do the thing"),
+        message("assistant", (id) => [
+          said(id, "Saved. A few questions."),
+          call(id, "choose", { questions: [] }, {}),
+          {
+            data: {
+              changes: [{ change: "changed", kind: "project", name: "Garden" }],
+            },
+            metadata: meta(id),
+            type: "data-setupChanges",
+          } as SessionMessagePart.Type,
+        ]),
+      ],
+      { isRunning: false },
+    );
+    expect(turn?.rows.map((row) => row.kind)).toEqual(["text", "note", "ask"]);
+  });
+
   it.each([
     ["a task started before any step", "task"],
     ["a note before any step", "note"],

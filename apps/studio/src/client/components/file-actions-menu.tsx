@@ -9,7 +9,7 @@ import {
   hasTextToCopy,
 } from "@/client/lib/file-actions";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
-import { useContext } from "react";
+import { type ComponentProps, useContext } from "react";
 
 import { useFileOpenTarget } from "../hooks/use-file-open-target";
 import {
@@ -32,6 +32,12 @@ import {
   type MenuComponents,
 } from "./ui/menu-components";
 
+/** What a chat's list of files adds to a file's menu. */
+export type FileMenuExtras = Pick<
+  ComponentProps<typeof FileActionsMenuItems>,
+  "onShowInChat"
+>;
+
 /**
  * A file's rows wherever the app draws it (a reply's card or link, a file's
  * own tab), from the list every file menu reads (`linkMenuRows`): opening it
@@ -47,6 +53,7 @@ export function FileActionsMenuItems({
   isBookmarked = false,
   menuComponents,
   onAddToChat,
+  onShowInChat,
   opening,
   previews = false,
 }: {
@@ -61,6 +68,8 @@ export function FileActionsMenuItems({
   isBookmarked?: boolean;
   menuComponents: MenuComponents;
   onAddToChat?: (() => void) | undefined;
+  /** Scrolls the chat to the message that has the file. */
+  onShowInChat?: (() => void) | undefined;
   /** Open, the window's places and Add to Bookmarks, where the menu opens the file. */
   opening?: OpenDestination[] | undefined;
   /** Whether the menu offers Preview, for a file not already in view. */
@@ -101,6 +110,7 @@ export function FileActionsMenuItems({
         previews: previews && fileRows.preview !== undefined,
         savesAs: fileActions.showDownload,
         shares: fileRows.share !== undefined,
+        showsInChat: onShowInChat !== undefined,
         showsInFileManager:
           fileActions.showReveal && fileRows.showInFileManager !== undefined,
         showsInFiles: fileActions.showReveal,
@@ -124,6 +134,7 @@ export function FileActionsMenuItems({
       ...(fileRows.showInFileManager
         ? { showInFileManager: fileRows.showInFileManager }
         : {}),
+      ...(onShowInChat ? { showInChat: { run: onShowInChat } } : {}),
       showInFiles: {
         run: () => {
           void showInFolder(file.hostPath, { kind: "file" });

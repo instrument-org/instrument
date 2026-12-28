@@ -64,7 +64,8 @@ export async function filesOfChat(
   }
   const made: Named[] = [];
   const sent: Named[] = [];
-  for (const message of read.value) {
+  // The newest message first, and its files in the order it has them.
+  for (const message of read.value.toReversed()) {
     const at = message.metadata.createdAt.getTime();
     const named = message.role === "assistant" ? made : sent;
     for (const path of pathsOf(message)) {
@@ -76,7 +77,7 @@ export async function filesOfChat(
   const seen = new Set<string>();
   // By place, since two replies may name one file by two paths.
   const newestFirst = (named: readonly Named[]) =>
-    named.toReversed().flatMap((file): ChatFile[] => {
+    named.flatMap((file): ChatFile[] => {
       const place = located.get(file.path) ?? { hostPath: null, isHere: false };
       const key = place.hostPath ?? file.path;
       if (seen.has(key)) {

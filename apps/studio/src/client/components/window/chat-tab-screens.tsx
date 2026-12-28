@@ -71,6 +71,7 @@ function ChatTabHead({ chatId }: { chatId: ChatId }) {
   const sidePanel = useSidePanel(groupTab?.group);
   return (
     <ChatHeader
+      afterTitle={<ChatFilesButton chatId={chatId} />}
       chat={chat}
       onArchived={() => {
         groupTab?.close();
@@ -87,12 +88,7 @@ function ChatTabHead({ chatId }: { chatId: ChatId }) {
       onOpenProject={shell.openProject}
       onShowChats={sidePanel.showChats}
       projects={shell.projects}
-      trailing={
-        <>
-          <ChatFilesButton chatId={chatId} />
-          <BrowserBesideButton />
-        </>
-      }
+      trailing={<BrowserBesideButton />}
     />
   );
 }

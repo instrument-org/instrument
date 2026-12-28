@@ -15,7 +15,7 @@ import { useContext } from "react";
 
 import { CardVersionContext } from "./card-version";
 import { useComposerDraft } from "./composer-draft-context";
-import { FileActionsMenuItems } from "./file-actions-menu";
+import { FileActionsMenuItems, type FileMenuExtras } from "./file-actions-menu";
 import { Button } from "./ui/button";
 import {
   DropdownMenu,
@@ -30,7 +30,13 @@ import { WindowContext } from "./window/context";
 import { type FileAt } from "./window/open-ask";
 
 /** The ⋮ on a chat's file card. */
-export function ChatFileMenu({ file }: { file: ViewerFile }) {
+export function ChatFileMenu({
+  extras,
+  file,
+}: {
+  extras?: FileMenuExtras | undefined;
+  file: ViewerFile;
+}) {
   const fileActions = useFileActionVisibility(file);
   const { showOpen } = useFileOpenTarget(file);
 
@@ -59,6 +65,7 @@ export function ChatFileMenu({ file }: { file: ViewerFile }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <ChatFileMenuItems
+          {...extras}
           file={file}
           menuComponents={dropdownMenuComponents}
         />
@@ -80,7 +87,8 @@ export function ChatFileMenuItems({
   at,
   file,
   menuComponents,
-}: {
+  ...extras
+}: FileMenuExtras & {
   /** As `FileActionsMenuItems` takes it. */
   altClickOpensOutside?: boolean;
   /** The place in the file a link names, which opening it goes to. */
@@ -105,6 +113,7 @@ export function ChatFileMenuItems({
 
   return (
     <FileActionsMenuItems
+      {...extras}
       altClickOpensOutside={altClickOpensOutside}
       file={file}
       isBookmarked={kept !== undefined}

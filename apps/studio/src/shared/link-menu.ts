@@ -62,6 +62,7 @@ export type LinkMenuRowId =
   | "rename"
   | "saveAs"
   | "share"
+  | "showInChat"
   | "showInFileManager"
   | "showInFiles"
   | "showPackageContents"
@@ -109,6 +110,8 @@ export interface LinkSurface {
   savesAs?: boolean;
   /** Hands it to the system's share menu. */
   shares?: boolean;
+  /** Scrolls the chat to the message that has it. */
+  showsInChat?: boolean;
   /** Shows a file or folder in the system's file manager, where `showsInFiles` shows it in the window's own Files. */
   showsInFileManager?: boolean;
   /** Shows a file or folder in the folder it is in. */
@@ -362,6 +365,9 @@ export function linkMenuRows(
                   ? "Copy Path"
                   : "Copy Link",
           },
+          ...(isFile && surface.showsInChat
+            ? [{ id: "showInChat" as const, label: "Show in Chat" }]
+            : []),
           ...(isFile && surface.showsInFiles
             ? [{ id: "showInFiles" as const, label: words.showInFiles }]
             : []),

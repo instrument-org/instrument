@@ -1,106 +1,173 @@
+import { CardVersionContext } from "@/client/components/card-version";
+import { CountedMark } from "@/client/components/counted-mark";
 import { FileTypeIcon } from "@/client/components/extend/file-system-icons";
+import { type FileMenuExtras } from "@/client/components/file-actions-menu";
+import {
+  FolderRowCard,
+  IsListRowContext,
+  PresentFileCard,
+  UnreachableFileRowCard,
+} from "@/client/components/file-preview-card";
 import { SystemFolderIcon } from "@/client/components/icons/folder-glyph";
-import { TOOLBAR_OUTLINED_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
+import { MiddleOrOptionClickOpens } from "@/client/components/middle-or-option-click-opens";
+import { TOOLBAR_CONTROL_CLASSNAME } from "@/client/components/toolbar-control";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/client/components/ui/popover";
 import { useGesturesFor } from "@/client/hooks/use-open-target";
-import { dayOfYear, timeOfDay } from "@/client/lib/date-words";
+import { getComputerFileUrl } from "@/client/lib/computer-file-url";
+import { dayOfYear } from "@/client/lib/date-words";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { extensionOf } from "@/shared/rendered-kinds";
 import { shownName } from "@instrument-org/shared";
 import { type ChatId, isFolderPath } from "@instrument-org/workspace/client";
-import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { useQuery } from "@tanstack/react-query";
-import { unique } from "radashi";
+import { group } from "radashi";
 import { useState } from "react";
 
-import { FilePicture } from "./file-picture";
 import { useGroupTab } from "./group-tab";
 import { jumpToReply } from "./reply-jumps";
 import { useMinuteClock } from "./use-minute-clock";
 
-/** How many kinds of file the button shows an icon for. */
-const MARKS_SHOWN = 3;
+/**
+ * How many kinds of file the head shows an icon for at each of its widths, the
+ * widest first, and what shows only at that width: the count of the rest.
+ */
+const HEAD_WIDTHS = [
+  { kinds: 5, only: "@max-xl/head:hidden" },
+  { kinds: 3, only: "hidden @md/head:@max-xl/head:inline" },
+  { kinds: 1, only: "@md/head:hidden" },
+];
+
+/** Hides the icon at a place in the row at the widths with no room for it. */
+function hiddenWhenNarrow(index: number) {
+  return index >= 3
+    ? "@max-xl/head:hidden"
+    : index >= 1
+      ? "@max-md/head:hidden"
+      : undefined;
+}
 
 /** With more files than this, the list has a search. */
 const SEARCHED_FROM = 10;
 
-type ChatFiles =
+type FilesAnswer =
   Awaited<
     ReturnType<typeof rpcClient.workspace.chats.live.files.call>
   > extends AsyncIterable<infer Files>
     ? Files
     : never;
-type ChatFile = ChatFiles["made"][number];
+type ChatFile = FilesAnswer["made"][number] & { isSent: boolean };
 
 /**
- * The files of the chat, at the end of its head: an icon for each kind of
- * file its replies handed over, with how many, the same icons its row in the
- * chat list has. Pressing it lists them, newest first, with the ones the
- * person sent under them. A chat whose replies handed over none has no
- * button.
+ * The files of the chat, after its title: an icon for each kind with how many
+ * there are, as the chat's row has them. Pressing it lists them as the cards
+ * their replies have. A chat with one file shows its name, and pressing that
+ * opens the file. A chat with none shows nothing.
  */
 export function ChatFilesButton({ chatId }: { chatId: ChatId }) {
-  const [isOpen, setIsOpen] = useState(false);
   const { data } = useQuery(
     rpcClient.workspace.chats.live.files.experimental_liveOptions({
       input: { chatId },
     }),
   );
-  const made = data?.made ?? [];
-  if (made.length === 0) {
+  const files = [
+    ...(data?.made ?? []).map((file) => ({ ...file, isSent: false })),
+    ...(data?.sent ?? []).map((file) => ({ ...file, isSent: true })),
+  ].toSorted((a, b) => b.at - a.at);
+  const [only] = files;
+  if (only === undefined) {
     return null;
   }
-  const marks = unique(
-    made.map((file) => file.path),
-    kindOf,
-  ).slice(0, MARKS_SHOWN);
-  const words = made.length === 1 ? "1 file" : `${made.length} files`;
+  return files.length === 1 && only.isHere ? (
+    <OnlyFile chatId={chatId} file={only} />
+  ) : (
+    <FilesByKind chatId={chatId} files={files} />
+  );
+}
+
+function OnlyFile({ chatId, file }: { chatId: ChatId; file: ChatFile }) {
+  const { onAuxClick, onClick, onContextMenu } = useGesturesFor()({
+    chatId,
+    kind: "path",
+    path: file.path,
+  });
+  const name = shownName(file.path);
+  return (
+    <button
+      aria-label={`Open ${name}`}
+      className={cn(
+        TOOLBAR_CONTROL_CLASSNAME,
+        "ml-1 flex h-7 min-w-0 shrink cursor-default items-center gap-1.5 px-1.5 text-[13px]",
+      )}
+      onAuxClick={onAuxClick}
+      onClick={onClick}
+      onContextMenu={onContextMenu}
+      title={name}
+      type="button"
+    >
+      <KindIcon path={file.path} />
+      <span className="max-w-52 min-w-0 truncate @max-xl/head:hidden">
+        {name}
+      </span>
+    </button>
+  );
+}
+
+function FilesByKind({ chatId, files }: { chatId: ChatId; files: ChatFile[] }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const kinds = Object.values(
+    group(files, (file) => kindOf(file.path)),
+  ).flatMap((alike) => (alike?.[0] ? [{ alike, path: alike[0].path }] : []));
+  const foldedAfter = (shown: number) =>
+    kinds.slice(shown).reduce((sum, { alike }) => sum + alike.length, 0);
   return (
     <Popover onOpenChange={setIsOpen} open={isOpen}>
       <PopoverTrigger asChild>
         <button
-          aria-label={words}
+          aria-label={`${files.length} files`}
           className={cn(
-            TOOLBAR_OUTLINED_BUTTON_CLASSNAME,
-            "cursor-default pr-2.5 pl-2 data-[state=open]:bg-foreground/8 data-[state=open]:text-foreground",
+            TOOLBAR_CONTROL_CLASSNAME,
+            "ml-1 flex h-7 cursor-default items-center gap-1 px-1.5 text-[11px] font-medium tabular-nums",
           )}
           type="button"
         >
-          <span className="flex items-center gap-0.5">
-            {marks.map((path, index) => (
+          {kinds
+            .slice(0, HEAD_WIDTHS[0]?.kinds)
+            .map(({ alike, path }, index) => (
               <span
-                className={cn("flex", index > 0 && "@max-xl/head:hidden")}
-                key={path}
+                className={cn("flex", hiddenWhenNarrow(index))}
+                key={kindOf(path)}
               >
-                <KindIcon className="size-4" path={path} />
+                <CountedMark count={alike.length}>
+                  <KindIcon path={path} />
+                </CountedMark>
               </span>
             ))}
-          </span>
-          <span className="tabular-nums">
-            {made.length}
-            <span className="@max-xl/head:hidden">
-              {made.length === 1 ? " file" : " files"}
-            </span>
-          </span>
+          {HEAD_WIDTHS.map(({ kinds: shown, only }) =>
+            foldedAfter(shown) > 0 ? (
+              <span className={only} key={shown}>
+                +{foldedAfter(shown)}
+              </span>
+            ) : null,
+          )}
         </button>
       </PopoverTrigger>
       <PopoverContent
-        align="end"
-        className="flex w-85 flex-col overflow-hidden p-1"
-        maxHeight="32rem"
+        align="start"
+        className="flex w-85 flex-col overflow-hidden p-0"
+        maxHeight="36rem"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
         }}
       >
-        <ChatFilesList
+        <FilesList
           chatId={chatId}
-          files={data ?? { made: [], sent: [] }}
+          files={files}
           onLeave={() => {
             setIsOpen(false);
           }}
@@ -110,31 +177,31 @@ export function ChatFilesButton({ chatId }: { chatId: ChatId }) {
   );
 }
 
-function ChatFilesList({
+function FilesList({
   chatId,
   files,
   onLeave,
 }: {
   chatId: ChatId;
-  files: ChatFiles;
-  /** After a press on a row, so the list goes away. */
+  files: ChatFile[];
+  /** After a press that goes somewhere, so the list closes. */
   onLeave: () => void;
 }) {
+  const now = useMinuteClock();
   const [search, setSearch] = useState("");
   const words = search.trim().toLowerCase();
-  const matching = (list: ChatFile[]) =>
-    words === ""
-      ? list
-      : list.filter((file) =>
-          shownName(file.path).toLowerCase().includes(words),
-        );
-  const made = matching(files.made);
-  const sent = matching(files.sent);
-  const hasSearch = files.made.length + files.sent.length > SEARCHED_FROM;
+  const days = Object.entries(
+    group(
+      files.filter((file) =>
+        shownName(file.path).toLowerCase().includes(words),
+      ),
+      (file) => dayWords(new Date(file.at), now),
+    ),
+  );
   return (
     <>
-      {hasSearch && (
-        <label className="m-1 flex h-8 shrink-0 items-center gap-2 rounded-lg bg-foreground/5 px-2.5 text-sm">
+      {files.length > SEARCHED_FROM && (
+        <label className="mx-1.5 mt-1.5 flex h-8 shrink-0 items-center gap-2 rounded-lg bg-foreground/5 px-2.5 text-sm">
           <MagnifyingGlassIcon className="size-4 shrink-0 text-muted-foreground" />
           <input
             aria-label="Search files"
@@ -148,27 +215,26 @@ function ChatFilesList({
           />
         </label>
       )}
-      <div className="flex min-h-0 flex-col overflow-y-auto scroll-fade-y">
-        {made.length > 0 && <SectionName>From Instrument</SectionName>}
-        {made.map((file) => (
-          <FileRow
-            chatId={chatId}
-            file={file}
-            key={file.path}
-            onLeave={onLeave}
-          />
+      <div className="flex min-h-0 flex-col gap-1 overflow-y-auto scroll-fade-y p-1.5">
+        {days.map(([day, onDay]) => (
+          <section className="flex flex-col" key={day}>
+            <h3 className="px-1.5 pt-1 pb-0.5 text-xs font-medium text-muted-foreground">
+              {day}
+            </h3>
+            <IsListRowContext value>
+              {onDay?.map((file) => (
+                <ListedFile
+                  chatId={chatId}
+                  file={file}
+                  key={file.path}
+                  onLeave={onLeave}
+                />
+              ))}
+            </IsListRowContext>
+          </section>
         ))}
-        {sent.length > 0 && <SectionName>From you</SectionName>}
-        {sent.map((file) => (
-          <FileRow
-            chatId={chatId}
-            file={file}
-            key={file.path}
-            onLeave={onLeave}
-          />
-        ))}
-        {made.length + sent.length === 0 && (
-          <p className="px-2 py-6 text-center text-sm text-muted-foreground">
+        {days.length === 0 && (
+          <p className="py-6 text-center text-sm text-muted-foreground">
             Nothing matches
           </p>
         )}
@@ -177,20 +243,8 @@ function ChatFilesList({
   );
 }
 
-function SectionName({ children }: { children: string }) {
-  return (
-    <p className="shrink-0 px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">
-      {children}
-    </p>
-  );
-}
-
-/**
- * One file: pressing it opens it as its card in the reply does, and the chat
- * bubble at its end scrolls the conversation to the message that has it. One
- * that isn't on this computer opens nothing and says where it is.
- */
-function FileRow({
+/** One file as the card a reply has for it, whose menu can also scroll the conversation to it. */
+function ListedFile({
   chatId,
   file,
   onLeave,
@@ -199,73 +253,66 @@ function FileRow({
   file: ChatFile;
   onLeave: () => void;
 }) {
-  const now = useMinuteClock();
   const tabId = useGroupTab()?.id;
-  const gestures = useGesturesFor()({
-    chatId,
-    kind: "path",
-    path: file.path,
-  });
-  const name = shownName(file.path);
+  const target = { chatId, kind: "path" as const, path: file.path };
+  const { primary } = useGesturesFor()(target);
+  const { hostPath } = file;
+  if (!file.isHere || hostPath === null) {
+    return (
+      <UnreachableFileRowCard
+        label={
+          file.computer === undefined
+            ? "Moved or deleted"
+            : `On ${file.computer}`
+        }
+        path={file.path}
+      />
+    );
+  }
+  const open = () => {
+    primary?.run();
+    onLeave();
+  };
+  const menuExtras: FileMenuExtras = {
+    ...(tabId !== undefined && {
+      onShowInChat: () => {
+        onLeave();
+        jumpToReply(tabId, file);
+      },
+    }),
+  };
   return (
-    <div className="group/file relative flex shrink-0 items-center rounded-lg hover:bg-accent">
-      <button
-        className={cn(
-          "flex min-w-0 flex-1 cursor-default items-center gap-2.5 rounded-lg py-1.5 pr-10 pl-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          !file.isHere && "opacity-50",
-        )}
-        disabled={!file.isHere}
-        onAuxClick={gestures.onAuxClick}
-        onClick={(event) => {
-          gestures.onClick(event);
-          onLeave();
-        }}
-        onContextMenu={gestures.onContextMenu}
-        type="button"
-      >
-        <span className="grid h-10 w-8 shrink-0 place-items-center overflow-hidden rounded-sm bg-card shadow-xs ring-1 ring-black/10">
-          {isFolderPath(file.path) || !file.isHere || file.hostPath === null ? (
-            <KindIcon className="size-4.5" path={file.path} />
-          ) : (
-            <FilePicture
-              className="size-6"
-              hostPath={file.hostPath}
-              name={name}
-            />
-          )}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13px] font-medium" title={name}>
-            {name}
-          </span>
-          <span className="block truncate text-xs text-muted-foreground">
-            {standingOf(file, now)}
-          </span>
-        </span>
-      </button>
-      {tabId !== undefined && (
-        <button
-          aria-label="Show in chat"
-          className="absolute right-1.5 grid size-7 place-items-center rounded-md text-muted-foreground opacity-0 group-hover/file:opacity-100 hover:bg-foreground/8 hover:text-foreground focus-visible:opacity-100"
-          onClick={() => {
-            onLeave();
-            jumpToReply(tabId, file);
-          }}
-          title="Show in chat"
-          type="button"
+    <MiddleOrOptionClickOpens target={target}>
+      {isFolderPath(file.path) ? (
+        <FolderRowCard hostPath={hostPath} onClick={open} path={file.path} />
+      ) : (
+        <CardVersionContext
+          value={
+            file.version === undefined ? undefined : { number: file.version }
+          }
         >
-          <ChatCircleIcon className="size-4" />
-        </button>
+          <PresentFileCard
+            detail={file.isSent ? "From you" : undefined}
+            file={{
+              chatFile: { chatId, filePath: file.path },
+              filename: shownName(file.path),
+              hostPath,
+              url: getComputerFileUrl({ hostPath, version: file.at }),
+            }}
+            menuExtras={menuExtras}
+            onClick={open}
+          />
+        </CardVersionContext>
       )}
-    </div>
+    </MiddleOrOptionClickOpens>
   );
 }
 
-function KindIcon({ className, path }: { className: string; path: string }) {
+function KindIcon({ path }: { path: string }) {
   return isFolderPath(path) ? (
-    <SystemFolderIcon className={className} />
+    <SystemFolderIcon className="size-4 shrink-0" />
   ) : (
-    <FileTypeIcon className={className} fileName={shownName(path)} />
+    <FileTypeIcon className="size-4 shrink-0" fileName={shownName(path)} />
   );
 }
 
@@ -273,23 +320,12 @@ function kindOf(path: string) {
   return isFolderPath(path) ? "folder" : extensionOf(shownName(path));
 }
 
-/** The line under a file's name: where it is when it isn't here, else its version and when it came. */
-function standingOf(file: ChatFile, now: Date): string {
-  if (!file.isHere) {
-    return file.computer === undefined
-      ? "Moved or deleted"
-      : `On ${file.computer}`;
-  }
-  const at = new Date(file.at);
+function dayWords(at: Date, now: Date) {
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
-  const when =
-    at.toDateString() === now.toDateString()
-      ? timeOfDay(at)
-      : at.toDateString() === yesterday.toDateString()
-        ? `Yesterday ${timeOfDay(at)}`
-        : dayOfYear(at, now);
-  return file.version === undefined
-    ? when
-    : `Version ${String(file.version)} · ${when}`;
+  return at.toDateString() === now.toDateString()
+    ? "Today"
+    : at.toDateString() === yesterday.toDateString()
+      ? "Yesterday"
+      : dayOfYear(at, now);
 }

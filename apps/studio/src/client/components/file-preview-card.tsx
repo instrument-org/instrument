@@ -16,7 +16,7 @@ import { cn } from "@/client/lib/utils";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
 import { rpcClient } from "@/client/rpc/client";
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { useContext } from "react";
+import { createContext, useContext } from "react";
 
 import { usePrefetchFileOpenTarget } from "../hooks/use-file-open-target";
 import { useNearViewport } from "../hooks/use-near-viewport";
@@ -25,6 +25,7 @@ import { DrawingPicture } from "./excalidraw-editor/drawing-picture";
 import { FileTypeIcon } from "./extend/file-system-icons";
 import { formatByteSize } from "./extend/file-system-format";
 import { ChatFileMenu, ChatFileMenuItems } from "./chat-file-menu";
+import { type FileMenuExtras } from "./file-actions-menu";
 import { FileThumbnail } from "./file-thumbnail";
 import { SystemFolderIcon } from "./icons/folder-glyph";
 import { type MediaCardShape } from "./media-card-shape";
@@ -46,6 +47,13 @@ import { VersionTag } from "./version-tag";
  */
 const ROW_CARD =
   "group relative flex items-center gap-3 chat-box py-2.5 pr-3.5 pl-2.5 select-none";
+
+/** The row card where it is one of a list's rows (`IsListRowContext`): the same card with no box of its own. */
+const LIST_ROW_CARD =
+  "group relative flex items-center gap-3 rounded-[11px] py-1.5 pr-3 pl-1.5 select-none";
+
+/** Whether the row cards here are rows of a list that has its own box, such as a popover's. */
+export const IsListRowContext = createContext(false);
 
 /** The control over a whole row card, which shows the card's hover and focus. */
 const ROW_CARD_CONTROL =
@@ -98,14 +106,19 @@ export function FilePreviewCard({
  * became of the file, drawn as gone or on its way once the origin says so,
  * which is asked only once the card is near the viewport.
  */
-function PresentFileCard({
+export function PresentFileCard({
+  detail,
   file,
-  isDrawing,
+  isDrawing = false,
+  menuExtras,
   onClick,
   shape,
 }: {
+  /** Said before the file's kind, under its name. */
+  detail?: string | undefined;
   file: ViewerFile;
-  isDrawing: boolean;
+  isDrawing?: boolean;
+  menuExtras?: FileMenuExtras | undefined;
   onClick: () => void;
   shape?: MediaCardShape;
 }) {
@@ -126,7 +139,9 @@ function PresentFileCard({
       ) : (
         <FileRowCard
           absence={absence}
+          detail={detail}
           file={file}
+          menuExtras={menuExtras}
           onClick={onClick}
           percent={percent}
           service={service}
@@ -153,9 +168,10 @@ export function FolderRowCard({
   path: string;
 }) {
   const name = shownName(path);
+  const isListRow = useContext(IsListRowContext);
   const { count, ref, size } = useFolderSummary(hostPath);
   return (
-    <div className={ROW_CARD} ref={ref}>
+    <div className={isListRow ? LIST_ROW_CARD : ROW_CARD} ref={ref}>
       <button
         aria-label={`Open ${name}`}
         className={ROW_CARD_CONTROL}
@@ -298,9 +314,13 @@ export function UnreachableFileRowCard({
   number?: number | undefined;
   path: string;
 }) {
+  const isListRow = useContext(IsListRowContext);
   const name = shownName(path);
   return (
-    <div className={ROW_CARD} data-slot="unreachable-file">
+    <div
+      className={isListRow ? LIST_ROW_CARD : ROW_CARD}
+      data-slot="unreachable-file"
+    >
       <span className="grid h-11.5 w-9 shrink-0 place-items-center">
         <FileTypeIcon className="size-7 opacity-50" fileName={name} />
       </span>
@@ -320,7 +340,9 @@ export function UnreachableFileRowCard({
 
 function FileRowCard({
   absence,
+  detail,
   file,
+  menuExtras,
   onClick,
   percent,
   service,
@@ -328,7 +350,10 @@ function FileRowCard({
 }: {
   /** Why the file isn't here, said in place of its kind; a file on its way still opens. */
   absence?: FileAbsence;
+  /** Said before the file's kind, under its name. */
+  detail?: string | undefined;
   file: ViewerFile;
+  menuExtras?: FileMenuExtras | undefined;
   onClick: () => void;
   /** How much of a downloading file is here, 0 to 100 (`fileAbsenceLabel`). */
   percent?: number;
@@ -348,10 +373,14 @@ function FileRowCard({
     fileActions.showReveal;
   const prefetchOpenTarget = usePrefetchFileOpenTarget();
   const version = useContext(CardVersionContext);
+  const isListRow = useContext(IsListRowContext);
 
   const row = (
     <div
-      className={cn(ROW_CARD, absence !== undefined && "opacity-60")}
+      className={cn(
+        isListRow ? LIST_ROW_CARD : ROW_CARD,
+        absence !== undefined && "opacity-60",
+      )}
       onClick={isMissing ? undefined : onClick}
       onMouseEnter={() => {
         if (!isMissing) {
@@ -401,6 +430,7 @@ function FileRowCard({
               />
             )}
             <span className="truncate">
+              {detail !== undefined && `${detail} · `}
               {absence === undefined
                 ? getFileKindLabel(file)
                 : fileAbsenceLabel(absence, service, percent)}
@@ -427,7 +457,7 @@ function FileRowCard({
             e.stopPropagation();
           }}
         >
-          <ChatFileMenu file={file} />
+          <ChatFileMenu extras={menuExtras} file={file} />
         </div>
       )}
       {!isMissing && <OpensArrow />}
@@ -442,7 +472,11 @@ function FileRowCard({
     <ContextMenu>
       <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
       <ContextMenuContent>
-        <ChatFileMenuItems file={file} menuComponents={contextMenuComponents} />
+        <ChatFileMenuItems
+          {...menuExtras}
+          file={file}
+          menuComponents={contextMenuComponents}
+        />
       </ContextMenuContent>
     </ContextMenu>
   );

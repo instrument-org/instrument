@@ -115,7 +115,6 @@
         "src/lib/shell-commands/python.test.ts": 3,
         "src/lib/skill-features.ts": 1,
         "src/lib/skills-move.test.ts": 3,
-        "src/lib/web-search.test.ts": 1,
         "src/lib/workspace-fs-layout.test.ts": 6,
         "src/lib/workspace-host/copier-from-main.test.ts": 1,
         "src/lib/workspace-host/host-router.test.ts": 1,
@@ -186,8 +185,7 @@
         "src/tools/generate-video.ts": 1,
         "src/tools/load-skill.test.ts": 2,
         "src/tools/offer-feedback.test.ts": 8,
-        "src/tools/offer-feedback.ts": 1,
-        "src/tools/web-search.ts": 2
+        "src/tools/offer-feedback.ts": 1
       }
     ]
   },

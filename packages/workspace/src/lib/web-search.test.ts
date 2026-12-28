@@ -11,7 +11,7 @@ import { type WebSearchClient } from "../schemas/web-search";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { webSearch } from "./web-search";
-import { getWorkspaceConfig } from "./workspace-config";
+import { type WorkspaceServices } from "./workspace-services";
 
 function perplexityResult({
   results,
@@ -54,8 +54,10 @@ const finishPart: LanguageModelV4StreamPart = {
  * Every result of one search, its waits (the retry after a rate limit) run
  * on a fake clock so none takes real time.
  */
-async function collect(callingModel: AIGatewayModel.Type) {
-  const workspaceConfig = getWorkspaceConfig();
+async function collect(
+  callingModel: AIGatewayModel.Type,
+  { hosted, models }: Pick<WorkspaceServices, "hosted" | "models">,
+) {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     let done = false;
@@ -64,12 +66,12 @@ async function collect(callingModel: AIGatewayModel.Type) {
       for await (const result of webSearch({
         callingModel,
         chatId: ChatIdSchema.parse("search"),
-        configs: workspaceConfig.getAIProviderConfigs(),
+        hosted,
+        models,
         prompt: "what changed recently",
         sessionId: StoreId.newSessionId(),
         signal: new AbortController().signal,
         gatewayFetch: aiGatewayFetch,
-        workspaceConfig,
       })) {
         results.push(result);
       }
@@ -130,13 +132,16 @@ async function runProviderSearch(chunks: LanguageModelV4StreamPart[]) {
       }),
   });
 
-  createMockChatConfig(ChatIdSchema.parse("2026-07-27-web-search-provider"), {
-    model,
-    webSearch: rejectingWebSearchClient,
-    webSearchModel: { model: searchModel },
-  });
+  const { services } = createMockChatConfig(
+    ChatIdSchema.parse("2026-07-27-web-search-provider"),
+    {
+      model,
+      webSearch: rejectingWebSearchClient,
+      webSearchModel: { model: searchModel },
+    },
+  );
 
-  const results = await collect(model);
+  const results = await collect(model, services);
   const last = results.at(-1);
   if (!last || last.isErr()) {
     throw new Error(
@@ -254,7 +259,7 @@ describe("webSearch", () => {
         }),
       );
 
-      createMockChatConfig(
+      const { services } = createMockChatConfig(
         ChatIdSchema.parse("2026-07-27-web-search-platform"),
         {
           model,
@@ -262,7 +267,7 @@ describe("webSearch", () => {
         },
       );
 
-      const results = await collect(model);
+      const results = await collect(model, services);
 
       expect(searchWeb.mock.calls[0]?.[0].input).toEqual({
         query: "what changed recently",
@@ -287,17 +292,20 @@ describe("webSearch", () => {
     it("reports a signed-out user instead of falling back to a provider", async () => {
       const model = createMockAIGatewayModel();
 
-      createMockChatConfig(ChatIdSchema.parse("2026-07-27-web-search-out"), {
-        model,
-        webSearch: () =>
-          Promise.resolve({
-            errorMessage: "Sign in to search the web.",
-            errorType: "not-authenticated",
-            ok: false,
-          }),
-      });
+      const { services } = createMockChatConfig(
+        ChatIdSchema.parse("2026-07-27-web-search-out"),
+        {
+          model,
+          webSearch: () =>
+            Promise.resolve({
+              errorMessage: "Sign in to search the web.",
+              errorType: "not-authenticated",
+              ok: false,
+            }),
+        },
+      );
 
-      const results = await collect(model);
+      const results = await collect(model, services);
 
       expect(results.map((r) => r._unsafeUnwrapErr())).toMatchInlineSnapshot(`
         [
@@ -320,13 +328,16 @@ describe("webSearch", () => {
           ok: true,
         });
 
-      createMockChatConfig(ChatIdSchema.parse("2026-07-27-web-search-retry"), {
-        model,
-        webSearch: searchWeb,
-        webSearchModel: { model: neverCalledSearchModel() },
-      });
+      const { services } = createMockChatConfig(
+        ChatIdSchema.parse("2026-07-27-web-search-retry"),
+        {
+          model,
+          webSearch: searchWeb,
+          webSearchModel: { model: neverCalledSearchModel() },
+        },
+      );
 
-      const results = await collect(model);
+      const results = await collect(model, services);
 
       expect(searchWeb).toHaveBeenCalledTimes(2);
       expect(results.at(-1)?._unsafeUnwrap().kind).toBe("excerpts");
@@ -340,13 +351,16 @@ describe("webSearch", () => {
         .mockResolvedValueOnce(busy)
         .mockResolvedValue({ data: { results: [] }, ok: true });
 
-      createMockChatConfig(ChatIdSchema.parse("2026-11-17-web-search-busy"), {
-        model,
-        webSearch: searchWeb,
-        webSearchModel: { model: neverCalledSearchModel() },
-      });
+      const { services } = createMockChatConfig(
+        ChatIdSchema.parse("2026-11-17-web-search-busy"),
+        {
+          model,
+          webSearch: searchWeb,
+          webSearchModel: { model: neverCalledSearchModel() },
+        },
+      );
 
-      const results = await collect(model);
+      const results = await collect(model, services);
 
       expect(searchWeb).toHaveBeenCalledTimes(3);
       expect(results.at(-1)?._unsafeUnwrap().kind).toBe("excerpts");
@@ -356,7 +370,7 @@ describe("webSearch", () => {
       const model = createMockAIGatewayModel();
       const searchWeb = vi.fn<WebSearchClient>(() => Promise.resolve(busy));
 
-      createMockChatConfig(
+      const { services } = createMockChatConfig(
         ChatIdSchema.parse("2026-11-17-web-search-stays-busy"),
         {
           model,
@@ -380,7 +394,7 @@ describe("webSearch", () => {
         }),
       );
 
-      const results = await collect(model);
+      const results = await collect(model, services);
       fetchSpy.mockRestore();
 
       expect(searchWeb).toHaveBeenCalledTimes(4);
@@ -400,13 +414,16 @@ describe("webSearch", () => {
         }),
       );
 
-      createMockChatConfig(ChatIdSchema.parse("2026-07-27-web-search-broke"), {
-        model,
-        webSearch: searchWeb,
-        webSearchModel: { model: neverCalledSearchModel() },
-      });
+      const { services } = createMockChatConfig(
+        ChatIdSchema.parse("2026-07-27-web-search-broke"),
+        {
+          model,
+          webSearch: searchWeb,
+          webSearchModel: { model: neverCalledSearchModel() },
+        },
+      );
 
-      const results = await collect(model);
+      const results = await collect(model, services);
 
       expect(searchWeb).toHaveBeenCalledTimes(1);
       expect(results.at(-1)?._unsafeUnwrapErr().errorType).toBe(
@@ -436,15 +453,18 @@ describe("webSearch", () => {
             }),
           }),
       });
-      createMockChatConfig(ChatIdSchema.parse("2026-10-20-web-search-route"), {
-        ...(offered !== undefined && {
-          isPlatformSearchForEveryModel: () => offered,
-        }),
-        model,
-        webSearch: searchWeb,
-        webSearchModel: { model: providerSearch },
-      });
-      return { model, providerSearch, searchWeb };
+      const { services } = createMockChatConfig(
+        ChatIdSchema.parse("2026-10-20-web-search-route"),
+        {
+          ...(offered !== undefined && {
+            isPlatformSearchForEveryModel: () => offered,
+          }),
+          model,
+          webSearch: searchWeb,
+          webSearchModel: { model: providerSearch },
+        },
+      );
+      return { model, providerSearch, searchWeb, services };
     }
 
     it.each([
@@ -457,9 +477,12 @@ describe("webSearch", () => {
     ] as const)(
       "a $provider model with the offer $offered gets $served",
       async ({ offered, provider, served }) => {
-        const { model, providerSearch, searchWeb } = setUp(provider, offered);
+        const { model, providerSearch, searchWeb, services } = setUp(
+          provider,
+          offered,
+        );
 
-        const last = (await collect(model)).at(-1)?._unsafeUnwrap();
+        const last = (await collect(model, services)).at(-1)?._unsafeUnwrap();
 
         expect(last?.kind).toBe(served);
         expect(searchWeb).toHaveBeenCalledTimes(served === "excerpts" ? 1 : 0);
@@ -515,11 +538,11 @@ describe("webSearch", () => {
     }[])(
       "falls back to the provider's search for a model of the person's own when $situation",
       async ({ failure, platformCalls }) => {
-        const { model, searchWeb } = setUp("openrouter", true, () =>
+        const { model, searchWeb, services } = setUp("openrouter", true, () =>
           Promise.resolve(failure),
         );
 
-        const last = (await collect(model)).at(-1)?._unsafeUnwrap();
+        const last = (await collect(model, services)).at(-1)?._unsafeUnwrap();
 
         expect(searchWeb).toHaveBeenCalledTimes(platformCalls);
         expect(last).toMatchObject({
@@ -537,7 +560,7 @@ describe("webSearch", () => {
       const searchWeb = vi.fn<WebSearchClient>(() =>
         Promise.resolve(unavailable),
       );
-      createMockChatConfig(
+      const { services } = createMockChatConfig(
         ChatIdSchema.parse("2026-10-20-web-search-route-no-backend"),
         {
           isPlatformSearchForEveryModel: () => true,
@@ -546,7 +569,7 @@ describe("webSearch", () => {
         },
       );
 
-      const last = (await collect(model)).at(-1);
+      const last = (await collect(model, services)).at(-1);
 
       expect(searchWeb).toHaveBeenCalledTimes(2);
       expect(last?._unsafeUnwrapErr().errorType).toBe("api-call");
@@ -563,15 +586,15 @@ describe("webSearch", () => {
 
     function setUp(platformSearch: WebSearchClient) {
       const model = createMockAIGatewayModel({ provider: "openai-compatible" });
-      createMockChatConfig(
+      const { services } = createMockChatConfig(
         ChatIdSchema.parse("2026-10-10-web-search-keyless"),
         { model, webSearch: platformSearch },
       );
-      return model;
+      return { model, services };
     }
 
     it("searches keyless when the user is signed out", async () => {
-      const model = setUp(signedOut);
+      const { model, services } = setUp(signedOut);
       const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
         Response.json({
           id: 1,
@@ -587,7 +610,7 @@ describe("webSearch", () => {
         }),
       );
 
-      const results = await collect(model);
+      const results = await collect(model, services);
       fetchSpy.mockRestore();
 
       expect(results.map((r) => r._unsafeUnwrap())).toMatchInlineSnapshot(`
@@ -610,7 +633,7 @@ describe("webSearch", () => {
     });
 
     it("leaves a signed-in user on our endpoint", async () => {
-      const model = setUp(() =>
+      const { model, services } = setUp(() =>
         Promise.resolve({
           data: { costDollars: 0.007, results: [] },
           ok: true,
@@ -618,7 +641,7 @@ describe("webSearch", () => {
       );
       const fetchSpy = vi.spyOn(globalThis, "fetch");
 
-      const results = await collect(model);
+      const results = await collect(model, services);
       fetchSpy.mockRestore();
 
       expect(fetchSpy).not.toHaveBeenCalled();
@@ -637,7 +660,7 @@ describe("webSearch", () => {
           refusal: { code: "usage-limit-exceeded", resetsAt },
         }),
       );
-      const model = setUp(platformSearch);
+      const { model, services } = setUp(platformSearch);
       const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
         Response.json({
           id: 1,
@@ -653,7 +676,7 @@ describe("webSearch", () => {
         }),
       );
 
-      const results = await collect(model);
+      const results = await collect(model, services);
       fetchSpy.mockRestore();
 
       expect(platformSearch).toHaveBeenCalledTimes(1);
@@ -666,7 +689,7 @@ describe("webSearch", () => {
 
     it("carries the refusal, never a sign-in, when the allowance is spent and the keyless search fails", async () => {
       const resetsAt = "2026-11-19T00:00:00.000Z";
-      const model = setUp(() =>
+      const { model, services } = setUp(() =>
         Promise.resolve({
           errorMessage: "Web search failed with status 429.",
           errorType: "request-failed",
@@ -678,7 +701,7 @@ describe("webSearch", () => {
         .spyOn(globalThis, "fetch")
         .mockResolvedValue(new Response("", { status: 500 }));
 
-      const results = await collect(model);
+      const results = await collect(model, services);
       fetchSpy.mockRestore();
 
       expect(results.map((r) => r._unsafeUnwrapErr())).toMatchInlineSnapshot(`
@@ -696,12 +719,12 @@ describe("webSearch", () => {
     });
 
     it("offers signing in when the keyless search fails", async () => {
-      const model = setUp(signedOut);
+      const { model, services } = setUp(signedOut);
       const fetchSpy = vi
         .spyOn(globalThis, "fetch")
         .mockResolvedValue(new Response("", { status: 500 }));
 
-      const results = await collect(model);
+      const results = await collect(model, services);
       fetchSpy.mockRestore();
 
       expect(results.map((r) => r._unsafeUnwrapErr())).toMatchInlineSnapshot(`

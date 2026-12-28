@@ -11,7 +11,8 @@ import { allocateFairShare } from "../lib/fair-share";
 import { truncateWithoutSplitting } from "../lib/sanitize-model-text";
 import { webSearch } from "../lib/web-search";
 import { readWebSearchResults } from "../lib/web-search-results";
-import { getWorkspaceConfig } from "../lib/workspace-config";
+import { type HostedFeatures } from "../lib/hosted-features";
+import { type ModelAccess } from "../lib/model-access/model-access";
 import { aiGatewayFetch } from "../logic/ai-gateway-fetch";
 import { type ChatId } from "../schemas/chat-id";
 import { type StoreId } from "../schemas/store-id";
@@ -172,7 +173,9 @@ export const webSearchCapability = defineCapability({
     const last = await recordedResult(
       searchOutputs({
         chatId: ctx.chatId,
+        hosted: ctx.services.hosted,
         model: await ctx.callingModel(),
+        models: ctx.services.models,
         query,
         sessionId: ctx.sessionId,
         signal: ctx.signal ?? new AbortController().signal,
@@ -216,8 +219,19 @@ export const webSearchCapability = defineCapability({
 
     Results close with a \`Sources:\` list of \`[Title](URL)\`. Carry the ones you relied on into your reply, as links on what they describe or as a \`Sources:\` list of your own.
   `,
-      execute: ({ chatId, input, model, sessionId, signal }) =>
-        searchOutputs({ chatId, model, query: input.query, sessionId, signal }),
+      execute: (
+        { chatId, input, model, sessionId, signal },
+        { hosted, models },
+      ) =>
+        searchOutputs({
+          chatId,
+          hosted,
+          model,
+          models,
+          query: input.query,
+          sessionId,
+          signal,
+        }),
       readOnly: true,
       timeoutMs: () => ms("2 minutes"),
       toModelOutput: ({ output }) => {
@@ -330,13 +344,17 @@ export const WebSearch = modelTool(webSearchCapability);
 /** One search as the tool records it: the results, or why there are none. */
 async function* searchOutputs({
   chatId,
+  hosted,
   model,
+  models,
   query,
   sessionId,
   signal,
 }: {
   chatId: ChatId;
+  hosted: HostedFeatures;
   model: AIGatewayModel.Type;
+  models: ModelAccess;
   query: string;
   sessionId: StoreId.Session;
   signal: AbortSignal;
@@ -354,12 +372,12 @@ async function* searchOutputs({
   const startedAt = Date.now();
   for await (const result of webSearch({
     callingModel: model,
-    configs: getWorkspaceConfig().getAIProviderConfigs(),
+    hosted,
+    models,
     prompt: input.query,
     sessionId,
     signal,
     chatId,
-    workspaceConfig: getWorkspaceConfig(),
     gatewayFetch: aiGatewayFetch,
   })) {
     if (signal.aborted) {

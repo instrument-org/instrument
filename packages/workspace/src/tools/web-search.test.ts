@@ -312,7 +312,7 @@ describe("WebSearch model output", () => {
 
 describe("WebSearch execution", () => {
   const model = createMockAIGatewayModel();
-  const { chatId } = createMockChatConfig(
+  const { chatId, services } = createMockChatConfig(
     ChatIdSchema.parse("web-search-test"),
     {
       model,
@@ -322,12 +322,16 @@ describe("WebSearch execution", () => {
   it.each(["noop", "NOOP", "  noop  "])(
     "does not search for the placeholder query %o",
     async (query) => {
-      const result = await runTool(WebSearch, {
-        input: { query },
-        model,
-        signal: new AbortController().signal,
-        chatId,
-      });
+      const result = await runTool(
+        WebSearch,
+        {
+          input: { query },
+          model,
+          signal: new AbortController().signal,
+          chatId,
+        },
+        services,
+      );
 
       expect(result._unsafeUnwrap()).toEqual({
         errorMessage: `No search was performed: "${query}" does not name anything to look for. Call web_search again with the question you actually want answered, or skip the call.`,

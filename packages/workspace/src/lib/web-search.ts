@@ -18,7 +18,6 @@ import {
   type PlatformSearchRefusal,
   type WebSearchResult,
 } from "../schemas/web-search";
-import { type WorkspaceConfig } from "../types";
 import { activityTelemetry, recordActivity } from "./activity/record";
 import { TypedError } from "./errors";
 import { getCurrentDate } from "./get-current-date";
@@ -26,6 +25,8 @@ import { cacheSessionFor } from "./fork-cache-session";
 import { searchKeyless } from "./keyless-web-search";
 import { report } from "./reporter";
 import { workspacePlaces } from "./workspace-places";
+import { type HostedFeatures } from "./hosted-features";
+import { type ModelAccess } from "./model-access/model-access";
 
 export interface WebSearchFailure {
   errorMessage: string;
@@ -134,24 +135,27 @@ const emptyUsage: Extract<WebSearchResults, { kind: "summary" }>["usage"] = {
   totalTokens: undefined,
 };
 
+/** What finding a model to search with reads: the connections, and the models each has. */
+type SearchModels = Pick<ModelAccess, "getAIProviderConfigs" | "modelCache">;
+
 export async function* webSearch({
   callingModel,
-  configs,
+  hosted,
+  models,
   prompt,
   sessionId,
   signal,
   chatId,
-  workspaceConfig,
   gatewayFetch,
 }: {
   callingModel: AIGatewayModel.Type;
-  configs: AIGatewayProviderConfig.Type[];
+  hosted: Pick<HostedFeatures, "isPlatformSearchForEveryModel" | "webSearch">;
+  models: SearchModels;
   prompt: string;
   sessionId: StoreId.Session;
   signal: AbortSignal;
   /** The chat searching, which its record of model requests files the search under. */
   chatId: ChatId;
-  workspaceConfig: WorkspaceConfig;
   gatewayFetch: typeof globalThis.fetch;
 }): AsyncGenerator<Result<WebSearchResults, WebSearchFailure>> {
   const ours = callingModel.params.provider === OUR_MODELS.providerType;
@@ -162,7 +166,7 @@ export async function* webSearch({
   // that model searches through its provider, which needs no second API key
   // from them. Nothing waits on a status read: unknown is provider search.
   let platformAttempt: Result<WebSearchResults, WebSearchFailure> | undefined;
-  if (ours || workspaceConfig.isPlatformSearchForEveryModel?.() === true) {
+  if (ours || hosted.isPlatformSearchForEveryModel?.() === true) {
     platformAttempt = await searchWithPlatform({
       prompt,
       sessionId,
@@ -172,7 +176,7 @@ export async function* webSearch({
       // gateway and limits, so it waits for our endpoint first; a model on
       // the person's own provider falls back to a backend that is not busy.
       waitWhenBusy: ours,
-      workspaceConfig,
+      hosted,
     });
     if (
       platformAttempt.isOk() ||
@@ -203,12 +207,11 @@ export async function* webSearch({
   // got excerpts.
   for await (const result of searchWithProviderModel({
     callingModel,
-    configs,
+    models,
     prompt,
     sessionId,
     signal,
     chatId,
-    workspaceConfig,
     gatewayFetch,
   })) {
     // A provider with no search of its own (an OpenAI-compatible endpoint, say)
@@ -223,7 +226,7 @@ export async function* webSearch({
           signal,
           chatId,
           waitWhenBusy: true,
-          workspaceConfig,
+          hosted,
         }));
       // A signed-out user cannot reach our endpoint, so a keyless search gives
       // them a working lookup; signing in is what gets them ours. The same
@@ -297,17 +300,17 @@ async function requestPlatformSearch({
   sessionId,
   signal,
   chatId,
-  workspaceConfig,
+  hosted,
 }: {
   prompt: string;
   sessionId: StoreId.Session;
   signal: AbortSignal;
   chatId: ChatId;
-  workspaceConfig: WorkspaceConfig;
+  hosted: Pick<HostedFeatures, "webSearch">;
 }): Promise<Result<WebSearchResults, WebSearchFailure>> {
   const startedAt = Date.now();
   const chatSession = cacheSessionFor({ chatId, sessionId });
-  const response = await workspaceConfig.webSearch({
+  const response = await hosted.webSearch({
     ahead: chatSession === sessionId,
     input: { query: prompt },
     sessionId: chatSession,
@@ -384,7 +387,7 @@ async function searchWithPlatform(args: {
   chatId: ChatId;
   /** Ask again over a few seconds when the endpoint says the user is busy. */
   waitWhenBusy: boolean;
-  workspaceConfig: WorkspaceConfig;
+  hosted: Pick<HostedFeatures, "webSearch">;
 }): Promise<Result<WebSearchResults, WebSearchFailure>> {
   const first = await requestPlatformSearch(args);
 
@@ -462,27 +465,25 @@ async function searchWithKeyless({
 
 async function* searchWithProviderModel({
   callingModel,
-  configs,
+  models,
   prompt,
   sessionId,
   signal,
   chatId,
-  workspaceConfig,
   gatewayFetch,
 }: {
   callingModel: AIGatewayModel.Type;
-  configs: AIGatewayProviderConfig.Type[];
+  models: SearchModels;
   prompt: string;
   sessionId: StoreId.Session;
   signal: AbortSignal;
   chatId: ChatId;
-  workspaceConfig: WorkspaceConfig;
   gatewayFetch: typeof globalThis.fetch;
 }): AsyncGenerator<Result<WebSearchResults, WebSearchFailure>> {
   const modelResult = await getWebSearchModel({
     callingModel,
-    configs,
-    modelCache: workspaceConfig.modelCache,
+    configs: models.getAIProviderConfigs(),
+    modelCache: models.modelCache,
     gatewayFetch,
   });
 

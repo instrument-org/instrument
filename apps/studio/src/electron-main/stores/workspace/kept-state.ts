@@ -286,8 +286,10 @@ function temporaryOf(target: string) {
  * (`/files?root=<path>`), a page's `file://` address, and a folder's own
  * path, as its layout is kept under. Written once, by the move that made it,
  * into the files a window reads as it loads, which is why it names the folder
- * the window state is kept in rather than reading the open workspace's;
- * `moveKeptPaths` is the same while windows are open.
+ * the window state is kept in rather than reading the open workspace's.
+ * Windows open while the launch's upgrades run, so what this run has loaded
+ * of that folder moves too (`moveKeptPaths`): its next write would otherwise
+ * put the old paths back.
  *
  * Safe to run again: an address already naming where its folder is is left
  * alone. A file that cannot be read or written is left for the next launch,
@@ -307,12 +309,16 @@ export function rewriteFolderAddresses(
   } catch {
     // A workspace no window of this build has opened has none.
   }
-  return [
+  const done = [
     ...SHARED_KEPT_FILES.map((file) =>
       path.join(windowDir, keptFileName(file)),
     ),
     ...windowFiles,
   ].flatMap((file) => rewriteAddressesIn(file, where));
+  if (STORE && windowDir === workspaceWindowDir()) {
+    moveKeptPaths(where);
+  }
+  return done;
 }
 
 function rewriteAddressesIn(

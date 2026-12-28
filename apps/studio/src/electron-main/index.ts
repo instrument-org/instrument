@@ -104,7 +104,11 @@ import {
   followTabsWithGuests,
   registerGuestsWithEachRun,
 } from "./stores/workspace/tab-guests";
-import { closeTabsOfDownloads, placeAgentPopups } from "./windows/agent-pages";
+import {
+  closePagesNoWindowShows,
+  closeTabsOfDownloads,
+  placeAgentPopups,
+} from "./windows/agent-pages";
 import { servePageHost } from "./windows/page-host";
 import { serveSetupState } from "./lib/serve-setup-state";
 import { adoptSystemSidebarOnce } from "./lib/system-sidebar";
@@ -429,6 +433,7 @@ async function bootstrapPrimaryInstance() {
   });
   servePageHost();
   placeAgentPopups();
+  closePagesNoWindowShows();
   closeTabsOfDownloads();
   serveDrafts();
   serveBookmarks();

@@ -21,9 +21,12 @@ import { rewriteFolderAddresses } from "../stores/workspace/kept-state";
  * Favorites, and the bookmarks. All but Favorites, which are the computer's,
  * live in the machine folder each call names rather than the open
  * workspace's, since a launch settles the paths of a workspace it is not
- * running, and all are rewritten before anything opens them, but for the
- * bookmarks: a synced store, written once it is open (`noteBookmarkMoves`).
- * What follows a move made while the stores are open is `followMove`.
+ * running. All are written on disk, since a launch moves most of what it
+ * moves before anything opens them. What a window has loaded by then, since
+ * windows open while the upgrades run, moves with its files
+ * (`rewriteFolderAddresses`), and the bookmarks, a synced store, are written
+ * once it is open (`noteBookmarkMoves`). What follows a move made in the
+ * running app is `followMove`.
  */
 const APP_STORES = new Map<string, StoredPathRewrite>([
   [
@@ -66,8 +69,8 @@ function browserDirOf(machineDir: string): string {
 
 /**
  * Registers Studio's stores with `rewriteStoredPaths`, so every move main
- * makes writes them where they went, before anything opens them. Called
- * once, first thing in the launch; calling it again changes nothing.
+ * makes writes them where they went. Called once, first thing in the launch,
+ * before anything opens them; calling it again changes nothing.
  */
 export function registerAppStoredPaths() {
   for (const [name, rewrite] of APP_STORES) {

@@ -210,9 +210,25 @@ async function openAt(
   }
 }
 
-/** Has what an agent's page opens go where `agentPopupPlace` puts it. */
+/**
+ * Has what an agent's page opens go where `agentPopupPlace` puts it, and a
+ * popup that closes itself take its tab with it where no app window has its
+ * page to see to that: none is open, or the page is still out of sight
+ * (`page-host.ts`).
+ */
 export function placeAgentPopups(): void {
   getBrowserViewManager().whenAgentPageOpens(agentPopupPlace);
+  publisher.subscribe(
+    "browser.popup-closed",
+    ({ hostId, openerId, targetId }) => {
+      const isItsWindows = getAppWindows().some(
+        ({ webContents }) => webContents.id === hostId,
+      );
+      if (!isItsWindows && !isQuitApproved()) {
+        askTabsInMain({ args: [targetId, openerId], op: "popupClosed" });
+      }
+    },
+  );
 }
 
 /**
@@ -232,7 +248,7 @@ function agentPopupPlace(
     const tab = tabShowing(opener);
     return byAgent && tab?.group !== undefined && getAppWindows().length === 0
       ? (popup) => {
-          openBehindTab(opener, tab, popup);
+          openBehindTab(tab, popup);
           notePageOpenedTab(opener, { tabId: popup.tabId, url: popup.url });
         }
       : undefined;
@@ -253,7 +269,7 @@ function agentPopupPlace(
       );
       keepTablessPage({ chatId, tabId, url });
     } else {
-      openBehindTab(opener, { ...chatTab, openedBy: chatId }, popup);
+      openBehindTab({ ...chatTab, openedBy: chatId }, popup);
     }
     notePageOpenedTab(opener, {
       ...(chatTab === undefined ? { noTab: true as const } : {}),
@@ -265,11 +281,9 @@ function agentPopupPlace(
 
 /**
  * Gives a popup its tab right after another, behind the tab up, marked as
- * `openedBy`'s where that is a chat. One that closes itself takes its tab
- * with it, which main sees to while no window is open to.
+ * `openedBy`'s where that is a chat.
  */
 function openBehindTab(
-  opener: BrowserTargetId,
   {
     group,
     id,
@@ -303,20 +317,25 @@ function openBehindTab(
     },
     { host: guestHostOf(group, openedBy) },
   );
-  if (isLoaded) {
-    const { isInWindow, onTargetDestroyed } = getBrowserViewManager();
-    const popup = browserTargetOf(tabId);
-    onTargetDestroyed(popup, () => {
-      // A popup that ends with the last window keeps its tab, as any page does.
-      if (
-        isInWindow(popup) &&
-        getAppWindows().length === 0 &&
-        !isQuitApproved()
-      ) {
-        askTabsInMain({ args: [tabId, opener], op: "popupClosed" });
-      }
-    });
-  }
+}
+
+/**
+ * Closes the page an extension closed (`browser.close-page`) where no app
+ * window has it in a tab to close: an agent's page with no tab, or one still
+ * out of sight (`page-host.ts`). A popup's tab goes with its page, as when it
+ * closes itself (`placeAgentPopups`); any other tab stays, and loads its
+ * page again once a window shows it.
+ */
+export function closePagesNoWindowShows(): void {
+  publisher.subscribe("browser.close-page", ({ targetId }) => {
+    const { isHostOf } = getBrowserViewManager();
+    const isInWindow = getAppWindows().some(({ webContents }) =>
+      isHostOf(webContents.id, targetId),
+    );
+    if (!isInWindow || !isPageInTab(targetId)) {
+      void closePage(targetId);
+    }
+  });
 }
 
 /** How long a page that was a file waits for its window to give it the tab that closes. */

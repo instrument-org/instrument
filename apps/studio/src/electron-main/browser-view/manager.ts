@@ -94,6 +94,7 @@ import { printPageToPDF } from "./print-to-pdf";
 import { captureDownloadWillBeginGuid, holdsDownloadEvent } from "./downloads";
 import {
   activateExtensionTab,
+  movePopupTab,
   registerExtensionTab,
   registerPopupTab,
   selectExtensionTab,
@@ -447,9 +448,6 @@ export interface BrowserViewManager {
     targetId: BrowserTargetId,
     listener: () => void,
   ) => () => void;
-  // Whether the window a target is in is still there: false as the window
-  // ends the page of a popup it shows, true as the popup closes itself.
-  isInWindow: (targetId: BrowserTargetId) => boolean;
   // The targets one window's renderer mounts and whether each guest has
   // attached yet. Its pool mounts a guest for every id; the UI treats only
   // attached ones as live.
@@ -772,8 +770,24 @@ function createBrowserViewManager(): BrowserViewManager {
     }
     return [...liveHosts].find((host) => host.id === id) ?? null;
   };
-  const isHostLive = (id: null | number) =>
-    [...liveHosts].some((host) => host.id === id);
+  // A popup's page ended by itself, or a page did in a window an extension
+  // opened (`closedItself`), for its window to close the tab. One that ended
+  // with its window, or as the window's pages close ahead of it, keeps its
+  // tab for when the window comes back.
+  const tellClosedItself = (entry: BrowserEntry, openerId: BrowserTargetId) => {
+    const { hostId, targetId } = entry;
+    if (
+      hostId !== null &&
+      !closingHosts.has(hostId) &&
+      [...liveHosts].some((host) => host.id === hostId)
+    ) {
+      publisher.publish("browser.popup-closed", { hostId, openerId, targetId });
+    }
+  };
+  const registerPageTab = (entry: BrowserEntry, guest: WebContents) =>
+    registerExtensionTab(guest, entry.targetId, (besideId) => {
+      tellClosedItself(entry, besideId);
+    });
   const liveGuestOf = (targetId: BrowserTargetId) => {
     const guest = entries.get(targetId)?.webContents;
     return guest && !guest.isDestroyed() ? guest : null;
@@ -1833,8 +1847,8 @@ function createBrowserViewManager(): BrowserViewManager {
     if (!entry.spare) {
       entry.disposers.add(
         popupWindow
-          ? registerPopupTab(guest, popupWindow)
-          : registerExtensionTab(guest, targetId),
+          ? registerPopupTab(guest, popupWindow, targetId)
+          : registerPageTab(entry, guest),
       );
     }
     // A tab shown before its guest came is the active one in its window, and
@@ -2007,6 +2021,13 @@ function createBrowserViewManager(): BrowserViewManager {
     // Before its events are heard, since its page may already be on its way.
     noteSignInOpened(opener.targetId, targetId, url);
     pageIdentities.goingTo(popup, url);
+    // A crash ends the popup's page with no word from it, and its tab stays,
+    // as any tab whose page crashed does, to load its address again. Heard
+    // ahead of `bindGuest`'s own listener, which closes the page.
+    let hasCrashed = false;
+    popup.once("render-process-gone", () => {
+      hasCrashed = true;
+    });
     bindGuest(entry, popup, { adopted: true });
     // Attached before its page commits, so the page reads the identity its
     // request carried (`page-identity.ts`) rather than the default.
@@ -2019,12 +2040,8 @@ function createBrowserViewManager(): BrowserViewManager {
       settlePopup(entry);
     });
     popup.once("destroyed", () => {
-      // Ended with its window, its tab stays for when the window comes back.
-      if (isHostLive(entry.hostId)) {
-        publisher.publish("browser.popup-closed", {
-          openerId: opener.targetId,
-          targetId,
-        });
+      if (!hasCrashed) {
+        tellClosedItself(entry, opener.targetId);
       }
     });
     notifyEntriesChanged();
@@ -2505,6 +2522,9 @@ function createBrowserViewManager(): BrowserViewManager {
     entry.popupSlot = null;
     window.contentView.addChildView(view);
     entry.hostId = webContentsId;
+    if (entry.webContents && !entry.webContents.isDestroyed()) {
+      movePopupTab(entry.webContents, window);
+    }
     notifyEntriesChanged();
   }
 
@@ -2618,7 +2638,7 @@ function createBrowserViewManager(): BrowserViewManager {
     entry.spare = false;
     const guest = entry.webContents;
     if (guest && !guest.isDestroyed()) {
-      entry.disposers.add(registerExtensionTab(guest, entry.targetId));
+      entry.disposers.add(registerPageTab(entry, guest));
       if (entry.shown) {
         selectExtensionTab(guest);
       }
@@ -2974,6 +2994,7 @@ function createBrowserViewManager(): BrowserViewManager {
     memoryLevel: readMemoryLevel,
     pageTabCount,
     isGuestEdited: (targetId) => isEdited(liveGuestOf(targetId)),
+    isGuestPopup: (targetId) => entries.get(targetId)?.popupView != null,
     personInputAt: (targetId) => {
       const guestId = entries.get(targetId)?.webContents?.id;
       const record = guestId === undefined ? undefined : guests.get(guestId);
@@ -3527,7 +3548,6 @@ function createBrowserViewManager(): BrowserViewManager {
       };
     },
     onTargetDestroyed,
-    isInWindow: (targetId) => hostOf(targetId) !== null,
     continueDespiteCertificate,
     reenableCertificateWarnings,
     lastLoadOf: (targetId) => {
@@ -3916,6 +3936,11 @@ function createBrowserViewManager(): BrowserViewManager {
  */
 export function getBrowserViewManager(): BrowserViewManager {
   return (managerInstance ??= createBrowserViewManager());
+}
+
+/** `movePages` over the pages open so far, making no manager where none is. */
+export function moveOpenPages(where: (hostPath: string) => string): void {
+  managerInstance?.movePages(where);
 }
 
 /**

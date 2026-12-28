@@ -16,7 +16,8 @@ import { type DeviceId } from "./device-id";
  * written by that computer alone while the app runs: awake, asleep or
  * closed, since when, and what would make a reply slow (a dark wake, a
  * battery, a locked screen, turns already running), and whether it runs
- * tasks other computers ask of it. A phone reads it to show each computer's
+ * tasks other computers ask of it. An app open with its chats stopped for
+ * good, which answers nothing, says closed. A phone reads it to show each computer's
  * state on its chat list and to let the person pick which one answers a new
  * chat, and another computer to show it in Settings; the phone writes none.
  *
@@ -50,9 +51,10 @@ export type DeviceStatus = {
    */
   inUse?: boolean;
   /**
-   * When the app was launched. A turn of this computer that last wrote
-   * before then ended with an earlier launch, whether or not its end was
-   * written, as a crash or the power going leaves it.
+   * When the app was launched, or when its chats last stopped for good
+   * while it stayed open. A turn of this computer that last wrote before
+   * then is over, whether or not its end was written, as a crash or the
+   * power going leaves it.
    */
   launchedAt?: Date;
   locked: boolean;

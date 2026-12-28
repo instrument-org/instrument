@@ -26,6 +26,8 @@ export class KeyFileError extends Error {}
 export interface KeyStore<Shape extends object> {
   /** The value as last read or set; after a read that failed, the fallback, with the file read again for the next use. */
   get<Key extends keyof Shape>(key: Key): Shape[Key];
+  /** False where the file couldn't be read, so what it holds is unknown. */
+  isRead(): boolean;
   /** Reads the file through main, in place of what the store had. */
   load(keyFiles: KeyFiles | undefined): Promise<void>;
   /**
@@ -228,6 +230,7 @@ export function keyStore<Shape extends object>({
       }
       return value[key];
     },
+    isRead: () => !readFailed,
     load: async (keyFiles) => {
       files = keyFiles;
       readFailed = false;

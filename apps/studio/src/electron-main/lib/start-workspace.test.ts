@@ -213,6 +213,9 @@ vi.mock("./workspace-host-client", () => ({
   hostClient: () => settling.host,
   isWorkspaceNotStarted: vi.fn(),
 }));
+vi.mock("./workspace-host", () => ({
+  workspaceProcessStoppedAt: () => undefined,
+}));
 vi.mock("../schedules/start-schedules", () => ({
   startSchedules: counted("startSchedules", () => ({ what: "schedules" })),
 }));

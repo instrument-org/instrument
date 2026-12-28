@@ -82,6 +82,7 @@ const setupConfig: WorkspaceConfig = {
     personInputAt: () => undefined,
     isGuestBusy: () => false,
     isGuestEdited: () => false,
+    isGuestPopup: () => false,
     discardTarget: () => Promise.resolve(),
     contentBlocking: () => Promise.resolve({ task: true, workspace: true }),
     tabSound: () => Promise.resolve({ state: "silent" }),

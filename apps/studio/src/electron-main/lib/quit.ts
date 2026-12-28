@@ -154,6 +154,60 @@ export function withdrawQuitApproval() {
 }
 
 /**
+ * Settles while no quit is under way: at once where none is, else once the
+ * one approved is taken back (`withdrawQuitApproval`). Never where that one
+ * goes on to its teardown, which ends in `app.exit`.
+ */
+export function whenNoQuitUnderWay(): Promise<void> {
+  return new Promise((resolve) => {
+    if (!quit || !isQuitUnderWay()) {
+      resolve();
+      return;
+    }
+    const watching = quit.subscribe((state) => {
+      if (!state.hasTag("approved")) {
+        watching.unsubscribe();
+        resolve();
+      }
+    });
+  });
+}
+
+/**
+ * Makes `work`, which asks the `quitUnderWay` it is handed between its
+ * steps and stops where a quit is, and makes it again once a quit that cut
+ * it short is taken back, so the app that goes on running has all of it.
+ * Each step has to be safe to make again. What it throws under a quit is
+ * dropped with the rest of that try. Where the quit goes on, this never
+ * settles.
+ */
+export async function againOnceQuitWithdrawn(
+  work: (quitUnderWay: () => boolean) => Promise<void>,
+): Promise<void> {
+  for (;;) {
+    // In an object, so what `quitUnderWay` set is read after the work.
+    const tried = { cutShort: false };
+    const quitUnderWay = () => {
+      const isUnderWay = isQuitUnderWay();
+      tried.cutShort ||= isUnderWay;
+      return isUnderWay;
+    };
+    try {
+      await work(quitUnderWay);
+    } catch (error) {
+      quitUnderWay();
+      if (!tried.cutShort) {
+        throw error;
+      }
+    }
+    if (!tried.cutShort) {
+      return;
+    }
+    await whenNoQuitUnderWay();
+  }
+}
+
+/**
  * What `before-quit` reports: approval if it is still needed, then the
  * teardown that ends in `app.exit`. Repeats while either runs are ignored.
  *

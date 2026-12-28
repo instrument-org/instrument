@@ -988,7 +988,7 @@ async function updateProjectNow(
   if (moved) {
     // Before anything else can be asked of the folder: a rule closing one
     // inside it holds only at the path it names.
-    await movePermissionPaths(moved).catch(report);
+    await movePermissionPaths([moved]).catch(report);
     tellApp({ ...moved, type: "projectFolderMoved" });
     primary = moved.to;
     if (home === undefined) {

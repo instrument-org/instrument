@@ -243,6 +243,67 @@ describe("downloadToRead", () => {
     await expect(again).resolves.toBe(true);
   });
 
+  it("gives a turn back from two files that never arrive, once each, and refuses the rest once they hold every turn", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout"] });
+    const open = fs.open.bind(fs);
+    const arrive = new Map<unknown, () => void>();
+    const opens = vi.spyOn(fs, "open").mockImplementation(async (...args) => {
+      if (path.basename(String(args[0])).startsWith("stuck")) {
+        await new Promise<void>((resolve) => arrive.set(args[0], resolve));
+      }
+      return open(...args);
+    });
+    const opened = async (count: number) => {
+      await vi.waitFor(() => {
+        expect(opens).toHaveBeenCalledTimes(count);
+      });
+    };
+    const stand = () => vi.advanceTimersByTimeAsync(6 * 60 * 1000);
+    const [note, picture, late, ...stuck] = await Promise.all(
+      ["note.md", "a.png", "late.md", ...Array(6).keys()].map((name) =>
+        fileOf(typeof name === "number" ? `stuck-${name}.png` : name),
+      ),
+    );
+    const reads = stuck.slice(0, 4).map((file) => downloadToRead(file));
+    await opened(4);
+    const waits = [note, picture].map((file) => downloadToRead(file!));
+    await stand();
+    await expect(Promise.all(waits)).resolves.toEqual([true, true]);
+
+    // Two more take the turns given back, and then every one is held.
+    reads.push(...stuck.slice(4).map((file) => downloadToRead(file)));
+    await opened(8);
+    const inLine = Promise.allSettled([downloadToRead(late!)]);
+    await stand();
+    expect((await inLine)[0].status).toBe("rejected");
+    await expect(downloadToRead(late!)).rejects.toThrow("turn");
+    expect(opens).toHaveBeenCalledTimes(8);
+
+    // One arriving gives a turn back for the next.
+    arrive.get(stuck[0])!();
+    await reads[0];
+    await expect(downloadToRead(late!)).resolves.toBe(true);
+
+    for (const file of stuck) {
+      arrive.get(file)!();
+    }
+    await Promise.all(reads);
+    vi.useRealTimers();
+    // The turns are back to four.
+    opens.mockRestore();
+    const held = holdOpens();
+    const again = [...stuck].map((file) => downloadToRead(file));
+    await vi.waitFor(() => {
+      expect(held.spy).toHaveBeenCalledTimes(4);
+    });
+    for (let tick = 0; tick < 5; tick += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    expect(held.spy).toHaveBeenCalledTimes(4);
+    await held.releaseAll(6);
+    await Promise.all(again);
+  });
+
   it("fails as the read does, and gives its turn back", async () => {
     const files = await Promise.all(
       ["a", "b", "c", "d", "e"].map((name) => fileOf(`${name}.png`)),

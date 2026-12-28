@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { publisher } from "../../rpc/publisher";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
+import { type WorkspaceConfig } from "../../types";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { loadModelPicks, modelPicks } from "../settings/model-picks";
 import { DEVICE_B } from "../records/test-records";
@@ -14,21 +15,31 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { workspacePlaces } from "../workspace-places";
 import { type HostedState } from "../workspace-host/main-state/hosted";
 import { connectAccount } from "./account-check";
+import { loadChatGPTAccounts } from "./chatgpt-account";
 import { effectiveDefaultModelURI } from "./default-model";
+import { loadGrokAccounts } from "./grok-account";
 import { setFirstMediaModels } from "./media-model";
 import { startMovingDefaultModel } from "./move-default-model";
+import {
+  accountConnections,
+  keyConnections,
+  loadProviderConnections,
+} from "./provider-connections";
 
 type Provider = "claude-account" | "instrument" | "openrouter";
 
 const state = vi.hoisted(() => ({
   connected: [] as string[],
   failing: [] as string[],
+  isClaudeRead: true,
   isMarkUnreadable: false,
   isMarkUnwritable: false,
   isPlatformSilent: false,
   /** The connections whose list was asked for and failed. */
   refused: [] as string[],
   reported: [] as unknown[],
+  /** Runs as a list is made of the connections there were as it began. */
+  whileListing: () => {},
 }));
 
 vi.mock(import("../reporter"), async (importOriginal) => ({
@@ -59,8 +70,9 @@ vi.mock(
   import("@instrument-org/ai-gateway/electron"),
   async (importOriginal) => ({
     ...(await importOriginal()),
-    fetchModelResultsForProviders: ((configs: { type: string }[]) =>
-      Promise.resolve(
+    fetchModelResultsForProviders: ((configs: { type: string }[]) => {
+      state.whileListing();
+      return Promise.resolve(
         configs.map((config) => {
           if (state.failing.includes(config.type)) {
             state.refused.push(config.type);
@@ -73,7 +85,8 @@ vi.mock(
             ),
           };
         }),
-      )) as never,
+      );
+    }) as never,
   }),
 );
 
@@ -145,11 +158,13 @@ const previous = getWorkspaceConfig();
 beforeEach(async () => {
   state.connected = [];
   state.failing = [];
+  state.isClaudeRead = true;
   state.isMarkUnreadable = false;
   state.isMarkUnwritable = false;
   state.isPlatformSilent = false;
   state.refused = [];
   state.reported = [];
+  state.whileListing = () => {};
   hosted = { available: {}, searchForEveryModel: false };
   const claudeRead = new Promise<void>((resolve) => {
     readClaude = resolve;
@@ -168,7 +183,7 @@ beforeEach(async () => {
         ),
     },
     claudeAccount: {
-      isRead: () => true,
+      isRead: () => state.isClaudeRead,
       status: () =>
         Promise.resolve({
           accounts: [{ id: "claude-account", kind: "signed-in" }],
@@ -179,11 +194,15 @@ beforeEach(async () => {
       // `as never`: only what a check reads of an account.
     } as never,
     getAIProviderConfigs: () =>
-      state.connected.map((type) => ({
-        cacheIdentifier: type,
-        id: type,
-        type,
-      })) as never,
+      [
+        ...state.connected.map((type) => ({
+          cacheIdentifier: type,
+          id: type,
+          type,
+        })),
+        ...accountConnections(),
+        ...keyConnections(),
+      ] as never,
     rootDir: WorkspaceDirSchema.parse(path.join(dir.path, "workspace")),
     userDataDir: AbsolutePathSchema.parse(path.join(dir.path, "user-data")),
     workspaceMachineDir: AbsolutePathSchema.parse(
@@ -199,6 +218,11 @@ afterEach(async () => {
   await closeHeldStores();
   setWorkspaceConfig(previous);
   vi.useRealTimers();
+  await Promise.all([
+    loadProviderConnections(undefined),
+    loadChatGPTAccounts({}),
+    loadGrokAccounts({}),
+  ]);
 });
 
 describe("what moves the default model", () => {
@@ -588,6 +612,126 @@ describe("what moves the default model", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     await vi.waitFor(() => {
       expect(defaultURI()).toBe(auto.uri);
+    });
+  });
+
+  /** A key file main can't read, then one it can, as another program lets go of it. */
+  const heldKeyFile = () => {
+    let isHeld = true;
+    const keyFiles: NonNullable<WorkspaceConfig["keyFiles"]> = {
+      canSave: () => Promise.resolve(true),
+      read: () =>
+        isHeld
+          ? Promise.reject(new Error("EBUSY"))
+          : Promise.resolve({ kind: "none" }),
+      write: () => Promise.resolve({ saved: true }),
+    };
+    return {
+      keyFiles,
+      letGo: () => {
+        isHeld = false;
+      },
+    };
+  };
+
+  it.each<{ hold: () => Promise<() => void>; what: string }>([
+    {
+      hold: () => {
+        state.isClaudeRead = false;
+        return Promise.resolve(() => {
+          state.isClaudeRead = true;
+        });
+      },
+      what: "Claude Code",
+    },
+    {
+      hold: async () => {
+        const { keyFiles, letGo } = heldKeyFile();
+        await loadProviderConnections(keyFiles);
+        return letGo;
+      },
+      what: "the saved keys",
+    },
+    {
+      hold: async () => {
+        const { keyFiles, letGo } = heldKeyFile();
+        await loadChatGPTAccounts({ keyFiles });
+        return letGo;
+      },
+      what: "the ChatGPT accounts",
+    },
+    {
+      hold: async () => {
+        const { keyFiles, letGo } = heldKeyFile();
+        await loadGrokAccounts({ keyFiles });
+        return letGo;
+      },
+      what: "the Grok accounts",
+    },
+  ])(
+    "leaves a sign-out to follow while $what couldn't be read",
+    async ({ hold }) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      await defaultIs("person", auto.uri);
+      const letGo = await hold();
+      hosted = { ...hosted, signInChange: { at: 1000, to: "signed-out" } };
+      readClaude();
+      start();
+      await new Promise(setImmediate);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await new Promise(setImmediate);
+      expect(defaultURI()).toBe(auto.uri);
+
+      letGo();
+      state.connected = ["openrouter"];
+      await vi.advanceTimersByTimeAsync(60_000);
+      await vi.waitFor(() => {
+        expect(defaultURI()).toBe(keyModel.uri);
+      });
+      expect(state.reported).toEqual([]);
+    },
+  );
+
+  it("leaves a sign-out to follow where Claude Code is read while the models are listed", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await defaultIs("person", auto.uri);
+    state.connected = ["instrument"];
+    state.isClaudeRead = false;
+    state.whileListing = () => {
+      state.isClaudeRead = true;
+      state.connected = ["claude-account"];
+    };
+    hosted = { ...hosted, signInChange: { at: 1000, to: "signed-out" } };
+    readClaude();
+    start();
+    await vi.waitFor(() => {
+      expect(state.isClaudeRead).toBe(true);
+    });
+    expect(defaultURI()).toBe(auto.uri);
+
+    // Advanced at each look, since the next try is set only once this one ends.
+    await vi.waitFor(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(defaultURI()).toBe(sonnet.uri);
+    });
+  });
+
+  it("fills it at the start once a connection that couldn't be listed then can", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    state.connected = ["openrouter"];
+    state.failing = ["openrouter"];
+    readClaude();
+    start();
+    await vi.waitFor(() => {
+      expect(state.refused).toEqual(["openrouter"]);
+    });
+    await new Promise(setImmediate);
+    expect(defaultURI()).toBeUndefined();
+
+    state.failing = [];
+    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.waitFor(() => {
+      expect(defaultURI()).toBe(keyModel.uri);
     });
   });
 

@@ -15,9 +15,26 @@ export const CLOUD_DOWNLOAD_MAX_BYTES = 50 * 1024 * 1024;
 /** How many files download at once, so a chat opening many does not take every disk thread. */
 const AT_ONCE = 4;
 
+/**
+ * How many reads a service has stopped delivering may go on past the turns
+ * they gave back. A read can't be stopped and holds its thread, so with the
+ * turns this leaves two of main's eight (`THREAD_POOL_SIZES`) for the files
+ * already here.
+ */
+const STALLED_PAST_TURNS = 2;
+
 let downloading = 0;
 /** The files waiting their turn, the first asked for first. */
-const waiting: { filePath: string; start: () => void }[] = [];
+const waiting: {
+  filePath: string;
+  refuse: (reason: Error) => void;
+  start: () => void;
+}[] = [];
+/**
+ * The files being read, each with whether its read still holds a turn and
+ * whether it has stood still for {@link STALLED_MS}.
+ */
+const reading = new Map<string, { hasTurn: boolean; isStalled: boolean }>();
 /**
  * The files being downloaded or waiting their turn, each asked for once
  * however many read it, with how many still want it: one waiting its turn is
@@ -61,9 +78,10 @@ export async function downloadFromCloud(
  * delivers it. One past {@link CLOUD_DOWNLOAD_MAX_BYTES} is asked of the
  * service and takes no turn, which it would keep from every other file for as
  * long as it takes; only where the service refuses is it read like the rest.
- * Rejects as the read would where the file can't be downloaded, and once
- * `signal` says whoever asked has gone, which takes a file nobody else wants
- * out of the line. Whether it had to be downloaded.
+ * Rejects as the read would where the file can't be downloaded, where the
+ * reads of files that never arrive have every turn (`giveStalledTurnsBack`),
+ * and once `signal` says whoever asked has gone, which takes a file nobody
+ * else wants out of the line. Whether it had to be downloaded.
  */
 export async function downloadToRead(
   filePath: string,
@@ -185,6 +203,8 @@ async function download(filePath: string, signal?: AbortSignal): Promise<void> {
 /** Reads a file's first byte in its turn, which is what makes its service download the whole file. */
 async function readFirstByte(filePath: string): Promise<void> {
   await takeTurn(filePath);
+  const read = { hasTurn: true, isStalled: false };
+  reading.set(filePath, read);
   track(filePath);
   try {
     const handle = await fs.open(filePath, "r");
@@ -194,7 +214,12 @@ async function readFirstByte(filePath: string): Promise<void> {
       await handle.close();
     }
   } finally {
-    endTurn();
+    reading.delete(filePath);
+    if (read.hasTurn) {
+      endTurn();
+    }
+    // Its place past the turns is free for another that stands still.
+    giveStalledTurnsBack();
     untrack(filePath);
   }
 }
@@ -204,9 +229,12 @@ async function takeTurn(filePath: string) {
     downloading += 1;
     return;
   }
+  if (isEveryTurnStalled()) {
+    throw noTurnLeft();
+  }
   // The turn is handed over by `endTurn`, which leaves the count as it is.
-  await new Promise<void>((start) => {
-    waiting.push({ filePath, start });
+  await new Promise<void>((start, refuse) => {
+    waiting.push({ filePath, refuse, start });
   });
 }
 
@@ -219,9 +247,38 @@ function endTurn() {
   }
 }
 
+/**
+ * Gives the turns of reads that stand still to the files waiting, for as
+ * many as {@link STALLED_PAST_TURNS} allows. With every turn left held by
+ * one, nothing would ever start the files in line, so they are refused.
+ */
+function giveStalledTurnsBack() {
+  for (const read of reading.values()) {
+    const past = [...reading.values()].filter((other) => !other.hasTurn);
+    if (read.isStalled && read.hasTurn && past.length < STALLED_PAST_TURNS) {
+      read.hasTurn = false;
+      endTurn();
+    }
+  }
+  if (isEveryTurnStalled()) {
+    for (const { refuse } of waiting.splice(0)) {
+      refuse(noTurnLeft());
+    }
+  }
+}
+
+function isEveryTurnStalled() {
+  const held = [...reading.values()].filter(({ hasTurn }) => hasTurn);
+  return held.length >= AT_ONCE && held.every(({ isStalled }) => isStalled);
+}
+
+function noTurnLeft() {
+  return new Error("Files that never arrive hold every download's turn");
+}
+
 /** How often the system is asked how far each download has got, while any is under way. */
 const PROGRESS_EVERY_MS = 500;
-/** How long a download may stand still before it is no longer followed: one the service never makes. */
+/** How long a download may stand still before it is no longer followed and its turn goes to another file: one the service never makes. */
 const STALLED_MS = 5 * 60 * 1000;
 
 /** A download under way and how much of the file is here, 0 to 100. */
@@ -320,6 +377,11 @@ async function follow() {
         }
         if (Date.now() - entry.movedAt > STALLED_MS) {
           untrack(filePath);
+          const read = reading.get(filePath);
+          if (read) {
+            read.isStalled = true;
+            giveStalledTurnsBack();
+          }
         }
         return false;
       }),

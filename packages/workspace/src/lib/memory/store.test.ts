@@ -24,6 +24,7 @@ import {
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { installFileChecks } from "../workspace-files";
 import { workspacePlaces } from "../workspace-places";
+import { workspaceLayout } from "../workspace-layout";
 import { heldStore } from "../synced-store/held-stores";
 import {
   readMemoryCleanUpSince,
@@ -520,13 +521,20 @@ describe("memory that can't be looked at", () => {
   });
 
   it("throws while the workspace is away, which says nothing of what it has", async () => {
-    await fs.rename(root, `${root}-away`);
-    try {
-      await expect(listMemories(dir)).rejects.toThrow("ENOENT");
-      await expect(readMemory(dir, "roofer")).rejects.toThrow("ENOENT");
-    } finally {
-      await fs.rename(`${root}-away`, root);
-    }
+    // Its record and `Memory/`, as neither is there on a disk unplugged: Windows
+    // renames no folder with a file open in it.
+    await fs.rm(workspaceLayout(root).identityFile);
+    await fs.rm(dir, { recursive: true });
+
+    await expect(listMemories(dir)).rejects.toThrow("ENOENT");
+    await expect(readMemory(dir, "roofer")).rejects.toThrow("ENOENT");
+  });
+
+  it("throws where a sync service took the workspace's files and left its folders", async () => {
+    await fs.rm(workspaceLayout(root).identityFile);
+    await fs.rm(path.join(dir, "roofer.md"));
+
+    await expect(listMemories(dir)).rejects.toThrow("away");
   });
 
   it.skipIf(process.platform === "win32")(

@@ -5,9 +5,11 @@ import { SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { writeBaseline, writeMessage } from "../test/helpers/told-history";
+import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
 import { saveNote, type WakePart } from "./chat/wake-queue";
 import { ensureChatSession } from "./create-session";
 import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
+import { workspacePlaces } from "./workspace-places";
 
 afterEach(async () => {
   await forgetMemory(memoryDir(), "home-town");
@@ -21,6 +23,7 @@ const RUN: WakePart = {
 /** A chat told of its computer and an empty memory, and the message a wake of it starts a turn with. */
 async function told(name: string) {
   const { chatId, services } = createMockChatConfig(ChatIdSchema.parse(name));
+  await writeWorkspaceRecord(workspacePlaces().rootDir);
   const sessionId = (await ensureChatSession(chatId))._unsafeUnwrap().id;
   await writeBaseline(chatId, sessionId, {
     apps: {

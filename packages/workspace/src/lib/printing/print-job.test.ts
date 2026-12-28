@@ -41,6 +41,11 @@ vi.mock(import("./printers"), async (importOriginal) => ({
     Promise.resolve(new Map([["Office_Laser-12", cups.ended]])),
   printJobs: () => Promise.resolve([]),
 }));
+// Windows' own list, which PowerShell takes seconds to start and read.
+vi.mock(import("./windows"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  newestWindowsJob: () => Promise.resolve(undefined),
+}));
 
 beforeEach(() => {
   cups.ended = "completed";

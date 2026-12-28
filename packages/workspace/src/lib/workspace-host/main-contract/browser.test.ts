@@ -107,6 +107,7 @@ function makeConfig() {
     isGuestAsleep: (target) => target === targetId,
     isGuestBusy: () => false,
     isGuestEdited: (target) => target === targetId,
+    isGuestPopup: () => false,
     listTargets: () =>
       Promise.resolve([
         { id: targetId, title: "Page", type: "page", url: guest.url },

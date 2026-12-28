@@ -424,10 +424,10 @@ console.log(child.stdout.trim());`),
     );
     expect(runs.filter((run) => run.args[0] === "snapshot")).toEqual([]);
     expect(followUp.scripted).toBe(true);
-    expect(followUp.takeNews()).toEqual([
+    expect(followUp.takeNews("")).toEqual([
       `The page in tab ${from} opened https://example.com/receipt as a popup, which is a new tab of this chat, tab_01M5Q2CY3JB5G7KJVE1QA1HK0B: \`agent-browser tab tab_01M5Q2CY3JB5G7KJVE1QA1HK0B\` switches to it.`,
     ]);
-    expect(followUp.takeNews()).toEqual([]);
+    expect(followUp.takeNews("")).toEqual([]);
 
     // The page as the whole call left it, read once.
     const page = await followUp.take(new AbortController().signal);

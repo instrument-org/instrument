@@ -5,7 +5,10 @@ import { promisify } from "node:util";
 import { z } from "zod";
 
 import { type HostFiles } from "../../host-files";
-import { type FinderEntry, FinderEntrySchema } from "../../chat/finder-entries";
+import {
+  type FinderEntry,
+  FinderEntrySchema,
+} from "../../../schemas/finder-entry";
 import { isRefusedFile } from "../../refused-files";
 import { keptByNameOnly } from "../../workspace-files";
 import { cloudServiceFrom } from "../main-state/files";

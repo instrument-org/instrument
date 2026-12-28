@@ -4,11 +4,7 @@ export {
   cloudServiceFolders,
   computerPlaces,
 } from "../lib/chat/computer-places";
-export {
-  type FinderEntry,
-  FinderEntrySchema,
-  resolveThroughAliases,
-} from "../lib/chat/finder-entries";
+export { resolveThroughAliases } from "../lib/chat/finder-entries";
 export { watchFolder } from "../lib/folder-watch";
 export { getMimeType } from "../lib/get-mime-type";
 export { ownFolder } from "../lib/own-file";

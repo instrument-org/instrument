@@ -355,15 +355,20 @@ export function stopHost(): void {
 }
 
 /**
- * Settles with the running workspace once a run of its host process has
- * started: with the started run's own client, which fails once that run
- * ends, after which this settles with the next run's.
+ * Settles once a run of the workspace's host process has started: with the
+ * run's own client, which fails once that run ends, after which this
+ * settles with the next run's, and the run's number. The number is what
+ * tells one run from another: each await of an oRPC client hands on a proxy
+ * of its own, so no two clients are equal, even of one run.
  */
-export async function whenHostReady(): Promise<HostClient> {
+export async function whenHostReady(): Promise<{
+  client: HostClient;
+  run: number;
+}> {
   for (;;) {
     const started = currentRun("started");
     if (started) {
-      return clientOfOneRun(started);
+      return { client: clientOfOneRun(started), run: started.run };
     }
     refuseHostLoop("its start");
     await new Promise<void>((resolve) => {

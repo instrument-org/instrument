@@ -18,6 +18,7 @@ import {
 import { channelPair } from "../local-records/copier-protocol";
 import { localRecordsLayout } from "../local-records/local-layout";
 import { newDeviceId } from "../records/device-id";
+import { noteMovesAhead } from "../rewrite-stored-paths";
 import { workspaceLayout } from "../workspace-layout";
 import { WorkspaceNotStartedError } from "../workspace-not-started-error";
 import {
@@ -410,6 +411,38 @@ describe("the host's boot", () => {
         expect.objectContaining({ message: "workspace.chats.byId ok" }),
       ]),
       chatId: id,
+    });
+  });
+
+  it("closes a folder at its new name before the workspace runs, for a move no run before answered", async () => {
+    const main = makeMain();
+    const moved = path.join(dir.path, "Old taxes");
+    fs.mkdirSync(moved);
+    const permissions = path.join(
+      main.machineDir,
+      WORKSPACE_MACHINE_ENTRIES.permissions,
+    );
+    fs.writeFileSync(
+      permissions,
+      JSON.stringify({
+        folders: [
+          {
+            addedAt: new Date(0),
+            level: "never",
+            path: path.join(dir.path, "Taxes"),
+          },
+        ],
+      }),
+    );
+    noteMovesAhead(main.machineDir, [
+      { from: path.join(dir.path, "Taxes"), to: moved },
+    ]);
+    const { sendMainState, start } = await bootHost(main, 2);
+
+    await Promise.all([start(), sendMainState()]);
+
+    expect(JSON.parse(fs.readFileSync(permissions, "utf8"))).toMatchObject({
+      folders: [{ level: "never", path: moved }],
     });
   });
 

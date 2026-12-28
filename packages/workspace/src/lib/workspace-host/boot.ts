@@ -50,6 +50,7 @@ import { loadChatGPTAccounts } from "../model-access/chatgpt-account";
 import { startDeviceModels } from "../model-access/device-models";
 import { loadGrokAccounts } from "../model-access/grok-account";
 import { setFirstMediaModels } from "../model-access/media-model";
+import { followMovesAhead } from "../permissions/move-permission-paths";
 import { loadModelCaches } from "../model-access/model-caches";
 import { loadModelRoutes } from "../model-access/model-routes";
 import { startMovingDefaultModel } from "../model-access/move-default-model";
@@ -182,6 +183,7 @@ export async function startInHost(): Promise<void> {
   await setAsideDamagedRecords(values);
   // The chats are read in the local records the copier copies.
   installPlaces(workspacePlacesOf(values, { isCopied: true }));
+  await followMovesAhead(values.workspaceMachineDir);
   const { keyFiles } = main.models;
   const [modelCaches] = await Promise.all([
     loadModelCaches({ log: console, userDataDir: values.userDataDir }),

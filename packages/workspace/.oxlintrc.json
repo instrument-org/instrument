@@ -190,7 +190,7 @@
         "src/lib/setting-changes.ts": 1,
         "src/lib/settings/settings-store.test.ts": 3,
         "src/lib/shell-commands/agent-browser-tabs.test.ts": 4,
-        "src/lib/shell-commands/agent-browser.test.ts": 6,
+        "src/lib/shell-commands/agent-browser.test.ts": 7,
         "src/lib/shell-commands/agent-browser.ts": 2,
         "src/lib/shell-commands/app-call.test.ts": 3,
         "src/lib/shell-commands/app-catalog.test.ts": 6,
@@ -279,13 +279,14 @@
         "src/rpc/routes/window.test.ts": 3,
         "src/test/helpers/answer-tabs.ts": 3,
         "src/test/helpers/config-over-port.ts": 1,
-        "src/test/helpers/host-client-in-process.test.ts": 2,
+        "src/test/helpers/host-client-in-process.test.ts": 3,
         "src/test/helpers/mock-chat-config.ts": 3,
         "src/test/helpers/recorded-actions.ts": 2,
         "src/test/helpers/system-temp.ts": 2,
         "src/test/helpers/tabless-pages-host.ts": 2,
         "src/test/helpers/use-places.ts": 4,
         "src/test/setup.ts": 3,
+        "src/tools/bash-browser-notes.test.ts": 1,
         "src/tools/connect-app.test.ts": 14,
         "src/tools/connect-app.ts": 1,
         "src/tools/generate-image.ts": 1,
@@ -712,7 +713,7 @@
             // answering the default for ENOENT alone, or mark a best-effort
             // one with a disable comment and its reason, then lower the
             // file's count.
-            "src/lib/actions/log.ts": 3,
+            "src/lib/actions/log.ts": 2,
             "src/lib/activity/log-file.ts": 1,
             "src/lib/agent-browser-cleanup.ts": 2,
             "src/lib/apps/directory-icon.ts": 1,

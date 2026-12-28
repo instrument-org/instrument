@@ -5,6 +5,7 @@ import {
 import { isQuitUnderWay } from "@/electron-main/lib/quit";
 import { type DeviceId } from "@instrument-org/workspace/device";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
+import { rewriteStores } from "@instrument-org/workspace/launch";
 import {
   type LaunchUpgrades,
   chatsOnDatabaseAlone,
@@ -41,12 +42,18 @@ import { getOpenedWithoutRecords } from "./workspace-run";
  * writer, the chats withheld, the stores Studio keeps that hold paths,
  * Help's notices, the log, the reporter, the quit and the boot's timings).
  * A quit approved while they run ends them between steps (`isQuitUnderWay`),
- * its teardown stopping the host they ask; a step with work runs with the
+ * its teardown stopping the host they ask, and one taken back has them made
+ * again (`againOnceQuitWithdrawn`); a step with work runs with the
  * update on the quit's list of reasons (`withQuitReason`).
+ *
+ * Windows open while these run, so the pages open in them (`movePages`) are
+ * sent where a folder went ahead of the tabs that show them, as for a
+ * renamed project (`followProjectFolder`).
  */
 export function launchUpgrades(
   deviceId: DeviceId,
   rootDir: string,
+  movePages: (where: (hostPath: string) => string) => void,
 ): LaunchUpgrades {
   return {
     appVersion: app.getVersion(),
@@ -63,7 +70,21 @@ export function launchUpgrades(
     },
     openedWithoutRecords: getOpenedWithoutRecords(),
     quitUnderWay: isQuitUnderWay,
-    rewriteStoredPaths: rewriteAppStoredPaths,
+    rewriteStoredPaths: (moved) => [
+      ...rewriteStores(
+        new Map([
+          [
+            "open pages",
+            ({ where }) => {
+              movePages(where);
+              return [];
+            },
+          ],
+        ]),
+        moved,
+      ),
+      ...rewriteAppStoredPaths(moved),
+    ],
     rootDir,
     runEndedUnder,
     settleDrafts,
@@ -86,7 +107,8 @@ export function launchStoreUpgrades(
   rootDir: string,
 ): LaunchUpgrades {
   return {
-    ...launchUpgrades(deviceId, rootDir),
+    // These move no folder, so there is no page to send anywhere.
+    ...launchUpgrades(deviceId, rootDir, () => undefined),
     migrations: hostClient().internal.control.bootMigrations,
   };
 }

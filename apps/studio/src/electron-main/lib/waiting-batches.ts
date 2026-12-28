@@ -12,13 +12,16 @@ import path from "node:path";
  * launch appends to a file of its own, a line per batch with when main
  * received it, so a line cut off by the process ending loses that batch
  * alone; the next launch to open the store applies every launch's file in
- * order, after its own upgrades, and deletes each once it is applied.
+ * order, after its own upgrades, and deletes each once it is applied. A quit
+ * keeps the drafts it could not save the same way (`saveUnsavedDrafts`).
  */
 
 /** A batch kept for its store, with when main received it, in ms. */
 export interface HeldBatch<Op> {
   at: number;
   batch: OpBatch<Op>;
+  /** The file it was kept in, one for each launch. */
+  file: string;
   /** Whether a launch before this one received it. */
   isEarlier: boolean;
 }
@@ -86,7 +89,7 @@ export function waitingBatches<Op>(
         for (const line of text.split("\n")) {
           const read = heldOf<Op>(line);
           if (read !== undefined) {
-            held.push({ ...read, isEarlier });
+            held.push({ ...read, file, isEarlier });
           }
         }
       }
@@ -112,7 +115,7 @@ export function waitingBatches<Op>(
 
 function heldOf<Op>(
   line: string,
-): Omit<HeldBatch<Op>, "isEarlier"> | undefined {
+): Omit<HeldBatch<Op>, "file" | "isEarlier"> | undefined {
   try {
     const value: unknown = JSON.parse(line);
     if (

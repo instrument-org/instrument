@@ -755,6 +755,9 @@ export function createDraftStore({
 
     snapshot,
 
+    /** The drafts whose last write failed, which only this store has as they are. */
+    unsaved: () => drafts.filter((draft) => unsaved.has(draft.id)),
+
     /**
      * Writes bytes pasted into a draft with no file behind them into the
      * draft's own folder, under their own name, so the draft keeps them past

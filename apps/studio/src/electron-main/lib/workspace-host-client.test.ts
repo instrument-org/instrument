@@ -254,7 +254,7 @@ describe("main's link to each run of the host process", () => {
       folders: [],
     });
     let ready: HostClient | undefined;
-    void host.whenHostReady().then((client) => {
+    void host.whenHostReady().then(({ client }) => {
       ready = client;
     });
 
@@ -300,14 +300,14 @@ describe("main's link to each run of the host process", () => {
     void host.bindHostRun(first.bind);
     host.noteHostStarted(1);
     expect(
-      await (await host.whenHostReady()).internal.chats.listProjects(),
+      await (await host.whenHostReady()).client.internal.chats.listProjects(),
     ).toBe("run 1");
     const held = host.hostClient().internal.tray.view();
 
     // The run ended: its process is gone before its port has closed.
     host.emitHostEnd({ pid: 1, reason: "crashed", run: 1 });
     let ready: HostClient | undefined;
-    void host.whenHostReady().then((client) => {
+    void host.whenHostReady().then(({ client }) => {
       ready = client;
     });
     let answered: unknown;

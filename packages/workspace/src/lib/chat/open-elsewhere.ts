@@ -146,6 +146,16 @@ function mayGoOn({ state }: Computer, now: Date): boolean {
   );
 }
 
+/** Whether another computer that is awake has a turn of the session under way. */
+export async function hasAwakeTurnElsewhere(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+): Promise<boolean> {
+  return (await openTurnsElsewhere(chatId, sessionId)).some(
+    ({ computer }) => computer.state.kind === "awake",
+  );
+}
+
 /** How often a wake looks at whether the computer on the chat's turn is done with it. */
 const LOOK_MS = ms("2 seconds");
 
@@ -160,9 +170,7 @@ export async function turnsElsewhereOver(
   sessionId: StoreId.Session,
 ): Promise<void> {
   while (
-    (await openTurnsElsewhere(chatId, sessionId)).some(
-      ({ computer }) => computer.state.kind === "awake",
-    ) &&
+    (await hasAwakeTurnElsewhere(chatId, sessionId)) &&
     !isWorking(workspace, chatId, sessionId)
   ) {
     await sleep(LOOK_MS, undefined, { ref: false });

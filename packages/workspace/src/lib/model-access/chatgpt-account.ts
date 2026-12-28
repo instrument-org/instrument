@@ -200,6 +200,11 @@ export function chatGPTAccountProviderConfigs(): AIGatewayProviderConfig.Type[] 
   });
 }
 
+/** Whether the ChatGPT accounts kept here could be read: until they are, one signed in may be missing from what lists them. */
+export function chatGPTAccountsRead(): boolean {
+  return getStore().isRead();
+}
+
 /** Everyone a ChatGPT account kept here names, signed in or not. */
 export function chatGPTAccountPeople(): AccountPerson[] {
   return registrations().flatMap((registration) =>

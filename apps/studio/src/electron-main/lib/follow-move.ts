@@ -20,6 +20,9 @@ import { type AgentReader } from "./follow-agent";
  * tabs are left alone, since the Files tab a rename is made in follows it
  * itself (`files-step.ts`). The file has moved by now, so a store that fails
  * is logged and the rest still follow.
+ *
+ * The permissions are the host's, which writes them itself for a project's
+ * folder and as `followInPermissions` asks for a move made in Files.
  */
 export function followMove(from: string, to: string) {
   const where = (hostPath: string) => pathAfterMove(hostPath, { from, to });

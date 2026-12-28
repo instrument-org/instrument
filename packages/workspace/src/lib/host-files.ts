@@ -1,7 +1,7 @@
 import type { Stats } from "node:fs";
 
 import type { CloudService } from "../schemas/cloud-service";
-import type { FinderEntry } from "./chat/finder-entries";
+import type { FinderEntry } from "../schemas/finder-entry";
 
 /**
  * What the system says of the person's files and drives, and of the apps

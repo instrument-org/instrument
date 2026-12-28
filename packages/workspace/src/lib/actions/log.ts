@@ -97,15 +97,24 @@ function keepLines(file: string, keeps: (line: string) => boolean) {
   fs.renameSync(copy, file);
 }
 
-/** The day files in `dir`, oldest first. */
-function dayFiles(dir: string): { file: string; start: number }[] {
-  let names: string[];
+interface DayFile {
+  file: string;
+  start: number;
+}
+
+/** The day files in `dir`, oldest first, and none where it can't be listed. */
+function dayFiles(dir: string): DayFile[] {
   try {
-    names = fs.readdirSync(dir);
+    return listDayFiles(dir);
   } catch {
     return [];
   }
-  return names
+}
+
+/** The day files in `dir`, oldest first. Throws where it can't be listed, as where it isn't there. */
+function listDayFiles(dir: string): DayFile[] {
+  return fs
+    .readdirSync(dir)
     .flatMap((name) => {
       const start = dayStartOf(name);
       return start === undefined ? [] : [{ file: path.join(dir, name), start }];
@@ -521,26 +530,35 @@ function actionOf(line: string): LoggedAction | undefined {
   }
 }
 
+function isMissing(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
+}
+
 /**
  * The newest action `which` picks from the log in `machineDir`, read from the
  * newest day back until one has it. Takes the folder rather than the running
- * workspace's log, so any process can ask. Rejects on a day it can't read,
- * since an older day's answer could then be out of date.
+ * workspace's log, so any process can ask. Rejects where it can't list the
+ * folder or read a day, since what it has not read could be the newest.
  */
 export async function newestActionIn(
   machineDir: string,
   which: (action: LoggedAction) => boolean,
 ): Promise<LoggedAction | undefined> {
-  for (const { file } of dayFiles(actionsDir(machineDir)).toReversed()) {
+  let days: DayFile[];
+  try {
+    days = listDayFiles(actionsDir(machineDir));
+  } catch (error) {
+    if (isMissing(error)) {
+      return undefined;
+    }
+    throw error;
+  }
+  for (const { file } of days.toReversed()) {
     let text: string;
     try {
       text = await fs.promises.readFile(file, "utf8");
     } catch (error) {
-      if (
-        error instanceof Error &&
-        "code" in error &&
-        error.code === "ENOENT"
-      ) {
+      if (isMissing(error)) {
         continue;
       }
       throw error;

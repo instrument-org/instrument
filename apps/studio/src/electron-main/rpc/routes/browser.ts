@@ -216,7 +216,7 @@ const events = {
     for await (const event of publisher.subscribe("browser.popup-closed", {
       signal,
     })) {
-      if (isForHost(context.webContentsId, event.openerId)) {
+      if (event.hostId === context.webContentsId) {
         yield event;
       }
     }

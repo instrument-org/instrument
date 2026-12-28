@@ -91,13 +91,16 @@ vi.mock(import("../lib/workspace-host-client"), async (importOriginal) => ({
   // spares the test a whole client.
   whenHostReady: () =>
     Promise.resolve({
-      internal: {
-        browser: {
-          live: {
-            agentDownloadsFolders: () => Promise.resolve(named.folders()),
+      client: {
+        internal: {
+          browser: {
+            live: {
+              agentDownloadsFolders: () => Promise.resolve(named.folders()),
+            },
           },
         },
       },
+      run: 1,
     } as never),
 }));
 // The download mark is written by a test that asks for it; the rest write

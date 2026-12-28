@@ -13,7 +13,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { captured, host } = vi.hoisted(() => ({
   captured: [] as unknown[],
-  host: { waiting: [] as (() => void)[], run: undefined as unknown },
+  host: {
+    waiting: [] as (() => void)[],
+    run: undefined as { run: number } | undefined,
+  },
 }));
 vi.mock("./electron-logger", () => ({
   createScopedLogger: () => ({ error: vi.fn(), warn: vi.fn() }),
@@ -29,12 +32,14 @@ vi.mock("./workspace-host-client", () => ({
         host.waiting.push(resolve);
       });
     }
-    return host.run;
+    return { client: host.run, run: host.run.run };
   },
 }));
 
 /** One run of the host process, whose word to the app a test says; each opening starts with what it says next. */
 class Run {
+  static count = 0;
+  readonly run = (Run.count += 1);
   opened = 0;
   private readonly said: (AgentWord | "end")[] = [];
   private wake: (() => void) | undefined;
@@ -82,7 +87,7 @@ async function crash(run: Run): Promise<void> {
   run.say("end");
   await settled();
   const { emitHostEnd } = await import("./workspace-host-runs");
-  emitHostEnd({ cutOff: true, pid: 4242, reason: "crashed", run: 1 });
+  emitHostEnd({ cutOff: true, pid: 4242, reason: "crashed", run: run.run });
 }
 
 const CHAT = ChatIdSchema.parse("2026-12-23-flights");
@@ -255,7 +260,7 @@ describe("following what the workspace tells main", () => {
     start(run);
     await settled();
     const { emitHostEnd } = await import("./workspace-host-runs");
-    emitHostEnd({ cutOff: true, pid: 4242, reason: "crashed", run: 1 });
+    emitHostEnd({ cutOff: true, pid: 4242, reason: "crashed", run: run.run });
     run.say(AT_WORK);
     await settled();
 

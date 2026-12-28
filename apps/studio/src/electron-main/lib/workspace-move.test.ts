@@ -22,6 +22,7 @@ import {
   readWorkspaceIdentity,
   type ResolvedWorkspace,
   resolveWorkspace,
+  registerWorkspaceFolder,
   updateRegistry,
   workspaceMachineDirOf,
   writeWorkspaceIdentity,
@@ -854,6 +855,82 @@ describe("finishPendingMove", () => {
       ]);
       expect(fs.existsSync(from)).toBe(false);
       expect(pendingMove()).toBeUndefined();
+    });
+
+    describe("and the workspace's folder moved by hand while it is away", () => {
+      let found: string;
+
+      beforeEach(() => {
+        found = path.join(root, "Desktop", "Instrument");
+        fs.mkdirSync(path.dirname(found));
+      });
+
+      const pickMoved = () => {
+        fs.renameSync(picked, found);
+        expect(
+          registerWorkspaceFolder({ dir: found, userDataDir }),
+        ).toMatchObject({ id: "default" });
+      };
+
+      it("moves the rest to the folder it was found in", () => {
+        launchLosingTheDisk();
+        launch();
+        pickMoved();
+        launch();
+        plugIn();
+        launch();
+
+        expect(fs.existsSync(path.join(found, "downloads", "a.zip"))).toBe(
+          true,
+        );
+        expect(fs.existsSync(from)).toBe(false);
+        expect(pendingMove()).toBeUndefined();
+      });
+
+      it("keeps the records left on the disk, whole or set aside, and opens the ones picked", () => {
+        launchFailingAt((_entry, to) => to.includes(".instrument.moved-"));
+        pickMoved();
+        fs.mkdirSync(path.join(workspaceLayout(found).chatsDir, "c2"));
+        plugIn();
+        const aside = `${workspaceLayout(from).dataDir}.moved-1-1`;
+        fs.mkdirSync(aside);
+        // A folder made again where the first move went.
+        fs.mkdirSync(picked);
+        const { workspace: at } = launch();
+
+        expect(at.path).toBe(found);
+        expect(
+          fs.readdirSync(workspaceLayout(found).chatsDir).toSorted(),
+        ).toEqual(["c1", "c2"]);
+        expect(
+          fs.existsSync(path.join(workspaceLayout(from).chatsDir, "c1")),
+        ).toBe(true);
+        expect(fs.existsSync(aside)).toBe(true);
+        expect(fs.existsSync(path.join(found, "downloads", "a.zip"))).toBe(
+          true,
+        );
+        expect(pendingMove()).toBeUndefined();
+      });
+
+      it("drops a move whose folders are neither the one the workspace is in", () => {
+        launchFailingAt((_entry, to) => to.includes(".instrument.moved-"));
+        fs.renameSync(picked, found);
+        // As a build that kept the move as it was wrote it.
+        updateRegistry(userDataDir, (registry) => ({
+          ...registry,
+          workspaces: registry.workspaces.map((entry) => ({
+            ...entry,
+            path: found,
+          })),
+        }));
+        plugIn();
+        fs.mkdirSync(picked);
+
+        expect(launch().workspace.path).toBe(found);
+        expect(pendingMove()).toBeUndefined();
+        expect(fs.readdirSync(picked)).toEqual([]);
+        expect(fs.readdirSync(from)).toContain(".instrument");
+      });
     });
 
     it("moves on from the target when the disk drops before the entry names it", () => {

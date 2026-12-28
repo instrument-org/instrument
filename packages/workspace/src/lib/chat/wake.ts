@@ -1,5 +1,5 @@
 import ms from "ms";
-import { sort, unique } from "radashi";
+import { max, sort, unique } from "radashi";
 
 import { INTERRUPTED_TOOL_CALL_ERROR_TEXT } from "../../constants";
 import { publisher } from "../../rpc/publisher";
@@ -381,8 +381,8 @@ export async function wakeAskers(
 /**
  * What a quit writes for the sessions it is about to stop
  * (`stopAgentsForQuit`): settles the call each one that is a task had in
- * flight as cut off now, marks the task as stopped by the app, which the
- * task list reads, and writes its chat the note, one per chat.
+ * flight as cut off now, writes its chat the note, one per chat, and marks
+ * the task as stopped by the app, which the task list reads.
  */
 export async function noteTasksInterruptedByQuit(
   sessions: readonly { chatId: ChatId; sessionId: StoreId.Session }[],
@@ -408,16 +408,17 @@ export async function noteTasksInterruptedByQuit(
       const events = await Promise.all(
         (await reportedHere(chatTasks)).map(interruptedEvent),
       );
-      await Promise.all(
-        chatTasks.map((task) => markTaskStopped(chatId, task.id, "app")),
-      );
       const sessionId = sessionOfChat(chatId);
+      // Ahead of the mark, which the next start takes as told.
       if (sessionId !== undefined && events.length > 0) {
         await saveNote(chatId, sessionId, {
           data: { events },
           type: "data-taskEvent",
         });
       }
+      await Promise.all(
+        chatTasks.map((task) => markTaskStopped(chatId, task.id, "app")),
+      );
     }),
   );
 }
@@ -467,16 +468,16 @@ async function noteTasksCutOffByCrash({
   const events = await Promise.all(
     (await reportedHere(tasks)).map(interruptedEvent),
   );
+  // Ahead of the mark, which a later start takes as told.
+  if (events.length > 0) {
+    await saveNote(chatId, chatSessionId, {
+      data: { events },
+      type: "data-taskEvent",
+    });
+  }
   await Promise.all(
     tasks.map((task) => markTaskStopped(chatId, task.id, "app", at)),
   );
-  if (events.length === 0) {
-    return;
-  }
-  await saveNote(chatId, chatSessionId, {
-    data: { events },
-    type: "data-taskEvent",
-  });
 }
 
 /** How long before a start a task's turn can have ended and its chat still be told. */
@@ -488,9 +489,10 @@ const UNTOLD_LOOK_BACK_MS = ms("1 day");
  * never told of, since the app closed before the wake reached it, or, for a
  * turn since the app launched (`launchedAt`), chats restarted. The note
  * starts no turn: the chat is marked unread, and the person goes on from it.
- * A turn that was stopped, cut off or came to rest on a card is left out: a
- * stop and a crash leave notes of their own, and a card is up for the person
- * already.
+ * A turn that was stopped or came to rest on a card is left out: a stop
+ * leaves a note of its own, and a card is up for the person already. One cut
+ * off gets the note a crash leaves (`noteTasksCutOffByCrash`), which the
+ * process that found it so ended too soon to write.
  */
 export async function noteTasksLeftUntold(
   workspace: Workspace,
@@ -530,6 +532,7 @@ async function noteTasksUntoldIn(
     return;
   }
   const { launchedAt } = chatRecords();
+  const cutOff: { at: Date; id: StoreId.Session }[] = [];
   const untold: { at: Date; event: TaskEvent }[] = [];
   for (const task of await listChildTasks(chatId)) {
     const ref = { chatId, sessionId: task.id };
@@ -539,10 +542,18 @@ async function noteTasksUntoldIn(
     if (
       !ended ||
       turn.device !== chatRecords().device ||
-      !TOLD_BY_WAKE.has(ended.how) ||
       ended.at.getTime() < since ||
       ended.at >= startedAt ||
-      (toldAt !== undefined && toldAt >= ended.at) ||
+      (toldAt !== undefined && toldAt >= ended.at)
+    ) {
+      continue;
+    }
+    if (ended.how === "cutOff") {
+      cutOff.push({ at: ended.at, id: task.id });
+      continue;
+    }
+    if (
+      !TOLD_BY_WAKE.has(ended.how) ||
       (await askedFromElsewhere(chatId, task.id))
     ) {
       continue;
@@ -553,6 +564,14 @@ async function noteTasksUntoldIn(
         ...(await endedEvent(task, await latestTurnOutcome(ref))),
         ...(launchedAt && ended.at >= launchedAt && { restarted: true }),
       },
+    });
+  }
+  const lastCutOff = max(cutOff, ({ at }) => at.getTime());
+  if (lastCutOff) {
+    await noteTasksCutOffByCrash({
+      at: lastCutOff.at,
+      id: chatId,
+      sessionIds: cutOff.map(({ id }) => id),
     });
   }
   if (untold.length === 0) {

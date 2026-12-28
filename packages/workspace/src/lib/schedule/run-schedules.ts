@@ -3,10 +3,12 @@ import { type WorkspaceServices } from "../workspace-services";
 import { type ChatId } from "../../schemas/chat-id";
 import { type DeviceId } from "../../schemas/device-id";
 import { chatIsWorking, listChats } from "../chat/chats";
+import { hasAwakeTurnElsewhere } from "../chat/open-elsewhere";
 import { enqueueWake } from "../chat/wake-queue";
 import { chatSchedule } from "../chat-settings";
 import { readDarkWake } from "../records/device-status-file";
 import { recordChanges } from "../record-changes";
+import { sessionOfChat } from "../record-folders";
 import { tellApp } from "../agent-news";
 import { getWorkspaceConfig } from "../workspace-config";
 import { lastScheduledRunDue, lastScheduledRunPart } from "./last-run";
@@ -79,6 +81,13 @@ function followedScheduler({
     isTrashed: (chatId) =>
       services.workspace.chatsBeingTrashed.includes(chatId),
     isWorking: (chatId) => chatIsWorking(services.workspace, chatId),
+    isWorkingElsewhere: async (chatId) => {
+      const sessionId = sessionOfChat(chatId);
+      return (
+        sessionId !== undefined &&
+        (await hasAwakeTurnElsewhere(chatId, sessionId))
+      );
+    },
     lastRunDue: lastScheduledRunDue,
     lastRunPart: lastScheduledRunPart,
     listSchedules: async () =>

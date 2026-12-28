@@ -1,7 +1,10 @@
 import { MAC_BRIDGE_FILES, PACKAGED_RESOURCES } from "@instrument-org/shared";
-// Type only: the iCloud check reaches this file before the window is up,
-// where the workspace package must not load (check-startup-bundle.ts).
-import { type FinderEntry } from "@instrument-org/workspace/files";
+// From `launch`: the iCloud check reaches this file before the window is up,
+// where the rest of the workspace package must not load (check-startup-bundle.ts).
+import {
+  type FinderEntry,
+  FinderEntrySchema,
+} from "@instrument-org/workspace/launch";
 import { app } from "electron";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -827,7 +830,6 @@ export async function printWithHelper({
  * or in a build without the module, which leaves the listing as `stat` has it.
  */
 export async function finderEntries(folder: string): Promise<FinderEntry[]> {
-  const { FinderEntrySchema } = await import("@instrument-org/workspace/files");
   const answer = await ask(
     "finderEntries",
     orFailed(z.object({ entries: FinderEntrySchema.array() })),

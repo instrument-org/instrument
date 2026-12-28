@@ -43,7 +43,8 @@ interface PublisherEvents {
   // person sees the question, as Chromium shows each such tab in turn.
   "browser.show-page": { targetId: BrowserTargetId };
   // An extension closed a tab (`tabs.remove`), or its own page as it
-  // unloaded; the window closes it as the person's own close does.
+  // unloaded; the window closes it as the person's own close does, and main
+  // closes a page no window has in a tab (`closePagesNoWindowShows`).
   "browser.close-page": { targetId: BrowserTargetId };
   "browser.sign-ins-changed": null;
   // A tab's page asked which certificate to identify the person with, or
@@ -135,9 +136,11 @@ interface PublisherEvents {
     targetId: BrowserTargetId;
   };
   // A page's popup closed itself, or an extension closed a window it opened,
-  // which takes that window's tabs. The window closes the tab, putting the
-  // tab it opened beside up if this one was.
+  // which takes that window's tabs. The window showing the tab closes it,
+  // putting the tab it opened beside up if this one was.
   "browser.popup-closed": {
+    /** The app window showing the tab, by its web contents: the page has gone by the time a window hears of it, and its opener may have before. */
+    hostId: number;
     openerId: BrowserTargetId;
     targetId: BrowserTargetId;
   };

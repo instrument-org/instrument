@@ -4,10 +4,11 @@ import {
   whenWorkspaceHasPhone,
 } from "@instrument-org/workspace/device";
 import { type CopierClient } from "@instrument-org/workspace/local-records";
+import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { DRAFTS_CHANNEL, type DraftOpBatch } from "@/shared/drafts";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
@@ -251,5 +252,170 @@ describe("a window's changes sent while a launch's upgrades run, and the app qui
     second.open();
 
     expect(await wordsOnceRead(second.drafts)).toEqual(["From the phone"]);
+  });
+});
+
+describe("a quit with drafts it cannot save", () => {
+  const waiting = () =>
+    path.join(workspace.dir, "machine", "waiting-ops", "drafts");
+  const draftsDir = () => workspaceLayout(workspace.dir).draftsDir;
+
+  /**
+   * A launch whose workspace goes away (a disk unplugged) after it saved one
+   * draft, "Plan", with that draft written on and another begun since, that
+   * quits. The workspace is back after it at another place, which the store
+   * that quit, still in this process, does not write to.
+   */
+  async function quitWhileAway() {
+    workspace.dir = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), "serve-drafts-")),
+    );
+    const { dataDir } = workspaceLayout(workspace.dir);
+    fs.mkdirSync(dataDir);
+    fs.writeFileSync(path.join(dataDir, "workspace.json"), "{}");
+    const { apply, drafts, open } = await launch(Promise.resolve());
+    open();
+    await wordsOnceRead(drafts);
+    const made = (id: string, words: string) =>
+      ({
+        draft: { createdAt: 1000, id, updatedAt: 1000, words },
+        type: "create",
+      }) as const;
+    await apply({ client: "window", ops: [made("a", "Plan")], seq: 1 });
+    copier?.stop();
+    fs.renameSync(dataDir, `${dataDir} away`);
+    await apply({
+      client: "window",
+      ops: [
+        {
+          at: 60_000,
+          id: "a",
+          set: { words: "Plan the trip" },
+          type: "update",
+        },
+        made("b", "Buy paint"),
+      ],
+      seq: 2,
+    });
+    return {
+      apply,
+      /** Quits, with `meanwhile` what the windows send as they finish. */
+      quit: async (meanwhile: DraftOpBatch["ops"] = []) => {
+        // As the quit asks, at its start and as it exits.
+        drafts.saveUnsavedDrafts();
+        await apply({ client: "window", ops: meanwhile, seq: 3 });
+        drafts.saveUnsavedDrafts();
+        const left = workspace.dir;
+        onTestFinished(() => {
+          fs.rmSync(left, { force: true, recursive: true });
+        });
+        workspace.dir = fs.realpathSync(
+          fs.mkdtempSync(path.join(os.tmpdir(), "serve-drafts-")),
+        );
+        fs.renameSync(
+          `${dataDir} away`,
+          workspaceLayout(workspace.dir).dataDir,
+        );
+        fs.renameSync(
+          path.join(left, "machine"),
+          path.join(workspace.dir, "machine"),
+        );
+      },
+    };
+  }
+
+  const relaunched = async () => {
+    const next = await launch(Promise.resolve());
+    next.open();
+    return wordsOnceRead(next.drafts);
+  };
+
+  it("has the next launch put their words back", async () => {
+    const { quit } = await quitWhileAway();
+    await quit();
+
+    expect((await relaunched()).toSorted()).toEqual([
+      "Buy paint",
+      "Plan the trip",
+    ]);
+    const files = fs
+      .readdirSync(draftsDir(), { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) =>
+        fs.readFileSync(path.join(entry.parentPath, entry.name), "utf8"),
+      );
+    expect(files).toHaveLength(2);
+    expect(files.join("\n")).toContain("Plan the trip");
+    expect(fs.readdirSync(waiting())).toEqual([]);
+  });
+
+  it("has the next launch put back the last words a window sent as it closed", async () => {
+    const { quit } = await quitWhileAway();
+    await quit([
+      {
+        at: 61_000,
+        id: "a",
+        set: { words: "Plan the trip to Rome" },
+        type: "update",
+      },
+      {
+        at: 61_000,
+        id: "b",
+        set: { words: "Buy paint and brushes" },
+        type: "update",
+      },
+    ]);
+
+    expect((await relaunched()).toSorted()).toEqual([
+      "Buy paint and brushes",
+      "Plan the trip to Rome",
+    ]);
+  });
+
+  it("leaves a draft sent as the quit went on out of the next launch", async () => {
+    const { apply, quit } = await quitWhileAway();
+    const chatId = ChatIdSchema.parse("1970-01-01-buy-paint");
+    await apply({
+      client: "window",
+      ops: [{ at: 61_000, chatId, id: "b", type: "claim", words: "Buy paint" }],
+      seq: 3,
+    });
+    await quit([{ id: "b", messageId: "msg_1", type: "sent" }]);
+
+    expect(await relaunched()).toEqual(["Plan the trip"]);
+  });
+
+  it("leaves a draft written since as it is, with the words left in one beside it", async () => {
+    const { quit } = await quitWhileAway();
+    await quit();
+    const [name = ""] = fs.readdirSync(draftsDir());
+    const file = path.join(draftsDir(), name, "DRAFT.md");
+    fs.writeFileSync(
+      file,
+      fs
+        .readFileSync(file, "utf8")
+        .replace(/updated: .*/, "updated: 1970-01-01T00:05:00Z")
+        .replace("Plan", "Plan for Mars"),
+    );
+
+    expect((await relaunched()).toSorted()).toEqual([
+      "Buy paint",
+      "Plan for Mars",
+      "Plan the trip",
+    ]);
+    expect(fs.readFileSync(file, "utf8")).toContain("Plan for Mars");
+  });
+
+  it("logs it where the machine folder can't be written either", async () => {
+    const { quit } = await quitWhileAway();
+    fs.mkdirSync(path.join(workspace.dir, "machine"), { recursive: true });
+    fs.writeFileSync(path.join(workspace.dir, "machine", "waiting-ops"), "");
+    const { logger } = await import("../lib/electron-logger");
+
+    await quit();
+
+    expect(logger.error).toHaveBeenCalledWith(
+      "Could not keep 2 unsaved draft(s) for the next launch",
+    );
   });
 });

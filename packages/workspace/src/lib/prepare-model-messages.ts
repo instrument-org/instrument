@@ -80,6 +80,7 @@ import {
   toolResultsClearedThrough,
   withCarriedResultsCapped,
 } from "./tool-result-clearing";
+import { lateRunNoteDue } from "./schedule/late-run";
 import { timeNoticeDue } from "./time-check";
 import { getCurrentDate } from "./get-current-date";
 import { shellPath } from "./workspace-fs-layout";
@@ -1001,10 +1002,21 @@ export async function prepareModelMessages({
     }
   }
 
+  const now = getCurrentDate();
+  const lateRun = await lateRunNoteDue({ chatId, now, own: history.own });
+  if (
+    lateRun !== undefined &&
+    lastSaid(orderedMessages, "late-run", ownIds)?.status !== lateRun.status
+  ) {
+    preparedMessages.push(
+      requestNote("late-run", lateRun.text, lateRun.status),
+    );
+  }
+
   const time = await timeNoticeDue({
     chatId,
     messages: allNonContextMessages,
-    now: getCurrentDate(),
+    now,
     own: history.own,
   });
   if (

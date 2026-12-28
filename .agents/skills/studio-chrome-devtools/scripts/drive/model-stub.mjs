@@ -15,7 +15,9 @@
 // how many replies the conversation has had since that message, so the same
 // script gives the same calls on every run and in every chat at once. Such a
 // reply may also set `paceMs`, and `hold`, a name the reply waits on until
-// `release(name)`. Its tool calls have ids of their own script and step.
+// `release(name)`, with `said` the words it says before it waits. Its tool
+// calls have ids of their own script and step. A side call whose prompt has a
+// marker of `sideScripts` takes its reply from there the same way.
 
 import { createServer } from "node:http";
 
@@ -88,7 +90,7 @@ export function streamOf(
  * With `paceMs`, a turn's reply arrives a piece at a time that far apart, as
  * a model's does; without, in one write.
  */
-export async function startModelStub(replies = [], { paceMs = 0, scripts = {} } = {}) {
+export async function startModelStub(replies = [], { paceMs = 0, scripts = {}, sideScripts = {} } = {}) {
   const queue = [...replies];
   const requests = [];
   const holds = new Map();
@@ -142,7 +144,7 @@ export async function startModelStub(replies = [], { paceMs = 0, scripts = {} } 
         const lastUser = [...(parsed.messages ?? [])]
           .reverse()
           .find((message) => message.role === "user");
-        const scripted = isTurn ? scriptStep(parsed.messages ?? [], scripts) : undefined;
+        const scripted = scriptStep(parsed.messages ?? [], isTurn ? scripts : sideScripts);
         const reply = scripted
           ? (scripted.reply ?? "Done.")
           : isTurn
@@ -158,18 +160,26 @@ export async function startModelStub(replies = [], { paceMs = 0, scripts = {} } 
               : JSON.stringify(lastUser?.content ?? "").slice(0, 200),
           reply,
         });
+        const hold = scripted && typeof reply === "object" ? reply.hold : undefined;
         if (parsed.stream !== true) {
           const text = typeof reply === "string" ? reply : (reply.text ?? "");
-          response.writeHead(200, { "content-type": "application/json" });
-          response.end(
-            JSON.stringify({
-              choices: [{ finish_reason: "stop", index: 0, message: { content: text, role: "assistant" } }],
-              id: "stand-in",
-              model: MODEL_ID,
-              object: "chat.completion",
-              usage: { completion_tokens: 10, prompt_tokens: 10, total_tokens: 20 },
-            }),
-          );
+          const whole = JSON.stringify({
+            choices: [{ finish_reason: "stop", index: 0, message: { content: text, role: "assistant" } }],
+            id: "stand-in",
+            model: MODEL_ID,
+            object: "chat.completion",
+            usage: { completion_tokens: 10, prompt_tokens: 10, total_tokens: 20 },
+          });
+          const answer = () => {
+            response.writeHead(200, { "content-type": "application/json" });
+            response.end(whole);
+          };
+          if (hold) {
+            holdOf(hold).reach();
+            void holdOf(hold).released.then(answer);
+            return;
+          }
+          answer();
           return;
         }
         response.writeHead(200, {
@@ -180,8 +190,10 @@ export async function startModelStub(replies = [], { paceMs = 0, scripts = {} } 
           ? streamOf(reply, "stand-in", (index) => `call_${scripted.name}_${scripted.step}_${index}`)
           : streamOf(reply);
         const pace = scripted ? (reply.paceMs ?? 0) : isTurn ? paceMs : 0;
-        const hold = scripted && typeof reply === "object" ? reply.hold : undefined;
         if (hold) {
+          if (reply.said) {
+            response.write(chunk("stand-in", { content: reply.said, role: "assistant" }));
+          }
           holdOf(hold).reach();
           void holdOf(hold).released.then(() => send(response, stream, pace));
           return;

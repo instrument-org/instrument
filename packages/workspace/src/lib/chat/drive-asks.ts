@@ -80,6 +80,7 @@ import {
 } from "./asks";
 import { askLine } from "../choose-call";
 import { isWorking } from "./activity";
+import { chatRecords } from "../records/chat-records";
 import { listChatIds } from "./chat-records";
 import { chatAskStatesOf } from "./chats";
 import { grantFile, grantFolder } from "./grants";
@@ -106,12 +107,21 @@ import { type ModelAccess } from "../model-access/model-access";
  *
  * Only a fresh answer (`isFreshAsk`) is taken, so a computer coming back
  * from sleep or a quit never acts on answers given while it was away; and
- * an answer from before this process started that is no longer fresh,
- * found part-way, finishes with a note that starts no turn.
+ * an answer from before the app launched that is no longer fresh, found
+ * part-way, finishes with a note that starts no turn.
  */
 
-/** When this process started, which tells an answer a launch found from one it heard. */
-const launchedAt = Date.now();
+const startedAt = Date.now();
+
+/**
+ * When the app launched, which tells an answer a launch found from one the
+ * person gave with the app open. A later run of the workspace's host
+ * process goes on with those, since the person is still waiting on them.
+ * Where no host process runs the workspace, when this process started.
+ */
+function launchedAt(): number {
+  return chatRecords().launchedAt?.getTime() ?? startedAt;
+}
 
 /** One pass per chat at a time. */
 const passes = createWriteQueue();
@@ -373,7 +383,7 @@ function close(
 
 /**
  * An ask's closed stage, by this computer's clock. One that closes on a
- * stale answer from before this process started, which an earlier run
+ * stale answer from before the app launched, which an earlier launch
  * took and never carried out, is told with a note that starts no turn.
  */
 function closedStage(
@@ -387,7 +397,7 @@ function closedStage(
     is: "closed" as const,
     outcome,
     ...(answer &&
-      answer.at.getTime() < launchedAt &&
+      answer.at.getTime() < launchedAt() &&
       !isFreshAsk(answer.at) && { quiet: true as const }),
     woken,
   };
@@ -930,13 +940,13 @@ async function wake(
       stage.outcome.data.answer === "always") &&
     ask.kind === "permission" &&
     (ask.on === "app" || ask.on === "folder");
-  // Loud only for an ask that closed while this process ran, on an answer
-  // it heard: one owed since before (the app quit between closing and
-  // waking) is read with the person's next message.
+  // Loud only for an ask that closed since the app launched: one owed since
+  // before (the app quit between closing and waking) is read with the
+  // person's next message.
   const quiet =
     stage.quiet === true ||
     stage.closedAt === undefined ||
-    stage.closedAt.getTime() < launchedAt;
+    stage.closedAt.getTime() < launchedAt();
   const ofSet =
     ask.kind === "question" && ask.set !== undefined && !quiet
       ? { last: await lastOfSet(chatId, ask), set: ask.set }
@@ -1670,14 +1680,29 @@ export function startAskDriver(services: WorkspaceServices): void {
   driveOwedAsks(services).catch(report);
 }
 
+/** Whether the person connected any of these apps since the app launched. */
+async function connectedSinceLaunch(
+  { connections }: Pick<WorkspaceAppsConfig, "connections">,
+  apps: readonly { slug: string }[],
+): Promise<boolean> {
+  const found = await Promise.all(
+    apps.map(({ slug }) => connections.get(slug)),
+  );
+  return found.some(
+    (connection) => (connection?.connectedAt ?? 0) >= launchedAt(),
+  );
+}
+
 /**
  * The launch's pass: drives each chat with an ask of this computer's that
  * something is owed on, read from its digest so a chat whose records have
  * not changed costs no read. An answer given while the computer was away
  * is no longer fresh and is not taken, and one found part-way finishes
  * with a note that starts no turn (`wake`). A sign-in still waiting is read
- * against its apps' connections first, since one the app quit while
- * finishing is connected with no event left to settle its card.
+ * against its apps' connections first, since one the app quit or the host
+ * process ended while finishing is connected with no event left to settle
+ * its card. Connected since the app launched, it starts the chat's turn as
+ * its event would have.
  */
 export async function driveOwedAsks(
   services: WorkspaceServices,
@@ -1709,7 +1734,7 @@ export async function driveOwedAsks(
         ) {
           refreshed =
             (await refreshSignIn(chatId, ask.id, undefined, services, {
-              quiet: true,
+              quiet: !(await connectedSinceLaunch(services.apps, ask.apps)),
             })) || refreshed;
         }
       }

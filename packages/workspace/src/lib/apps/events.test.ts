@@ -6,6 +6,7 @@ import {
   describe,
   expect,
   it,
+  onTestFinished,
   vi,
 } from "vitest";
 
@@ -22,7 +23,11 @@ import { openAsks } from "../chat/open-asks";
 import { recordSignIn, waitInChat } from "../chat/asks";
 import { driveAsks, driveOwedAsks, openSignInsOf } from "../chat/drive-asks";
 import { chatDir } from "../record-folders";
-import { ChatRecords, writingChatRecords } from "../records/chat-records";
+import {
+  ChatRecords,
+  chatRecords,
+  writingChatRecords,
+} from "../records/chat-records";
 import { newDeviceId } from "../records/device-id";
 import { appEventOf } from "./changed";
 import { type AppConnectionStatus, disconnectWholeApp } from "./connection";
@@ -241,11 +246,16 @@ async function chatWithCard({
   return { chatId, sessionId };
 }
 
-async function setStatus(slug: string, status: AppConnectionStatus) {
+async function setStatus(
+  slug: string,
+  status: AppConnectionStatus,
+  more: { connectedAt?: number } = {},
+) {
   const was = await apps.connections.get(slug);
   await apps.connections.change(slug, () => ({
     ...was,
     ...(status === "connected" ? { account: "you@example.com" } : {}),
+    ...more,
     status,
     updatedAt: Date.now(),
   }));
@@ -653,12 +663,21 @@ describe("Not now from another computer", () => {
   });
 });
 
-describe("a launch after a sign-in finished as the app quit", () => {
-  it("settles the card the connection already answers, quietly", async () => {
+describe("a sign-in whose app was saved as connected with its event never told", () => {
+  it.each([
+    { quiet: true, settles: "quietly at the launch after a quit", since: 1000 },
+    { quiet: false, settles: "aloud where the app stayed open", since: -1000 },
+  ])("settles its card $settles", async ({ quiet, since }) => {
     woken.mockClear();
     const { chatId } = await chatWithCard({ apps: [["linear", "Linear"]] });
-    // Saved as connected, with the app gone before its event went out.
-    await setStatus("linear", "connected");
+    const connectedAt = Date.now();
+    await setStatus("linear", "connected", { connectedAt });
+    const launched = vi
+      .spyOn(chatRecords(), "launchedAt", "get")
+      .mockReturnValue(new Date(connectedAt + since));
+    onTestFinished(() => {
+      launched.mockRestore();
+    });
 
     await driveOwedAsks(
       createMockServices({ models: NO_MODELS, apps, preferences, workspace }),
@@ -672,7 +691,7 @@ describe("a launch after a sign-in finished as the app quit", () => {
     ).toEqual([
       [
         [expect.objectContaining({ event: "connected", slug: "linear" })],
-        expect.objectContaining({ quiet: true }),
+        expect.objectContaining({ quiet }),
       ],
     ]);
   });

@@ -78,10 +78,7 @@ export function followAgent(readers: readonly AgentReader[]): void {
         });
     }
   };
-  /** Whether the run the stream opened on has ended, whose last facts may still be on their way here. */
-  let isRunOver = false;
   onHostEnd((end) => {
-    isRunOver = true;
     const was = endAgentWork();
     for (const reader of readers) {
       tell(reader, ({ ended }) => ended?.(was, end));
@@ -90,7 +87,7 @@ export function followAgent(readers: readonly AgentReader[]): void {
   followHost(
     (host, signal) => host.internal.events.agent(undefined, { signal }),
     {
-      each: (word) => {
+      each: (word, { isRunOver }) => {
         if (word.type === "news") {
           takeNews(word.news);
         } else if (!isRunOver) {
@@ -98,7 +95,6 @@ export function followAgent(readers: readonly AgentReader[]): void {
         }
       },
       opened: (host) => {
-        isRunOver = false;
         for (const reader of readers) {
           tell(reader, ({ opened }) => opened?.(host));
         }

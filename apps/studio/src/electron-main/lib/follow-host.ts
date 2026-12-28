@@ -74,8 +74,10 @@ function waitInRun(
  *
  * `opened` hears each stream open, before its first item, for a read that
  * catches up on what moved while none was open; `lost` hears each one end
- * or fail, for what it said that may no longer hold. Following stops once
- * `signal` aborts.
+ * or fail, for what it said that may no longer hold. `each` hears with an
+ * item whether the run has ended that said it, whose last items may still
+ * come after its end is told (`onHostEnd`): how things stood in it no
+ * longer holds. Following stops once `signal` aborts.
  */
 export function followHost<T>(
   open: (host: HostClient, signal: AbortSignal) => Promise<AsyncIterable<T>>,
@@ -86,7 +88,7 @@ export function followHost<T>(
     signal = new AbortController().signal,
     what,
   }: {
-    each: (item: T) => Promise<void> | void;
+    each: (item: T, from: { isRunOver: boolean }) => Promise<void> | void;
     lost?: () => void;
     opened?: (host: HostClient) => void;
     signal?: AbortSignal;
@@ -112,11 +114,15 @@ export function followHost<T>(
       } else {
         pause = FOLLOW_AGAIN_FIRST_MS;
       }
+      let isRunOver = false;
+      const stopEnds = onHostEnd((end) => {
+        isRunOver ||= end.run === run;
+      });
       try {
         const items = await open(host, signal);
         opened?.(host);
         for await (const item of items) {
-          await each(item);
+          await each(item, { isRunOver });
           pause = FOLLOW_AGAIN_FIRST_MS;
         }
         // oxlint-disable-next-line typescript/no-unnecessary-condition -- aborts while the stream is awaited
@@ -130,6 +136,8 @@ export function followHost<T>(
         if (!signal.aborted && !isWorkspaceNotStarted(error)) {
           log.error(`Lost the stream of ${what}; following it again`, error);
         }
+      } finally {
+        stopEnds();
       }
       endedOn = run;
       lost?.();

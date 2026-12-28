@@ -1,0 +1,84 @@
+diff --git a/packages/just-bash/src/fs/read-write-fs/read-write-fs.ts b/packages/just-bash/src/fs/read-write-fs/read-write-fs.ts
+--- a/packages/just-bash/src/fs/read-write-fs/read-write-fs.ts
++++ b/packages/just-bash/src/fs/read-write-fs/read-write-fs.ts
+@@ -2041,12 +2041,16 @@ export class ReadWriteFs implements IFileSystem {
+    * The tail of a host path as a virtual one: "/" between its names, where a
+    * host path has whatever this computer writes between the names of its
+    * own. A host that writes "/" is answered as it is, so a name holding a
+-   * backslash stays that name.
++   * backslash stays that name. Below a Windows root that ends in its
++   * separator (`D:\`, `\\server\share\`) the tail starts at a name, and the
++   * virtual path at "/" all the same.
+    */
+   private virtualSeparators(hostRelative: string): string {
+-    return nodePath.sep === "/"
+-      ? hostRelative
+-      : hostRelative.split(nodePath.sep).join("/");
++    if (nodePath.sep === "/") {
++      return hostRelative;
++    }
++    const virtual = hostRelative.split(nodePath.sep).join("/");
++    return virtual === "" || virtual.startsWith("/") ? virtual : `/${virtual}`;
+   }
+ 
+   /**
+diff --git a/packages/just-bash/src/fs/real-fs-utils.test.ts b/packages/just-bash/src/fs/real-fs-utils.test.ts
+--- a/packages/just-bash/src/fs/real-fs-utils.test.ts
++++ b/packages/just-bash/src/fs/real-fs-utils.test.ts
+@@ -141,6 +141,20 @@ describe("isPathWithinRoot", () => {
+     expect(isPathWithinRoot("D:\\projects", "D:\\project")).toBe(false);
+     expect(isPathWithinRoot("D:\\project-evil", "D:\\project")).toBe(false);
+   });
++
++  it("compares a Windows share as Windows does", () => {
++    const root = "\\\\server\\share\\project";
++    expect(isPathWithinRoot(root, root)).toBe(true);
++    expect(isPathWithinRoot(`${root}\\file.txt`, root)).toBe(true);
++    expect(isPathWithinRoot("\\\\SERVER\\Share\\project\\a", root)).toBe(true);
++    expect(isPathWithinRoot("\\\\server\\share\\a", "\\\\server\\share\\")).toBe(
++      true,
++    );
++    expect(isPathWithinRoot(`${root}-evil`, root)).toBe(false);
++    expect(isPathWithinRoot("\\\\server\\share", root)).toBe(false);
++    expect(isPathWithinRoot("\\\\server\\other\\project", root)).toBe(false);
++    expect(isPathWithinRoot("C:\\project", root)).toBe(false);
++  });
+ });
+ 
+ // ---------------------------------------------------------------------------
+diff --git a/packages/just-bash/src/fs/real-fs-utils.ts b/packages/just-bash/src/fs/real-fs-utils.ts
+--- a/packages/just-bash/src/fs/real-fs-utils.ts
++++ b/packages/just-bash/src/fs/real-fs-utils.ts
+@@ -25,13 +25,15 @@ export {
+ /**
+  * Check whether `resolved` is equal to, or a child of, `canonicalRoot`.
+  * Uses a boundary-safe prefix check (appends `/`) so that `/data` does not
+- * match `/datastore`.
++ * match `/datastore`. A root on a Windows drive or share is compared as
++ * Windows does: `realpath` answers a mapped network drive as its share
++ * (`\\server\share`), which POSIX rules read as a relative path.
+  */
+ export function isPathWithinRoot(
+   resolved: string,
+   canonicalRoot: string,
+ ): boolean {
+-  const pathApi = /^[A-Za-z]:[\\/]/.test(canonicalRoot)
++  const pathApi = /^(?:[A-Za-z]:[\\/]|\\\\)/.test(canonicalRoot)
+     ? nodePath.win32
+     : nodePath.posix;
+   const relative = pathApi.relative(canonicalRoot, resolved);
+@@ -285,8 +287,12 @@ export function resolveCanonicalPathNoSymlinks(
+   if (canonical === null) return null;
+ 
+   const resolvedReal = nodePath.resolve(realPath);
+-  const relFromRoot = resolvedReal.slice(root.length);
+-  const relFromCanonical = canonical.slice(canonicalRoot.length);
++  // A Windows drive's root ends in its separator (`Z:\`) and the folder it
++  // can stand for does not, so the separator is on neither side.
++  const relFromRoot = resolvedReal.slice(root.length).replace(/^\\/, "");
++  const relFromCanonical = canonical
++    .slice(canonicalRoot.length)
++    .replace(/^\\/, "");
+ 
+   if (relFromRoot !== relFromCanonical) {
+     const isCaseInsensitivePlatform =

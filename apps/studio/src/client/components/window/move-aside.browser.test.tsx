@@ -61,7 +61,7 @@ it.each([
   // It steps out for the split, so the sides stand in the room it leaves.
   { panel: "open", side: 1 },
 ] as const)(
-  "moves a lone side aside for a tab at its edge, to where letting go leaves both (side $side, side panel $panel)",
+  "stands a lone side aside at once for a tab at its edge, where letting go leaves both (side $side, side panel $panel)",
   async ({ panel, side }) => {
     await page.viewport(1240, 840);
     await renderAppWindow();
@@ -113,9 +113,15 @@ it.each([
     liftTab();
     pointer(window, "pointermove", edge);
     await expect.poll(slot).toBeDefined();
-    await atRest();
     const opened = slot();
     const beside = boxOf(cards()[0]);
+    // The card, its page and the place left change on one frame: nothing is
+    // still on its way.
+    expect(
+      boxOf(document.querySelector("[data-group-up] [data-side-page]"))?.[2],
+    ).toBe(beside?.[2]);
+    await atRest();
+    expect([slot(), boxOf(cards()[0])]).toEqual([opened, beside]);
     // The whole of the place left takes it, up to the top of the row.
     const inSlot = {
       x: (opened?.[0] ?? 0) + (opened?.[2] ?? 0) / 2,

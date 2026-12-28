@@ -285,8 +285,8 @@ it("shows nothing at the drag's start, lights a page's edge the moment the point
   setLander(landed);
   const band = { height: 400, left: 376, top: 0, width: 24 };
   const split = {
-    edge: { height: 376, left: 394, top: 12, width: 3 },
     group: "group",
+    isAtEdge: true,
     kind: "side",
     lit: { height: 400, left: 200, top: 0, width: 200 },
     side: 1,

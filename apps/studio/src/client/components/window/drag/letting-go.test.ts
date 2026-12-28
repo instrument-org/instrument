@@ -97,15 +97,13 @@ const HELD: Record<string, Held> = {
   },
 };
 
-const EDGE = { height: 576, left: 3, top: 12, width: 3 };
-
 /** One of every place to land, by what it is on screen. */
 const LANDINGS: Record<string, Landing | undefined> = {
   "own strip": { group: "g1", index: 1, kind: "strip", side: 0 },
   "strip line": { group: "g1", index: 1, kind: "strip", line: LIT, side: 0 },
   "strip tab": { group: "g1", kind: "replace", lit: LIT, side: 0, tab: "t1" },
   "left edge, one side": {
-    edge: EDGE,
+    isAtEdge: true,
     group: "g1",
     kind: "side",
     lit: LIT,
@@ -113,7 +111,7 @@ const LANDINGS: Record<string, Landing | undefined> = {
     split: true,
   },
   "right edge, one side": {
-    edge: EDGE,
+    isAtEdge: true,
     group: "g1",
     kind: "side",
     lit: LIT,
@@ -136,7 +134,7 @@ const LANDINGS: Record<string, Landing | undefined> = {
     split: false,
   },
   "right edge, two sides": {
-    edge: EDGE,
+    isAtEdge: true,
     group: "g1",
     kind: "side",
     lit: LIT,
@@ -217,8 +215,8 @@ describe("outcomeOf", () => {
         left edge, one side → move · "Move to the left"
         right edge, one side → move · "Move to the right"
         middle, one side → nothing
-        right side of two → move · "Move to the right"
-        right edge, two sides → move · "Move to the right"
+        right side of two → move · "Move here"
+        right edge, two sides → move · "Move here"
         other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → nothing
@@ -241,8 +239,8 @@ describe("outcomeOf", () => {
         left edge, one side → move · "Open on the left"
         right edge, one side → move · "Open on the right"
         middle, one side → nothing
-        right side of two → move · "Open on the right"
-        right edge, two sides → move · "Open on the right"
+        right side of two → move · "Open in a new tab"
+        right edge, two sides → move · "Open in a new tab"
         other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → nothing
@@ -265,8 +263,8 @@ describe("outcomeOf", () => {
         left edge, one side → move · "Open on the left"
         right edge, one side → move · "Open on the right"
         middle, one side → nothing
-        right side of two → move · "Open on the right"
-        right edge, two sides → move · "Open on the right"
+        right side of two → move · "Open in a new tab"
+        right edge, two sides → move · "Open in a new tab"
         other side of the split → move · "Swap sides"
         new tab's page → nothing
         page's middle, held link → nothing
@@ -289,8 +287,8 @@ describe("outcomeOf", () => {
         left edge, one side → open · "Open on the left"
         right edge, one side → open · "Open on the right"
         middle, one side → open · "Open in a new tab"
-        right side of two → open · "Open on the right"
-        right edge, two sides → open · "Open on the right"
+        right side of two → open · "Open in a new tab"
+        right edge, two sides → open · "Open in a new tab"
         other side of the split → nothing
         new tab's page → open · "Open in this tab"
         page's middle, held link → nothing
@@ -313,8 +311,8 @@ describe("outcomeOf", () => {
         left edge, one side → open · "Open on the left"
         right edge, one side → open · "Open on the right"
         middle, one side → open · "Open in a new tab"
-        right side of two → open · "Open on the right"
-        right edge, two sides → open · "Open on the right"
+        right side of two → open · "Open in a new tab"
+        right edge, two sides → open · "Open in a new tab"
         other side of the split → nothing
         new tab's page → open · "Open in this tab"
         page's middle, held link → nothing
@@ -337,8 +335,8 @@ describe("outcomeOf", () => {
         left edge, one side → open · "Open on the left"
         right edge, one side → open · "Open on the right"
         middle, one side → open · "Open in a new tab"
-        right side of two → open · "Open on the right"
-        right edge, two sides → open · "Open on the right"
+        right side of two → open · "Open in a new tab"
+        right edge, two sides → open · "Open in a new tab"
         other side of the split → nothing
         new tab's page → open · "Open in this tab"
         page's middle, held link → nothing
@@ -362,7 +360,7 @@ describe("outcomeOf", () => {
         right edge, one side → open · "Open on the right"
         middle, one side → nothing
         right side of two → nothing
-        right edge, two sides → open · "Open on the right"
+        right edge, two sides → open · "Open in a new tab"
         other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → open
@@ -386,7 +384,7 @@ describe("outcomeOf", () => {
         right edge, one side → open · "Open on the right"
         middle, one side → nothing
         right side of two → nothing
-        right edge, two sides → open · "Open on the right"
+        right edge, two sides → open · "Open 2 tabs here"
         other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → nothing
@@ -434,7 +432,7 @@ describe("outcomeOf", () => {
         right edge, one side → open · "Open on the right"
         middle, one side → nothing
         right side of two → nothing
-        right edge, two sides → open · "Open on the right"
+        right edge, two sides → open · "Open in a new tab"
         other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → open
@@ -506,7 +504,7 @@ describe("outcomeOf", () => {
         right edge, one side → open · "Open on the right"
         middle, one side → nothing
         right side of two → nothing
-        right edge, two sides → open · "Open on the right"
+        right edge, two sides → open · "Open in a new tab"
         other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → open

@@ -650,8 +650,17 @@ it("shows files over a page as the last tab on its side's tab bar, and as the to
     },
     side: 1,
   });
-  // At the group's edge the line down it says so instead.
-  expect(holdFilesAt(795, 400)).not.toHaveProperty("row");
+  // At the group's outer edge, where it joins that side past whatever the
+  // page takes itself, it shows the same.
+  expect(holdFilesAt(795, 400)).toMatchObject({
+    isAtEdge: true,
+    kind: "side",
+    row: {
+      line: { height: 28, left: 501, top: 6, width: 2 },
+      lit: { height: 40, left: 400, top: 0, width: 400 },
+    },
+    side: 1,
+  });
   endFromElsewhere("native");
 });
 

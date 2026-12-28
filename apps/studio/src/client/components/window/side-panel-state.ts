@@ -55,7 +55,7 @@ export const sidesFitAtomOf = atomFamily((_sides: number) => atom(true));
  */
 export const sidesResizingAtom = atom(false);
 
-/** The group of one side that has moved it aside for the one a drop would make (`slot`), if any. */
+/** The group of one side that stands aside for the one a drop would make (`slot`), if any. */
 const openingSideAtom = atom((get) => {
   const landing = get(dragAtom)?.landing;
   return landing?.kind === "side" && landing.slot !== undefined
@@ -254,7 +254,7 @@ export function useSidePanel(group: string | undefined) {
   );
   const layout = group === undefined ? undefined : windowTabs.layoutOf(group);
   // A side about to be made counts, so the panel steps out for it with the
-  // side that moves aside.
+  // side that stands aside.
   const isOpening = useAtomValue(openingSideAtom) === group;
   const sides =
     group !== undefined && isOpening ? 2 : (layout?.sides.length ?? 1);
@@ -312,6 +312,8 @@ export function useSidePanel(group: string | undefined) {
   return {
     isFloating,
     isOpen,
+    /** Whether the group stands open for a side a drop would make. */
+    isSplitOpening: isOpening,
     /** Whether the panel is on screen, beside the group or floating over it. */
     isShown: isOpen || isFloating,
     /** Whether the panel shows an extension's page rather than the group's own sections. */

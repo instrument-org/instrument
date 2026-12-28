@@ -45,7 +45,7 @@ const PULL_FREE_MS = 180;
  * What a drag draws over the window that nothing else draws, and only once
  * the pointer is where letting go would land: a side's tab bar with a line
  * after its last tab, or a new tab lit; the half a split takes, in a row
- * too narrow to show it open, with a line down the group's outer edge; the line in a strip's gap, or in Favorites', and
+ * too narrow to show it open; the line in a strip's gap, or in Favorites', and
  * the tab or the row of Favorites what is held goes into, ringed; and at the
  * pointer, what is held raised with a line under it saying what letting go
  * does. Only a tab's own strip, which stands the tab at the pointer among
@@ -69,7 +69,7 @@ export function DragLayer({
   // A page's middle that opens a link held as a new tab lights nothing:
   // only the pointer says so.
   const row = landing?.kind === "side" ? landing.row : undefined;
-  // A side moved aside shows the place itself (`useMoveAside`).
+  // A side standing aside shows the place itself (`GroupSides`).
   const showsSlot = landing?.kind === "side" && landing.slot !== undefined;
   const lit =
     row?.lit ??
@@ -97,9 +97,7 @@ export function DragLayer({
   const line =
     landing?.kind === "strip" || landing?.kind === "favorite"
       ? landing.line
-      : landing?.kind === "side" && !showsSlot
-        ? (landing.edge ?? row?.line)
-        : undefined;
+      : row?.line;
   return (
     <div
       aria-hidden
@@ -124,14 +122,7 @@ export function DragLayer({
           }}
         />
       )}
-      {line && (
-        <DropLine
-          key={
-            landing?.kind === "side" && landing.edge ? "edge" : landing?.kind
-          }
-          line={line}
-        />
-      )}
+      {line && <DropLine key={landing?.kind} line={line} />}
       {ringed && (
         <div
           className={cn(
@@ -159,9 +150,8 @@ export function DragLayer({
 }
 
 /**
- * The one line a drop draws: in a strip's gap, between Favorites' rows, or
- * down a group's outer edge, as the bookmarks bar draws its own
- * (`BarDropLine`), gliding from gap to gap in 90ms rather than jumping.
+ * The one line a drop draws: in a strip's gap or between Favorites' rows, as
+ * the bookmarks bar draws its own (`BarDropLine`), gliding from gap to gap in 90ms rather than jumping.
  */
 function DropLine({ line }: { line: Rect }) {
   return (

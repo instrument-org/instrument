@@ -146,9 +146,9 @@ export type Landing =
       side: 0 | 1;
     }
   | {
-      /** The line down the group's outer edge, where the pointer is at it. */
-      edge?: Rect;
       group: string;
+      /** Whether the pointer is at the group's outer edge. */
+      isAtEdge?: true;
       /** Joining the group's only side, as a new tab of it. */
       isLone?: true;
       /**
@@ -168,8 +168,8 @@ export type Landing =
       side: 0 | 1;
       /**
        * How wide the side it makes will be, and the lone one beside it,
-       * which moves aside for it while it is held there (`useMoveAside`);
-       * none in a row too narrow for two, where the edge's line shows it.
+       * which stands aside for it while it is held there;
+       * none in a row too narrow for two, where the half it takes is lit.
        */
       slot?: { beside: number; width: number };
       split: boolean;

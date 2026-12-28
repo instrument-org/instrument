@@ -570,6 +570,7 @@ export function WindowShell({
                   <SidePanelRail
                     group={groupUp}
                     isOpen={sidePanel.isOpen}
+                    isSplitOpening={sidePanel.isSplitOpening}
                     onCollapse={() => {
                       sidePanel.setOpen(false);
                     }}

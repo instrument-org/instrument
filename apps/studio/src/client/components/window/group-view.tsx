@@ -38,6 +38,7 @@ import {
   placeCaretAfterPress,
   setHomeFocus,
 } from "@/client/lib/keyboard-home";
+import { placeSlotsAgain } from "@/client/hooks/use-browser-slot";
 import {
   heldThroughSlides,
   holdPageWidths,
@@ -113,7 +114,7 @@ import { useSideCaret } from "./use-side-caret";
 import { useSideMotion } from "./side-motion";
 import { dragAtom } from "./drag/session";
 import { heldTabsOf, tabsOfHeldGroup } from "./drag/held-tabs";
-import { useMoveAside, useSideGlide } from "./use-side-glide";
+import { useSideGlide } from "./use-side-glide";
 import { windowTabGroupsAtom } from "./open-groups";
 import { useTabGroupActions } from "./tab-groups";
 import { useGroupTabMoves } from "./tab-drag";
@@ -557,7 +558,10 @@ function GroupSides({
             showsAt: leftOf(staying, isTraded),
           },
   });
-  // A lone side moves aside for the side that letting go would make.
+  // A lone side stands aside for the side that letting go would make, at
+  // once and at the width it keeps, as a side opens anywhere: a page laid
+  // out for its new width inside a card still sliding there reads as two
+  // moves.
   const drag = useAtomValue(dragAtom);
   const landing = drag?.landing;
   const isLone = isUp && !isTwo && !isMoving;
@@ -568,14 +572,10 @@ function GroupSides({
     landing.slot !== undefined
       ? { ...landing.slot, side: landing.side }
       : undefined;
-  const asideOf = (side: 0 | 1) =>
-    opening?.side === side ? opening.width + WINDOW_CARD_GAP : 0;
-  useMoveAside({
-    beside: opening?.beside,
-    isLone,
-    row: rowRef,
-    side: opening?.side,
-  });
+  const isOpeningAt = opening?.side;
+  useLayoutEffect(() => {
+    placeSlotsAgain();
+  }, [isOpeningAt]);
   // The place left for what is held: a split's side, or the one it makes.
   const slot = lifted
     ? {
@@ -583,7 +583,7 @@ function GroupSides({
         width: widthAt(lifted.side),
       }
     : opening && {
-        left: opening.side === 0 ? 0 : rowWidth - opening.width,
+        left: opening.side === 0 ? 0 : opening.beside + WINDOW_CARD_GAP,
         width: opening.width,
       };
   // The sides as drawn, in their places, with a side closing still in its
@@ -929,7 +929,13 @@ function GroupSides({
               : undefined;
           const moving = (
             <SideMotion
-              aside={opening && { left: asideOf(0), right: asideOf(1) }}
+              aside={
+                opening && {
+                  left:
+                    opening.side === 0 ? opening.width + WINDOW_CARD_GAP : 0,
+                  width: opening.beside,
+                }
+              }
               fixedPlace={fixedPlace}
               from={
                 each.leaving
@@ -1154,8 +1160,8 @@ function SideMotion({
   to,
   translate,
 }: {
-  /** The room a lone side leaves at each end, in px, moved aside for one to come. */
-  aside: undefined | { left: number; right: number };
+  /** Where a lone side stands aside for one to come, and how wide, in px. */
+  aside: undefined | { left: number; width: number };
   /** Its place at a width in px, as CSS, or the place beside one taking the rest (`SIDE_PLACE_FIXED`). */
   fixedPlace: { basis: string } | "rest" | undefined;
   children: ReactNode;
@@ -1206,12 +1212,16 @@ function SideMotion({
         ...(fixedPlace === undefined || fixedPlace === "rest"
           ? {}
           : { "--fixed-basis": fixedPlace.basis }),
-        ...(aside && { marginLeft: aside.left, marginRight: aside.right }),
         ...(translate === undefined ? {} : { translate }),
         minWidth:
           isMoving || glides
             ? 0
             : SIDE_WIDTH_MIN + (gap === undefined ? 0 : WINDOW_CARD_GAP),
+        ...(aside && {
+          marginLeft: aside.left,
+          maxWidth: aside.width,
+          minWidth: aside.width,
+        }),
       }}
       transition={{ duration: 0 }}
     >

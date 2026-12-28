@@ -142,11 +142,6 @@ export const PIECE_EDGE_PX = 96;
 /** How far in from that edge a piece's split once armed holds, in the same proportion to it as `EDGE_KEEP_PX` to `EDGE_PX`. */
 const PIECE_EDGE_KEEP_PX = 160;
 
-/** How far in from an outer edge the line down it stands, how far short of the page's ends, and how wide. */
-const EDGE_LINE_INSET_PX = 3;
-const EDGE_LINE_END_PX = 12;
-const EDGE_LINE_WIDTH_PX = 3;
-
 /**
  * What is held, in terms of the group the sides are: what kind of thing it
  * is, the side it stands on there, if any, and whether it is that side's
@@ -162,25 +157,12 @@ export interface HeldInGroup {
   isAlone?: boolean;
 }
 
-/** The half of a lone side's page a side made at an end would take. */
+/** The half of a lone side a side made at an end would take. */
 function halfOf(page: Rect, side: 0 | 1): Rect {
   const half = page.width / 2;
   return side === 0
     ? { ...page, width: half }
     : { ...page, left: page.left + half, width: half };
-}
-
-/** The line down a page's edge at one end. */
-function edgeLineOf(page: Rect, side: 0 | 1): Rect {
-  return {
-    height: page.height - EDGE_LINE_END_PX * 2,
-    left:
-      side === 0
-        ? page.left + EDGE_LINE_INSET_PX
-        : page.left + page.width - EDGE_LINE_INSET_PX - EDGE_LINE_WIDTH_PX,
-    top: page.top + EDGE_LINE_END_PX,
-    width: EDGE_LINE_WIDTH_PX,
-  };
 }
 
 /**
@@ -224,8 +206,8 @@ export function edgeAt({
 /**
  * What a side's page does with something held over it at a point: make a
  * side of its own of one half of a group of one side (`split`), that half
- * lit; or join a side, the side lit (`join`). `edge` is the line down the
- * group's outer edge, where the pointer is at it.
+ * lit; or join a side, the side lit (`join`). `isAtEdge` says the pointer is
+ * at the group's outer edge.
  *
  * - At a group's outer edge (`edgeAt`, and the margin past it, which
  *   `onPages` brings onto the page), a lone side splits at that end, and of
@@ -238,14 +220,14 @@ export function edgeAt({
  */
 export type SideZone =
   | {
-      edge?: Rect;
+      isAtEdge?: true;
       /** Joining the group's only side, as a new tab of it. */
       isLone?: true;
       kind: "join";
       lit: Rect;
       side: 0 | 1;
     }
-  | { edge?: Rect; kind: "split"; lit: Rect; side: 0 | 1 };
+  | { isAtEdge?: true; kind: "split"; lit: Rect; side: 0 | 1 };
 
 export function sideZoneAt({
   armed,
@@ -279,7 +261,7 @@ export function sideZoneAt({
       return held.kind === "tab" && held.side === 0 && held.isAlone === true
         ? undefined
         : {
-            edge: edgeLineOf(rect, edge),
+            isAtEdge: true,
             kind: "split",
             lit: halfOf(rect, edge),
             side: edge,
@@ -295,7 +277,7 @@ export function sideZoneAt({
   if (edge !== undefined) {
     const page = sides[edge];
     return page && !(held.kind === "tab" && held.side === edge)
-      ? { edge: edgeLineOf(page, edge), kind: "join", lit: page, side: edge }
+      ? { isAtEdge: true, kind: "join", lit: page, side: edge }
       : undefined;
   }
   return held.kind === "content"

@@ -132,12 +132,25 @@ export function outcomeOf(
           ? goes(undefined)
           : nothing;
       }
-      if (isPageOwnPlace(held) || (opensAsBookmark(held) && !landing.edge)) {
+      if (
+        isPageOwnPlace(held) ||
+        (opensAsBookmark(held) && !landing.isAtEdge)
+      ) {
         return nothing;
       }
-      if (landing.isLone) {
+      if (landing.isLone && isOwnTab) {
         // Only content opens as a new tab of a page it is let go on.
-        return isOwnTab ? nothing : goes("Open in a new tab");
+        return nothing;
+      }
+      if (!landing.split) {
+        // The side's own tab bar, lit, says which side.
+        return goes(
+          held.kind === "tab"
+            ? "Move here"
+            : opens > 1
+              ? `Open ${String(opens)} tabs here`
+              : "Open in a new tab",
+        );
       }
       const where = landing.side === 0 ? "the left" : "the right";
       return goes(

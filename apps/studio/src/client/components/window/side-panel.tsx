@@ -299,10 +299,13 @@ export function sidesFitBesidePanel(
 export function SidePanelRail({
   group,
   isOpen,
+  isSplitOpening,
   onCollapse,
 }: {
   group: string | undefined;
   isOpen: boolean;
+  /** Whether the group stands open for a side a drop would make, which the panel comes and goes with at once. */
+  isSplitOpening: boolean;
   onCollapse: () => void;
 }) {
   const setSlot = useSetAtom(sidePanelSlotAtom);
@@ -314,7 +317,7 @@ export function SidePanelRail({
   return (
     <StudioSidebarRail
       bounds={sidePanelBounds(width)}
-      contentKey={group}
+      contentKey={`${group ?? ""} ${isSplitOpening ? "opening" : ""}`}
       isOpen={isOpen}
       label="Resize the side panel"
       onCollapse={onCollapse}

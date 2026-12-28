@@ -531,8 +531,8 @@ function sideShows(tab: WindowTab | undefined): SideShows {
 /**
  * A group's sides' pages as a place to land, by one rule (`pageLandingOf`):
  * the group's outer edge, and only that, makes a side of a lone side's end,
- * or of two sides takes it into the side there (`sideZoneAt`), its line
- * drawn down the edge once the pointer is there and nothing shown before;
+ * or of two sides takes it into the side there (`sideZoneAt`), nothing
+ * shown before the pointer is there;
  * content goes to whatever in the page takes it (a composer, a field, a web
  * page, a folder in Files); a new tab nobody has written in turns into
  * files or a link; and content anywhere else joins the side under the
@@ -543,7 +543,7 @@ function sideShows(tab: WindowTab | undefined): SideShows {
  * came free of the sidebar inside an edge waits until the pointer has been
  * out of it (`waitingEnd`). The margin between an outer page and the
  * window's edge counts as that page's edge (`pagesReach`). A lone side
- * moves aside for the side its edge would make (`slot`), and what is held
+ * stands aside for the side its edge would make (`slot`), and what is held
  * stays there over the whole of the place left; nothing else in the group
  * is drawn again while something is held over it, so the pages stay put
  * under the pointer.
@@ -568,13 +568,13 @@ export function useSidePagesTarget({
     scroller()?.querySelector(`[data-side-page="${side}"]`);
   const rowOf = () =>
     scroller()?.querySelector<HTMLElement>("[data-group-sides]");
-  /** The place standing open beside a lone side for what is held, the side having moved aside for it. */
+  /** The place standing open beside a lone side for what is held, the side standing aside for it. */
   const openSlot = () => {
     const was = currentDrag()?.landing;
     return was?.kind === "side" && was.group === group ? was.slot : undefined;
   };
   // Each side's page as much of it as the row shows, scrolled sideways. A
-  // lone one is as wide as the row, whether or not it has moved aside.
+  // lone one is as wide as the row, whether or not it stands aside.
   const pages = () => {
     const shown = rectOf(scroller());
     return layout.sides.flatMap((_, side) => {
@@ -621,7 +621,7 @@ export function useSidePagesTarget({
             const slot = openSlot();
             const zone = sideZoneAt({
               armed:
-                was?.kind === "side" && was.group === group && was.edge
+                was?.kind === "side" && was.group === group && was.isAtEdge
                   ? was.side
                   : undefined,
               held: heldIn,
@@ -660,12 +660,26 @@ export function useSidePagesTarget({
                 was?.kind === "side" && was.side === landing.side
                   ? (slot ?? newSlot(held, landing.side))
                   : newSlot(held, landing.side);
-              return opened ? { ...landing, slot: opened } : landing;
+              if (opened) {
+                return { ...landing, slot: opened };
+              }
+              // Too narrow to show it open, the half it takes is lit, as
+              // tall as the side it makes.
+              const row = rectOf(rowOf());
+              return row
+                ? {
+                    ...landing,
+                    lit: {
+                      ...landing.lit,
+                      height: row.height,
+                      top: row.top,
+                    },
+                  }
+                : landing;
             }
             return landing !== undefined &&
               landing !== "native" &&
               landing.kind === "side" &&
-              !landing.edge &&
               !landing.isMiddle
               ? {
                   ...landing,

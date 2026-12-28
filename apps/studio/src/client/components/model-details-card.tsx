@@ -1,3 +1,4 @@
+import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import { displayLocale } from "@/client/lib/display-locale";
 import { ExternalLink } from "@/client/components/external-link";
 import { makerName } from "@/client/components/setup/model-choices";
@@ -191,7 +192,9 @@ export function ModelDetailsCard({
         )}
       </div>
       {details?.description && (
-        <p className="text-xs leading-[1.45]">{details.description}</p>
+        <p className="text-xs leading-[1.45]">
+          {stripMarkdown(details.description)}
+        </p>
       )}
       {tiles.length > 0 && (
         <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[10px]">

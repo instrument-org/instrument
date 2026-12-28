@@ -1,3 +1,4 @@
+import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import {
   CLIENT_SESSION_ID_HEADER,
   fetchAISDKModel,
@@ -212,7 +213,7 @@ export function summaryInput(
 
 /** The line a model's answer comes to, or none when it is not one a row shows. */
 export function summaryFrom(answer: string): string | undefined {
-  const line = withoutInlineThinking(answer)
+  const line = stripMarkdown(withoutInlineThinking(answer))
     .trim()
     .split("\n")[0]
     ?.trim()

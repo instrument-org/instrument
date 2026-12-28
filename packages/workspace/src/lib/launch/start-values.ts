@@ -5,10 +5,10 @@ import { unchosenOutputFolder, workspaceDbFileOf } from "./workspaces";
  * The programs and folders the process that starts the workspace ships or
  * keeps, each where it is in that process: the bundled binaries, the
  * runtime and registry folders, the directory's icons, the worker that reads documents, the system skills, the Mac launcher of the
- * Mac apps' server, and what a program it starts as Node needs.
+ * Mac apps' server, and what a program it starts as Node needs. Each is
+ * named, undefined where the process has none.
  */
-export type WorkspacePrograms = Pick<
-  StartValues,
+export type WorkspacePrograms = Named<
   | "directoryIconsDir"
   | "documentReader"
   | "macAppsServer"
@@ -23,6 +23,10 @@ export type WorkspacePrograms = Pick<
   | "uutilsDir"
   | "uvBinPath"
 >;
+
+/** The start values called `K`, each of them there, if only as undefined. */
+type Named<K extends keyof StartValues> = Pick<StartValues, K> &
+  Record<K, unknown>;
 
 /**
  * The plain values the workspace starts with (`StartValues`): which app and
@@ -41,7 +45,7 @@ export function workspaceStartValues({
   rootDir,
   userDataDir,
   workFoldersDir,
-}: Pick<StartValues, "appVersion" | "deviceId" | "knownFolders"> & {
+}: Named<"appVersion" | "deviceId" | "knownFolders"> & {
   /** Whether the workspace is kept in the app's own data, under `userDataDir`. */
   inAppData: boolean;
   /** The workspace's machine folder (`workspaceMachineDirOf`). */
@@ -69,15 +73,13 @@ export function workspaceStartValues({
     knownFolders,
     // A folder the person picked is where their finished work goes too,
     // and only the app's own data ever held 1.x tasks.
-    ...(inAppData
-      ? {
-          legacyTasks: true,
-          outputDir: unchosenOutputFolder(userDataDir),
-        }
-      : { outputDir: rootDir }),
+    legacyTasks: inAppData,
+    outputDir: inAppData ? unchosenOutputFolder(userDataDir) : rootDir,
     // Passwords and sign-ins stay out of every native command's reach.
     nativeSandbox: true,
     rootDir,
     uutilsOutsideSandbox: true,
-  };
+  } satisfies Named<
+    Exclude<keyof StartValues, "reasoningEffort" | "tempFolders">
+  >;
 }

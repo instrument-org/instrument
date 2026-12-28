@@ -243,9 +243,9 @@ export function workspacePlacesOf(
     directoryIconsDir: optionalPath(values.directoryIconsDir),
     documentReader: values.documentReader,
     knownFolders: values.knownFolders,
-    ...(values.legacyTasks && {
-      legacyTasksDir: absolutePathJoin(rootDir, TASKS_DIR_NAME),
-    }),
+    legacyTasksDir: values.legacyTasks
+      ? absolutePathJoin(rootDir, TASKS_DIR_NAME)
+      : undefined,
     macAppsServer: values.macAppsServer,
     macHelperBinPath: optionalPath(values.macHelperBinPath),
     mxcExecPath: optionalPath(values.mxcExecPath),
@@ -267,5 +267,6 @@ export function workspacePlacesOf(
     workFoldersDir: AbsolutePathSchema.parse(values.workFoldersDir),
     workspaceDbFile: optionalPath(values.workspaceDbFile),
     workspaceMachineDir: AbsolutePathSchema.parse(values.workspaceMachineDir),
-  } satisfies WorkspacePlaces;
+    // Every key, so an optional place left out here is a type error.
+  } satisfies Record<keyof WorkspacePlaces, unknown> & WorkspacePlaces;
 }

@@ -222,7 +222,8 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
           signInRelay: signInRelay(),
           viewRule: appViewRule(),
           workspaceMachineDir: machineDir,
-        },
+          // Every key, so an optional one left out here is a type error.
+        } satisfies Record<keyof HostStart, unknown>,
       }),
     log: {
       info: (line) => {

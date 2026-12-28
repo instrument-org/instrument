@@ -1,14 +1,17 @@
 import {
+  AIGatewayModelURI,
   AIGatewayProviderConfig,
   aiGatewayApp,
 } from "@instrument-org/ai-gateway";
 import { AI_GATEWAY_API_PATH } from "@instrument-org/shared";
+import path from "node:path";
 import { MessageChannel } from "node:worker_threads";
 import { call } from "@orpc/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { aiGatewayFetchOf } from "../../../logic/ai-gateway";
 import { type WorkspaceRPCContext } from "../../../rpc/base";
+import { AbsolutePathSchema, WorkspaceDirSchema } from "../../../schemas/paths";
 import { WEB_SEARCH_CANCELED } from "../../../schemas/web-search";
 import { type WorkspaceConfig } from "../../../types";
 import { createMemoryAppsConfig } from "../../apps/memory-config";
@@ -17,6 +20,9 @@ import { getWorkspaceConfig } from "../../workspace-config";
 import { loadChatGPTAccounts } from "../../model-access/chatgpt-account";
 import { loadModelRoutes } from "../../model-access/model-routes";
 import { loadProviderConnections } from "../../model-access/provider-connections";
+import { loadModelPicks, modelPicks } from "../../settings/model-picks";
+import { closeHeldStores } from "../../synced-store/held-stores";
+import { workspacePlaces } from "../../workspace-places";
 import { overPort, serveOnPort } from "../link";
 import { mainStateOf } from "../main-state";
 import { servicesOfConfig } from "../../../test/helpers/services-of-config";
@@ -24,6 +30,8 @@ import { mainClientOver, mainLinkOver, serveMain, servicesFromMain } from ".";
 import { type MainState } from "../protocol";
 import { NOOP_MODEL_CACHES } from "../../../test/helpers/noop-model-caches";
 import { createMockServices } from "../../../test/helpers/mock-services";
+import { withTempDir } from "../../../test/helpers/temp-dir";
+import { usePlaces } from "../../../test/helpers/use-places";
 
 const channels: MessageChannel[] = [];
 afterEach(() => {
@@ -257,6 +265,42 @@ describe("the models service over a port", () => {
     } finally {
       await loadModelRoutes(undefined, console);
     }
+  });
+});
+
+describe("the models used where no one names one", () => {
+  const root = withTempDir("models-from-main");
+  afterEach(async () => {
+    modelPicks().stop();
+    await closeHeldStores();
+  });
+
+  it("answers the default, image and video model picked on this computer", async () => {
+    const at = (name: string) => path.join(root.path, name);
+    usePlaces({
+      rootDir: WorkspaceDirSchema.parse(at("workspace")),
+      workspaceMachineDir: AbsolutePathSchema.parse(at("machine")),
+    });
+    await loadModelPicks(workspacePlaces());
+    const uri = (model: string) =>
+      AIGatewayModelURI.Schema.parse(
+        `${model}?provider=openrouter&providerConfigId=openrouter-home`,
+      );
+    const picked = {
+      "chat-model": uri("anthropic/claude-sonnet-5"),
+      "image-model": uri("x-ai/grok-imagine-image-2.0"),
+      "video-model": uri("google/veo-4"),
+    } as const;
+    for (const kind of ["chat-model", "image-model", "video-model"] as const) {
+      await modelPicks().pick(kind, { by: "person", model: picked[kind] });
+    }
+    const { models } = linked(makeConfig().config).host;
+
+    expect({
+      "chat-model": await models.defaultModelURI?.(),
+      "image-model": await models.imageModelURI?.(),
+      "video-model": await models.videoModelURI?.(),
+    }).toEqual(picked);
   });
 });
 

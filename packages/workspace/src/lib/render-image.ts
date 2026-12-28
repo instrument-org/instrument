@@ -6,6 +6,7 @@ import path from "node:path";
 
 import { FFMPEG_PATH, FFPROBE_PATH } from "./ffmpeg";
 import { type ImageSize } from "./image-view-size";
+import { isTiffReadBlack } from "./tiff-read-black";
 
 export interface ImageRegion {
   height: number;
@@ -180,6 +181,9 @@ export async function renderImage({
     return { state: "unavailable" };
   }
   try {
+    if (await isTiffReadBlack(staged.file, bytes)) {
+      return { state: "failed" };
+    }
     const input = await pictureInput(staged.file, source?.format);
     let attempt = target;
 

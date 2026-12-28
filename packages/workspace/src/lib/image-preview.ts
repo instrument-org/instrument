@@ -407,7 +407,8 @@ export async function previewImage({
   if (rendered.state === "failed") {
     // The header parsed, which is how the size above was known, and the pixels
     // still would not decode. Truncation is caught before this, so what reaches
-    // here is damage somewhere inside an otherwise complete file.
+    // here is a TIFF ffmpeg would show as black (`isTiffReadBlack`), or damage
+    // somewhere inside an otherwise complete file.
     //
     // Deliberately reports rather than forbids. What is known for certain is
     // narrow -- one decoder failed at one target size -- and that is not enough
@@ -418,9 +419,11 @@ export async function previewImage({
     return executeError(
       [
         "Could not decode the pixel data in this image: its header reads correctly",
-        "and ffmpeg could not render it. The file is likely damaged somewhere after",
-        "the header. Salvaging part of it may be possible depending on the format;",
-        "if it is not, say so rather than reading this file again.",
+        "and ffmpeg could not render it. A TIFF compressed as a JPEG or stored in",
+        "tiles is one ffmpeg cannot read: convert it to PNG with Pillow and read",
+        "that. Any other file is likely damaged somewhere after the header.",
+        "Salvaging part of it may be possible depending on the format; if it is",
+        "not, say so rather than reading this file again.",
       ].join(" "),
     );
   }

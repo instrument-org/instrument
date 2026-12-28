@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { pngHeaderBytes } from "../test/helpers/png-header";
 import { withTempDir } from "../test/helpers/temp-dir";
+import { tiffFile } from "../test/helpers/tiff-file";
 import { FFMPEG_PATH } from "./ffmpeg";
 import {
   exceedsDecodeBudget,
@@ -252,6 +253,16 @@ describe("renderImage", () => {
       width: 400,
     });
   }, 30_000);
+
+  // ffmpeg answers for it with a black picture and no error, which the model
+  // would be shown as the page.
+  it("fails on a TIFF ffmpeg would show as black, and reads any other", async () => {
+    const target = { height: 10, width: 400 };
+    const read = (bytes: Buffer) =>
+      renderImage({ bytes, maxBytes: MAX_BYTES, target });
+    expect((await read(tiffFile({ compression: 7 }))).state).toBe("failed");
+    expect((await read(tiffFile({}))).state).toBe("rendered");
+  });
 
   it("reads a container that only decodes from a seekable input", async () => {
     const result = await renderImage({

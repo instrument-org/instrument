@@ -220,8 +220,7 @@ export function inStrip({
 
 /**
  * What is held over a side's page, at a share of its width: the half a
- * lone side's edge would make a side lit, with the line down that edge,
- * or the side it would join, or nothing, as a tab over a page's middle.
+ * lone side's edge would make a side lit, or the side it would join, or nothing, as a tab over a page's middle.
  */
 export function overSide({
   across,
@@ -264,7 +263,7 @@ export function overSide({
       isOff: false,
       landing: zone
         ? {
-            ...(zone.edge ? { edge: stage.rel(zone.edge) } : {}),
+            ...(zone.isAtEdge ? { isAtEdge: true } : {}),
             group,
             ...(zone.kind === "join" && zone.isLone ? { isLone: true } : {}),
             kind: "side",

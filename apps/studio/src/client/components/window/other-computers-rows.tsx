@@ -1,4 +1,4 @@
-import { formatRelativeTime } from "@/client/lib/relative-time";
+import { RelativeTime } from "@/client/components/relative-time";
 import { rpcClient } from "@/client/rpc/client";
 import { type ComputerTabGroups } from "@/shared/tab-groups-file";
 import { useQuery } from "@tanstack/react-query";
@@ -43,7 +43,6 @@ export function OtherComputersRows({
   onPick: (open: () => void) => void;
 }) {
   const shell = useShell();
-  const now = Date.now();
   return computers.map((computer) => (
     <section className="flex shrink-0 flex-col" key={computer.device}>
       <p className="flex shrink-0 gap-2 px-2.5 pt-1 pb-1.5 text-[12px] font-medium text-muted-foreground">
@@ -51,7 +50,7 @@ export function OtherComputersRows({
           {computerNameOf(computer)}
         </span>
         <span className="shrink-0 font-normal">
-          {formatRelativeTime(new Date(computer.writtenAt), now)}
+          <RelativeTime date={new Date(computer.writtenAt)} tooltip={false} />
         </span>
       </p>
       <div className="flex flex-col gap-0.5">

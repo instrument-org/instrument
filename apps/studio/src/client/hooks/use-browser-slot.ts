@@ -62,6 +62,41 @@ export function guestClipOf(slot: Element): ClipBox | undefined {
   return seen;
 }
 
+/** Each slot showing its page: measured wherever it is now, or followed afresh from there. */
+const shownSlots = new Set<{ follow: () => void; measure: () => void }>();
+
+/** Places every page over its slot now, after a slot jumped where the observers it follows may miss it. */
+export function placeSlotsAgain() {
+  for (const { follow } of shownSlots) {
+    follow();
+  }
+}
+
+/**
+ * Places every page over its slot on each frame of an animation that moves
+ * the slots. The observers a slot follows hear of a move a frame after it,
+ * which leaves a page trailing a card that glides.
+ */
+export function followSlotsThrough(animation: Animation) {
+  const placeAll = () => {
+    for (const { measure } of shownSlots) {
+      measure();
+    }
+  };
+  let frame = 0;
+  const follow = () => {
+    frame = requestAnimationFrame(follow);
+    placeAll();
+  };
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    placeAll();
+  };
+  animation.addEventListener("finish", stop, { once: true });
+  animation.addEventListener("cancel", stop, { once: true });
+  frame = requestAnimationFrame(follow);
+}
+
 /**
  * Measures a host slot and drives the pooled guest to paint over it while the
  * panel's task page is on screen (parking it in paint-host otherwise, or while
@@ -251,6 +286,8 @@ export function useBrowserSlot({
     observer.observe(slot);
     hasSize = sizeOf();
     follow();
+    const shown = { follow, measure };
+    shownSlots.add(shown);
     const onScroll = (event: Event) => {
       if (event.target instanceof Node && event.target.contains(slot)) {
         measure();
@@ -276,6 +313,7 @@ export function useBrowserSlot({
     return () => {
       placeAgainRef.current = undefined;
       observer.disconnect();
+      shownSlots.delete(shown);
       stopWatchingPointer();
       stopFollowing();
       document.removeEventListener("scroll", onScroll, { capture: true });

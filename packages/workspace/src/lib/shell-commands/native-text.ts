@@ -31,6 +31,7 @@ import {
   resolveHostPath,
   shellPath,
   shellPathOfHostSpelling,
+  walkOp,
   type WorkspaceFsLayout,
 } from "../workspace-fs-layout";
 import { recordBuiltinAnswered, recordRefusals } from "./command-runs";
@@ -1043,7 +1044,11 @@ function operandRefusals(
     if (!isOperand || arg === "" || arg === "-") {
       continue;
     }
-    const op = written.has(arg) ? "write" : "read";
+    const op = written.has(arg)
+      ? "write"
+      : route.name === "find"
+        ? "list"
+        : "read";
     // An operand spelled the way this computer spells a path names the same
     // file as its shell spelling, and meets the same rules.
     const resolved =
@@ -1109,31 +1114,31 @@ function skippableOperands(route: NativeTextRoute, operands: string[]) {
 function pathRefusal(
   layout: WorkspaceFsLayout,
   resolved: string,
-  op: "read" | "write",
+  op: "list" | "read" | "write",
 ): string | undefined {
   return [layout.chat, ...otherFolders(layout)].some((folder) =>
     isAtOrUnder(folder.shellRoot, resolved),
   )
     ? mountedRefusal(layout, resolved, op)
-    : outsideFolderRefusal(layout, resolved, op);
+    : outsideFolderRefusal(layout, resolved, op === "list" ? "read" : op);
 }
 
 /** The rules' answer for a path inside a folder the chat reaches. */
 function mountedRefusal(
   layout: WorkspaceFsLayout,
   path: string,
-  op: "read" | "write",
+  op: "list" | "read" | "write",
 ): string | undefined {
   const resolved = resolveHostPath(layout, path);
   if (resolved === null) {
     return undefined;
   }
-  if (op === "read" && !existsSync(resolved.hostPath)) {
+  if (op !== "write" && !existsSync(resolved.hostPath)) {
     return undefined;
   }
   return ruleRefusal({
     hostPath: resolved.hostPath,
-    op,
+    op: op === "list" ? walkOp(resolved.hostPath) : op,
     rules: layout.rules,
     spell: shellPath,
   });

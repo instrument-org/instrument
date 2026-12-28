@@ -12,7 +12,7 @@ export interface DroppedFile {
 
 /**
  * What a drag holds, on one of two paths decided by what was grabbed. A
- * piece of the window (a group's tab, a whole group by its sidebar row, a
+ * piece of the window (a group's tab, a split's side by its gripper, a whole group by its sidebar row, a
  * bookmark or a folder of the bar, a shortcut at the bar's start, a place
  * of Files' sidebar or Files menu) is held by the pointer (`WindowHeld`); content (files
  * from the Finder, Files, a file card or the address field, and a link from a
@@ -37,6 +37,12 @@ export type Held =
       /** The room its row takes in a list, its height and the space under it. */
       height: number;
       kind: "group";
+    }
+  | {
+      /** All of the tabs on one side of a split, held by the side's gripper: they trade places with the other side, or go to a group of their own or another. */
+      group: string;
+      kind: "side";
+      side: 0 | 1;
     }
   | {
       /** How many of this window's groups are in it, which its head shows while held. */
@@ -123,7 +129,7 @@ export type Held =
  * side as its last tab, or make one end of a lone side a side of its own; go
  * into a sidebar row's group, or be a group of its own in a room between
  * rows; turn a new tab into it, or open in a strip's tab in place of what it
- * shows; stand among the bookmarks on the bar; stand among the rows of
+ * shows; trade a split's sides; stand among the bookmarks on the bar; stand among the rows of
  * Files' Favorites, or go into the folder of one; leave Favorites, for one of
  * its places let go where nothing takes it; go with a message, for a place
  * or a chat let go on the box of the composer `box` names; or go to a window of its
@@ -140,9 +146,9 @@ export type Landing =
       side: 0 | 1;
     }
   | {
-      /** The line down the group's outer edge, where the pointer is at it. */
-      edge?: Rect;
       group: string;
+      /** Whether the pointer is at the group's outer edge. */
+      isAtEdge?: true;
       /** Joining the group's only side, as a new tab of it. */
       isLone?: true;
       /**
@@ -160,8 +166,16 @@ export type Landing =
        */
       row?: { line?: Rect; lit: Rect };
       side: 0 | 1;
+      /**
+       * How wide the side it makes will be, and the lone one beside it,
+       * which stands aside for it while it is held there;
+       * none in a row too narrow for two, where the half it takes is lit.
+       */
+      slot?: { beside: number; width: number };
       split: boolean;
     }
+  /** The side a side held trades places with, which shows in its place while it is held there (`useLiftedSide`). */
+  | { group: string; kind: "swap"; side: 0 | 1 }
   | {
       /** Where among Favorites' rows it stands, from the top. */
       index: number;
@@ -221,8 +235,8 @@ export type Landing =
   | { kind: "window" };
 
 /**
- * What the pointer path holds: a piece of the window itself, a tab, a whole
- * group by its row, a bookmark of the bar or a shortcut at its start, or a
+ * What the pointer path holds: a piece of the window itself, a tab, a
+ * split's side, a whole group by its row, a bookmark of the bar or a shortcut at its start, or a
  * place of Files' sidebar. It
  * moves where it lands, as itself, and leaves the window only as main
  * carries a tab or a group.
@@ -230,7 +244,9 @@ export type Landing =
 export type WindowHeld =
   | Extract<
       Held,
-      { kind: "folder" | "group" | "rows" | "section" | "tab" | "well" }
+      {
+        kind: "folder" | "group" | "rows" | "section" | "side" | "tab" | "well";
+      }
     >
   | (Extract<Held, { kind: "link" }> & { bookmark: string })
   | (Extract<Held, { kind: "link" }> & { shortcut: true })

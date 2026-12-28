@@ -31,7 +31,7 @@ import { ChatLineIcon } from "../chat-line";
 import { WorkingMark } from "../icons/working-mark";
 import { ShimmerSweep } from "../shimmer-sweep";
 import { RowLine } from "./activity-row";
-import { useTicking } from "./time";
+import { usePassed, useTicking } from "./time";
 
 /** Where the chat's turn asked of another computer stands, as the workspace reads it. */
 export type TurnElsewhere = NonNullable<
@@ -63,17 +63,16 @@ export function useTurnElsewhere(
 
 /**
  * Whether the computer a turn waits on has been asleep or closed for
- * `ASLEEP_OFFER_MS`, as its `status.json` says.
+ * `ASLEEP_OFFER_MS`, as its `status.json` says, turning true as it reaches it.
  */
-export function isAsleepAWhile(
+export function useAsleepAWhile(
   computer: WorkspaceDevice | undefined,
-  now: number,
 ): boolean {
   const state = computer?.state;
-  return (
-    state !== undefined &&
-    state.state !== "awake" &&
-    now - state.since >= ASLEEP_OFFER_MS
+  return usePassed(
+    state === undefined || state.state === "awake"
+      ? undefined
+      : state.since + ASLEEP_OFFER_MS,
   );
 }
 

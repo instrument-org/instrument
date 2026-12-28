@@ -362,6 +362,7 @@ function bridgePathArgs(
   const leftOut: string[] = [];
   const refused: number[] = [];
   const bridged: string[] = [];
+  const namesOnly = args.includes("--files");
   let operandsOnly = false;
   for (const [at, arg] of args.entries()) {
     const isOperand = operandsOnly || !arg.startsWith("-");
@@ -402,7 +403,8 @@ function bridgePathArgs(
       bridged.push(...(skippable.has(at) ? hostPathArgs([arg]) : [arg]));
       continue;
     }
-    const refusal = operandRefusal(layout, named);
+    const op = namesOnly && isOperand ? "list" : "read";
+    const refusal = operandRefusal(layout, named, op);
     if (refusal) {
       const error = `${RG_COMMAND.name}: ${arg}: Permission denied\n${refusal}`;
       if (!skippable.has(at)) {
@@ -412,7 +414,7 @@ function bridgePathArgs(
       refused.push(at);
       continue;
     }
-    const hostPath = resolveReadOnlyHostPath(layout, named);
+    const hostPath = resolveReadOnlyHostPath(layout, named, op);
     if (hostPath === null) {
       const error = `${RG_COMMAND.name}: ${arg}: path is not accessible`;
       return { error, refusals: [error] };

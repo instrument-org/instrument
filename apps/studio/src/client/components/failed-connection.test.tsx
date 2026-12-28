@@ -1,7 +1,8 @@
 import { manageProviderModalAtom } from "@/client/atoms/manage-provider-modal";
+import { pageRequestAtom } from "@/client/atoms/page-requests";
 import { type ListFailure } from "@/client/lib/list-failure-words";
 import { renderWithDefaultStore } from "@/tests/render";
-import { AIProviderConfigIdSchema } from "@instrument-org/shared";
+import { AIProviderConfigIdSchema, OUR_MODELS } from "@instrument-org/shared";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { getDefaultStore } from "jotai";
 import { expect, it, vi } from "vitest";
@@ -89,4 +90,32 @@ it("takes no second try while the first is under way", () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(onRetry).not.toHaveBeenCalled();
+});
+
+const OURS = AIProviderConfigIdSchema.parse(OUR_MODELS.providerType);
+
+it("opens the account when Instrument's own models didn't load, closing the picker", () => {
+  const onOpenLink = vi.fn();
+  renderWithDefaultStore(
+    <FailedConnection
+      entry={{
+        id: OURS,
+        isOurs: true,
+        name: "Instrument",
+        provider: OUR_MODELS.providerType,
+      }}
+      failure={{
+        config: { id: OURS, type: OUR_MODELS.providerType },
+        message: "Refused",
+        reason: "refused",
+      }}
+      onOpenLink={onOpenLink}
+      onRetry={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Check account" }));
+  expect(getDefaultStore().get(pageRequestAtom)).toEqual({
+    settings: { tab: "Account" },
+  });
+  expect(onOpenLink).toHaveBeenCalledTimes(1);
 });

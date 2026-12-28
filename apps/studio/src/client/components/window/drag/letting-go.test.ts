@@ -22,6 +22,7 @@ const HELD: Record<string, Held> = {
     side: 0,
   },
   "whole group (sidebar row)": { group: "g2", height: 52, kind: "group" },
+  "split's side (gripper)": { group: "g1", kind: "side", side: 0 },
   "files (Files row, place, Finder)": {
     count: 1,
     files: [{ hostPath: "/Users/mac-user/Roof quote.pdf", isFolder: false }],
@@ -96,15 +97,13 @@ const HELD: Record<string, Held> = {
   },
 };
 
-const EDGE = { height: 576, left: 3, top: 12, width: 3 };
-
 /** One of every place to land, by what it is on screen. */
 const LANDINGS: Record<string, Landing | undefined> = {
   "own strip": { group: "g1", index: 1, kind: "strip", side: 0 },
   "strip line": { group: "g1", index: 1, kind: "strip", line: LIT, side: 0 },
   "strip tab": { group: "g1", kind: "replace", lit: LIT, side: 0, tab: "t1" },
   "left edge, one side": {
-    edge: EDGE,
+    isAtEdge: true,
     group: "g1",
     kind: "side",
     lit: LIT,
@@ -112,7 +111,7 @@ const LANDINGS: Record<string, Landing | undefined> = {
     split: true,
   },
   "right edge, one side": {
-    edge: EDGE,
+    isAtEdge: true,
     group: "g1",
     kind: "side",
     lit: LIT,
@@ -135,13 +134,14 @@ const LANDINGS: Record<string, Landing | undefined> = {
     split: false,
   },
   "right edge, two sides": {
-    edge: EDGE,
+    isAtEdge: true,
     group: "g1",
     kind: "side",
     lit: LIT,
     side: 1,
     split: false,
   },
+  "other side of the split": { group: "g1", kind: "swap", side: 1 },
   "new tab's page": { group: "g1", kind: "newTab", lit: LIT, tab: "n1" },
   "page's middle, held link": {
     group: "g1",
@@ -215,8 +215,9 @@ describe("outcomeOf", () => {
         left edge, one side → move · "Move to the left"
         right edge, one side → move · "Move to the right"
         middle, one side → nothing
-        right side of two → move · "Move to the right"
-        right edge, two sides → move · "Move to the right"
+        right side of two → move · "Move here"
+        right edge, two sides → move · "Move here"
+        other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → nothing
         sidebar row → move · "Move to Reading"
@@ -238,13 +239,38 @@ describe("outcomeOf", () => {
         left edge, one side → move · "Open on the left"
         right edge, one side → move · "Open on the right"
         middle, one side → nothing
-        right side of two → move · "Open on the right"
-        right edge, two sides → move · "Open on the right"
+        right side of two → move · "Open in a new tab"
+        right edge, two sides → move · "Open in a new tab"
+        other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → nothing
         sidebar row → nothing
         sidebar room → move
         sidebar line → move
+        bookmarks bar → keep · "Add to bookmarks"
+        Favorites line → favorite · "Add to Favorites"
+        Favorites line, a row of it → favorite · "Move here"
+        Favorites row, own files → into · "Move into Downloads"
+        Favorites row, from Finder → into · "Copy into Downloads"
+        past the window → move · "Open in a new window"
+        over nothing, a Favorites row → nothing
+        message box → nothing
+        nowhere → nothing
+      split's side (gripper):
+        own strip → move
+        strip line → move · "Open in a new tab"
+        strip tab → nothing
+        left edge, one side → move · "Open on the left"
+        right edge, one side → move · "Open on the right"
+        middle, one side → nothing
+        right side of two → move · "Open in a new tab"
+        right edge, two sides → move · "Open in a new tab"
+        other side of the split → move · "Swap sides"
+        new tab's page → nothing
+        page's middle, held link → nothing
+        sidebar row → move · "Move to Reading"
+        sidebar room → move · "New tab group"
+        sidebar line → move · "New tab group"
         bookmarks bar → keep · "Add to bookmarks"
         Favorites line → favorite · "Add to Favorites"
         Favorites line, a row of it → favorite · "Move here"
@@ -261,8 +287,9 @@ describe("outcomeOf", () => {
         left edge, one side → open · "Open on the left"
         right edge, one side → open · "Open on the right"
         middle, one side → open · "Open in a new tab"
-        right side of two → open · "Open on the right"
-        right edge, two sides → open · "Open on the right"
+        right side of two → open · "Open in a new tab"
+        right edge, two sides → open · "Open in a new tab"
+        other side of the split → nothing
         new tab's page → open · "Open in this tab"
         page's middle, held link → nothing
         sidebar row → open · "Add to Reading"
@@ -284,8 +311,9 @@ describe("outcomeOf", () => {
         left edge, one side → open · "Open on the left"
         right edge, one side → open · "Open on the right"
         middle, one side → open · "Open in a new tab"
-        right side of two → open · "Open on the right"
-        right edge, two sides → open · "Open on the right"
+        right side of two → open · "Open in a new tab"
+        right edge, two sides → open · "Open in a new tab"
+        other side of the split → nothing
         new tab's page → open · "Open in this tab"
         page's middle, held link → nothing
         sidebar row → open · "Add to Reading"
@@ -307,8 +335,9 @@ describe("outcomeOf", () => {
         left edge, one side → open · "Open on the left"
         right edge, one side → open · "Open on the right"
         middle, one side → open · "Open in a new tab"
-        right side of two → open · "Open on the right"
-        right edge, two sides → open · "Open on the right"
+        right side of two → open · "Open in a new tab"
+        right edge, two sides → open · "Open in a new tab"
+        other side of the split → nothing
         new tab's page → open · "Open in this tab"
         page's middle, held link → nothing
         sidebar row → open · "Add to Reading"
@@ -331,7 +360,8 @@ describe("outcomeOf", () => {
         right edge, one side → open · "Open on the right"
         middle, one side → nothing
         right side of two → nothing
-        right edge, two sides → open · "Open on the right"
+        right edge, two sides → open · "Open in a new tab"
+        other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → open
         sidebar row → open · "Add to Reading"
@@ -354,7 +384,8 @@ describe("outcomeOf", () => {
         right edge, one side → open · "Open on the right"
         middle, one side → nothing
         right side of two → nothing
-        right edge, two sides → open · "Open on the right"
+        right edge, two sides → open · "Open 2 tabs here"
+        other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → nothing
         sidebar row → open · "Add to Reading"
@@ -378,6 +409,7 @@ describe("outcomeOf", () => {
         middle, one side → nothing
         right side of two → nothing
         right edge, two sides → nothing
+        other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → nothing
         sidebar row → nothing
@@ -400,7 +432,8 @@ describe("outcomeOf", () => {
         right edge, one side → open · "Open on the right"
         middle, one side → nothing
         right side of two → nothing
-        right edge, two sides → open · "Open on the right"
+        right edge, two sides → open · "Open in a new tab"
+        other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → open
         sidebar row → open · "Add to Reading"
@@ -424,6 +457,7 @@ describe("outcomeOf", () => {
         middle, one side → nothing
         right side of two → nothing
         right edge, two sides → nothing
+        other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → nothing
         sidebar row → open · "Add to Reading"
@@ -447,6 +481,7 @@ describe("outcomeOf", () => {
         middle, one side → nothing
         right side of two → nothing
         right edge, two sides → nothing
+        other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → nothing
         sidebar row → open · "Add to Reading"
@@ -469,7 +504,8 @@ describe("outcomeOf", () => {
         right edge, one side → open · "Open on the right"
         middle, one side → nothing
         right side of two → nothing
-        right edge, two sides → open · "Open on the right"
+        right edge, two sides → open · "Open in a new tab"
+        other side of the split → nothing
         new tab's page → nothing
         page's middle, held link → open
         sidebar row → open · "Add to Reading"
@@ -508,12 +544,13 @@ describe("what a held link or files open as", () => {
     ).toEqual(
       held.kind === "tab" ||
         held.kind === "group" ||
+        held.kind === "side" ||
         (held.kind === "folder" && held.links.length === 0)
         ? []
         : expect.arrayContaining([expect.any(String)]),
     );
     expect(opensOf(held).length).toBe(
-      held.kind === "tab" || held.kind === "group"
+      held.kind === "tab" || held.kind === "group" || held.kind === "side"
         ? 0
         : held.kind === "folder"
           ? held.links.length

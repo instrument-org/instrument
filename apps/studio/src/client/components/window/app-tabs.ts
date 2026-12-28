@@ -22,6 +22,17 @@ export function openInNewWindow(...hrefs: string[]): Promise<boolean> {
   });
 }
 
+/** Opens a window at an address, under a point of this one's page where something was let go. */
+export function openInNewWindowAt(
+  at: { x: number; y: number },
+  pathname: string,
+): Promise<boolean> {
+  return mainClient.window.openNew.call({
+    at,
+    tabs: [{ id: freshTabId(), pathname }],
+  });
+}
+
 /** `now`, made of `was`'s own objects wherever the two say the same: main's word arrives as fresh copies. */
 function sharingWith(was: TabsModel, now: TabsModel): TabsModel {
   if (isEqual(was, now)) {

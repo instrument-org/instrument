@@ -1,3 +1,4 @@
+import { onPageClock } from "@/client/lib/page-clock";
 import { cn } from "@/client/lib/utils";
 import { useEffect, useState } from "react";
 
@@ -7,20 +8,6 @@ import { LOADER_DELAY_MS } from "./delayed";
 // drawn at; a ring stretched around a larger control wants a thinner one, or it
 // reads as a border rather than as motion.
 const DEFAULT_THICKNESS = 2;
-
-/**
- * Plays an element's CSS animations from the page's own clock, as `WorkingMark`
- * plays its motion, so all the spinners on screen are at the same angle.
- */
-function playFromPageClock(element: HTMLElement | null) {
-  // jsdom has no Web Animations.
-  if (!element || !("getAnimations" in element)) {
-    return;
-  }
-  for (const animation of element.getAnimations()) {
-    animation.startTime = 0;
-  }
-}
 
 /**
  * A ring turning while something loads. It holds its place but stays
@@ -75,11 +62,7 @@ function Spinner({
       />
       <span
         className="absolute inset-0 animate-spinner rounded-full"
-        // An element hidden and shown again gets a new animation.
-        onAnimationStart={(event) => {
-          playFromPageClock(event.currentTarget);
-        }}
-        ref={playFromPageClock}
+        {...onPageClock}
         style={{
           background:
             "conic-gradient(from 0deg, transparent 0deg, currentColor 270deg, transparent 270deg)",

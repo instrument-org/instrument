@@ -16,7 +16,7 @@ Capture a state when the library lacks it, the screen has changed since the date
 ## Draw it
 
 ```html
-<script>frame({ title: "Side panel (Current design)", note: "…", body: snap("tg-chat-alone-panel") })</script>
+<script>frame({ title: "Side panel", now: true, note: "…", body: snap("tg-chat-alone-panel") })</script>
 <script>frame({
   title: "Side panel: Browse apps",
   note: "Under Add an app, Browse apps opens the Apps page on its shelves.",

@@ -2038,7 +2038,7 @@ export function FailedConnection({
           onClick={() => {
             onOpenLink();
             if (entry.isOurs) {
-              openSettings({ tab: "General" });
+              openSettings({ tab: "Account" });
             } else {
               manageConnection(entry.id, { replacesKey });
             }

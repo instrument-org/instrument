@@ -13,7 +13,7 @@ import { Button } from "@/client/components/ui/button";
 import { AppIcon } from "@/client/components/window/app-icon";
 import { ConnectControls } from "@/client/components/window/connect-controls";
 import { useOpenGestures } from "@/client/hooks/use-open-target";
-import { getSharedNow } from "@/client/lib/relative-time";
+import { useMinuteClock } from "@/client/components/window/use-minute-clock";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { APPS_HREF } from "@/shared/window/window-tab";
@@ -55,6 +55,7 @@ export function ComputersSection() {
     rpcClient.workspace.devices.live.experimental_liveOptions(),
   );
   const [opened, setOpened] = useState<string>();
+  const now = useMinuteClock().getTime();
   const computer = devices?.find(
     (device) => device.device === opened && !device.thisDevice,
   );
@@ -78,7 +79,7 @@ export function ComputersSection() {
         <SettingsCard>
           {devices.map((device) => {
             const props = {
-              description: computerRowLine(device, getSharedNow()),
+              description: computerRowLine(device, now),
               lead: (
                 <SettingsRowIcon>
                   <DeviceIcon form={device.form} />
@@ -247,7 +248,7 @@ export function ComputerPage({
   const { data: list } = useQuery(
     rpcClient.workspace.apps.live.list.experimental_liveOptions(),
   );
-  const now = getSharedNow();
+  const now = useMinuteClock().getTime();
   const state = computer.state;
   const isAwake = state?.state === "awake";
   const takesWork = state?.takesTasks === true && state.takesTurns;

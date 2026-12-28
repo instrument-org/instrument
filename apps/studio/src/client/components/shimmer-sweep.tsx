@@ -1,3 +1,4 @@
+import { onPageClock } from "@/client/lib/page-clock";
 import { cn } from "@/client/lib/utils";
 import type { ReactNode } from "react";
 
@@ -8,13 +9,20 @@ import type { ReactNode } from "react";
  * copy with a transform, so the GPU moves the glint and nothing repaints per
  * frame. The copy comes from `attr(data-text)` (see `globals.css`), so the
  * span's text content, and what tests and screen readers read, stays `text`
- * once. Made anew for a new text: Chromium keeps painting the mask of the text
- * the element first had, so a title renamed while it shimmers would show the old
- * one's glyphs through the glint.
+ * once. Every glint is on the page's clock, so names shimmering together
+ * shimmer in step. Made anew for a new text: Chromium keeps painting the mask of
+ * the text the element first had, so a title renamed while it shimmers would show
+ * the old one's glyphs through the glint.
  */
 export function ShimmerSweep({ text }: { text: string }) {
   return (
-    <span aria-hidden className="shimmer-sweep" data-text={text} key={text} />
+    <span
+      aria-hidden
+      className="shimmer-sweep"
+      data-text={text}
+      key={text}
+      {...onPageClock}
+    />
   );
 }
 
@@ -24,7 +32,13 @@ export function ShimmerSweep({ text }: { text: string }) {
  * rounding, since a card that clips its contents would clip this too.
  */
 export function BorderSweep({ className }: { className?: string }) {
-  return <span aria-hidden className={cn("border-sweep", className)} />;
+  return (
+    <span
+      aria-hidden
+      className={cn("border-sweep", className)}
+      {...onPageClock}
+    />
+  );
 }
 
 /**
@@ -34,7 +48,7 @@ export function BorderSweep({ className }: { className?: string }) {
  */
 export function IconGlint({ children }: { children: ReactNode }) {
   return (
-    <span aria-hidden className="icon-glint">
+    <span aria-hidden className="icon-glint" {...onPageClock}>
       {children}
     </span>
   );

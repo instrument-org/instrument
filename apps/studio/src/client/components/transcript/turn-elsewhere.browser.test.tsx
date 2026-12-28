@@ -1,3 +1,4 @@
+import { pageRequestAtom } from "@/client/atoms/page-requests";
 import {
   type ComputerChoice,
   ComputerMenu,
@@ -8,6 +9,7 @@ import { installKeyboardHome } from "@/client/lib/keyboard-home";
 import { letGo, pressOn } from "@/tests/pointer-drag";
 import { renderInBrowser } from "@/tests/render-browser";
 import { StoreId } from "@instrument-org/workspace/client";
+import { getDefaultStore } from "jotai";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { TurnElsewhereLine } from "./turn-elsewhere";
@@ -139,4 +141,15 @@ it("keeps the computer menu open under a press that takes the keyboard from the 
 
   expect(document.querySelector('[role="menu"]')).not.toBeNull();
   expect(onMove).not.toHaveBeenCalled();
+});
+
+it("opens Settings from Manage Computers without calling the reply box back", async () => {
+  const screen = await renderInBrowser(<Chat onMove={vi.fn()} />);
+  await screen.getByRole("button", { name: "Studio Mac" }).click();
+  await screen.getByRole("menuitem", { name: "Manage Computers" }).click();
+  await frames();
+  expect(getDefaultStore().get(pageRequestAtom)).toEqual({
+    settings: { tab: "Computers" },
+  });
+  expect(document.activeElement?.getAttribute("aria-label")).not.toBe("Reply");
 });

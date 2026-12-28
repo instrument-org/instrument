@@ -28,7 +28,7 @@ function said(zone: ReturnType<typeof sideZoneAt>) {
   if (!zone) {
     return "none";
   }
-  return `${zone.kind} ${String(zone.side)}${zone.edge ? " at the edge" : ""}${zone.kind === "join" && zone.isLone ? " as a new tab" : ""}`;
+  return `${zone.kind} ${String(zone.side)}${zone.isAtEdge ? " at the edge" : ""}${zone.kind === "join" && zone.isLone ? " as a new tab" : ""}`;
 }
 
 describe("a side's page under something held", () => {
@@ -100,17 +100,12 @@ describe("a side's page under something held", () => {
     `);
   });
 
-  it("lights the half and draws the line down the edge it splits at", () => {
+  it("lights the half it splits at", () => {
     expect(
       sideZoneAt({ held: CONTENT, point: { x: 990, y: 300 }, sides: [page] }),
     ).toMatchInlineSnapshot(`
       {
-        "edge": {
-          "height": 576,
-          "left": 994,
-          "top": 92,
-          "width": 3,
-        },
+        "isAtEdge": true,
         "kind": "split",
         "lit": {
           "height": 600,

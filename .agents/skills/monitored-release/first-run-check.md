@@ -93,4 +93,4 @@ node "$LINUX_HOST" tunnel --host <linux-host> --target installed --local-port 49
 
 ## Report
 
-One line per tier: passed, or the first failure with its screenshot and the `main.log` lines around it. Shut the VM down (`ssh macos-vm sudo -n /sbin/shutdown -h now`; `macos-signup-base` clones ask a password for it, so stop those with `utmctl stop macos-run`) and `release` the hosts.
+One line per tier: passed, or the first failure with its screenshot and the `main.log` lines around it. `release` the hosts, which shuts the macOS VM down; stop the Linux one with its helper's `vm-stop`.

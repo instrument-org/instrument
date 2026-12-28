@@ -750,7 +750,7 @@ const DRAGS: {
   {
     caption: "A lone side’s right half lit for a split",
     main: ONE_SIDE,
-    note: "Once the pointer is at the page’s outer edge, with a line down it.",
+    note: "Once the pointer is at the page’s outer edge.",
     scene: overSide({
       across: 0.995,
       group: MAIN,

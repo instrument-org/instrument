@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
 
+import { WindowContext } from "@/client/components/window/context";
 import { TooltipProvider } from "@/client/components/ui/tooltip";
 import { renderInBrowser } from "@/tests/render-browser";
 
@@ -390,7 +391,7 @@ describe("PromptEditor in a browser", () => {
         </div>
       );
     }
-    void render(<Host />);
+    void renderInBrowser(<Host />);
     const rows = () =>
       [
         ...document.querySelectorAll(
@@ -457,6 +458,49 @@ describe("PromptEditor in a browser", () => {
     await userEvent.keyboard("?");
     expect(ref.current?.getValue()).toMatch(/\?\S*!.*friend\S*$/);
   });
+
+  it.each([
+    ["app", "[Gmail](instrument://app/gmail)", "Gmail", "/apps/gmail"],
+    [
+      "project",
+      "[Reading](instrument://project/p1)",
+      "Reading",
+      "/projects/p1",
+    ],
+  ])(
+    "opens the page of the %s a chip names, leaving the words",
+    async (_kind, value, name, href) => {
+      const openScreen = vi.fn();
+      const onChange = vi.fn();
+      const ref = createRef<PromptEditorRef>();
+      await renderInBrowser(
+        <WindowContext
+          value={{
+            ask: vi.fn(),
+            browser: null,
+            openPage: vi.fn(),
+            openPath: vi.fn(),
+            openScreen,
+          }}
+        >
+          <PromptEditor
+            apps={[]}
+            {...editorProps}
+            autoFocus
+            bounds={null}
+            defaultValue={`Look in ${value} for it`}
+            onChange={onChange}
+            placeholder="Ask anything"
+            ref={ref}
+          />
+        </WindowContext>,
+      );
+      await page.getByRole("button", { name }).click();
+      expect(openScreen.mock.calls[0]?.[0]).toBe(href);
+      expect(ref.current?.getValue()).toBe(`Look in ${value} for it`);
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
 
   // ProseMirror ends a line whose last node is a chip with a `<br>`, and the
   // placeholder drawn after the chips would follow it onto a second line.

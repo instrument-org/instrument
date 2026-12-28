@@ -45,7 +45,7 @@ export function FileLoading() {
       className="flex size-full items-center justify-center"
       data-file-loading=""
     >
-      <Spinner className="size-8 text-muted-foreground" />
+      <Spinner className="size-8 text-muted-foreground" delay={0} />
     </div>
   );
 }

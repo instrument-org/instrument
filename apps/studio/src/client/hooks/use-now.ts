@@ -1,19 +1,19 @@
+import { clockSubscriber } from "@/client/lib/relative-time";
 import { useEffect, useState } from "react";
 
 /**
  * The current time, re-read every `intervalMs`, for text that moves once a
- * minute or slower. A duration counting seconds uses `useTicking`, which every
- * such count on screen shares.
+ * minute or slower, on the app's shared clock, so every place on one interval
+ * moves on together. A duration counting seconds uses `useTicking`.
  */
 export function useNow(intervalMs: number) {
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(Date.now());
-    }, intervalMs);
-    return () => {
-      clearInterval(timer);
-    };
-  }, [intervalMs]);
+  useEffect(
+    () =>
+      clockSubscriber(intervalMs)(() => {
+        setNow(Date.now());
+      }),
+    [intervalMs],
+  );
   return now;
 }

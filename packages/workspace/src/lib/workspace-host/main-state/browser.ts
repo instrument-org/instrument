@@ -15,6 +15,8 @@ interface GuestState {
   edited: boolean;
   /** `getTargetMeta`. */
   meta: { partitionDir: AbsolutePath };
+  /** `isGuestPopup`. */
+  popup: boolean;
   /** `personInputAt`; absent while nobody has. */
   personInputAt?: number;
   /** Whether it is among `tabsWithSoundNews`. */
@@ -40,6 +42,7 @@ export type BrowserReadName =
   | "isGuestAsleep"
   | "isGuestBusy"
   | "isGuestEdited"
+  | "isGuestPopup"
   | "pageTabCount"
   | "personInputAt"
   | "tabsWithSoundNews";
@@ -68,6 +71,7 @@ export function browserStateOf(
       cost: browser.guestCost(targetId),
       edited: browser.isGuestEdited(targetId),
       meta,
+      popup: browser.isGuestPopup(targetId),
       soundNews: withSoundNews.has(targetId),
       ...(address === undefined ? {} : { address }),
       ...(personInputAt === undefined ? {} : { personInputAt }),
@@ -91,6 +95,7 @@ export function browserReads(state: {
     isGuestAsleep: (targetId) => guestOf(targetId)?.asleep ?? false,
     isGuestBusy: (targetId) => guestOf(targetId)?.busy ?? false,
     isGuestEdited: (targetId) => guestOf(targetId)?.edited ?? false,
+    isGuestPopup: (targetId) => guestOf(targetId)?.popup ?? false,
     pageTabCount: () => state.current().pageTabCount,
     personInputAt: (targetId) => guestOf(targetId)?.personInputAt,
     tabsWithSoundNews: () =>

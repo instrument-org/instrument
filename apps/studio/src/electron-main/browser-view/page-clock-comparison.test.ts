@@ -62,6 +62,7 @@ function bothClocks() {
         isGuestAsleep: (id) => asleep.has(id),
         isGuestBusy: (id) => side.busy.has(id),
         isGuestEdited: (id) => side.edited.has(id),
+        isGuestPopup: () => false,
         memoryLevel: () => {
           if (side === host) {
             comparison.hostReadLevel(side.level);

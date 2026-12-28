@@ -2992,6 +2992,7 @@ function createBrowserViewManager(): BrowserViewManager {
     memoryLevel: readMemoryLevel,
     pageTabCount,
     isGuestEdited: (targetId) => isEdited(liveGuestOf(targetId)),
+    isGuestPopup: (targetId) => entries.get(targetId)?.popupView != null,
     personInputAt: (targetId) => {
       const guestId = entries.get(targetId)?.webContents?.id;
       const record = guestId === undefined ? undefined : guests.get(guestId);

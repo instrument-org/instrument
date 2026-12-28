@@ -1069,6 +1069,7 @@ export const ANSWERED_IN_HOST = {
   "browser.isGuestAsleep": "mirror",
   "browser.isGuestBusy": "mirror",
   "browser.isGuestEdited": "mirror",
+  "browser.isGuestPopup": "mirror",
   "browser.pageTabCount": "mirror",
   "browser.personInputAt": "mirror",
   "browser.tabsWithSoundNews": "mirror",

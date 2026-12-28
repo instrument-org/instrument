@@ -227,6 +227,12 @@ export interface BrowserConfig {
    */
   isGuestEdited: (targetId: BrowserTargetId) => boolean;
   /**
+   * Whether the guest is the window a page opened, shown as a tab. Loaded
+   * again it would have no link to the page that opened it, so it keeps its
+   * guest out of sight, asleep.
+   */
+  isGuestPopup: (targetId: BrowserTargetId) => boolean;
+  /**
    * Whether the guest is in the middle of something its page cannot get
    * back after a reload: playing sound, downloading, in a call on the
    * microphone or camera, or open in DevTools.

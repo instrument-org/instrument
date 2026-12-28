@@ -1159,6 +1159,16 @@ describe("getBrowserViewManager", () => {
       expect(close).toHaveBeenLastCalledWith();
     });
 
+    it("knows a page's popup from the page that opened it", () => {
+      const { manager, popupId } = popupInAnotherWindow(1265, 1266);
+      const popups = idsIn(1266).filter((id) =>
+        manager.browser.isGuestPopup(id),
+      );
+
+      expect(idsIn(1266)).toHaveLength(2);
+      expect(popups).toEqual([popupId]);
+    });
+
     it("tells the extensions of the window a popup's tab went to", () => {
       const { page } = popupInAnotherWindow(1263, 1264);
 

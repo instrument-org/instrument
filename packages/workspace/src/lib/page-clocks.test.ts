@@ -30,12 +30,14 @@ function makeGuests() {
   const closed: BrowserTargetId[] = [];
   const asleep = new Set<BrowserTargetId>();
   const edited = new Set<BrowserTargetId>();
+  const popups = new Set<BrowserTargetId>();
   const slept: BrowserTargetId[] = [];
   const commandAt = new Map<BrowserTargetId, number>();
   const browser: PageClocksInput["browser"] = {
     isGuestAsleep: (targetId) => asleep.has(targetId),
     isGuestBusy: (targetId) => busy.has(targetId),
     isGuestEdited: (targetId) => edited.has(targetId),
+    isGuestPopup: (targetId) => popups.has(targetId),
   };
   const input: PageClocksInput = {
     browser,
@@ -66,6 +68,7 @@ function makeGuests() {
     commandAt,
     edited,
     input,
+    popups,
     slept,
     /** The guest goes on its own: its tab closed, or its renderer crashed. */
     destroy: (targetId: BrowserTargetId) => destroyed.get(targetId)?.(),
@@ -240,6 +243,29 @@ describe("createPageClocks", () => {
     edited.delete(page);
     await pass(DISCARD_CHECK_MS);
     expect(closed).toEqual([page]);
+  });
+
+  it("keeps a page's popup past its clock, asleep again after each command", async () => {
+    const guests = makeGuests();
+    const { browser, closed, popups } = guests;
+    let level: MemoryLevel = "normal";
+    browser.memoryLevel = () => Promise.resolve(level);
+    const { asleep, command, lifetime, register } = start(guests);
+    const page = tab();
+    popups.add(page);
+    register(page);
+    await pass(SEEN_TAB_DISCARD_MS);
+    level = "critical";
+    await pass(DISCARD_CHECK_MS);
+    expect(lifetime(page)?.unloadsInMs).toBeNull();
+
+    // Main wakes it for the command.
+    asleep.delete(page);
+    command(page);
+    await pass(SLEEP_AFTER_MS);
+
+    expect(closed).toEqual([]);
+    expect(asleep).toContain(page);
   });
 
   it("discards only the pages whose clocks ran out", async () => {

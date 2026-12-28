@@ -229,6 +229,10 @@
           "source": "github:mattt/iMCP",
           "description": "Mac app serving Contacts, Calendar, Reminders and Messages over MCP (Swift). Its issues cover Contacts saves refused for cards with a note on macOS 26 and later, and phone-number matching."
         },
+        "apple-maps-mcp": {
+          "source": "github:eneko-codes/apple-maps-mcp",
+          "description": "MCP server over MapKit (Swift): the newer geocoding requests, place categories and map pictures, for comparing with the helper's Maps.swift. Its README says most calls were never run against Apple."
+        },
         "imsg": {
           "source": "github:openclaw/imsg",
           "description": "Messages CLI over chat.db and AppleScript (Swift): send status from error, is_sent and is_delivered, attributedBody, unsent and edited messages."

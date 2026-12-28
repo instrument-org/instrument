@@ -190,7 +190,10 @@ export interface ChatRecordsOptions {
    */
   launchedAt?: Date;
   now?: () => Date;
-  /** Told of what fails where no caller is waiting: a sweep's writes, a sync on the way out. */
+  /**
+   * Told of what fails where no caller is waiting: a sweep's writes, but for
+   * those whose chat's folder was moved away, and a sync on the way out.
+   */
   onError?: (error: unknown) => void;
   /** Told once of each damaged file, or place in one, of a chat's records that could not be read. None tells `onError`. */
   onUnread?: (error: Error, chatId: ChatId) => void;
@@ -1835,6 +1838,14 @@ export class ChatRecords {
     const now = this.#now();
     const cutOff: StoreId.Session[] = [];
     const settling: Promise<void>[] = [];
+    // Each write makes the chat's folder where there is none, so a path that
+    // is missing means the folder was moved out meanwhile, as another device's
+    // delete of the chat does (`records-copy.ts`), and nothing is left to settle.
+    const onUnwritten = (error: unknown) => {
+      if (!isMissing(error)) {
+        this.#onError(error);
+      }
+    };
     const isSinceLaunch = (date: Date) =>
       this.#launchedAt !== undefined && date >= this.#launchedAt;
     const closedOn = (restarted: boolean) => ({
@@ -1881,7 +1892,7 @@ export class ChatRecords {
                 state: "output-error",
               }),
               true,
-            ).catch(this.#onError),
+            ).catch(onUnwritten),
           );
           wasCutOff = true;
         }
@@ -1896,7 +1907,7 @@ export class ChatRecords {
               metadata: { ...message.metadata, ...closedOn(restarted) },
             },
             true,
-          ).catch(this.#onError),
+          ).catch(onUnwritten),
         );
       }
       if (wasCutOff) {
@@ -1918,7 +1929,7 @@ export class ChatRecords {
               t: "turnBegan",
               at: now,
               turn: unmarked.message,
-            }).catch(this.#onError),
+            }).catch(onUnwritten),
           );
         }
         settling.push(
@@ -1937,13 +1948,13 @@ export class ChatRecords {
               role: "assistant",
             },
             true,
-          ).catch(this.#onError),
+          ).catch(onUnwritten),
         );
       }
       // One a power cut takes is written again at the next open.
       const ended = this.#endTurn(chat, id, "cutOff", { commit: false });
       if (ended) {
-        settling.push(ended.catch(this.#onError));
+        settling.push(ended.catch(onUnwritten));
         if (!cutOff.includes(id)) {
           cutOff.push(id);
         }
@@ -2405,11 +2416,15 @@ async function recordFiles(dir: string): Promise<string[]> {
       (name) => parseRecordFileName(name) !== undefined,
     );
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+    if (isMissing(error)) {
       return [];
     }
     throw error;
   }
+}
+
+function isMissing(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
 
 /** How many bytes of its files a fold has read. */

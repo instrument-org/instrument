@@ -67,6 +67,7 @@ import {
   hostClient,
   isWorkspaceNotStarted,
 } from "./workspace-host-client";
+import { workspaceProcessStoppedAt } from "./workspace-host";
 import { startSchedules } from "../schedules/start-schedules";
 import { awakeHoldReader } from "./awake-hold";
 import { startTray } from "../tray/tray";
@@ -198,6 +199,7 @@ export function startWorkspace(): Promise<void> {
     // phone choosing which computer sends its draft.
     startStepOnce("startDeviceStatus", () =>
       startDeviceStatus({
+        chatsStopped: () => workspaceProcessStoppedAt() !== undefined,
         countBusy: async () =>
           (await hostClient().workspace.chats.agentStatus.aliveAgentCount())
             .count,

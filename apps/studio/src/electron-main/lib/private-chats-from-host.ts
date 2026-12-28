@@ -79,8 +79,8 @@ export function followPrivateChats(): () => void {
 async function followRun(followed: FollowedRun): Promise<void> {
   const { signal } = followed.follow;
   try {
-    const host = await whenHostReady();
-    const snapshots = await host.internal.privateChats.live(undefined, {
+    const { client } = await whenHostReady();
+    const snapshots = await client.internal.privateChats.live(undefined, {
       signal,
     });
     for await (const ids of snapshots) {

@@ -24,6 +24,9 @@ vi.mock("./electron-logger", () => ({
 /** The card each chat waits on, as every run of the workspace reads it. */
 const cards = new Map<ChatId, { askedAt: Date; id: string }>();
 
+/** How many runs the tests have made. */
+let runs = 0;
+
 /** A run of the workspace's host process: its stream of record changes, until it ends. */
 function makeRun() {
   const sent: { id: ChatId; kind: string }[][] = [];
@@ -72,6 +75,7 @@ function makeRun() {
     },
     /** Whether a call to the run fails, as one made as it dies does. */
     dying: false,
+    run: (runs += 1),
     /** Ends the run, as its closed link does. */
     end() {
       ended = true;
@@ -94,7 +98,7 @@ vi.mock("./workspace-host-client", () => ({
   whenHostReady: async () => {
     for (;;) {
       if (started) {
-        return started.client;
+        return { client: started.client, run: started.run };
       }
       await new Promise<void>((resolve) => {
         startWaiters.push(resolve);

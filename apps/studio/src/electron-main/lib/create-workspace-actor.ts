@@ -12,12 +12,13 @@ import { keepNotificationsForQuit } from "@/electron-main/lib/kept-notifications
 import { writeDeviceStatusClosed } from "@/electron-main/lib/device-status";
 import { sendRecordsAndStop } from "@/electron-main/lib/quit-records";
 import {
+  againOnceQuitWithdrawn,
   isQuitApproving,
   isQuitByPerson,
   isQuitGuardForcedInDev,
-  isQuitUnderWay,
   requestQuit,
   startQuit,
+  whenNoQuitUnderWay,
 } from "@/electron-main/lib/quit";
 import { ensureForegroundWindowVisible } from "@/electron-main/windows/ensure-foreground-visible";
 import { finishBeforeLeaving } from "@/electron-main/windows/finish-before-leaving";
@@ -28,7 +29,6 @@ import { scheduledChatsQuitStops } from "@/electron-main/schedules/start-schedul
 import { is } from "@electron-toolkit/utils";
 import {
   type DeviceId,
-  fromWireError,
   STOP_AGENTS_FOR_QUIT_MS,
 } from "@instrument-org/workspace/electron";
 import {
@@ -49,10 +49,8 @@ import { writeSessionCookies } from "../browser-view/session-cookies";
 import { recordInstalledUpdate } from "./actions";
 import { timeBootStep } from "./boot-timing";
 import { captureServerException } from "./capture-server-exception";
-import { followHost } from "./follow-host";
 import { isDictationInProgress } from "./dictation-in-progress";
 import { flushLog, logger } from "./electron-logger";
-import { installPythonBaseInEachRun } from "./install-python-base";
 import { getWorkspaceFolder, workspaceInAppData } from "./get-workspace-folder";
 import {
   launchStoreUpgrades,
@@ -99,13 +97,12 @@ import {
 import { startWindowHostPorts } from "./window-host-ports";
 import { noteRecordsLookedOnce } from "./setup-facts";
 import { quitExitCode } from "./relaunch";
-import { removeFormerRuntime } from "./runtime-dir";
+import { startBackgroundWork } from "./start-background-work";
 import { postToHost } from "./tell-host";
 import {
   againOnNextRun,
   runEndedUnder,
   expectHostRuns,
-  hostClient,
   hostClientNow,
   stopHost,
 } from "./workspace-host-client";
@@ -126,9 +123,6 @@ const QUIT_LOG_FLUSH_MS = ms("500 ms");
  * only once it has stopped for good (`startHostProcessAfresh`).
  */
 let hostProcess: ReturnType<typeof startHostProcess> | undefined;
-
-/** Whether a run of the host has started the workspace's background work (`startBackgroundWork`). */
-let backgroundStarted = false;
 
 /**
  * Whether the launch's upgrades were made in the host process running now,
@@ -185,30 +179,29 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   try {
     // Each step is idempotent, so a run that ends under one costs only the
     // upgrades made again on the next run, and a quit during them only the
-    // upgrades made again on the next launch.
-    await timeBootStep("upgradeWorkspace", () =>
-      againOnNextRun(() =>
-        upgradeWorkspace({
-          ...launchUpgrades(deviceId, rootDir, moveOpenPages),
-          inAppData,
-        }),
+    // upgrades made again on the next launch, or now where it is taken back.
+    await againOnceQuitWithdrawn((quitUnderWay) =>
+      timeBootStep("upgradeWorkspace", () =>
+        againOnNextRun(() =>
+          upgradeWorkspace({
+            ...launchUpgrades(deviceId, rootDir, moveOpenPages),
+            inAppData,
+            quitUnderWay,
+          }),
+        ),
       ),
     );
   } catch (error) {
     // The host process stopped for good before the upgrades were done: the
     // app opens without the workspace, and Help says Instrument needs to
     // restart. A second run ending under them leaves them to the next
-    // launch, as a quit does, with the chats still on their databases kept
-    // out of the list, rather than keeping the workspace from opening.
+    // launch, with the chats still on their databases kept out of the list,
+    // rather than keeping the workspace from opening.
     const secondRunEnded = runEndedUnder(error);
-    if (
-      !isQuitUnderWay() &&
-      workspaceProcessStoppedAt() === undefined &&
-      !secondRunEnded
-    ) {
+    if (workspaceProcessStoppedAt() === undefined && !secondRunEnded) {
       throw error;
     }
-    if (secondRunEnded && !isQuitUnderWay()) {
+    if (secondRunEnded) {
       captureServerException(error);
       await leaveUpgradesToNextLaunch({ deviceId, rootDir });
     }
@@ -217,11 +210,10 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       error,
     );
   }
-  // A quit approved during the upgrades ends the app: nothing of the start
-  // after them is set going under its teardown.
-  if (isQuitUnderWay()) {
-    return new Promise<never>(() => undefined);
-  }
+  // Nothing of the start after the upgrades is set going under a quit's
+  // teardown. One taken back (an update that could not be installed) lets
+  // the start go on.
+  await whenNoQuitUnderWay();
   upgraded = true;
   if (opened) {
     // Main's side is up already, so the fresh host's first run starts at once.
@@ -250,11 +242,14 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   void recordsCopier
     .lookedOnce()
     .then(() =>
-      againOnNextRun(() =>
-        upgradeWorkspaceStores({
-          ...launchStoreUpgrades(deviceId, rootDir),
-          records: recordsCopier,
-        }),
+      againOnceQuitWithdrawn((quitUnderWay) =>
+        againOnNextRun(() =>
+          upgradeWorkspaceStores({
+            ...launchStoreUpgrades(deviceId, rootDir),
+            quitUnderWay,
+            records: recordsCopier,
+          }),
+        ),
       ),
     )
     .catch(captureServerException);
@@ -592,69 +587,6 @@ function startHostProcess({ startValues }: { startValues: () => StartValues }) {
   startWindowHostPorts();
   supervisor = startWorkspaceHost();
   return { runs, supervisor };
-}
-
-/**
- * What the workspace does in the background once it has started, set going
- * by the first run of its host process that does (`started`). Each run of
- * its host process after the first starts again what that run holds in its
- * memory alone (the look at another device's records) or may have left
- * half done (the Python packages); what the first run wrote stays.
- */
-function startBackgroundWork(started: Promise<boolean>): void {
-  void started.then((didStart) => {
-    if (!didStart) {
-      logger.warn("The workspace process stopped before the workspace started");
-      return;
-    }
-    // Under a quit's teardown there is no time for any of it.
-    if (backgroundStarted || isQuitUnderWay()) {
-      return;
-    }
-    backgroundStarted = true;
-    const start = hostClient().internal.control.start;
-    followHost(
-      (host, signal) =>
-        host.internal.control.start.startRecordArrivals(undefined, { signal }),
-      {
-        each: (error) => {
-          logger.warn(
-            "Could not look at another device's chat records",
-            fromWireError(error),
-          );
-        },
-        what: "the look at another device's chat records",
-      },
-    );
-    // In the background: a shell builds its mounts per command, so the bundled
-    // skills appear in the shell for the first command after this lands. What
-    // the runtime folder replaced goes once its skills are in place, the `bin`
-    // links having been made before the workspace started.
-    const skillsPrepared = start.prepareBundledSkills();
-    skillsPrepared
-      .catch((error: unknown) => {
-        logger.warn("Could not prepare the bundled skills", error);
-      })
-      .then(() => removeFormerRuntime())
-      .catch((error: unknown) => {
-        logger.warn("Could not remove the former runtime folders", error);
-      });
-    // Only where they were prepared: a skill missing from the folder would
-    // read as one no longer installed.
-    skillsPrepared.then(
-      () =>
-        start.removeUnusedSkillEnvironments().catch((error: unknown) => {
-          logger.warn("Could not remove unused skill environments", error);
-        }),
-      () => undefined,
-    );
-    installPythonBaseInEachRun();
-    // The `soffice` a script finds on its PATH, where LibreOffice is
-    // installed, since a launch may have made the `bin/` links anew.
-    start.linkOfficeIfInstalled().catch((error: unknown) => {
-      logger.warn("Could not link soffice", error);
-    });
-  });
 }
 
 /**

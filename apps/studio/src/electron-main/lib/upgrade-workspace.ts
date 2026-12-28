@@ -42,7 +42,8 @@ import { getOpenedWithoutRecords } from "./workspace-run";
  * writer, the chats withheld, the stores Studio keeps that hold paths,
  * Help's notices, the log, the reporter, the quit and the boot's timings).
  * A quit approved while they run ends them between steps (`isQuitUnderWay`),
- * its teardown stopping the host they ask; a step with work runs with the
+ * its teardown stopping the host they ask, and one taken back has them made
+ * again (`againOnceQuitWithdrawn`); a step with work runs with the
  * update on the quit's list of reasons (`withQuitReason`).
  *
  * Windows open while these run, so the pages open in them (`movePages`) are

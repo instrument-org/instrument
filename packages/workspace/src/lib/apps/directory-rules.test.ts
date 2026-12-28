@@ -13,11 +13,13 @@ import { macAppWithBundleId } from "../mac-apps/bundled-apps";
 import {
   type AppCatalogEntry,
   AppCatalogEntrySchema,
+  catalogEntryFinder,
   type AppStep,
   type CatalogInterface,
   getAppCatalog,
   knownAddressAt,
   serviceManifestFields,
+  setAppCatalogCountry,
 } from "./catalog";
 import { isLoopbackHost, isWebAppAddress } from "./app-address";
 import { AppManifestSchema, AppSlugSchema } from "./manifest";
@@ -531,6 +533,41 @@ describe("every directory entry", () => {
         );
       }),
     ).toEqual([]);
+  });
+
+  it("is the same service at an address whatever the computer's country", () => {
+    const countries = unique(
+      seed.entries.flatMap((raw) =>
+        Object.keys(AppCatalogEntrySchema.parse(raw).countries ?? {}),
+      ),
+    );
+    const addresses = unique(
+      entries.flatMap(({ addresses: known = [], domain, home, signIn }) =>
+        [`https://${domain}`, home, signIn, ...known].flatMap((address) => {
+          const url = URL.parse(address?.replace("*", "example") ?? "");
+          return url === null ? [] : [url.href, `${url.origin}/orders`];
+        }),
+      ),
+    );
+    const servicesAt = () => {
+      const entryAt = catalogEntryFinder(getAppCatalog());
+      return addresses.map(
+        (address) => `${address} ${entryAt(new URL(address))?.slug}`,
+      );
+    };
+    const listed = servicesAt();
+    try {
+      expect(
+        countries.flatMap((country) => {
+          setAppCatalogCountry(country);
+          return servicesAt()
+            .filter((found, at) => found !== listed[at])
+            .map((found) => `${country}: ${found}`);
+        }),
+      ).toEqual([]);
+    } finally {
+      setAppCatalogCountry(undefined);
+    }
   });
 
   it("has a slug, domain, addresses and bundle ids the app can use", () => {

@@ -1364,6 +1364,14 @@ export function catalogEntryFinder(
         { entry, path: home.pathname },
       ]);
     }
+    // An address on a host another service has a web app on is still this
+    // service's, outside that app's path.
+    for (const address of entry.addresses ?? []) {
+      const host = URL.parse(address)?.host;
+      if (host !== undefined && !host.startsWith("*.") && host !== home?.host) {
+        appsOn.set(host, [...(appsOn.get(host) ?? []), { entry, path: "/" }]);
+      }
+    }
   }
   const withAddresses = catalog.filter(
     (entry) => entry.addresses !== undefined,

@@ -1756,11 +1756,19 @@ export function useCommandMenuRows({
   }
 
   function fileItem(
-    file: { name: string; path: string },
+    file: { chat?: Chat | undefined; name: string; path: string },
     ranges: null | number[],
   ): Item {
     return {
       detail: parentSegmentFromPath(file.path),
+      ...(file.chat && {
+        ending: (
+          <span className="flex max-w-[45%] min-w-0 shrink-0 items-center gap-1 text-xs text-muted-foreground">
+            <ChatCircleIcon className="size-3.5 shrink-0" />
+            <span className="truncate">{file.chat.title}</span>
+          </span>
+        ),
+      }),
       icon: <FilePicture hostPath={file.path} name={file.name} />,
       id: `file:${file.path}`,
       isBookmarked: keptPaths.has(file.path),

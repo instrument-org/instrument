@@ -292,6 +292,7 @@ export function FilePathsGrid({
           "not-prose my-2 flex flex-col gap-1 first:mt-0 last:mb-0",
           className,
         )}
+        data-reply-files=""
       >
         {paths.map((path) =>
           isFolderPath(path) ? (
@@ -363,6 +364,7 @@ export function FilePathsGrid({
   const unreachablePaths = filePaths.filter(isUnreachable);
   return (
     <div
+      data-reply-files=""
       className={cn(
         "not-prose my-4 flex flex-col gap-2 first:mt-0 last:mb-0",
         isHeld

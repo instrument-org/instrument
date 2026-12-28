@@ -25,7 +25,7 @@ import { liveRead } from "../../live-read";
 import { liveChatActivity } from "./activity";
 import { agentStatus } from "./agent-status";
 import { chatBackgroundProcesses } from "./background-processes";
-import { chatFiles } from "./files";
+import { chatFiles, liveChatFiles } from "./files";
 import { chatMarkdown } from "./export";
 import { liveChatFolders, liveChatLeftOpen } from "./folders";
 import { liveVideosInTheMaking } from "./videos";
@@ -160,6 +160,7 @@ export const chatRoutes = {
   live: {
     ...live,
     activity: liveChatActivity,
+    files: liveChatFiles,
     videosInTheMaking: liveVideosInTheMaking,
     folders: liveChatFolders,
     leftOpen: liveChatLeftOpen,

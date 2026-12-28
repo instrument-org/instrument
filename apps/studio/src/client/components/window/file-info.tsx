@@ -1,7 +1,8 @@
 import { useShownSince } from "@/client/hooks/use-shown-since";
 import { shownName } from "@instrument-org/shared";
 import { displayLocale } from "@/client/lib/display-locale";
-import { computerHiddenFilesAtom } from "@/client/atoms/window";
+import { CHATS_HREF, computerHiddenFilesAtom } from "@/client/atoms/window";
+import { useFilesHandedOver } from "@/client/hooks/use-files-handed-over";
 import { WINDOW_ID } from "@instrument-org/workspace/client";
 import {
   FileSystemFolderGlyph,
@@ -29,6 +30,7 @@ import { cn, currentOs } from "@/client/lib/utils";
 import { computerFolderOptions } from "@/client/lib/live-computer-folder";
 import { rpcClient } from "@/client/rpc/client";
 import { macosAsksBeforeReading } from "@/shared/macos-guarded-folders";
+import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { CircleNotchIcon } from "@phosphor-icons/react/CircleNotch";
 import { XIcon } from "@phosphor-icons/react/X";
 import { skipToken, useQuery } from "@tanstack/react-query";
@@ -36,6 +38,8 @@ import { useAtom, useAtomValue } from "jotai";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
 import { parentFolderOf } from "@/shared/window/host-path";
+import { chatListOptions } from "./chat-list-query";
+import { useWindow } from "./context";
 import { FileStack, stackOf } from "./file-stack";
 import { fileInfoAtAtom } from "./look-at";
 
@@ -583,6 +587,7 @@ function FileInfo({ item }: { item: FileInfoItem }) {
         <InfoRow label="Duration">{clock(probe.data.durationSeconds)}</InfoRow>
       ) : null}
       <WhereRow hostPath={item.hostPath} />
+      <ChatsRow hostPath={item.hostPath} />
       <DateRows item={item} />
       {opens.appName && !item.isPackage ? (
         <InfoRow label="Opens with">
@@ -834,6 +839,38 @@ function WhereRow({ hostPath }: { hostPath: string }) {
   return (
     <InfoRow label="Where">
       <FolderTrail path={whereIs(hostPath)} wrap />
+    </InfoRow>
+  );
+}
+
+/** The chats whose replies handed the file over, each opening that chat; nothing where none did. */
+function ChatsRow({ hostPath }: { hostPath: string }) {
+  const { openScreen } = useWindow();
+  const ids = new Set(
+    useFilesHandedOver()
+      .filter((file) => file.hostPath === hostPath)
+      .map((file) => file.chatId),
+  );
+  const { data: chats = [] } = useQuery(chatListOptions());
+  const from = chats.filter((chat) => ids.has(chat.id));
+  if (from.length === 0) {
+    return null;
+  }
+  return (
+    <InfoRow label={from.length === 1 ? "Chat" : "Chats"}>
+      {from.map((chat) => (
+        <button
+          className="-mx-1 flex w-full min-w-0 items-start gap-1.5 rounded px-1 text-left hover:bg-accent"
+          key={chat.id}
+          onClick={() => {
+            openScreen(`${CHATS_HREF}/${chat.id}`);
+          }}
+          type="button"
+        >
+          <ChatCircleIcon className="mt-0.5 size-3.5 shrink-0" />
+          <span className="line-clamp-2">{chat.title}</span>
+        </button>
+      ))}
     </InfoRow>
   );
 }

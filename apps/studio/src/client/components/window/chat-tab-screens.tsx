@@ -3,6 +3,7 @@ import { wakeOnly } from "@/client/lib/wake-only-areas";
 import { type ChatId } from "@instrument-org/workspace/client";
 
 import { BrowserBesideButton } from "./browser-beside-button";
+import { ChatFilesButton } from "./chat-files-button";
 import { ChatHeader } from "./chat-header";
 import { useListedChat } from "./chat-tab-menu";
 import { ChatOpening } from "./chat-loading";
@@ -86,7 +87,12 @@ function ChatTabHead({ chatId }: { chatId: ChatId }) {
       onOpenProject={shell.openProject}
       onShowChats={sidePanel.showChats}
       projects={shell.projects}
-      trailing={<BrowserBesideButton />}
+      trailing={
+        <>
+          <ChatFilesButton chatId={chatId} />
+          <BrowserBesideButton />
+        </>
+      }
     />
   );
 }

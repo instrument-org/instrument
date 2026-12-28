@@ -7,8 +7,9 @@ import { commandTarget } from "@/client/lib/keyboard-place";
 
 import { type FileInfoItem, useFileInfo } from "./file-info";
 
-const { isActive, unusedEscape } = vi.hoisted(() => ({
+const { isActive, openScreen, unusedEscape } = vi.hoisted(() => ({
   isActive: { current: true },
+  openScreen: vi.fn(),
   unusedEscape: new Set<() => boolean>(),
 }));
 
@@ -41,6 +42,22 @@ vi.mock("@/client/components/open-target-icon", () => ({
 vi.mock("@/client/components/folder-trail", () => ({
   FolderTrail: ({ path }: { path: string }) => <span>{path}</span>,
 }));
+vi.mock("@/client/hooks/use-files-handed-over", () => ({
+  useFilesHandedOver: () => [
+    { chatId: "seed-order", hostPath: "/work/sheet.csv", repliedAt: 2 },
+    { chatId: "deleted", hostPath: "/work/sheet.csv", repliedAt: 1 },
+  ],
+}));
+vi.mock("./chat-list-query", () => ({
+  chatListOptions: () => ({
+    queryFn: () => [
+      { id: "seed-order", title: "Seed order" },
+      { id: "bird-list", title: "Bird list" },
+    ],
+    queryKey: ["chats"],
+  }),
+}));
+vi.mock("./context", () => ({ useWindow: () => ({ openScreen }) }));
 vi.mock("@/client/lib/live-computer-folder", () => ({
   computerFolderOptions: (input: unknown) => ({
     enabled: false,
@@ -147,6 +164,16 @@ describe("the info card", () => {
     rerender(<Screen selection={[sheet]} />);
     expect(card()?.textContent).toContain("sheet.csv");
     expect(card()?.textContent).not.toContain("note.md");
+  });
+
+  it("names the chats that handed the file over, each opening that chat", async () => {
+    const { rerender } = renderWithProviders(<Screen selection={[sheet]} />);
+    press();
+    fireEvent.click(await screen.findByRole("button", { name: "Seed order" }));
+    expect(openScreen).toHaveBeenCalledWith("/chats/seed-order");
+    expect(card()?.textContent).not.toContain("Bird list");
+    rerender(<Screen selection={[note]} />);
+    expect(card()?.textContent).not.toContain("Seed order");
   });
 
   it("stays shut with nothing selected", () => {

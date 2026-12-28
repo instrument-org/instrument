@@ -1,0 +1,163 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { beforeEach, expect, it } from "vitest";
+
+import { type ChatId } from "../../schemas/chat-id";
+import { type SessionMessage } from "../../schemas/session/message";
+import { StoreId } from "../../schemas/store-id";
+import { ChatWrites } from "../chat-writes";
+import { sessionOfChat } from "../record-folders";
+import { AbsolutePathSchema } from "../../schemas/paths";
+import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { filesHandedOver, filesOfChat } from "./chat-files";
+import { ensureChat } from "./chat-records";
+
+const OTHER_ROOT = "/Users/other-mac-user/Instrument";
+
+let chatId: ChatId;
+let filesDir: string;
+
+async function save(
+  role: "assistant" | "session-context" | "user",
+  parts: object[],
+  metadata: object = {},
+) {
+  const sessionId = sessionOfChat(chatId);
+  if (!sessionId) {
+    throw new Error("the chat has no session");
+  }
+  const id = StoreId.newMessageId();
+  const createdAt = new Date();
+  // Written loosely, since each part is given without what every kind shares.
+  const message = {
+    id,
+    metadata: { createdAt, sessionId, ...metadata },
+    parts: parts.map((part) => ({
+      ...part,
+      metadata: {
+        createdAt,
+        id: StoreId.newPartId(),
+        messageId: id,
+        sessionId,
+      },
+    })),
+    role,
+  } as unknown as SessionMessage.WithParts;
+  const saved = await ChatWrites.saveMessageWithParts(message, chatId);
+  if (saved.isErr()) {
+    throw saved.error;
+  }
+  return id;
+}
+
+const handsOver = (...paths: string[]) =>
+  save(
+    "assistant",
+    [
+      {
+        state: "done",
+        text: `Done.\n\n\`\`\`files\n${paths.join("\n")}\n\`\`\``,
+        type: "text",
+      },
+    ],
+    { finishReason: "stop", modelId: "test", providerId: "test" },
+  );
+
+const sends = (filePath: string) =>
+  save("user", [
+    {
+      data: {
+        files: [
+          {
+            filename: path.basename(filePath),
+            filePath,
+            mimeType: "text/plain",
+            modifiedAt: 0,
+            size: 1,
+          },
+        ],
+        folders: [],
+      },
+      type: "data-attachments",
+    },
+  ]);
+
+beforeEach(async () => {
+  // A workspace the person picked, which is where finished work goes.
+  const config = getWorkspaceConfig();
+  setWorkspaceConfig({
+    ...config,
+    outputDir: AbsolutePathSchema.parse(config.rootDir),
+  });
+  chatId = await ensureChat(StoreId.newSessionId(), "Seed order");
+  filesDir = path.join(config.rootDir, "Files");
+  await fs.mkdir(filesDir, { recursive: true });
+  for (const name of ["order.md", "beds.csv"]) {
+    await fs.writeFile(path.join(filesDir, name), name);
+  }
+  await save(
+    "session-context",
+    [{ state: "done", text: "<system_info>…</system_info>", type: "text" }],
+    {
+      agentName: "instrument",
+      environment: {
+        computer: "Other Mac, macOS 27.0.1",
+        homeFolder: "/Users/other-mac-user",
+        outputFolder: `${OTHER_ROOT}/Files`,
+        platform: "darwin",
+        timeZone: "America/Chicago",
+        workspaceSkillsFolder: `${OTHER_ROOT}/Skills`,
+      },
+      realRole: "user",
+    },
+  );
+});
+
+it("lists a file two computers spelled two ways once, at the reply that named it last", async () => {
+  await handsOver(`${OTHER_ROOT}/Files/order.md`);
+  await handsOver(path.join(filesDir, "beds.csv"));
+  const last = await handsOver(path.join(filesDir, "order.md"));
+
+  const { made } = await filesOfChat(chatId);
+
+  expect(made.map((file) => path.basename(file.path))).toEqual([
+    "order.md",
+    "beds.csv",
+  ]);
+  expect(made[0]).toMatchObject({ isHere: true, messageId: last });
+});
+
+it("lists a file the person sent under theirs until a reply hands it back", async () => {
+  await sends(path.join(filesDir, "order.md"));
+  await sends(path.join(filesDir, "beds.csv"));
+  await handsOver(path.join(filesDir, "order.md"));
+
+  const { made, sent } = await filesOfChat(chatId);
+
+  expect(made.map((file) => path.basename(file.path))).toEqual(["order.md"]);
+  expect(sent.map((file) => path.basename(file.path))).toEqual(["beds.csv"]);
+});
+
+it("says which computer has a file, or that it is gone, and leaves both out of search", async () => {
+  await handsOver(
+    path.join(filesDir, "beds.csv"),
+    path.join(filesDir, "gone.md"),
+    "/Users/other-mac-user/Desktop/draft.md",
+  );
+
+  const { made } = await filesOfChat(chatId);
+
+  expect(
+    Object.fromEntries(
+      made.map((file) => [
+        path.basename(file.path),
+        file.isHere ? "here" : (file.computer ?? "gone"),
+      ]),
+    ),
+  ).toEqual({ "beds.csv": "here", "draft.md": "Other Mac", "gone.md": "gone" });
+  expect(
+    (await filesHandedOver())
+      .filter((file) => file.chatId === chatId)
+      .map((file) => path.basename(file.hostPath)),
+  ).toEqual(["beds.csv"]);
+});

@@ -219,6 +219,7 @@ import {
 import { TURN_GAP } from "../transcript/row-gaps";
 import { FoldsOpenedByFind } from "../transcript/folds-opened-by-find";
 import { ChatFind } from "./chat-find";
+import { ReplyJump } from "./reply-jump";
 import { ScrollToEndBridge } from "./scroll-to-end-bridge";
 
 // How long a submitted prompt follows the transcript on its own before the
@@ -2334,6 +2335,11 @@ export function ChatConversation({
                   rootRef={contentRef}
                 />
               )}
+
+              <ReplyJump
+                contentRef={contentRef}
+                loadOlderThrough={messagesQuery.loadOlderThrough}
+              />
 
               <ChatFind
                 chatId={id}

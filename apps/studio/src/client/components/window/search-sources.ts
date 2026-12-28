@@ -1,6 +1,7 @@
 import { type WindowTab } from "@/shared/window/window-tab";
 import { targetOfAddress } from "@/shared/bookmark-address";
 import { bookmarkedChatsAtom, keptPathsAtom } from "@/client/bookmarks/store";
+import { useFilesHandedOver } from "@/client/hooks/use-files-handed-over";
 import {
   useOpenedFilesWith,
   useRecentFiles,
@@ -39,7 +40,7 @@ import { useWindowTabs } from "./window-tabs";
 export type SearchThing =
   | { chat: Chat; kind: "chat"; where: string | undefined }
   | {
-      file: { name: string; path: string };
+      file: { chat?: Chat | undefined; name: string; path: string };
       kind: "file";
       where: string | undefined;
     }
@@ -115,6 +116,7 @@ export function useSearchSources({
       ? typedWords
       : [],
   ).filter((file) => !recentPaths.has(file.path));
+  const handedOver = useFilesHandedOver({ enabled });
   const places = useQuery(rpcClient.workspace.computer.places.queryOptions());
   const preferences = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
@@ -354,6 +356,17 @@ export function useSearchSources({
     }),
   );
 
+  // The files the chats handed over, each with the chat that did last. One
+  // never opened is found by its name too.
+  const chatsById = new Map(chats.map((chat) => [chat.id, chat]));
+  const chatOfFile = new Map<string, Chat>();
+  for (const { chatId, hostPath } of handedOver) {
+    const chat = chatsById.get(chatId);
+    if (chat && !chatOfFile.has(hostPath)) {
+      chatOfFile.set(hostPath, chat);
+    }
+  }
+  const keptFilePaths = new Set(keptFiles.map((file) => file.path));
   const files: NamedOf<"file">[] = [
     ...openedFiles.map((file) => ({
       id: `file:${file.path}`,
@@ -363,7 +376,11 @@ export function useSearchSources({
       place: parentSegmentFromPath(file.path),
       use: usageOf({ at: file.openedAt, count: file.openCount }, now),
       value: {
-        file: { name: file.name, path: file.path },
+        file: {
+          chat: chatOfFile.get(file.path),
+          name: file.name,
+          path: file.path,
+        },
         kind: "file" as const,
         where: parentSegmentFromPath(file.path),
       },
@@ -375,11 +392,24 @@ export function useSearchSources({
       pinned: true,
       place: parentSegmentFromPath(file.path),
       value: {
-        file,
+        file: { ...file, chat: chatOfFile.get(file.path) },
         kind: "file" as const,
         where: parentSegmentFromPath(file.path),
       },
     })),
+    ...[...chatOfFile]
+      .filter(([path]) => !listedFiles.has(path) && !keptFilePaths.has(path))
+      .map(([path, chat]) => ({
+        id: `file:${path}`,
+        name: shownName(path),
+        open: openPaths.has(path),
+        place: parentSegmentFromPath(path),
+        value: {
+          file: { chat, name: shownName(path), path },
+          kind: "file" as const,
+          where: parentSegmentFromPath(path),
+        },
+      })),
   ];
 
   const screens: NamedOf<"screen">[] = keptScreens.map((screen) => ({

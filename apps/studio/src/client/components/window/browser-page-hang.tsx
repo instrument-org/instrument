@@ -1,3 +1,5 @@
+import { pressDefaultOnReturn } from "@/client/components/ui/press-default";
+import { DefaultButton } from "@/client/components/ui/answer-buttons";
 import { dialogSurface } from "@/client/components/ui/dialog-surface";
 import { cn } from "@/client/lib/utils";
 import { Button } from "@/client/components/ui/button";
@@ -54,6 +56,7 @@ export function PageHangDialog({
             dialogSurface,
             "w-full max-w-85 space-y-4 rounded-2xl bg-popover p-5",
           )}
+          onKeyDown={pressDefaultOnReturn}
           onSubmit={(event) => {
             event.preventDefault();
             wait.mutate({ targetId });
@@ -80,9 +83,9 @@ export function PageHangDialog({
             >
               Reload
             </Button>
-            <Button autoFocus disabled={pending} type="submit" variant="brand">
+            <DefaultButton autoFocus disabled={pending} type="submit">
               Wait
-            </Button>
+            </DefaultButton>
           </div>
         </form>
       </div>

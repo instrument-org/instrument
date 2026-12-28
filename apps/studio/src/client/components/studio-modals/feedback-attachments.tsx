@@ -1,3 +1,7 @@
+import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
 import { fieldSurface } from "@/client/components/ui/field-surface";
 import { useCaptures } from "@/client/components/captures/capture-store";
 import { CapturesGrid } from "@/client/components/captures/captures-grid";
@@ -287,10 +291,8 @@ export function CapturePicker({
           <span className="flex-1 text-xs text-muted-foreground">
             {picked.length > 0 ? `${picked.length} of ${room} picked` : ""}
           </span>
-          <Button onClick={onClose} variant="outline">
-            Cancel
-          </Button>
-          <Button
+          <CancelButton onClick={onClose}>Cancel</CancelButton>
+          <DefaultButton
             disabled={picked.length === 0}
             onClick={() => {
               onPick(
@@ -301,10 +303,9 @@ export function CapturePicker({
               );
               onClose();
             }}
-            variant="brand"
           >
             Add
-          </Button>
+          </DefaultButton>
         </div>
       </DialogContent>
     </Dialog>

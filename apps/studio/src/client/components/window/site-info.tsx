@@ -1,3 +1,4 @@
+import { DefaultButton } from "@/client/components/ui/answer-buttons";
 import { displayLocale } from "@/client/lib/display-locale";
 import { Button } from "@/client/components/ui/button";
 import {
@@ -1082,7 +1083,9 @@ function SiteDataDialog({
         )}
       </DialogBody>
       <DialogFooter>
-        <Button onClick={onDone}>Done</Button>
+        <DefaultButton variant="default" onClick={onDone}>
+          Done
+        </DefaultButton>
       </DialogFooter>
     </DialogContent>
   );

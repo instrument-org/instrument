@@ -79,8 +79,8 @@ function MakingAProject({ onMade }: { onMade?: () => void }) {
 it("never calls a project it just made a name in use as it closes", async () => {
   await renderInBrowser(<MakingAProject />);
   await userEvent.fill(nameField(), "Kitchen remodel");
-  const create = [...document.querySelectorAll("button")].find(
-    (button) => button.textContent === "Create",
+  const create = [...document.querySelectorAll("button")].find((button) =>
+    button.textContent.startsWith("Create"),
   );
   if (!create) {
     throw new Error("the dialog did not render Create");
@@ -136,8 +136,8 @@ it("keeps a folder with a long path inside the dialog", async () => {
 
   const dialog = document.querySelector("[role=dialog]");
   const row = dialog?.querySelector("ul li");
-  const save = [...(dialog?.querySelectorAll("button") ?? [])].find(
-    (button) => button.textContent === "Save",
+  const save = [...(dialog?.querySelectorAll("button") ?? [])].find((button) =>
+    button.textContent.startsWith("Save"),
   );
   if (!dialog || !row || !save) {
     throw new Error("the dialog did not render its folder and Save");

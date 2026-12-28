@@ -1,3 +1,8 @@
+import { pressDefaultOnReturn } from "@/client/components/ui/press-default";
+import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
 import { dialogSurface } from "@/client/components/ui/dialog-surface";
 import { cn } from "@/client/lib/utils";
 import { Button } from "@/client/components/ui/button";
@@ -53,6 +58,7 @@ export function SignInSheet({ signIn }: { signIn: GuestSignIn }) {
             event.preventDefault();
             cancel();
           }
+          pressDefaultOnReturn(event);
         }}
         onSubmit={(event) => {
           event.preventDefault();
@@ -98,18 +104,17 @@ export function SignInSheet({ signIn }: { signIn: GuestSignIn }) {
           />
         </div>
         <div className="flex justify-end gap-2">
-          <Button
-            disabled={isPending}
-            onClick={cancel}
-            size="sm"
-            type="button"
-            variant="outline"
-          >
+          <CancelButton disabled={isPending} onClick={cancel} size="sm">
             Cancel
-          </Button>
-          <Button disabled={isPending} size="sm" type="submit">
+          </CancelButton>
+          <DefaultButton
+            variant="default"
+            disabled={isPending}
+            size="sm"
+            type="submit"
+          >
             Sign in
-          </Button>
+          </DefaultButton>
         </div>
       </form>
     </div>
@@ -159,6 +164,7 @@ export function CertificatePickerSheet({
               event.preventDefault();
               cancel();
             }
+            pressDefaultOnReturn(event);
           }}
           onSubmit={(event) => {
             event.preventDefault();
@@ -205,18 +211,17 @@ export function CertificatePickerSheet({
             ))}
           </RadioGroup>
           <div className="flex justify-end gap-2">
-            <Button
-              disabled={isPending}
-              onClick={cancel}
-              size="sm"
-              type="button"
-              variant="outline"
-            >
+            <CancelButton disabled={isPending} onClick={cancel} size="sm">
               Cancel
-            </Button>
-            <Button disabled={isPending || !picked} size="sm" type="submit">
+            </CancelButton>
+            <DefaultButton
+              variant="default"
+              disabled={isPending || !picked}
+              size="sm"
+              type="submit"
+            >
               Continue
-            </Button>
+            </DefaultButton>
           </div>
         </form>
       </div>

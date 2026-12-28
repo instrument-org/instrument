@@ -1,3 +1,4 @@
+import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { Button } from "@/client/components/ui/button";
 import {
   InputGroup,
@@ -94,24 +95,26 @@ export function FindRow({
           </InputGroupAddon>
         )}
       </InputGroup>
-      <Button
-        aria-label="Previous match"
-        disabled={!canStep}
-        onClick={onPreviousMatch}
-        size="icon-sm"
-        variant="ghost"
-      >
-        <CaretUpIcon className="size-4" />
-      </Button>
-      <Button
-        aria-label="Next match"
-        disabled={!canStep}
-        onClick={onNextMatch}
-        size="icon-sm"
-        variant="ghost"
-      >
-        <CaretDownIcon className="size-4" />
-      </Button>
+      <ToolbarTooltip chord="findPrevious" label="Previous match">
+        <Button
+          disabled={!canStep}
+          onClick={onPreviousMatch}
+          size="icon-sm"
+          variant="ghost"
+        >
+          <CaretUpIcon className="size-4" />
+        </Button>
+      </ToolbarTooltip>
+      <ToolbarTooltip chord="findNext" label="Next match">
+        <Button
+          disabled={!canStep}
+          onClick={onNextMatch}
+          size="icon-sm"
+          variant="ghost"
+        >
+          <CaretDownIcon className="size-4" />
+        </Button>
+      </ToolbarTooltip>
       <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-border" />
       <Button
         aria-label="Close find"

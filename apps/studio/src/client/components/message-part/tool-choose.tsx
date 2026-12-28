@@ -1,3 +1,4 @@
+import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { rpcClient } from "@/client/rpc/client";
 import {
   type ChatId,
@@ -353,7 +354,7 @@ export function QuestionCard({
 
   return (
     <ChatBox
-      className="@container/question short:py-2"
+      className="group/question @container/question short:py-2"
       isWide={isWide}
       ref={cardRef}
     >
@@ -445,6 +446,14 @@ export function QuestionCard({
           variant="brand"
         >
           {sends ? "Send" : "Next"}
+          {/* Return presses it from the person's own answer alone; on a
+              choice it picks that choice. */}
+          <span
+            aria-hidden
+            className="hidden group-has-[textarea:focus]/question:contents"
+          >
+            <ShortcutKeys accelerator="Enter" />
+          </span>
         </Button>
       </ChatBoxActions>
     </ChatBox>

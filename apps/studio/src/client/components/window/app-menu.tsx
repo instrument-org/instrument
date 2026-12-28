@@ -1,3 +1,7 @@
+import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
 import { AccountDialog } from "@/client/components/window/account-dialog";
 import { AppLead } from "@/client/components/toast-leads";
 import {
@@ -16,7 +20,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/client/components/ui/alert-dialog";
-import { Button } from "@/client/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -452,12 +455,16 @@ function AppNameForm({
         value={value}
       />
       <DialogFooter>
-        <Button onClick={onCancel} type="button" variant="ghost">
+        <CancelButton onClick={onCancel} variant="ghost">
           Cancel
-        </Button>
-        <Button disabled={value.trim() === ""} type="submit">
+        </CancelButton>
+        <DefaultButton
+          variant="default"
+          disabled={value.trim() === ""}
+          type="submit"
+        >
           Save
-        </Button>
+        </DefaultButton>
       </DialogFooter>
     </form>
   );

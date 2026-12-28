@@ -1,4 +1,5 @@
 import { fieldSurface } from "@/client/components/ui/field-surface";
+import { SendKeys } from "@/client/components/send-keys";
 import {
   DictationControls,
   DictationReadout,
@@ -284,6 +285,7 @@ function NoteBox({
               variant="brand"
             >
               Send
+              <SendKeys />
             </Button>
           )}
         </div>

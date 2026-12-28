@@ -1,4 +1,8 @@
 import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
+import {
   ACTIONS_KEY,
   REQUESTS_KEY,
 } from "@/client/components/activity/activity-keys";
@@ -230,15 +234,14 @@ function StopKeepingDialog({
           Also clear the history you have
         </label>
         <DialogFooter>
-          <Button
+          <CancelButton
             onClick={() => {
               onOpenChange(false);
             }}
-            variant="outline"
           >
             Cancel
-          </Button>
-          <Button
+          </CancelButton>
+          <DefaultButton
             disabled={isStopping}
             onClick={() => {
               setStopping(true);
@@ -260,7 +263,7 @@ function StopKeepingDialog({
             variant="default"
           >
             Stop
-          </Button>
+          </DefaultButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

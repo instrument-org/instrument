@@ -1,6 +1,9 @@
+import { pressDefaultOnReturn } from "@/client/components/ui/press-default";
+import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
 import { dialogSurface } from "@/client/components/ui/dialog-surface";
-import { ShortcutKeys } from "@/client/components/shortcut-keys";
-import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
 import { guestClipOf } from "@/client/hooks/use-browser-slot";
 import { cn, currentOs } from "@/client/lib/utils";
@@ -89,8 +92,8 @@ function PageDialogSheet({
         className={cn(
           dialogSurface,
           "flex max-h-full w-full flex-col space-y-4 rounded-2xl bg-popover p-5",
-          // Room for the keys beside Leave Page.
-          leaveKeys ? "max-w-80" : "max-w-72",
+          // Room for the keys beside Stay on Page and Leave Page.
+          going ? "max-w-88" : "max-w-72",
         )}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) {
@@ -100,6 +103,7 @@ function PageDialogSheet({
             event.preventDefault();
             answer({ accept: false });
           }
+          pressDefaultOnReturn(event);
         }}
         onSubmit={(event) => {
           event.preventDefault();
@@ -130,30 +134,24 @@ function PageDialogSheet({
         )}
         <div className="flex shrink-0 gap-2 *:flex-1">
           {dialog.kind !== "alert" && (
-            <Button
+            <CancelButton
               disabled={isPending}
               onClick={() => {
                 answer({ accept: false });
               }}
-              type="button"
               variant="secondary"
             >
               {going && dialog.kind !== "resubmit" ? "Stay on Page" : "Cancel"}
-            </Button>
+            </CancelButton>
           )}
-          <Button
+          <DefaultButton
             autoFocus={dialog.kind !== "prompt"}
             disabled={isPending}
+            keys={leaveKeys}
             type="submit"
-            variant="brand"
           >
             {going?.accept ?? "OK"}
-            {leaveKeys && (
-              <span aria-hidden className="contents">
-                <ShortcutKeys accelerator={leaveKeys} />
-              </span>
-            )}
-          </Button>
+          </DefaultButton>
         </div>
       </form>
     </div>

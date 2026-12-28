@@ -11,6 +11,8 @@ What that comes to:
 
 `AlertDialogAction`, `AlertDialogCancel` and `AlertDialogContent` (`apps/studio/src/client/components/ui/alert-dialog.tsx`) do all of this, so a confirmation gets it by using them; `keys` on an action and `onCloseTab` on the content are for the shortcut case.
 
+A `DialogContent` does the same once its filled button is a `DefaultButton` (`apps/studio/src/client/components/ui/answer-buttons.tsx`), with `CancelButton` beside it. A form over a web page passes `pressDefaultOnReturn` as its `onKeyDown`. A button in a card that a key presses only from one of its fields shows the key only while that field has the caret, as a question card's Send does.
+
 **Applies when:** a dialog asks the person to confirm or choose: removing, discarding, stopping, picking between two ways on.
 
 **Not:**

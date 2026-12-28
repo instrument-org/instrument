@@ -1,3 +1,4 @@
+import { DefaultButton } from "@/client/components/ui/answer-buttons";
 import { ProviderLead } from "@/client/components/toast-brand-leads";
 import { type MediaKind } from "@/client/lib/media-kind";
 import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
@@ -17,7 +18,6 @@ import {
 } from "@/client/components/add-provider/provider-list";
 import { ADD_PROVIDER_TITLES } from "@/client/components/add-provider/provider-words";
 import {
-  DefaultButton,
   ProviderTile,
   SheetFrame,
 } from "@/client/components/add-provider/sheet-frame";

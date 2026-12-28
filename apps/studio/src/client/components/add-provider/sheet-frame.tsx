@@ -1,10 +1,7 @@
 import { AIProviderIcon } from "@/client/components/ai-provider-icon";
-import { ShortcutKeys } from "@/client/components/shortcut-keys";
-import { Button } from "@/client/components/ui/button";
-import { DEFAULT_ANSWER } from "@/client/components/ui/press-default";
 import { cn } from "@/client/lib/utils";
 import { type AIProviderType } from "@instrument-org/shared";
-import { type ComponentProps, type ReactNode } from "react";
+import { type ReactNode } from "react";
 
 /** How wide the provider dialogs are. */
 export const PROVIDER_DIALOG_WIDTH = "560px";
@@ -75,20 +72,5 @@ export function ProviderTile({ type }: { type: AIProviderType }) {
     <span className="grid size-12 shrink-0 place-items-center rounded-2xl border bg-card shadow-xs">
       <AIProviderIcon className="size-6" colored type={type} />
     </span>
-  );
-}
-
-/** A page's filled button, which Return presses and says so. */
-export function DefaultButton({
-  children,
-  ...props
-}: ComponentProps<typeof Button>) {
-  return (
-    <Button variant="brand" {...DEFAULT_ANSWER} {...props}>
-      {children}
-      <span aria-hidden className="contents">
-        <ShortcutKeys accelerator="Enter" />
-      </span>
-    </Button>
   );
 }

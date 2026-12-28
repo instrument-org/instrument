@@ -1,6 +1,9 @@
+import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
 import { toast } from "@/client/lib/toast";
 import { extensionInstallModalAtom } from "@/client/atoms/extension-install-modal";
-import { Button } from "@/client/components/ui/button";
 import {
   Dialog,
   DialogBody,
@@ -127,15 +130,14 @@ export function ExtensionInstallModal() {
             </div>
           </DialogBody>
           <DialogFooter>
-            <Button
+            <CancelButton
               onClick={() => {
                 answer(false);
               }}
-              variant="outline"
             >
               Cancel
-            </Button>
-            <Button
+            </CancelButton>
+            <DefaultButton
               onClick={() => {
                 answer(true);
               }}
@@ -146,7 +148,7 @@ export function ExtensionInstallModal() {
                 : content.kind === "remove"
                   ? "Remove"
                   : "Allow"}
-            </Button>
+            </DefaultButton>
           </DialogFooter>
         </DialogContent>
       )}

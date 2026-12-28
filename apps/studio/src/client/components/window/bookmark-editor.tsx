@@ -1,3 +1,7 @@
+import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import {
   addressOfTyped,
@@ -277,12 +281,14 @@ function EditorDialog({
               New folder
             </Button>
             <div className="flex gap-2">
-              <Button onClick={onClose} type="button" variant="outline">
-                Cancel
-              </Button>
-              <Button disabled={!canSave} type="submit">
+              <CancelButton onClick={onClose}>Cancel</CancelButton>
+              <DefaultButton
+                variant="default"
+                disabled={!canSave}
+                type="submit"
+              >
                 Save
-              </Button>
+              </DefaultButton>
             </div>
           </DialogFooter>
         </form>

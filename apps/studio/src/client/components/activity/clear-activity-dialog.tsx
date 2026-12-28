@@ -1,4 +1,7 @@
-import { Button } from "@/client/components/ui/button";
+import {
+  CancelButton,
+  DefaultButton,
+} from "@/client/components/ui/answer-buttons";
 import {
   ClearBox,
   TimeRangeField,
@@ -157,10 +160,9 @@ function ClearActivityContent({
       </DialogBody>
 
       <DialogFooter>
-        <Button onClick={onClose} variant="outline">
-          Cancel
-        </Button>
-        <Button
+        <CancelButton onClick={onClose}>Cancel</CancelButton>
+        <DefaultButton
+          variant="default"
           disabled={
             !(picked.changes || picked.opened || picked.requests) ||
             clear.isPending
@@ -170,7 +172,7 @@ function ClearActivityContent({
           }}
         >
           Clear
-        </Button>
+        </DefaultButton>
       </DialogFooter>
     </DialogContent>
   );

@@ -1,3 +1,4 @@
+import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { chatAddressOf } from "@instrument-org/shared";
 import { errAsync } from "neverthrow";
@@ -1580,13 +1581,12 @@ describe("instrument chats schedule", () => {
 });
 
 describe("instrument chats new", () => {
+  const MODEL = AIGatewayModelURI.Schema.parse(
+    "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
+  );
+
   beforeEach(async () => {
-    await setChatModel(
-      own.chatId,
-      AIGatewayModelURI.Schema.parse(
-        "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
-      ),
-    );
+    await setChatModel(own.chatId, MODEL);
   });
 
   const idsNow = async () => (await listChats()).map((each) => each.id);
@@ -1682,6 +1682,47 @@ describe("instrument chats new", () => {
     expect(refused.exitCode).not.toBe(0);
     expect(await idsNow()).toEqual(before);
     expect(sent.value).toEqual([]);
+  });
+
+  it("makes no chat from one another chat started, until the person writes there", async () => {
+    const asker = own;
+    const sessionId = StoreId.newSessionId();
+    const chatId = await chatFor(sessionId, ChatIdSchema.parse("started"), {
+      createdAt: at(10),
+    });
+    await ChatWrites.startSession(chatId, { createdAt: at(10), id: sessionId });
+    await setChatModel(chatId, MODEL);
+    const send = async (
+      startedFrom?: SessionMessageDataPart.StartedFromChatDataPart,
+    ) => {
+      const message = await newMessage({
+        chatId,
+        modelChoice: null,
+        modelURI: MODEL,
+        prompt: "Find fares.",
+        sessionId,
+        ...(startedFrom && { startedFrom }),
+      });
+      const saved = await ChatWrites.sendMessage(
+        message._unsafeUnwrap(),
+        chatId,
+      );
+      expect(saved.isOk()).toBe(true);
+    };
+    await send({ chat: asker.chatId, title: "Tidy up my chats" });
+    own = { chatId, sessionId };
+    const before = await idsNow();
+    const start = () =>
+      withStdin("instrument chats new --name Hotels", "Find hotels.");
+
+    const refused = await start();
+    expect(refused.exitCode).not.toBe(0);
+    expect(refused.stderr).toContain("another chat started this one");
+    expect(await idsNow()).toEqual(before);
+
+    await send();
+    expect((await start()).stderr).toBe("");
+    expect(await idsNow()).toHaveLength(before.length + 1);
   });
 
   it("makes no chat past the cap", async () => {

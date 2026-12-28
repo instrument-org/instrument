@@ -12,7 +12,7 @@ export const MESSAGE_CAP = 30;
 
 const MESSAGE_CAP_WINDOW_MS = ms("5 minutes");
 
-/** How many chats the app's agents start within {@link MESSAGE_CAP_WINDOW_MS}, all of them together, so chats that start chats stop. */
+/** How many chats the app's agents start within {@link MESSAGE_CAP_WINDOW_MS}, all of them together. */
 export const NEW_CHAT_CAP = 30;
 
 /** When each session was last sent a message, newest last, within the window. */

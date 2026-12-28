@@ -10,12 +10,14 @@ import { type Schedule } from "../../schemas/schedule";
 import { StoreId } from "../../schemas/store-id";
 import { recordChatChange } from "../chat-changes";
 import { chatModelChoice, setChatSchedule } from "../chat-settings";
+import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { removeUnfinishedChat } from "../chat/branch-chat";
 import { ensureChat } from "../chat/chat-records";
 import { chatById, renameChat, setChatProject } from "../chat/chats";
 import { NEW_CHAT_CAP, takeNewChatSlot } from "../chat/message-cap";
 import { newMessage } from "../new-message";
+import { isTypedByUser } from "../typed-by-user";
 import { getWorkspaceActorRef } from "../workspace-actor-ref";
 import { getWorkspaceConfig } from "../workspace-config";
 import { newSchedule, scheduleText } from "./chats-schedule";
@@ -48,6 +50,33 @@ async function projectFor(
   return found.id;
 }
 
+/**
+ * Whether another chat's agent started this chat and the person has sent
+ * nothing in it since. Such a chat starts none of its own, or chats could go
+ * on starting chats with nobody asking.
+ */
+async function awaitsPerson(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+): Promise<boolean> {
+  const read = await ChatReads.transcript({ chatId, sessionId });
+  if (read.isErr()) {
+    throw read.error;
+  }
+  const messages = read.value;
+  const isOpening = (message: (typeof messages)[number]) =>
+    message.parts.some((part) => part.type === "data-startedFromChat");
+  return (
+    messages.some(isOpening) &&
+    !messages.some(
+      (message) =>
+        message.role === "user" &&
+        !isOpening(message) &&
+        isTypedByUser(message),
+    )
+  );
+}
+
 export const chatsNew = defineCapability({
   input: z.object({
     brief: z.string().default(""),
@@ -78,6 +107,12 @@ export const chatsNew = defineCapability({
     if (!words) {
       throw new Error(
         `new: what the chat is to do is required, on stdin through a quoted heredoc: ${NAME} --name '<title>' <<'EOF'.`,
+      );
+    }
+    if (await awaitsPerson(ctx.chatId, ctx.sessionId)) {
+      throw new CapabilityFailure(
+        "new: another chat started this one, and the user has sent nothing here yet, so no chat was started. Do the work in this chat, or ask the user here.",
+        "refused",
       );
     }
     const now = Date.now();

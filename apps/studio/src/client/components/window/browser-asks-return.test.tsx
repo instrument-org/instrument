@@ -15,7 +15,8 @@ const { answered } = vi.hoisted(() => ({
 
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
-    {},
+    // Sent as a dialog opens, and no answer.
+    { window: { noteWakeOnlyAreas: { call: () => Promise.resolve() } } },
     { call: answered, mutate: answered },
   ),
 }));

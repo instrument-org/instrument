@@ -1,6 +1,7 @@
+import { coverWithWakeOnly } from "@/client/lib/wake-only-areas";
 import { coveringOverlayCountAtom } from "@/client/atoms/guest-coverage";
 import { useStore } from "jotai";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 
 /**
  * Registers the caller as a full-window overlay for as long as it is mounted, so
@@ -23,4 +24,7 @@ export function useCoversGuests() {
       store.set(coveringOverlayCountAtom, (count) => count - 1);
     };
   }, [store]);
+  // A click that brings the window forward presses nothing of the overlay's
+  // either, nor closes it by landing beside it.
+  useLayoutEffect(coverWithWakeOnly, []);
 }

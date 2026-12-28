@@ -156,7 +156,7 @@ type MacModule = MacAsyncCalls & {
   /** Missing from a module built before it had the call. */
   isOnActiveSpace?: (windowNumber: number) => boolean | undefined;
   /** Missing from a module built before it had the call. */
-  setSiteAreas?: (windowNumber: number, sides: number[]) => boolean;
+  setWakeOnlyAreas?: (windowNumber: number, sides: number[]) => boolean;
   /** Missing from a module built before it had the call. */
   watchKeyValueStore?: (heard: (json: string) => void) => boolean;
 };
@@ -374,19 +374,19 @@ export function macIsOnActiveSpace(windowNumber: number): boolean | undefined {
 }
 
 /**
- * Says where one of the app's windows, named by its window number, shows
- * websites, from the window's top left in its own pixels. A click there that
- * brings the window forward goes no further, as in Safari and Chrome;
+ * Says where a click that brings one of the app's windows forward goes no
+ * further (a website, a chat, an open dialog), from the window's top left in
+ * its own pixels. The window is named by its window number;
  * anywhere else it presses what is under it (`acceptFirstMouse`). Answers
  * whether it could: false where Chromium's page view goes by another name.
  * Undefined off macOS, in a build without the module or one built before it
  * had the call.
  */
-export function macSetSiteAreas(
+export function macSetWakeOnlyAreas(
   windowNumber: number,
   areas: { height: number; width: number; x: number; y: number }[],
 ): boolean | undefined {
-  return loadModule()?.setSiteAreas?.(
+  return loadModule()?.setWakeOnlyAreas?.(
     windowNumber,
     areas.flatMap(({ height, width, x, y }) => [x, y, width, height]),
   );

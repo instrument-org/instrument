@@ -52,6 +52,7 @@ vi.mock("@/client/rpc/main-client", () => ({
       },
       syncGuestShown: { call: () => Promise.resolve() },
     },
+    window: { noteWakeOnlyAreas: { call: () => Promise.resolve() } },
   },
 }));
 

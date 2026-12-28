@@ -1,7 +1,7 @@
 import { visitIdOf } from "@/shared/window/tab-history";
 import { toast } from "@/client/lib/toast";
 import { pageZoom } from "@/client/lib/page-zoom";
-import { noteSiteArea } from "@/client/lib/site-areas";
+import { noteWakeOnlyArea } from "@/client/lib/wake-only-areas";
 import { rpcClient } from "@/client/rpc/client";
 import {
   type ExtensionSidePanel,
@@ -209,7 +209,7 @@ export function ExtensionSidePanelView({
           width: `${rect.width}px`,
         } satisfies Partial<CSSStyleDeclaration>);
         const zoom = pageZoom();
-        noteSiteArea(key, {
+        noteWakeOnlyArea(key, {
           height: rect.height * zoom,
           width: rect.width * zoom,
           x: rect.x * zoom,
@@ -232,7 +232,7 @@ export function ExtensionSidePanelView({
       cancelAnimationFrame(frame);
       observer.disconnect();
       hide(webview);
-      noteSiteArea(key, null);
+      noteWakeOnlyArea(key, null);
     };
   }, [key, url]);
   return (

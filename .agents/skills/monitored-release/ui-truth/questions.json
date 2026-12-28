@@ -637,12 +637,12 @@
   },
   {
     "id": 41,
-    "question": "A site I use has its own Cmd+K shortcut. How do I use it in Instrument, since Cmd+K opens Instrument's menu?",
-    "answer": "Press ⌘K over the page: the menu's first row, Use <site>’s Shortcut, hands ⌘K to the page. Pressing ⌘K again while the menu is open does the same.",
+    "question": "A site I use has its own Cmd+K shortcut. How do I use it in Instrument, and how do I get Instrument's menu there?",
+    "answer": "Just press ⌘K on the page: the site gets it first. While its own menu is up, a line says ⌘K again for Instrument, and pressing ⌘K again within three seconds opens Instrument's menu. On a page with no use for ⌘K, the first press opens Instrument's.",
     "readOff": [
       {
-        "file": "apps/studio/src/client/components/window/command-menu.tsx",
-        "text": "’s Shortcut"
+        "file": "apps/studio/src/client/components/window/use-window-commands.ts",
+        "text": "again for Instrument"
       }
     ]
   },

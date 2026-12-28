@@ -87,7 +87,7 @@ const asks = vi.hoisted(() => {
     // Whether main says a page holding the keyboard gives it back.
     returns: { value: false },
     // Each time the window told main where it shows websites.
-    siteAreas: { told: [] as unknown[] },
+    wakeOnlyAreas: { told: [] as unknown[] },
   };
 });
 
@@ -185,9 +185,9 @@ vi.mock("@/client/rpc/client", async () => {
         syncWindowInView: done,
       },
       window: {
-        noteSiteAreas: {
+        noteWakeOnlyAreas: {
           call: ({ areas }: { areas: unknown }) => {
-            asks.siteAreas.told.push(areas);
+            asks.wakeOnlyAreas.told.push(areas);
             return Promise.resolve();
           },
         },
@@ -306,12 +306,12 @@ it("tells main where the page on screen can be seen, and once it is put away", a
   vi.spyOn(window.electron.process, "platform", "get").mockReturnValue(
     "darwin",
   );
-  asks.siteAreas.told = [];
+  asks.wakeOnlyAreas.told = [];
   showOverSlot(target, inlineBounds, inline);
   await Promise.resolve();
   setPaintHost(target, inline);
   await Promise.resolve();
-  expect(asks.siteAreas.told).toEqual([[inlineBounds], []]);
+  expect(asks.wakeOnlyAreas.told).toEqual([[inlineBounds], []]);
 });
 
 // Tab would otherwise carry the keyboard into a page no one can see. jsdom has

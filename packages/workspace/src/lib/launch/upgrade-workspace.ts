@@ -115,7 +115,8 @@ export interface LaunchUpgrades {
  * one is thrown on (`runEndedUnder`), for the caller to make them all again
  * on the next run. A quit approved while they run ends them between steps
  * (`quitUnderWay`), its teardown stopping the host they ask: the steps left
- * wait for the next launch, and none is reported.
+ * wait for the next launch, or for the caller to make them all again where
+ * the quit is taken back, and none is reported.
  */
 export async function upgradeWorkspace({
   inAppData,

@@ -12,12 +12,13 @@ import { keepNotificationsForQuit } from "@/electron-main/lib/kept-notifications
 import { writeDeviceStatusClosed } from "@/electron-main/lib/device-status";
 import { sendRecordsAndStop } from "@/electron-main/lib/quit-records";
 import {
+  againOnceQuitWithdrawn,
   isQuitApproving,
   isQuitByPerson,
   isQuitGuardForcedInDev,
-  isQuitUnderWay,
   requestQuit,
   startQuit,
+  whenNoQuitUnderWay,
 } from "@/electron-main/lib/quit";
 import { ensureForegroundWindowVisible } from "@/electron-main/windows/ensure-foreground-visible";
 import { finishBeforeLeaving } from "@/electron-main/windows/finish-before-leaving";
@@ -178,30 +179,29 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   try {
     // Each step is idempotent, so a run that ends under one costs only the
     // upgrades made again on the next run, and a quit during them only the
-    // upgrades made again on the next launch.
-    await timeBootStep("upgradeWorkspace", () =>
-      againOnNextRun(() =>
-        upgradeWorkspace({
-          ...launchUpgrades(deviceId, rootDir, moveOpenPages),
-          inAppData,
-        }),
+    // upgrades made again on the next launch, or now where it is taken back.
+    await againOnceQuitWithdrawn((quitUnderWay) =>
+      timeBootStep("upgradeWorkspace", () =>
+        againOnNextRun(() =>
+          upgradeWorkspace({
+            ...launchUpgrades(deviceId, rootDir, moveOpenPages),
+            inAppData,
+            quitUnderWay,
+          }),
+        ),
       ),
     );
   } catch (error) {
     // The host process stopped for good before the upgrades were done: the
     // app opens without the workspace, and Help says Instrument needs to
     // restart. A second run ending under them leaves them to the next
-    // launch, as a quit does, with the chats still on their databases kept
-    // out of the list, rather than keeping the workspace from opening.
+    // launch, with the chats still on their databases kept out of the list,
+    // rather than keeping the workspace from opening.
     const secondRunEnded = runEndedUnder(error);
-    if (
-      !isQuitUnderWay() &&
-      workspaceProcessStoppedAt() === undefined &&
-      !secondRunEnded
-    ) {
+    if (workspaceProcessStoppedAt() === undefined && !secondRunEnded) {
       throw error;
     }
-    if (secondRunEnded && !isQuitUnderWay()) {
+    if (secondRunEnded) {
       captureServerException(error);
       await leaveUpgradesToNextLaunch({ deviceId, rootDir });
     }
@@ -210,11 +210,10 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       error,
     );
   }
-  // A quit approved during the upgrades ends the app: nothing of the start
-  // after them is set going under its teardown.
-  if (isQuitUnderWay()) {
-    return new Promise<never>(() => undefined);
-  }
+  // Nothing of the start after the upgrades is set going under a quit's
+  // teardown. One taken back (an update that could not be installed) lets
+  // the start go on.
+  await whenNoQuitUnderWay();
   upgraded = true;
   if (opened) {
     // Main's side is up already, so the fresh host's first run starts at once.
@@ -243,11 +242,14 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   void recordsCopier
     .lookedOnce()
     .then(() =>
-      againOnNextRun(() =>
-        upgradeWorkspaceStores({
-          ...launchStoreUpgrades(deviceId, rootDir),
-          records: recordsCopier,
-        }),
+      againOnceQuitWithdrawn((quitUnderWay) =>
+        againOnNextRun(() =>
+          upgradeWorkspaceStores({
+            ...launchStoreUpgrades(deviceId, rootDir),
+            quitUnderWay,
+            records: recordsCopier,
+          }),
+        ),
       ),
     )
     .catch(captureServerException);

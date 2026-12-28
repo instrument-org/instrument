@@ -74,6 +74,32 @@ describe("requestQuitApproval", () => {
   });
 });
 
+describe("a wait for no quit to be under way", () => {
+  it("ends once an approved quit is taken back, and never under a teardown, through its exit", async () => {
+    const quit = await loadQuit();
+    const exit = vi.fn();
+    quit.startQuit(quitMachine.provide({ actions: { exit } }), {
+      runningWork,
+    });
+    await quit.whenNoQuitUnderWay();
+
+    quit.approveQuitQuietly();
+    const takenBack = quit.whenNoQuitUnderWay();
+    quit.withdrawQuitApproval();
+    await takenBack;
+
+    quit.approveQuitQuietly();
+    const settled = vi.fn();
+    void quit.whenNoQuitUnderWay().then(settled, settled);
+    quit.requestQuit();
+    await vi.waitFor(() => {
+      expect(exit).toHaveBeenCalledOnce();
+    });
+    await new Promise(setImmediate);
+    expect(settled).not.toHaveBeenCalled();
+  });
+});
+
 describe("a quit a person starts", () => {
   let quit: Awaited<ReturnType<typeof loadQuit>>;
 

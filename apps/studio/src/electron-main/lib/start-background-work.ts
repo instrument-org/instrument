@@ -3,7 +3,7 @@ import { fromWireError } from "@instrument-org/workspace/electron";
 import { logger } from "./electron-logger";
 import { followHost } from "./follow-host";
 import { installPythonBaseInEachRun } from "./install-python-base";
-import { isQuitUnderWay } from "./quit";
+import { whenNoQuitUnderWay } from "./quit";
 import { removeFormerRuntime } from "./runtime-dir";
 import { againOnNextRun, hostClient } from "./workspace-host-client";
 
@@ -19,13 +19,14 @@ let backgroundStarted = false;
  * where the run ended under them); what the first run wrote stays.
  */
 export function startBackgroundWork(started: Promise<boolean>): void {
-  void started.then((didStart) => {
+  void started.then(async (didStart) => {
     if (!didStart) {
       logger.warn("The workspace process stopped before the workspace started");
       return;
     }
     // Under a quit's teardown there is no time for any of it.
-    if (backgroundStarted || isQuitUnderWay()) {
+    await whenNoQuitUnderWay();
+    if (backgroundStarted) {
       return;
     }
     backgroundStarted = true;

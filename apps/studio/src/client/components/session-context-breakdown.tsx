@@ -50,8 +50,8 @@ export const EVERY_MESSAGE_PARTS = new Set<ContextPartKind>([
   "memories",
 ]);
 
-/** At or past this share of the limit the ring turns red and the popover offers a new chat. */
-export const NEARLY_FULL = 0.9;
+/** At or past this share of the limit the popover offers a new chat. */
+const NEARLY_FULL = 0.9;
 
 /** What the session's count and limit read (`session.live.contextTokens`). */
 type Counted = Pick<

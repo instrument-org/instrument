@@ -4,10 +4,7 @@ import { type StoreId, type ChatId } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 import { useContext, useState } from "react";
 
-import {
-  NEARLY_FULL,
-  SessionContextBreakdown,
-} from "./session-context-breakdown";
+import { SessionContextBreakdown } from "./session-context-breakdown";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "./ui/hover-card";
 import { WindowContext } from "./window/context";
 import { contextHref } from "./window/tab-location";
@@ -50,13 +47,6 @@ export function SessionContextRing({
   const ratio = limit === undefined ? 0 : Math.min(tokens / limit, 1);
   const dashOffset = CIRCUMFERENCE * (1 - ratio);
 
-  let strokeColor = "text-foreground/30";
-  if (ratio >= NEARLY_FULL) {
-    strokeColor = "text-destructive";
-  } else if (ratio >= 0.7) {
-    strokeColor = "text-foreground/70";
-  }
-
   return (
     <HoverCard
       closeDelay={150}
@@ -72,7 +62,7 @@ export function SessionContextRing({
           type="button"
         >
           <svg
-            className={strokeColor}
+            className="text-foreground/30"
             fill="none"
             height={SIZE}
             viewBox={`0 0 ${SIZE} ${SIZE}`}

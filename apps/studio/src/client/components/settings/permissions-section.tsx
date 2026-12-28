@@ -76,6 +76,7 @@ import { ImagesIcon } from "@phosphor-icons/react/Images";
 import { InfoIcon } from "@phosphor-icons/react/Info";
 import { KeyIcon } from "@phosphor-icons/react/Key";
 import { MapPinIcon } from "@phosphor-icons/react/MapPin";
+import { FolderDashedIcon } from "@phosphor-icons/react/FolderDashed";
 import { MinusCircleIcon } from "@phosphor-icons/react/MinusCircle";
 import { MusicNotesIcon } from "@phosphor-icons/react/MusicNotes";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
@@ -151,6 +152,11 @@ export function PermissionsSection() {
   // window comes back from System Settings.
   const { data: macos } = useQuery({
     ...rpcClient.workspace.permissions.macos.queryOptions(),
+    refetchOnWindowFocus: "always",
+  });
+  // Asked again as the window comes back from wherever a folder was moved.
+  const { data: missingFolders = [] } = useQuery({
+    ...rpcClient.workspace.permissions.missingFolders.queryOptions(),
     refetchOnWindowFocus: "always",
   });
   const blockedByMacos = (path: string) =>
@@ -258,9 +264,11 @@ export function PermissionsSection() {
         }
         indent={indent}
         key={folder.path}
-        {...(folder.level === "allow" && blockedByMacos(folder.path)
-          ? { note: <BlockedByMacos pane="FilesAndFolders" /> }
-          : {})}
+        {...(missingFolders.includes(folder.path)
+          ? { note: <FolderNotFound /> }
+          : folder.level === "allow" && blockedByMacos(folder.path)
+            ? { note: <BlockedByMacos pane="FilesAndFolders" /> }
+            : {})}
         menu={[
           {
             icon: <MinusCircleIcon className="size-4" />,
@@ -827,6 +835,16 @@ function LocalNetworkSection() {
         </SettingsRow>
       </SettingsCard>
     </SettingsSection>
+  );
+}
+
+/** The line under a folder no longer at the path its rule names, in the words Projects uses. */
+function FolderNotFound() {
+  return (
+    <span className="flex items-center gap-1.5 text-caption text-warning-700 dark:text-warning-300">
+      <FolderDashedIcon aria-hidden className="size-3.5 shrink-0" />
+      Folder not found
+    </span>
   );
 }
 

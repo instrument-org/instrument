@@ -99,8 +99,12 @@ export const rpcClient = createTanstackQueryUtils(baseClient, {
       message: { find: ON_EACH_MOUNT },
       providerConfig: { credits: { queryOptions: REMOTE } },
       // Folders granted from a chat's card, and what macOS allows since
-      // System Settings.
-      permissions: { get: ON_EACH_MOUNT, macos: ON_EACH_MOUNT },
+      // System Settings, and folders moved outside the app.
+      permissions: {
+        get: ON_EACH_MOUNT,
+        macos: ON_EACH_MOUNT,
+        missingFolders: ON_EACH_MOUNT,
+      },
       // Zoom, kept outside the preferences that key the query.
       settings: { values: ON_EACH_MOUNT },
       // Skills in home folders no watch covers.

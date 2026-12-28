@@ -43,6 +43,7 @@ import {
   withFolderLevel,
 } from "../../lib/chat/drive-asks";
 import { macAppStatus, macosRefusedFolders } from "../../lib/permissions/macos";
+import { missingFolders as findMissingFolders } from "../../lib/permissions/missing-folders";
 import { allowThroughProtection } from "../../lib/permissions/windows-protection";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
@@ -202,6 +203,21 @@ const macos = base
       folders: macosRefusedFolders(),
     };
   });
+
+/**
+ * The folders with a rule that are no longer at the path the rule names,
+ * for Settings to say beside them. On its own, so a slow disk holds up only
+ * this answer.
+ */
+const missingFolders = base
+  .output(z.array(z.string()))
+  .handler(async () =>
+    findMissingFolders(
+      ((await readablePermissionSettings())?.folders ?? []).map(
+        (folder) => folder.path,
+      ),
+    ),
+  );
 
 /** The cloud services' folders on this computer, for each service's app page to offer. */
 const cloudFolders = base
@@ -498,6 +514,7 @@ export const permissions = {
   declineAll,
   dismiss,
   macos,
+  missingFolders,
   retry,
   get,
   removeApp,

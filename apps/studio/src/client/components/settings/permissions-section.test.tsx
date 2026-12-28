@@ -227,4 +227,26 @@ describe("PermissionsSection", () => {
       screen.getAllByText("Turned off in Privacy & Security."),
     ).toHaveLength(2);
   });
+
+  it("says which folders are no longer there, whatever their rule", async () => {
+    const missing = "/Users/sam/Documents/Taxes";
+    const { queryClient } = renderWithProviders(<PermissionsSection />);
+    queryClient.setQueryData(rpcClient.workspace.permissions.get.queryKey(), {
+      ...NO_PLACES,
+      folders: [
+        { addedAt: new Date(0), level: "never", path: missing },
+        { addedAt: new Date(0), level: "allow", path: "/Users/sam/Projects" },
+      ],
+    } satisfies View);
+    queryClient.setQueryData(
+      rpcClient.workspace.permissions.missingFolders.queryKey(),
+      [missing],
+    );
+
+    const row = (await screen.findByText("Folder not found")).closest(
+      ".group\\/folder-row",
+    );
+    expect(row?.textContent).toContain("Taxes");
+    expect(screen.getAllByText("Folder not found")).toHaveLength(1);
+  });
 });

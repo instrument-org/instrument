@@ -1,5 +1,7 @@
-import { realpathSync } from "node:fs";
+import { realpathSync, statSync } from "node:fs";
 import nodePath from "node:path";
+
+import { SYSTEM_DRIVE } from "./disk-root";
 
 /**
  * Whether paths on this machine's disks name the same file whatever their
@@ -169,6 +171,83 @@ export function realHostPath(hostPath: string): string {
   return withoutTrailingDots(
     withoutDataVolume(canonicalizeThroughMissing(resolved) ?? resolved),
   );
+}
+
+/**
+ * Spells a path through the Windows drive or share `folder` is on: with `T:`
+ * mapped to a share of this computer's `C:\Users`, `C:\Users\sam\x` is
+ * `T:\sam\x` for any folder on `T:`. Windows answers such a drive as
+ * `\\localhost\Users` and never as the folder shared, so no spelling says
+ * the two are one. The disk does, by the id it gives each folder, which a
+ * share passes on. Undefined for a path not in `folder` or a folder above
+ * it, for a folder on the disk Windows runs from, and off Windows.
+ *
+ * `folder` is given where it really is (`realHostPath`). Each folder from it
+ * up is looked at once, over the network where it is there, and only once
+ * the system has answered for `folder` itself.
+ */
+export function throughDriveOf(
+  folder: string,
+): (hostPath: string) => string | undefined {
+  if (process.platform !== "win32" || !isDriveForElsewhere(folder)) {
+    return () => undefined;
+  }
+  const holders = new Map<string, string>();
+  for (const holder of upFrom(folder)) {
+    const id = folderId(holder);
+    if (id !== undefined) {
+      holders.set(id, holder);
+    }
+  }
+  return (hostPath) => {
+    const target = realHostPath(hostPath);
+    for (const at of upFrom(target)) {
+      const id = folderId(at);
+      const holder = id === undefined ? undefined : holders.get(id);
+      if (holder !== undefined) {
+        return nodePath.join(holder, nodePath.relative(at, target));
+      }
+    }
+    return undefined;
+  };
+}
+
+/** Whether a real path is on a share, or on a mapped or substituted drive. */
+function isDriveForElsewhere(real: string): boolean {
+  const { root } = nodePath.parse(real);
+  if (
+    root.slice(0, 2).toUpperCase() === SYSTEM_DRIVE.slice(0, 2).toUpperCase()
+  ) {
+    return false;
+  }
+  try {
+    const opened = nodePath.parse(realpathSync.native(real)).root;
+    return (
+      opened.startsWith("\\\\") || opened.toLowerCase() !== root.toLowerCase()
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** A path and every folder above it, deepest first. */
+function* upFrom(hostPath: string): Generator<string> {
+  for (let at = hostPath; ; at = nodePath.dirname(at)) {
+    yield at;
+    if (at === nodePath.dirname(at)) {
+      return;
+    }
+  }
+}
+
+/** The id a disk gives a folder, with the disk's own; undefined where it gives none. */
+function folderId(folder: string): string | undefined {
+  try {
+    const { dev, ino } = statSync(folder, { bigint: true });
+    return ino === 0n ? undefined : `${dev}:${ino}`;
+  } catch {
+    return undefined;
+  }
 }
 
 function isEnoent(error: unknown): boolean {

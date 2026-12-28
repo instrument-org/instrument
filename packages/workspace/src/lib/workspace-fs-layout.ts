@@ -24,7 +24,12 @@ import {
   appUpdateCaches,
   windowsProgramFolders,
 } from "./permissions/places";
-import { reachOf, type Rule, type Rules } from "./permissions/rules";
+import {
+  levelAllowingEveryFolder,
+  reachOf,
+  type Rule,
+  type Rules,
+} from "./permissions/rules";
 import {
   type AbsolutePath,
   AbsolutePathSchema,
@@ -38,6 +43,7 @@ import {
   hostPathWithin,
   realHostPath,
   realRoot,
+  throughDriveOf,
 } from "./host-path";
 import { nativeCommandsSandboxed } from "./native-sandbox";
 import { normalizePath } from "./normalize-path";
@@ -504,9 +510,9 @@ export function buildWorkspaceFsLayout({
  *
  * The paths are canonicalized before they are compared, because the overlap
  * is a fact about the directory rather than about how it was spelled: `..`
- * segments and a symlink pointing at the app's data both name it without
- * matching it as a prefix. Only a read-write grant pays for that, so the usual
- * read-only folder costs nothing.
+ * segments, a symlink pointing at the app's data and a Windows drive mapped
+ * to a folder holding it all name it without matching it as a prefix. Only a
+ * read-write grant pays for that, so the usual read-only folder costs nothing.
  */
 export function effectiveFolderAccess(folder: {
   access: MountedFolder.Access;
@@ -535,12 +541,18 @@ export function effectiveFolderAccess(folder: {
   ) {
     return "read-only";
   }
+  // The app's data by its own path and through the drive the folder is on.
+  const throughDrive = throughDriveOf(folderPath);
+  const spellingsOf = (data: string) => [data, throughDrive(data) ?? data];
+  const isIn = (data: string) =>
+    spellingsOf(data).some((spelled) => pathIsWithin(folderPath, spelled));
   const overlapsAppData =
-    pathIsWithin(folderPath, userData) ||
-    pathIsWithin(userData, folderPath) ||
-    pathIsWithin(folderPath, workspaceData) ||
-    (pathIsWithin(folderPath, homeData) &&
-      !pathIsWithin(folderPath, workFolders));
+    isIn(userData) ||
+    spellingsOf(userData).some((spelled) =>
+      pathIsWithin(spelled, folderPath),
+    ) ||
+    isIn(workspaceData) ||
+    (isIn(homeData) && !pathIsWithin(folderPath, workFolders));
   return overlapsAppData ? "read-only" : "read-write";
 }
 
@@ -556,8 +568,10 @@ export function folderHoldsAppData(folderPath: string): boolean {
   return (
     resolved !== null &&
     userData !== null &&
-    resolved !== userData &&
-    pathIsWithin(userData, resolved)
+    [userData, throughDriveOf(resolved)(userData)].some(
+      (data) =>
+        data !== undefined && data !== resolved && pathIsWithin(data, resolved),
+    )
   );
 }
 
@@ -1034,12 +1048,40 @@ function layoutRules(
     ...layout.temp.map((mount) => system("allow", mount.hostRoot)),
     ...programs.map((folder) => system("readOnly", folder)),
   ];
+  // The same folders through each Windows drive or share a rule opens
+  // something on, where they go by a path of its own that `T:\` or
+  // `\\localhost\Users` does not lead back from. A drive no rule opens
+  // is not looked at: it is closed already, and may not answer.
+  const throughDrives = given.rules
+    .filter((rule) => {
+      const level = levelAllowingEveryFolder(
+        rule.level,
+        rule,
+        given.dangerouslyAllowEveryFolder,
+      );
+      return level === "allow" || level === "readOnly";
+    })
+    .flatMap((rule) => {
+      const throughDrive = throughDriveOf(realHostPath(rule.path));
+      return [
+        ...appData,
+        ...appInstallFolders(given.home).map((path) =>
+          system("readOnly", path),
+        ),
+      ].flatMap((closed) => {
+        const path = throughDrive(closed.path);
+        return path === undefined || path === closed.path
+          ? []
+          : [{ ...closed, path }];
+      });
+    });
   // Inside it by name or by where the rule's path really leads: a folder
   // named anywhere that is a link into the app's data opens nothing there.
   // The same for the app's install on Windows, which every chat only reads.
   const closedRoots = [
     ...appData.map((closed) => closed.path),
     ...appInstallFolders(given.home),
+    ...throughDrives.map((closed) => closed.path),
   ].flatMap((closed) => [closed, realHostPath(closed)]);
   const outsideAppData = given.rules.filter((rule) => {
     const real = realHostPath(rule.path);
@@ -1073,7 +1115,7 @@ function layoutRules(
       );
   return {
     ...given,
-    rules: [...held, ...own].map((rule) => ({
+    rules: [...held, ...own, ...throughDrives].map((rule) => ({
       ...rule,
       path: nodePath.resolve(rule.path),
     })),

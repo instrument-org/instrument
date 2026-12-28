@@ -909,7 +909,9 @@ function taskCallOf(command: string): { name?: string } | undefined {
   const told = HEREDOC_WORDS.exec(command)?.[3];
   const name =
     (named?.[1] ?? named?.[2] ?? named?.[3])?.trim() ||
-    (told === undefined ? undefined : defaultTaskName(told.trim()));
+    (told === undefined
+      ? undefined
+      : defaultTaskName(stripMarkdown(told).trim()));
   return name ? { name } : {};
 }
 

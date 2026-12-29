@@ -55,6 +55,8 @@ const TABLES = [
  * What was said in each chat, a row per message with words, and the
  * full-text index over it (`chat_messages_words`), which the triggers keep in
  * step. Filled as a chat's digest is derived, so the two share a version.
+ * A message that goes leaves none of its words in the index (`secure-delete`),
+ * which otherwise has them until its segments are next merged.
  */
 const MESSAGES_TABLE = "chat_messages";
 const MESSAGES_SETUP = `
@@ -191,7 +193,12 @@ function expectedVersion(): string {
 const indexTables = workspaceTables((database) => {
   database.exec("BEGIN");
   try {
-    if (!versionMatches(database, "workspace-index", expectedVersion())) {
+    const isMade = versionMatches(
+      database,
+      "workspace-index",
+      expectedVersion(),
+    );
+    if (!isMade) {
       for (const table of [...TABLES, ...RETIRED_TABLES]) {
         database.exec(`DROP TABLE IF EXISTS ${table}`);
       }
@@ -205,6 +212,11 @@ const indexTables = workspaceTables((database) => {
       );
     }
     database.exec(MESSAGES_SETUP);
+    if (!isMade) {
+      database.exec(
+        `INSERT INTO ${MESSAGES_TABLE}_words (${MESSAGES_TABLE}_words, rank) VALUES ('secure-delete', 1)`,
+      );
+    }
     database.exec("COMMIT");
   } catch (error) {
     if (database.isTransaction) {

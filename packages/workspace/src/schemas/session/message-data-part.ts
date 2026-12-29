@@ -675,11 +675,15 @@ export namespace SessionMessageDataPart {
    * message after, and only when it differs from the last one recorded since
    * the model was switched.
    */
+  const ToldTickSchema = z.object({
+    checked: z.boolean(),
+    item: z.string(),
+    part: z.string(),
+  });
+
   const ChecklistTicksDataPartSchema = z.object({
     /** Each item whose state moved since the session was last told, as it stands now. */
-    items: z
-      .object({ checked: z.boolean(), item: z.string(), part: z.string() })
-      .array(),
+    items: ToldTickSchema.array(),
   });
 
   /**
@@ -2378,6 +2382,11 @@ export namespace SessionMessageDataPart {
      * part's message fences, as it now reads.
      */
     editedMessages: z.array(EditedMessageSchema).optional(),
+    /**
+     * The checklist items the person moved and took out of the message, as
+     * they stood: the agent is not told of them.
+     */
+    ticksLeftOut: ToldTickSchema.array().optional(),
     page: ViewedPageSchema.optional(),
     /**
      * The question on show on the chat's card over the reply box, which the

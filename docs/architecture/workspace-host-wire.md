@@ -368,6 +368,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.live.ticks` | stream |
 | `workspace.chats.live.turnElsewhere` | stream |
 | `workspace.chats.live.undoOffer` | stream |
+| `workspace.chats.live.untoldEdits` | stream |
 | `workspace.chats.live.usageSummary` | stream |
 | `workspace.chats.live.videosInTheMaking` | stream |
 | `workspace.chats.markdown` | call |

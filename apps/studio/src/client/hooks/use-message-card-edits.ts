@@ -12,6 +12,15 @@ export function useMessageCardEdits(chatId: ChatId | undefined) {
   ).data;
 }
 
+/** What the person changed in a chat's replies that its agent has yet to be told. */
+export function useUntoldEdits(chatId: ChatId) {
+  return useQuery(
+    rpcClient.workspace.chats.live.untoldEdits.experimental_liveOptions({
+      input: { id: chatId },
+    }),
+  ).data;
+}
+
 /** Keeps a message card's edit with its chat, or puts the card back as written. */
 export function useEditMessageCard({ onError }: { onError: () => void }) {
   return useMutation(

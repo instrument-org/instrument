@@ -173,7 +173,10 @@ import {
 } from "../ui/message-scroller";
 import { LiveTranscriptSurface } from "../transcript/live-surface";
 import { useRunningWork } from "../transcript/transcript-data";
-import { useMessageCardEdits } from "@/client/hooks/use-message-card-edits";
+import {
+  useMessageCardEdits,
+  useUntoldEdits,
+} from "@/client/hooks/use-message-card-edits";
 import {
   MessageKeys,
   type MessageKeysHandle,
@@ -224,6 +227,7 @@ import {
 import { TURN_GAP } from "../transcript/row-gaps";
 import { FoldsOpenedByFind } from "../transcript/folds-opened-by-find";
 import { ChatFind } from "./chat-find";
+import { EditsGoingAlong, editsOf } from "./edits-going-along";
 import { ReplyJump } from "./reply-jump";
 import { ScrollToEndBridge } from "./scroll-to-end-bridge";
 
@@ -988,6 +992,7 @@ export function ChatConversation({
   // the message says which draft it came from, and the draft goes once that
   // message is written.
   const cardEdits = useMessageCardEdits(id);
+  const untoldNow = useUntoldEdits(id);
   const drafts = useAtomValue(draftsAtom);
   const boxes = useAtomValue(chatBoxesAtom);
   const makeReply = useSetAtom(makeReplyAtom);
@@ -1377,6 +1382,10 @@ export function ChatConversation({
   // them and `lastPresses`, the compiler keeps none of those handlers.
   // A card's button, from the press until the message it sent is stored: its
   // words, the cards it is for, and how many messages the transcript had then.
+  // The person's edits, by key, they took out of the next message, and the
+  // ones a message on its way carries.
+  const [editsLeftOut, setEditsLeftOut] = useState<readonly string[]>([]);
+  const [editsOnTheWay, setEditsOnTheWay] = useState<readonly string[]>([]);
   const [pressedCard, setPressedCard] = useState<{
     action: string;
     after: number;
@@ -1418,11 +1427,30 @@ export function ChatConversation({
   for (const press of pressesIn(newest?.parts ?? [])) {
     markBeingDone(press);
   }
+  // An edit a press already took is in the message that carries it.
+  const standingCardEdits = (cardEdits ?? []).filter((edited) => {
+    const pressed = lastPresses.get(messageCardKey(edited.card));
+    return !(pressed && isSameMessage(pressed, edited));
+  });
+  const untold = untoldNow ? editsOf(untoldNow) : [];
+  // Kept only while the agent has yet to be told, so the same change made
+  // again later counts as one.
+  const untoldKeys = new Set(untold.map(({ key }) => key));
+  if (editsLeftOut.some((key) => !untoldKeys.has(key))) {
+    setEditsLeftOut(editsLeftOut.filter((key) => untoldKeys.has(key)));
+  }
+  if (editsOnTheWay.some((key) => !untoldKeys.has(key))) {
+    setEditsOnTheWay(editsOnTheWay.filter((key) => untoldKeys.has(key)));
+  }
+  const goingAlong = untold.filter(
+    ({ key }) => !editsLeftOut.includes(key) && !editsOnTheWay.includes(key),
+  );
   /**
    * What goes with a message as on screen, with the question up on the card
    * over the box, which the message may answer by a choice's number, and the
    * chat's message cards the person edited and has not sent, leaving out
-   * the one whose button this message carries. With nothing else said, the
+   * the ones whose button this message carries and any edit they took out of
+   * the message. With nothing else said, the
    * conversation is what was in view.
    */
   const withCardsOnScreen = (
@@ -1430,23 +1458,33 @@ export function ChatConversation({
     pressing?: SessionMessageDataPart.MessageActionDataPart,
   ) => {
     const question = questionDock.questionOnScreen();
-    // An edit a press already took is in the message that carries it.
-    const editedMessages = (cardEdits ?? []).filter((edited) => {
-      const pressed = lastPresses.get(messageCardKey(edited.card));
-      return (
-        !(pressed && isSameMessage(pressed, edited)) &&
+    const leftOut = untold.filter(({ key }) => editsLeftOut.includes(key));
+    const editedMessages = standingCardEdits.filter(
+      (edited) =>
+        !leftOut.some(
+          (edit) =>
+            edit.kind === "card" &&
+            messageCardKey(edit.card.card) === messageCardKey(edited.card),
+        ) &&
         !pressing?.messages.some(
           ({ card }) => messageCardKey(card) === messageCardKey(edited.card),
-        )
-      );
-    });
-    if (question === undefined && editedMessages.length === 0) {
+        ),
+    );
+    const ticksLeftOut = leftOut.flatMap((edit) =>
+      edit.kind === "tick" ? [edit.tick] : [],
+    );
+    if (
+      question === undefined &&
+      editedMessages.length === 0 &&
+      ticksLeftOut.length === 0
+    ) {
       return viewing;
     }
     return {
       ...(viewing ?? { screen: "conversation" as const }),
       ...(question && { question }),
       ...(editedMessages.length > 0 && { editedMessages }),
+      ...(ticksLeftOut.length > 0 && { ticksLeftOut }),
     };
   };
 
@@ -1860,8 +1898,32 @@ export function ChatConversation({
     };
   }, [hasNextStep]);
 
+  // Another computer is sent the words and files alone.
+  const showsGoingAlong =
+    draftKey.scope === "chat" &&
+    !isLookingBack &&
+    sendsOn === undefined &&
+    goingAlong.length > 0;
+  // While the agent works, an empty box offers Stop.
+  const sendsEditsAlone =
+    showsGoingAlong && !isChatRunning && questionDock.docked.length === 0;
   const promptInput = (
     <PromptInput
+      goingAlong={
+        showsGoingAlong && (
+          <EditsGoingAlong
+            edits={goingAlong}
+            onLeaveOut={() => {
+              setEditsLeftOut((now) => [
+                ...now,
+                ...goingAlong.map(({ key }) => key),
+              ]);
+              focusBox();
+            }}
+          />
+        )
+      }
+      wordsWhenEmpty={sendsEditsAlone ? "Use my edits" : undefined}
       attachmentsLead={
         <>
           {asks?.pills}
@@ -2029,7 +2091,12 @@ export function ChatConversation({
           ? () => undefined
           : showPending(prompt, modelURI);
         const layout = layoutContext();
+        const sentEdits = goingAlong.map(({ key }) => key);
+        setEditsOnTheWay((now) => [...now, ...sentEdits]);
         const giveBackUnsent = () => {
+          setEditsOnTheWay((now) =>
+            now.filter((key) => !sentEdits.includes(key)),
+          );
           dropPending();
           failed();
           if (draft) {
@@ -2132,7 +2199,11 @@ export function ChatConversation({
       onEmptyChange={setIsBoxEmpty}
       // A question card above the box is answered there or by a reply here.
       placeholder={
-        questionDock.docked.length > 0 ? "Or reply here" : `Talk to ${APP_NAME}`
+        questionDock.docked.length > 0
+          ? "Or reply here"
+          : sendsEditsAlone
+            ? "Add a note, or just send"
+            : `Talk to ${APP_NAME}`
       }
       places={places}
       ref={attachPromptInput}

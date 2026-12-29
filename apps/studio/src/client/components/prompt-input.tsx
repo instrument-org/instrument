@@ -303,6 +303,10 @@ interface PromptInputProps {
   onShowItem?: (item: { kind: "file" | "folder"; path: string }) => void;
   /** The attached file or folder the host shows now, whose chip is drawn raised. */
   shownPath?: string;
+  /** A line of its own over everything else in the box, saying what goes with the message that the person never put there. */
+  goingAlong?: React.ReactNode;
+  /** What a send with nothing in the box says for the person; without it, an empty box sends nothing. */
+  wordsWhenEmpty?: string;
   /** What goes with the words besides files, drawn first in the row attached files land in: places marked in a file, say. */
   attachmentsLead?: React.ReactNode;
   autoFocus?: boolean;
@@ -431,6 +435,8 @@ export const PromptInput = ({
   onNameProject,
   onShowItem,
   shownPath,
+  goingAlong,
+  wordsWhenEmpty,
   attachmentsLead,
   autoFocus = false,
   keepsWords = false,
@@ -1229,7 +1235,10 @@ export const PromptInput = ({
   }, [sendsWhenDone]);
   const showsWhenDone = sendsWhenDone && isWhenDoneHeld && isActiveTab;
   const hasSomethingToSend = Boolean(
-    value.trim() || attachedItems.length > 0 || hasAttachmentsLead,
+    value.trim() ||
+    attachedItems.length > 0 ||
+    hasAttachmentsLead ||
+    wordsWhenEmpty,
   );
   const canSubmit =
     !isLoading &&
@@ -1271,7 +1280,9 @@ export const PromptInput = ({
     const prompt =
       !trimmedPrompt && hasAttachments
         ? `Review the ${attachedFiles.length > 0 ? `${attachedFiles.length} added file${attachedFiles.length === 1 ? "" : "s"}` : ""}${attachedFiles.length > 0 && attachedFolders.length > 0 ? " and " : ""}${attachedFolders.length > 0 ? `${attachedFolders.length} attached folder${attachedFolders.length === 1 ? "" : "s"}` : ""} to help with this request.`
-        : trimmedPrompt;
+        : hasNothing && wordsWhenEmpty
+          ? wordsWhenEmpty
+          : trimmedPrompt;
 
     onSubmit({
       files:
@@ -1833,7 +1844,10 @@ export const PromptInput = ({
           }
           actionsInto={actionsInto}
           attachments={
-            (lead || hasAttachmentsLead || attachedItems.length > 0) && (
+            (goingAlong ||
+              lead ||
+              hasAttachmentsLead ||
+              attachedItems.length > 0) && (
               // A file lands in the corner of a box the user is looking away
               // from, at the caret, so it grows into place rather than appearing
               // there. `initial={false}`: the first one is carried in by the row
@@ -1841,6 +1855,7 @@ export const PromptInput = ({
               // Every child here needs a key of its own: presence tells them
               // apart by key, and two keyless ones read as the same child.
               <AnimatePresence initial={false}>
+                <Fragment key="going-along">{goingAlong}</Fragment>
                 <Fragment key="lead">{lead}</Fragment>
                 <Fragment key="attachments-lead">{attachmentsLead}</Fragment>
                 {attachedItems.map((item) => (

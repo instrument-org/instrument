@@ -5,7 +5,8 @@ import { type SessionMessageDataPart } from "../schemas/session/message-data-par
 /**
  * The task list items whose state moved since the session was last told,
  * read from the `data-checklistTicks` notes in its history; an item never
- * told of stands as its reply wrote it. Nothing when none moved.
+ * told of stands as its reply wrote it. One the person left out of a message
+ * counts as told until it moves again. Nothing when none moved.
  */
 export function checklistTicksSinceTold({
   messages,
@@ -17,10 +18,14 @@ export function checklistTicksSinceTold({
   const told = new Map<string, boolean>();
   for (const message of messages) {
     for (const part of message.parts) {
-      if (part.type === "data-checklistTicks") {
-        for (const item of part.data.items) {
-          told.set(tickKey(item), item.checked);
-        }
+      const items =
+        part.type === "data-checklistTicks"
+          ? part.data.items
+          : part.type === "data-viewContext"
+            ? (part.data.ticksLeftOut ?? [])
+            : [];
+      for (const item of items) {
+        told.set(tickKey(item), item.checked);
       }
     }
   }

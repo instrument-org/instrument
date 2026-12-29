@@ -2,7 +2,7 @@ import {
   AIGatewayModelURI,
   ModelChoiceSchema,
 } from "@instrument-org/ai-gateway";
-import { call, eventIterator, ORPCError } from "@orpc/server";
+import { call, eventIterator, ORPCError, type } from "@orpc/server";
 import { max } from "radashi";
 import { z } from "zod";
 
@@ -33,6 +33,7 @@ import {
   setChatModelChoice,
 } from "../../lib/chat-settings";
 import { DeviceIdSchema } from "../../schemas/device-id";
+import { type UntoldEdits, untoldEdits } from "../../lib/untold-edits";
 import { ChatReads } from "../../lib/chat-reads";
 import { createWriteQueue } from "../../lib/create-write-queue";
 import { messageAtFence } from "../../lib/message-card-sends";
@@ -1296,6 +1297,51 @@ const liveCardEditsRoute = base
   });
 
 /**
+ * What the person changed in the chat's replies that the next message is the
+ * first to tell the agent of, read again whenever the chat's records move.
+ * The window holds only a chat's last turns, so what was told is read here.
+ */
+const liveUntoldEditsRoute = base
+  .input(z.object({ id: ChatIdSchema }))
+  .output(eventIterator(type<UntoldEdits>()))
+  .handler(async function* ({ input, signal }) {
+    yield* distinct(
+      liveRead({
+        changes: [
+          recordChanges(signal, {
+            keep: (change) =>
+              change.id === input.id && change.kind === "session",
+            live: false,
+          }),
+        ],
+        read: async () => {
+          const nothing: UntoldEdits = { cards: [], ticks: [] };
+          const sessionId = sessionOfChat(input.id);
+          if (!sessionId) {
+            return nothing;
+          }
+          const of = { chatId: input.id, sessionId };
+          const ticks = await ChatReads.ticks(of).unwrapOr([]);
+          const cardEdits = (
+            await ChatReads.cardEdits(of).unwrapOr([])
+          ).flatMap(({ card, words }) => (words ? [{ ...words, card }] : []));
+          if (ticks.length === 0 && cardEdits.length === 0) {
+            return nothing;
+          }
+          const history = await ChatReads.history(of);
+          return history.isOk()
+            ? untoldEdits({
+                cardEdits,
+                messages: history.value.messages,
+                ticks,
+              })
+            : nothing;
+        },
+      }),
+    );
+  });
+
+/**
  * A message card in one of the chat's replies edited by Done, or put back by
  * Revert. Never wakes the chat: the next message the person sends carries
  * the chat's edited cards for the agent to revise from.
@@ -1573,6 +1619,7 @@ export const chats = {
     ticks: liveTicksRoute,
     turnElsewhere: turnElsewhereRoutes.liveTurnElsewhere,
     undoOffer: liveUndoOfferRoute,
+    untoldEdits: liveUntoldEditsRoute,
   },
   changeSchedule: changeScheduleRoute,
   runScheduleNow: runScheduleNowRoute,

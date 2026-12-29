@@ -110,7 +110,7 @@ import {
   matchScreen,
   newChatHref,
 } from "@/shared/window/window-href";
-import { useWindowTabs, windowTabsAtom } from "./window-tabs";
+import { useAgentTabLinks, useWindowTabs, windowTabsAtom } from "./window-tabs";
 import { SidePanelFloat, SidePanelRail } from "./side-panel";
 import {
   useChatsAsks,
@@ -169,6 +169,7 @@ export function WindowShell({
     select: (routerState) => routerState.location.href,
   });
   useTabGroupUpkeep(appTabHref, groupList.open);
+  useAgentTabLinks();
   const sidePanel = useSidePanel(groupUp);
   useSidePanelUpkeep(groupUp);
   useChatsAsks(groupUp);

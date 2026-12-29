@@ -617,7 +617,7 @@ export function useTabGroupActions() {
       const layout = groupLayoutOf(store.get(windowTabsAtom), group);
       const side = sideIndexOf(layout, id);
       if (side !== sideWas && side !== layout.focused) {
-        windowTabs.raise(id);
+        windowTabs.arriveAt(id, { keepsKeyboard: true });
       }
     }
     const from = tab?.group;
@@ -639,7 +639,7 @@ export function useTabGroupActions() {
     for (const tab of moving.tabs) {
       moveTab(tab.id, group);
     }
-    windowTabs.select(moving.up);
+    windowTabs.arriveAt(moving.up);
   };
 
   /**
@@ -1067,7 +1067,7 @@ export function useTabGroupActions() {
       openChat(chat, options);
       return;
     }
-    windowTabs.select(tab.id);
+    windowTabs.arriveAt(tab.id);
     if (options.replace === true && isListedHere(tab.group)) {
       goTo(tab.group, { replace: true });
       return;
@@ -1201,7 +1201,7 @@ export function useTabGroupActions() {
     if (tab?.group === undefined) {
       return undefined;
     }
-    windowTabs.select(tab.id);
+    windowTabs.arriveAt(tab.id);
     // A place in a page's file keeps the folder beside it as it was.
     const walked =
       tab.kind === "screen" ? walkedToPlace(href, tab.href) : undefined;
@@ -1253,7 +1253,7 @@ export function useTabGroupActions() {
     if (tab?.group === undefined) {
       return undefined;
     }
-    windowTabs.select(tab.id);
+    windowTabs.arriveAt(tab.id);
     if (replace && isListedHere(tab.group)) {
       goTo(tab.group, { replace: true });
       return tab;

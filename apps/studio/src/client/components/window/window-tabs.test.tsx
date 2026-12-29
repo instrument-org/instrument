@@ -18,12 +18,20 @@ import { type ReactNode } from "react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { seedAppTabsAtom } from "./app-tabs";
+import { seedWindowTabGroupsAtom } from "./open-groups";
 import {
   glintingNewChatTabsAtom,
   groupOnScreenAtom,
+  seedWindowTabsAtom,
+  useAgentTabLinks,
   useWindowTabs,
   windowTabsAtom,
 } from "./window-tabs";
+import {
+  closeTab,
+  openInGroup,
+  type WindowTabs,
+} from "@/shared/window/tab-model";
 import { newChatHref } from "@/shared/window/window-href";
 
 const CHAT = ChatIdSchema.parse("2026-10-01-roofer");
@@ -181,6 +189,155 @@ describe("a new chat tab opened", () => {
       result.current.openScreen(newChatHref(), { select: true });
     });
     expect(store.get(glintingNewChatTabsAtom).size).toBe(0);
+  });
+});
+
+describe("what an agent has main change, which knows none of the window's links", () => {
+  const page = (id: string) => ({
+    group: GROUP,
+    id,
+    kind: "page" as const,
+    openedAt: 1,
+  });
+  /** A window on a group of three pages, the second up, and main's word of a change to them. */
+  function windowOnPages() {
+    const { result, store } = at(ON_GROUP);
+    renderHook(
+      () => {
+        useAgentTabLinks();
+      },
+      {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <Provider store={store}>{children}</Provider>
+        ),
+      },
+    );
+    act(() => {
+      store.set(seedWindowTabGroupsAtom, [GROUP]);
+      store.set(seedWindowTabsAtom, {
+        activeByGroup: { [GROUP]: "b" },
+        tabs: [page("a"), page("b"), page("c")],
+      });
+    });
+    const inMain = (change: (state: WindowTabs) => WindowTabs) => {
+      const { openers, ...tabs } = store.get(windowTabsAtom);
+      act(() => {
+        store.set(seedWindowTabsAtom, { ...change(tabs), openers });
+      });
+    };
+    return {
+      inMain,
+      result,
+      up: () => store.get(windowTabsAtom).activeByGroup[GROUP],
+    };
+  }
+
+  it("goes back to the tab the person was on as a page opened over it closes", () => {
+    const { inMain, result, up } = windowOnPages();
+    inMain((state) =>
+      openInGroup(state, page("agents"), { group: GROUP, select: true }),
+    );
+    expect(up()).toBe("agents");
+    act(() => {
+      result.current.close("agents");
+    });
+    expect(up()).toBe("b");
+  });
+
+  it("brings back the tab the person was on as a tab opened over it is closed for an agent", () => {
+    const { inMain, result, up } = windowOnPages();
+    act(() => {
+      result.current.openIn(page("last"), { group: GROUP, select: true });
+    });
+    inMain((state) => closeTab(state, "last"));
+    expect(up()).toBe("b");
+  });
+
+  it.each<[string, readonly string[], readonly string[]]>([
+    ["behind the one up", ["first"], ["second"]],
+    ["with the one up", ["second", "first"], []],
+  ])("goes back past a tab closed for an agent %s", (_, forAgent, own) => {
+    const { inMain, result, up } = windowOnPages();
+    for (const id of ["first", "second"]) {
+      act(() => {
+        result.current.openIn(page(id), { group: GROUP, select: true });
+      });
+    }
+    inMain((state) => forAgent.reduce((next, id) => closeTab(next, id), state));
+    for (const id of own) {
+      act(() => {
+        result.current.close(id);
+      });
+    }
+    expect(up()).toBe("b");
+  });
+
+  it.each<
+    [string, ((tabs: ReturnType<typeof useWindowTabs>) => void)[], string]
+  >([
+    [
+      "a tab the person picked closes onto its neighbor",
+      [
+        ({ select }) => {
+          select("a");
+        },
+        ({ select }) => {
+          select("c");
+        },
+        ({ close }) => {
+          close("c");
+        },
+      ],
+      "b",
+    ],
+    [
+      "a new tab the person left closes onto its neighbor",
+      [
+        ({ openIn }) => {
+          openIn(page("new"), {
+            from: { reason: "newTab" },
+            group: GROUP,
+            select: true,
+          });
+        },
+        ({ select }) => {
+          select("b");
+        },
+        ({ select }) => {
+          select("new");
+        },
+        ({ close }) => {
+          close("new");
+        },
+      ],
+      "c",
+    ],
+    [
+      "a close onto a tab named goes to that one",
+      [
+        ({ openIn }) => {
+          openIn(page("up"), { group: GROUP, select: true });
+        },
+        ({ openIn }) => {
+          openIn(page("behind"), {
+            from: { reason: "link", tab: "up" },
+            group: GROUP,
+          });
+        },
+        ({ close }) => {
+          close("up", { up: "a" });
+        },
+      ],
+      "a",
+    ],
+  ])("leaves the window's own changes as they are: %s", (_, steps, next) => {
+    const { result, up } = windowOnPages();
+    for (const step of steps) {
+      act(() => {
+        step(result.current);
+      });
+    }
+    expect(up()).toBe(next);
   });
 });
 

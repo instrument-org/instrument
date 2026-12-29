@@ -51,6 +51,7 @@ const AGENTS_OWN = {
 export const WINDOW_CHANGE_ANSWERS = {
   addPages: AGENTS_OWN,
   adoptPageBesideChat: "show",
+  arriveAt: "show",
   // Tab by tab: History reopens a side whole.
   closeSide: "close",
   closeTab: "close",
@@ -62,6 +63,7 @@ export const WINDOW_CHANGE_ANSWERS = {
   handOverBeside: "handOver",
   joinSides: "joinSides",
   keepPageWithNoGroup: AGENTS_OWN,
+  linkedOver: FOLLOWING,
   pageBackToNoGroup: AGENTS_OWN,
   // Each side's tabs moved to the other side.
   swapSides: "moveTabs",

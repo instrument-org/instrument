@@ -236,7 +236,7 @@ export function useGroupTabMoves() {
       );
     });
     if (front !== undefined) {
-      windowTabs.select(front);
+      windowTabs.arriveAt(front);
     }
   };
   /** A split's side from another window: into the group up or one listed, where it was let go, or as a group of its own. */

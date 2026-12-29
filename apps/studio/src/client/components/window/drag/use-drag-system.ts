@@ -260,7 +260,7 @@ function useLander(
     const fill = (group: string) => {
       const id = openOne(first.opens, { group, id: first.id });
       if (id !== undefined) {
-        windowTabs.select(id);
+        windowTabs.arriveAt(id);
         openRest(group, id);
       }
     };
@@ -331,13 +331,13 @@ function useLander(
           .tabs.find((each) => each.id === landing.tab);
         if (tab?.kind === "page" && first.opens.kind === "page" && browser) {
           browser.navigateTab(tab.id, first.opens.url);
-          windowTabs.select(tab.id);
+          windowTabs.arriveAt(tab.id);
           openRest(landing.group, tab.id);
           return;
         }
         const id = openOne(first.opens, { group: landing.group }, landing.tab);
         if (id !== undefined) {
-          windowTabs.select(id);
+          windowTabs.arriveAt(id);
           openRest(landing.group, id);
         }
         return;
@@ -472,7 +472,7 @@ function useLander(
           );
         });
         if (front !== undefined) {
-          windowTabs.select(front);
+          windowTabs.arriveAt(front);
         }
         return;
       }

@@ -145,7 +145,7 @@ function TaskHead({
           onClick={() => {
             const tab = windowTabs.chatTab(chatId);
             if (tab !== undefined && tab.group === groupTab?.group) {
-              windowTabs.select(tab.id);
+              windowTabs.arriveAt(tab.id);
             } else {
               openScreen(chatHref(chatId));
             }

@@ -6,6 +6,7 @@ import { type ChatId } from "@instrument-org/workspace/client";
 
 import { computerTabOf } from "./file-tabs";
 import {
+  arriveAt,
   chatOfTab,
   type GroupLayout,
   groupLayoutOf,
@@ -19,7 +20,6 @@ import {
   openInGroup,
   raiseTab,
   replaceTab,
-  selectTab,
   sideIndexOf,
   tabShowing,
   type WindowTabs,
@@ -719,7 +719,7 @@ export function openBesideChat(
     }
   }
   if (ask.gesture !== undefined && ask.gesture !== "background") {
-    next = selectTab(next, id);
+    next = arriveAt(next, id);
   }
   const after = groupLayoutOf(next, group);
   const front = after.sides.some((side) => side.up === id);
@@ -799,7 +799,7 @@ export function handOverBesideChat(
       front: true,
       id: showing.id,
       isNew: false,
-      state: raiseTab(state, showing.id),
+      state: arriveAt(state, showing.id, { keepsKeyboard: true }),
     };
   }
   const placed = openBesideChat(

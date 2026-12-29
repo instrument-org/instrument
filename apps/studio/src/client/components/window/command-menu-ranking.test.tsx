@@ -14,10 +14,10 @@ import { chatHref, newChatHref } from "@/shared/window/window-href";
 const shell = vi.hoisted(() => ({
   /** The tab up on the side with the keyboard. */
   active: undefined as undefined | WindowTab,
+  arriveAt: vi.fn(),
   chats: [] as unknown[],
   chatTab: undefined as undefined | { group: string; id: string },
   reopenClosed: vi.fn(),
-  select: vi.fn(),
   showGroup: vi.fn(),
 }));
 
@@ -54,8 +54,8 @@ vi.mock("@/client/components/window/window-tabs", async (importOriginal) => ({
   useWindowTabs: () => ({
     active: shell.active,
     allTabs: [] satisfies WindowTab[],
+    arriveAt: shell.arriveAt,
     chatTab: () => shell.chatTab,
-    select: shell.select,
   }),
 }));
 
@@ -456,7 +456,7 @@ describe("a chat's row in the command menu", () => {
     renderWithProviders(<MenuRows words="farmers" />);
     fireEvent.click(await screen.findByRole("button", { name: FARMERS.title }));
 
-    expect(shell.select.mock.calls).toEqual([["chat-tab"]]);
+    expect(shell.arriveAt.mock.calls).toEqual([["chat-tab"]]);
     expect(shell.showGroup.mock.calls).toEqual([["roofer", {}]]);
     expect(openScreen).not.toHaveBeenCalled();
   });

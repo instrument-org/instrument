@@ -63,7 +63,7 @@ function bringForwardOnSide(
     return false;
   }
   if (sides.length === 2 || show?.(found.id) !== true) {
-    windowTabs.select(found.id);
+    windowTabs.arriveAt(found.id);
   }
   walkToPart(windowTabs, found, href);
   return true;

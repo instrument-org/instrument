@@ -140,7 +140,7 @@ export function LiveTranscriptSurface({
 }) {
   const appWindow = useContext(WindowContext);
   const showChatFile = useShowChatFile();
-  const { allTabs, select } = useWindowTabs();
+  const { allTabs, arriveAt } = useWindowTabs();
   const stop = useMutation(rpcClient.workspace.session.stop.mutationOptions());
   const stopCommand = useMutation(
     rpcClient.workspace.chats.backgroundProcesses.stop.mutationOptions(),
@@ -153,8 +153,8 @@ export function LiveTranscriptSurface({
   const latest = useRef({
     allTabs,
     appWindow,
+    arriveAt,
     chat,
-    select,
     showPage,
     showChatFile,
     stop,
@@ -164,8 +164,8 @@ export function LiveTranscriptSurface({
     latest.current = {
       allTabs,
       appWindow,
+      arriveAt,
       chat,
-      select,
       showPage,
       showChatFile,
       stop,
@@ -191,7 +191,7 @@ export function LiveTranscriptSurface({
         return;
       }
       // In front in its group, as the agent's own `show` does.
-      latest.current.select(tabId);
+      latest.current.arriveAt(tabId);
     },
     onStopCommand: ({ id, sessionId }) => {
       latest.current.stopCommand.mutate({

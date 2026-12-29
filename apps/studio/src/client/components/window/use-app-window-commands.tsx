@@ -482,7 +482,8 @@ export function useAppWindowCommands({
                     (windowTabs.groupOwn[b]?.shownAt ?? 0) -
                       (windowTabs.groupOwn[a]?.shownAt ?? 0),
                 )[0];
-        // Each tab right after the last one put on its side.
+        // Each tab right after the last one put on its side, waiting behind
+        // the first the link opened there.
         const placeAll = (group: string, sideOf: (side?: 0 | 1) => 0 | 1) => {
           const after = new Map<0 | 1, string | undefined>(
             ([0, 1] as const).map((side) => [
@@ -491,6 +492,7 @@ export function useAppWindowCommands({
             ]),
           );
           const firsts = new Map<0 | 1, string>();
+          const opened = new Map<0 | 1, string>();
           const shown = asked.map(({ href, side: named }) => {
             const side = sideOf(named);
             const showing = tabShowing(
@@ -499,18 +501,27 @@ export function useAppWindowCommands({
               href,
               { exact: true },
             );
+            const first = opened.get(side);
+            const at = {
+              after: after.get(side),
+              group,
+              side,
+              ...(first === undefined
+                ? {}
+                : {
+                    behind: true,
+                    from: { reason: "asked" as const, tab: first },
+                  }),
+            };
             const id =
               showing?.id ??
               (isWebAddress(href)
-                ? browser?.open(href, { after: after.get(side), group, side })
-                : windowTabs.openScreen(href, {
-                    after: after.get(side),
-                    group,
-                    side,
-                  }));
+                ? browser?.open(href, at)
+                : windowTabs.openScreen(href, at));
             if (id !== undefined) {
               if (showing === undefined) {
                 after.set(side, id);
+                opened.set(side, first ?? id);
               }
               if (!firsts.has(side)) {
                 firsts.set(side, id);
@@ -522,7 +533,7 @@ export function useAppWindowCommands({
           for (const side of [1, 0] as const) {
             const first = firsts.get(side);
             if (first !== undefined) {
-              windowTabs.select(first);
+              windowTabs.arriveAt(first);
             }
           }
           return shown.find((id) => id !== undefined);

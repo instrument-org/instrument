@@ -146,7 +146,7 @@ export function useReopenClosed({
       const { index, tab } = reopening.placing;
       windowTabs.reopen(tab, index, { select: false });
       if (!behind(reopening.group, tab.id)) {
-        windowTabs.raise(tab.id);
+        windowTabs.arriveAt(tab.id, { keepsKeyboard: true });
       }
       return undefined;
     }

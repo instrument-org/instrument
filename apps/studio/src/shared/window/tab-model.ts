@@ -34,6 +34,7 @@ import {
 } from "./tab-history";
 import {
   addressOfTab,
+  cameUpOver,
   forgetOpeners,
   handOnOpener,
   lastOpenedFrom,
@@ -479,9 +480,9 @@ export function openInGroup(
   state: WindowTabs,
   tab: WindowTab,
   {
-    from,
     select = false,
     isFront = select,
+    from = isFront ? { reason: "asked" } : undefined,
     ...placing
   }: Placing & {
     /** Why it opens, which links it to the tab it opened from (`TabOpeners`). */
@@ -590,6 +591,27 @@ export function pickTab(state: WindowTabs, id: string): WindowTabs {
 }
 
 /**
+ * A tab that was open brought up by anything but the person's own pick of it
+ * in its strip (a link, a notification, a pick by name, a move): up with the
+ * keyboard (`selectTab`), or on its side alone (`raiseTab`) when it
+ * `keepsKeyboard` where it is, and a close goes back to the tab that was up
+ * on its side (`cameUpOver`).
+ */
+export function arriveAt(
+  state: WindowTabs,
+  id: string,
+  { keepsKeyboard = false }: { keepsKeyboard?: boolean } = {},
+): WindowTabs {
+  const tab = state.tabs.find((entry) => entry.id === id);
+  const side = tab && sideWith(state, tab);
+  const was = side?.tabs.find((entry) => entry.id === side.up);
+  const up = keepsKeyboard ? raiseTab(state, id) : selectTab(state, id);
+  return tab === undefined || was === undefined || was.id === id
+    ? up
+    : { ...up, openers: cameUpOver(state.openers ?? NO_OPENERS, tab, was) };
+}
+
+/**
  * The person sent a tab to an address of their own, so what its side's tabs
  * were opened from is forgotten: but not the first thing a new tab at the
  * side's end is sent to, which is a quick look-up.
@@ -653,6 +675,22 @@ export function linkedBack(
       sources: { ...links.sources, [id]: { at, tab: from } },
     },
   };
+}
+
+/**
+ * A tab up on its side that nothing linked as it came up there, linked to the
+ * one it came up over, as `arriveAt` links one.
+ */
+export function linkedOver(
+  state: WindowTabs,
+  id: string,
+  over: string,
+): WindowTabs {
+  const tab = state.tabs.find((entry) => entry.id === id);
+  const was = state.tabs.find((entry) => entry.id === over);
+  return tab === undefined || was === undefined
+    ? state
+    : { ...state, openers: cameUpOver(state.openers ?? NO_OPENERS, tab, was) };
 }
 
 /**
@@ -772,6 +810,7 @@ export function moveTabTo(
           ? 0
           : 1
         : side;
+  const isAlongStrip = from === group && sideOf(tab) === kept;
   const out = takeOut(state, id);
   const { side: _was, ...rest } = tab;
   const placed: WindowTab = {
@@ -784,15 +823,16 @@ export function moveTabTo(
     ...out,
     tabs: spliceIn(out.tabs, placed, { index, side: kept }),
     // Along its own strip it keeps what it was opened from.
-    ...(from === group && sideOf(tab) === kept
-      ? { openers: state.openers }
-      : {}),
+    ...(isAlongStrip ? { openers: state.openers } : {}),
   };
   next = normalizeSides(next, group);
   if (from !== undefined && from !== group) {
     next = normalizeSides(next, from);
   }
-  return select ? selectTab(next, id) : next;
+  if (!select) {
+    return next;
+  }
+  return isAlongStrip ? selectTab(next, id) : arriveAt(next, id);
 }
 
 /**
@@ -1604,7 +1644,7 @@ export function openOrFocusScreen(
   if (existing) {
     return {
       id: existing.id,
-      state: select ? selectTab(state, existing.id) : state,
+      state: select ? arriveAt(state, existing.id) : state,
     };
   }
   const up = isWaiting ? blankUpIn(state, group) : undefined;
@@ -2535,7 +2575,7 @@ export function reopenTab(
   const placed = normalizeSides({ ...state, tabs }, group);
   const reopened =
     tab.signIn === undefined ? placed : markSignIn(placed, tab.id, tab.signIn);
-  return select ? selectTab(reopened, tab.id) : reopened;
+  return select ? arriveAt(reopened, tab.id) : reopened;
 }
 
 /**
@@ -2606,7 +2646,9 @@ export function reopenSide(
   };
   const shown = placed[up] ?? placed[0];
   const normal = normalizeSides(next, group);
-  const raised = shown ? selectTab(normal, shown.id) : normal;
+  // A side of its own has nothing up for it to come up over.
+  const bringsUp = isOneSide ? selectTab : arriveAt;
+  const raised = shown ? bringsUp(normal, shown.id) : normal;
   return !focused && stayed !== undefined && stayed !== shown?.id
     ? selectTab(raised, stayed)
     : raised;

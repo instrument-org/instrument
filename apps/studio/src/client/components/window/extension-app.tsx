@@ -125,7 +125,7 @@ export function ExtensionAppSetUp({
               <Button
                 className="text-foreground"
                 onClick={() => {
-                  windowTabs.select(standing.tab);
+                  windowTabs.arriveAt(standing.tab);
                 }}
                 size="sm"
                 variant="outline"
@@ -227,7 +227,7 @@ export function ExtensionSection({
                   <Button
                     className="ml-1.5 text-foreground"
                     onClick={() => {
-                      windowTabs.select(standing.tab);
+                      windowTabs.arriveAt(standing.tab);
                     }}
                     size="sm"
                     variant="outline"

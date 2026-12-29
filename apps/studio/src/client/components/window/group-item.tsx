@@ -210,7 +210,7 @@ export function GroupItem({
     const chatTab =
       visited.kind === "chat" ? windowTabs.chatTab(visited.chat) : undefined;
     if (chatTab?.group === group && chatTab.id !== up.id) {
-      windowTabs.select(chatTab.id);
+      windowTabs.arriveAt(chatTab.id);
       return;
     }
     windowTabs.visitHref(up.id, href);

@@ -789,7 +789,7 @@ export function BrowserTabs({
             : undefined;
         if (atAddress) {
           if (options?.show || key === latest.current.group) {
-            change("selectTab", atAddress.id);
+            change("arriveAt", atAddress.id);
           }
           // A link to a passage scrolls to it again, wherever the page was
           // scrolled since, as following it in a browser would.

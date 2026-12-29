@@ -27,7 +27,7 @@ export function useShowChatGroup(): (
     if (tab?.group === undefined) {
       return false;
     }
-    windowTabs.select(tab.id);
+    windowTabs.arriveAt(tab.id);
     shell.showGroup(tab.group, leaving);
     return true;
   };

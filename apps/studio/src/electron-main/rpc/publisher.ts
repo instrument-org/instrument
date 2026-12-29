@@ -116,7 +116,7 @@ interface PublisherEvents {
     /** A file's, a folder's or the app's own address an extension asked for, which opens as its bookmark would. */
     asBookmark?: boolean;
     background: boolean;
-    /** A popup an agent's click opened, whose tab is linked to nothing and never makes a group. */
+    /** A popup an agent's click opened, which is no link the person followed and never makes a group. */
     byAgent?: boolean;
     /** With `asBookmark`, an app link's Open Link from the page's menu: in the page's own tab. */
     here?: boolean;

@@ -20,11 +20,11 @@ vi.mock("./shell-context", () => ({
 vi.mock("./window-tabs", () => ({
   useWindowTabs: () => ({
     active: window.front === undefined ? undefined : { group: window.front },
+    arriveAt: () => undefined,
     chatTab: () =>
       window.openIn === undefined
         ? undefined
         : { group: window.openIn, id: "tab-chat" },
-    select: () => undefined,
   }),
 }));
 

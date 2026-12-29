@@ -132,7 +132,7 @@ export function useShellWays({
                 (each) => chatOfTab(each) !== undefined || isNewChatTab(each),
               );
       if (tab) {
-        windowTabs.select(tab.id);
+        windowTabs.arriveAt(tab.id);
         focusChatComposer();
       }
       return;

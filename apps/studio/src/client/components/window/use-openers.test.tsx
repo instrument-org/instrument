@@ -471,9 +471,13 @@ describe("a link to a tab group or a tab", () => {
 
 describe("a bookmark opened in a new tab", () => {
   it.each([
-    ["behind", true],
-    ["in front", false],
-  ])("is last on its side, %s", (_case, behind) => {
+    ["behind, linked to no tab", true, undefined],
+    [
+      "in front, a close going back to the tab up",
+      false,
+      { front: true, opener: CHAT_TAB },
+    ],
+  ])("is last on its side, %s", (_case, behind, link) => {
     const { result, store } = windowOnTwoSides();
     act(() => {
       result.current.openers.openScreen("/apps/github", {
@@ -487,7 +491,9 @@ describe("a bookmark opened in a new tab", () => {
     expect(left).toHaveLength(3);
     expect(opened).toMatchObject({ href: "/apps/github" });
     expect(activeByGroup[GROUP] === opened?.id).toBe(!behind);
-    expect(openers).toEqual({ openers: {}, sources: {} });
+    expect(openers?.openers[opened?.id ?? ""]).toEqual(link);
+    // Back goes nowhere from it.
+    expect(openers?.sources).toEqual({});
   });
 
   it("is last for a site too", () => {

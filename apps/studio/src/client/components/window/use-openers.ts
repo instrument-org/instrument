@@ -436,7 +436,7 @@ export function useOpeners({
       otherGroup: (group, up) => {
         const id = browser?.openOrFocus(url, { group, show: false });
         if (up && id !== undefined) {
-          windowTabs.select(id);
+          windowTabs.arriveAt(id);
         }
         return id;
       },
@@ -849,7 +849,7 @@ export function useOpeners({
     if (tab?.group === undefined) {
       return { error: `no tab ${tabId} is open.` };
     }
-    windowTabs.raise(tab.id);
+    windowTabs.arriveAt(tab.id, { keepsKeyboard: true });
     return { shown: tab };
   };
   /**
@@ -1017,7 +1017,7 @@ export function useOpeners({
     if (place.kind === "none") {
       return;
     }
-    // An agent's own popup is linked to nothing (`Opening`).
+    // An agent's own popup is no link the person followed (`Opening`).
     const from = isAgent
       ? {}
       : { from: { reason: "link" as const, tab: place.after } };
@@ -1073,7 +1073,7 @@ export function useOpeners({
     if (!tab) {
       return;
     }
-    windowTabs.select(tab.id);
+    windowTabs.arriveAt(tab.id);
     if (tab.group !== undefined) {
       showGroup(tab.group);
     }

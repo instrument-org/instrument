@@ -1171,7 +1171,7 @@ function PageWaitCard({
     }
     const id = tab?.id ?? ask.target;
     if (appWindow?.showTab?.(id) !== true) {
-      windowTabs.select(id);
+      windowTabs.arriveAt(id);
     }
   };
   // Whether the page is on screen now: its group is, and its side has it up.

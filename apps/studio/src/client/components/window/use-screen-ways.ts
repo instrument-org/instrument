@@ -117,7 +117,7 @@ export function useScreenWays({
           groups.moveTabs([tab.id], tab.group, { side });
         }
       }
-      windowTabs.select(tab.id);
+      windowTabs.arriveAt(tab.id);
       return true;
     },
   });

@@ -343,7 +343,16 @@ async function askFor(
   // Asking again would set a working connection back to waiting, for every
   // chat that uses it.
   if (!needsPlan && connected) {
-    return { name, slug, state: "connected" };
+    return {
+      name,
+      // Nothing sees a session in the browser, so a chat that has the site
+      // open may know better than the record.
+      ...(manifest.type === "web" &&
+        !seenSignedIn &&
+        hasOpened(manifest, visited) && { openedHere: true }),
+      slug,
+      state: "connected",
+    };
   }
   // The test that runs once the user has acted fails on an API app's
   // unwritten guide, so a card asked for before it is written puts that
@@ -642,9 +651,8 @@ async function notLookedAt(
   { seenSignedIn, visited }: LookedAt,
   connection?: AppConnection,
 ): Promise<string | undefined> {
-  const sites = [manifest.url, ...(manifest.signIn ? [manifest.signIn] : [])];
   if (
-    visited.some((host) => sites.some((url) => onSameSite(host, url))) ||
+    hasOpened(manifest, visited) ||
     (!seenSignedIn &&
       (await webSignInStanding(splitWay(slug).app, manifest, connection)) ===
         "nothing-in-browser")
@@ -652,6 +660,15 @@ async function notLookedAt(
     return undefined;
   }
   return `This chat hasn't opened ${manifest.url} yet, and the user may already be signed in there. Open it in a tab and look: if it loads signed in, call ${TOOL_NAMES.connectApp} again with "${slug}" in \`signedIn\`, which records that and shows no card; if it loads signed out, ask for it in \`slugs\` alone.`;
+}
+
+/** Whether the chat's browser has been on the app's site or its sign-in page. */
+function hasOpened(
+  { signIn, url }: WebAppManifest,
+  visited: LookedAt["visited"],
+): boolean {
+  const sites = [url, ...(signIn ? [signIn] : [])];
+  return visited.some((host) => sites.some((site) => onSameSite(host, site)));
 }
 
 /**
@@ -771,6 +788,11 @@ async function localServerNeeds(
   return stored.kind === "ok" ? "run" : "key";
 }
 
+/** How a site the agent sees signed out gets a sign-in card, against its record. */
+function ifSignedOut(slug: string): string {
+  return `If its sign-in page asks for a sign-in, run \`${APP_COMMAND.name} site ${slug} signed-out\`, then ask again.`;
+}
+
 /** What the model reads of a call that named one app, the card being that app's alone. */
 function oneAppModelOutput(output: ConnectAppResult): ToolResultPart["output"] {
   if (output.state === "failure") {
@@ -785,7 +807,9 @@ function oneAppModelOutput(output: ConnectAppResult): ToolResultPart["output"] {
           ? `${siteIsBeside({ ...output, url: output.url })} No card was shown.`
           : output.seen
             ? `${output.name} is recorded as signed in on this computer; no card was shown. Carry on in its tab.${output.suggest ? ` ${suggestAppLine(output)}` : ""}`
-            : `${output.name} is already connected; no card was shown. Use it.`,
+            : output.openedHere
+              ? `${output.name} was last recorded as signed in, so no card was shown. ${ifSignedOut(output.slug)}`
+              : `${output.name} is already connected; no card was shown. Use it.`,
     };
   }
   switch (output.kind) {
@@ -864,7 +888,9 @@ function cardModelOutput(
             ? `- ${siteIsBeside({ ...result, url: result.url })} The site has no row.`
             : result.seen
               ? `- ${result.name} is recorded as signed in on this computer, so it has no row. Carry on in its tab.${result.suggest ? ` ${suggestAppLine(result)}` : ""}`
-              : `- ${result.name} is already connected, so it has no row. Use it.`,
+              : result.openedHere
+                ? `- ${result.name} was last recorded as signed in, so it has no row. ${ifSignedOut(result.slug)}`
+                : `- ${result.name} is already connected, so it has no row. Use it.`,
       );
     } else if (result.state === "asked" && result.kind === "none") {
       lines.push(

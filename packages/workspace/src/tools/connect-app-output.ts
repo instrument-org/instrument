@@ -39,6 +39,8 @@ const ConnectAppResultSchema = z.discriminatedUnion("state", [
     name: z.string(),
     /** For an app asked for by its site (`url`), that it is not itself connected on this computer. */
     notConnected: z.literal(true).optional(),
+    /** For a connected web app whose site this chat has opened, where the agent may see it signed out. */
+    openedHere: z.literal(true).optional(),
     /** That this call recorded the sign-in the agent saw on the app's site. */
     seen: z.literal(true).optional(),
     slug: z.string(),

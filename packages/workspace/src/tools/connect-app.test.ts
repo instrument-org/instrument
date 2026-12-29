@@ -2,7 +2,11 @@ import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import ms from "ms";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readConnection, recordConnection } from "../lib/apps/connection";
+import {
+  readConnection,
+  recordConnection,
+  recordSiteSeen,
+} from "../lib/apps/connection";
 import { signInProgress } from "../lib/apps/sign-in-group";
 import { type StepProbes } from "../lib/apps/step-checks";
 import { type AppManifest } from "../lib/apps/manifest";
@@ -38,6 +42,7 @@ import {
 } from "../lib/setup-changes";
 import { withTurnContext } from "../lib/turn-context";
 import { ConnectApp } from "./connect-app";
+import { connectAppResults } from "./connect-app-output";
 
 // The apps this computer has installed, in place of the ones really on it.
 const here = vi.hoisted(() => ({
@@ -922,6 +927,61 @@ describe("connect_app for a web app", () => {
     const connection = await readConnection("amazon");
     expect(connection?.status).toBe("connected");
     expect(connection?.signInCookieSites).toBe(undefined);
+  });
+
+  // A record of an earlier sign-in outlives the session, and told only that
+  // the app was connected, a chat looking at a sign-in form had no way to ask.
+  it("says how to ask again for a connected site the chat has open", async () => {
+    const lisbon = await chat();
+    await ChatWrites.sites(lisbon.chatId, lisbon.sessionId, ["www.amazon.com"]);
+    await ask(lisbon, ["amazon"], undefined, ["amazon"]);
+
+    const output = await ask(lisbon, ["amazon"]);
+    expect(await openAsks(lisbon.chatId)).toEqual([]);
+    expect(ConnectApp.toModelOutput({ input: INPUT, output, toolCallId: "1" }))
+      .toMatchInlineSnapshot(`
+      {
+        "type": "text",
+        "value": "Amazon was last recorded as signed in, so no card was shown. If its sign-in page asks for a sign-in, run \`instrument app site amazon signed-out\`, then ask again.",
+      }
+    `);
+    // The same line on a card for several.
+    const several = {
+      ...output,
+      apps: [...connectAppResults(output), ...connectAppResults(output)],
+    };
+    expect(
+      ConnectApp.toModelOutput({
+        input: INPUT,
+        output: several,
+        toolCallId: "1",
+      }),
+    ).toMatchInlineSnapshot(`
+      {
+        "type": "text",
+        "value": "- Amazon was last recorded as signed in, so it has no row. If its sign-in page asks for a sign-in, run \`instrument app site amazon signed-out\`, then ask again.
+      - Amazon was last recorded as signed in, so it has no row. If its sign-in page asks for a sign-in, run \`instrument app site amazon signed-out\`, then ask again.",
+      }
+    `);
+
+    await recordSiteSeen("amazon", {
+      by: "chat",
+      ...(await loadApp("amazon"))._unsafeUnwrap(),
+      state: "signed-out",
+    });
+    expect(await ask(lisbon, ["amazon"])).toMatchObject({
+      apps: [{ kind: "web", slug: "amazon", state: "asked" }],
+    });
+  });
+
+  it("answers plainly for a connected site another chat opened", async () => {
+    const lisbon = await chat();
+    await ChatWrites.sites(lisbon.chatId, lisbon.sessionId, ["www.amazon.com"]);
+    await ask(lisbon, ["amazon"], undefined, ["amazon"]);
+
+    expect(await ask(await chat(), ["amazon"])).toEqual({
+      apps: [{ name: "Amazon", slug: "amazon", state: "connected" }],
+    });
   });
 
   describe("where the chat has not opened the site", () => {

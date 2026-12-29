@@ -14,10 +14,7 @@ import {
 } from "@/client/components/ui/alert-dialog";
 import { Checkbox } from "@/client/components/ui/checkbox";
 import { chatListOptions } from "@/client/components/window/chat-list-query";
-import {
-  isTurnRunning,
-  WORKING_FILES_GO,
-} from "@/client/components/window/delete-chat";
+import { isTurnRunning } from "@/client/components/window/delete-chat";
 import { projectReadAs } from "@/client/components/window/project-wells";
 import {
   type ProjectToDelete,
@@ -81,6 +78,19 @@ function workingLine(working: number, chats: number) {
     : `${working.toString()} are still working.`;
 }
 
+/** What the sheet says under its chats box of the archived ones, which the project's page leaves out. */
+function archivedLine(archived: number, chats: number) {
+  if (chats === 1) {
+    return "It’s archived.";
+  }
+  if (archived === chats) {
+    return "All are archived.";
+  }
+  return archived === 1
+    ? "1 is archived."
+    : `${archived.toLocaleString(displayLocale)} are archived.`;
+}
+
 function DeleteProjectSheet({
   onClose,
   project,
@@ -101,7 +111,6 @@ function DeleteProjectSheet({
   ).data;
   const chats = (useQuery(chatListOptions()).data ?? []).filter(
     (chat) =>
-      !chat.archived &&
       chat.project !== undefined &&
       projectReadAs(chat.project, projects ?? []) === project.id,
   );
@@ -118,17 +127,11 @@ function DeleteProjectSheet({
     (chat, index) =>
       isTurnRunning(chat) || (running[index]?.data?.length ?? 0) > 0,
   ).length;
-  const hasOnlyCopies =
-    (useQuery(
-      rpcClient.workspace.chats.workFoldersWithOnlyCopies.queryOptions({
-        enabled: chats.length > 0,
-        input: { ids: chats.map(({ id }) => id) },
-      }),
-    ).data?.length ?? 0) > 0;
+  const archived = chats.filter((chat) => chat.archived).length;
   const chatsLines = [
-    ...(working > 0 ? [workingLine(working, chats.length)] : []),
-    ...(hasOnlyCopies
-      ? [chats.length === 1 ? WORKING_FILES_GO.one : WORKING_FILES_GO.many]
+    ...(archived > 0 ? [archivedLine(archived, chats.length)] : []),
+    ...(isChatsChecked && working > 0
+      ? [workingLine(working, chats.length)]
       : []),
   ];
   const folderName = folder === undefined ? undefined : shownName(folder);
@@ -168,7 +171,7 @@ function DeleteProjectSheet({
               <AlsoBox
                 checked={isChatsChecked}
                 detail={
-                  isChatsChecked && chatsLines.length > 0 ? (
+                  chatsLines.length > 0 ? (
                     <span className="text-xs text-muted-foreground">
                       {chatsLines.join(" ")}
                     </span>

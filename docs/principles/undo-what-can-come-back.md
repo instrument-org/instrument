@@ -12,7 +12,7 @@ Removing something the app can put back happens at once, with no question, and a
 
 - Tabs and tab groups, which close as Chrome's do ([Tabs behave like a browser's](tabs-behave-like-a-browser.md)): no question unless a chat in them is working, and Reopen Closed Tab brings them back.
 - A reason to ask before one entry of many, where the browser the person knows does not: removing one History entry from its menu stays immediate, as in Chrome.
-- A reason to keep a question beside an Undo. A removal with Undo has no question, except deleting a chat that is still working or whose work folder has the only copy of a file it handed over: that asks first, and still offers Undo.
+- A reason to keep a question beside an Undo. A removal with Undo has no question, except deleting a chat that is still working: that asks first, and still offers Undo.
 
 **Sources:**
 

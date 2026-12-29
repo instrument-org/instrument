@@ -9,6 +9,9 @@ const mac = vi.hoisted(() => ({
   kept: [] as unknown[],
   listed: new Set<string>(),
   posted: [] as string[],
+  /** The ones macOS refuses to post. */
+  refused: new Set<string>(),
+  whilePosting: () => undefined as void,
 }));
 
 vi.mock("electron", () => ({
@@ -47,6 +50,10 @@ vi.mock("@/electron-main/stores/workspace/state", () => ({
 }));
 vi.mock("./mac-native", () => ({
   postQuietNotification: ({ id }: { id: string }) => {
+    if (mac.refused.has(id)) {
+      return Promise.reject(new Error("refused"));
+    }
+    mac.whilePosting();
     mac.posted.push(id);
     mac.listed.add(id);
     return Promise.resolve(true);
@@ -94,6 +101,8 @@ beforeEach(() => {
     kept: [],
     listed: new Set(),
     posted: [],
+    refused: new Set(),
+    whilePosting: () => undefined,
   });
 });
 afterEach(() => {
@@ -151,6 +160,33 @@ describe("the notifications a launch puts back", () => {
 
     await app.putBack();
     expect(mac.posted).toEqual(["a"]);
+  });
+
+  it("keep one macOS refused for the next time, and go on to the rest", async () => {
+    mac.kept = [note("refused"), note("fine")];
+    mac.refused.add("refused");
+    const app = await launch();
+    await app.putBack();
+    expect(mac.posted).toEqual(["fine"]);
+    expect(keptIds()).toEqual(["refused"]);
+
+    mac.refused.clear();
+    await app.putBack();
+    expect(mac.posted).toEqual(["fine", "refused"]);
+    expect(keptIds()).toEqual([]);
+  });
+
+  it("leave what a quit wrote down as it is where one was being posted then", async () => {
+    mac.kept = [note("a")];
+    const app = await launch();
+    app.show(note("live"));
+    let quit: Promise<void> | undefined;
+    mac.whilePosting = () => {
+      quit = app.keepNotificationsForQuit();
+    };
+    await app.putBack();
+    await quit;
+    expect(keptIds()).toEqual(["a", "live"]);
   });
 
   it("leave out a scheduled run's once a newer run of the chat has its own", async () => {

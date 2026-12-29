@@ -78,6 +78,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [What actually marks a Studio renderer hidden, and what does not](electron-page-visibility.md): resolved — guidance for anything gating work on `document.hidden`.
 - [Electron reads an app's archive as a folder](electron-reads-asar-archives-as-folders.md): `du` fixed;
 - [EPERM on a symlink reads as a macOS denial](eperm-on-a-symlink-reads-as-a-macos-denial.md): resolved 2026-09-10;
+- [Extensions can't record a tab or the screen, though Electron can](extension-recording.md): open, checked 2026-12-29 on Electron 46.0.0-beta.7 with a bare probe (below), never in the app.
 - [Extensions' request rules never run in the in-app browser](extension-request-rules-never-run.md): open, checked 2026-11-27 against Electron 45.2.3's source and a probe on it (below).
 - [Someone with several computers is asked for feedback on each](feedback-is-asked-on-each-computer.md): open, to be solved, checked 2026-12-28.
 - [The file-open cache is sized for a cost that no longer exists](file-open-cache-is-sized-for-a-vanished-cost.md): open.

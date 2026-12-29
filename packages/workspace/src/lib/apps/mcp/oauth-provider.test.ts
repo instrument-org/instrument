@@ -86,13 +86,28 @@ describe("createMcpOAuthProvider", () => {
     const relay = "https://api.example/oauth/pitch/callback";
 
     it.each([
-      { offered: true, registers: false, redirectUrl: loopback },
-      { offered: false, registers: true, redirectUrl: loopback },
+      { offered: true, promises: true, registers: false },
+      { offered: false, promises: true, registers: true },
+      // One that won't say who a sign-in came back from gets it only when the
+      // directory lists it.
+      { offered: false, promises: false, registers: false },
+      { listed: true, offered: true, promises: false, registers: false },
       // The document names the loopback callback alone.
-      { offered: false, registers: false, redirectUrl: relay },
+      {
+        offered: false,
+        promises: true,
+        redirectUrl: relay,
+        registers: false,
+      },
     ])(
-      "is offered: $offered to a server that registers: $registers, back to $redirectUrl",
-      async ({ offered, redirectUrl, registers }) => {
+      "is offered: $offered (registers: $registers, promises iss: $promises, listed: $listed, back to $redirectUrl)",
+      async ({
+        listed = false,
+        offered,
+        promises,
+        redirectUrl = loopback,
+        registers,
+      }) => {
         const requested: string[] = [];
         vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
           const url = input instanceof Request ? input.url : input.toString();
@@ -109,6 +124,7 @@ describe("createMcpOAuthProvider", () => {
             return Promise.resolve(
               Response.json({
                 authorization_endpoint: "https://auth.example/authorize",
+                authorization_response_iss_parameter_supported: promises,
                 client_id_metadata_document_supported: true,
                 code_challenge_methods_supported: ["S256"],
                 issuer: "https://auth.example",
@@ -133,6 +149,7 @@ describe("createMcpOAuthProvider", () => {
         const openAuthorization = vi.fn<(url: URL) => void>();
         const provider = createMcpOAuthProvider({
           ...base,
+          listedForDocument: listed,
           openAuthorization,
           redirectUrl,
           store: inMemoryStore(),

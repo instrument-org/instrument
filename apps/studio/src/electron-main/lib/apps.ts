@@ -286,7 +286,11 @@ export async function receiveAppCallback(
   if (code === undefined || state === undefined) {
     return { outcome: "expired" };
   }
-  const result = await completeMcpOAuth({ code, state });
+  const result = await completeMcpOAuth({
+    code,
+    iss: params.get("iss") ?? undefined,
+    state,
+  });
   if (result.isErr()) {
     // No flow was waiting for this state: an old tab or a second visit.
     if (slug === undefined) {

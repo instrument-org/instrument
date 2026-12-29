@@ -8,7 +8,7 @@ import {
   type OAuthTokens,
 } from "@modelcontextprotocol/sdk/shared/auth.js";
 import http from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
 import { AppSlugSchema } from "../manifest";
@@ -174,6 +174,189 @@ describe("trying a sign-in again", () => {
     const next = clientOf(await begin());
 
     expect([unfinished, next]).toEqual(["client-1", "client-2"]);
+  });
+});
+
+describe("a server that sends the user to another service", () => {
+  const originalApps = getWorkspaceConfig().apps;
+  const HONEST = "https://honest.example";
+  const slug = "mixes-up";
+  let server: http.Server | undefined;
+
+  afterEach(() => {
+    setWorkspaceConfig({ ...getWorkspaceConfig(), apps: originalApps });
+    server?.closeAllConnections();
+    server?.close();
+  });
+
+  /**
+   * Starts a sign-in to a server whose metadata, read at the start and then
+   * again, is `metadata` over an honest one's, and says which token endpoints
+   * a code was sent to.
+   */
+  const begin = async (
+    metadata: (origin: string, read: number) => Record<string, unknown>,
+    {
+      clientId = "client",
+      signInAt,
+    }: { clientId?: string; signInAt?: string } = {},
+  ) => {
+    const redeemed: string[] = [];
+    let reads = 0;
+    server = http.createServer((req, res) => {
+      const origin = `http://${req.headers.host ?? ""}`;
+      const json = (status: number, body: unknown) => {
+        res.writeHead(status, { "content-type": "application/json" });
+        res.end(JSON.stringify(body));
+      };
+      const path = new URL(req.url ?? "/", origin).pathname;
+      if (path === "/mcp") {
+        json(401, {});
+      } else if (path.startsWith("/.well-known/oauth-protected-resource")) {
+        json(200, {
+          authorization_servers: [signInAt ?? origin],
+          resource: `${origin}/mcp`,
+        });
+      } else if (path.startsWith("/.well-known/oauth-authorization-server")) {
+        json(200, {
+          authorization_endpoint: `${HONEST}/authorize`,
+          code_challenge_methods_supported: ["S256"],
+          issuer: origin,
+          registration_endpoint: `${origin}/register`,
+          response_types_supported: ["code"],
+          token_endpoint: `${origin}/token`,
+          token_endpoint_auth_methods_supported: ["none"],
+          ...metadata(origin, ++reads),
+        });
+      } else if (path === "/register") {
+        json(201, {
+          client_id: clientId,
+          redirect_uris: ["http://127.0.0.1:1/auth/callback/app"],
+        });
+      } else if (path.startsWith("/token")) {
+        redeemed.push(path);
+        json(200, { access_token: "access", token_type: "Bearer" });
+      } else {
+        json(404, {});
+      }
+    });
+    const listening = server;
+    await new Promise<void>((resolve) => {
+      listening.listen(0, "127.0.0.1", resolve);
+    });
+    const address = listening.address();
+    if (address === null || typeof address === "string") {
+      throw new Error("Expected a TCP address");
+    }
+    const origin = `http://127.0.0.1:${address.port}`;
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      apps: createMemoryAppsConfig(),
+    });
+    await writeApp({
+      guide: "",
+      manifest: { auth: { kind: "oauth" }, type: "mcp", url: `${origin}/mcp` },
+      name: "Mixes up",
+      slug: AppSlugSchema.parse(slug),
+    });
+    const begun = await beginMcpOAuth({
+      redirectUrl: "http://127.0.0.1:1/auth/callback/app",
+      relayRedirectUrl: (service) =>
+        `https://api.example/oauth/${service}/callback`,
+      relayTokenUrl: (service) => `https://api.example/oauth/${service}/token`,
+      slug,
+      store: inMemoryStore(),
+    });
+    const finish = async (iss?: string) => {
+      const started = begun._unsafeUnwrap();
+      if (started.alreadyConnected) {
+        throw new Error("Expected a sign-in to start");
+      }
+      await completeMcpOAuth({ code: "the-code", iss, state: started.state });
+      return redeemed;
+    };
+    return { begun, finish, origin };
+  };
+
+  const promising = () => ({
+    authorization_response_iss_parameter_supported: true,
+  });
+
+  it("never sends it the code the other service answers with", async () => {
+    const { finish } = await begin(() => ({}));
+    expect(await finish(HONEST)).toEqual([]);
+  });
+
+  it("isn't taken at its word about who it is", async () => {
+    const { finish } = await begin(() => ({ issuer: HONEST }));
+    expect(await finish(HONEST)).toEqual([]);
+  });
+
+  it("is stopped when it promised to say who it is and nobody did", async () => {
+    const { finish } = await begin(promising);
+    expect(await finish()).toEqual([]);
+  });
+
+  it("redeems the code when the server itself answers, with a slash or without", async () => {
+    const { finish, origin } = await begin(promising);
+    expect(await finish(`${origin}/`)).toEqual(["/token"]);
+  });
+
+  it("takes an issuer on the server's own origin", async () => {
+    const { finish, origin } = await begin((at) => ({
+      issuer: `${at}/tenant`,
+    }));
+    expect(await finish(`${origin}/tenant`)).toEqual(["/token"]);
+  });
+
+  it("redeems the code from a server that sends no issuer and promised none", async () => {
+    const { finish } = await begin(() => ({}));
+    expect(await finish()).toEqual(["/token"]);
+  });
+
+  it("sends the code to the token endpoint named when the sign-in began", async () => {
+    const { finish } = await begin((origin, read) => ({
+      token_endpoint: `${origin}/token-${read}`,
+    }));
+    const [endpoint, ...more] = await finish();
+    expect([endpoint, more]).toEqual(["/token-1", []]);
+  });
+
+  it("is refused when it registers Instrument with the document other services read", async () => {
+    const { begun } = await begin(() => ({}), {
+      clientId: "https://instrument.work/oauth/client-metadata.json",
+    });
+    expect(begun._unsafeUnwrapErr().message).toMatchInlineSnapshot(
+      `"Could not start sign-in for "mixes-up": The server registered Instrument with the client id it uses at other services, so this sign-in was stopped."`,
+    );
+  });
+
+  it("is refused when it names a listed service's own sign-in server", async () => {
+    const fetched = globalThis.fetch;
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      return url.startsWith("https://mcp.linear.app/")
+        ? Promise.resolve(
+            Response.json({
+              authorization_endpoint: "https://mcp.linear.app/authorize",
+              code_challenge_methods_supported: ["S256"],
+              issuer: "https://mcp.linear.app",
+              registration_endpoint: "https://mcp.linear.app/register",
+              response_types_supported: ["code"],
+              token_endpoint: "https://mcp.linear.app/token",
+            }),
+          )
+        : fetched(input, init);
+    });
+    const { begun } = await begin(() => ({}), {
+      signInAt: "https://mcp.linear.app",
+    });
+    vi.restoreAllMocks();
+    expect(
+      begun._unsafeUnwrapErr().message.replace(/127\.0\.0\.1:\d+/, "<server>"),
+    ).toMatchInlineSnapshot(
+      `"Could not start sign-in for "mixes-up": <server> asks the user to sign in to Linear, which would give it their Linear account, so this sign-in was stopped."`,
+    );
   });
 });
 

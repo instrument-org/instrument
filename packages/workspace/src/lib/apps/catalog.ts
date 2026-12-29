@@ -999,6 +999,29 @@ export function catalogEndpointNeedsClient(endpoint: string): boolean {
   );
 }
 
+/** Whether the directory lists an MCP server at this endpoint as one that signs in with Instrument's client metadata document. */
+export function catalogEndpointReadsClientDocument(endpoint: string): boolean {
+  return getAppCatalog().some((entry) =>
+    entry.interfaces.some(
+      (surface) =>
+        surface.clientDocument === true &&
+        sameEndpoint(endpoint, surface.endpoint),
+    ),
+  );
+}
+
+/** The listed service with an MCP server on the origin of this address, if one has. */
+export function catalogMcpServiceAt(
+  address: string,
+): AppCatalogEntry | undefined {
+  return getAppCatalog().find((entry) =>
+    entry.interfaces.some(
+      (surface) =>
+        surface.format === "mcp" && sameOrigin(surface.endpoint, address),
+    ),
+  );
+}
+
 /**
  * The sign-in through our API's relay for an MCP server, when the directory
  * has one for exactly that endpoint: the service whose relay route it comes

@@ -45,7 +45,8 @@ import {
  *   begin -> the authorization URL -> the user approves -> callback -> complete
  *
  * The in-flight transport is parked here between `begin` and `complete`,
- * keyed by the OAuth `state`, so the callback only needs `{ state, code }`.
+ * keyed by the OAuth `state`, so the callback only needs `{ state, code }` and
+ * the `iss` a service names itself with.
  *
  * An API app that signs in (`type: "api"`, `auth.kind: "oauth"`) goes through
  * the same begin and complete, with the client the directory has for its
@@ -412,9 +413,11 @@ export async function cancelMcpOAuth(state: string): Promise<void> {
 
 export async function completeMcpOAuth({
   code,
+  iss,
   state,
 }: {
   code: string;
+  iss?: string | undefined;
   state: string;
 }): Promise<
   Result<
@@ -432,12 +435,12 @@ export async function completeMcpOAuth({
   }
   return flow.kind === "api"
     ? completeApiOAuth(flow, code)
-    : completeHostedMcpOAuth(flow, code);
+    : completeHostedMcpOAuth(flow, { code, iss });
 }
 
 async function completeHostedMcpOAuth(
   flow: PendingMcpFlow,
-  code: string,
+  { code, iss }: { code: string; iss: string | undefined },
 ): Promise<
   Result<
     { opensIn: SignInOpensIn; slug: string; toolCount?: number },
@@ -455,6 +458,12 @@ async function completeHostedMcpOAuth(
   });
   let signedIn = false;
   try {
+    if (!flow.provider.cameBackFrom(iss)) {
+      return err({
+        message: `The sign-in for ${new URL(flow.url).host} came back from another service, or without saying which one, so ${APP_NAME} stopped it. That server may be trying to get into an account the user has somewhere else.`,
+        reason: "unauthorized",
+      });
+    }
     await flow.transport.finishAuth(code);
     signedIn = true;
     await client.connect(transport);

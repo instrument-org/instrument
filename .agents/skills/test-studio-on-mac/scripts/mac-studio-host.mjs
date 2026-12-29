@@ -839,7 +839,8 @@ function randomMacAddress() {
 /**
  * Keeps the clone's desktop drivable for a long run: the base's screen saver
  * starts after about 20 idle minutes and covers privacy prompts, and a click
- * on the wallpaper slides every window away to show the desktop.
+ * on the wallpaper slides every window away to show the desktop. Its sound is
+ * muted, since UTM plays it through the speakers of the Mac hosting it.
  */
 function quietDesktop(host) {
   spawnSync(
@@ -848,7 +849,7 @@ function quietDesktop(host) {
       "-o",
       "BatchMode=yes",
       host,
-      "defaults -currentHost write com.apple.screensaver idleTime -int 0; defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool false; killall WindowManager 2>/dev/null; true",
+      "defaults -currentHost write com.apple.screensaver idleTime -int 0; defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool false; killall WindowManager 2>/dev/null; osascript -e 'set volume with output muted'; true",
     ],
     { encoding: "utf8" },
   );

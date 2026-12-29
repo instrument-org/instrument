@@ -4,6 +4,7 @@ import { isQuitApproved, requestQuitByPerson } from "@/electron-main/lib/quit";
 import { followHost } from "@/electron-main/lib/follow-host";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { onHostStoppedForGood } from "@/electron-main/lib/workspace-host-runs";
+import { whenStartSettled } from "@/electron-main/lib/workspace-run";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import { countScheduledHere } from "@/electron-main/schedules/scheduled-here";
 import { getMachineState } from "@/electron-main/stores/machine/state";
@@ -451,9 +452,12 @@ const dockIcon =
 /**
  * Takes the Dock icon away at a launch whose windows wait off screen (one
  * at login, or a restart to update with none up) while the menu bar icon is
- * up. Never at any other launch, whose windows are on their way up.
+ * up: once the workspace's start has settled, since the start puts that icon
+ * up and the windows are restored while it goes on. Never at any other
+ * launch, whose windows are on their way up.
  */
-export function settleDock() {
+export async function settleDock(): Promise<void> {
+  await whenStartSettled();
   dockIcon?.sync();
 }
 

@@ -225,7 +225,7 @@ const launch = startLaunch(
       restoreAppWindows({ personAsked });
       // Windows waiting off screen leave the app its menu bar icon alone.
       if (!personAsked && launchView === "hidden") {
-        settleDock();
+        void settleDock();
       }
     },
   },

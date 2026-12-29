@@ -88,6 +88,7 @@ import { isDataless, presenceOf } from "@/electron-main/lib/dataless";
 import { iCloudFileState } from "@/electron-main/lib/icloud-file";
 import { findImage, findLinked } from "@/electron-main/lib/vault-images";
 import {
+  fileIdAt,
   rememberReplaced,
   whereFileMoved,
 } from "@/electron-main/lib/open-file-moves";
@@ -1080,16 +1081,22 @@ function versionOf(text: string) {
  */
 async function writeWhole(filePath: string, content: Uint8Array) {
   const target = await fs.realpath(filePath).catch(() => filePath);
-  const replaced = await fs.stat(target).catch(() => null);
+  const mode = await fs.stat(target).then(
+    (stats) => stats.mode & 0o7777,
+    () => null,
+  );
   const staging = path.join(
     path.dirname(target),
     `.${path.basename(target)}.${randomUUID().slice(0, 8)}.tmp`,
   );
   try {
     await fs.writeFile(staging, content);
-    if (replaced !== null) {
-      await fs.chmod(staging, replaced.mode & 0o7777);
-      rememberReplaced(replaced, await fs.stat(staging));
+    if (mode !== null) {
+      await fs.chmod(staging, mode);
+    }
+    const [replaced, by] = await Promise.all([target, staging].map(fileIdAt));
+    if (replaced && by) {
+      rememberReplaced(replaced, by);
     }
     await fs.rename(staging, target);
   } catch (error) {

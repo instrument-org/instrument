@@ -2,12 +2,14 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { pathOfWindowsFileId } from "../windows/windows-file-id";
 import { pathOfFileId } from "./mac-native";
 
 /** The number a disk gives a file for as long as it exists, whatever it is named and wherever on that disk it is. */
 interface FileId {
-  dev: number;
-  ino: number;
+  dev: bigint;
+  /** Whole, since a Windows disk's are past what a number holds exactly. */
+  ino: bigint;
 }
 
 /** How many files' ids are remembered, oldest forgotten first. */
@@ -23,8 +25,21 @@ const STAYS_AWAY_MS = 300;
 /** The id of each file a viewer has open or had open this launch, by the path it was read at. */
 const ids = new Map<string, FileId>();
 
-/** Remembers which file is at a path, from a stat just made of it. */
-export function rememberFileId(file: string, { dev, ino }: FileId): void {
+/** The id of the file at a path. */
+export async function fileIdAt(file: string): Promise<FileId | undefined> {
+  const stats = await fs.stat(file, { bigint: true }).catch(() => undefined);
+  return stats?.isFile() ? { dev: stats.dev, ino: stats.ino } : undefined;
+}
+
+/** Remembers which file is at a path a viewer has open. */
+export async function watchFileId(file: string): Promise<void> {
+  const id = await fileIdAt(file);
+  if (id) {
+    rememberFileId(file, id);
+  }
+}
+
+function rememberFileId(file: string, { dev, ino }: FileId): void {
   ids.delete(file);
   ids.set(file, { dev, ino });
   if (ids.size > REMEMBERED) {
@@ -52,14 +67,14 @@ export function rememberReplaced(replaced: FileId, by: FileId): void {
  * Where the file a viewer has open is now, once nothing is at its path: the
  * same file by its id, never one that only shares its name. Undefined for a
  * file still there, deleted, in the Trash, moved to another disk, or never
- * open this launch, and off macOS, the one system asked.
+ * open this launch, and on Linux, which has no way to ask.
  */
 export async function whereFileMoved(
   file: string,
   {
-    pathOf = pathOfFileId,
+    pathOf = pathOfIdHere,
     staysAwayMs = STAYS_AWAY_MS,
-  }: { pathOf?: typeof pathOfFileId; staysAwayMs?: number } = {},
+  }: { pathOf?: PathOfId; staysAwayMs?: number } = {},
 ): Promise<string | undefined> {
   if (!ids.has(file) || !(await isAway(file))) {
     return undefined;
@@ -79,11 +94,22 @@ export async function whereFileMoved(
   return moved;
 }
 
+/** Asks the disk a folder is on where the file with an id is now. */
+type PathOfId = (
+  folder: string,
+  fileId: string,
+) => Promise<string | undefined> | string | undefined;
+
+const pathOfIdHere: PathOfId = (folder, fileId) =>
+  process.platform === "win32"
+    ? pathOfWindowsFileId(folder, fileId)
+    : pathOfFileId(folder, fileId);
+
 /** Where the file with an id is, outside the Trash; `folder` is one on its disk, or was. */
 async function pathOfId(
   id: FileId,
   folder: string,
-  pathOf: typeof pathOfFileId,
+  pathOf: PathOfId,
 ): Promise<string | undefined> {
   const beside = await folderThereOn(id.dev, folder);
   const found =
@@ -91,8 +117,8 @@ async function pathOfId(
   if (found === undefined || isInTrash(found)) {
     return undefined;
   }
-  const there = await fs.stat(found).catch(() => undefined);
-  if (!there?.isFile() || there.ino !== id.ino || there.dev !== id.dev) {
+  const there = await fileIdAt(found);
+  if (there?.ino !== id.ino || there.dev !== id.dev) {
     return undefined;
   }
   // Known at its new path before anything reads it there, for a file moved
@@ -117,11 +143,11 @@ async function isAway(file: string): Promise<boolean> {
 
 /** The nearest folder still there, from `folder` up, where it is on the disk `dev`. */
 async function folderThereOn(
-  dev: number,
+  dev: bigint,
   folder: string,
 ): Promise<string | undefined> {
   for (let at = folder; ; at = path.dirname(at)) {
-    const stats = await fs.stat(at).catch(() => undefined);
+    const stats = await fs.stat(at, { bigint: true }).catch(() => undefined);
     if (stats) {
       return stats.dev === dev ? at : undefined;
     }
@@ -131,9 +157,9 @@ async function folderThereOn(
   }
 }
 
-/** Whether a path is in a Trash: the account's, iCloud Drive's or another disk's. */
+/** Whether a path is in a Trash: the account's, iCloud Drive's or another disk's, or the Recycle Bin. */
 function isInTrash(file: string): boolean {
   return file
     .split(path.sep)
-    .some((name) => name === ".Trash" || name === ".Trashes");
+    .some((name) => /^(?:\.Trash|\.Trashes|\$Recycle\.Bin)$/i.test(name));
 }

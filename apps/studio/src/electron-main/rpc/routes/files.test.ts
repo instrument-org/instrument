@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { fileJournal, identityOf } from "@/electron-main/lib/file-journal";
-import { rememberFileId } from "@/electron-main/lib/open-file-moves";
+import { watchFileId } from "@/electron-main/lib/open-file-moves";
 
 import { MAX_WHOLE_READ_BYTES } from "@/electron-main/lib/whole-read-limit";
 
@@ -456,7 +456,7 @@ it("writes an edit to a file moved since it was opened where the file is now, un
   const moved = path.join(dir, "moved.md");
   await fs.writeFile(opened, "text");
   const { version } = await call(files.read, { path: opened }, options);
-  rememberFileId(opened, await fs.stat(opened));
+  await watchFileId(opened);
   await fs.rename(opened, moved);
   movedFile.now = moved;
   const save = () =>

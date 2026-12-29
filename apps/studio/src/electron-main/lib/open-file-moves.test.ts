@@ -7,8 +7,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("./mac-native", () => ({ pathOfFileId: vi.fn() }));
 
 import {
-  rememberFileId,
+  fileIdAt,
   rememberReplaced,
+  watchFileId,
   whereFileMoved,
 } from "./open-file-moves";
 
@@ -27,7 +28,7 @@ const at = (...names: string[]) => path.join(root, ...names);
 /** A file a viewer has open. */
 async function openFile(name: string) {
   await fs.writeFile(at(name), "text");
-  rememberFileId(at(name), await fs.stat(at(name)));
+  await watchFileId(at(name));
   return at(name);
 }
 
@@ -38,7 +39,7 @@ async function pathOf(_folder: string, fileId: string) {
     withFileTypes: true,
   })) {
     const found = path.join(entry.parentPath, entry.name);
-    if (String((await fs.stat(found)).ino) === fileId) {
+    if (String((await fs.stat(found, { bigint: true })).ino) === fileId) {
       return found;
     }
   }
@@ -83,10 +84,12 @@ it("finds a moved file a save replaces while it is looked for", async () => {
       if (!isSaved) {
         isSaved = true;
         await fs.writeFile(at("staged"), "saved");
-        rememberReplaced(
-          await fs.stat(at("moved.md")),
-          await fs.stat(at("staged")),
+        const [replaced, by] = await Promise.all(
+          [at("moved.md"), at("staged")].map(fileIdAt),
         );
+        if (replaced && by) {
+          rememberReplaced(replaced, by);
+        }
         await fs.rename(at("staged"), at("moved.md"));
       }
       return pathOf(folder, fileId);

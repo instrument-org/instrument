@@ -1,12 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import { type StatementSync } from "node:sqlite";
+import { setImmediate } from "node:timers/promises";
 import superjson from "superjson";
 
 import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { type StoreId } from "../schemas/store-id";
 import { cacheByChatGeneration } from "./chat-generation";
-import { type KeptDeletions, recordsDir } from "./record-folders";
+import {
+  type KeptDeletions,
+  recordsDir,
+  sessionOfChat,
+} from "./record-folders";
 import { writingChatRecords } from "./records/chat-records";
 import { parseRecordFileName } from "./records/file-names";
 import { captureOrWarn, versionMatches, workspaceTables } from "./workspace-db";
@@ -349,9 +354,29 @@ export function indexMessages(
   });
 }
 
-/** Takes a chat's messages out of what the index searches, once the chat is gone. */
-export function forgetMessages(chatId: ChatId): void {
-  indexMessages(chatId, []);
+/** How many messages are taken out at a time, which holds this process up for some tens of milliseconds. */
+const FORGET_AT_ONCE = 10;
+
+/**
+ * Takes a chat's messages out of what the index searches, once the index of
+ * chats has forgotten the chat. Wiping a long chat's words takes a second or
+ * more, so it goes a few messages at a time with the rest of the app's work
+ * between, and stops where the chat has come back meanwhile, whose next
+ * digest puts back what is missing.
+ */
+export async function forgetMessages(chatId: ChatId): Promise<void> {
+  const some = () =>
+    guarded(
+      () =>
+        indexTables()
+          ?.database.prepare(
+            `DELETE FROM ${MESSAGES_TABLE} WHERE row IN (SELECT row FROM ${MESSAGES_TABLE} WHERE chat = ? LIMIT ${FORGET_AT_ONCE.toString()})`,
+          )
+          .run(chatId).changes,
+    );
+  while (sessionOfChat(chatId) === undefined && some()) {
+    await setImmediate();
+  }
 }
 
 /** A chat something was said in, with the newest message that says it. */

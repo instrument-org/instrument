@@ -46,8 +46,8 @@ export interface RemovalServices {
 /**
  * Removes a chat for good by its folder's name: its records from the
  * workspace folder and from this computer, what this computer keeps of it
- * (permissions, location, videos in the making, rows in `workspace.db`), and
- * its work folder. Files in the person's own folders are theirs, whoever made
+ * (permissions, location, videos in the making, rows in `workspace.db`, what
+ * was said in it included), and its work folder. Files in the person's own folders are theirs, whoever made
  * them, and stay. Nothing else removes a folder in the chats folder.
  *
  * A note in `removing/` is made first and goes last, so a removal cut short
@@ -75,8 +75,10 @@ export async function removeChatFolders(
         await forgetChatPermissions(chat);
         await forgetVideosOf(chat);
         forgetOwnLogCursors(chat);
-        forgetMessages(chat);
         forgetChat(chat);
+        // After the index forgets the chat, so a digest still being read adds
+        // none of its words again (`chatDigest`).
+        await forgetMessages(chat);
       },
       forgetSessions: forgetIndexed,
       leaveOut,

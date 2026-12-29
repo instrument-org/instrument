@@ -13,6 +13,7 @@ import { describeGpuDrawing } from "./gpu-drawing";
 import { type MinidumpFacts } from "./minidump";
 import { noteEndByApp } from "./process-ends-by-app";
 import {
+  endedSessionRecorded,
   noteSystemEndingSession,
   registerCrashDiagnostics,
 } from "./register-crash-diagnostics";
@@ -1170,5 +1171,31 @@ describe("registerCrashDiagnostics", () => {
         unclean: true,
       }),
     );
+  });
+
+  it("says the last session is recorded only once its problem is among the waiting ones", async () => {
+    let record = () => {};
+    recordEndedSession.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          record = resolve;
+        }),
+    );
+    const { app, ready } = createFakeApp();
+    registerCrashDiagnostics(app);
+    const settled = vi.fn();
+    void endedSessionRecorded().then(settled);
+
+    ready();
+    await vi.waitFor(
+      () => {
+        expect(recordEndedSession).toHaveBeenCalled();
+      },
+      { interval: 1 },
+    );
+    await new Promise(setImmediate);
+    expect(settled).not.toHaveBeenCalled();
+    record();
+    await endedSessionRecorded();
   });
 });

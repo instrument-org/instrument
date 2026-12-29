@@ -56,6 +56,18 @@ const MAX_CRASH_RECORD_BYTES = 2_000_000;
 // re-entering the handler that is mid-write.
 let isWritingCrashRecord = false;
 
+/** How the last session ended being put among the waiting problems. */
+let endedSession: Promise<void> = Promise.resolve();
+
+/**
+ * Settles, never failing, once how the last session ended is among the
+ * waiting problems or was found to be none, so a send of those after it has
+ * a crash of the last session to send.
+ */
+export function endedSessionRecorded(): Promise<void> {
+  return endedSession;
+}
+
 /**
  * Write down the ways a process can die, from the one process still running.
  *
@@ -124,7 +136,7 @@ export function registerCrashDiagnostics(app: Electron.App) {
   // accounts signed in, and the stores naming them read as empty until then.
   // Problem reports load only then too, since they read the workspace, which
   // loads after the first window.
-  void app
+  endedSession = app
     .whenReady()
     .then(async () => {
       await keyringAnswered;

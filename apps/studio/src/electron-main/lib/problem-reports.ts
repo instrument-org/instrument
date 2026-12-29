@@ -56,7 +56,11 @@ import {
   workspaceMachineDir,
 } from "./get-workspace-folder";
 import { mainDevicesFolder } from "./main-place";
-import { isWorkspaceNotStarted, startedHost } from "./workspace-host-client";
+import {
+  hostClientNow,
+  isWorkspaceNotStarted,
+  startedHost,
+} from "./workspace-host-client";
 import { workspaceCloudService } from "./workspace-cloud";
 import { listExceptionEvents } from "./exception-store";
 import { describeGpuDrawing, gpuFallbackAt } from "./gpu-drawing";
@@ -105,14 +109,16 @@ const REPORT_PART_MS = ms("5 seconds");
  * Asks the workspace for a part of a report. Nothing where no run answers,
  * as before setup places a workspace or while chats are stopped, and where
  * the one asked is up and has not answered within `REPORT_PART_MS`. A run
- * still starting is waited for first: the supervisor bounds that wait.
+ * still starting is waited for first, which the supervisor bounds, unless
+ * `atOnce`.
  */
 async function askForReport<T>(
   ask: (host: HostClient, signal: AbortSignal) => Promise<T>,
+  { atOnce = false }: { atOnce?: boolean } = {},
 ): Promise<T | undefined> {
   let signal: AbortSignal | undefined;
   try {
-    const { client } = await startedHost();
+    const client = atOnce ? hostClientNow() : (await startedHost()).client;
     signal = AbortSignal.timeout(REPORT_PART_MS);
     return await ask(client, signal);
   } catch (error) {
@@ -319,6 +325,9 @@ export type EndedSession = {
  * unrelated crashes stay apart. In development, stopping the dev server or
  * reloading main ends every session that way, so a hang with no freeze on
  * record is only recorded for a packaged build.
+ *
+ * It waits for no host to start, since what the last session left has been
+ * read and cleared by then: a launch that ends first would lose it.
  */
 export async function recordEndedSession(session: EndedSession) {
   if (!session.unclean) {
@@ -359,6 +368,7 @@ export async function recordEndedSession(session: EndedSession) {
           title: "Instrument didn't close properly",
         };
   const { details, events } = await describeProblem({
+    atOnce: true,
     ended: freeze
       ? `stopped responding, its main thread frozen for ${describeFreeze(freeze)}`
       : crashed
@@ -385,7 +395,7 @@ export async function recordEndedSession(session: EndedSession) {
     details,
     events,
     lastAt: session.endedAt,
-    title: (await reportRedactor({})).text(problem.title),
+    title: (await reportRedactor({}, { atOnce: true })).text(problem.title),
     version: session.previousVersion,
   });
 }
@@ -419,6 +429,7 @@ export async function recordWindowCrash({
   windowCrashesRecorded.add(fingerprint);
   const crashed = `${reason}${dump ? `, ${describeDump(dump, process.pid)}` : ""}`;
   const { details, events } = await describeProblem({
+    atOnce: true,
     found: [`windowCrashed: ${crashed}`],
     lead: event,
     surface: "crash",
@@ -429,7 +440,9 @@ export async function recordWindowCrash({
     fingerprint,
     kind: "crash",
     lastAt: event.lastAt,
-    title: (await reportRedactor({})).text(`A window crashed (${crashed})`),
+    title: (await reportRedactor({}, { atOnce: true })).text(
+      `A window crashed (${crashed})`,
+    ),
     version: app.getVersion(),
     windowOnly: true,
   });
@@ -463,6 +476,7 @@ export async function recordHostCrash({
   hostCrashesRecorded.add(fingerprint);
   const ended = `${reason}${exitCode === null ? "" : `, code ${exitCode}`}`;
   const { details, events } = await describeProblem({
+    atOnce: true,
     found: [
       `workspaceProcessEnded: ${ended}, run ${run}`,
       ...(lines.length > 0
@@ -494,6 +508,7 @@ export async function recordHostCrash({
  */
 export async function recordSlowdown(event: ExceptionEvent) {
   const { details, events } = await describeProblem({
+    atOnce: true,
     lead: event,
     surface: "crash",
   });
@@ -602,6 +617,7 @@ export async function sendAutomatically(problem: NewProblem): Promise<boolean> {
  */
 export async function describeProblem({
   accounts,
+  atOnce,
   ended,
   found = [],
   lead,
@@ -611,6 +627,11 @@ export async function describeProblem({
 }: {
   /** The accounts the workspace's apps are signed in as, when the caller has asked. */
   accounts?: ReportKnownValues["accounts"];
+  /**
+   * For a problem put among the waiting ones, which waits for no run of the
+   * host: it is redacted again when it is shown and when it is sent.
+   */
+  atOnce?: boolean;
   ended?: string;
   /** What the app found about the condition a report is about. */
   found?: string[];
@@ -636,7 +657,7 @@ export async function describeProblem({
     ...found,
   ].join("\n");
   const tail = readLogLines(LOG_TAIL_BYTES).slice(-LOG_TAIL_LINES);
-  const redactor = await reportRedactor({ accounts, people });
+  const redactor = await reportRedactor({ accounts, people }, { atOnce });
   const logLines =
     tail.length > 0
       ? ["Last log lines:", redactor.log(tail.join("\n"))].join("\n")
@@ -681,12 +702,13 @@ export async function describeProblem({
  * waiting, unless the caller asked), the home folder and the login, every
  * chat's id, the workspace's memories, and whatever the caller adds.
  */
-async function reportKnownValues({
-  people = knownSignedInPeople(),
-  ...extra
-}: Pick<ReportKnownValues, "accounts" | "people">): Promise<
-  Omit<ReportKnownValues, "chatId">
-> {
+async function reportKnownValues(
+  {
+    people = knownSignedInPeople(),
+    ...extra
+  }: Pick<ReportKnownValues, "accounts" | "people">,
+  waits: { atOnce?: boolean } = {},
+): Promise<Omit<ReportKnownValues, "chatId">> {
   let login: string | undefined;
   try {
     login = os.userInfo().username;
@@ -700,7 +722,7 @@ async function reportKnownValues({
         internal.activity.deletedChats(undefined, { signal }),
       ]);
       return [...listed, ...deleted];
-    }).catch(() => undefined),
+    }, waits).catch(() => undefined),
     workspaceMemories(),
   ]);
   return {
@@ -716,8 +738,9 @@ async function reportKnownValues({
 
 async function reportRedactor(
   values: Pick<ReportKnownValues, "accounts" | "people">,
+  waits: { atOnce?: boolean } = {},
 ): Promise<ReportRedactor> {
-  return createReportRedactor(await reportKnownValues(values));
+  return createReportRedactor(await reportKnownValues(values, waits));
 }
 
 /**

@@ -135,6 +135,7 @@ import { startModelSettings } from "./lib/model-settings";
 import { startFeedbackQuestion } from "./lib/feedback-question";
 import { startNotices } from "./lib/notices";
 import { sendPendingAutomatically } from "./lib/problem-reports";
+import { endedSessionRecorded } from "./lib/register-crash-diagnostics";
 import { requestQuitApproval, withdrawQuitApproval } from "./lib/quit";
 import {
   whenWorkspaceQuitIsHandled,
@@ -694,7 +695,7 @@ async function bootstrapPrimaryInstance() {
 
   // A crash from the last session goes out now when the person chose to send
   // error reports without asking; otherwise it waits in Help.
-  void sendPendingAutomatically();
+  void endedSessionRecorded().then(sendPendingAutomatically);
 
   // Notices from us for this build and account, for Help.
   startNotices();

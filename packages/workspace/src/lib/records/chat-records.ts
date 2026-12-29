@@ -1981,12 +1981,7 @@ export class ChatRecords {
         }
       }
     };
-    for (const { id } of chat.fold.chat().sessions) {
-      // Ended first, so a message that waited behind the reply cut off is
-      // read as a turn of its own that never began.
-      if (cutOff.includes(id)) {
-        endTurn(id);
-      }
+    const settleUnmarked = (id: StoreId.Session) => {
       const folded = chat.fold.chat();
       const session = folded.sessions.find((each) => each.id === id);
       const unmarked =
@@ -2023,6 +2018,16 @@ export class ChatRecords {
         );
       }
       endTurn(id);
+    };
+    for (const { id } of chat.fold.chat().sessions) {
+      if (cutOff.includes(id)) {
+        endTurn(id);
+      } else {
+        settleUnmarked(id);
+      }
+      // With that turn ended, a message that waited behind it reads as one
+      // whose own turn never began.
+      settleUnmarked(id);
     }
     if (cutOff.length > 0) {
       void Promise.all(settling).then(() => {

@@ -1,4 +1,4 @@
-/** What the workspace's host process is named, with a space and the workspace's local id after. */
+/** What the workspace's host process is named, with the workspace's local id and the number of its run after, each after a space. */
 export const HOST_SERVICE_NAME = "Instrument Workspace";
 
 /**
@@ -16,8 +16,7 @@ export function noteEndByApp(name: string): void {
 
 /**
  * Whether the app killed the process forked as `name` that just ended, and
- * forgets it either way, so the next process forked by that name is told
- * of afresh.
+ * forgets it.
  */
 export function takeEndByApp(name: string): boolean {
   return ending.delete(name);

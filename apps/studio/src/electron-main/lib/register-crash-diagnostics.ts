@@ -254,7 +254,7 @@ export function registerCrashDiagnostics(app: Electron.App) {
       return;
     }
     // The rest of the host's name is the workspace's local id, made from the
-    // person's name for it, and the same crash is one in any workspace.
+    // person's name for it, and its run, and the same crash is one in any.
     const reportedName = name.startsWith(`${HOST_SERVICE_NAME} `)
       ? HOST_SERVICE_NAME
       : name;

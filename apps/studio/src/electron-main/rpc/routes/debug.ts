@@ -369,7 +369,7 @@ const mainStalls = devOnly.handler(() => ({
  * Each of the app's processes and its working set in kilobytes, as
  * `app.getAppMetrics()` has them: main is the `Browser` one, and a utility
  * process is named by the `serviceName` it was forked with (the workspace's
- * host is `Instrument Workspace <id>`).
+ * host is `Instrument Workspace <id> <run>`).
  */
 const processMemory = devOnly.handler(() =>
   app.getAppMetrics().map((metric) => ({

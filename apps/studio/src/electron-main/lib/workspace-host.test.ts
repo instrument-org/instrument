@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /** A forked host, as much of `UtilityProcessWrapper` as the code uses. */
 type FakeChild = EventEmitter & {
   argv: string[];
-  options: { execArgv?: string[] };
+  options: { execArgv?: string[]; serviceName?: string };
   pid: number;
   postMessage: (message: unknown, ports: unknown[]) => void;
   stderr: PassThrough;
@@ -63,7 +63,11 @@ vi.mock("electron", async () => {
       fork: (
         _path: string,
         argv: string[],
-        options: { execArgv?: string[]; stdio?: string[] },
+        options: {
+          execArgv?: string[];
+          serviceName?: string;
+          stdio?: string[];
+        },
       ) => {
         // As Electron on Windows does in an app with no stdout of its own:
         // one stream set and the other inherited crashes main.
@@ -142,6 +146,15 @@ function lastHost() {
     throw new Error("No host was forked");
   }
   const start = JSON.parse(child.argv[0] ?? "{}") as { run: number };
+  /** Has Chromium tell that this process is gone. */
+  const gone = (reason: string) => {
+    appEvents.emit("child-process-gone", undefined, {
+      exitCode: 5,
+      name: child.options.serviceName,
+      reason,
+      type: "Utility",
+    });
+  };
   return {
     /** Refuses `hello` with the error `code`. */
     refuseHello: (code: number) => {
@@ -179,15 +192,11 @@ function lastHost() {
     },
     /** Ends the process as Chromium and Node both say a crash. */
     crash: (reason: string) => {
-      appEvents.emit("child-process-gone", undefined, {
-        exitCode: 5,
-        name: "Instrument Workspace w1",
-        reason,
-        type: "Utility",
-      });
+      gone(reason);
       child.emit("exit", 5);
     },
     child,
+    gone,
     start,
   };
 }
@@ -297,6 +306,37 @@ describe("the workspace's host process", () => {
     supervisor.kill();
     lastHost().crash("killed");
 
+    expect(byApp).toEqual([false, true]);
+  });
+
+  it("takes Chromium's word of a run's end that comes late as that run's alone, and as the app's doing where it was", async () => {
+    const { onHostEnd, startWorkspaceHost } = await load();
+    const { takeEndByApp } = await import("./process-ends-by-app");
+    const byApp: boolean[] = [];
+    appEvents.on("child-process-gone", (_event, details: { name: string }) => {
+      byApp.push(takeEndByApp(details.name));
+    });
+    const ended: string[] = [];
+    onHostEnd(({ reason, run }) => ended.push(`${run} ${reason}`));
+    const supervisor = startWorkspaceHost();
+    const first = lastHost();
+    first.answerHello();
+    first.child.emit("exit", 5);
+    first.child.stderr.end();
+    // Past the wait for Chromium's word, to the next run.
+    await vi.advanceTimersByTimeAsync(ms("2 seconds"));
+    const second = lastHost();
+    expect(second.start.run).toBe(2);
+    second.answerHello();
+
+    first.gone("crashed");
+    await vi.advanceTimersByTimeAsync(ms("1 second"));
+    expect(ended).toEqual(["1 exited"]);
+
+    supervisor.kill();
+    second.child.emit("exit", 9);
+    await vi.advanceTimersByTimeAsync(ms("1 second"));
+    second.gone("killed");
     expect(byApp).toEqual([false, true]);
   });
 

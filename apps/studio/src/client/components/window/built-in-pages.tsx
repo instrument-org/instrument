@@ -44,7 +44,7 @@ export function bringForwardShowing(
  * split. In a group of one side, one behind a chat comes up beside the chat
  * (`show`, the window's `showTab`). False when no tab there shows it.
  */
-export function bringForwardOnSide(
+function bringForwardOnSide(
   windowTabs: WindowTabsHandle,
   href: string,
   show: ((id: string) => boolean) | undefined,

@@ -155,6 +155,7 @@ import {
 import { useComposerWords } from "../drafts/use-composer-words";
 import { PromptEditor, type PromptEditorRef } from "./prompt-editor";
 import { SessionContextRing } from "./session-context-ring";
+import { useIsLongWait } from "./ui/delayed";
 import { Spinner } from "./ui/spinner";
 
 /**
@@ -1247,6 +1248,10 @@ export const PromptInput = ({
   // What the round button does while there is a turn to stop and nothing to
   // send; without it, the button is Send.
   const stop = !dictating && !canSubmit && !isLoading ? onStop : undefined;
+  // A send is usually stored in a few frames, so the button and the controls
+  // beside it look as they did until one takes longer. Send itself does
+  // nothing meanwhile.
+  const isSlowSend = useIsLongWait(isLoading);
 
   const maxHeight =
     autoResizeMaxHeight === undefined ? 400 : autoResizeMaxHeight;
@@ -1632,7 +1637,7 @@ export const PromptInput = ({
                       choice={modelChoice}
                       className="min-w-0 shrink"
                       connections={modelsData?.connections}
-                      disabled={isLoading}
+                      disabled={isSlowSend}
                       errors={modelsErrors}
                       hasShortcut
                       images={{
@@ -1713,7 +1718,7 @@ export const PromptInput = ({
                     <DictationControls
                       accelerator={WINDOW_SHORTCUTS.dictate.accelerator}
                       dictation={dictation}
-                      disabled={isLoading}
+                      disabled={isSlowSend}
                       escapeCancels
                       waveClassName="@max-sm/composer:w-12"
                     />
@@ -1762,7 +1767,7 @@ export const PromptInput = ({
                         >
                           {stop ? (
                             <SendStopIcon className="size-5" isStop />
-                          ) : isLoading || isSendingDictation ? (
+                          ) : isSlowSend || isSendingDictation ? (
                             <Spinner className="size-5" delay={0} />
                           ) : goSearches ? (
                             <MagnifyingGlassIcon className="size-5" />
@@ -1816,7 +1821,7 @@ export const PromptInput = ({
                   {addMenu && (
                     <ComposerAddMenu
                       actions={actions}
-                      disabled={isLoading}
+                      disabled={isSlowSend}
                       onNewSkill={() => {
                         promptEditorRef.current?.insertText(NEW_SKILL_ASK);
                       }}

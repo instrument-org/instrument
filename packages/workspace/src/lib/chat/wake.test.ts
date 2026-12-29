@@ -1906,15 +1906,18 @@ describe("a follow-up that ended before it did anything", () => {
         expect(await notesIn(chatId)).toHaveLength(1);
       }, 5000);
       expect((await notesIn(chatId))[0]?.ended).toBe(inNote);
-      expect(
-        (
-          await taskStatus({
-            chatId,
-            isRunning: false,
-            sessionId: taskSession,
-          })
-        ).line,
-      ).toBe(inList);
+      // The task is marked after its note is written.
+      await vi.waitFor(async () => {
+        expect(
+          (
+            await taskStatus({
+              chatId,
+              isRunning: false,
+              sessionId: taskSession,
+            })
+          ).line,
+        ).toBe(inList);
+      }, 5000);
     },
   );
 });

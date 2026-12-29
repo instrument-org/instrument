@@ -106,8 +106,10 @@ async function buildProgram(
         },
       },
     ],
+    // As Node resolves a package, since what is left installed is loaded by
+    // Node: the "module" file of some is only for a bundler.
+    ssr: { noExternal: true, resolve: { mainFields: ["main"] } },
     root: path.join(WORKSPACE_SRC, ".."),
-    ssr: { noExternal: true },
   });
   return file;
 }

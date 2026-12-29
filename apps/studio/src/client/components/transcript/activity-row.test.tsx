@@ -1,4 +1,6 @@
+import { LOADER_DELAY_MS } from "@/client/components/ui/delayed";
 import { renderWithProviders } from "@/tests/render";
+import { transcriptRecords } from "@/tests/transcript-records";
 import {
   type ActivityRow,
   ChatIdSchema,
@@ -6,7 +8,7 @@ import {
   SUMMARIZING_LINE,
   type TurnStep,
 } from "@instrument-org/workspace/client";
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -15,6 +17,7 @@ import {
   FoldedActivityView,
   RowLine,
 } from "./activity-row";
+import { TranscriptRecordsContext } from "./transcript-data";
 
 vi.mock(import("@/client/components/window/apps-by-slug"), async (load) => ({
   ...(await load()),
@@ -322,7 +325,7 @@ describe("ActivityRowView", () => {
     tool: "tool-ask_permission",
   });
 
-  it("opens by itself to what blocked it, and closes", () => {
+  it("opens by itself to what blocked it, and closes", async () => {
     renderWithProviders(
       <ActivityRowView
         chatId={chatId}
@@ -343,7 +346,29 @@ describe("ActivityRowView", () => {
     expect(screen.getByText("Open Permissions")).toBeTruthy();
 
     fireEvent.click(screen.getByText("Finding the receipts"));
-    expect(screen.queryByText("Couldn’t open Taxes")).toBeNull();
+    await waitFor(() => {
+      expect(screen.queryByText("Couldn’t open Taxes")).toBeNull();
+    });
+  });
+
+  it("says a pressed step is opening only once reading it is slow", () => {
+    vi.useFakeTimers();
+    renderWithProviders(
+      <TranscriptRecordsContext value={transcriptRecords({ parts: [] })}>
+        <ActivityRowView
+          chatId={chatId}
+          isLive={false}
+          row={activity([call("Counting the receipts")])}
+        />
+      </TranscriptRecordsContext>,
+    );
+    fireEvent.click(screen.getByText("Counting the receipts"));
+    expect(screen.queryByText("Opening the call…")).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(LOADER_DELAY_MS);
+    });
+    expect(screen.getByText("Opening the call…")).toBeTruthy();
+    vi.useRealTimers();
   });
 
   it("stays closed when the work went on, and offers no setting that isn't the reason", () => {

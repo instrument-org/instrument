@@ -42,10 +42,11 @@ import { isSiteOf, useAppsBySlug } from "../window/apps-by-slug";
 import { SessionMarkdown } from "../session-markdown";
 import { ShimmerSweep } from "../shimmer-sweep";
 import { Button } from "../ui/button";
+import { useIsLongWait } from "../ui/delayed";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { WarningMark } from "../warning-mark";
 import { useReleaseAutoScroll } from "../transcript-scroll-context";
-import { FOLD_TRANSITION } from "./card-motion";
+import { FOLD_TRANSITION, OpenedUnder } from "./card-motion";
 import { useKeptOpen } from "./kept-open";
 import { openedGapBetween, type RowEdges, type RowKind } from "./row-gaps";
 import { RollingText } from "./rolling-text";
@@ -437,6 +438,11 @@ export function ActivityRowView({
   const isOpen = opened.length > 0 && (chosenOpen ?? row.endsBlocked ?? false);
   // Its line is its one call's own, so it opens straight onto that call.
   const isOneCall = opened.length === 1 && !(row.title && isWarned(opened[0]));
+  const detail = useStepDetail(
+    chatId,
+    isOneCall ? opened[0] : undefined,
+    isOpen,
+  );
   const warns =
     steps.some((step) => step.blocked) || (isOneCall && isWarned(lastStep));
   const { lead, rest } = useLeadApp(row.apps, isLive || warns);
@@ -505,44 +511,42 @@ export function ActivityRowView({
           </motion.span>
         )}
       </AnimatePresence>
-      {isOpen && (
-        // The room under it is its own: the next line would touch it otherwise.
-        <div className="mt-1 mb-2 ml-6">
-          {isOneCall && opened[0] ? (
-            <StepDetail chatId={chatId} step={opened[0]} />
-          ) : (
-            <div className="flex flex-col">
-              {foldedActivityLines(row).lines.map((line, index, lines) =>
-                line.kind === "words" ? (
-                  <FoldedWords
-                    chatId={chatId}
-                    gap={openedLineGap(lines[index - 1], line)}
-                    key={line.part.metadata.id}
-                    part={line.part}
-                  />
-                ) : (
+      <OpenedUnder>
+        {isOneCall
+          ? detail && <div className="mt-1 mb-2 ml-6">{detail}</div>
+          : isOpen && (
+              // The room under it is its own: the next line would touch it otherwise.
+              <div className="mt-1 mb-2 ml-6 flex flex-col">
+                {foldedActivityLines(row).lines.map((line, index, lines) =>
+                  line.kind === "words" ? (
+                    <FoldedWords
+                      chatId={chatId}
+                      gap={openedLineGap(lines[index - 1], line)}
+                      key={line.part.metadata.id}
+                      part={line.part}
+                    />
+                  ) : (
+                    <StepRow
+                      chatId={chatId}
+                      gap={openedLineGap(lines[index - 1], line)}
+                      key={line.step.metadata.id}
+                      // The row's own line already names its one call.
+                      {...(row.steps.length > 1 && { label: line.label })}
+                      opensByItself={row.endsBlocked && line.step === lastStep}
+                      step={line.step}
+                    />
+                  ),
+                )}
+                {thought && (
                   <StepRow
                     chatId={chatId}
-                    gap={openedLineGap(lines[index - 1], line)}
-                    key={line.step.metadata.id}
-                    // The row's own line already names its one call.
-                    {...(row.steps.length > 1 && { label: line.label })}
-                    opensByItself={row.endsBlocked && line.step === lastStep}
-                    step={line.step}
+                    key={thought.metadata.id}
+                    step={thought}
                   />
-                ),
-              )}
-              {thought && (
-                <StepRow
-                  chatId={chatId}
-                  key={thought.metadata.id}
-                  step={thought}
-                />
-              )}
-            </div>
-          )}
-        </div>
-      )}
+                )}
+              </div>
+            )}
+      </OpenedUnder>
     </RowLine>
   );
 }
@@ -691,6 +695,7 @@ function StepRow({
 }) {
   const [chosenOpen, setIsOpen] = useKeptOpen(`step:${step.metadata.id}`);
   const isOpen = chosenOpen ?? opensByItself;
+  const detail = useStepDetail(chatId, step, isOpen);
   const releaseAutoScroll = useReleaseAutoScroll();
   const { lead, rest } = useLeadApp(
     [...new Set((step.facts?.apps ?? []).map((call) => call.app))],
@@ -720,50 +725,58 @@ function StepRow({
       }
       rowId={step.metadata.id}
     >
-      {isOpen && (
-        <div className="mt-1 mb-2 has-data-step-words:ml-6">
-          <StepDetail chatId={chatId} step={step} />
-        </div>
-      )}
+      <OpenedUnder>
+        {detail && (
+          <div className="mt-1 mb-2 has-data-step-words:ml-6">{detail}</div>
+        )}
+      </OpenedUnder>
     </RowLine>
   );
 }
 
 /**
  * What an opened step shows: what blocked it, else, read whole, a call's card
- * or a thought's words.
+ * or a thought's words. Nothing until it is read, so the step opens onto it
+ * once, unless the read takes long enough to say so.
  */
-function StepDetail({ chatId, step }: { chatId: ChatId; step: TurnStep }) {
-  return step.blocked ? (
-    <StepSentence
-      action={
-        step.blocked.inSettings && (
-          <Button
-            onClick={() => {
-              openSettings({ tab: "Permissions" });
-            }}
-            size="xs"
-            variant="secondary"
-          >
-            Open Permissions
-          </Button>
-        )
-      }
-    >
-      {step.blocked.why}
-    </StepSentence>
-  ) : (
-    <StepPartDetail chatId={chatId} step={step} />
-  );
-}
-
-function StepPartDetail({ chatId, step }: { chatId: ChatId; step: TurnStep }) {
+function useStepDetail(
+  chatId: ChatId,
+  step: TurnStep | undefined,
+  isOpen: boolean,
+): ReactNode {
   const { onRetry } = use(TranscriptActionsContext);
-  const part = useStepPart(step, true);
-  if (!part) {
+  const blocked = step?.blocked;
+  const reads = isOpen && step !== undefined && blocked === undefined;
+  const part = useStepPart(step, reads);
+  const isSlow = useIsLongWait(reads && !part);
+  if (!isOpen) {
+    return undefined;
+  }
+  if (blocked) {
     return (
-      <p className="py-1 text-xs text-muted-foreground">Opening the call…</p>
+      <StepSentence
+        action={
+          blocked.inSettings && (
+            <Button
+              onClick={() => {
+                openSettings({ tab: "Permissions" });
+              }}
+              size="xs"
+              variant="secondary"
+            >
+              Open Permissions
+            </Button>
+          )
+        }
+      >
+        {blocked.why}
+      </StepSentence>
     );
+  }
+  if (!part) {
+    return isSlow ? (
+      <p className="py-1 text-xs text-muted-foreground">Opening the call…</p>
+    ) : undefined;
   }
   if (part.type === "reasoning") {
     return (

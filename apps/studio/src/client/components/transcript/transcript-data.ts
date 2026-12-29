@@ -73,7 +73,7 @@ const NO_MESSAGES: readonly TranscriptMessage[] = [];
 
 /** An opened step's call or thought, read whole; nothing is read while it is closed. */
 export function useStepPart(
-  step: StepPart,
+  step: StepPart | undefined,
   isOpen: boolean,
 ): SessionMessagePart.ReasoningPart | SessionMessagePart.ToolPart | undefined {
   const records = use(TranscriptRecordsContext);
@@ -81,7 +81,7 @@ export function useStepPart(
   const whole = useQuery({
     ...rpcClient.workspace.message.live.whole.experimental_liveOptions({
       input:
-        chat === undefined
+        chat === undefined || step === undefined
           ? skipToken
           : {
               id: chat,
@@ -89,10 +89,10 @@ export function useStepPart(
               sessionId: step.metadata.sessionId,
             },
     }),
-    enabled: chat !== undefined && isOpen,
+    enabled: chat !== undefined && step !== undefined && isOpen,
   });
   const part = (records?.parts ?? whole.data?.parts)?.find(
-    (each) => each.metadata.id === step.metadata.id,
+    (each) => each.metadata.id === step?.metadata.id,
   );
   return part && (isToolPart(part) || part.type === "reasoning")
     ? part

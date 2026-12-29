@@ -74,7 +74,12 @@ import { EditMessageBox } from "./edit-message-box";
 import { MessageEditingContext, versionsOf } from "./message-editing";
 import { MessageVersions } from "./message-versions";
 import { SentChips } from "../window/context-chip";
-import { CardPresence, FOLD_TRANSITION, useCardOpens } from "./card-motion";
+import {
+  CardPresence,
+  FOLD_TRANSITION,
+  OpenedUnder,
+  useCardOpens,
+} from "./card-motion";
 import {
   ActivityRowView,
   Badges,
@@ -1312,22 +1317,9 @@ function WorkedRow({
           rowId={`worked:${turn.id}`}
           sweepsIn
         >
-          <AnimatePresence initial={false}>
-            {isOpened && (
-              <motion.div
-                animate={{
-                  height: "auto",
-                  opacity: 1,
-                  transitionEnd: { overflow: "visible" },
-                }}
-                exit={{ height: 0, opacity: 0, overflow: "hidden" }}
-                initial={{ height: 0, opacity: 0, overflow: "hidden" }}
-                transition={transition}
-              >
-                <OpenedWork chatId={chatId} turn={turn} />
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <OpenedUnder>
+            {isOpened && <OpenedWork chatId={chatId} turn={turn} />}
+          </OpenedUnder>
         </RowLine>
       </div>
     </motion.div>

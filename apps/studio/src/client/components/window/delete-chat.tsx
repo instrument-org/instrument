@@ -80,7 +80,7 @@ export async function deleteChat(queryClient: QueryClient, chat: ChatToDelete) {
   });
   const { error } = await deleting.answered;
   if (error !== undefined) {
-    toast.dismiss(toastId);
+    // In the card that said it was deleted, whose Undo has nothing to undo.
     toast.error("Couldn’t delete the chat", {
       action: {
         label: "Try again",
@@ -89,7 +89,11 @@ export async function deleteChat(queryClient: QueryClient, chat: ChatToDelete) {
         },
       },
       cause: error,
+      id: toastId,
+      lead: undefined,
       line: chat.title,
+      onAutoClose: undefined,
+      onDismiss: undefined,
     });
   }
 }

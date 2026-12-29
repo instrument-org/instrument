@@ -213,7 +213,7 @@ Within the first hour nearly every id gets the previous version, and more get th
 
 ## Withdrawing one
 
-While a stable release is still rolling out, `pnpm --filter @instrument/rollout rollout stop <version>` in the internal repo keeps it from every copy that has not taken it. A release found to be bad comes off the feeds with `withdraw-release.yml`, run first without `apply` to see what goes back: [releasing.md](../../../docs/architecture/releasing.md#withdrawing-a-release) has the commands, what it reaches and what is left to do by hand. Withdraw before starting on the fix, and only when told to.
+While a stable release is still rolling out, `pnpm --filter @instrument/rollout rollout stop <version> --reason "<what is wrong, in a sentence>"` in the internal repo keeps it from every copy that has not taken it, and posts the reason to #releases. A release found to be bad comes off the feeds with `withdraw-release.yml`, run first without `apply` to see what goes back: [releasing.md](../../../docs/architecture/releasing.md#withdrawing-a-release) has the commands, what it reaches and what is left to do by hand. Withdraw before starting on the fix, and only when told to.
 
 ## Reporting it
 

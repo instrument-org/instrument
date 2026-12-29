@@ -8,7 +8,7 @@
  *
  *   node release-summary.ts post --tag <tag> --release-url <url> --notes <file> --commits <file> [--skills-commits <file>] [--mention <mrkdwn>] [--rollout <line>] [--channel <id> --ts <ts>] [--save <file>]
  *   node release-summary.ts preview ...   (same flags; prints the JSON it would post)
- *   node release-summary.ts update --card <file> --published true|false [--release-url <url>] [--rollout <line>]
+ *   node release-summary.ts update --card <file> --published true|false [--release-url <url>] [--rollout <line>] [--announcement <markdown>]
  *
  * `--notes` holds the tag's message (empty for a tag cut without notes);
  * `--commits` and `--skills-commits` hold `git log --pretty="%h %s"` output.
@@ -22,7 +22,10 @@
  * whenever the release is published or unpublished, and after rollout.yml
  * changes how far a stable release has rolled out. `--rollout`, on `post` or
  * `update`, is that state's line (scripts/release-rollout/record.ts
- * describe), shown small under the card's summary. Dependency-free so a
+ * describe), shown small under the card's summary, and a stopped or paused
+ * rollout takes the place of the card's tag. `--announcement` also posts that
+ * text as a reply in the card's thread that shows in the channel, since Slack
+ * marks nothing unread for a redrawn card. Dependency-free so a
  * release job can run it with Node alone. The internal repository's
  * scripts/release-summary.ts grew from this file.
  */
@@ -191,7 +194,11 @@ function lead(release: Release, commits: number) {
 /** The card and its thread reply, as Slack `chat.postMessage` bodies minus the channel. */
 export function buildPost(release: Release) {
   const prerelease = /-(alpha|beta)/.test(release.tag);
-  const draft = !prerelease && !release.published;
+  const heldBack = /^Rollout: (stopped|paused)/.exec(
+    release.rollout ?? "",
+  )?.[1];
+  // Nobody is asked to publish the notes of a release that was stopped.
+  const draft = !prerelease && !release.published && heldBack !== "stopped";
   const commits = parseCommits(release.commits).length;
   const headline = `Instrument ${versionName(release.tag)} is out`;
   const blocks = [
@@ -201,13 +208,19 @@ export function buildPost(release: Release) {
         ? []
         : [
             { text: "  ", type: "text" as const },
-            draft
+            heldBack
               ? {
-                  color: "yellow",
-                  text: "Notes in draft",
+                  color: heldBack === "stopped" ? "red" : "yellow",
+                  text: `Rollout ${heldBack}`,
                   type: "tag" as const,
                 }
-              : { color: "green", text: "Published", type: "tag" as const },
+              : draft
+                ? {
+                    color: "yellow",
+                    text: "Notes in draft",
+                    type: "tag" as const,
+                  }
+                : { color: "green", text: "Published", type: "tag" as const },
           ]),
     ]),
     richText(lead(release, commits)),
@@ -419,6 +432,21 @@ export function updateBodies(
   ];
 }
 
+/** The `chat.postMessage` body that replies in a card's thread and shows the reply in the channel. */
+export function announcementBody(
+  { channel, ts }: Pick<PostedCard, "channel" | "ts">,
+  text: string,
+) {
+  return {
+    channel,
+    reply_broadcast: true,
+    text: mrkdwn(text),
+    thread_ts: ts,
+    unfurl_links: false,
+    unfurl_media: false,
+  };
+}
+
 export async function slackApi(
   token: string,
   method: "chat.postMessage" | "chat.update",
@@ -489,6 +517,14 @@ if (
     for (const body of bodies) {
       await slackApi(token, "chat.update", body);
     }
+    const announcement = readFlag(args, "--announcement");
+    if (announcement) {
+      await slackApi(
+        token,
+        "chat.postMessage",
+        announcementBody(posted, announcement),
+      );
+    }
   } else if (command === "post" || command === "preview") {
     const release = {
       commits: readArg(args, "--commits"),
@@ -518,7 +554,7 @@ if (
     }
   } else {
     console.error(
-      "usage: release-summary.ts post|preview --tag <tag> --release-url <url> --notes <file> --commits <file> [--skills-commits <file>] [--mention <mrkdwn>] [--channel <id> --ts <ts>] [--save <file>]\n       release-summary.ts update --card <file> --published true|false [--release-url <url>]",
+      "usage: release-summary.ts post|preview --tag <tag> --release-url <url> --notes <file> --commits <file> [--skills-commits <file>] [--mention <mrkdwn>] [--channel <id> --ts <ts>] [--save <file>]\n       release-summary.ts update --card <file> --published true|false [--release-url <url>] [--rollout <line>] [--announcement <markdown>]",
     );
     process.exit(1);
   }

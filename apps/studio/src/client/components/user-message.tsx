@@ -222,7 +222,10 @@ export function MessageBubble({
           with its buttons in the room beside it, showing while the pointer is on the
           row and holding its place either way, so the bubble never moves. */}
       <div className="group/bubble-row flex w-full items-end justify-end gap-1">
-        <div className="flex shrink-0 items-center pb-2 opacity-0 group-hover/bubble-row:opacity-100 focus-within:opacity-100">
+        <div
+          className="flex shrink-0 items-center pb-2 opacity-0 group-hover/bubble-row:opacity-100 focus-within:opacity-100"
+          data-message-actions=""
+        >
           {onEdit && (
             <Tooltip>
               <TooltipTrigger asChild>

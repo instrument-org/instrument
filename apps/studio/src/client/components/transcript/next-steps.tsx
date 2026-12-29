@@ -126,7 +126,8 @@ function Rows({
               <ArrowBendDownRightIcon size={MESSAGE_FOOTER_ICON_SIZE} />
             </span>
             <span className="min-w-0 truncate rounded-md px-1.5 py-0.5 group-hover/next-step:bg-muted/50 group-focus-visible/next-step:bg-muted/50">
-              {line}
+              {/* Where the message it becomes comes from (`suggestionSpot`). */}
+              <span data-next-step={line}>{line}</span>
             </span>
             {index === 0 && isBoxEmpty && isChordHere && (
               <span className="shrink-0 opacity-80">

@@ -49,6 +49,23 @@ export function wordsSpot(root: HTMLElement | null): Spot | undefined {
   return rect && { left: rect.left, top: rect.top };
 }
 
+/** Where the words of the suggested message `line` under `root` stand, while they can be seen. */
+export function suggestionSpot(
+  root: HTMLElement | null,
+  line: string,
+): Spot | undefined {
+  const words = [
+    ...(root?.querySelectorAll<HTMLElement>("[data-next-step]") ?? []),
+  ].find((each) => each.dataset.nextStep === line);
+  const view = words
+    ?.closest('[data-slot="message-scroller-viewport"]')
+    ?.getBoundingClientRect();
+  const rect = words?.getBoundingClientRect();
+  return view && rect && rect.top < view.bottom && rect.bottom > view.top
+    ? { left: rect.left, top: rect.top }
+    : undefined;
+}
+
 /** The chips of the files and folders under `root`, by the names they show. */
 function chipsIn(root: Element | null | undefined) {
   return [
@@ -88,9 +105,10 @@ export function carryChips(
 }
 
 /**
- * Carries the message under `root` from where its words stood in the box, and
- * shows the label under it only once it has landed, so it never passes over
- * it. A long message is left to come up with the rest.
+ * Carries the message under `root` from where its words stood, and shows the
+ * label under it and its buttons only once it has landed: the label would pass
+ * over it, and a pointer still over the suggestion it was would show the
+ * buttons. A long message is left to come up with the rest.
  */
 export function carryWords(
   root: HTMLElement,
@@ -117,6 +135,9 @@ export function carryWords(
         { offset: [0, 0.75, 1], opacity: [0, 0, 1] },
         { duration: CARRY_MS / 0.75 },
       );
+    root
+      .querySelector("[data-message-actions]")
+      ?.animate({ opacity: [0, 0] }, { duration: CARRY_MS });
   }
   return moving;
 }

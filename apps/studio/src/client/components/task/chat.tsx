@@ -126,7 +126,7 @@ import {
   type RefObject,
 } from "react";
 import { toast } from "@/client/lib/toast";
-import { sentSpots } from "@/client/lib/carry";
+import { type SentFrom, sentSpots, suggestionSpot } from "@/client/lib/carry";
 import { useArrivalFromNewTab } from "./use-arrival-from-new-tab";
 
 import { useChatNote } from "../billing/chat-note";
@@ -1557,10 +1557,13 @@ export function ChatConversation({
   const sendNextStep = (
     prompt: string,
     {
+      from,
       messageAction,
       onFailed,
       suggestions,
     }: {
+      /** Where its words stand now, which the message comes from. */
+      from?: SentFrom | undefined;
       messageAction?: SessionMessageDataPart.MessageActionDataPart;
       onFailed?: () => void;
       suggestions?: SessionMessageDataPart.SuggestionsDataPart;
@@ -1573,7 +1576,7 @@ export function ChatConversation({
       return false;
     }
     setIsFollowingSubmit(true);
-    slideToSentRef.current();
+    slideToSentRef.current(from);
     const dropPending = showPending(prompt, selectedModelURI);
     const failed = () => {
       dropPending();
@@ -1606,6 +1609,7 @@ export function ChatConversation({
   const pressNextStep = (line: string) => {
     const picked = nextSteps.indexOf(line);
     sendNextStep(line, {
+      from: suggestionSpot(contentRef.current, line),
       ...(picked !== -1 && {
         suggestions: { lines: [...nextSteps], picked },
       }),

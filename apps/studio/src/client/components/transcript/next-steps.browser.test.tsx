@@ -1,6 +1,7 @@
 // The rows arrive after the reply they follow, when nothing is following the
 // transcript, so where the reader ends up is the rows' own doing. Measured,
 // since jsdom has no layout.
+import { suggestionSpot } from "@/client/lib/carry";
 import { renderInBrowser } from "@/tests/render-browser";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
@@ -218,4 +219,25 @@ it.each([
   await expect
     .element(screen.getByRole("button", { name: "Add Help Scout" }))
     .toHaveTextContent("Add Help Scout");
+});
+
+it("gives where a line's words stand, and nowhere once they are scrolled away", async () => {
+  await renderInBrowser(<Harness />);
+  viewport().scrollTop = viewport().scrollHeight;
+  await vi.waitFor(() => {
+    expect(distanceFromEnd()).toBe(0);
+  });
+  document.querySelector<HTMLElement>("button")?.click();
+  await vi.waitFor(() => {
+    expect(rows()).not.toBeNull();
+  });
+  const spot = suggestionSpot(document.body, LINES[1] ?? "");
+  const row = [...(rows()?.querySelectorAll("button") ?? [])][1];
+  const box = row?.getBoundingClientRect();
+  expect(spot?.top).toBeGreaterThanOrEqual(box?.top ?? Infinity);
+  expect(spot?.top).toBeLessThan(box?.bottom ?? 0);
+  viewport().scrollTop = 0;
+  await vi.waitFor(() => {
+    expect(suggestionSpot(document.body, LINES[1] ?? "")).toBeUndefined();
+  });
 });

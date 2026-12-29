@@ -319,7 +319,7 @@ export const STATES = {
       await h.chatAlone(h.chats.pricing);
       await h.app.words.press("Meta+n");
       await h.sidePanel();
-      await h.app.click({ selector: 'aside[aria-label="Side Panel"] h3 button', text: "Chats" });
+      await h.app.click({ selector: 'aside[aria-label="Side Panel"] h3 button[aria-label="See all chats"]' });
       await wait(700);
       h.after(() => h.oneGroup());
       await h.app.click({ selector: 'aside[aria-label="Side Panel"] button[aria-label="View options"]' });
@@ -334,7 +334,7 @@ export const STATES = {
       await h.chatAlone(h.chats.pricing);
       await h.app.words.press("Meta+n");
       await h.sidePanel();
-      await h.app.click({ selector: 'aside[aria-label="Side Panel"] h3 button', text: "Chats" });
+      await h.app.click({ selector: 'aside[aria-label="Side Panel"] h3 button[aria-label="See all chats"]' });
       await wait(700);
       h.after(() => h.oneGroup());
       await panelChatMenu(h, h.chats.soc2);
@@ -1095,7 +1095,7 @@ export const STATES = {
     },
   },
   "tg-panel-all-bookmarks": {
-    about: "tg-new-tab-bar with the panel's Bookmarks heading pressed: every bookmark in the panel, Back and the list's name in its head.",
+    about: "tg-new-tab-bar with the panel's See all pressed on Bookmarks: every bookmark in the panel, Back and the list's name in its head.",
     themes: ["light"],
     run: async (h) => {
       await h.bookmarksBar(false);
@@ -1103,7 +1103,7 @@ export const STATES = {
       await h.chatAlone(h.chats.pricing);
       await h.app.words.press("Meta+n");
       await h.sidePanel();
-      await h.app.click({ selector: 'aside[aria-label="Side Panel"] h3 button' , text: "Bookmarks" });
+      await h.app.click({ selector: 'aside[aria-label="Side Panel"] h3 button[aria-label="See all bookmarks"]' });
       await wait(700);
       h.after(async () => {
         if (await h.app.eval(`!!document.querySelector('aside[aria-label="Side Panel"] button[aria-label="Back"]')`)) await h.app.click({ selector: 'aside[aria-label="Side Panel"] button[aria-label="Back"]' });
@@ -1418,7 +1418,7 @@ export const STATES = {
     },
   },
   "tg-panel-all-chats": {
-    about: "tg-new-tab-bar with the panel's Chats heading pressed: every chat in the panel, Back and Chats in its head, its search with View options beside it, and Drafts and Archived.",
+    about: "tg-new-tab-bar with the panel's See all pressed on Chats: every chat in the panel, Back and Chats in its head, its search with View options beside it, and Drafts and Archived.",
     themes: ["light"],
     run: async (h) => {
       await h.bookmarksBar(false);
@@ -1426,7 +1426,7 @@ export const STATES = {
       await h.chatAlone(h.chats.pricing);
       await h.app.words.press("Meta+n");
       await h.sidePanel();
-      await h.app.click({ selector: 'aside[aria-label="Side Panel"] h3 button', text: "Chats" });
+      await h.app.click({ selector: 'aside[aria-label="Side Panel"] h3 button[aria-label="See all chats"]' });
       await wait(700);
       h.after(async () => {
         if (await h.app.eval(`!!document.querySelector('aside[aria-label="Side Panel"] button[aria-label="Back"]')`)) await h.app.click({ selector: 'aside[aria-label="Side Panel"] button[aria-label="Back"]' });

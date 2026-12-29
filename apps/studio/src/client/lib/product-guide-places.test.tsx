@@ -1169,7 +1169,7 @@ const SECTIONS: {
   {
     places: [
       [
-        "Top to bottom, a heading opening all of its list",
+        "Top to bottom, a heading folding its section to its first row",
         async () => {
           panel();
           await settle();

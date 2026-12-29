@@ -17,7 +17,7 @@ import { type ComponentProps, type ReactNode } from "react";
  * at the hairline's end, always, as the way to the rest (`more`).
  *
  * A shelf whose name opens a page of its own draws the name as a button
- * with a caret (`opens`), as the side panel's headings are.
+ * with a caret (`opens`).
  */
 export function PageSection({
   action,

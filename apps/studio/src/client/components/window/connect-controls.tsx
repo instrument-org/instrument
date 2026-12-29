@@ -91,9 +91,10 @@ export function macAppAccessLine(name: string): string {
 }
 
 /**
- * What the go-ahead says after {@link localServerLine} for a package the app
- * directory does not name: that it isn't there, and when it was first
- * published once its registry has said. Undefined for one the directory names.
+ * What the go-ahead says after {@link localServerLine} for a server the app
+ * directory does not name: that it isn't there, and when a package was first
+ * published once its registry has said, or whose signature a download has to
+ * have. Undefined for one the directory names.
  */
 export function useUnlistedPackageLine(
   slug: string,
@@ -109,9 +110,17 @@ export function useUnlistedPackageLine(
       input: isUnlisted ? { slug } : skipToken,
     }),
   );
+  const { data: signer } = useQuery(
+    rpcClient.workspace.apps.serverSigner.queryOptions({
+      input: isUnlisted ? { slug } : skipToken,
+    }),
+  );
   const when = useRelativeTime(new Date(published ?? 0));
   if (!isUnlisted) {
     return undefined;
+  }
+  if (signer) {
+    return `Not in the app directory. It runs only if it’s signed by the developer of ${signer.app}${signer.developer === undefined ? "" : ` (${signer.developer})`}.`;
   }
   return typeof published === "number"
     ? `Not in the app directory. First published ${when}.`

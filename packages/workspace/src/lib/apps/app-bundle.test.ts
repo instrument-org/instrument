@@ -96,14 +96,16 @@ afterEach(() => {
 });
 
 function start(
-  listed: AppBundle,
+  listed: AppBundle | undefined,
   over: Partial<Parameters<typeof appBundleProgram>[0]> = {},
 ) {
   return appBundleProgram({
     appName: "calendar",
+    bundleId: "com.example.calendar",
     dir,
     listed,
     signatures: signatures(),
+    url: URL_1,
     ...over,
   });
 }
@@ -197,6 +199,69 @@ describe("a server the directory lists", () => {
   });
 });
 
+describe("a server the directory does not list", () => {
+  // Nothing vouches for the files beside a signed program.
+  it("runs the program its manifest names, with no other file of the bundle beside it", async () => {
+    served.set(URL_1, bundle());
+
+    const started = await start(undefined);
+
+    const program = "path" in started ? started.path : "";
+    expect(fs.readFileSync(program, "utf8")).toBe(SIGNED);
+    expect(fs.readdirSync(path.dirname(program))).toEqual(["calendar-mcp"]);
+    expect(fs.readdirSync(path.dirname(path.dirname(program)))).toEqual([
+      "dist",
+    ]);
+  });
+
+  it.each([
+    [
+      "signed by someone else",
+      bundle({ [PROGRAM]: "signed by ZZZZZ99999" }),
+      "not signed by Calendar Pro's developer",
+    ],
+    [
+      "run by an interpreter, which no signature covers",
+      bundle({}, { server: { entry_point: "server.js", type: "node" } }),
+      "signed program",
+    ],
+    [
+      "at a path outside the bundle",
+      bundle({}, { server: { entry_point: "../../sh", type: "binary" } }),
+      "names no program inside itself",
+    ],
+    [
+      "not in the bundle",
+      bundle({}, { server: { entry_point: "dist/other", type: "binary" } }),
+      "does not have the server",
+    ],
+  ])(
+    "is refused when %s, leaving nothing behind",
+    async (_case, bytes, why) => {
+      served.set(URL_1, bytes);
+
+      expect(await start(undefined)).toEqual({
+        error: expect.stringContaining(why),
+      });
+      expect(folders()).toEqual([]);
+    },
+  );
+
+  it("is not started for another app than the one it was checked against", async () => {
+    served.set(URL_1, bundle());
+    await start(undefined);
+
+    expect(
+      await start(undefined, {
+        bundleId: "com.example.notes",
+        signatures: signatures({
+          signerOf: () => Promise.resolve({ teamId: "OTHER12345" }),
+        }),
+      }),
+    ).toEqual({ error: expect.stringContaining("no developer signature") });
+  });
+});
+
 it("downloads a program again when the one here was changed", async () => {
   const bytes = bundle();
   served.set(URL_1, bytes);
@@ -221,6 +286,10 @@ it.each([
     },
   ],
   ["with no signature", { signerOf: () => Promise.resolve(undefined) }],
+  [
+    "changed since its developer signed it",
+    { isSignedBy: () => Promise.resolve(false) },
+  ],
   ["on another system", { platform: "linux" as const }],
 ])("downloads nothing for an app %s", async (_case, over) => {
   const bytes = bundle();

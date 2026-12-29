@@ -20,8 +20,10 @@ import { BUNDLE_PROGRAM_PATH } from "./manifest";
  * it is downloaded and unpacked here, into a folder no chat reaches, and is
  * signed by the team that signed the installed app it works in, checked when
  * it is installed and again at every start. Only the program is signed, not
- * the files beside it, so the bundle is also held to the checksum the
- * directory lists, and nothing it says about how to start it is used.
+ * the files beside it, so a bundle the directory lists is also held to its
+ * checksum, and of one it does not list the program alone is unpacked.
+ * Nothing a bundle says about how to start it is used but which file the
+ * program is.
  */
 
 /** What is installed in an app's server folder, beside the unpacked bundle. */
@@ -33,16 +35,28 @@ const BundleRecordSchema = z.object({
   /** The folder it is unpacked in, inside the server folder. */
   folder: z.uuid(),
   program: z.string().regex(BUNDLE_PROGRAM_PATH),
-  /** The checksum it was downloaded against. */
-  sha256: z.string(),
+  /** The checksum it was downloaded against, for one the directory lists. */
+  sha256: z.string().optional(),
   teamId: z.string(),
+  url: z.string(),
 });
 
 type BundleRecord = z.output<typeof BundleRecordSchema>;
 
-/** The most a bundle may be unpacked, and the most files in it. */
+/** What a bundle's own manifest says of its server, as far as it is read. */
+const BundleManifestSchema = z.object({
+  compatibility: z
+    .object({ platforms: z.array(z.string()).optional() })
+    .optional(),
+  server: z.object({ entry_point: z.string(), type: z.string() }),
+});
+
+/** The most a bundle may be, zipped and unpacked, and the most files in it. */
+const MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024;
 const MAX_UNPACKED_BYTES = 500 * 1024 * 1024;
 const MAX_FILES = 5000;
+
+const DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000;
 
 type Failure = { error: string };
 
@@ -56,22 +70,28 @@ const installing = new Map<string, Promise<BundleRecord | Failure>>();
  */
 export async function appBundleProgram({
   appName,
+  bundleId,
   dir,
   listed,
   signatures = APP_SIGNATURES,
+  url,
 }: {
   appName: string;
+  /** The installed Mac app whose developer has to have signed the server. */
+  bundleId: string;
   /** The app's server folder, which no chat reaches. */
   dir: string;
-  /** The directory's listing for the Mac app. */
-  listed: AppBundle;
+  /** The directory's listing for the Mac app, which decides everything where there is one. */
+  listed: AppBundle | undefined;
   signatures?: AppSignatures;
+  /** Where the setup says the bundle is, for one the directory does not list. */
+  url: string;
 }): Promise<Failure | { path: string }> {
   if (signatures.platform !== "darwin") {
     return { error: `${appName}'s own server runs only on a Mac.` };
   }
   const here = await readRecord(dir);
-  if (here !== undefined && isWanted(here, listed)) {
+  if (here !== undefined && isWanted(here, { bundleId, listed, url })) {
     const program = programPath(dir, here);
     if (await signatures.isSignedBy(program, here.teamId)) {
       return { path: program };
@@ -80,7 +100,7 @@ export async function appBundleProgram({
   const under = installing.get(dir);
   const install =
     under ??
-    installBundle({ appName, dir, listed, signatures })
+    installBundle({ appName, bundleId, dir, listed, signatures, url })
       .catch((error: unknown) => ({
         error: `Could not install ${appName}'s server: ${error instanceof Error ? error.message : String(error)}`,
       }))
@@ -90,20 +110,29 @@ export async function appBundleProgram({
   if ("error" in installed) {
     return installed;
   }
-  return isWanted(installed, listed)
+  return isWanted(installed, { bundleId, listed, url })
     ? { path: programPath(dir, installed) }
     : {
         error: `${appName}'s server was being installed from another setup. Try again.`,
       };
 }
 
-/** Whether what is installed is what the listing names. */
-function isWanted(record: BundleRecord, listed: AppBundle): boolean {
+/** Whether what is installed is what the listing, or else the setup, names. */
+function isWanted(
+  record: BundleRecord,
+  {
+    bundleId,
+    listed,
+    url,
+  }: { bundleId: string; listed: AppBundle | undefined; url: string },
+): boolean {
   return (
-    record.bundleId === listed.bundleId &&
-    record.sha256 === listed.sha256 &&
-    record.program === listed.program &&
-    record.teamId === listed.teamId
+    record.bundleId === bundleId &&
+    (listed === undefined
+      ? record.url === url
+      : record.sha256 === listed.sha256 &&
+        record.program === listed.program &&
+        record.teamId === listed.teamId)
   );
 }
 
@@ -124,20 +153,24 @@ async function readRecord(dir: string): Promise<BundleRecord | undefined> {
 
 async function installBundle({
   appName,
+  bundleId,
   dir,
   listed,
   signatures,
+  url,
 }: {
   appName: string;
+  bundleId: string;
   dir: string;
-  listed: AppBundle;
+  listed: AppBundle | undefined;
   signatures: AppSignatures;
+  url: string;
 }): Promise<BundleRecord | Failure> {
-  const signer = await signerOfApp(listed.bundleId, signatures);
+  const signer = await signerOfApp(bundleId, signatures);
   if ("error" in signer) {
     return signer;
   }
-  if (signer.teamId !== listed.teamId) {
+  if (listed !== undefined && signer.teamId !== listed.teamId) {
     return {
       error: `The ${signer.name} installed here is not signed by the developer the directory lists for it, so its server was not downloaded. Tell the user.`,
     };
@@ -148,15 +181,17 @@ async function installBundle({
   await fs.mkdir(unpacked, { recursive: true });
   let isInstalled = false;
   try {
-    const bytes = await download(listed, path.join(unpacked, "download"));
+    const bytes = listed
+      ? await downloadListed(listed, path.join(unpacked, "download"))
+      : await download(url);
     const zip = ZipPackage.read(bytes);
-    const { program } = listed;
-    await unpack(zip, unpacked);
+    const program = listed?.program ?? programNamedIn(zip);
+    await unpack(zip, unpacked, listed ? zip.names() : [program]);
     const file = path.join(unpacked, program);
     const stat = await fs.lstat(file).catch(() => undefined);
     if (!stat?.isFile()) {
       return {
-        error: `The download from ${new URL(listed.url).host} does not have the server it names (${program}).`,
+        error: `The download from ${new URL(listed?.url ?? url).host} does not have the server it names (${program}).`,
       };
     }
     await fs.chmod(file, 0o755);
@@ -166,11 +201,12 @@ async function installBundle({
       };
     }
     const record: BundleRecord = {
-      bundleId: listed.bundleId,
+      bundleId,
       folder,
       program,
-      sha256: listed.sha256,
+      ...(listed && { sha256: listed.sha256 }),
       teamId: signer.teamId,
+      url: listed?.url ?? url,
     };
     // Written whole beside the record it replaces, so a stop part way leaves
     // the earlier version in use.
@@ -198,14 +234,24 @@ async function removeOthers(dir: string, folder: string): Promise<void> {
   }
 }
 
+type AppSigner = {
+  developer?: string;
+  /** The app's own name, from its file. */
+  name: string;
+  /** Where the app is. */
+  path: string;
+  teamId: string;
+};
+
 /**
- * Who signed an installed Mac app: the team its servers have to be signed by
- * too, and the names the person knows it and its developer by.
+ * Who an installed Mac app says signed it, for a card to name. Quick, since
+ * the app's files are not checked against the signature: what is run is held
+ * to `signerOfApp`.
  */
-async function signerOfApp(
+export async function signerNamedByApp(
   bundleId: string,
-  signatures: AppSignatures,
-): Promise<Failure | { developer?: string; name: string; teamId: string }> {
+  signatures: AppSignatures = APP_SIGNATURES,
+): Promise<AppSigner | Failure> {
   if (signatures.platform !== "darwin") {
     return { error: "A Mac app's own server runs only on a Mac." };
   }
@@ -215,18 +261,31 @@ async function signerOfApp(
   }
   const name = path.basename(app.path, ".app");
   const signer = await signatures.signerOf(app.path);
-  if (
-    signer === undefined ||
-    !(await signatures.isSignedBy(app.path, signer.teamId))
-  ) {
-    return {
-      error: `${name} has no developer signature to hold its server to, so its server is not run.`,
-    };
-  }
-  return { ...signer, name };
+  return signer === undefined
+    ? { error: noSignature(name) }
+    : { ...signer, name, path: app.path };
 }
 
-async function download(
+/**
+ * Who signed an installed Mac app, with the app unaltered since: the team its
+ * servers have to be signed by too.
+ */
+export async function signerOfApp(
+  bundleId: string,
+  signatures: AppSignatures = APP_SIGNATURES,
+): Promise<AppSigner | Failure> {
+  const signer = await signerNamedByApp(bundleId, signatures);
+  return "error" in signer ||
+    (await signatures.isSignedBy(signer.path, signer.teamId))
+    ? signer
+    : { error: noSignature(signer.name) };
+}
+
+function noSignature(name: string): string {
+  return `${name} has no developer signature to hold its server to, so its server is not run.`;
+}
+
+async function downloadListed(
   { sha256, url }: AppBundle,
   file: string,
 ): Promise<Uint8Array> {
@@ -236,13 +295,65 @@ async function download(
   return bytes;
 }
 
+/** A bundle the directory has no checksum for, held to a size and to https all the way. */
+async function download(url: string): Promise<Uint8Array> {
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+  });
+  if (!response.ok || !response.body) {
+    await response.body?.cancel();
+    throw new Error(`${new URL(url).host} answered HTTP ${response.status}`);
+  }
+  if (!response.url.startsWith("https://")) {
+    await response.body.cancel();
+    throw new Error("the download left https");
+  }
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  for await (const chunk of response.body) {
+    received += chunk.length;
+    if (received > MAX_DOWNLOAD_BYTES) {
+      throw new Error("the download is too large to be a server");
+    }
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
 /**
- * Writes a bundle's files under `dest`, each as a plain file whatever the zip
+ * The program a bundle's own manifest names. Its arguments and environment
+ * are not read: neither is signed, and either could have the developer's
+ * program do something it was not made for.
+ */
+function programNamedIn(zip: ZipPackage): string {
+  const { compatibility, server } = BundleManifestSchema.parse(
+    JSON.parse(zip.text("manifest.json") ?? "null"),
+  );
+  if (server.type !== "binary") {
+    throw new Error(
+      `the bundle runs on ${server.type}, and only one that is a signed program can be checked`,
+    );
+  }
+  if (compatibility?.platforms?.includes("darwin") === false) {
+    throw new Error("the bundle has no server for the Mac");
+  }
+  const program = server.entry_point.replace(/^\.\//, "");
+  if (!BUNDLE_PROGRAM_PATH.test(program)) {
+    throw new Error("the bundle names no program inside itself");
+  }
+  return program;
+}
+
+/**
+ * Writes the named files of a bundle under `dest`, each as a plain file whatever the zip
  * says it is, so no link in one leads anywhere. A name that would land
  * outside `dest` refuses the whole bundle.
  */
-async function unpack(zip: ZipPackage, dest: string): Promise<void> {
-  const names = zip.names();
+async function unpack(
+  zip: ZipPackage,
+  dest: string,
+  names: string[],
+): Promise<void> {
   if (names.length > MAX_FILES) {
     throw new Error("the bundle has too many files");
   }

@@ -1539,16 +1539,30 @@ describe("app new --runtime bundle", () => {
   });
 
   it.each([
-    ["at another address than the directory's", TWO_DO],
-    ["for an app the directory lists no server of", "com.example.notes"],
-  ])("refuses a server %s", async (_case, macApp) => {
-    const result = await newApp(
-      "--local",
-      "https://example.com/server.mcpb",
-      "--mac-app",
-      macApp,
-    );
+    [
+      "at another address than the directory's",
+      ["--local", "https://example.com/2do.mcpb", "--mac-app", TWO_DO],
+      "the directory has com.guidedways.TodoMac's server at",
+    ],
+    [
+      "with no Mac app to hold its signature to",
+      ["--local", "https://example.com/2do.mcpb"],
+      "needs --mac-app",
+    ],
+    [
+      "with arguments of its own",
+      [
+        "--local",
+        "https://example.com/2do.mcpb",
+        "--mac-app",
+        TWO_DO,
+        "--arg=--unsafe",
+      ],
+      "takes no --arg",
+    ],
+  ])("refuses a server %s", async (_case, args, why) => {
+    const result = await newApp(...args);
     expect(result.exitCode).not.toBe(0);
-    expect(result.stderr).toContain("only a server the directory lists");
+    expect(result.stderr).toContain(why);
   });
 });

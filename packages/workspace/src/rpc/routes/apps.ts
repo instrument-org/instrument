@@ -3,6 +3,7 @@ import { eventIterator, ORPCError } from "@orpc/server";
 import { z } from "zod";
 
 import { accountLabel } from "../../lib/apps/account";
+import { signerNamedByApp } from "../../lib/apps/app-bundle";
 import {
   ACCOUNT_NAME_MAX_LENGTH,
   AccountLookRefused,
@@ -1062,6 +1063,35 @@ const packagePublished = appBase
     );
   });
 
+/**
+ * Whose signature an app's downloaded server is held to: the installed Mac
+ * app's own name and its developer's, both read from the app. Null for any
+ * other server, and where the app is not here or not signed.
+ */
+const serverSigner = appBase
+  .input(z.object({ slug: AppSlugSchema }))
+  .output(
+    z.object({ app: z.string(), developer: z.string().optional() }).nullable(),
+  )
+  .handler(async ({ input }) => {
+    const loaded = await loadApp(input.slug);
+    if (loaded.isErr()) {
+      return null;
+    }
+    const { manifest } = loaded.value;
+    if (
+      manifest.type !== "mcp-local" ||
+      manifest.runtime !== "bundle" ||
+      manifest.macApp === undefined
+    ) {
+      return null;
+    }
+    const signer = await signerNamedByApp(manifest.macApp);
+    return "error" in signer
+      ? null
+      : { app: signer.name, developer: signer.developer };
+  });
+
 /** A step of an app's way as its card draws it: its words, where it stands, and what its button does. */
 const AppStepSchema = z.object({
   /** What the step's button does; none for a step with nothing to press. */
@@ -1336,6 +1366,7 @@ export const apps = {
   inspect,
   live,
   packagePublished,
+  serverSigner,
   read,
   remove,
   rename,

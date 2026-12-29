@@ -58,7 +58,12 @@ export function describeLocalLaunch(
     return `the server that comes with ${name ?? "the app"}`;
   }
   if (manifest.runtime === "bundle") {
-    return `${name ?? "the app"}’s own server from ${new URL(manifest.package).host}`;
+    const listed = manifest.macApp && appBundleFor(manifest.macApp);
+    // The name of an app the directory does not list is whatever set it up
+    // called it, so its server goes by its address alone.
+    return listed
+      ? `${name ?? "the app"}’s own server from ${new URL(listed.url).host}`
+      : `the server at ${manifest.package.replace(/^https:\/\//, "")}`;
   }
   const registry = manifest.runtime === "node" ? "npm" : "PyPI";
   const args =
@@ -186,29 +191,35 @@ async function appProgramLaunchFor(
 }
 
 /**
- * How a server an installed app's developer ships as a download starts: only
- * one the directory lists for that app, from the listing's own address and
- * with its arguments, held to the signature of the installed app
- * (`appBundleProgram`).
+ * How a server an installed app's developer ships as a download starts: the
+ * directory's listing for that app where it has one, whatever address the
+ * setup names, else the setup's own address, with no arguments. Either way
+ * it is held to the signature of the installed app (`appBundleProgram`).
  */
 async function appBundleLaunchFor(
   manifest: LocalMcpAppManifest,
   slug: string,
 ): Promise<Result<LocalServerLaunch, string>> {
-  const listed = manifest.macApp && appBundleFor(manifest.macApp);
-  if (!listed) {
+  if (manifest.macApp === undefined) {
     return err(
-      `The app directory lists no server download for ${manifest.macApp ?? slug}, so nothing is started. Set ${slug} up again from \`${APP_COMMAND.name} catalog\`.`,
+      `${slug}'s server has no Mac app to be held to the signature of.`,
     );
   }
+  const listed = appBundleFor(manifest.macApp);
   const program = await appBundleProgram({
     appName: slug,
+    bundleId: manifest.macApp,
     dir: localServerDir(slug),
     listed,
+    url: manifest.package,
   });
   return "error" in program
     ? err(program.error)
-    : ok({ args: listed.args, command: program.path, env: appServerEnv() });
+    : ok({
+        args: listed?.args ?? [],
+        command: program.path,
+        env: appServerEnv(),
+      });
 }
 
 /** What a program of the person's own apps expects to find, and none of this app's own settings. */

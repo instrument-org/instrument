@@ -44,6 +44,11 @@ export function onHostRun(listener: () => void): () => void {
   return hostLink?.onPort(listener) ?? (() => undefined);
 }
 
+/** Calls `listener` once no run of the host follows. */
+export function onHostStop(listener: () => void): void {
+  hostLink?.onStop(listener);
+}
+
 /** Whether a run of the host answers this page now; always outside Electron. */
 export function isWorkspaceUp(): boolean {
   return hostLink?.isUp ?? true;

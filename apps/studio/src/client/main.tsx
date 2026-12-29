@@ -28,8 +28,13 @@ import { initStudioDrive } from "./lib/studio-drive";
 import { initSystemContextMenuOnShift } from "./lib/system-context-menu-on-shift";
 import { watchOpenOverlays } from "./lib/window-drag-overlays";
 import { sharedQueryClient } from "./lib/tab-router";
+import { endAgentWork } from "./lib/end-agent-work";
 import { queryClient } from "./router";
-import { onHostRun, refetchQueriesCutOffByHost } from "./rpc/client";
+import {
+  onHostRun,
+  onHostStop,
+  refetchQueriesCutOffByHost,
+} from "./rpc/client";
 
 declare global {
   var __studioRoot: Root | undefined;
@@ -94,8 +99,13 @@ function start() {
     const frames = watchSlowFrames();
     const store = getDefaultStore();
     // A sign-in to an app ends with the run of the host it started in.
-    onHostRun(() => {
+    const endSignIns = () => {
       store.set(signInsWaitingAtom, new Map());
+    };
+    onHostRun(endSignIns);
+    onHostStop(endSignIns);
+    onHostStop(() => {
+      endAgentWork(sharedQueryClient);
     });
     watchSlowChatOpens({
       chatUp: () => store.get(chatUpAtom),

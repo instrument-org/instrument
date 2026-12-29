@@ -272,6 +272,22 @@ describe("HostLink", () => {
   });
 });
 
+describe("onStop", () => {
+  it("says once that no run follows, however often main does, and again after a fresh run's port", () => {
+    const link = new HostLink();
+    const heard = vi.fn();
+    link.onStop(heard);
+    link.usePort(hostRun(1).pagePort);
+    expect(heard).not.toHaveBeenCalled();
+    link.stop();
+    link.stop();
+    expect(heard).toHaveBeenCalledOnce();
+    link.usePort(hostRun(2).pagePort);
+    link.stop();
+    expect(heard).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("refetchCutOffQueries", () => {
   it.each([
     { kind: "an RPC query", ownKey: undefined },

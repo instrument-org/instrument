@@ -20,8 +20,10 @@ const MARKDOWN_LINK = new RegExp(
 // A destination written on its own, which is how nearly everyone actually
 // writes one. Bounded by whitespace and by the brackets a Markdown link puts
 // around its own destination, so the two passes can never claim the same run.
+// An address is looked for only from where its run of characters begins: from
+// each character in turn, a long paste with no spaces takes seconds.
 const BARE_LINK = new RegExp(
-  String.raw`(?:https?|${APP_NAME_SLUG})://[^\s<>[\]]+|[^\s<>[\]()@,;:]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+`,
+  String.raw`(?:https?|${APP_NAME_SLUG})://[^\s<>[\]]+|(?<![^\s<>[\]()@,;:])[^\s<>[\]()@,;:]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+`,
   "giu",
 );
 

@@ -133,6 +133,8 @@ function startWatching(
   // A watcher was dropped, so the next read sets it up again even when
   // nothing it reads has changed.
   let rearm = false;
+  // The folders `arm` last set out to watch, each with its identity.
+  let armedFor = "";
 
   const unwatch = () => {
     for (const { watcher } of watchers.values()) {
@@ -168,13 +170,8 @@ function startWatching(
    * (`watcher-worker/client.ts`), whose thread a slow close holds instead.
    */
   const arm = () => {
-    const wanted = new Map<string, string>();
-    for (const folder of [dir, ...foldersIn(dir, depth)]) {
-      const identity = identityOf(folder);
-      if (identity !== undefined) {
-        wanted.set(folder, identity);
-      }
-    }
+    const wanted = foldersToWatch(dir, depth);
+    armedFor = keyOf(wanted);
     for (const [folder, { identity, watcher }] of watchers) {
       if (wanted.get(folder) !== identity) {
         drop(folder, watcher);
@@ -201,6 +198,8 @@ function startWatching(
           soon();
         });
         watchers.set(folder, { identity, watcher });
+        // What landed in it before it was watched is not reported.
+        readAgain = true;
       } catch {
         // Gone between the listing and the watch: the read after this
         // finds out which.
@@ -227,7 +226,12 @@ function startWatching(
         }
         const first = last === undefined;
         if (now === last) {
-          if (rearm && now !== GONE) {
+          // A new folder with no file in it yet leaves the fingerprint as it
+          // was: a cloud drive makes one before it brings what goes in it.
+          if (
+            now !== GONE &&
+            (rearm || keyOf(foldersToWatch(dir, depth)) !== armedFor)
+          ) {
             rearm = false;
             arm();
           }
@@ -277,6 +281,27 @@ function startWatching(
     stopWaiting?.();
     unwatch();
   };
+}
+
+/** The folder and the folders in it, to `depth`, each with its identity. */
+function foldersToWatch(dir: string, depth: number): Map<string, string> {
+  const folders = new Map<string, string>();
+  for (const folder of [dir, ...foldersIn(dir, depth)]) {
+    const identity = identityOf(folder);
+    if (identity !== undefined) {
+      folders.set(folder, identity);
+    }
+  }
+  return folders;
+}
+
+/** One string for a set of folders, the same whatever order they are in. */
+function keyOf(folders: ReadonlyMap<string, string>): string {
+  return JSON.stringify(
+    [...folders]
+      .map(([folder, identity]) => `${identity} ${folder}`)
+      .toSorted(),
+  );
 }
 
 /** Which folder is at `folder` now, or nothing where none is. */

@@ -49,6 +49,7 @@ import {
 } from "../src/lib/chat/output-folder";
 import { openAsks } from "../src/lib/chat/open-asks";
 import { ChatReads } from "../src/lib/chat-reads";
+import { chatRecords } from "../src/lib/records/chat-records";
 import { getUsageSummary } from "../src/lib/usage-summary";
 import {
   getUsageSummaryFromMessages,
@@ -331,7 +332,7 @@ export interface RunMetrics {
    * characters of text they showed. The conversation's own, not its tasks'.
    */
   turns?: { chars: number; ms: number; tokens: number }[];
-  /** `duringWork` follow-ups sent after the turn ended instead of inside it. */
+  /** `duringWork` and `afterCharacters` follow-ups sent after the turn ended instead of inside it. */
   duringWorkMissed?: number;
   /**
    * Characters of assistant text in the run's own sessions: what the user
@@ -1025,6 +1026,8 @@ type FollowUp = FollowUpTiming &
   );
 
 interface FollowUpTiming {
+  /** Done once the reply being written has this many characters, still arriving. */
+  afterCharacters?: number;
   afterMs?: number;
   /**
    * Sent while the conversation's own agent is mid tool work: once it has
@@ -1054,6 +1057,17 @@ export function defineEval(evalCase: EvalCase): EvalCase {
 export function modelLabelFor(uri: string): string {
   const parsed = AIGatewayModelURI.parse(uri);
   return sanitizeCanonicalId(parsed.ok ? parsed.value.canonicalId : uri);
+}
+
+/** How many characters of a session's reply are still arriving. */
+async function arrivingCharacters(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+): Promise<number> {
+  const { live } = await chatRecords().read(chatId);
+  return _.sum([...(live.get(sessionId)?.parts.values() ?? [])], (part) =>
+    part.type === "text" ? part.text.length : 0,
+  );
 }
 
 /** Longer than a refresh may take: resolve, install and import check. */
@@ -2201,6 +2215,7 @@ export async function runEvals(
         );
         const isTimed = (followUp?: FollowUp) =>
           followUp?.afterMs !== undefined ||
+          followUp?.afterCharacters !== undefined ||
           followUp?.duringWork !== undefined ||
           followUp?.whileSummarizing === true;
         // Counted from each message sent, so a `duringWork` follow-up waits on
@@ -2320,6 +2335,20 @@ export async function runEvals(
             const first = await Promise.race([inFlight, turn]);
             workWaiter = undefined;
             if (first !== "in flight") {
+              duringWorkMissed += 1;
+            }
+          } else if (followUp.afterCharacters !== undefined) {
+            const characters = followUp.afterCharacters;
+            const written = async () => {
+              while ((await arrivingCharacters(id, sessionId)) < characters) {
+                await _.sleep(100);
+                if (!isWorking(workspace, id, sessionId)) {
+                  return "over";
+                }
+              }
+              return "written";
+            };
+            if ((await written()) === "over") {
               duringWorkMissed += 1;
             }
           } else if (followUp.whileSummarizing) {
@@ -2590,7 +2619,8 @@ export async function runEvals(
           ...(evalCase.followUps?.some(
             (followUp) =>
               typeof followUp !== "string" &&
-              (followUp.duringWork !== undefined ||
+              (followUp.afterCharacters !== undefined ||
+                followUp.duringWork !== undefined ||
                 followUp.whileSummarizing === true),
           )
             ? { duringWorkMissed }

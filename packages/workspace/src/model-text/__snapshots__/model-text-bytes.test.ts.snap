@@ -2692,6 +2692,10 @@ exports[`the exported text constants > timeNotice 1`] = `{}`;
 
 exports[`the exported text constants > turnNotes 1`] = `
 {
+  "CUT_OFF_NOTE": "
+<instrument-system-note>
+Your last reply was interrupted partway through. The user can still see what you wrote. Carry on from exactly where it stops, without repeating what is already there and without starting over.
+</instrument-system-note>",
   "LENGTH_NOTE": "
 <instrument-system-note>
 Your last reply was cut off at the output limit, mid-word. Carry on from exactly where it stops, without repeating what is already there and without starting over. Write less at a time.

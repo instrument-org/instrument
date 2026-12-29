@@ -132,6 +132,7 @@ import { TASK_AND_QUESTION_EVALS } from "./task-and-question";
 import { OFFLINE_NETWORK_EVALS } from "./offline-network";
 import { TASK_RELAYED_APPROVAL_EVALS } from "./task-relayed-approval";
 import { TASK_SESSION_EVALS } from "./task-sessions";
+import { CUT_OFF_REPLY_EVALS } from "./cut-off-reply";
 import { TASK_TABS_EVALS } from "./task-tabs";
 import { TASK_TABS_CATALOG_EVALS } from "./task-tabs-catalog";
 import { DOCUMENTS_FOLDER_EVALS } from "./documents-folder";
@@ -297,6 +298,7 @@ export const EVALS = [
   ...OFFLINE_NETWORK_EVALS,
   ...TASK_RELAYED_APPROVAL_EVALS,
   ...TASK_SESSION_EVALS,
+  ...CUT_OFF_REPLY_EVALS,
   ...TASK_TABS_EVALS,
   ...TASK_TABS_CATALOG_EVALS,
   ...OPEN_ACCOUNT_TAB_EVALS,

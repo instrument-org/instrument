@@ -43,6 +43,7 @@ export function useShellWays({
   defaultModelChoice,
   defaultModelURI,
   discardDraft,
+  givesWay,
   groups,
   place,
   reopenClosed,
@@ -63,6 +64,7 @@ export function useShellWays({
   defaultModelChoice: Shell["defaultModelChoice"];
   defaultModelURI: Shell["defaultModelURI"];
   discardDraft: Shell["discardDraft"];
+  givesWay: Reopens["givesWay"];
   groups: ReturnType<typeof useTabGroupActions>;
   place: ReturnType<typeof placeOfHref>;
   reopenClosed: Reopens["reopenClosed"];
@@ -157,11 +159,21 @@ export function useShellWays({
       lightTab(tab);
     }
   };
-  const startChatWith = (words: string) => {
+  const startChatWith: Shell["startChatWith"] = (words, { from } = {}) => {
     const now = Date.now();
     const id = ulid();
     store.set(createDraftAtom, { createdAt: now, id, updatedAt: now, words });
-    const group = groups.make({ href: newChatHref(id), project: null });
+    const leaving = givesWay(from) ? from : undefined;
+    const group = groups.make({
+      href: newChatHref(id),
+      project: null,
+      ...(leaving === undefined
+        ? {}
+        : { place: { after: leaving }, replace: true }),
+    });
+    if (leaving !== undefined) {
+      groups.closeAll([leaving], group);
+    }
     const tab = store
       .get(windowTabsAtom)
       .tabs.find((each) => each.group === group);
@@ -237,7 +249,7 @@ export function useShellWays({
     // A group that is only the project's page, untouched, comes up; else the
     // page opens as a new group in the project's well. A project page among
     // a group's chats, as a new tab there opens, is that group's work.
-    openProject: (projectId) => {
+    openProject: (projectId, { from } = {}) => {
       const boxes = store.get(newChatBoxesAtom);
       const open = blankProjectPageGroup(
         store.get(windowTabsAtom),
@@ -252,10 +264,12 @@ export function useShellWays({
         },
       );
       if (open === undefined) {
-        groups.openNew(projectId);
+        groups.openNew(projectId, {
+          leaving: givesWay(from) ? from : undefined,
+        });
         return;
       }
-      groups.show(open);
+      showGroup(open, from === undefined ? {} : { from });
     },
     openTabGroupCopy,
     openProjectInFiles: (project) => {

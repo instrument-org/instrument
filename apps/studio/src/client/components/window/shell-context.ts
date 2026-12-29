@@ -69,14 +69,16 @@ export interface WindowShell {
   /**
    * Starts a chat with the words, as a new tab's box starts one: in a tab
    * group of its own, sent on the default model. With no default model yet,
-   * the words wait in the new chat's box.
+   * the words wait in the new chat's box. `from`, the group it was asked in,
+   * closes behind it when that is only a blank new tab.
    */
-  startChatWith: (words: string) => void;
+  startChatWith: (words: string, options?: { from?: string }) => void;
   /**
    * Brings up a project's page, by its id: a new tab whose new chat is filed
    * under it, in its well where it is pinned. One already open comes up.
+   * `from` is as in `startChatWith`.
    */
-  openProject: (projectId: string) => void;
+  openProject: (projectId: string, options?: { from?: string }) => void;
   /** Opens a project's folder in Files. */
   openProjectInFiles: (project: Project) => void;
   /** Says a chat's transcript has what it was started with, so `sentWords` can let go of it. */

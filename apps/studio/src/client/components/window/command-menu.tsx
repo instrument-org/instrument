@@ -518,6 +518,10 @@ export function useCommandMenuRows({
 
   // What the tab up on the side with the keyboard offers, under what it is.
   const { frontTab, titleOfTab } = sources;
+  // The tab group a pick is made in, which closes behind the pick when it is
+  // only a blank new tab.
+  const pickedFrom =
+    frontTab?.group === undefined ? {} : { from: frontTab.group };
   const front = useFrontTabActions({
     chats,
     tab: frontTab,
@@ -1059,7 +1063,7 @@ export function useCommandMenuRows({
     label: "Start a chat",
     ranges: null,
     run: () => {
-      shell.startChatWith(words);
+      shell.startChatWith(words, pickedFrom);
     },
     type: "item",
   };
@@ -1256,7 +1260,7 @@ export function useCommandMenuRows({
                   label: titleOfTab(entry.tab),
                   ranges,
                   run: () => {
-                    shell.reopenClosed(entry.id);
+                    shell.reopenClosed(entry.id, pickedFrom);
                   },
                   type: "item",
                 }),
@@ -1889,7 +1893,7 @@ export function useCommandMenuRows({
       label: project.name,
       ranges,
       run: () => {
-        shell.openProject(project.id);
+        shell.openProject(project.id, pickedFrom);
       },
       type: "item",
     };

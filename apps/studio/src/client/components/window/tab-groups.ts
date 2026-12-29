@@ -766,9 +766,13 @@ export function useTabGroupActions() {
    * New, as the person asks for it: a group made at the top of the list,
    * up with its box's keyboard, as a new tab always is. Asked over an empty
    * new chat, the composer that comes up glints. New in a project lists the
-   * group in it and opens the project's page in it.
+   * group in it and opens the project's page in it. `leaving`, the group it
+   * was asked in where that one gives way to it, closes behind it.
    */
-  const openNew = (project?: string) => {
+  const openNew = (
+    project?: string,
+    { leaving }: { leaving?: string | undefined } = {},
+  ) => {
     const asked = askNew(
       emptyNewChatUp(store.get(windowTabsAtom), groupUp())?.id,
       {
@@ -780,8 +784,11 @@ export function useTabGroupActions() {
         ? {}
         : { href: newChatHref(undefined, { project }) }),
       project: project ?? null,
-      returns: "once",
+      ...(leaving === undefined ? { returns: "once" } : { replace: true }),
     });
+    if (leaving !== undefined) {
+      closeAll([leaving], group);
+    }
     const tab = selectedTabIn(store.get(windowTabsAtom), group)?.id;
     asked.made(tab);
     if (asked.glints) {

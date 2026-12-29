@@ -1,3 +1,4 @@
+import { createPayloadAlarms } from "@instrument-org/shared/rpc-payload-alarms";
 import { mapEventIterator } from "@orpc/client";
 import { type SupportedMessagePort } from "@orpc/client/message-port";
 
@@ -66,7 +67,8 @@ const captureWindowCallErrors: ServedCallInterceptor = async ({
  * for it, named by its `webContents` id, which every call from the port
  * carries in its context: the id comes from the grant, never from a call.
  * Each call is noted for the host's stall monitor and as a breadcrumb, and
- * what it sends the window is added to the payload totals.
+ * what it sends the window is added to the payload totals and held to the
+ * limits past which main's log has a warning (`createPayloadAlarms`).
  * Once the port closes, as when the window closes or loads again, every
  * call it was making sees its signal abort.
  */
@@ -74,12 +76,30 @@ export function serveWindowPort(
   port: SupportedMessagePort,
   webContentsId: number,
 ): void {
-  serveOnPort(windowRouter, port, hostCallContext(webContentsId), {
-    interceptors: [
-      trackCallsForStalls,
-      breadcrumbCalls,
-      meterPayloads,
-      captureWindowCallErrors,
-    ],
+  const alarms = createPayloadAlarms({
+    warn: (line) => {
+      console.warn(line);
+    },
+    window: webContentsId,
   });
+  const { closed } = serveOnPort(
+    windowRouter,
+    port,
+    hostCallContext(webContentsId),
+    {
+      interceptors: [
+        trackCallsForStalls,
+        breadcrumbCalls,
+        meterPayloads(alarms),
+        captureWindowCallErrors,
+      ],
+    },
+  );
+  closed.addEventListener(
+    "abort",
+    () => {
+      alarms.closed();
+    },
+    { once: true },
+  );
 }

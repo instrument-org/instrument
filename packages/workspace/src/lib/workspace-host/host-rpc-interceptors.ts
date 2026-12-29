@@ -1,5 +1,6 @@
 import { type CaptureExceptionFunction } from "@instrument-org/shared";
 import { type Breadcrumb } from "@instrument-org/shared/exceptions";
+import { type PayloadAlarms } from "@instrument-org/shared/rpc-payload-alarms";
 import { mapEventIterator } from "@orpc/client";
 
 import { isStream, type ServedCallInterceptor } from "./link";
@@ -169,30 +170,71 @@ export function estimatedBytes(value: unknown): number {
   return bytes;
 }
 
-function count(path: string, value: unknown) {
+function count(path: string, bytes: number) {
   const key = sent.has(path) || sent.size < MAX_PATHS ? path : OTHER;
   const totals = sent.get(key) ?? { bytes: 0, messages: 0 };
-  totals.bytes += estimatedBytes(value);
+  totals.bytes += bytes;
   totals.messages += 1;
   sent.set(key, totals);
 }
 
-/** Adds up what each call's answer, and each item of a stream it answers, sends the caller, by procedure. */
-export const meterPayloads: ServedCallInterceptor = async ({ next, path }) => {
-  const output = await next();
-  const dotted = path.join(".");
-  if (!isStream(output)) {
-    count(dotted, output);
-    return output;
-  }
-  return mapEventIterator(output, {
-    error: (error) => Promise.resolve(error),
-    value: (item) => {
-      count(dotted, item);
-      return Promise.resolve(item);
+/**
+ * Adds up what each call's answer, and each item of a stream it answers,
+ * sends the caller, by procedure, and tells one window's `alarms` of each
+ * and of the streams it has open, for the warnings main's own port to that
+ * window gives (`rpc-payloads.ts` in Studio).
+ */
+export function meterPayloads(alarms: PayloadAlarms): ServedCallInterceptor {
+  return async ({ next, path }) => {
+    const output = await next();
+    const dotted = path.join(".");
+    const note = (value: unknown) => {
+      const bytes = estimatedBytes(value);
+      count(dotted, bytes);
+      alarms.sent(dotted, bytes);
+    };
+    if (!isStream(output)) {
+      note(output);
+      return output;
+    }
+    alarms.opened(dotted);
+    return mapEventIterator(
+      whenOver(output, () => {
+        alarms.ended(dotted);
+      }),
+      {
+        error: (error) => Promise.resolve(error),
+        value: (item) => {
+          note(item);
+          return Promise.resolve(item);
+        },
+      },
+    );
+  };
+}
+
+/**
+ * `stream`, calling `over` once it ends. `mapEventIterator` returns the
+ * iterator it reads however that comes: read to its end, failed, or given up
+ * by the caller.
+ */
+function whenOver(
+  stream: AsyncIteratorObject<unknown>,
+  over: () => void,
+): AsyncIteratorObject<unknown> {
+  const watched: AsyncIteratorObject<unknown> = {
+    [Symbol.asyncDispose]: async () => {
+      await watched.return?.();
     },
-  });
-};
+    [Symbol.asyncIterator]: () => watched,
+    next: () => stream.next(),
+    return: async (value) => {
+      over();
+      return (await stream.return?.(value)) ?? { done: true, value };
+    },
+  };
+  return watched;
+}
 
 /** How often the payload totals are logged. */
 const PAYLOAD_LOG_EVERY_MS = 5 * 60_000;

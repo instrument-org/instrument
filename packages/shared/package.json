@@ -41,6 +41,7 @@
     "./project-marks": "./src/project-marks.ts",
     "./repeat-limiter": "./src/repeat-limiter.ts",
     "./retry-after": "./src/retry-after.ts",
+    "./rpc-payload-alarms": "./src/rpc-payload-alarms.ts",
     "./secrets": "./src/secrets.ts",
     "./service-pace": "./src/service-pace.ts",
     "./skill-mention": "./src/skill-mention.ts",

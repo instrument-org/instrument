@@ -113,32 +113,29 @@ const textOf = (message: Shown) =>
   message.parts.find((part) => part.type === "text")?.text;
 
 /**
- * The pending prompts still waiting, in the order sent: each one gives way to
- * the first stored user message with its words that was not there when it was
- * sent, and no stored message stands in for two, so the same words sent twice
- * wait for two. `pending` itself while none has, so a render that settles
- * nothing hands on the same array.
+ * The stored copy of each pending prompt that has one, by the copy's id: the
+ * first stored user message with its words that was not there when it was
+ * sent. No stored message stands in for two, so the same words sent twice
+ * wait for two.
  */
-export function unsettledPrompts(
-  pending: PendingPrompt[],
+export function settledPrompts(
+  pending: readonly PendingPrompt[],
   messages: readonly Shown[],
-): PendingPrompt[] {
-  const claimed = new Set<StoreId.Message>();
-  const waiting = pending.filter((entry) => {
+): Map<StoreId.Message, PendingPrompt> {
+  const settled = new Map<StoreId.Message, PendingPrompt>();
+  for (const entry of pending) {
     const text = textOf(entry.message);
     const stored = messages.find(
       (message) =>
         message.role === "user" &&
         message.metadata.sessionId === entry.message.metadata.sessionId &&
         !entry.seen.has(message.id) &&
-        !claimed.has(message.id) &&
+        !settled.has(message.id) &&
         textOf(message) === text,
     );
     if (stored) {
-      claimed.add(stored.id);
-      return false;
+      settled.set(stored.id, entry);
     }
-    return true;
-  });
-  return waiting.length === pending.length ? pending : waiting;
+  }
+  return settled;
 }

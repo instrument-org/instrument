@@ -1,3 +1,5 @@
+import { CARRY_EASING, CARRY_MS, carryWords } from "@/client/lib/carry";
+
 import { scrollTopOf } from "./layout-top";
 import {
   type ScrollGeometry,
@@ -42,10 +44,6 @@ const SCROLL_KEYS = new Set([
 
 /** How long a send waits for its message to be drawn before its slide is dropped. */
 const SLIDE_WAIT_MS = 5000;
-/** How long the transcript takes to carry a message just sent up to where it rests. */
-const SLIDE_MS = 360;
-/** The curve the transcript's other motion moves on: quick to answer, slow to land. */
-const SLIDE_EASING = "cubic-bezier(0.32, 0.72, 0, 1)";
 /** Below this there is nothing to see move. */
 const SLIDE_MIN_PX = 4;
 /** The room left between an element brought back into view and the transcript's edge. */
@@ -122,6 +120,8 @@ export class ScrollOwner {
   private seen: { height: number; showedEnd: boolean; width: number } | null =
     null;
   private slideArmed = false;
+  /** Where the words of the message on its way stood in the box, to carry it from. */
+  private wordsFrom: { left: number; top: number } | undefined;
   private slideArmedTimer = 0;
   private slide: Animation | null = null;
   private scrollable: Scrollable = { end: false, start: false };
@@ -387,8 +387,13 @@ export class ScrollOwner {
     }
   };
 
-  /** Animates the move to the next message the person sends, called before it is drawn. */
-  armSlide = () => {
+  /**
+   * Animates the move to the next message the person sends, called before it
+   * is drawn. `wordsFrom` is where its words stand in the box, which the
+   * message then comes from.
+   */
+  armSlide = (wordsFrom?: { left: number; top: number }) => {
+    this.wordsFrom = wordsFrom;
     this.returning = null;
     this.slideArmed = !window.matchMedia("(prefers-reduced-motion: reduce)")
       .matches;
@@ -741,6 +746,11 @@ export class ScrollOwner {
       this.slideArmed = false;
       window.clearTimeout(this.slideArmedTimer);
       this.startSlide(viewport.scrollTop - before);
+      if (this.wordsFrom) {
+        // Read with the slide begun, on whose curve it moves too, so the two
+        // add up to a straight line from the box.
+        carryWords(element, this.wordsFrom);
+      }
     }
   }
 
@@ -774,7 +784,7 @@ export class ScrollOwner {
     this.root?.toggleAttribute("data-sliding", true);
     this.slide = content.animate(
       { transform: [`translateY(${shown.toString()}px)`, "translateY(0)"] },
-      { duration: SLIDE_MS, easing: SLIDE_EASING },
+      { duration: CARRY_MS, easing: CARRY_EASING },
     );
     this.slide.onfinish = () => {
       this.slide = null;

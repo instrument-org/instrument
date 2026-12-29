@@ -258,6 +258,7 @@ export function MessageBubble({
           )}
         </div>
         <div
+          data-sent-bubble=""
           className={cn(
             "relative max-w-[80%] rounded-2xl px-3.5 py-2 text-foreground transition-opacity",
             TONES[tone].fill,

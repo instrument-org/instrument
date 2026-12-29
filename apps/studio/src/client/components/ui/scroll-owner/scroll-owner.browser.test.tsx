@@ -19,10 +19,15 @@ import {
 const PEEK = 80;
 const PADDING = 16;
 
-let send: (options?: { armed: boolean }) => void = noop;
+type Arming = ReturnType<typeof useMessageScroller>["armSlide"];
+
+let send: (options?: {
+  armed: boolean;
+  wordsFrom?: Parameters<Arming>[0];
+}) => void = noop;
 let grow: (by?: number) => void = noop;
 
-function Arm({ armRef }: { armRef: RefObject<() => void> }) {
+function Arm({ armRef }: { armRef: RefObject<Arming> }) {
   const { armSlide } = useMessageScroller();
   useLayoutEffect(() => {
     armRef.current = armSlide;
@@ -30,14 +35,14 @@ function Arm({ armRef }: { armRef: RefObject<() => void> }) {
   return null;
 }
 
-const armRef: RefObject<() => void> = { current: noop };
+const armRef: RefObject<Arming> = { current: noop };
 
 function Harness() {
   const [sent, setSent] = useState(2);
   const [reply, setReply] = useState(40);
-  send = ({ armed } = { armed: true }) => {
+  send = ({ armed, wordsFrom } = { armed: true }) => {
     if (armed) {
-      armRef.current();
+      armRef.current(wordsFrom);
     }
     setSent((count) => count + 1);
   };
@@ -62,7 +67,11 @@ function Harness() {
                   data-sent
                   scrollAnchor
                   style={{ height: 40 }}
-                />
+                >
+                  <div data-sent-bubble style={{ marginLeft: 200 }}>
+                    <div data-slot="user-message-content">Words</div>
+                  </div>
+                </MessageScrollerItem>
                 <MessageScrollerItem
                   style={{ height: index === sent - 1 ? reply : 600 }}
                 />
@@ -634,4 +643,38 @@ it("brings a row wholly out of view back by the least move, and leaves one partl
   await frames(50);
   expect(place(rows[0]).top).toBeGreaterThanOrEqual(0);
   expect(place(rows[0]).top).toBeLessThan(50);
+});
+
+it("brings the message sent straight from where its words stood in the box", async () => {
+  await renderInBrowser(<Harness />);
+  await frames(100);
+  const wordsFrom = { left: 30, top: 380 };
+  send({ armed: true, wordsFrom });
+  await vi.waitFor(() => {
+    expect(isSliding()).toBe(true);
+  });
+  const words = [
+    ...document.querySelectorAll("[data-slot=user-message-content]"),
+  ].at(-1);
+  const moving = document.getAnimations();
+  const at = (time: number) => {
+    for (const each of moving) {
+      each.pause();
+      each.currentTime = time;
+    }
+    const rect = words?.getBoundingClientRect();
+    return { left: rect?.left ?? 0, top: rect?.top ?? 0 };
+  };
+  const start = at(0);
+  expect(start.left).toBeCloseTo(wordsFrom.left, 0);
+  expect(start.top).toBeCloseTo(wordsFrom.top, 0);
+  const middle = at(120);
+  const end = at(359.9);
+  // On the line between the two all the way, the slide under it included.
+  const share = (middle.left - start.left) / (end.left - start.left);
+  expect(share).toBeGreaterThan(0.2);
+  expect((middle.top - start.top) / (end.top - start.top)).toBeCloseTo(
+    share,
+    1,
+  );
 });

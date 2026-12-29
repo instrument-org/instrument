@@ -126,6 +126,8 @@ import {
   type RefObject,
 } from "react";
 import { toast } from "@/client/lib/toast";
+import { wordsSpot } from "@/client/lib/carry";
+import { useArrivalFromNewTab } from "./use-arrival-from-new-tab";
 
 import { useChatNote } from "../billing/chat-note";
 import { ComposerDraftContext } from "../composer-draft-context";
@@ -221,7 +223,7 @@ import { chatHref, newChatHref } from "@/shared/window/window-href";
 import {
   type PendingPrompt,
   pendingPrompt,
-  unsettledPrompts,
+  settledPrompts,
   withSentSwitch,
 } from "./pending-prompts";
 import { TURN_GAP } from "../transcript/row-gaps";
@@ -433,6 +435,12 @@ export function ChatConversation({
     useModelPickerOpener(promptInputRef);
   const [composerDictating, setComposerDictating] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLDivElement>(null);
+  const arrivingWords = useArrivalFromNewTab({
+    columnRef: composerRef,
+    contentRef,
+    sentPrompt,
+  });
   const conversationRef = useRef<HTMLDivElement>(null);
   const [isFindOpen, setFindOpen] = useState(false);
   const isCardOn = useAtomValue(featuresAtom).chat_files;
@@ -471,7 +479,8 @@ export function ChatConversation({
     }
   }, [isFindOpen]);
   const [isFollowingSubmit, setIsFollowingSubmit] = useState(false);
-  const slideToSentRef = useRef<() => void>(noop);
+  const slideToSentRef =
+    useRef<ReturnType<typeof useMessageScroller>["armSlide"]>(noop);
 
   // Taken apart, since the result is a new object every render and
   // `mutateAsync` is the same function throughout. Each send goes through
@@ -611,9 +620,25 @@ export function ChatConversation({
   // What was sent and is not stored yet, drawn after what is: see PendingPrompt.
   const [pending, setPending] = useState<PendingPrompt[]>([]);
   const [sentSwitch, setSentSwitch] = useState<PendingPrompt>();
-  const unsettled = unsettledPrompts(pending, messages);
-  if (unsettled.length !== pending.length) {
+  // The key each sent message was drawn under before it was stored, which its
+  // stored copy goes on with, so the element on its way up stays the same one.
+  const [turnKeys, setTurnKeys] = useState<ReadonlyMap<string, string>>(
+    () => new Map(),
+  );
+  const settled = settledPrompts(pending, messages);
+  let unsettled = pending;
+  if (settled.size > 0) {
+    const stored = new Set(settled.values());
+    unsettled = pending.filter((entry) => !stored.has(entry));
     setPending(unsettled);
+    setTurnKeys(
+      new Map([
+        ...turnKeys,
+        ...[...settled].map(
+          ([storedId, { message }]) => [storedId, message.id] as const,
+        ),
+      ]),
+    );
   }
   const isWaitingToSettle = unsettled.length > 0;
   const { data: modelsData } = useModelList();
@@ -702,6 +727,7 @@ export function ChatConversation({
     },
   );
   const isSentStored = sentPrompt !== undefined && messages.length > 0;
+  const shownSentPrompt = messages.length === 0 ? sentPrompt : arrivingWords;
   const noteSentStored = useEffectEvent(() => {
     onSentStored?.();
   });
@@ -966,7 +992,6 @@ export function ChatConversation({
 
   const isActiveTab = useIsActiveTab();
   const filesHref = useFilesStartHref();
-  const composerRef = useRef<HTMLDivElement>(null);
   // The chat's height, for the question's choices to stop at a share of it
   // and scroll: a length the composer's own column, which grows with them,
   // cannot give. Set on the element rather than through state, so a pane
@@ -2074,6 +2099,7 @@ export function ChatConversation({
             });
           }
         };
+        const wordsFrom = wordsSpot(composerRef.current);
         promptInputRef.current?.clear();
         setShownVersion(undefined);
         // Submitting is a request to watch what happens next. The message's turn
@@ -2085,7 +2111,7 @@ export function ChatConversation({
         // nothing of it to draw yet nor any reply to follow.
         if (!sendsWhenDone) {
           setIsFollowingSubmit(true);
-          slideToSentRef.current();
+          slideToSentRef.current(wordsFrom);
         }
         const marked = asks?.read();
         const links = outgoing === undefined ? [] : (replyLinks?.links ?? []);
@@ -2308,10 +2334,10 @@ export function ChatConversation({
                     ...(isCardBeside && CARD_TABLE_ROOM),
                   }}
                 >
-                  {sentPrompt !== undefined && messages.length === 0 ? (
+                  {shownSentPrompt !== undefined ? (
                     <SentPrompt
                       sessionId={selectedSessionId}
-                      text={sentPrompt}
+                      text={shownSentPrompt}
                     />
                   ) : isLoadingMessages ? (
                     <ChatLoading />
@@ -2385,6 +2411,7 @@ export function ChatConversation({
                                   }
                                   isLoadingOlder={messagesQuery.isLoadingOlder}
                                   isRunning={isTranscriptRunning}
+                                  turnKeys={turnKeys}
                                   keptOpen={keptTranscript.open}
                                   messages={transcriptMessages}
                                   olderTurns={messagesQuery.data?.olderTurns}
@@ -2446,7 +2473,11 @@ export function ChatConversation({
                   gradient rather than a viewport mask, so the scrollbar stays
                   crisp. The column is centered and padded, so its text stays
                   fully within the fade. */}
-                  <div className="absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-background to-transparent" />
+                  {/* Under words alone the foot stands right below them, where the
+                  fade would lie over them as they come up from the box. */}
+                  {shownSentPrompt === undefined && (
+                    <div className="absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-background to-transparent" />
+                  )}
                   <div className="absolute inset-x-0 bottom-4 flex justify-center">
                     <JumpToLatest
                       badge={badge ?? undefined}
@@ -2636,7 +2667,7 @@ function TranscriptStream({
   ...props
 }: ComponentProps<typeof Transcript> & {
   /** What a send calls, so the move to its message animates. */
-  slideToSentRef: RefObject<() => void>;
+  slideToSentRef: RefObject<ReturnType<typeof useMessageScroller>["armSlide"]>;
 }) {
   const { armSlide, releaseAutoScroll } = useMessageScroller();
   useLayoutEffect(() => {

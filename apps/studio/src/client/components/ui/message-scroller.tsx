@@ -40,7 +40,7 @@ function useBringBackIntoView(): ((element: HTMLElement) => void) | undefined {
 
 /** The commands a transcript's controls reach the scroller through. */
 function useMessageScroller(): {
-  armSlide: () => void;
+  armSlide: ScrollOwner["armSlide"];
   open: () => void;
   releaseAutoScroll: () => void;
   scrollToEnd: (options?: { behavior?: ScrollBehavior }) => boolean;

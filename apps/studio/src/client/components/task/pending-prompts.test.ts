@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   pendingPrompt,
-  unsettledPrompts,
+  settledPrompts,
   withSentSwitch,
 } from "./pending-prompts";
 
@@ -66,30 +66,37 @@ describe("pendingPrompt", () => {
   });
 });
 
-describe("unsettledPrompts", () => {
-  it("keeps a prompt until its stored copy arrives", () => {
+describe("settledPrompts", () => {
+  it("finds a prompt's stored copy once it arrives", () => {
     const before = [stored("earlier")];
     const entry = send(before, "hi");
-    expect(unsettledPrompts([entry], before)).toEqual([entry]);
-    expect(unsettledPrompts([entry], [...before, stored("hi")])).toEqual([]);
+    const copy = stored("hi");
+    expect(settledPrompts([entry], before).size).toBe(0);
+    expect([...settledPrompts([entry], [...before, copy])]).toEqual([
+      [copy.id, entry],
+    ]);
   });
 
   it("is not settled by the same words said before it was sent, or by the reply", () => {
     const before = [stored("ok")];
     const entry = send(before, "ok");
     expect(
-      unsettledPrompts([entry], [...before, stored("ok", "assistant")]),
-    ).toEqual([entry]);
+      settledPrompts([entry], [...before, stored("ok", "assistant")]).size,
+    ).toBe(0);
   });
 
   it("waits for one stored copy per send of the same words", () => {
     const first = send([], "again");
     const second = send([], "again");
-    const once = [stored("again")];
-    expect(unsettledPrompts([first, second], once)).toEqual([second]);
-    expect(
-      unsettledPrompts([first, second], [...once, stored("again")]),
-    ).toEqual([]);
+    const one = stored("again");
+    const two = stored("again");
+    expect([...settledPrompts([first, second], [one])]).toEqual([
+      [one.id, first],
+    ]);
+    expect([...settledPrompts([first, second], [one, two])]).toEqual([
+      [one.id, first],
+      [two.id, second],
+    ]);
   });
 });
 

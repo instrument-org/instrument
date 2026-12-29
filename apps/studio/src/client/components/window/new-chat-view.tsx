@@ -64,6 +64,7 @@ import { type TypedPath } from "@/shared/typed-path";
 import { projectCommand } from "@/client/lib/app-commands";
 import { webSearchUrl } from "@/shared/resolve-url-or-search";
 import { toast } from "@/client/lib/toast";
+import { noteNewTabLeft } from "@/client/components/task/use-arrival-from-new-tab";
 import { targetOfAddress } from "@/shared/bookmark-address";
 import { hrefOfTarget } from "@/client/bookmarks/open-address";
 import { APP_NAME } from "@instrument-org/shared";
@@ -595,7 +596,9 @@ export function NewChatView({
   // so they show no list until then. The editor takes a paste, a drop and a
   // cut itself, so those come with no beforeinput and are listened for too.
   const [isEditedHere, setEditedHere] = useState(false);
+  const columnRef = useRef<HTMLDivElement>(null);
   const noteEdits = (composer: HTMLDivElement | null) => {
+    columnRef.current = composer;
     if (composer === null) {
       return undefined;
     }
@@ -1289,6 +1292,7 @@ export function NewChatView({
           onSubmit={(sending) => {
             const send = { ...sending, files: staging.filesOf(sending.files) };
             cancelWords(newChatWordsKey(tabId));
+            noteNewTabLeft(send.prompt, columnRef.current);
             const id = draft?.id ?? makeDraft({ tabId, words: send.prompt });
             sentHere.current = id;
             // The screen stays as it was sent, the words and the project

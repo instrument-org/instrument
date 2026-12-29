@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { fileJournal, identityOf } from "@/electron-main/lib/file-journal";
+import { rememberFileId } from "@/electron-main/lib/open-file-moves";
 
 import { MAX_WHOLE_READ_BYTES } from "@/electron-main/lib/whole-read-limit";
 
@@ -76,6 +77,7 @@ vi.mock("@/electron-main/stores/machine/preferences", () => ({
 const aliasTargets = new Map<string, string>();
 // Whether the Mac's own Trash call refuses, as it does in iCloud Drive, and
 // what NSWorkspace and Finder do after it, which a test sets.
+const movedFile = vi.hoisted(() => ({ now: undefined as string | undefined }));
 const mac = vi.hoisted(() => ({
   finder: vi.fn<(at: string) => Promise<string>>(),
   recycle: vi.fn<(at: string) => Promise<null>>(),
@@ -92,6 +94,7 @@ vi.mock("@/electron-main/lib/mac-native", () => {
     finderEntries: () => Promise.resolve([]),
     renameExclusive: () => Promise.resolve(false),
     pasteboardFiles: () => Promise.resolve(clipboardState.pasteboard),
+    pathOfFileId: () => Promise.resolve(movedFile.now),
     TrashNoPermissionError,
     recycleItem: mac.recycle,
     trashItem: () =>
@@ -446,6 +449,32 @@ it("lets only one of two writers holding the same version write", async () => {
   expect(results.filter((r) => r.ok)).toHaveLength(1);
   expect(lost).toMatchObject({ content: winner, ok: false });
   expect(await fs.readFile(file, "utf8")).toBe(winner);
+});
+
+it("writes an edit to a file moved since it was opened where the file is now, unless that is the app's own data", async () => {
+  const opened = path.join(dir, "opened.md");
+  const moved = path.join(dir, "moved.md");
+  await fs.writeFile(opened, "text");
+  const { version } = await call(files.read, { path: opened }, options);
+  rememberFileId(opened, await fs.stat(opened));
+  await fs.rename(opened, moved);
+  movedFile.now = moved;
+  const save = () =>
+    call(
+      files.write,
+      { baseVersion: version, content: "typed", path: opened },
+      options,
+    );
+  closedFolders.push(moved);
+  await expect(save()).rejects.toMatchObject({ code: "FORBIDDEN" });
+  expect(await call(files.movedTo, { path: opened }, options)).toBeNull();
+  closedFolders.length = 0;
+  expect(await call(files.movedTo, { path: opened }, options)).toBe(moved);
+  expect(await save()).toMatchObject({ ok: true });
+  expect(await fs.readFile(moved, "utf8")).toBe("typed");
+  // The save put a new file there, which the tab still on the old path follows.
+  expect(await call(files.movedTo, { path: opened }, options)).toBe(moved);
+  await expect(fs.stat(opened)).rejects.toMatchObject({ code: "ENOENT" });
 });
 
 it("writes a binary edit only over the version it read", async () => {

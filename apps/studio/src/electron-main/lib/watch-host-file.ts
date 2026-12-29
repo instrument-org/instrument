@@ -1,6 +1,8 @@
 import fsSync from "node:fs";
 import fs from "node:fs/promises";
 
+import { rememberFileId } from "./open-file-moves";
+
 /**
  * How often the stat runs. A file the person is looking at changing "within a
  * second" is what this is for.
@@ -43,7 +45,12 @@ export async function* watchHostFile({
   const read = async () => {
     try {
       const stats = await fs.stat(path);
-      return stats.isFile() ? { modifiedAt: stats.mtimeMs } : null;
+      if (!stats.isFile()) {
+        return null;
+      }
+      // For finding it again should it move (`whereFileMoved`).
+      rememberFileId(path, stats);
+      return { modifiedAt: stats.mtimeMs };
     } catch {
       return null;
     }

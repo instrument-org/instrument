@@ -23,6 +23,8 @@
 #include <objc/message.h>
 #include <objc/runtime.h>
 #include <stdio.h>
+#include <sys/fsgetpath.h>
+#include <sys/mount.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -697,6 +699,29 @@ static napi_value caseSensitivity(napi_env env, napi_callback_info info) {
   });
 }
 
+/// Where the file with an id (its inode number) is now, on the disk a folder
+/// is on: a file keeps its id through a rename or a move on its disk.
+static napi_value pathOfFileId(napi_env env, napi_callback_info info) {
+  NSArray *args = stringArguments(env, info, 2);
+  NSString *folder = args.count > 0 && args[0] != NSNull.null ? args[0] : nil;
+  NSString *fileId = args.count > 1 && args[1] != NSNull.null ? args[1] : nil;
+  return answer(env, ^(Done done) {
+    if (folder == nil || fileId == nil) {
+      done(@{@"error" : @"a folder and a file id are required"});
+      return;
+    }
+    struct statfs disk;
+    char path[PATH_MAX];
+    if (statfs(folder.fileSystemRepresentation, &disk) != 0 ||
+        fsgetpath(path, sizeof(path), &disk.f_fsid, strtoull(fileId.UTF8String, NULL, 10)) < 0) {
+      done(@{@"error" : @(strerror(errno))});
+      return;
+    }
+    NSString *found = [NSString stringWithUTF8String:path];
+    done(found != nil ? @{@"path" : found} : @{@"error" : @"the path is not text"});
+  });
+}
+
 /// Whether iCloud keeps a path in step (NSURLIsUbiquitousItemKey), as the
 /// system itself says: Documents is one while iCloud syncs Desktop and
 /// Documents. Asks after the path alone, never what is in it.
@@ -1212,6 +1237,7 @@ static const struct {
     {"dragFiles", dragFiles},
     {"renameExclusive", renameExclusive},
     {"caseSensitivity", caseSensitivity},
+    {"pathOfFileId", pathOfFileId},
     {"isUbiquitousItem", isUbiquitousItem},
     {"trashItem", trashItem},
     {"recycleItem", recycleItem},

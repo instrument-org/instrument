@@ -124,6 +124,7 @@ interface MacCalls {
   notificationStatus: [];
   openWithApps: [path: string];
   pasteboardFiles: [];
+  pathOfFileId: [folder: string, fileId: string];
   preventActivation: [windowNumber: number];
   promptOnScreen: [];
   renameExclusive: [from: string, to: string];
@@ -454,6 +455,27 @@ export async function caseSensitivity(
   return answer === undefined || "error" in answer
     ? undefined
     : answer.caseSensitive;
+}
+
+/**
+ * Where the file with an id (its inode number) is now, on the disk `folder`
+ * is on. Undefined when it has been deleted, off macOS, on a disk that finds
+ * no file by its id, and in a build without the module or without the call.
+ */
+export async function pathOfFileId(
+  folder: string,
+  fileId: string,
+): Promise<string | undefined> {
+  if (!loadModule()?.pathOfFileId) {
+    return undefined;
+  }
+  const answer = await ask(
+    "pathOfFileId",
+    orFailed(z.object({ path: z.string() })),
+    folder,
+    fileId,
+  );
+  return answer === undefined || "error" in answer ? undefined : answer.path;
 }
 
 /**

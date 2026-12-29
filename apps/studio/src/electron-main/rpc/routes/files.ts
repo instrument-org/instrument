@@ -87,6 +87,10 @@ import { CloudServiceSchema } from "@instrument-org/workspace/cloud-service";
 import { isDataless, presenceOf } from "@/electron-main/lib/dataless";
 import { iCloudFileState } from "@/electron-main/lib/icloud-file";
 import { findImage, findLinked } from "@/electron-main/lib/vault-images";
+import {
+  rememberReplaced,
+  whereFileMoved,
+} from "@/electron-main/lib/open-file-moves";
 import { watchHostFile } from "@/electron-main/lib/watch-host-file";
 import { base } from "@/electron-main/rpc/base";
 import {
@@ -1076,18 +1080,16 @@ function versionOf(text: string) {
  */
 async function writeWhole(filePath: string, content: Uint8Array) {
   const target = await fs.realpath(filePath).catch(() => filePath);
-  const mode = await fs.stat(target).then(
-    (stats) => stats.mode & 0o7777,
-    () => null,
-  );
+  const replaced = await fs.stat(target).catch(() => null);
   const staging = path.join(
     path.dirname(target),
     `.${path.basename(target)}.${randomUUID().slice(0, 8)}.tmp`,
   );
   try {
     await fs.writeFile(staging, content);
-    if (mode !== null) {
-      await fs.chmod(staging, mode);
+    if (replaced !== null) {
+      await fs.chmod(staging, replaced.mode & 0o7777);
+      rememberReplaced(replaced, await fs.stat(staging));
     }
     await fs.rename(staging, target);
   } catch (error) {
@@ -1124,8 +1126,9 @@ async function oneWriterAt<T>(filePath: string, work: () => Promise<T>) {
  * The person's own edit to a text file they have open, written only when the
  * file on disk is still the version the editor started from. When the agent
  * (or anything else) wrote in between, nothing is written and the current text
- * comes back, so the editor can merge it and try again. The app's own data is
- * not written (`isClosed`).
+ * comes back, so the editor can merge it and try again. A file moved since is
+ * written where it is now (`pathToWrite`). The app's own data is not written
+ * (`isClosed`).
  */
 const write = base
   .errors({
@@ -1153,7 +1156,10 @@ const write = base
     ]),
   )
   .handler(async ({ errors, input }) => {
-    const filePath = await followAliases(input.path);
+    const filePath =
+      input.baseVersion === undefined
+        ? await followAliases(input.path)
+        : await pathToWrite(input.path);
     if (await isClosed(input.path, filePath)) {
       throw errors.FORBIDDEN();
     }
@@ -1193,6 +1199,29 @@ const write = base
         message: error instanceof Error ? error.message : undefined,
       });
     }
+  });
+
+/**
+ * Where an edit to a file someone has open is written: the file at its path,
+ * or where it is now when it has moved since it was opened, so what was typed
+ * as it moved goes with it.
+ */
+async function pathToWrite(asked: string): Promise<string> {
+  const filePath = await followAliases(asked);
+  return (await whereFileMoved(filePath)) ?? filePath;
+}
+
+/**
+ * Where a file a viewer has open went, once nothing is at its path, for its
+ * tab to follow it (`whereFileMoved`), or null when it can't be found. The
+ * app's own data is never named (`isClosed`).
+ */
+const movedTo = base
+  .input(z.object({ path: HostPathSchema }))
+  .output(z.string().nullable())
+  .handler(async ({ input }) => {
+    const moved = await whereFileMoved(await followAliases(input.path));
+    return moved === undefined || (await isClosed(moved, moved)) ? null : moved;
   });
 
 /**
@@ -1238,7 +1267,8 @@ const bytesVersion = base
  * The person's edit to a binary file they have open, written whole, and only
  * when the file on disk is still the version the editor read: when anything
  * wrote in between, nothing is written and the version on disk comes back.
- * The app's own data is not written (`isClosed`).
+ * A file moved since is written where it is now (`pathToWrite`). The app's
+ * own data is not written (`isClosed`).
  */
 const writeBytes = base
   .errors({
@@ -1259,7 +1289,7 @@ const writeBytes = base
     ]),
   )
   .handler(async ({ errors, input }) => {
-    const filePath = await followAliases(input.path);
+    const filePath = await pathToWrite(input.path);
     if (await isClosed(input.path, filePath)) {
       throw errors.FORBIDDEN();
     }
@@ -1936,6 +1966,7 @@ export const files = {
   searchFolder: searchFolderRoute,
   spotlightMatches: spotlightMatchesRoute,
   bytesVersion,
+  movedTo,
   write,
   writeBytes,
 };

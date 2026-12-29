@@ -6,7 +6,7 @@ People bring years of Chrome and Safari habits to a window of tabs, and a rule b
 
 - The area beside the sidebar is always a tab group, with its tabs and address field. No mode, inbox or simplified home replaces it; chat lists and switchers live in the sidebar, the command menu, the address field or a new tab.
 - The address field is an address bar on every tab: the same predictable field, opening or searching what is typed, never a control that changes role with what the tab shows.
-- A tab whose file or folder is gone stays where it is and says so in place, as Chrome's tab does for a `file://` page that failed to load, and shows it again once it is back. Something outside the app moving or deleting a file never closes a tab, steps it back or walks it up; only the person's own action in the app does.
+- A tab whose file or folder is gone stays where it is and says so in place, as Chrome's tab does for a `file://` page that failed to load, and shows it again once it is back. Something outside the app moving or deleting a file never closes a tab, steps it back or walks it up; only the person's own action in the app does. The exception is the very file a tab shows, moved or renamed: the tab goes on showing it at its new path, on a Mac, where the system can say where it went (`whereFileMoved`).
 
 **Not:** a reason to copy browser chrome for features the app lacks, or to guess a signal from keys pressed when the page can report it.
 

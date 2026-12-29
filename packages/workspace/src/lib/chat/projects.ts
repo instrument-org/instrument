@@ -11,6 +11,7 @@ import {
   instructionsFileIn,
   readInstructionsFile,
 } from "../instructions-file";
+import { realHostPath } from "../host-path";
 import { pathIsWithin } from "../path-is-within";
 import { movePermissionPaths } from "../permissions/move-permission-paths";
 import { validateFolderName } from "../project-folder-name";
@@ -28,7 +29,11 @@ import {
   PROJECTS_FOLDER_NAME,
   toTheSecond,
 } from "./project-file";
-import { readProjectFolders, setProjectFolders } from "./project-folders-file";
+import {
+  readProjectFolders,
+  rewriteProjectFolderPaths,
+  setProjectFolders,
+} from "./project-folders-file";
 import {
   type ProjectRecord,
   projectRecords,
@@ -1051,6 +1056,82 @@ async function updateProjectNow(
     await writeInstructionsFile(primary, change.instructions);
   }
   return { head, id: projectId };
+}
+
+/**
+ * Keeps each project, retired ones included, on its folders on this computer
+ * after moves made in Files, `where` answering where a path is now.
+ *
+ * A folder in the workspace is every computer's, so its record's `home`
+ * follows it, and goes once the folder leaves the workspace. One that comes
+ * into the workspace is made a `home` only where the app made the folder:
+ * another computer can have a folder of its own for any other project, which
+ * a `home` would take that computer off.
+ */
+export async function moveProjectFolders(
+  where: (hostPath: string) => string,
+): Promise<void> {
+  const { rootDir } = workspacePlaces();
+  await alone(async (store) => {
+    const before = await readProjectFolders();
+    const moved = [...projectRecords(store)].flatMap(([id, record]) => {
+      const primary =
+        record.name === undefined
+          ? undefined
+          : primaryFolder(
+              { ...record, name: record.name },
+              before.get(id) ?? [],
+              rootDir,
+            );
+      if (primary === undefined || where(primary) === primary) {
+        return [];
+      }
+      const folder = where(primary);
+      const home =
+        record.home !== undefined || record.madeFolder
+          ? (homeOf(folder, rootDir) ??
+            homeOf(realHostPath(folder), realHostPath(rootDir)))
+          : undefined;
+      return home === record.home
+        ? []
+        : [{ folder, home, id, was: record.home }];
+    });
+    await rewriteProjectFolderPaths(where);
+    if (moved.length === 0) {
+      return;
+    }
+    const folders = await readProjectFolders();
+    for (const { folder, home, id } of moved) {
+      if (home === undefined && folders.get(id)?.[0] !== folder) {
+        await setProjectFolders(id, [
+          folder,
+          ...(folders.get(id) ?? []).slice(1),
+        ]);
+      }
+    }
+    await store.caughtUp();
+    const records = projectRecords(store);
+    await writeProjectRecords(
+      store,
+      moved.flatMap(({ folder, home, id, was }) => {
+        const record = records.get(id);
+        // Another computer has pointed it at another folder since.
+        if (!record || record.home !== was) {
+          return [];
+        }
+        const { hints: _hints, home: _home, ...rest } = record;
+        return [
+          {
+            id,
+            record: {
+              ...rest,
+              ...(home === undefined ? { hints: hintsOf(folder) } : { home }),
+            },
+          },
+        ];
+      }),
+    );
+  });
 }
 
 /**

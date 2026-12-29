@@ -25,7 +25,8 @@ export const PERMISSIONS_WAIT_MS = ms("5 seconds");
  * Settings › Permissions, carried along with what the person just renamed or
  * moved in Files: a folder marked Not allowed is closed at the path its rule
  * names and nowhere else, so this settles once the host has written the rules
- * and the chats' grants where they are now. Never fails.
+ * and the chats' grants where they are now, and the projects' folders with
+ * them (`followMoves`). Never fails.
  *
  * The moves are noted on this computer first, and taken off once the host has
  * answered. Where it never does, its next run follows the note as it starts
@@ -69,7 +70,7 @@ export async function followInPermissions(
 }
 
 async function askHost(moves: readonly PathMove[]) {
-  await hostClient().internal.settings.movePermissionPaths({
+  await hostClient().internal.settings.followMoves({
     moves: [...moves],
   });
 }

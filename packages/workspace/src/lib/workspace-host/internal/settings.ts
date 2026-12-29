@@ -1,7 +1,7 @@
 import { type } from "@orpc/server";
 
 import { base } from "../../../rpc/base";
-import { movePermissionPaths } from "../../permissions/move-permission-paths";
+import { followMoves } from "../../follow-moves";
 import { type PathMove } from "../../rewrite-stored-paths";
 import {
   nativeSandboxOff,
@@ -11,10 +11,10 @@ import {
 
 /** What main asks of the sandbox that holds the agent's programs, and of the rules it follows. */
 export const settings = {
-  /** Writes the folder rules and the chats' grants where files and folders main just moved are now (`movePermissionPaths`). */
-  movePermissionPaths: base
+  /** Writes the folder rules, the chats' grants and the projects' folders where files and folders main just moved are now (`followMoves`). */
+  followMoves: base
     .input(type<{ moves: PathMove[] }>())
-    .handler(({ input }) => movePermissionPaths(input.moves)),
+    .handler(({ input }) => followMoves(input.moves)),
   /** Why no system sandbox holds the agent's programs, if none does (`nativeSandboxOff`). */
   sandboxOff: base.handler(({ context: { hasStarted } }) =>
     nativeSandboxOff({ hasStarted }),

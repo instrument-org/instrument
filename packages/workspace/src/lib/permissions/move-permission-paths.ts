@@ -1,17 +1,12 @@
 import { ChatIdSchema } from "../../schemas/chat-id";
-import { rewriteProjectFolderPathsSync } from "../chat/project-folders-file";
 import { updateJsonRecord } from "../json-record-file";
-import { rewriteMovedOutputsSync } from "../moved-outputs";
 import { recordChanged } from "../record-changes";
 import {
-  forgetMovesAhead,
   pathAfterMoves,
   type PathMove,
-  permissionPathAfter,
   permissionsAfterMove,
-  readMovesAhead,
 } from "../rewrite-stored-paths";
-import { permissionsFile, permissionsFileIn } from "./permissions-file";
+import { permissionsFile } from "./permissions-file";
 
 /**
  * Writes Settings › Permissions where files and folders renamed or moved
@@ -35,36 +30,8 @@ export async function movePermissionPaths(
   }
 }
 
-/**
- * The moves noted (`noteMovesAhead`) by main for Files, or by the host for a
- * project's folder, that no run of the host finished, written as a run starts into every file of the host's that names a
- * path: Settings › Permissions first, before a chat can read what a rule left
- * on its old name would open, then the projects' folders and the handed-over
- * files. Main's own stores follow a move as it is made (`followMove`).
- * Once all are written the moves are taken off the note, so a rule given
- * since to a folder with an old name stays on that folder.
- */
-export async function followMovesAhead(machineDir: string): Promise<void> {
-  const problems: string[] = [];
-  const moves = readMovesAhead(machineDir, problems);
-  if (moves.length > 0) {
-    const where = (hostPath: string) => permissionPathAfter(hostPath, moves);
-    try {
-      await writePermissionPaths(permissionsFileIn(machineDir), where);
-      rewriteProjectFolderPathsSync(machineDir, where);
-      rewriteMovedOutputsSync(machineDir, where);
-      problems.push(...forgetMovesAhead(machineDir, moves));
-    } catch (error) {
-      problems.push(`left for the next run (${String(error)})`);
-    }
-  }
-  for (const problem of problems) {
-    console.error(`Moves noted ahead: ${problem}`);
-  }
-}
-
 /** Writes every path in the permissions file as `where` answers it, and answers the chats with one that moved. */
-async function writePermissionPaths(
+export async function writePermissionPaths(
   file: string,
   where: (hostPath: string) => string,
 ): Promise<string[]> {

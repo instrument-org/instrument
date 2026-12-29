@@ -5,13 +5,13 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const machine = vi.hoisted(() => ({ dir: "" }));
-const movePermissionPaths = vi.hoisted(() => vi.fn<() => Promise<void>>());
+const followMoves = vi.hoisted(() => vi.fn<() => Promise<void>>());
 
 vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
   workspaceMachineDir: () => machine.dir,
 }));
 vi.mock("@/electron-main/lib/workspace-host-client", () => ({
-  hostClient: () => ({ internal: { settings: { movePermissionPaths } } }),
+  hostClient: () => ({ internal: { settings: { followMoves } } }),
   isWorkspaceNotStarted: () => true,
 }));
 vi.mock("@/electron-main/lib/capture-server-exception", () => ({
@@ -39,7 +39,7 @@ function noted(): unknown {
 
 beforeEach(() => {
   machine.dir = fs.mkdtempSync(path.join(tmpdir(), "permission-moves-"));
-  movePermissionPaths.mockReset();
+  followMoves.mockReset();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -48,7 +48,7 @@ afterEach(() => {
 
 it("settles once the host has written them, with nothing left to follow", async () => {
   let answer = () => {};
-  movePermissionPaths.mockReturnValue(
+  followMoves.mockReturnValue(
     new Promise<void>((resolve) => {
       answer = resolve;
     }),
@@ -68,7 +68,7 @@ it("settles once the host has written them, with nothing left to follow", async 
 });
 
 it("leaves the move noted where no host answers", async () => {
-  movePermissionPaths.mockRejectedValue(new Error("not started"));
+  followMoves.mockRejectedValue(new Error("not started"));
 
   await followInPermissions(MOVES);
 
@@ -78,7 +78,7 @@ it("leaves the move noted where no host answers", async () => {
 it("answers without a host that is held, whose late answer still counts", async () => {
   vi.useFakeTimers();
   let answer = () => {};
-  movePermissionPaths.mockReturnValue(
+  followMoves.mockReturnValue(
     new Promise<void>((resolve) => {
       answer = resolve;
     }),

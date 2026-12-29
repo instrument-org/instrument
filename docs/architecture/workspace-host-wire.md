@@ -253,7 +253,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.projects.updateProject` | call |
 | `internal.schedules.listChats` | call |
 | `internal.schedules.start` | call |
-| `internal.settings.movePermissionPaths` | call |
+| `internal.settings.followMoves` | call |
 | `internal.settings.sandboxOff` | call |
 | `internal.settings.simulateSandboxOff` | call |
 | `internal.tray.computerName` | call |

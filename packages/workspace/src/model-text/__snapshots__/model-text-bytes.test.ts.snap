@@ -1609,7 +1609,7 @@ The first time a chat uses Contacts, macOS may ask the person. Exit code 2 means
 - list_accounts(): Every account added to Mail, with its addresses and whether it is on.
 - list_mailboxes(account?): The mailboxes of every account that is on, or of one, with how many messages in each are unread.
 - list_messages(account?, limit?, mailbox?, unread?): The newest messages: from every account's inbox, from one account's with account, or from the mailbox named, which goes with account.
-- search_messages(account?, limit?, mailbox?, query): Messages whose subject or sender holds the words, as one phrase, newest first: from every mailbox unless account or mailbox narrows it, and the more mailboxes, the longer it takes.
+- search_messages(account?, limit?, mailbox?, query): Messages whose subject or sender holds the words, as one phrase, newest first: from every mailbox unless account or mailbox narrows it, and the more mailboxes, the longer it takes. To look for several people or subjects, pass them all as a list in one call: Mail reads the whole mailbox for each call, however many phrases it has.
 - read_message(id): One message whole: who it is from and to, when it came, the names of its attachments, and its text.
 - draft_message(attachments?, bcc?, body?, cc?, from?, subject?, to?): Open a new message in Mail with all of this filled in, for the person to look over and send themselves.
 - send_message(attachments?, bcc?, body?, cc?, from?, subject?, to): Send a message now. Send only what the person asked you to send, worded as they saw it.

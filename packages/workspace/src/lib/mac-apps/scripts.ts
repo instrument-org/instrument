@@ -196,30 +196,50 @@ on person(theName, theAddress)
 	return theName & " <" & my str(theAddress) & ">"
 end person
 
--- The mailbox placeOf last answered for, and its answer: a run of messages
--- is mostly from one, and working it out takes Mail several events.
-property lastBox : missing value
-property lastPlace : ""
+-- The mailboxes placeOf has answered for, and its answers: working one out
+-- takes Mail several events.
+property placedBoxes : {}
+property placedAs : {}
 
 -- A mailbox's account and its path, as a message's line has them.
 on placeOf(theBox)
-	if theBox is not my lastBox then
-		set my lastPlace to my accountNameOf(theBox) & US & my mailboxPath(theBox)
-		set my lastBox to theBox
-	end if
-	return my lastPlace
+	repeat with i from 1 to count of my placedBoxes
+		if item i of my placedBoxes is theBox then return item i of my placedAs
+	end repeat
+	set thePlace to my accountNameOf(theBox) & US & my mailboxPath(theBox)
+	set end of my placedBoxes to theBox
+	set end of my placedAs to thePlace
+	return thePlace
 end placeOf
 
--- A message without its Message-ID, which Mail may have to download.
-on summaryLine(theMessage)
+on lineOf(theNumber, theBox, theDate, theSender, theSubject, isRead, isFlagged)
+	return (theNumber as text) & US & my placeOf(theBox) & US & my iso(theDate) & US & my str(theSender) & US & my str(theSubject) & US & (isRead as text) & US & (isFlagged as text)
+end lineOf
+
+-- What a message's line says of it, by its number, without its Message-ID,
+-- which Mail may have to download. Mail takes a thirtieth of a second or
+-- more to answer any event, so the properties are asked for together.
+on fieldsOf(theNumber)
 	tell application id "com.apple.mail"
-		return ((id of theMessage) as text) & US & my placeOf(mailbox of theMessage) & US & my iso(date received of theMessage) & US & my str(sender of theMessage) & US & my str(subject of theMessage) & US & ((read status of theMessage) as text) & US & ((flagged status of theMessage) as text)
+		try
+			return {id, mailbox, date received, sender, subject, read status, flagged status} of («class mssg» id (theNumber as integer) of inbox)
+		on error errorText number errorNumber
+			if errorNumber is -1728 then error number 9003
+			error errorText number errorNumber
+		end try
 	end tell
-end summaryLine
+end fieldsOf
+
+on lineFrom(theFields)
+	return my lineOf(item 1 of theFields, item 2 of theFields, item 3 of theFields, item 4 of theFields, item 5 of theFields, item 6 of theFields, item 7 of theFields)
+end lineFrom
 
 on messageLine(theMessage)
-	tell application id "com.apple.mail" to set theMessageId to my str(message id of theMessage)
-	return my summaryLine(theMessage) & US & theMessageId
+	tell application id "com.apple.mail"
+		set theNumber to id of theMessage
+		set theMessageId to my str(message id of theMessage)
+	end tell
+	return my lineFrom(my fieldsOf(theNumber)) & US & theMessageId
 end messageLine
 
 -- A message by Mail's own number for it, which is unique across all of its
@@ -250,10 +270,52 @@ end findMessage
 -- message at a time, which takes Mail about a second for each 15,000, and
 -- the matching is done here: a whose filter takes it many times as long.
 property theIds : {}
+property theMailboxes : {}
 property theSubjects : {}
 property theSenders : {}
 property theReads : {}
+property theFlags : {}
 property theDates : {}
+
+-- Reads these properties of every message in a mailbox, one event each,
+-- between which Mail answers the person.
+on readBox(theBox, theNames, theSeconds)
+	repeat with theName in theNames
+		set theName to contents of theName
+		with timeout of theSeconds seconds
+			tell application id "com.apple.mail"
+				if theName is "id" then
+					set my theIds to id of messages of theBox
+				else if theName is "mailbox" then
+					set my theMailboxes to mailbox of messages of theBox
+				else if theName is "subject" then
+					set my theSubjects to subject of messages of theBox
+				else if theName is "sender" then
+					set my theSenders to sender of messages of theBox
+				else if theName is "read" then
+					set my theReads to read status of messages of theBox
+				else if theName is "flagged" then
+					set my theFlags to flagged status of messages of theBox
+				else if theName is "date" then
+					set my theDates to date received of messages of theBox
+				end if
+			end tell
+		end timeout
+		delay 0.1
+	end repeat
+end readBox
+
+-- Whether the rest of what is said of this many messages is read of the
+-- whole mailbox: one message takes Mail about as long as a property or two
+-- of a thousand.
+on isManyOf(theCount, total)
+	return theCount * 1000 > total
+end isManyOf
+
+-- The line of the message at a place, from the properties readBox read.
+on lineAt(k)
+	return my lineOf(item k of my theIds, item k of my theMailboxes, item k of my theDates, item k of my theSenders, item k of my theSubjects, item k of my theReads, item k of my theFlags)
+end lineAt
 `;
 
 /** Mail's scripts, by what each does. */
@@ -352,21 +414,41 @@ on run argv
 		else
 			set theBox to inbox
 		end if
-		set my theIds to id of messages of theBox
-		delay 0.1
-		set my theDates to date received of messages of theBox
-		if unreadOnly then
-			delay 0.1
-			set my theReads to read status of messages of theBox
-		end if
 	end tell
-	set total to count of my theIds
-	if (count of my theDates) is not total or (unreadOnly and (count of my theReads) is not total) then error number 9008
-	set out to {}
-	repeat with k in my newestPlaces(theLimit, unreadOnly)
-		set end of out to my summaryLine(my findMessage(item k of my theIds))
+	set firstNames to {"id", "date"}
+	set restNames to {"mailbox", "subject", "sender", "flagged"}
+	if unreadOnly then
+		set end of firstNames to "read"
+	else
+		set end of restNames to "read"
+	end if
+	-- The ids are read again last: the same ones say that nothing arrived or
+	-- left in between, so each place is one message in every list.
+	set end of restNames to "id"
+	repeat 3 times
+		my readBox(theBox, firstNames, 120)
+		set total to count of my theIds
+		if (count of my theDates) is total and (not unreadOnly or (count of my theReads) is total) then
+			set places to my newestPlaces(theLimit, unreadOnly)
+			set out to {}
+			if my isManyOf(count of places, total) then
+				set idsBefore to my theIds
+				my readBox(theBox, restNames, 120)
+				if my theIds is idsBefore then
+					repeat with k in places
+						set end of out to my lineAt(k)
+					end repeat
+					return my joined(out, RS)
+				end if
+			else
+				repeat with k in places
+					set end of out to my lineFrom(my fieldsOf(item k of my theIds))
+				end repeat
+				return my joined(out, RS)
+			end if
+		end if
 	end repeat
-	return my joined(out, RS)
+	error number 9008
 end run
 
 -- The places of the newest messages, newest first. Mail gives a mailbox
@@ -465,7 +547,7 @@ on run argv
 		if answering then
 			try
 				with timeout of 5 seconds
-					tell application id "com.apple.mail" to set theMessageId to my str(message id of (my findMessage(item i of argv)))
+					tell application id "com.apple.mail" to set theMessageId to my str(message id of («class mssg» id ((item i of argv) as integer) of inbox))
 				end timeout
 			on error number errorNumber
 				if errorNumber is -1712 then set answering to false
@@ -544,12 +626,19 @@ end run
   search: `${MAIL_HELPERS}
 property SECONDS_TO_START_IN : 75
 
+-- For each query, when the messages found for it came, in the mailboxes
+-- read so far.
+property datesFound : {}
+
 on run argv
-	set theQuery to item 1 of argv
-	set theLimit to (item 4 of argv) as integer
+	set theLimit to (item 3 of argv) as integer
+	set {theQueries, i} to my takeList(argv, 4)
+	repeat (count of theQueries) times
+		set end of my datesFound to {}
+	end repeat
 	set startedAt to current date
-	set theBoxes to my searchedBoxes(item 2 of argv, item 3 of argv)
-	set found to {}
+	set theBoxes to my searchedBoxes(item 1 of argv, item 2 of argv)
+	set out to {}
 	set failed to {}
 	set stopped to false
 	repeat with i from 1 to count of theBoxes
@@ -558,92 +647,137 @@ on run argv
 			set end of failed to my boxPath(item i of theBoxes)
 		else
 			try
-				set found to found & my matchesIn(item i of theBoxes, theQuery, theLimit)
+				set out to out & my matchesIn(item i of theBoxes, theQueries, theLimit)
 			on error number errorNumber
 				if errorNumber is -1712 then set stopped to true
 				if errorNumber is not -1728 then set end of failed to my boxPath(item i of theBoxes)
 			end try
 		end if
 	end repeat
-	set out to {}
-	set taken to {}
-	repeat with theMatch in my newestFirst(found)
-		if (count of out) is theLimit then exit repeat
-		set theNumber to text ((offset of US in theMatch) + 1) thru -1 of theMatch
-		if taken does not contain theNumber then
-			set end of taken to theNumber
-			set end of out to my summaryLine(my findMessage(theNumber))
-		end if
-	end repeat
 	return my recordsAndFailed(out, failed)
 end run
 
--- Matches, each its date and then its number, sorted by the date.
-on newestFirst(matches)
-	set sorted to {}
-	repeat with theMatch in matches
-		set theMatch to contents of theMatch
-		set k to count of sorted
-		repeat while k > 0 and (item k of sorted) < theMatch
-			set k to k - 1
-		end repeat
-		if k is 0 then
-			set beginning of sorted to theMatch
-		else if k is (count of sorted) then
-			set end of sorted to theMatch
-		else
-			set sorted to (items 1 thru k of sorted) & {theMatch} & (items (k + 1) thru -1 of sorted)
-		end if
-	end repeat
-	return sorted
-end newestFirst
-
--- The newest messages of a mailbox whose subject or sender has the words.
--- Mail lists a mailbox's messages newest first. One that arrives between the
--- reads puts them out of step, so the mailbox is read again.
-on matchesIn(theBox, theQuery, theLimit)
+-- The newest messages of a mailbox whose subject or sender has any of the
+-- queries, up to the limit for each: each message's line, then the numbers
+-- of the queries it has. Mail lists a mailbox's messages newest first. One
+-- that arrives between the reads puts them out of step, so the mailbox is
+-- read again.
+on matchesIn(theBox, theQueries, theLimit)
 	repeat 3 times
-		with timeout of 30 seconds
-			tell application id "com.apple.mail"
-				set my theSubjects to subject of messages of theBox
-				delay 0.1
-				set my theSenders to sender of messages of theBox
-			end tell
-		end timeout
+		my readBox(theBox, {"subject", "sender"}, 30)
 		if (count of my theSubjects) is (count of my theSenders) then
-			set places to {}
-			repeat with k from 1 to count of my theSubjects
-				if (item k of my theSubjects) contains theQuery or (item k of my theSenders) contains theQuery then
-					set end of places to k
-					if (count of places) is theLimit then exit repeat
-				end if
-			end repeat
+			set {places, matched} to my matchingPlaces(theQueries, theLimit)
 			if (count of places) is 0 then return {}
-			set found to my messagesAt(places, theBox)
+			set found to my linesAt(places, matched, theBox, theLimit)
 			if found is not missing value then return found
 		end if
 	end repeat
 	error number 9008
 end matchesIn
 
--- The messages at these places of theSubjects, or missing value where the
--- mailbox has moved on since they were read.
-on messagesAt(places, theBox)
-	with timeout of 30 seconds
-		tell application id "com.apple.mail"
-			delay 0.1
-			set my theIds to id of messages of theBox
-			if (count of my theIds) is not (count of my theSubjects) then return missing value
-			set out to {}
-			repeat with k in places
-				set theMessage to my findMessage(item k of my theIds)
-				if subject of theMessage is not (item k of my theSubjects) then return missing value
-				set end of out to my iso(date received of theMessage) & US & (item k of my theIds)
+-- The places in theSubjects and theSenders that have a query, and which.
+on matchingPlaces(theQueries, theLimit)
+	set queryCount to count of theQueries
+	set counts to {}
+	repeat queryCount times
+		set end of counts to 0
+	end repeat
+	set unfilled to queryCount
+	set places to {}
+	set matched to {}
+	repeat with k from 1 to count of my theSubjects
+		if unfilled is 0 then exit repeat
+		set hits to {}
+		set isWanted to false
+		set theSubject to item k of my theSubjects
+		set theSender to item k of my theSenders
+		repeat with q from 1 to queryCount
+			set theQuery to item q of theQueries
+			if theSubject contains theQuery or theSender contains theQuery then
+				set end of hits to q
+				if (item q of counts) < theLimit then set isWanted to true
+			end if
+		end repeat
+		if isWanted then
+			set end of places to k
+			set end of matched to hits
+			repeat with q in hits
+				set item q of counts to (item q of counts) + 1
+				if (item q of counts) is theLimit then set unfilled to unfilled - 1
 			end repeat
-		end tell
-	end timeout
+		end if
+	end repeat
+	return {places, matched}
+end matchingPlaces
+
+-- Whether the mailboxes read so far have as many messages for a query as the
+-- limit, all newer than this.
+on isOutdated(theDate, q, theLimit)
+	set newer to 0
+	repeat with other in item q of my datesFound
+		if (contents of other) > theDate then set newer to newer + 1
+	end repeat
+	return newer is not less than theLimit
+end isOutdated
+
+-- The lines of the messages at these places of theSubjects, each with the
+-- numbers of the queries it has, or missing value where the mailbox has moved
+-- on since they were read. The same subjects read before and after say that
+-- it has not. Once a query's messages here are older than enough found
+-- elsewhere, the rest of them are left out.
+on linesAt(places, matched, theBox, theLimit)
+	set subjectsBefore to my theSubjects
+	set total to count of subjectsBefore
+	my readBox(theBox, {"id"}, 30)
+	if (count of my theIds) is not total then return missing value
+	set isMany to my isManyOf(count of places, total)
+	if isMany then
+		my readBox(theBox, {"mailbox", "date", "read", "flagged", "subject"}, 30)
+		if my theSubjects is not subjectsBefore then return missing value
+	end if
+	set out to {}
+	set datesHere to {}
+	set outdated to {}
+	repeat with i from 1 to count of places
+		set k to item i of places
+		set hits to {}
+		repeat with q in item i of matched
+			if outdated does not contain (contents of q) then set end of hits to contents of q
+		end repeat
+		if (count of hits) > 0 then
+			if isMany then
+				set theDate to item k of my theDates
+			else
+				with timeout of 30 seconds
+					set theFields to my fieldsOf(item k of my theIds)
+				end timeout
+				if item 5 of theFields is not (item k of subjectsBefore) then return missing value
+				set theDate to item 3 of theFields
+			end if
+			set isWanted to false
+			repeat with q in hits
+				if my isOutdated(theDate, contents of q, theLimit) then
+					set end of outdated to contents of q
+				else
+					set isWanted to true
+					set end of datesHere to {contents of q, theDate}
+				end if
+			end repeat
+			if isWanted then
+				if isMany then
+					set theLine to my lineAt(k)
+				else
+					set theLine to my lineFrom(theFields)
+				end if
+				set end of out to theLine & US & my joined(item i of matched, ",")
+			end if
+		end if
+	end repeat
+	repeat with pair in datesHere
+		set end of item (item 1 of pair) of my datesFound to item 2 of pair
+	end repeat
 	return out
-end messagesAt
+end linesAt
 `,
 } as const;
 

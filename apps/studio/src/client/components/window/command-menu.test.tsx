@@ -29,13 +29,19 @@ vi.mock("@/client/hooks/use-developer-mode", async (importOriginal) => ({
   useDeveloperMode: () => true,
 }));
 
-// What a query answers, by its path; every other query stays pending.
+// What a query answers, by its path, or a function of its input that does;
+// every other query stays pending.
 const answers = new Map<string, unknown>();
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
     {},
     {
-      query: (route) => answers.get(route),
+      query: (route, input) => {
+        const answer = answers.get(route);
+        return typeof answer === "function"
+          ? (answer(input) as unknown)
+          : answer;
+      },
     },
   ),
 }));
@@ -548,6 +554,28 @@ describe("a page visited before the recent ones", () => {
           "Start a chat",
         ]
       `);
+    answers.delete("history.find");
+  });
+
+  it("is found by a title longer than the eight words history takes", async () => {
+    const title = "How to Fold a Paper Crane in Ten Easy Steps";
+    answers.set("history.find", ({ words }: { words: string[] }) => {
+      if (words.length > 8) {
+        throw new Error("Input validation failed");
+      }
+      return [
+        {
+          at: 1,
+          title,
+          typedCount: 0,
+          url: "https://cranes.example.com/",
+          visitCount: 1,
+        },
+      ];
+    });
+    renderWithProviders(<MenuRows words={title.toLowerCase()} />);
+
+    expect(await screen.findByRole("button", { name: title })).toBeTruthy();
     answers.delete("history.find");
   });
 });

@@ -140,8 +140,8 @@ describe("workspace AGENTS.md", () => {
   it.each([
     [
       "paragraphs",
-      `${"a".repeat(INSTRUCTIONS_MAX - 10)}\n\n${"ZZZ ".repeat(30)}`,
-      "ZZZ",
+      `${"a".repeat(INSTRUCTIONS_MAX - 10)}\n\n${"OMITTED ".repeat(30)}`,
+      "OMITTED",
     ],
     ["one long line", "a".repeat(100_000), "a".repeat(INSTRUCTIONS_MAX + 1)],
   ])(

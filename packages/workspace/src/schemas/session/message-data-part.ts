@@ -1079,11 +1079,14 @@ export namespace SessionMessageDataPart {
 
   /**
    * A button the person pressed on a message card in a reply, for the agent
-   * to do what it says: `action` is the button's words, and the rest names
-   * the card and holds its words as it showed them at the press.
+   * to do what it says: `action` is the button's words, and `messages` each
+   * message it is for, by its card and with its words as the card showed them
+   * at the press. A button for a whole set has every message of the set the
+   * agent has not already done, in order.
    */
-  export const MessageActionDataPartSchema = MessageSendDataPartSchema.extend({
+  export const MessageActionDataPartSchema = z.object({
     action: z.string().min(1),
+    messages: z.array(MessageSendDataPartSchema).min(1),
   });
 
   export type MessageActionDataPart = z.output<

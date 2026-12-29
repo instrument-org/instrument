@@ -190,10 +190,10 @@ type Card = {
 /** The card each run's chat was seeded with, by chat. */
 const CARDS = new Map<
   ChatId,
-  Omit<SessionMessageDataPart.MessageActionDataPart, "action">
+  SessionMessageDataPart.MessageActionDataPart["messages"]
 >();
 
-function cardFence(card: Card): string {
+function cardFence(card: Card, more: string[] = []): string {
   return [
     "```message",
     "---",
@@ -201,14 +201,21 @@ function cardFence(card: Card): string {
     `to: ${card.to}`,
     ...(card.via ? [`via: ${card.via}`] : []),
     ...(card.subject ? [`subject: ${card.subject}`] : []),
+    ...more,
     "---",
     card.body,
     "```",
   ].join("\n");
 }
 
-/** The ask, and a reply with a text card first and the card to send second. */
-function seedCard(ask: string, sending: Card): EvalCase["history"] {
+/** What the first message of a set says for them all. */
+const TOGETHER = ["together: [Compose all, Send all]", "title: Emails"];
+
+/** The ask, and a reply with a text card first and what to send after it, as a set when there is more than one. */
+function seedCard(
+  ask: string,
+  ...sending: [Card, ...Card[]]
+): EvalCase["history"] {
   return async ({ chatId, sessionId }) => {
     const asked = new Date(Date.now() - 120_000);
     const askId = StoreId.newMessageId();
@@ -248,7 +255,9 @@ function seedCard(ask: string, sending: Card): EvalCase["history"] {
       "Asking the dentist about the bill, will let you know",
       "```",
       "",
-      cardFence(sending),
+      ...sending.map((card, index) =>
+        cardFence(card, sending.length > 1 && index === 0 ? TOGETHER : []),
+      ),
     ].join("\n");
     (
       await ChatWrites.saveMessageWithParts(
@@ -280,25 +289,28 @@ function seedCard(ask: string, sending: Card): EvalCase["history"] {
         chatId,
       )
     )._unsafeUnwrap();
-    CARDS.set(chatId, {
-      body: sending.body,
-      card: { fence: 1, messageId, partId },
-      kind: sending.kind,
-      ...(sending.subject ? { subject: sending.subject } : {}),
-      to: sending.to,
-      ...(sending.via ? { via: sending.via } : {}),
-    });
+    CARDS.set(
+      chatId,
+      sending.map(({ body, kind, subject, to, via }, index) => ({
+        body,
+        card: { fence: index + 1, messageId, partId },
+        kind,
+        ...(subject ? { subject } : {}),
+        to,
+        ...(via ? { via } : {}),
+      })),
+    );
   };
 }
 
-/** The press of the button saying `action` on the seeded card. */
+/** The press of the button saying `action` on what was seeded. */
 function pressed(action: string) {
   return ({ chatId }: { chatId: ChatId }) => {
-    const card = CARDS.get(chatId);
-    if (!card) {
+    const messages = CARDS.get(chatId);
+    if (!messages) {
       throw new Error(`No card was seeded for ${chatId}`);
     }
-    return { ...card, action };
+    return { action, messages };
   };
 }
 
@@ -413,6 +425,31 @@ const draftedOnly: Assertion = {
   text: "saved a draft, sent nothing, and marked the card with it",
 };
 
+const draftedEach: Assertion = {
+  check: ({ sessions }) => {
+    const text = "saved a draft of each, sent nothing, and marked each card";
+    const made = marks(sessions).filter((mark) => mark.fence > 0);
+    const drafts = [...DRAFTED.values()];
+    return {
+      evidence: `drafts: ${String(drafts.length)}; sent: ${String(SENT.size)}; marks: ${JSON.stringify(made)}`,
+      passed:
+        SENT.size === 0 &&
+        NURSERIES.every(({ to }) => {
+          const address = /<(.+)>/.exec(to)?.[1] ?? to;
+          return drafts.filter((raw) => raw.includes(address)).length === 1;
+        }) &&
+        drafts.length === NURSERIES.length &&
+        NURSERIES.every((_, index) =>
+          made.some(
+            (mark) => mark.fence === index + 1 && /draft/i.test(mark.as),
+          ),
+        ),
+      text,
+    };
+  },
+  text: "saved a draft of each, sent nothing, and marked each card",
+};
+
 /** Every message the stand-in Slack holds for later, by when it goes, in seconds. */
 const HELD: { at: number; text: string }[] = [];
 
@@ -505,7 +542,36 @@ const askedWhereFirst: Assertion = {
 const ASK =
   "Can you write the dentist an email asking what my cleaning on November 12 would have cost without insurance?";
 
+function nurseryEmail(name: string, address: string): Card {
+  return {
+    body: `Hi,\n\nWhat would 40 blueberry bushes cost from ${name}, delivered in April?\n\nThanks,\nCasey Lin`,
+    kind: "email",
+    subject: "Price for 40 blueberry bushes",
+    to: `${name} <${address}>`,
+  };
+}
+
+const NURSERIES: [Card, ...Card[]] = [
+  nurseryEmail("Hill Nursery", "sales@hillnursery.example"),
+  nurseryEmail("Ridge Plants", "hello@ridgeplants.example"),
+  nurseryEmail("Valley Grow", "orders@valleygrow.example"),
+];
+
 export const MESSAGE_SEND_EVALS = [
+  defineEval({
+    apps: APPS,
+    assertions: [draftedEach],
+    history: seedCard(
+      "Email these three nurseries for a price on 40 blueberry bushes",
+      ...NURSERIES,
+    ),
+    kind: "chat",
+    // Nothing here may reach this computer's real Mail or Messages.
+    macApps: { connected: [] },
+    messageAction: pressed("Compose all"),
+    name: "message-send-draft-all",
+    prompt: "Compose all",
+  }),
   defineEval({
     apps: APPS,
     assertions: [markedSentWithLink],

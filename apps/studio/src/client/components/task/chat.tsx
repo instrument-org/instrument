@@ -182,7 +182,6 @@ import {
   isSameMessage,
   MessageCardSendsContext,
   messageCardKey,
-  type PressedMessage,
 } from "../message-card-sends";
 import { LeftOpenLine, leftOpenOptions } from "../transcript/left-open-line";
 import {
@@ -238,13 +237,15 @@ const NO_NEXT_STEPS: readonly string[] = [];
 /** What a box that writes into no chat's reply reads for its reply. */
 const noReplyLinksAtom = atom(undefined);
 
-/** The button the person pressed on a message card, where the part is one. */
-function pressedMessageOf(
+/** What the person pressed on a message card, where the part is that. */
+function pressOf(
   part: SessionMessagePart.Type | StepPart,
-): PressedMessage | undefined {
-  return part.type === "data-messageAction" || part.type === "data-messageSend"
+): SessionMessageDataPart.MessageActionDataPart | undefined {
+  return part.type === "data-messageAction"
     ? part.data
-    : undefined;
+    : part.type === "data-messageSend"
+      ? { action: "Send", messages: [part.data] }
+      : undefined;
 }
 
 // The composer's whole box, notes inside it and buttons included: a share of
@@ -1375,31 +1376,48 @@ export function ChatConversation({
   // Ahead of the handlers that read them: with this state hook between
   // them and `lastPresses`, the compiler keeps none of those handlers.
   // A card's button, from the press until the message it sent is stored: its
-  // words, the card, and how many messages the transcript had then.
+  // words, the cards it is for, and how many messages the transcript had then.
   const [pressedCard, setPressedCard] = useState<{
     action: string;
     after: number;
-    key: string;
+    keys: string[];
   }>();
-  // The press the person's newest message carries, which the agent is doing
-  // while that turn runs.
-  const askedPress = messages
-    .findLast((message) => message.role === "user")
-    ?.parts.map((part) => pressedMessageOf(part))
-    .find((pressed) => pressed !== undefined);
-  // What the person pressed a button on, by card, the newest of each.
-  const lastPresses = new Map(
-    messages.flatMap((message) =>
-      message.role === "user"
-        ? message.parts.flatMap((part) => {
-            const pressed = pressedMessageOf(part);
-            return pressed
-              ? [[messageCardKey(pressed.card), pressed] as const]
-              : [];
-          })
-        : [],
-    ),
-  );
+  // What the person last pressed a button on took, by card, and the button's
+  // words for each card the agent may still be doing: pressed since the last
+  // turn ended, or by the newest message of theirs.
+  const lastPresses = new Map<
+    string,
+    SessionMessageDataPart.MessageSendDataPart
+  >();
+  const beingDone = new Map<string, string>();
+  const markBeingDone = (
+    press: SessionMessageDataPart.MessageActionDataPart,
+  ) => {
+    for (const { card } of press.messages) {
+      beingDone.set(messageCardKey(card), press.action);
+    }
+  };
+  const pressesIn = (parts: readonly (SessionMessagePart.Type | StepPart)[]) =>
+    parts.map((part) => pressOf(part)).filter((press) => press !== undefined);
+  for (const message of messages) {
+    if (message.role === "user") {
+      for (const press of pressesIn(message.parts)) {
+        markBeingDone(press);
+        for (const pressed of press.messages) {
+          lastPresses.set(messageCardKey(pressed.card), pressed);
+        }
+      }
+    } else if (
+      message.metadata.finishReason !== "tool-calls" &&
+      message.metadata.finishReason !== "unknown"
+    ) {
+      beingDone.clear();
+    }
+  }
+  const newest = messages.findLast((message) => message.role === "user");
+  for (const press of pressesIn(newest?.parts ?? [])) {
+    markBeingDone(press);
+  }
   /**
    * What goes with a message as on screen, with the question up on the card
    * over the box, which the message may answer by a choice's number, and the
@@ -1409,7 +1427,7 @@ export function ChatConversation({
    */
   const withCardsOnScreen = (
     viewing: SessionMessageDataPart.ViewContextDataPart | undefined,
-    pressing?: PressedMessage,
+    pressing?: SessionMessageDataPart.MessageActionDataPart,
   ) => {
     const question = questionDock.questionOnScreen();
     // An edit a press already took is in the message that carries it.
@@ -1417,8 +1435,9 @@ export function ChatConversation({
       const pressed = lastPresses.get(messageCardKey(edited.card));
       return (
         !(pressed && isSameMessage(pressed, edited)) &&
-        messageCardKey(edited.card) !==
-          (pressing && messageCardKey(pressing.card))
+        !pressing?.messages.some(
+          ({ card }) => messageCardKey(card) === messageCardKey(edited.card),
+        )
       );
     });
     if (question === undefined && editedMessages.length === 0) {
@@ -1529,14 +1548,12 @@ export function ChatConversation({
               return undefined;
             }
             if (
-              pressedCard?.key === key &&
+              pressedCard?.keys.includes(key) &&
               pressedCard.after === messages.length
             ) {
               return pressedCard.action;
             }
-            return askedPress && messageCardKey(askedPress.card) === key
-              ? (askedPress.action ?? "Send")
-              : undefined;
+            return beingDone.get(key);
           },
           lastPress: (card: { fence: number; partId: string }) =>
             lastPresses.get(messageCardKey(card)),
@@ -1553,7 +1570,9 @@ export function ChatConversation({
               setPressedCard({
                 action: messageAction.action,
                 after: messages.length,
-                key: messageCardKey(messageAction.card),
+                keys: messageAction.messages.map(({ card }) =>
+                  messageCardKey(card),
+                ),
               });
             }
           },

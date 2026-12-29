@@ -5,6 +5,8 @@ import {
   MESSAGE_COMMAND,
 } from "../../model-text/commands/message-command";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
+import { type SessionMessagePart } from "../../schemas/session/message-part";
+import { type ChatId } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
@@ -26,8 +28,9 @@ const CARD = /^(?<part>prt_[0-9A-Z]+):(?<fence>\d+)$/;
  * what the button the person pressed on it says: the reply's part keeps what
  * came of it, when, the address of what was made and the message that asked,
  * which every device draws the card from. Only a card the person pressed a
- * button on is marked, and a card already marked stays as it was, except that one marked with no link
- * takes the link a later run gives.
+ * button on is marked, and a card already marked stays as it was, except that
+ * one marked with no link takes the link a later run gives. Several cards that
+ * went out as one thing, a thread's, are marked in one run.
  */
 export const messageDone = defineCapability({
   input: z.object({
@@ -52,87 +55,16 @@ export const messageDone = defineCapability({
   name: "message.done",
   output: z.object({ already: z.boolean(), at: z.string() }),
   async run({ as, card, link }, { chatId, sessionId }) {
-    const named = CARD.exec(card.trim())?.groups;
-    if (!named?.part || named.fence === undefined) {
-      throw new Error(
-        `done: "${card}" names no card. --card takes <part>:<fence>, as the note on the user's message names it.`,
+    const marks = [];
+    for (const each of card.split(",")) {
+      marks.push(
+        await markDone({ as, card: each.trim(), chatId, link, sessionId }),
       );
     }
-    const partId = StoreId.PartSchema.parse(named.part);
-    const fence = Number(named.fence);
-    const history = await ChatReads.history({ chatId, sessionId });
-    if (history.isErr()) {
-      throw history.error;
-    }
-    const reply = history.value.messages.find((message) =>
-      message.parts.some((part) => part.metadata.id === partId),
-    );
-    const part = reply?.parts.find((each) => each.metadata.id === partId);
-    if (reply === undefined || part?.type !== "text") {
-      throw new Error(`done: no reply of yours has the card ${card}.`);
-    }
-    const message = messageAtFence(part.text, fence);
-    if (message === undefined || !isAgentSendable(message)) {
-      throw new Error(
-        `done: ${card} is no card with a button of yours in your reply. ${NAME} done marks only a message the user pressed a button on.`,
-      );
-    }
-    const asked = history.value.messages.findLast((each) =>
-      each.parts.some(
-        (one) =>
-          (one.type === "data-messageAction" ||
-            one.type === "data-messageSend") &&
-          isCard(one.data, partId, fence),
-      ),
-    );
-    if (asked === undefined) {
-      throw new Error(
-        `done: the user pressed no button on ${card}. Only mark a card done after they pressed one.`,
-      );
-    }
-    // A card marked with no link takes one given later; one with a link, or
-    // marked again with none, stays as it was.
-    const marked = messageDoneAt(part.metadata, fence);
-    if (marked && (marked.link !== undefined || link === undefined)) {
-      return { already: true, at: marked.at };
-    }
-    const mark = marked
-      ? { ...marked, link }
-      : {
-          as,
-          asked: asked.id,
-          at: new Date().toISOString(),
-          fence,
-          ...(link === undefined ? {} : { link }),
-        };
-    const written = await ChatWrites.updatePart(
-      { chatId, messageId: reply.id, partId, sessionId },
-      (current) => {
-        if (current.type !== "text") {
-          return current;
-        }
-        const now = messageDoneAt(current.metadata, fence);
-        if (now && (now.link !== undefined || marked === undefined)) {
-          return current;
-        }
-        return {
-          ...current,
-          metadata: {
-            ...current.metadata,
-            [MESSAGES_DONE_KEY]: [
-              ...messagesDoneOf(current.metadata).filter(
-                (each) => each.fence !== fence,
-              ),
-              mark,
-            ],
-          },
-        };
-      },
-    );
-    if (written.isErr()) {
-      throw written.error;
-    }
-    return { already: false, at: mark.at };
+    return {
+      already: marks.every(({ already }) => already),
+      at: marks[0]?.at ?? new Date().toISOString(),
+    };
   },
   summary:
     "Mark a message card in your reply done, once you did what the button the user pressed on it says.",
@@ -146,8 +78,112 @@ export const messageDone = defineCapability({
   where: { roleRefusal: MESSAGE_CARDS_ARE_THE_CHATS, roles: ["chat"] },
 });
 
+async function markDone({
+  as,
+  card,
+  chatId,
+  link,
+  sessionId,
+}: {
+  as: string;
+  card: string;
+  chatId: ChatId;
+  link: string | undefined;
+  sessionId: StoreId.Session;
+}): Promise<{ already: boolean; at: string }> {
+  const named = CARD.exec(card)?.groups;
+  if (!named?.part || named.fence === undefined) {
+    throw new Error(
+      `done: "${card}" names no card. --card takes <part>:<fence>, as the note on the user's message names it.`,
+    );
+  }
+  const partId = StoreId.PartSchema.parse(named.part);
+  const fence = Number(named.fence);
+  const history = await ChatReads.history({ chatId, sessionId });
+  if (history.isErr()) {
+    throw history.error;
+  }
+  const reply = history.value.messages.find((message) =>
+    message.parts.some((part) => part.metadata.id === partId),
+  );
+  const part = reply?.parts.find((each) => each.metadata.id === partId);
+  if (reply === undefined || part?.type !== "text") {
+    throw new Error(`done: no reply of yours has the card ${card}.`);
+  }
+  const message = messageAtFence(part.text, fence);
+  if (message === undefined || !isAgentSendable(message)) {
+    throw new Error(
+      `done: ${card} is no card with a button of yours in your reply. ${NAME} done marks only a message the user pressed a button on.`,
+    );
+  }
+  const asked = history.value.messages.findLast((each) =>
+    each.parts.some((one) =>
+      cardsOf(one).some((pressed) => isCard(pressed, partId, fence)),
+    ),
+  );
+  if (asked === undefined) {
+    throw new Error(
+      `done: the user pressed no button on ${card}. Only mark a card done after they pressed one.`,
+    );
+  }
+  // A card marked with no link takes one given later; one with a link, or
+  // marked again with none, stays as it was.
+  const marked = messageDoneAt(part.metadata, fence);
+  if (marked && (marked.link !== undefined || link === undefined)) {
+    return { already: true, at: marked.at };
+  }
+  const mark = marked
+    ? { ...marked, link }
+    : {
+        as,
+        asked: asked.id,
+        at: new Date().toISOString(),
+        fence,
+        ...(link === undefined ? {} : { link }),
+      };
+  const written = await ChatWrites.updatePart(
+    { chatId, messageId: reply.id, partId, sessionId },
+    (current) => {
+      if (current.type !== "text") {
+        return current;
+      }
+      const now = messageDoneAt(current.metadata, fence);
+      if (now && (now.link !== undefined || marked === undefined)) {
+        return current;
+      }
+      return {
+        ...current,
+        metadata: {
+          ...current.metadata,
+          [MESSAGES_DONE_KEY]: [
+            ...messagesDoneOf(current.metadata).filter(
+              (each) => each.fence !== fence,
+            ),
+            mark,
+          ],
+        },
+      };
+    },
+  );
+  if (written.isErr()) {
+    throw written.error;
+  }
+  return { already: false, at: mark.at };
+}
+
+/** The cards a part's press is for, one from before a press could hold several included. */
+function cardsOf(
+  part: SessionMessagePart.Type,
+): SessionMessageDataPart.MessageSendDataPart[] {
+  return part.type === "data-messageAction"
+    ? part.data.messages
+    : part.type === "data-messageSend"
+      ? [part.data]
+      : [];
+}
+
 function isCard(
-  data: Pick<SessionMessageDataPart.MessageActionDataPart, "card">,
+  data: SessionMessageDataPart.MessageSendDataPart,
   partId: StoreId.Part,
   fence: number,
 ): boolean {

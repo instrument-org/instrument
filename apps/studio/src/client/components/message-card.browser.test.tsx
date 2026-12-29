@@ -228,7 +228,8 @@ test("a draft for a profile has Edit, and its Send asks the chat to put it there
   const value = {
     doing: vi.fn(() => undefined),
     lastPress: vi.fn(() => undefined),
-    press: vi.fn(),
+    press:
+      vi.fn<(pressed: SessionMessageDataPart.MessageActionDataPart) => void>(),
   };
   const screen = await renderInBrowser(
     <div style={{ width: 560 }}>
@@ -246,15 +247,19 @@ test("a draft for a profile has Edit, and its Send asks the chat to put it there
   );
   expect(value.press).toHaveBeenCalledWith({
     action: "Send",
-    body: "Sam and I build furniture people keep for decades.",
-    card: {
-      fence: 0,
-      messageId: part.metadata.messageId,
-      partId: part.metadata.id,
-    },
-    kind: "other",
-    to: "People who visit the profile",
-    via: "LinkedIn",
+    messages: [
+      {
+        body: "Sam and I build furniture people keep for decades.",
+        card: {
+          fence: 0,
+          messageId: part.metadata.messageId,
+          partId: part.metadata.id,
+        },
+        kind: "other",
+        to: "People who visit the profile",
+        via: "LinkedIn",
+      },
+    ],
   });
 });
 
@@ -275,7 +280,10 @@ describe("a Slack message card in a chat's own reply", () => {
     const value = {
       doing: vi.fn(() => undefined),
       lastPress: vi.fn(() => undefined),
-      press: vi.fn(),
+      press:
+        vi.fn<
+          (pressed: SessionMessageDataPart.MessageActionDataPart) => void
+        >(),
     };
     const screen = await renderInBrowser(
       <div style={{ width: 560 }}>
@@ -290,15 +298,19 @@ describe("a Slack message card in a chat's own reply", () => {
     );
     expect(value.press).toHaveBeenCalledWith({
       action: "Send",
-      body: "Pushed the fix, can you take a look?",
-      card: {
-        fence: 0,
-        messageId: part.metadata.messageId,
-        partId: part.metadata.id,
-      },
-      kind: "chat",
-      to: "#design",
-      via: "Slack",
+      messages: [
+        {
+          body: "Pushed the fix, can you take a look?",
+          card: {
+            fence: 0,
+            messageId: part.metadata.messageId,
+            partId: part.metadata.id,
+          },
+          kind: "chat",
+          to: "#design",
+          via: "Slack",
+        },
+      ],
     });
   });
 
@@ -312,7 +324,12 @@ describe("a Slack message card in a chat's own reply", () => {
             value={{
               doing: vi.fn(() => undefined),
               lastPress: vi.fn(() => undefined),
-              press: vi.fn(),
+              press:
+                vi.fn<
+                  (
+                    pressed: SessionMessageDataPart.MessageActionDataPart,
+                  ) => void
+                >(),
             }}
           >
             <AssistantMessage
@@ -362,7 +379,8 @@ describe("cards in one reply with the same words", () => {
   const sends = () => ({
     doing: vi.fn(() => undefined),
     lastPress: vi.fn(() => undefined),
-    press: vi.fn(),
+    press:
+      vi.fn<(pressed: SessionMessageDataPart.MessageActionDataPart) => void>(),
   });
 
   test("each keeps its own edit and Send", async () => {
@@ -389,11 +407,13 @@ describe("cards in one reply with the same words", () => {
     await userEvent.click(send.nth(0));
     await userEvent.click(send.nth(1));
     expect(
-      value.press.mock.calls.map(([{ body, card, to }]) => ({
-        body,
-        fence: card.fence,
-        to,
-      })),
+      value.press.mock.calls
+        .flatMap(([{ messages }]) => messages)
+        .map(({ body, card, to }) => ({
+          body,
+          fence: card.fence,
+          to,
+        })),
     ).toEqual([
       { body: "Thanks for the introduction!", fence: 0, to: "Sam" },
       { body: "Thanks again, Lee!", fence: 1, to: "Lee" },
@@ -420,7 +440,11 @@ describe("cards in one reply with the same words", () => {
     await userEvent.click(
       screen.getByRole("button", { exact: true, name: "Send" }).nth(1),
     );
-    expect(value.press.mock.calls.map(([{ card }]) => card.fence)).toEqual([1]);
+    expect(
+      value.press.mock.calls
+        .flatMap(([{ messages }]) => messages)
+        .map(({ card }) => card.fence),
+    ).toEqual([1]);
   });
 });
 
@@ -432,7 +456,10 @@ describe("an email card in a chat's own reply", () => {
     return {
       doing: vi.fn(() => doing),
       lastPress: vi.fn(() => lastPress),
-      press: vi.fn(),
+      press:
+        vi.fn<
+          (pressed: SessionMessageDataPart.MessageActionDataPart) => void
+        >(),
     };
   }
 
@@ -477,16 +504,20 @@ describe("an email card in a chat's own reply", () => {
     );
     expect(value.press).toHaveBeenCalledWith({
       action: "Compose draft",
-      body: "Hi Marcy,\n\nCould someone come by Thursday?\n\nCasey",
-      card: {
-        fence: 0,
-        messageId: part.metadata.messageId,
-        partId: part.metadata.id,
-      },
-      cc: "jo@example.com",
-      kind: "email",
-      subject: "Dishwasher",
-      to: "Marcy <marcy@example.com>, office@example.com",
+      messages: [
+        {
+          body: "Hi Marcy,\n\nCould someone come by Thursday?\n\nCasey",
+          card: {
+            fence: 0,
+            messageId: part.metadata.messageId,
+            partId: part.metadata.id,
+          },
+          cc: "jo@example.com",
+          kind: "email",
+          subject: "Dishwasher",
+          to: "Marcy <marcy@example.com>, office@example.com",
+        },
+      ],
     });
 
     await userEvent.click(screen.getByRole("button", { name: "Edited" }));
@@ -715,15 +746,19 @@ describe("an email card in a chat's own reply", () => {
     );
     expect(value.press).toHaveBeenCalledWith({
       action: "Compose draft",
-      body: "Hi Marcy,\n\nThe dishwasher has been out for two weeks now. Could someone come by this week?\n\nThanks,\nCasey",
-      card: {
-        fence: 0,
-        messageId: part.metadata.messageId,
-        partId: part.metadata.id,
-      },
-      kind: "email",
-      subject: "Dishwasher still broken",
-      to: "Marcy <marcy@example.com>",
+      messages: [
+        {
+          body: "Hi Marcy,\n\nThe dishwasher has been out for two weeks now. Could someone come by this week?\n\nThanks,\nCasey",
+          card: {
+            fence: 0,
+            messageId: part.metadata.messageId,
+            partId: part.metadata.id,
+          },
+          kind: "email",
+          subject: "Dishwasher still broken",
+          to: "Marcy <marcy@example.com>",
+        },
+      ],
     });
 
     // The caret joins Send flush, with no rounded corner where they meet.
@@ -1054,5 +1089,153 @@ describe("a message that is a new version of earlier text", () => {
       .toBeVisible();
     expect(screen.getByRole("menuitem", { name: /Changes/ }).all()).toEqual([]);
     expect(screen.container.querySelector(".message-edit")).toBeNull();
+  });
+});
+
+describe("messages written together", () => {
+  function sends(): NonNullable<
+    React.ContextType<typeof MessageCardSendsContext>
+  > {
+    return {
+      doing: vi.fn(() => undefined),
+      lastPress: vi.fn(() => undefined),
+      press:
+        vi.fn<
+          (pressed: SessionMessageDataPart.MessageActionDataPart) => void
+        >(),
+    };
+  }
+  const fence = (header: string[], body: string) =>
+    ["```message", "---", ...header, "---", body, "```"].join("\n");
+  const post = (body: string, ...more: string[]) =>
+    fence(["message: post", "via: X", ...more], body);
+  const email = (name: string, ...more: string[]) =>
+    fence(
+      [
+        "message: email",
+        `to: ${name} <${name.toLowerCase()}@example.com>`,
+        "subject: Annual price",
+        ...more,
+      ],
+      `Hi ${name}, what would ten seats cost?`,
+    );
+  const EMAILS = [
+    "One for each.",
+    email(
+      "Ann",
+      "title: Emails to 3 vendors",
+      "together: [Compose all, Send all]",
+    ),
+    email("Ben"),
+    email("Cal"),
+    "Tell me if any should be shorter.",
+  ].join("\n\n");
+
+  test("a thread is one card whose button takes every post in order", async () => {
+    const value = sends();
+    const part = textPart(
+      [
+        "Here’s the thread.",
+        post("First post", "title: X thread", "together:", "  - Compose draft"),
+        post("Second post"),
+        "And one on its own:",
+        post("Alone"),
+      ].join("\n\n"),
+    );
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={value}>
+          <AssistantMessage part={part} chatId={chatId} />
+        </MessageCardSendsContext>
+      </div>,
+    );
+
+    await expect.element(screen.getByText("X thread")).toBeVisible();
+    // The one after the words between keeps a card and a Send of its own.
+    expect(
+      screen.getByRole("button", { exact: true, name: "Send" }).all(),
+    ).toHaveLength(1);
+    await userEvent.click(
+      screen.getByRole("button", { exact: true, name: "Compose draft" }),
+    );
+    expect(value.press).toHaveBeenCalledWith({
+      action: "Compose draft",
+      messages: ["First post", "Second post"].map((body, at) => ({
+        body,
+        card: {
+          fence: at,
+          messageId: part.metadata.messageId,
+          partId: part.metadata.id,
+        },
+        kind: "post",
+        via: "X",
+      })),
+    });
+  });
+
+  test("one each: a row's button is for it alone, and all skips one already done", async () => {
+    const value = sends();
+    const part = textPart(EMAILS);
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={value}>
+          <AssistantMessage
+            chatId={chatId}
+            part={{
+              ...part,
+              metadata: {
+                ...part.metadata,
+                messagesDone: [
+                  {
+                    as: "Drafted",
+                    asked: StoreId.newMessageId(),
+                    at: "2024-03-05T11:31:00.000Z",
+                    fence: 2,
+                  },
+                ],
+              },
+            }}
+          />
+        </MessageCardSendsContext>
+      </div>,
+    );
+    const press = vi.mocked(value.press);
+    const taken = () =>
+      press.mock.lastCall?.[0].messages.map(({ body, card }) => [
+        card.fence,
+        body,
+      ]);
+
+    await expect.element(screen.getByText("Drafted Mar 5, 2024")).toBeVisible();
+    // The subject they share is said once, for them all.
+    expect(screen.getByText("Annual price").all()).toHaveLength(1);
+    const drafts = screen.getByRole("button", {
+      exact: true,
+      name: "Compose draft",
+    });
+    expect(drafts.all()).toHaveLength(2);
+    await userEvent.click(drafts.nth(1));
+    expect(taken()).toEqual([[1, "Hi Ben, what would ten seats cost?"]]);
+
+    await userEvent.click(
+      screen.getByRole("button", { exact: true, name: "Edit" }).nth(0),
+    );
+    await userEvent.fill(
+      screen.getByRole("textbox", { name: "Body" }),
+      "Hi Ann, and for twelve?",
+    );
+    // Nothing goes for them all while one is half edited.
+    await expect
+      .element(screen.getByRole("button", { exact: true, name: "Compose all" }))
+      .toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: /^Done/ }));
+    await userEvent.click(
+      screen.getByRole("button", { exact: true, name: "Compose all" }),
+    );
+    expect(press.mock.lastCall?.[0].action).toBe("Compose all");
+    expect(taken()).toEqual([
+      [0, "Hi Ann, and for twelve?"],
+      [1, "Hi Ben, what would ten seats cost?"],
+    ]);
   });
 });

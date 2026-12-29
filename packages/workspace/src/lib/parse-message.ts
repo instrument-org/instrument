@@ -29,6 +29,14 @@ export interface MessageDraft {
    * left it to the kind (`messageActionsOf`).
    */
   actions?: string[];
+  /** What the set of messages this one starts is called; see `together`. */
+  title?: string;
+  /**
+   * What the buttons for the whole set say, the filled one first. Written on
+   * the first of several messages, and what joins the ones straight after it
+   * into one card (`messageSetsIn`).
+   */
+  together?: string[];
   body: string;
   kind: MessageKind;
   subject?: string;
@@ -66,13 +74,17 @@ export const MESSAGE_FIELDS = [
   "subject",
   "via",
   "actions",
+  "title",
+  "together",
 ] as const;
 type Field = (typeof MESSAGE_FIELDS)[number];
 /** The fields that hold one line of text, as opposed to a list. */
-type TextField = Exclude<Field, "actions">;
-interface Fields extends Partial<Record<TextField, string>> {
-  actions?: string[];
-}
+type TextField = Exclude<Field, ListField>;
+/** The fields that list buttons. */
+const LIST_FIELDS = ["actions", "together"] as const;
+type ListField = (typeof LIST_FIELDS)[number];
+type Fields = Partial<Record<TextField, string>> &
+  Partial<Record<ListField, string[]>>;
 
 // A header line written without front matter's rules: `to: Sam`.
 const HEADER_LINE = /^([a-z]+):(.*)$/i;
@@ -109,6 +121,8 @@ export function parseMessage(source: string): MessageDraft {
     ...(fields.cc ? { cc: fields.cc } : {}),
     ...(fields.bcc ? { bcc: fields.bcc } : {}),
     ...(fields.via ? { via: fields.via } : {}),
+    ...(fields.title ? { title: fields.title } : {}),
+    ...(fields.together ? { together: fields.together } : {}),
   };
 }
 
@@ -122,8 +136,12 @@ export function messageActionsOf(message: MessageDraft): string[] {
   );
 }
 
+function isListField(key: string | undefined): key is ListField {
+  return LIST_FIELDS.some((field) => field === key);
+}
+
 const TEXT_FIELD_NAMES: ReadonlySet<string> = new Set(
-  MESSAGE_FIELDS.filter((field) => field !== "actions"),
+  MESSAGE_FIELDS.filter((field) => !isListField(field)),
 );
 
 function isTextField(key: string | undefined): key is TextField {
@@ -141,19 +159,24 @@ function unquoted(label: string): string {
 }
 
 /**
- * The buttons a header lists: under `actions:` as `- ` lines, beside it in
+ * The buttons a header lists under one of its list fields: below it as `- ` lines, beside it in
  * brackets, or a single one beside it as it stands, since a label can hold a
  * comma ("Send Monday, 9 AM"). Read from the lines, since a subject with a colon in
  * it keeps the header around the list from parsing as YAML. A repeated label
  * is one button, and one that only copies is the card's own Copy. A list with nothing in it yet, as one still being written
  * is, is no list.
  */
-function readActions(lines: readonly string[]): string[] | undefined {
-  const at = lines.findIndex((line) => /^actions:/i.test(line));
+function readButtons(
+  lines: readonly string[],
+  field: ListField,
+): string[] | undefined {
+  const at = lines.findIndex((line) =>
+    line.toLowerCase().startsWith(`${field}:`),
+  );
   if (at === -1) {
     return undefined;
   }
-  const beside = (lines[at] ?? "").slice("actions:".length).trim();
+  const beside = (lines[at] ?? "").slice(field.length + 1).trim();
   const labels: string[] = [];
   if (beside === "") {
     for (const line of lines.slice(at + 1)) {
@@ -199,14 +222,23 @@ const YAML_VALUE = /^(?:["'[{|>]|$)/;
 // is a placeholder for the person to fill in, kept as written.
 const ADDRESS = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
 
+/** Every list of buttons a header has. */
+function readLists(lines: readonly string[]): Pick<Fields, ListField> {
+  return Object.fromEntries(
+    LIST_FIELDS.flatMap((field) => {
+      const labels = readButtons(lines, field);
+      return labels ? [[field, labels]] : [];
+    }),
+  );
+}
+
 /**
  * Front matter's fields. A plain value is its line's text as written, since
  * YAML would read `subject: Invoice #4521` as "Invoice" and a comment; only a
  * value in YAML's own syntax (quoted, a list) is taken from the parse.
  */
 function readFrontMatter(yaml: string): Fields {
-  const actions = readActions(yaml.split("\n"));
-  const fields: Fields = actions ? { actions } : {};
+  const fields: Fields = readLists(yaml.split("\n"));
   const written: Partial<Record<TextField, string>> = {};
   for (const line of yaml.split("\n")) {
     const match = HEADER_LINE.exec(line);
@@ -275,29 +307,26 @@ function splitHeaders(text: string): {
   }
 
   const lines = text.split("\n");
-  const fields: Fields = {};
+  const texts: Partial<Record<TextField, string>> = {};
   let index = 0;
-  let isInActions = false;
+  let isInList = false;
   for (; index < lines.length; index += 1) {
     const line = lines[index] ?? "";
-    if (isInActions && LIST_ITEM.test(line)) {
+    if (isInList && LIST_ITEM.test(line)) {
       continue;
     }
     const match = HEADER_LINE.exec(line);
     const key = match?.[1]?.toLowerCase();
-    isInActions = key === "actions";
-    if (isInActions) {
+    isInList = isListField(key);
+    if (isInList) {
       continue;
     }
     if (!match || !isTextField(key)) {
       break;
     }
-    fields[key] = (match[2] ?? "").trim();
+    texts[key] = (match[2] ?? "").trim();
   }
-  const actions = readActions(lines.slice(0, index));
-  if (actions) {
-    fields.actions = actions;
-  }
+  const fields: Fields = { ...texts, ...readLists(lines.slice(0, index)) };
   // Headers end at a blank line; a first line that was not one is all body.
   if (index === 0) {
     return { body: text, fields };

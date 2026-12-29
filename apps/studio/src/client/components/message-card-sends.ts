@@ -4,10 +4,6 @@ import {
 } from "@instrument-org/workspace/client";
 import { createContext } from "react";
 
-/** What a press on a card took: the card's words then, and the button's where the record has them. */
-export type PressedMessage = SessionMessageDataPart.MessageSendDataPart &
-  Partial<Pick<SessionMessageDataPart.MessageActionDataPart, "action">>;
-
 /**
  * What a chat's transcript lets a message card in one of its replies do with
  * the agent: send the person's message asking it to do what a button on the
@@ -24,7 +20,7 @@ export const MessageCardSendsContext = createContext<
       lastPress: (card: {
         fence: number;
         partId: string;
-      }) => PressedMessage | undefined;
+      }) => SessionMessageDataPart.MessageSendDataPart | undefined;
       press: (pressed: SessionMessageDataPart.MessageActionDataPart) => void;
     }
 >(undefined);

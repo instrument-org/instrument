@@ -3,7 +3,7 @@ import { TOOL_NAMES } from "../../tools/name";
 import { MESSAGE_COMMAND } from "../commands/message-command";
 import { systemNote } from "./system-note";
 
-type Kind = SessionMessageDataPart.MessageActionDataPart["kind"];
+type Kind = SessionMessageDataPart.MessageSendDataPart["kind"];
 
 /** What the card is, as the note names it. */
 const WHAT: Record<Kind, string> = {
@@ -16,7 +16,7 @@ const WHAT: Record<Kind, string> = {
 };
 
 /** Where each kind goes from, and what its link is; a text has none. */
-function whereFrom(data: SessionMessageDataPart.MessageActionDataPart): {
+function whereFrom(data: SessionMessageDataPart.MessageSendDataPart): {
   from: string;
   link?: string;
 } {
@@ -61,18 +61,16 @@ function whereFrom(data: SessionMessageDataPart.MessageActionDataPart): {
   }
 }
 
-/**
- * The note on the message the person sent by pressing a button on a message
- * card in a reply: the button's words, the message as the card showed it,
- * where that kind goes, and the command that marks the card once the agent
- * has done what the button says.
- */
-export function messageActionModelNote(
-  data: SessionMessageDataPart.MessageActionDataPart,
-): string {
-  const card = `${data.card.partId}:${data.card.fence}`;
-  const what = WHAT[data.kind];
-  const { from, link } = whereFrom(data);
+/** What a button may leave undone or put off, said once whatever it is for. */
+const NOTHING_PAST_IT =
+  "nothing past it (a draft is saved and left unsent; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does)";
+
+function cardOf({ card }: SessionMessageDataPart.MessageSendDataPart): string {
+  return `${card.partId}:${card.fence}`;
+}
+
+/** A message as its card showed it: who it goes to, then its words. */
+function shownWords(data: SessionMessageDataPart.MessageSendDataPart): string {
   const head = [
     data.to === undefined ? undefined : `To: ${data.to}`,
     data.cc === undefined ? undefined : `Cc: ${data.cc}`,
@@ -82,18 +80,47 @@ export function messageActionModelNote(
       : `Via: ${data.via}`,
     data.subject === undefined ? undefined : `Subject: ${data.subject}`,
   ].filter((line) => line !== undefined);
+  return [...head, "", data.body, ""].join("\n");
+}
+
+/**
+ * The note on the message the person sent by pressing a button on a message
+ * card in a reply: the button's words, each message it is for as the card
+ * showed it, where that kind goes, and the command that marks a card once the
+ * agent has done what the button says.
+ */
+export function messageActionModelNote({
+  action,
+  messages,
+}: SessionMessageDataPart.MessageActionDataPart): string {
+  const [data] = messages;
+  if (data === undefined) {
+    return "";
+  }
+  const what = WHAT[data.kind];
+  const { from, link } = whereFrom(data);
   const ask =
     data.kind === "email"
       ? ""
-      : ` If you can't tell where it goes, ask with \`${TOOL_NAMES.choose}\` first.`;
-  const mark = `${MESSAGE_COMMAND.name} done --card ${card} --as "<what came of it, such as Drafted or Sent>"`;
+      : ` If the card names no app and more than one could be where it goes, ask which with \`${TOOL_NAMES.choose}\` before sending.`;
+  const isSet = messages.length > 1;
+  const mark = `${MESSAGE_COMMAND.name} done --card ${isSet ? "<its card>" : cardOf(data)} --as "<what came of it, such as Drafted or Sent>"`;
   const run =
     link === undefined
       ? `\`${mark}\``
       : `\`${mark} --link <${link}>\` (leave out --link when it has none)`;
+  if (isSet) {
+    return systemNote`
+      The user pressed "${action}" on your card of ${messages.length} messages. Do what that button says for these, in this order, and ${NOTHING_PAST_IT}, with the words exactly as written, ${from}:
+      ${messages
+        .map((each) => `Card ${cardOf(each)}\n${shownWords(each)}`)
+        .join("\n")}
+      As each is done, run ${run}. Messages that went out as one thing, as a thread's do, take one run with every card, separated by commas. If you can't do one, say why and leave its card out.${ask}
+    `;
+  }
   return systemNote`
-    The user pressed "${data.action}" on your ${what} card. Do what that button says and nothing past it (a draft is saved and left unsent; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, ${from}:
-    ${[...head, "", data.body, ""].join("\n")}
+    The user pressed "${action}" on your ${what} card. Do what that button says and ${NOTHING_PAST_IT}, with the words exactly as written, ${from}:
+    ${shownWords(data)}
     Once that is done, run ${run}. If you can't do it, say why and don't run it.${ask}
   `;
 }

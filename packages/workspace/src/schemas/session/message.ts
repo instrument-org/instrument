@@ -1072,7 +1072,7 @@ const USER_TURN_NOTES = [
   noted("questionAnswer", ({ data }) => questionAnswerModelNote(data)),
   noted("messageAction", ({ data }) => messageActionModelNote(data)),
   noted("messageSend", ({ data }) =>
-    messageActionModelNote({ ...data, action: "Send" }),
+    messageActionModelNote({ action: "Send", messages: [data] }),
   ),
   noted("guideStep", ({ data }) => guideStepModelNote(data)),
   noted("signedIn", ({ data }) => signedInModelNote(data)),

@@ -74,21 +74,23 @@ async function reply() {
   return { ctx, messageId, partId, sessionId };
 }
 
-/** The person's message pressing Send on the card at `fence`. */
+/** The person's message pressing a button for the cards at `fences`. */
 async function pressButton(
   card: { messageId: StoreId.Message; partId: StoreId.Part },
-  fence: number,
+  ...fences: number[]
 ) {
   const sessionId = session();
   const createdAt = new Date();
   const messageId = StoreId.newMessageId();
   const data: SessionMessageDataPart.MessageActionDataPart = {
     action: "Compose draft",
-    body: "Hi! What would it have cost?",
-    card: { ...card, fence },
-    kind: "email",
-    subject: "Quick question",
-    to: "Oak Hollow Dental",
+    messages: fences.map((fence) => ({
+      body: "Hi! What would it have cost?",
+      card: { ...card, fence },
+      kind: "email",
+      subject: "Quick question",
+      to: "Oak Hollow Dental",
+    })),
   };
   (
     await ChatWrites.saveMessageWithParts(
@@ -217,6 +219,23 @@ describe("instrument message done", () => {
     ]);
   });
 
+  it("marks a thread's cards in one run", async () => {
+    const { ctx, messageId, partId } = await reply();
+    const asked = await pressButton({ messageId, partId }, 0, 1);
+
+    const { at } = await messageDone.run(
+      { as: "Posted", card: `${partId}:0, ${partId}:1` },
+      ctx,
+    );
+
+    const marked = await doneOf(partId);
+    expect(marked.map(({ as, asked: by, fence }) => [as, by, fence])).toEqual([
+      ["Posted", asked.messageId, 0],
+      ["Posted", asked.messageId, 1],
+    ]);
+    expect(marked[0]?.at).toBe(at);
+  });
+
   it("refuses a card no reply has", async () => {
     const { ctx } = await reply();
     await expect(
@@ -232,15 +251,47 @@ describe("the note on a pressed button", () => {
     partId: StoreId.PartSchema.parse("prt_01M0000000000000000000000R"),
   };
 
+  it("names each card of a set, and how to mark a thread", () => {
+    expect(
+      messageActionModelNote({
+        action: "Post thread",
+        messages: [
+          { body: "One", card, kind: "post", via: "X" },
+          { body: "Two", card: { ...card, fence: 1 }, kind: "post", via: "X" },
+        ],
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      The user pressed "Post thread" on your card of 2 messages. Do what that button says for these, in this order, and nothing past it (a draft is saved and left unsent; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, on X, where the card says it goes:
+      Card prt_01M0000000000000000000000R:0
+      Via: X
+
+      One
+
+      Card prt_01M0000000000000000000000R:1
+      Via: X
+
+      Two
+
+      As each is done, run \`instrument message done --card <its card> --as "<what came of it, such as Drafted or Sent>" --link <the post's address>\` (leave out --link when it has none). Messages that went out as one thing, as a thread's do, take one run with every card, separated by commas. If you can't do one, say why and leave its card out. If the card names no app and more than one could be where it goes, ask which with \`choose\` before sending.
+      </instrument-system-note>"
+    `);
+  });
+
   it("does it in Slack for a Slack message and links its permalink", () => {
     expect(
       messageActionModelNote({
         action: "Send now",
-        body: "Pushed the fix, can you take a look?",
-        card,
-        kind: "chat",
-        to: "#design",
-        via: "Slack",
+        messages: [
+          {
+            body: "Pushed the fix, can you take a look?",
+            card,
+            kind: "chat",
+            to: "#design",
+            via: "Slack",
+          },
+        ],
       }),
     ).toMatchInlineSnapshot(`
       "
@@ -251,7 +302,7 @@ describe("the note on a pressed button", () => {
 
       Pushed the fix, can you take a look?
 
-      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>" --link <the message's permalink>\` (leave out --link when it has none). If you can't do it, say why and don't run it. If you can't tell where it goes, ask with \`choose\` first.
+      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>" --link <the message's permalink>\` (leave out --link when it has none). If you can't do it, say why and don't run it. If the card names no app and more than one could be where it goes, ask which with \`choose\` before sending.
       </instrument-system-note>"
     `);
   });
@@ -260,11 +311,15 @@ describe("the note on a pressed button", () => {
     expect(
       messageActionModelNote({
         action: "Send now",
-        body: "Sam and I build furniture people keep for decades.",
-        card,
-        kind: "other",
-        to: "People who visit the profile",
-        via: "LinkedIn",
+        messages: [
+          {
+            body: "Sam and I build furniture people keep for decades.",
+            card,
+            kind: "other",
+            to: "People who visit the profile",
+            via: "LinkedIn",
+          },
+        ],
       }),
     ).toMatchInlineSnapshot(`
       "
@@ -275,7 +330,7 @@ describe("the note on a pressed button", () => {
 
       Sam and I build furniture people keep for decades.
 
-      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>" --link <the address of the page it went on>\` (leave out --link when it has none). If you can't do it, say why and don't run it. If you can't tell where it goes, ask with \`choose\` first.
+      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>" --link <the address of the page it went on>\` (leave out --link when it has none). If you can't do it, say why and don't run it. If the card names no app and more than one could be where it goes, ask which with \`choose\` before sending.
       </instrument-system-note>"
     `);
   });
@@ -284,10 +339,14 @@ describe("the note on a pressed button", () => {
     expect(
       messageActionModelNote({
         action: "Send now",
-        body: "Running ten minutes late",
-        card,
-        kind: "text",
-        to: "Sam",
+        messages: [
+          {
+            body: "Running ten minutes late",
+            card,
+            kind: "text",
+            to: "Sam",
+          },
+        ],
       }),
     ).toMatchInlineSnapshot(`
       "
@@ -297,7 +356,7 @@ describe("the note on a pressed button", () => {
 
       Running ten minutes late
 
-      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>"\`. If you can't do it, say why and don't run it. If you can't tell where it goes, ask with \`choose\` first.
+      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>"\`. If you can't do it, say why and don't run it. If the card names no app and more than one could be where it goes, ask which with \`choose\` before sending.
       </instrument-system-note>"
     `);
   });
@@ -306,17 +365,23 @@ describe("the note on a pressed button", () => {
     expect(
       messageActionModelNote({
         action: "Send now",
-        body: "Hi! Quick question:\nwhat would it have cost?\n\nThanks!\nMorgan",
-        card: {
-          fence: 1,
-          messageId: StoreId.MessageSchema.parse(
-            "msg_01M0000000000000000000000R",
-          ),
-          partId: StoreId.PartSchema.parse("prt_01M0000000000000000000000R"),
-        },
-        kind: "email",
-        subject: "Quick question about my November visit",
-        to: "Oak Hollow Dental",
+        messages: [
+          {
+            body: "Hi! Quick question:\nwhat would it have cost?\n\nThanks!\nMorgan",
+            card: {
+              fence: 1,
+              messageId: StoreId.MessageSchema.parse(
+                "msg_01M0000000000000000000000R",
+              ),
+              partId: StoreId.PartSchema.parse(
+                "prt_01M0000000000000000000000R",
+              ),
+            },
+            kind: "email",
+            subject: "Quick question about my November visit",
+            to: "Oak Hollow Dental",
+          },
+        ],
       }),
     ).toMatchInlineSnapshot(`
       "

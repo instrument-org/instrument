@@ -73,6 +73,58 @@ const settingsSentence = (
   return `Settings: ${named.join(", ")}.`;
 };
 
+/** The headers and bodies of a set, each message in a fence of its own. */
+const messageFences = (...messages: string[]) =>
+  messages
+    .map((body) => `\`\`\`${AGENT_MESSAGE_LANGUAGE}\n${body}\n\`\`\``)
+    .join("\n");
+
+const MESSAGE_SETS = [
+  `Two or more messages in one reply are one fence each, never several in one body, straight after one another with no words between, shown as one card: the first always has \`together\`, what its buttons for all of them say, and \`title\`, what the set is. Versions of one message to choose between are never a set: each goes under a line of its own saying how it differs. The same ask to several people is one message each, with its own \`to\`:`,
+  messageFences(
+    dedent`
+      ---
+      message: email
+      to: Ana Ruiz <ana@ruizcatering.com>
+      subject: Lunch for 30 on May 6
+      together:
+      - Compose all
+      - Send all
+      title: Emails to 2 caterers
+      ---
+      Hi Ana, ...
+    `,
+    dedent`
+      ---
+      message: email
+      to: Leo Park <leo@parkkitchen.com>
+      subject: Lunch for 30 on May 6
+      ---
+      Hi Leo, ...
+    `,
+  ),
+  `A thread (a post in parts, a message and its replies) is one fence for each post, in order, with \`to\` on the first alone and no \`actions\`:`,
+  messageFences(
+    dedent`
+      ---
+      message: post
+      via: X
+      together:
+      - Compose thread
+      title: X thread
+      ---
+      The first post
+    `,
+    dedent`
+      ---
+      message: post
+      via: X
+      ---
+      The second post
+    `,
+  ),
+].join("\n\n");
+
 const GUIDES: Record<ReplyBlockName, ReplyBlockGuide> = {
   [AGENT_FILES_LANGUAGE]: {
     lead: `A \`\`\`${AGENT_FILES_LANGUAGE} fence, one path per line and nothing else on the line, draws each file as a card the user opens here, and opens the first page, spreadsheet or multi-page document beside the chat unless a tab the user opened is up there. Its cards are what the user takes from the reply: each file they asked for or will open, found, made new or changed in place, a script they asked for included. The parts, sources, intermediate files and helper scripts that only built it are nothing they open, and cards for them bury the result:`,
@@ -97,7 +149,7 @@ const GUIDES: Record<ReplyBlockName, ReplyBlockGuide> = {
       Thanks,
       Sam
     `,
-    more: `\`message\` is ${oneOf(settingValues(AGENT_MESSAGE_LANGUAGE, "message"))}; \`subject\` is for an email only; \`to\` is who it goes to as the user named them, with an address only when you have one; an email's \`cc\` and \`bcc\` are who is copied, written the same way, and only when the user says to copy someone; \`via\` says where it goes when the kind leaves that open (Slack, LinkedIn, Figma). \`prompt\` only when the user asks for a prompt, to start a chat with themselves or for another agent: its card's Send starts a new chat in this project with those words alone, so they say everything it needs, and you start nothing yourself (work they ask you to set up as its own chat you start, with \`${CHATS_COMMAND.name} new\`); \`to\` names another app's agent (Claude Code), whose card only copies. \`actions\` lists what the card's buttons say, one \`- \` line each under it, the first one filled and the rest in its menu: what the user would do with this message now, two to four words each, in the way they like it done ("Compose draft", "Send Monday at 9 AM", never a send when they only want drafts). Pressing one asks you to do what it says, so a message whose app isn't connected yet still gets its send or draft button: you connect it then. A time they gave goes on the button. Left out, an email gets Compose draft and Send now, and anything else Send, so write it whenever they said how or when it goes. An email leads with the draft unless they like theirs sent. When they said they'll paste or type it in themselves, write \`actions: []\`: the card always has Copy and Edit, so neither is ever listed. One fence per message. Sign it with the user's name when you know it, and otherwise end without a sign-off, leaving no gap to fill. The line beside it says what it is or what to check. Words to send go only in this fence, a task's included, never in a file unless the user asks for one.`,
+    more: `\`message\` is ${oneOf(settingValues(AGENT_MESSAGE_LANGUAGE, "message"))}; \`subject\` is for an email only; \`to\` is who it goes to as the user named them, with an address only when you have one; an email's \`cc\` and \`bcc\` are who is copied, written the same way, and only when the user says to copy someone; \`via\` says where it goes when the kind leaves that open (Slack, LinkedIn, Figma). \`prompt\` only when the user asks for a prompt, to start a chat with themselves or for another agent: its card's Send starts a new chat in this project with those words alone, so they say everything it needs, and you start nothing yourself (work they ask you to set up as its own chat you start, with \`${CHATS_COMMAND.name} new\`); \`to\` names another app's agent (Claude Code), whose card only copies. \`actions\` lists what the card's buttons say, one \`- \` line each under it, the first one filled and the rest in its menu: what the user would do with this message now, two to four words each, in the way they like it done ("Compose draft", "Send Monday at 9 AM", never a send when they only want drafts). Pressing one asks you to do what it says, so a message whose app isn't connected yet still gets its send or draft button: you connect it then. A time they gave goes on the button. Left out, an email gets Compose draft and Send now, and anything else Send, so write it whenever they said how or when it goes. An email leads with the draft unless they like theirs sent. When they said they'll paste or type it in themselves, write \`actions: []\`: the card always has Copy and Edit, so neither is ever listed. Say it beside the card when a message runs past what the app allows. Sign it with the user's name when you know it, and otherwise end without a sign-off, leaving no gap to fill. The line beside it says what it is or what to check. Words to send go only in this fence, a task's included, never in a file unless the user asks for one.\n\n${MESSAGE_SETS}`,
   },
   [AGENT_TIMELINE_LANGUAGE]: {
     lead: `Dated things told in order (what happened, what is coming, a day's plan), three or more and in the reply itself, go in a \`\`\`${AGENT_TIMELINE_LANGUAGE} fence in place of a list: each line the date or time, a colon, and what happened; a line starting with \`# \` heads a group, such as a day of a trip. Dates that are one detail of something else stay in its sentence or table.`,

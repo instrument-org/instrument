@@ -1412,13 +1412,24 @@ const cardEditRoute = base
 /**
  * The sign-in a `connect_app` call put up, read again as the chat's records
  * move: which computer asked it, where signing in happens, and its rows as
- * that computer last wrote them, still up or not. None for a call that
- * raised no ask.
+ * that computer last wrote them, still up or not, and which of the call's
+ * rows a later card asks for. None for a call that raised no ask.
  */
 const liveSignInRoute = base
   .input(z.object({ id: ChatIdSchema, partId: StoreId.PartSchema }))
   .output(
-    eventIterator(SignInAskSchema.extend({ live: z.boolean() }).nullable()),
+    eventIterator(
+      SignInAskSchema.extend({
+        askedAgain: z.array(
+          z.object({
+            hosts: z.array(z.string()).optional(),
+            plan: z.literal("grok").optional(),
+            slug: z.string(),
+          }),
+        ),
+        live: z.boolean(),
+      }).nullable(),
+    ),
   )
   .handler(async function* ({ input, signal }) {
     yield* distinct(

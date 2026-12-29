@@ -127,6 +127,27 @@ describe("startAppEvents", () => {
     ]);
   });
 
+  // Asking again can't change macOS's answer, and the card says where to.
+  it("wakes nobody when macOS refused it, and keeps the cards up as failed", async () => {
+    await setStatus("linear", "failed");
+    publisher.publish("app.event", {
+      event: "failed",
+      macosRefused: true,
+      name: "Linear",
+      slug: "linear",
+    });
+
+    await vi.waitFor(async () =>
+      expect(
+        await openSignInsOf(porto, { apps, models: NO_MODELS }),
+      ).toMatchObject([{ slug: "linear", standing: "failed" }]),
+    );
+    expect(wokenChats()).toEqual([]);
+    await setStatus("linear", "connected");
+    await answer("connected");
+    await vi.waitFor(() => expect(wokenChats()).toEqual([lisbon, porto]));
+  });
+
   it("wakes nobody for an app no chat is waiting on", async () => {
     await setStatus("linear", "declined");
     await answer("declined");

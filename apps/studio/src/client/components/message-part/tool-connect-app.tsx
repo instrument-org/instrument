@@ -28,6 +28,7 @@ import {
   askedAppRow,
   askedOnCard,
   type CardRow,
+  type CardRowAsk,
   type ConnectAppResult,
   connectAppResults,
   type ChatId,
@@ -79,7 +80,12 @@ export function ToolConnectApp({ part }: { part: ConnectAppPart }) {
     return null;
   }
   const results = connectAppResults(part.output);
-  const rows = askedOnCard(part.output);
+  const askedAgain = signIn.data?.askedAgain ?? [];
+  // A row a later card asks for is shown there alone.
+  const isHere = (row: CardRowAsk) =>
+    !askedAgain.some((again) => isSameRow(again, row));
+  const onCard = askedOnCard(part.output);
+  const rows = onCard.filter(isHere);
   const written = stripInlineMarkdown(part.input.reason);
   // The model wrote the reason for every app it named, so it is shown only
   // when each of them has a row: one the call could not ask for, or found
@@ -95,10 +101,13 @@ export function ToolConnectApp({ part }: { part: ConnectAppPart }) {
     if (signIn.data === undefined) {
       return null;
     }
+    if (rows.length === 0 && onCard.length > 0) {
+      return null;
+    }
     if (signIn.data !== null && !signIn.data.here) {
       return (
         <RemoteSignInCard
-          ask={signIn.data}
+          ask={{ ...signIn.data, apps: signIn.data.apps.filter(isHere) }}
           chatId={chatId}
           rows={rows}
           reason={reason}

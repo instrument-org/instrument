@@ -85,7 +85,7 @@ export {
   type AskedApp,
   UNNAMED_ACCOUNT,
 } from "./lib/apps/app-title";
-export { isSameRow, rowAsk } from "./lib/apps/card-row";
+export { type CardRowAsk, isSameRow, rowAsk } from "./lib/apps/card-row";
 export { onSameSite } from "./lib/apps/same-site";
 export { gatherTurns } from "./lib/activity/turns";
 export { ActionSchema } from "./lib/actions/schema";

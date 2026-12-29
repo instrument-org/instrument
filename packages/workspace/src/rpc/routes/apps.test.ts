@@ -99,7 +99,7 @@ const tested = vi.mocked(runAppTest);
 let appsConfig: WorkspaceAppsConfig;
 
 /** What the chats were told of the apps, in order. */
-let said: { event: AppEvent; slug: string }[] = [];
+let said: { event: AppEvent; macosRefused?: true; slug: string }[] = [];
 /** Whether this computer has a keyring to keep a key with. */
 let canSave = true;
 
@@ -134,8 +134,8 @@ beforeEach(() => {
   vi.mocked(startSignIn).mockReset();
   vi.mocked(stepUndoneAfterFailedCall).mockReset();
   onTestFinished(
-    publisher.subscribe("app.event", ({ event, slug }) => {
-      said.push({ event, slug });
+    publisher.subscribe("app.event", ({ event, macosRefused, slug }) => {
+      said.push({ event, ...(macosRefused && { macosRefused }), slug });
     }),
   );
 });
@@ -246,7 +246,9 @@ describe("setUp", () => {
       status: "failed",
     });
     expect(tested).not.toHaveBeenCalled();
-    expect(said).toEqual([{ event: "failed", slug: "stopwatch" }]);
+    expect(said).toEqual([
+      { event: "failed", macosRefused: true, slug: "stopwatch" },
+    ]);
   });
 });
 

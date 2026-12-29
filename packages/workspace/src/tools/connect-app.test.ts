@@ -23,6 +23,7 @@ import {
   openPermissionAsks,
   signInOfCall,
 } from "../lib/chat/asks";
+import { refreshSignIn } from "../lib/chat/drive-asks";
 import { openAsks } from "../lib/chat/open-asks";
 import { StoreId } from "../schemas/store-id";
 import { chatFor } from "../test/helpers/chat-record";
@@ -464,6 +465,48 @@ describe("connect_app", () => {
         apps: [{ name: "GitHub command line" }],
       });
     });
+  });
+
+  it("leaves an app asked for again to the newer card, unless the first was answered", async () => {
+    await writeApp({
+      guide: "",
+      manifest,
+      name: "Asana",
+      slug: AppSlugSchema.parse("asana"),
+    });
+    const lisbon = await chat();
+    const [first, second, third] = [
+      StoreId.newPartId(),
+      StoreId.newPartId(),
+      StoreId.newPartId(),
+    ];
+    const again = async (partId: StoreId.Part) =>
+      (await signInOfCall(lisbon.chatId, partId))?.askedAgain;
+    vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+    try {
+      await ask(lisbon, ["linear", "asana"], first);
+      vi.advanceTimersByTime(1000);
+      await ask(lisbon, ["linear"], second);
+      expect(await again(first)).toEqual([{ slug: "linear" }]);
+      expect(await again(second)).toEqual([]);
+
+      // Asana is declined on the first card, which settles it.
+      await recordConnection(apps, "asana", { status: "declined" });
+      const [card] = await openAsks(lisbon.chatId);
+      await refreshSignIn(lisbon.chatId, card?.id ?? "", undefined, services());
+      vi.advanceTimersByTime(1000);
+      await ask(lisbon, ["linear", "asana"], third);
+      expect(await again(first)).toEqual([
+        { slug: "linear" },
+        { slug: "linear" },
+      ]);
+      expect(await again(second)).toEqual([
+        { slug: "linear" },
+        { slug: "asana" },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("names the computer whose call it is, still up or written past", async () => {

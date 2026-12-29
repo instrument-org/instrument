@@ -956,8 +956,9 @@ async function printAskOf(
 export async function signInOfCall(
   chatId: ChatId,
   partId: StoreId.Part,
-): Promise<(SignInAsk & { live: boolean }) | null> {
-  const ofCall = (await chatAskStates(chatId)).filter(
+): Promise<(SignInAsk & { askedAgain: CardRowAsk[]; live: boolean }) | null> {
+  const states = await chatAskStates(chatId);
+  const ofCall = states.filter(
     ({ ask }) => ask.kind === "sign-in" && ask.partId === partId,
   );
   const state =
@@ -970,8 +971,33 @@ export async function signInOfCall(
   }
   return {
     ...(await signInAskOf({ ...state, ask: state.ask })),
+    askedAgain: rowsAskedAgain(state.ask, states),
     live: state.live,
   };
+}
+
+/**
+ * The rows a later card in the chat asks for, which are that card's to show:
+ * the person sees one card for an app however often it is asked for. One this
+ * card got an answer to stays its own.
+ */
+function rowsAskedAgain(
+  card: Extract<AskRecord, { kind: "sign-in" }>,
+  states: readonly AskState[],
+): CardRowAsk[] {
+  const answered =
+    card.stage.is === "closed" && card.stage.outcome.kind === "sign-in"
+      ? card.apps
+      : [];
+  return states
+    .flatMap(({ ask }) =>
+      ask.kind === "sign-in" &&
+      ask.partId !== card.partId &&
+      ask.askedAt.getTime() > card.askedAt.getTime()
+        ? ask.apps.map(rowAsk)
+        : [],
+    )
+    .filter((row) => !answered.some((app) => isSameRow(app, row)));
 }
 
 /** The live asks among `states`, the chat's, as this device's readers draw them, oldest first. */

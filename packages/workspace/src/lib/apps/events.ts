@@ -18,7 +18,9 @@ type AppEventLine = SessionMessageDataPart.AppEventDataPart["events"][number];
  * row: each card's rows are written as they now stand, and the card
  * settles once no app on it waits, which wakes its chat once with every app
  * on it (`refreshSignIn`, `drive-asks.ts`). A sign-in that did not connect
- * wakes the chat at once with the card as it stands. The host app
+ * wakes the chat at once with the card as it stands, unless macOS refused
+ * it: asking again gets the same answer, so the card stays up saying where
+ * to turn it on, as one a call puts up does. The host app
  * publishes the event; signing in happens on this computer alone, where
  * its connections and keys are.
  *
@@ -45,10 +47,14 @@ export function startAppEvents(services: WorkspaceServices): void {
 
 /** Brings every card of this computer's with the event's app on a row up to date with it. */
 async function settleSignIns(
-  event: AppEventLine,
+  { macosRefused, ...event }: AppEventLine & { macosRefused?: true },
   services: WorkspaceServices,
 ): Promise<void> {
-  await refreshCards((row) => row.slug === event.slug, event, services);
+  await refreshCards(
+    (row) => row.slug === event.slug,
+    macosRefused ? undefined : event,
+    services,
+  );
 }
 
 /**

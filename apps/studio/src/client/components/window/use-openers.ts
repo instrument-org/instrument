@@ -343,10 +343,10 @@ export function useOpeners({
       windowTabs.startedOver(active.id);
     }
   };
-  /** Brings a group on screen for something shown into it from outside it. */
-  const bringUp = (group: string) => {
+  /** Brings a group on screen at a tab shown into it from outside it. */
+  const bringUp = (group: string, id: string | undefined) => {
     if (group !== windowTabs.groupOnScreen) {
-      showGroup(group);
+      showGroup(group, id === undefined ? {} : { at: [id] });
     }
   };
   /**
@@ -537,18 +537,19 @@ export function useOpeners({
         return id;
       }
       case "beside": {
-        if (placement.bringUp) {
-          bringUp(placement.place.group);
-        }
         const opened = opener.beside(besideAskOf(placement.place, asked));
+        if (placement.bringUp) {
+          bringUp(placement.place.group, opened?.id);
+        }
         noteListOpened(placement.place, opened);
         return opened?.id;
       }
       case "after": {
+        const id = opener.after(placement.place, placement.up);
         if (placement.bringUp) {
-          bringUp(placement.place.group);
+          bringUp(placement.place.group, id);
         }
-        return opener.after(placement.place, placement.up);
+        return id;
       }
       case "new-tab":
         return opener.newTab(placement.behind);
@@ -697,20 +698,21 @@ export function useOpeners({
       const isShowing =
         beside.group === windowTabs.groupOnScreen &&
         windowTabs.selectShowing(at);
+      let opened: string | undefined;
       if (!isShowing && beside.isBeside) {
-        windowTabs.openScreenBeside(at, {
+        opened = windowTabs.openScreenBeside(at, {
           chatTab: beside.after,
           gesture: gestureOf(asked),
-        });
+        })?.id;
       } else if (!isShowing) {
-        windowTabs.openOrFocusScreen(at, {
+        opened = windowTabs.openOrFocusScreen(at, {
           after: beside.after,
           from: { reason: "link", tab: beside.after },
           group: beside.group,
           select: true,
         });
       }
-      showGroup(beside.group);
+      bringUp(beside.group, opened);
       return;
     }
     // A task stands only beside its chat, so one whose chat is not named and

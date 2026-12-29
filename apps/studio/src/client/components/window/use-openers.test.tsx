@@ -22,7 +22,7 @@ import {
 import { appTabsAtom } from "./app-tabs";
 import { useAppTabs } from "./use-app-tabs";
 import { type BrowserTabsHandle } from "./browser-tabs";
-import { type OpenAsk, pickAskOf } from "./open-ask";
+import { askedFromChat, type OpenAsk, pickAskOf } from "./open-ask";
 import { openLinkAddress } from "./open-link-address";
 import { useOpeners } from "./use-openers";
 import { taskHref } from "./tab-location";
@@ -1103,6 +1103,41 @@ describe("a setting clicked in a chat", () => {
     });
     expect(screens(store.get(windowTabsAtom).tabs)).toEqual([[ROW, 1]]);
     expect(result.current.windowTabs.active?.id).toBe(CHAT_TAB);
+  });
+});
+
+describe("something listed under a chat of another tab group", () => {
+  const CHAT = ChatIdSchema.parse("2026-11-14-renewals");
+
+  // Closing that tab goes back to the group the person was in.
+  it.each([
+    ["a file", fileHref("/Users/mac-user/plan.md")],
+    ["a task", taskHref(StoreId.newSessionId(), CHAT)],
+  ])("brings the chat's group up at the tab of %s", (_kind, href) => {
+    const { result, store } = windowOnTwoSides();
+    const { windowTabs } = result.current;
+    act(() => {
+      windowTabs.openScreen(chatHref(CHAT), { group: OTHER_GROUP });
+    });
+    spies.showGroup.mockClear();
+    act(() => {
+      result.current.openers.openScreen(
+        href,
+        askedFromChat(undefined, { chat: CHAT }, { newTabs: "own" }),
+      );
+    });
+    const opened = store
+      .get(windowTabsAtom)
+      .tabs.find((tab) => tab.kind === "screen" && tab.href === href);
+    expect(opened).toMatchObject({ group: OTHER_GROUP });
+    expect(spies.showGroup.mock.calls).toEqual([
+      [OTHER_GROUP, { at: [opened?.id] }],
+    ]);
+    expect(
+      result.current.windowTabs
+        .layoutOf(OTHER_GROUP)
+        .sides.some((side) => side.up === opened?.id),
+    ).toBe(true);
   });
 });
 

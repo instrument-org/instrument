@@ -49,9 +49,9 @@ export interface AskedPlace {
 export type Placement =
   /** The place a menu's Open in Split, New Tab Group or New Window picked. */
   | { into: "group" | "split" | "window"; kind: "menu" }
-  /** Beside the tab it was asked from (`openBesideChat`), the group brought on screen first when `bringUp`. */
+  /** Beside the tab it was asked from (`openBesideChat`), the group brought on screen when `bringUp`. */
   | { bringUp: boolean; kind: "beside"; place: AskedPlace }
-  /** Right after the tab it was asked from, which places nothing beside it: up there when `up`, the group brought on screen first when `bringUp`. */
+  /** Right after the tab it was asked from, which places nothing beside it: up there when `up`, the group brought on screen when `bringUp`. */
   | { bringUp: boolean; kind: "after"; place: AskedPlace; up: boolean }
   /** A tab of its own right after the one up in the group on screen, waiting behind it when asked. */
   | { behind: boolean; kind: "new-tab" }

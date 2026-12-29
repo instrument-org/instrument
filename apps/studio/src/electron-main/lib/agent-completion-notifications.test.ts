@@ -5,7 +5,7 @@ import ms from "ms";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type Ask, type ChatAtWork } from "@instrument-org/workspace/chats";
-import { newDeviceId } from "@instrument-org/workspace/device";
+import { newDeviceId, NOTICE_FRESH_MS } from "@instrument-org/workspace/device";
 import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { type AgentNews } from "@instrument-org/workspace/workspace-host-protocol";
 
@@ -85,6 +85,11 @@ vi.mock("@/electron-main/lib/main-place", () => ({
   mainDevicesFolder: () => ({
     devicesDir: path.join(os.tmpdir(), "no-devices-of-this-test"),
   }),
+}));
+const dropOldDeviceNotices = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+vi.mock("@instrument-org/workspace/device", async (original) => ({
+  ...(await original<object>()),
+  dropOldDeviceNotices,
 }));
 vi.mock("./follow-host", () => ({
   followHost: (
@@ -700,6 +705,21 @@ describe("the phone's notice of a chat the host can't read", () => {
     kept.asks = [];
     await nextLook();
     expect(phone.removed).toHaveLength(1);
+  });
+});
+
+describe("the notices this computer's file still has from the last run of the app", () => {
+  it("are looked through again once the freshest of them is old", async () => {
+    vi.useFakeTimers();
+    try {
+      startReader({ hasPhone: true });
+      await vi.advanceTimersByTimeAsync(0);
+      dropOldDeviceNotices.mockClear();
+      await vi.advanceTimersByTimeAsync(NOTICE_FRESH_MS);
+      expect(dropOldDeviceNotices).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

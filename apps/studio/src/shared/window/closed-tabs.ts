@@ -8,6 +8,7 @@ import { type TabId, type TabsModel } from "@/shared/tabs";
 
 import {
   type GroupLayout,
+  type GroupOwn,
   isBlankNewTab,
   restoreGroup,
   sideIndexOf,
@@ -18,6 +19,7 @@ import {
   closedSideOf,
   closedTabGroupOf,
 } from "./closed-entry";
+import { type SideWidth } from "./side-widths";
 import { type TabOpArgs } from "./tab-ops";
 
 /**
@@ -107,6 +109,22 @@ export function withSideClosed(
       });
 }
 
+/**
+ * What a group keeps of its own that its closed entry carries, so a reopen
+ * brings it back: every close of a whole group reads it here.
+ */
+export function closedOwnOf(own: GroupOwn | undefined) {
+  return {
+    name: own?.name,
+    namedByLink: own?.namedByLink,
+    namedForDraft: own?.namedForDraft,
+    ...(own?.pinned === true ? { pinned: true } : {}),
+    ...(own?.share === undefined ? {} : { share: own.share }),
+    sidePanel: own?.sidePanel === true,
+    ...(own?.sideWidth === undefined ? {} : { sideWidth: own.sideWidth }),
+  };
+}
+
 /** A whole group's close, `kept` being its tabs as they are kept. */
 export function withGroupClosed(
   closed: TabsModel,
@@ -118,7 +136,9 @@ export function withGroupClosed(
     namedForDraft?: string | undefined;
     pinned?: boolean;
     project?: string | undefined;
+    share?: number;
     sidePanel?: boolean;
+    sideWidth?: SideWidth;
   },
 ): TabsModel {
   const { name, namedByLink, namedForDraft, project, ...rest } = place;

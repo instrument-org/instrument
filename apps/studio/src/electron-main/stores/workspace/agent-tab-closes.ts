@@ -1,6 +1,7 @@
 import { NEW_TAB_HREF, type WindowTab } from "@/shared/window/window-tab";
 import {
   keptOf,
+  closedOwnOf,
   withGroupClosed,
   withTabClosed,
 } from "@/shared/window/closed-tabs";
@@ -183,8 +184,7 @@ export function agentCloseOnList(
   return (closed) =>
     withGroupClosed(closed, layout, kept, {
       ...place,
-      ...(own?.pinned === true ? { pinned: true } : {}),
+      ...closedOwnOf(own),
       project: own?.project,
-      sidePanel: own?.sidePanel === true,
     });
 }

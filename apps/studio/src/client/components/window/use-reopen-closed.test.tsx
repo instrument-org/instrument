@@ -132,7 +132,9 @@ function windowWithCloses() {
           name: "Plan a trip",
           namedForDraft: "draft_trip",
           pathname: groupHref(CLOSED_GROUP),
+          share: 0.3,
           sidePanel: true,
+          sideWidth: { at: 0, width: 400 },
         },
       ],
       selectedId: WINDOW_TAB,
@@ -244,6 +246,18 @@ describe("a closed tab group reopened", () => {
     expect(store.get(windowTabsAtom).groups?.[group]).toMatchObject({
       name: "Plan a trip",
       namedForDraft: "draft_trip",
+    });
+  });
+
+  it("has its split as wide as the person dragged it", () => {
+    const { reopens, store } = windowWithCloses();
+    act(() => {
+      reopens().reopenClosed(CLOSED_WHOLE);
+    });
+    const group = settingsGroup(store) ?? "";
+    expect(store.get(windowTabsAtom).groups?.[group]).toMatchObject({
+      share: 0.3,
+      sideWidth: { at: 0, width: 400 },
     });
   });
 

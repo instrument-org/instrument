@@ -52,7 +52,8 @@ export type Tab = z.output<typeof TabSchema>;
  * places among them of the tab it had up on the side with the keyboard and
  * of the one up on the other side (`ups`), and the project it was in
  * (`project`), none for the root, whether it was `pinned`, whether its side
- * panel was open (`sidePanel`), and the `name`
+ * panel was open (`sidePanel`), how wide the person dragged its split
+ * (`share`, `sideWidth`), and the `name`
  * it was given, with whether a link gave it (`namedByLink`) or it stood for
  * the id of a draft (`namedForDraft`); one side of a group closed holds
  * that side's tabs the same way, with which side it was (`side`), as
@@ -72,6 +73,7 @@ const ClosedTabSchema = TabSchema.extend({
   namedForDraft: z.string().optional().catch(undefined),
   pinned: z.boolean().optional(),
   project: z.string().optional(),
+  share: z.number().optional().catch(undefined),
   // Any side past the first reopens on the right, so a later layout's
   // closed side still reads here.
   side: z
@@ -84,6 +86,10 @@ const ClosedTabSchema = TabSchema.extend({
     .object({ after: z.string().optional(), before: z.string().optional() })
     .optional(),
   sidePanel: z.boolean().optional().catch(undefined),
+  sideWidth: z
+    .object({ at: z.union([z.literal(0), z.literal(1)]), width: z.number() })
+    .optional()
+    .catch(undefined),
   ups: z
     .object({ active: z.number(), beside: z.number().optional() })
     .optional(),

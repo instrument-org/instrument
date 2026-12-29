@@ -170,6 +170,17 @@ export function useReopenClosed({
         if (reopening.isWholeGroup && entry.sidePanel !== undefined) {
           windowTabs.setGroupOwn(group, { sidePanel: entry.sidePanel });
         }
+        if (
+          reopening.isWholeGroup &&
+          (entry.share !== undefined || entry.sideWidth !== undefined)
+        ) {
+          windowTabs.setGroupOwn(group, {
+            ...(entry.share === undefined ? {} : { share: entry.share }),
+            ...(entry.sideWidth === undefined
+              ? {}
+              : { sideWidth: entry.sideWidth }),
+          });
+        }
         if (reopening.name !== undefined) {
           windowTabs.setGroupOwn(group, {
             name: reopening.name,

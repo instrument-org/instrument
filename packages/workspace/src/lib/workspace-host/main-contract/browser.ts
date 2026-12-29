@@ -46,14 +46,6 @@ export function browserFromMain(
   return {
     attach: (targetId, attachment, signal) =>
       untilStopped(() => browser.attach(targetId, attachment, signal), signal),
-    capture: {
-      frame: browser.capture.frame,
-      hold: browser.capture.hold,
-      printToPDF: browser.capture.printToPDF,
-      release: (...args) => {
-        void browser.capture.release(...args);
-      },
-    },
     contentBlocking: browser.contentBlocking,
     events: (targetId, signal) =>
       untilStopped(() => browser.events(targetId, signal), signal),
@@ -74,6 +66,14 @@ export function browserFromMain(
         throw error;
       }),
     ...(main.start.hasWindow && {
+      capture: {
+        frame: browser.capture.frame,
+        hold: browser.capture.hold,
+        printToPDF: browser.capture.printToPDF,
+        release: (...args) => {
+          void browser.capture.release(...args);
+        },
+      },
       humanCheck: browser.humanCheck,
       humanCheckPassed: browser.humanCheckPassed,
       memoryLevel: browser.memoryLevel,

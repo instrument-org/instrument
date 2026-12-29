@@ -60,6 +60,33 @@ vi.mock("@/electron-main/lib/main-place", () => ({
     devicesDir: workspaceLayout(main.folder).devicesDir,
   }),
 }));
+/** Which of a launch's writes of bookmarks fails, counted from 1; none where it is 0. */
+const disk = vi.hoisted(() => ({ failsAt: 0 }));
+vi.mock("@instrument-org/workspace/synced-stores", async (importOriginal) => {
+  const real =
+    await importOriginal<
+      typeof import("@instrument-org/workspace/synced-stores")
+    >();
+  return {
+    ...real,
+    openSyncedStore: async (
+      options: Parameters<typeof real.openSyncedStore>[0],
+    ) => {
+      const store = await real.openSyncedStore(options);
+      let writes = 0;
+      return {
+        ...store,
+        apply: async (ops: Parameters<typeof store.apply>[0]) => {
+          writes += 1;
+          if (writes === disk.failsAt) {
+            throw new Error("ENOSPC");
+          }
+          await store.apply(ops);
+        },
+      };
+    },
+  };
+});
 vi.mock("../lib/electron-logger", () => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
@@ -88,6 +115,7 @@ let cleanUp: (() => void) | undefined;
 afterEach(() => {
   cleanUp?.();
   cleanUp = undefined;
+  disk.failsAt = 0;
 });
 
 /** What another device wrote: its file of the bookmarks, with `KEPT` in it. */
@@ -260,6 +288,92 @@ describe("a window's changes sent while a launch's upgrades run, and the app qui
     expect(bookmarks.bookmarks.map((each) => each.title)).toEqual([
       "Trip plans",
     ]);
+  });
+
+  it("are all there after a launch that could make only some of its writes", async () => {
+    main.folder = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), "bookmarks-waiting-")),
+    );
+    cleanUp = () => {
+      fs.rmSync(main.folder, { force: true, recursive: true });
+    };
+    // Kept a second before the next launch writes them.
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() - 1000);
+    const first = await launch(new Promise<void>(() => undefined));
+    void first.apply({
+      client: "window",
+      ops: [{ bookmark: KEPT, type: "add" }],
+      seq: 1,
+    });
+    void first.apply({
+      client: "window",
+      ops: [{ id: KEPT.id, title: "Rome", type: "rename" }],
+      seq: 2,
+    });
+    vi.restoreAllMocks();
+
+    disk.failsAt = 2;
+    const second = await launch(Promise.resolve());
+    await second.bookmarks.openBookmarks(HERE);
+    disk.failsAt = 0;
+    const third = await launch(Promise.resolve());
+    await third.bookmarks.openBookmarks(HERE);
+
+    const { bookmarks } = await third.bookmarks.readBookmarks();
+    expect(bookmarks.bookmarks.map((each) => each.title)).toEqual(["Rome"]);
+  });
+
+  it("leave a folder removed here, and what is in it, where another device kept a bookmark in it since", async () => {
+    main.folder = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), "bookmarks-waiting-")),
+    );
+    let thereNow = Date.now();
+    const there = createBookmarkStore({
+      onChange: () => undefined,
+      store: await openSyncedStore({
+        device: THERE,
+        devicesDir: workspaceLayout(main.folder).devicesDir,
+        domain: "bookmarks",
+        now: () => thereNow,
+        watch: false,
+      }),
+    });
+    await there.apply({
+      client: "there",
+      ops: [
+        {
+          folder: { id: "trips", order: 0, title: "Trips" },
+          type: "addFolder",
+        },
+        { bookmark: { ...KEPT, folder: "trips" }, type: "add" },
+      ],
+      seq: 1,
+    });
+    cleanUp = () => {
+      there.close();
+      fs.rmSync(main.folder, { force: true, recursive: true });
+    };
+    const first = await launch(new Promise<void>(() => undefined));
+    void first.apply({
+      client: "window",
+      ops: [{ id: "trips", type: "remove" }],
+      seq: 1,
+    });
+    thereNow = Date.now() + 60_000;
+    await there.apply({
+      client: "there",
+      ops: [
+        { bookmark: { ...KEPT, folder: "trips", id: "since" }, type: "add" },
+      ],
+      seq: 2,
+    });
+
+    const second = await launch(Promise.resolve());
+    await second.bookmarks.openBookmarks(HERE);
+
+    const { bookmarks } = await second.bookmarks.readBookmarks();
+    expect(bookmarks.folders.map(({ id }) => id)).toEqual(["trips"]);
+    expect(bookmarks.bookmarks.map(({ id }) => id)).toEqual(["kept", "since"]);
   });
 
   it("leave a bookmark changed since on another device as that device left it", async () => {

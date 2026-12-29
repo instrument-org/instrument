@@ -126,13 +126,14 @@ export function createBookmarkStore({
 
   return {
     /**
-     * Applies a window's batch and writes what it changed, answering once it
-     * is on disk; every window then hears the bookmarks with the batch acked.
+     * Applies a window's batch, or several in order as one change, and writes
+     * what it changed, answering once it is on disk; every window then hears
+     * the bookmarks with the batches acked.
      */
-    apply: (batch: BookmarkOpBatch): Promise<void> => {
-      // One batch at a time: each is applied to what the one before wrote,
+    apply: (...batches: BookmarkOpBatch[]): Promise<void> => {
+      // One change at a time: each is applied to what the one before wrote,
       // so two sent together never both build on the same read.
-      const applied = queue.then(() => applyNow(batch));
+      const applied = queue.then(() => applyNow(batches));
       queue = applied.catch(() => undefined);
       return applied;
     },
@@ -146,9 +147,15 @@ export function createBookmarkStore({
     snapshot,
   };
 
-  async function applyNow(batch: BookmarkOpBatch): Promise<void> {
+  async function applyNow(batches: readonly BookmarkOpBatch[]): Promise<void> {
+    if (batches.length === 0) {
+      return;
+    }
     const before = read();
-    const after = applyBookmarkOps(before, batch.ops);
+    const after = applyBookmarkOps(
+      before,
+      batches.flatMap(({ ops }) => ops),
+    );
     const ops = [
       ...changesBetween(store, "bookmark", before.bookmarks, after.bookmarks),
       ...changesBetween(store, "folder", before.folders, after.folders),
@@ -158,7 +165,9 @@ export function createBookmarkStore({
       await store.apply(ops);
     } finally {
       applying -= 1;
-      ackBatch(acks, batch);
+      for (const batch of batches) {
+        ackBatch(acks, batch);
+      }
       onChange(snapshot());
     }
   }

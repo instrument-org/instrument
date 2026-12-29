@@ -11,6 +11,7 @@ import {
   relativeHostPath,
 } from "@/shared/window/host-path";
 import {
+  applyBookmarkOps,
   BOOKMARKS_CHANNEL,
   type BookmarkOp,
   type BookmarkOpBatch,
@@ -250,7 +251,9 @@ async function open(device: DeviceId): Promise<void> {
   tellWindows(opened.snapshot());
   if (waiting !== undefined) {
     // Queued before any batch sent from now on, which the store applies after.
-    await Promise.all(waiting.batches.map((batch) => opened.apply(batch))).then(
+    // As one change: a bookmark then has all of its ops or none, where one
+    // left with some would read as changed since the rest came.
+    await opened.apply(...waiting.batches).then(
       () => {
         WAITING.remove(waiting.files);
       },
@@ -280,22 +283,40 @@ async function open(device: DeviceId): Promise<void> {
  * apply and then delete. Each is applied as the window sent it, so its acks
  * reach a window of this launch that is waiting on one. An op on a bookmark
  * or folder changed since the batch came, on another device or by a build
- * that reads no such file, is passed over, as the newer change wins, which also makes
+ * that reads no such file, is passed over, as the newer change wins, and so
+ * is a folder's removal where anything in it changed since, which also makes
  * a batch applied twice change nothing the second time.
  */
 async function readWaiting(
   opened: ReturnType<typeof createBookmarkStore>,
 ): Promise<{ batches: BookmarkOpBatch[]; files: string[] }> {
   const { files, held } = await WAITING.read();
+  const found = opened.snapshot();
   return {
     batches: held.map(({ at, batch }) => ({
       ...batch,
-      ops: batch.ops.filter(
-        (op) => (opened.changedAt(bookmarkOpTarget(op)) ?? 0) <= at,
+      ops: batch.ops.filter((op) =>
+        [bookmarkOpTarget(op), ...goneWith(op, found)].every(
+          (id) => (opened.changedAt(id) ?? 0) <= at,
+        ),
       ),
     })),
     files,
   };
+}
+
+/** What of `bookmarks` a removal takes away, a folder's with everything in it; nothing for any other op. */
+function goneWith(op: BookmarkOp, bookmarks: Bookmarks): string[] {
+  if (op.type !== "remove") {
+    return [];
+  }
+  const left = applyBookmarkOps(bookmarks, [op]);
+  const kept = new Set(
+    [...left.bookmarks, ...left.folders].map(({ id }) => id),
+  );
+  return [...bookmarks.bookmarks, ...bookmarks.folders].flatMap(({ id }) =>
+    kept.has(id) ? [] : [id],
+  );
 }
 
 function bookmarkOpTarget(op: BookmarkOp): string {

@@ -51,6 +51,7 @@ import {
 import { createRequire } from "node:module";
 import path from "node:path";
 
+import { MAC_USAGE_DESCRIPTIONS } from "../electron-builder/mac-usage-descriptions.ts";
 import { watchForAbandonment } from "./abandoned-run.ts";
 import { ensureMacBridge } from "./mac-bridge.ts";
 import { watchWindowServer } from "./window-server.ts";
@@ -123,8 +124,10 @@ function namedElectron(name: string) {
     );
     const executable = path.join(bundle, "Contents/MacOS/Electron");
     if (existsSync(executable)) {
-      // A clone made before it quit when opened bare.
-      if (quitWhenOpenedBare(path.join(bundle, "Contents/Info.plist"))) {
+      // A clone made before these were set, or with other words.
+      const plist = path.join(bundle, "Contents/Info.plist");
+      const wasSet = [quitWhenOpenedBare(plist), sayWhyMacosAsks(plist)];
+      if (wasSet.includes(true)) {
         execFileSync("codesign", ["--force", "--sign", "-", bundle], {
           stdio: "ignore",
         });
@@ -158,6 +161,7 @@ function namedElectron(name: string) {
       plist,
     ]);
     quitWhenOpenedBare(plist);
+    sayWhyMacosAsks(plist);
     execFileSync("codesign", ["--force", "--sign", "-", building], {
       stdio: "ignore",
     });
@@ -192,6 +196,27 @@ function quitWhenOpenedBare(plist: string) {
     execFileSync("plutil", ["-replace", keyPath, "-string", "1", plist]);
     return true;
   }
+}
+
+/**
+ * Gives the bundle the packaged app's reasons for what macOS asks about, so a
+ * run under `--own-privacy` is asked as the app is: macOS refuses to let an app
+ * without one control another, and asks nobody. Answers whether any had to be
+ * set, which leaves the bundle needing a new signature.
+ */
+function sayWhyMacosAsks(plist: string) {
+  const has = JSON.parse(
+    execFileSync("plutil", ["-convert", "json", "-o", "-", plist], {
+      encoding: "utf8",
+    }),
+  ) as Record<string, unknown>;
+  const missing = Object.entries(MAC_USAGE_DESCRIPTIONS).filter(
+    ([key, reason]) => has[key] !== reason,
+  );
+  for (const [key, reason] of missing) {
+    execFileSync("plutil", ["-replace", key, "-string", reason, plist]);
+  }
+  return missing.length > 0;
 }
 
 /**

@@ -63,7 +63,7 @@ function whereFrom(data: SessionMessageDataPart.MessageSendDataPart): {
 
 /** What a button may leave undone or put off, said once whatever it is for. */
 const NOTHING_PAST_IT =
-  "nothing past it (a draft is saved and left unsent; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does)";
+  "nothing past it (a draft is saved and left unsent, or on a site that saves none, the words are left filled in its compose box, in a tab the user can see, which counts as done; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does)";
 
 function cardOf({ card }: SessionMessageDataPart.MessageSendDataPart): string {
   return `${card.partId}:${card.fence}`;

@@ -3275,7 +3275,7 @@ exports[`the notes a stored data part renders > messageAction 1`] = `
     "</user_message>",
     "
 <instrument-system-note>
-The user pressed "Compose draft" on your email card. Do what that button says and nothing past it (a draft is saved and left unsent; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, where they send mail (the Gmail or mail app they use), finding the address if the card names none:
+The user pressed "Compose draft" on your email card. Do what that button says and nothing past it (a draft is saved and left unsent, or on a site that saves none, the words are left filled in its compose box, in a tab the user can see, which counts as done; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, where they send mail (the Gmail or mail app they use), finding the address if the card names none:
 To: Dana Whitfield <dana@whitfield.studio>
 Subject: Moving Thursday's walkthrough to Friday
 
@@ -3316,7 +3316,7 @@ exports[`the notes a stored data part renders > messageSend 1`] = `
     "</user_message>",
     "
 <instrument-system-note>
-The user pressed "Send" on your email card. Do what that button says and nothing past it (a draft is saved and left unsent; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, where they send mail (the Gmail or mail app they use), finding the address if the card names none:
+The user pressed "Send" on your email card. Do what that button says and nothing past it (a draft is saved and left unsent, or on a site that saves none, the words are left filled in its compose box, in a tab the user can see, which counts as done; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, where they send mail (the Gmail or mail app they use), finding the address if the card names none:
 To: Dana Whitfield <dana@whitfield.studio>
 Subject: Moving Thursday's walkthrough to Friday
 

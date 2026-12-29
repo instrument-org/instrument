@@ -263,7 +263,7 @@ describe("the note on a pressed button", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      The user pressed "Post thread" on your card of 2 messages. Do what that button says for these, in this order, and nothing past it (a draft is saved and left unsent; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, on X, where the card says it goes:
+      The user pressed "Post thread" on your card of 2 messages. Do what that button says for these, in this order, and nothing past it (a draft is saved and left unsent, or on a site that saves none, the words are left filled in its compose box, in a tab the user can see, which counts as done; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, on X, where the card says it goes:
       Card prt_01M0000000000000000000000R:0
       Via: X
 
@@ -296,7 +296,7 @@ describe("the note on a pressed button", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      The user pressed "Send now" on your message card. Do what that button says and nothing past it (a draft is saved and left unsent; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, in Slack, in its app or on its website:
+      The user pressed "Send now" on your message card. Do what that button says and nothing past it (a draft is saved and left unsent, or on a site that saves none, the words are left filled in its compose box, in a tab the user can see, which counts as done; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, in Slack, in its app or on its website:
       To: #design
       Via: Slack
 
@@ -324,7 +324,7 @@ describe("the note on a pressed button", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      The user pressed "Send now" on your draft card. Do what that button says and nothing past it (a draft is saved and left unsent; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, into LinkedIn, where the card says it goes:
+      The user pressed "Send now" on your draft card. Do what that button says and nothing past it (a draft is saved and left unsent, or on a site that saves none, the words are left filled in its compose box, in a tab the user can see, which counts as done; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, into LinkedIn, where the card says it goes:
       To: People who visit the profile
       Via: LinkedIn
 
@@ -351,7 +351,7 @@ describe("the note on a pressed button", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      The user pressed "Send now" on your text card. Do what that button says and nothing past it (a draft is saved and left unsent; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, in Messages on their computer, to the person the card names:
+      The user pressed "Send now" on your text card. Do what that button says and nothing past it (a draft is saved and left unsent, or on a site that saves none, the words are left filled in its compose box, in a tab the user can see, which counts as done; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, in Messages on their computer, to the person the card names:
       To: Sam
 
       Running ten minutes late
@@ -386,7 +386,7 @@ describe("the note on a pressed button", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      The user pressed "Send now" on your email card. Do what that button says and nothing past it (a draft is saved and left unsent; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, where they send mail (the Gmail or mail app they use), finding the address if the card names none:
+      The user pressed "Send now" on your email card. Do what that button says and nothing past it (a draft is saved and left unsent, or on a site that saves none, the words are left filled in its compose box, in a tab the user can see, which counts as done; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, where they send mail (the Gmail or mail app they use), finding the address if the card names none:
       To: Oak Hollow Dental
       Subject: Quick question about my November visit
 

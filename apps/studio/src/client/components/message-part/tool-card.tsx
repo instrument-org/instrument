@@ -3,6 +3,7 @@ import { ArrowsHorizontalIcon } from "@phosphor-icons/react/ArrowsHorizontal";
 import { debounce } from "radashi";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { easeHeight } from "../../lib/ease-height";
 import { cn } from "../../lib/utils";
 import {
   BlockExpandButton,
@@ -294,8 +295,13 @@ export function ToolCardSection({
           className="opacity-0 group-hover/section:opacity-100 focus-visible:opacity-100"
           isExpanded={isExpanded}
           onToggle={() => {
-            releaseAutoScroll();
-            setIsExpanded(!isExpanded);
+            easeHeight(contentRef.current?.parentElement, {
+              change: () => {
+                releaseAutoScroll();
+                setIsExpanded(!isExpanded);
+              },
+              opens: !isExpanded,
+            });
           }}
         />
       )}

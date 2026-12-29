@@ -2,6 +2,7 @@ import {
   isAllDictated,
   stripDictatedMarks,
 } from "@instrument-org/shared/dictated-text";
+import { easeHeight } from "@/client/lib/ease-height";
 import { MESSAGE_FOOTER_ICON_SIZE, SHARED } from "@/client/lib/styles";
 import { cn } from "@/client/lib/utils";
 import { renderPastedAsText } from "@instrument-org/shared/pasted-text";
@@ -10,7 +11,6 @@ import { type SessionMessagePart } from "@instrument-org/workspace/client";
 import { ArrowUpIcon } from "@phosphor-icons/react/ArrowUp";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/ArrowUUpLeft";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
-import { CaretUpIcon } from "@phosphor-icons/react/CaretUp";
 import { MicrophoneIcon } from "@phosphor-icons/react/Microphone";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { debounce } from "radashi";
@@ -22,11 +22,7 @@ import { splitQuotes } from "@/shared/message-quotes";
 import { SkillMentionText } from "./skill-mention-text";
 import { useKeptOpen } from "./transcript/kept-open";
 import { useReleaseAutoScroll } from "./transcript-scroll-context";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "./ui/collapsible";
+import { Collapsible, CollapsibleTrigger } from "./ui/collapsible";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 // The height a collapsed message clamps to: fifteen and a half of its
@@ -268,8 +264,13 @@ export function MessageBubble({
         >
           <Collapsible
             onOpenChange={(open) => {
-              releaseAutoScroll();
-              setIsExpanded(open);
+              easeHeight(contentRef.current, {
+                change: () => {
+                  releaseAutoScroll();
+                  setIsExpanded(open);
+                },
+                opens: open,
+              });
             }}
             open={isExpanded}
           >
@@ -332,46 +333,32 @@ export function MessageBubble({
               )}
             </div>
 
-            {!isExpanded && isOverflowing && (
+            {(isExpanded || isOverflowing) && (
               <CollapsibleTrigger asChild>
-                {/* A row anyone can see, named by its own text, and its `after`
-                  stretches over the whole bubble so a press anywhere on the
-                  clipped message expands it too. The bubble is the positioned
-                  ancestor that box fills, so the row itself must not be. */}
+                {/* A row anyone can see, named by its own text. Closed, its
+                  `after` stretches over the whole bubble so a press anywhere on
+                  the clipped message expands it too. The bubble is the
+                  positioned ancestor that box fills, so the row itself must not
+                  be. */}
                 <button
                   className={cn(
                     TOGGLE_ROW_CLASS,
-                    "after:absolute after:inset-0",
+                    !isExpanded && "after:absolute after:inset-0",
                   )}
-                  data-slot="user-message-expand"
+                  data-slot={
+                    isExpanded ? "user-message-collapse" : "user-message-expand"
+                  }
                   type="button"
                 >
-                  <span>Show more</span>
-                  <CaretDownIcon className="size-3" />
+                  <span>{isExpanded ? "Show less" : "Show more"}</span>
+                  <CaretDownIcon
+                    className={cn(
+                      "size-3 transition-[rotate] duration-200 ease-out motion-reduce:transition-none",
+                      isExpanded && "-rotate-180",
+                    )}
+                  />
                 </button>
               </CollapsibleTrigger>
-            )}
-
-            {/* Only while open: closed, Radix still mounts the content's box
-                and reads its computed style and size, which every message
-                pays as a long chat's turns mount. */}
-            {isExpanded && (
-              <CollapsibleContent>
-                {/* The other half of the pair above, and it has to be a control for
-                  the same reason: expanding was reachable and collapsing was not,
-                  so a message opened from the keyboard could not be closed again.
-                  The trigger carries the state, so no handler of its own. */}
-                <CollapsibleTrigger asChild>
-                  <button
-                    className={TOGGLE_ROW_CLASS}
-                    data-slot="user-message-collapse"
-                    type="button"
-                  >
-                    <span>Show less</span>
-                    <CaretUpIcon className="size-3" />
-                  </button>
-                </CollapsibleTrigger>
-              </CollapsibleContent>
             )}
           </Collapsible>
         </div>

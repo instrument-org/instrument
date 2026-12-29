@@ -115,6 +115,29 @@ describe("UserMessage in a browser", () => {
       .toBeVisible();
   });
 
+  // Left to itself, the browser holds the pressed row still and scrolls to the
+  // end of what opened above it.
+  it("opens downward, leaving the start of the message where it was", async () => {
+    const screen = await renderInBrowser(
+      <div data-testid="scroller" style={{ height: 500, overflowY: "auto" }}>
+        <div style={{ height: 300 }} />
+        <UserMessage part={messagePart(lines(60))} />
+        <div style={{ height: 1000 }} />
+      </div>,
+    );
+    const scroller = screen.getByTestId("scroller").element();
+    scroller.scrollTop = 250;
+    await screen.getByRole("button", { name: "Show more" }).click();
+    await expect
+      .element(screen.getByRole("button", { name: "Show less" }))
+      .toBeInTheDocument();
+    const content = scroller.querySelector(
+      '[data-slot="user-message-content"]',
+    );
+    await expect.poll(() => content?.clientHeight).toBe(content?.scrollHeight);
+    expect(scroller.scrollTop).toBe(250);
+  });
+
   // A long chat mounts every message in it as it is scrolled back through,
   // and a closed Radix collapsible still mounts its content's box and reads
   // its computed style, a style recalculation per message.

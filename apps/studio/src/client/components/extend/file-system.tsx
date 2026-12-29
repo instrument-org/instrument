@@ -1740,7 +1740,7 @@ export function FileSystem({
     >
       {/* A track a shade darker than the muted one, so it reads as a
           well the choices sit in against the toolbar's own tint. */}
-      <TabsList className="h-7 rounded-lg bg-foreground/8 p-0.5">
+      <TabsList className="h-7 rounded-lg bg-foreground/8 p-0.5 before:shadow-xs">
         {VIEW_OPTIONS.map((option) => (
           <ToolbarTooltip key={option.value} label={option.label}>
             <TabsTrigger
@@ -2135,7 +2135,7 @@ const VIEW_GLYPH_DIM_CLASSNAME = "dark:text-foreground dark:opacity-60";
 // the card's fill, with the tab trigger's own dark border cleared. The
 // unselected glyphs dim as one layer, as above.
 const VIEW_TAB_CLASSNAME =
-  "h-6 grow-0 rounded-md px-2.5 text-muted-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs sm:h-6 dark:data-[state=active]:border-transparent dark:not-data-[state=active]:[&_svg]:text-foreground dark:not-data-[state=active]:[&_svg]:opacity-60";
+  "h-6 grow-0 rounded-md px-2.5 text-muted-foreground data-[state=active]:text-foreground sm:h-6 dark:data-[state=active]:border-transparent dark:not-data-[state=active]:[&_svg]:text-foreground dark:not-data-[state=active]:[&_svg]:opacity-60";
 // How much of the toolbar the folder's width has room for, widest first.
 type ToolbarLayout = "full" | "compact" | "narrow" | "minimal";
 

@@ -1786,6 +1786,33 @@ body {
   }
 }
 
+/* A row of choices whose picked one is raised: the raised chip is the row's
+ * own `::before`, laid over the picked choice, so it slides from one to the
+ * next. Its look is the row's to give (`before:bg-card`). It is in place from
+ * the first frame, since only a change of pick has somewhere to slide from. */
+@utility sliding-pick {
+  position: relative;
+  isolation: isolate;
+  anchor-scope: --picked;
+  & [data-state="active"],
+  & [data-state="checked"] {
+    anchor-name: --picked;
+  }
+  &::before {
+    content: "";
+    position: absolute;
+    position-anchor: --picked;
+    inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+    z-index: -1;
+    transition: inset 240ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::before {
+      transition: none;
+    }
+  }
+}
+
 /* A button's hover and press: a veil laid over whatever color it is, so
  * every fill moves by the same small step, darker in light mode and lighter
  * in dark, rather than jumping to a neighboring shade, which reads as a

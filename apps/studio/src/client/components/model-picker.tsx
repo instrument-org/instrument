@@ -531,7 +531,7 @@ function PickerTabs({
       }}
       value={shows}
     >
-      <TabsList className="h-8 rounded-xl bg-black/[0.04] p-0.5 dark:bg-white/[0.06]">
+      <TabsList className="h-8 rounded-xl bg-black/[0.04] p-0.5 before:rounded-[10px] dark:bg-white/[0.06]">
         <TabsTrigger className="rounded-[10px] px-3 text-[13px]" value="chat">
           Chat
         </TabsTrigger>

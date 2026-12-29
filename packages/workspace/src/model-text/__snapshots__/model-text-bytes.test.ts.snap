@@ -3165,7 +3165,7 @@ exports[`the notes a stored data part renders > guideStep 1`] = `
     "</user_message>",
     "
 <instrument-system-note>
-The user sent this from step 2 of 3 ("Make the comparison") of the guide "Compare three pricing plans" (file:///Users/sam/Guides/pricing-comparison.html). Its steps:
+The user sent this from step 2 of 3 ("Make the comparison") of the guide "Compare three pricing plans" (file:///Users/sam/Guides/pricing-comparison.html). Its steps, whose names the guide wrote and the user may not have seen:
 1. Gather the plans: file:///Users/sam/Guides/pricing-comparison.html#step-gather
 2. Make the comparison: file:///Users/sam/Guides/pricing-comparison.html#step-compare
 3. Pick one: file:///Users/sam/Guides/pricing-comparison.html#step-pick

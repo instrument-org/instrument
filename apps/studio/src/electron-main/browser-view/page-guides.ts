@@ -134,6 +134,9 @@ export interface GuideDrafts {
   watch(listener: (snapshot: DraftsSnapshot) => void): void;
 }
 
+/** What reads a guide's title and steps from its file, loaded at the first use and never at startup: its HTML parser is large. */
+const guideReader = () => import("./guide-steps");
+
 const digestOf = (text: string) =>
   createHash("sha256").update(text).digest("hex").slice(0, 16);
 
@@ -349,8 +352,7 @@ export function serveGuides({
       if (html === undefined || guideDeclaredIn(html)?.id !== id) {
         return undefined;
       }
-      // Loaded here, never at startup: its HTML parser is large.
-      const { guideStepsIn } = await import("./guide-steps");
+      const { guideStepsIn, guideTitleIn } = await guideReader();
       // The guide's files still in the draft: the person may have taken one off.
       const inDraft = written
         ?.find((each) => each.id === draftId)
@@ -361,7 +363,7 @@ export function serveGuides({
       return {
         ...(files.length > 0 ? { files } : {}),
         guide: {
-          title: titleIn(html) ?? path.basename(request.file),
+          title: guideTitleIn(html) ?? path.basename(request.file),
           url: pathToFileURL(request.file).href,
         },
         step: withoutUnseen(place.step),
@@ -554,7 +556,8 @@ export function serveGuides({
       ...(call.choice === undefined ? {} : { choice: call.choice }),
       step: call.step,
     };
-    const guideTitle = titleIn(html) ?? path.basename(file);
+    const { guideTitleIn } = await guideReader();
+    const guideTitle = guideTitleIn(html) ?? path.basename(file);
     const stepTitle = withoutUnseen(call.title ?? "");
     const quote = stepTitle ? `${guideTitle} · ${stepTitle}` : guideTitle;
     const digest = digestOf(call.words);
@@ -672,12 +675,4 @@ function filePathOf(guest: WebContents): string {
   url.search = "";
   url.hash = "";
   return path.resolve(fileURLToPath(url));
-}
-
-/** The title a guide's page gives itself, on one line, with the characters no one sees taken out. */
-function titleIn(html: string): string | undefined {
-  const title = withoutUnseen(/<title>([^<]*)<\/title>/i.exec(html)?.[1] ?? "")
-    .replaceAll(/\s+/g, " ")
-    .trim();
-  return title === "" ? undefined : title;
 }

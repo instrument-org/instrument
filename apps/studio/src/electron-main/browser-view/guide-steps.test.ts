@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { guideStepsIn } from "./guide-steps";
+import { guideStepsIn, guideTitleIn } from "./guide-steps";
 
 describe("guideStepsIn", () => {
   it("reads each step's id and name as the page shows it, in file order", () => {
@@ -34,5 +34,31 @@ describe("guideStepsIn", () => {
         },
       ]
     `);
+  });
+
+  // A page can hide a step, so what it is called reaches the agent in the
+  // app's own note with nobody having seen it.
+  it("holds each name to one line of a name's length, and the steps to fifty", () => {
+    const steps = guideStepsIn(
+      `<section data-step="a" data-title="Sort&#10;&#10;${"now ".repeat(100)}"></section>
+      <section data-step="${"b".repeat(101)}" data-title="Its id is no name a step has"></section>
+      ${`<section data-step="c"></section>`.repeat(60)}`,
+    );
+
+    expect(steps[0]).toEqual({
+      id: "a",
+      title: `Sort ${"now ".repeat(100)}`.slice(0, 120),
+    });
+    expect(steps[1]?.id).toBe("c");
+    expect(steps).toHaveLength(50);
+  });
+});
+
+describe("guideTitleIn", () => {
+  it("reads the title as a browser's tab shows it", () => {
+    expect(
+      guideTitleIn("<title>Q&amp;A and planning &#8211;\n a guide</title>"),
+    ).toBe("Q&A and planning \u2013 a guide");
+    expect(guideTitleIn("<title> </title>")).toBeUndefined();
   });
 });

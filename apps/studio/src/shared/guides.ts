@@ -48,10 +48,10 @@ export type GuideCall =
   | { op: "steps" };
 
 /** The longest name a page may give a step or a choice. */
-const NAME_MAX = 100;
+export const NAME_MAX = 100;
 
-/** The longest name a page may show a step under. */
-const TITLE_MAX = 120;
+/** The longest name a guide or a step of one is given, in a request and in the note on it. */
+export const TITLE_MAX = 120;
 
 /** The most words a step may ask with. */
 const WORDS_MAX = 100_000;

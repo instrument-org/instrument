@@ -20,7 +20,7 @@ import {
 import { diagnosticsDirOf } from "./diagnostics-dir";
 import { createScopedLogger, stopConsoleLogging } from "./electron-logger";
 import { gpuExitCause, isSessionGone, watchGpuDrawing } from "./gpu-drawing";
-import { takeEndByApp } from "./process-ends-by-app";
+import { HOST_SERVICE_NAME, takeEndByApp } from "./process-ends-by-app";
 import { describeGpuStatus } from "./gpu-status";
 import { storeExceptionEvent } from "./exception-store";
 import {
@@ -252,16 +252,21 @@ export function registerCrashDiagnostics(app: Electron.App) {
       log.info(line);
       return;
     }
+    // The rest of the host's name is the workspace's local id, made from the
+    // person's name for it, and the same crash is one in any workspace.
+    const reportedName = name.startsWith(`${HOST_SERVICE_NAME} `)
+      ? HOST_SERVICE_NAME
+      : name;
     logProcessGone(gate, details, line, {
       data: {
         ...(cause && { cause }),
         exitCode: details.exitCode,
-        name,
+        name: reportedName,
         reason: details.reason,
         type: details.type,
       },
       type: "ChildProcessGone",
-      value: `The ${name} ${details.type} process ended: ${cause ?? details.reason}`,
+      value: `The ${reportedName} ${details.type} process ended: ${cause ?? details.reason}`,
     });
   });
 

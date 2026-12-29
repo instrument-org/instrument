@@ -35,7 +35,11 @@ import {
   type SupervisedEnd,
   HostSupervisor,
 } from "./workspace-host-supervisor";
-import { noteEndByApp, takeEndByApp } from "./process-ends-by-app";
+import {
+  HOST_SERVICE_NAME,
+  noteEndByApp,
+  takeEndByApp,
+} from "./process-ends-by-app";
 import { getLocalWorkspace } from "./workspace-run";
 
 /** The host's own lines: what it writes to stderr. */
@@ -159,7 +163,7 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
   const { id, machineDir } = getLocalWorkspace();
   // Names the process in `app.getAppMetrics()` and `child-process-gone`,
   // which is how its end is told apart from every other process's.
-  const serviceName = `Instrument Workspace ${id}`;
+  const serviceName = `${HOST_SERVICE_NAME} ${id}`;
   const build = bundledBuild() ?? app.getVersion();
   /** Each run told to `onHostRun`, by its number, until its end is told. */
   const told = new Map<number, number>();

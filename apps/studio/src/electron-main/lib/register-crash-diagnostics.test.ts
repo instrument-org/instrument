@@ -373,6 +373,37 @@ describe("registerCrashDiagnostics", () => {
     );
   });
 
+  it("leaves the workspace's id, made of the person's name for it, out of the event of its host's crash", () => {
+    const { app, emit } = createFakeApp();
+    registerCrashDiagnostics(app);
+
+    emit(
+      "child-process-gone",
+      {},
+      {
+        exitCode: 11,
+        name: "Instrument Workspace garden-plans",
+        reason: "crashed",
+        serviceName: "node.mojom.NodeService",
+        type: "Utility",
+      },
+    );
+
+    expect(buildMainExceptionEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: "The Instrument Workspace Utility process ended: crashed",
+      }),
+      expect.objectContaining({
+        data: {
+          exitCode: 11,
+          name: "Instrument Workspace",
+          reason: "crashed",
+          type: "Utility",
+        },
+      }),
+    );
+  });
+
   it("falls back to the service name when a child process has no display name", () => {
     const { app, emit } = createFakeApp();
     registerCrashDiagnostics(app);

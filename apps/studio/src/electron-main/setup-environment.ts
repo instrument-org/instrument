@@ -25,6 +25,7 @@ import { settlePlatformApiServer } from "./platform-api/base-url";
 import { getMachinePreferences } from "./stores/machine/preferences";
 import { setWorkspaceRefusal } from "./lib/workspace-refusal";
 import { beginWorkspaceRun } from "./lib/workspace-run";
+import { keepsOffScreen } from "./windows/on-screen";
 import { markWorkspaceOpen, releaseOpenMark } from "./lib/workspaces";
 
 // V8 keeps 10 frames by default, which an async call through the workspace
@@ -101,6 +102,13 @@ if (is.dev && fakeMicrophone) {
     // The sandboxed audio service cannot open the file and records silence.
     disableFeature("AudioServiceSandbox");
   }
+}
+
+// A run an agent drives off screen plays no sound, which nobody at the computer
+// could place. Its pages never count as audible either, so a run that checks
+// tab sound or the now-playing card starts with STUDIO_DRIVE_SOUND=1.
+if (keepsOffScreen() && process.env.STUDIO_DRIVE_SOUND !== "1") {
+  app.commandLine.appendSwitch("mute-audio");
 }
 
 // A development run started with PROXY_SERVER (`socks5://127.0.0.1:25344`)

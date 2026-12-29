@@ -183,6 +183,8 @@ declare namespace NodeJS {
       STUDIO_DRIVE_PURPOSE: string | undefined;
       /** Dev only: studio-drive's record for this instance, touched by every command, which the dev supervisor's idle limit reads. */
       STUDIO_DRIVE_SESSION_FILE: string | undefined;
+      /** Dev only: `1` to let an instance studio-drive holds off screen play sound. */
+      STUDIO_DRIVE_SOUND: string | undefined;
       /** Dev only: `1` to put the menu bar or tray icon up in an instance studio-drive holds off screen. */
       STUDIO_DRIVE_TRAY: string | undefined;
       /** Dev only: `1` when studio-drive booted this instance with its windows on screen (`--visible`). */

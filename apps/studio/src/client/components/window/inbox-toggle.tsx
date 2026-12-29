@@ -1,20 +1,24 @@
 import { HAS_DEVELOPER_STRIP } from "@/client/atoms/developer-strip";
 import { sidebarOpenAtom } from "@/client/atoms/tab-groups";
+import {
+  type DotTone,
+  IconWithDot,
+} from "@/client/components/icons/icon-with-dot";
 import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { Button } from "@/client/components/ui/button";
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
-import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { useWindowDragPress } from "@/client/hooks/use-window-drag-press";
-import { useSidebarAlert } from "@/client/hooks/use-sidebar-alert";
-import { cn, isMacOS } from "@/client/lib/utils";
+import {
+  type SidebarAlert,
+  useSidebarAlert,
+} from "@/client/hooks/use-sidebar-alert";
+import { isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { safe } from "@orpc/client";
-import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
 import { useQuery } from "@tanstack/react-query";
 import { AppMenuBar } from "./app-menu-bar";
 import { chatListOptions } from "./chat-list-query";
-import { BadgedIcon } from "./chat-mark";
 import { needInGroups } from "./group-leads";
 import { useOpenGroups } from "./tab-groups";
 import { groupOnScreenAtom, useWindowTabs } from "./window-tabs";
@@ -27,17 +31,16 @@ import { type ReactNode, useEffect, useRef } from "react";
  */
 const LIGHTS_AFTER_SLIDE_MS = 120;
 
-const ALERT_DOT = {
-  problem: "bg-destructive",
-  unread: "bg-brand-500",
-  warning: "bg-warning-500",
-} as const;
-
-const ALERT_HALO = {
-  problem: "border-destructive",
-  unread: "border-brand-500",
-  warning: "border-warning-500",
-} as const;
+/** How each thing the sidebar's button can say looks and reads. */
+const ALERTS: Record<SidebarAlert, { dot: DotTone; words: string }> = {
+  asking: { dot: "asking", words: "A chat needs you" },
+  "cant-reach": { dot: "asking", words: "Can’t reach Instrument" },
+  "cant-update": { dot: "asking", words: "Can’t update" },
+  offline: { dot: "asking", words: "Offline" },
+  problem: { dot: "stopped", words: "Problem to report" },
+  stopped: { dot: "stopped", words: "A chat stopped" },
+  unread: { dot: "unread", words: "New reply" },
+};
 
 /** What the chats in the window's tab groups have for the person (`needInGroups`). */
 function useNeedInSidebar() {
@@ -70,24 +73,18 @@ function useSidebarErrorCount(): number {
 
 /**
  * Puts the sidebar of tab groups away and brings it back. While it is away
- * the button has one mark for what waits in it, the one that thing has there:
- * a dot in the color of an amber pill in its top row or foot, of the ?'s red
- * dot or of a chat's unread dot, or the badge of a chat that waits on the
- * person or stopped short, so opening it shows what the mark meant. In
+ * the button has one dot for what waits in it, in the color that thing has
+ * there. Two things can share a color, so its tooltip says which. In
  * developer mode it also counts the app's errors, at its lower left, clear of
- * the dot and the badge at its right. On a Mac a press on it that moves
- * moves the window, as the strip around it does.
+ * the dot. On a Mac a press on it that moves moves the window, as the strip
+ * around it does.
  */
 function InboxToggle() {
   const [isOpen, setOpen] = useAtom(sidebarOpenAtom);
   const alert = useSidebarAlert(useNeedInSidebar());
-  const isBadge = alert === "asking" || alert === "stopped";
-  const badge = isBadge ? alert : undefined;
-  const dot = isBadge ? null : alert;
-  // Keyed to the dot itself, so the sidebar going away shows a waiting
-  // one still; only one that arrives while it is away springs in.
-  const { dotRef, haloRef } = useDotArrival(dot !== null);
-  const label = isOpen ? "Hide the sidebar" : "Show the sidebar";
+  const waiting = isOpen || !alert ? undefined : ALERTS[alert];
+  const action = isOpen ? "Hide the sidebar" : "Show the sidebar";
+  const label = waiting ? `${action} · ${waiting.words}` : action;
   const errorCount = useSidebarErrorCount();
   const showsErrors = !isOpen && errorCount > 0;
   const windowDrag = useWindowDragPress();
@@ -111,33 +108,12 @@ function InboxToggle() {
         size="icon"
         variant="ghost-toolbar"
       >
-        <BadgedIcon badge={isOpen ? undefined : badge} size={16}>
-          <SidebarSimpleIcon className="size-4" />
-        </BadgedIcon>
+        <IconWithDot dot={waiting?.dot} hasHalo shape="sidebar" size={16} />
         {showsErrors && (
-          // Its right end stays put, so a longer count grows away from the badge.
+          // Its right end stays put, so a longer count grows away from the dot.
           <span className="pointer-events-none absolute right-3.5 bottom-0 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-warning-500 px-0.75 text-[9px] leading-none font-bold text-white tabular-nums ring-2 ring-background">
             {errorCount}
           </span>
-        )}
-        {!isOpen && dot && (
-          <>
-            <span
-              className={cn(
-                "pointer-events-none absolute top-1 right-1 size-2 rounded-full border-[1.5px] opacity-0",
-                ALERT_HALO[dot],
-              )}
-              ref={haloRef}
-            />
-            <span
-              className={cn(
-                // Ringed in the strip's own ground, which is the card's.
-                "absolute top-1 right-1 size-2 rounded-full ring-2 ring-background",
-                ALERT_DOT[dot],
-              )}
-              ref={dotRef}
-            />
-          </>
         )}
       </Button>
     </ToolbarTooltip>

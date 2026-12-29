@@ -16,7 +16,7 @@ import { fork } from "radashi";
 import { type ReactNode, useState } from "react";
 
 import { useAppsBySlug } from "./apps-by-slug";
-import { chatBadgeOf, chatNeedOf, isAtWork } from "./chat-mark";
+import { chatNeedOf, isAtWork } from "./chat-mark";
 import { ProjectWords } from "./chat-row";
 import { ChatTime } from "./chat-time";
 import { type Project } from "./chats";
@@ -57,7 +57,7 @@ const MOST_MARKS = 5;
  * lines lay out as one (`contents`), the title first, then the other tabs'
  * marks, then the controls at the row's end. The words under the title are
  * left out, all but the word that a page failed or a task stopped, which no
- * mark says; a stopped chat's badge says it. The title of a chat at work
+ * mark says; a stopped chat's dot says it. The title of a chat at work
  * shimmers as its line does. A group's name is left out with them.
  */
 const ONE_LINE_ROW =
@@ -238,14 +238,7 @@ export function GroupRowLines({
       )}
     >
       {others.map((run) => (
-        // A badge reaches 5px past its mark, so the next one stands clear.
-        <span
-          className={cn(
-            "flex shrink-0",
-            chatBadgeOf(chatOf(chatOfTab(run.tab))) && "not-last:mr-1",
-          )}
-          key={run.tab.id}
-        >
+        <span className="flex shrink-0" key={run.tab.id}>
           <CountedMark count={run.count}>{markOf(run.tab)}</CountedMark>
         </span>
       ))}

@@ -31,7 +31,9 @@ function takeArrivalDelay() {
  * screen, with an optional faint ring spreading from it (`haloRef`). A dot
  * already showing when the owner mounts stays still, as every dot does when
  * the person asks for reduced motion. Attach `dotRef` to the dot and
- * `haloRef` to an empty ring drawn over it at `opacity-0`.
+ * `haloRef` to an empty ring drawn over it at `opacity-0`. A dot gone before
+ * it has arrived, as when a reply is read the moment it ends, stops at the
+ * size it reached, so it never flashes whole on its way out.
  */
 export function useDotArrival(shown: boolean) {
   const dotRef = useRef<HTMLElement>(null);
@@ -49,9 +51,12 @@ export function useDotArrival(shown: boolean) {
     const arrived = shown && !wasShown.current;
     wasShown.current = shown;
     const dot = dotRef.current;
+    if (!arrived || !dot) {
+      return;
+    }
+    // One that left before it had arrived is still at the size it reached.
+    dot.style.transform = "";
     if (
-      !arrived ||
-      !dot ||
       performance.now() - mountedAt.current < SETTLE_MS ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
@@ -72,7 +77,7 @@ export function useDotArrival(shown: boolean) {
     }
     return () => {
       for (const control of controls) {
-        control.complete();
+        control.stop();
       }
     };
   }, [shown]);

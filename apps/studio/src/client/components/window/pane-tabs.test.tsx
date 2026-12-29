@@ -283,13 +283,13 @@ describe("PaneTabs", () => {
       "asking and unread, behind",
       { status: "waiting", unread: true },
       false,
-      "asking, unread",
+      "asking",
     ],
     [
       "asking and unread, up",
       { status: "waiting", unread: true },
       true,
-      "asking, unread",
+      "asking",
     ],
     ["failed, behind", { status: "failed" }, false, "stopped"],
     ["idle, behind", {}, false, "plain"],
@@ -364,19 +364,17 @@ function listedChat(state: Partial<Chat>): Chat {
   };
 }
 
-/** What a tab wears for where its chat or task stands: a shimmer, a badge, the unread dot, or none of them. */
+/** What a tab wears for where its chat or task stands: a shimmer, a dot, both, or none of them. */
 function lookOf(drawn: HTMLElement): string {
   const isShimmering =
     drawn.querySelector(".shiny-text") !== null &&
     drawn.querySelector("[data-chat-working]") !== null;
   const dot =
-    drawn.querySelector<HTMLElement>("[data-chat-mark]")?.dataset.chatMark;
+    drawn.querySelector<HTMLElement>("[data-icon-dot]")?.dataset.iconDot;
   if (isShimmering) {
     return dot === undefined ? "shimmer" : "both";
   }
-  const badge =
-    drawn.querySelector<HTMLElement>("[data-chat-badge]")?.dataset.chatBadge;
-  return [badge, dot].filter(Boolean).join(", ") || "plain";
+  return dot ?? "plain";
 }
 
 function panes(tabs: ReturnType<typeof tab>[]) {

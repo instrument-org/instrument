@@ -220,7 +220,7 @@ const cmdkGroups = async (/** @type {any} */ h) => {
 /** cmdkGroups with the sidebar hidden, brought back before the groups are put away. */
 const groupsNoSidebar = async (/** @type {any} */ h) => {
   h.after(async () => {
-    await h.app.eval(`document.querySelector('button[aria-label="Show the sidebar"]')?.click()`);
+    await h.app.eval(`document.querySelector('button[aria-label^="Show the sidebar"]')?.click()`);
     await wait(600);
   });
   await cmdkGroups(h);
@@ -1147,7 +1147,7 @@ export const STATES = {
       await wait(700);
       h.after(async () => {
         if (await h.app.eval(`!!document.querySelector('[aria-label="Close Side Panel"]')`)) await h.app.words.button("Close Side Panel").click();
-        if (await h.app.eval(`!!document.querySelector('button[aria-label="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label="Show the sidebar"]' });
+        if (await h.app.eval(`!!document.querySelector('button[aria-label^="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label^="Show the sidebar"]' });
       });
     },
   },
@@ -1164,7 +1164,7 @@ export const STATES = {
       await h.app.click({ selector: 'button[aria-label="Hide the sidebar"]' });
       await wait(600);
       h.after(async () => {
-        if (await h.app.eval(`!!document.querySelector('button[aria-label="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label="Show the sidebar"]' });
+        if (await h.app.eval(`!!document.querySelector('button[aria-label^="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label^="Show the sidebar"]' });
         await h.oneGroup();
       });
     },
@@ -1188,7 +1188,7 @@ export const STATES = {
       await h.app.click({ selector: 'button[aria-label="Hide the sidebar"]' });
       await wait(600);
       h.after(async () => {
-        if (await h.app.eval(`!!document.querySelector('button[aria-label="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label="Show the sidebar"]' });
+        if (await h.app.eval(`!!document.querySelector('button[aria-label^="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label^="Show the sidebar"]' });
         await h.oneGroup();
       });
     },
@@ -1215,7 +1215,7 @@ export const STATES = {
       await h.app.click({ selector: 'button[aria-label="Hide the sidebar"]' });
       await wait(600);
       h.after(async () => {
-        if (await h.app.eval(`!!document.querySelector('button[aria-label="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label="Show the sidebar"]' });
+        if (await h.app.eval(`!!document.querySelector('button[aria-label^="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label^="Show the sidebar"]' });
         await h.oneGroup();
       });
     },
@@ -1240,7 +1240,7 @@ export const STATES = {
       await h.app.click({ selector: 'button[aria-label="Hide the sidebar"]' });
       await wait(600);
       h.after(async () => {
-        if (await h.app.eval(`!!document.querySelector('button[aria-label="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label="Show the sidebar"]' });
+        if (await h.app.eval(`!!document.querySelector('button[aria-label^="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label^="Show the sidebar"]' });
         await h.oneGroup();
       });
     },
@@ -1267,7 +1267,7 @@ export const STATES = {
       await h.app.click({ selector: 'button[aria-label^="Rename tab group"]' });
       await wait(400);
       h.after(async () => {
-        if (await h.app.eval(`!!document.querySelector('button[aria-label="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label="Show the sidebar"]' });
+        if (await h.app.eval(`!!document.querySelector('button[aria-label^="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label^="Show the sidebar"]' });
         await h.oneGroup();
       });
     },
@@ -1288,7 +1288,7 @@ export const STATES = {
       await h.app.click({ selector: 'button[aria-label="Hide the sidebar"]' });
       await wait(600);
       h.after(async () => {
-        if (await h.app.eval(`!!document.querySelector('button[aria-label="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label="Show the sidebar"]' });
+        if (await h.app.eval(`!!document.querySelector('button[aria-label^="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label^="Show the sidebar"]' });
       });
     },
   },
@@ -1302,7 +1302,7 @@ export const STATES = {
       await h.app.click({ selector: 'button[aria-label="Hide the sidebar"]' });
       await wait(600);
       h.after(async () => {
-        if (await h.app.eval(`!!document.querySelector('button[aria-label="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label="Show the sidebar"]' });
+        if (await h.app.eval(`!!document.querySelector('button[aria-label^="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label^="Show the sidebar"]' });
       });
     },
   },
@@ -1908,7 +1908,7 @@ export default async (app, args) => {
     await app.click({ selector: 'button[aria-label="Hide the sidebar"]' });
     await wait(600);
     await app.press("Escape");
-    await app.click({ selector: 'button[aria-label="Show the sidebar"]' });
+    await app.click({ selector: 'button[aria-label^="Show the sidebar"]' });
     await wait(600);
   }
   for (const [name, state] of Object.entries(STATES)) {

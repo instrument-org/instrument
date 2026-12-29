@@ -62,6 +62,14 @@ export function isUpdateOnItsWay(status: string | undefined) {
   );
 }
 
+/** What the sidebar's button can say while the sidebar is away. */
+export type SidebarAlert =
+  | "cant-reach"
+  | "cant-update"
+  | "offline"
+  | "problem"
+  | ChatNeed;
+
 /**
  * The one thing the sidebar's button says while the sidebar is away, the
  * first of these that waits in it: a warning for the connection or a build
@@ -72,7 +80,7 @@ export function isUpdateOnItsWay(status: string | undefined) {
  */
 export function useSidebarAlert(
   need: ChatNeed | undefined,
-): "problem" | "warning" | ChatNeed | null {
+): SidebarAlert | null {
   const network = useNetworkStatus();
   const { data: updateState } = useQuery(
     rpcClient.updates.live.status.experimental_liveOptions(),
@@ -81,10 +89,11 @@ export function useSidebarAlert(
     rpcClient.notices.live.stuckBuild.experimental_liveOptions(),
   );
   const help = useHelpDot();
-  const isOffline = !!network && network.status !== "online";
-  const isStuck = !!stuckBuild && !isUpdateOnItsWay(updateState?.type);
-  if (isOffline || isStuck) {
-    return "warning";
+  if (network && network.status !== "online") {
+    return network.status === "offline" ? "offline" : "cant-reach";
+  }
+  if (stuckBuild && !isUpdateOnItsWay(updateState?.type)) {
+    return "cant-update";
   }
   if (help === "problem") {
     return "problem";

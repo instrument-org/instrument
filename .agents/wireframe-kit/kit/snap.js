@@ -29,7 +29,7 @@ function snap(state, edit) {
   let isSidebarHidden = false;
   const drawn = skillSnap(state, ($) => {
     try {
-      $({ role: "button", text: "Show the sidebar" });
+      $({ selector: 'button[aria-label^="Show the sidebar"]' });
       isSidebarHidden = true;
     } catch {}
     edit?.($);

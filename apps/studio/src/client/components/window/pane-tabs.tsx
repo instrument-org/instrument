@@ -243,7 +243,7 @@ export function PaneTabs({
     // A chat or a task at work shows the spinner in its mark's place and
     // shimmers its tab's name, as a page its agent is using does, the tab up
     // included. A chat with a question waiting is not at work: its mark's
-    // badge asks instead.
+    // dot asks instead.
     const task = taskOf(tab);
     const isScreenWorking =
       listed?.status === "working" ||

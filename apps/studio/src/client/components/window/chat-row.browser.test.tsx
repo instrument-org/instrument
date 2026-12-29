@@ -228,9 +228,9 @@ function barOf(row: HTMLElement) {
   };
 }
 
-/** The unread dot on the chat's mark. */
+/** The dot on the chat's mark. */
 function dotOf(row: HTMLElement) {
-  return row.querySelector<HTMLElement>("[data-chat-mark]");
+  return row.querySelector<HTMLElement>("[data-icon-dot]");
 }
 
 /** The first line of a tall row: the title and the pills at its end. */
@@ -613,44 +613,30 @@ describe("ChatRow", () => {
     ["quiet", {}, undefined, undefined],
     ["unseen", { unread: true }, "unread", "unread"],
     ["working", { status: "working", working: true }, undefined, undefined],
-    ["asking", { status: "waiting", working: true }, undefined, undefined],
-    ["asking, unseen", { status: "waiting", unread: true }, "unread", "unread"],
+    ["asking", { status: "waiting", working: true }, "asking", "asking"],
+    ["asking, unseen", { status: "waiting", unread: true }, "asking", "asking"],
+    ["stopped", { status: "failed" }, "stopped", "stopped"],
   ])(
-    "wears its dot when %s: for what is unseen alone",
+    "has one dot when %s, for the strongest thing it has",
     async (_, overrides, atTwo, atOne) => {
       const { row } = await renderRow(chat(overrides));
-      expect(dotOf(row)?.dataset.chatMark).toBe(atTwo);
+      expect(dotOf(row)?.dataset.iconDot).toBe(atTwo);
       const { row: short } = await renderRow(chat(overrides), {
         density: "one",
       });
-      expect(dotOf(short)?.dataset.chatMark).toBe(atOne);
+      expect(dotOf(short)?.dataset.iconDot).toBe(atOne);
     },
   );
 
-  it.each(["one", "two"] as const)(
-    "shows the badge once at %s lines, on the mark, while it waits or has stopped",
-    async (density) => {
-      const { rows } = await renderRows(
-        [
-          chat({ status: "waiting" }),
-          chat({ status: "failed" }),
-          chat({ unread: true }),
-        ],
-        { density },
-      );
-      expect(
-        rows.map((row) =>
-          [...row.querySelectorAll<HTMLElement>("[data-chat-badge]")].map(
-            (badge) => badge.dataset.chatBadge,
-          ),
-        ),
-      ).toEqual([["asking"], ["stopped"], []]);
-      // The words say the state with no icon of their own.
-      for (const row of rows) {
-        expect(peekOf(row)?.querySelector("svg") ?? null).toBeNull();
-      }
-    },
-  );
+  it("says it waits or has stopped in words with no icon of their own", async () => {
+    const { rows } = await renderRows([
+      chat({ status: "waiting" }),
+      chat({ status: "failed" }),
+    ]);
+    for (const row of rows) {
+      expect(peekOf(row)?.querySelector("svg") ?? null).toBeNull();
+    }
+  });
 
   it("sets the title in semibold only while something in it is unseen", async () => {
     const { rows } = await renderRows([chat({ unread: true }), chat()]);

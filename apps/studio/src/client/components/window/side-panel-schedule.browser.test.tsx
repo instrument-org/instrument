@@ -103,6 +103,6 @@ it("lists a scheduled chat once, with its unread dot", async () => {
   expect(
     named("Flour prices")[0]
       ?.closest("button")
-      ?.querySelector('[data-chat-mark="unread"]'),
+      ?.querySelector('[data-icon-dot="unread"]'),
   ).toBeTruthy();
 });

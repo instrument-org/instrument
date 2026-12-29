@@ -420,7 +420,13 @@ describe("a name macOS spells another way than the model typed it", () => {
       "Capture d'\u00E9cran 2.txt",
       "Capture d\u2019e\u0301cran 2.txt",
     ],
+    [
+      "a decomposed accent in a folder with a composed one",
+      "\u00E9t\u00E9/caf\u00E9 2.txt",
+      "\u00E9t\u00E9/cafe\u0301 2.txt",
+    ],
   ])("reads %s by the name on disk", async (_label, typed, onDisk) => {
+    await fs.mkdir(path.dirname(path.join(work, onDisk)), { recursive: true });
     await fs.writeFile(path.join(work, onDisk), "found\n");
     const read = (await readFile(typed))._unsafeUnwrap();
 

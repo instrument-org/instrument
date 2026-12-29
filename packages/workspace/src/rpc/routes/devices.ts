@@ -227,7 +227,7 @@ const workHere = base
     });
     yield* distinct(
       (async function* () {
-        for (const chatId of await chatsWorkedInHere()) {
+        for (const chatId of await chatsWorkedInHere(workspace)) {
           await readChat(chatId);
         }
         yield [...work.values()].flat();

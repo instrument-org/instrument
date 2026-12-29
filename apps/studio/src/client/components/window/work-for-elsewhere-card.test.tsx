@@ -1,5 +1,5 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { renderWithProviders } from "@/tests/render";
+import { fireEvent, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import { WorkForElsewhereCard } from "./work-for-elsewhere-card";
@@ -32,11 +32,7 @@ it("folds three into one row that counts each kind and names every sender and un
     sent(2, "Mac mini"),
     sent(3, "Mac Studio"),
   ];
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <WorkForElsewhereCard />
-    </QueryClientProvider>,
-  );
+  renderWithProviders(<WorkForElsewhereCard />);
 
   const folded = await screen.findByRole("button", {
     name: /1 chat and 2 tasks/,

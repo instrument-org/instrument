@@ -16,6 +16,7 @@ import {
 import { getCurrentDate } from "../get-current-date";
 import { isWorking } from "./activity";
 import { cardLine, computerName } from "./asks";
+import { chatAskStatesOf } from "./chats";
 import { openAsksOf } from "./open-asks";
 import { deviceAskStates, workingElsewhere } from "./tasks-elsewhere";
 import { type Workspace } from "../workspace";
@@ -209,14 +210,23 @@ export async function workForElsewhere(
   return work;
 }
 
-/** The chats this computer wrote to lately, where what it took may still be at work. */
+/**
+ * The chats where what this computer took may still be at work, which writes
+ * as it goes, or wait on the person, which writes nothing however long it
+ * takes: those it wrote to lately, and any other it wrote to with an ask open.
+ */
 export async function chatsWorkedInHere(
+  workspace: Workspace,
   now = getCurrentDate(),
 ): Promise<ChatId[]> {
   const here = workspacePlaces().deviceId;
   const chats: ChatId[] = [];
   for (const chatId of chatIds()) {
-    if (await chatLoggedSince(chatId, here, now.getTime() - WROTE_WITHIN_MS)) {
+    if (
+      (await chatLoggedSince(chatId, here, now.getTime() - WROTE_WITHIN_MS)) ||
+      ((await chatLoggedSince(chatId, here, 0)) &&
+        (await chatAskStatesOf(workspace, chatId)).some(({ live }) => live))
+    ) {
       chats.push(chatId);
     }
   }

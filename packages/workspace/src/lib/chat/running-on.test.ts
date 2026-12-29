@@ -15,7 +15,8 @@ import { forgetChatFolders } from "../record-folders";
 import { chatRecords } from "../records/chat-records";
 import { DEVICE_B } from "../records/test-records";
 import { workspacePlaces } from "../workspace-places";
-import { askedWorkOn, workForElsewhere } from "./running-on";
+import { recordAsk } from "./asks";
+import { askedWorkOn, chatsWorkedInHere, workForElsewhere } from "./running-on";
 import { usePlaces } from "../../test/helpers/use-places";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
@@ -211,6 +212,24 @@ describe("what this computer runs for other devices", () => {
 
     await replied(chat);
     expect(await workForElsewhere(atWork, chat.chatId)).toEqual([]);
+  });
+
+  it("still finds one that has waited on a card for days, and not a chat gone quiet", async () => {
+    const quiet = await taskTaken(DEVICE_B);
+    const { chatId, task } = await taskTaken(DEVICE_B);
+    await recordAsk(
+      { chatId, sessionId: task, signal: undefined },
+      "folder",
+      path.join(rootDir, "Contracts"),
+    );
+    const inThreeDays = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+
+    const found = await chatsWorkedInHere(workspace, inThreeDays);
+    expect(found).toContain(chatId);
+    expect(found).not.toContain(quiet.chatId);
+    expect(await workForElsewhere(workspace, chatId)).toMatchObject([
+      { kind: "task", sessionId: task, waitingFor: expect.any(String) },
+    ]);
   });
 
   it("leaves out one this computer asked itself for", async () => {

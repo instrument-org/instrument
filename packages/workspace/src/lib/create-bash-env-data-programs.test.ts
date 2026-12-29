@@ -17,7 +17,7 @@ import { workDir } from "./work-dir";
 import { shellPath } from "./workspace-fs-layout";
 import { type WorkspaceServices } from "./workspace-services";
 
-/** `awk`, `jq`, `sqlite3` and `curl` as the real programs, held to the chat's rules. And `xan`, a builtin, over gzip. */
+/** `awk`, `jq`, `sqlite3` and `curl` as the real programs, held to the chat's rules. And `xan`, a builtin, over gzip and over cells that look like numbers and dates. */
 
 const program = (name: string) => {
   const route = nativeTextRoutes().find((each) => each.name === name);
@@ -216,7 +216,7 @@ describe.skipIf(program("curl") === undefined)("curl", () => {
   });
 });
 
-// Guards the `xan gzip` part of the local just-bash patch.
+// Guards the `xan gzip` and `xan cell text` parts of the local just-bash patch.
 describe("xan", () => {
   const csv = "name,seats\nzoë,4\nbo,2\n";
   const write = (name: string, content: Uint8Array) =>
@@ -261,6 +261,79 @@ describe("xan", () => {
     expect(await inFolder("xan count big.csv.gz")).toMatchObject({
       exitCode: 1,
       stderr: expect.stringContaining("exceeds limit (268435456 bytes)"),
+      stdout: "",
+    });
+  });
+
+  // Each answers as the Rust xan does, `to json`'s leading zeros aside.
+  const parcels = [
+    "zip,kg,at,ref",
+    "01234,9,2025-06-01T00:04:19-06:00,56.0",
+    "1234,,2025-06-01T00:04:19Z,12345678901234567890",
+    "01234,10,2025-06-01 00:04:19,TRUE",
+    "00200,2.50,2025-05-31,null ",
+    "",
+  ].join("\n");
+  it.each([
+    ["xan head parcels.csv", parcels],
+    ["xan cat parcels.csv", parcels],
+    ["xan select zip parcels.csv | xan dedup", "zip\n01234\n1234\n00200\n"],
+    ["xan dedup -s zip parcels.csv | xan count", "3\n"],
+    [
+      "xan filter 'zip == 1234' parcels.csv | xan select zip",
+      "zip\n01234\n1234\n01234\n",
+    ],
+    ["xan filter 'ref > 100' parcels.csv | xan select zip", "zip\n1234\n"],
+    [`xan filter 'zip eq "1234"' parcels.csv | xan count`, "1\n"],
+    [
+      `xan filter 'at ge "2025-06-01T00:04:19Z"' parcels.csv | xan count`,
+      "1\n",
+    ],
+    [
+      "xan map 'zip as z, kg * 2 as twice, len(zip) as n' parcels.csv | xan select z,twice,n | xan slice -l 1",
+      "z,twice,n\n01234,18,5\n",
+    ],
+    [
+      "xan sort -N -s kg parcels.csv | xan select kg,zip",
+      "kg,zip\n,1234\n2.50,00200\n9,01234\n10,01234\n",
+    ],
+    ["xan top kg -l 2 parcels.csv | xan select kg", "kg\n10\n9\n"],
+    [
+      "xan groupby zip 'sum(kg) as kg, first(ref) as ref' parcels.csv",
+      "zip,kg,ref\n01234,19,56.0\n1234,0,12345678901234567890\n00200,2.5,null \n",
+    ],
+    [
+      "xan frequency -s zip parcels.csv",
+      "field,value,count\nzip,01234,2\nzip,00200,1\nzip,1234,1\n",
+    ],
+    [
+      "xan join zip parcels.csv zip places.csv | xan select zip,place",
+      "zip,place\n1234,Oslo\n",
+    ],
+    [
+      "xan pivot zip 'sum(kg)' -g at parcels.csv | xan headers -j",
+      "at\n01234\n1234\n00200\n",
+    ],
+    [
+      "xan stats -s at parcels.csv",
+      "field,type,count,min,max,mean\nat,String,4,,,\n",
+    ],
+    [
+      "xan slice -l 2 parcels.csv | xan to json | jq -c .[]",
+      '{"zip":"01234","kg":9,"at":"2025-06-01T00:04:19-06:00","ref":"56.0"}\n' +
+        '{"zip":"1234","kg":"","at":"2025-06-01T00:04:19Z","ref":"12345678901234567890"}\n',
+    ],
+  ])("keeps cells as written: %s", async (command, stdout) => {
+    await write("parcels.csv", Buffer.from(parcels));
+    await write("places.csv", Buffer.from("zip,place\n1234,Oslo\n"));
+    expect(await inFolder(command)).toMatchObject({ stderr: "", stdout });
+  });
+
+  it("refuses to add up a cell that is not a number", async () => {
+    await write("parcels.csv", Buffer.from(parcels));
+    expect(await inFolder("xan agg 'sum(at)' parcels.csv")).toMatchObject({
+      exitCode: 1,
+      stderr: 'xan: sum(at): "2025-06-01T00:04:19-06:00" is not a number\n',
       stdout: "",
     });
   });

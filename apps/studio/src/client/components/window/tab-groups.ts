@@ -56,7 +56,7 @@ import {
   tabsIn,
   type WindowTabs,
 } from "@/shared/window/tab-model";
-import { type ChatNeed, chatNeedOf } from "./chat-mark";
+import { type ChatNeed, chatNeedOf } from "@/shared/chat-need";
 import { openLinkAddress } from "./open-link-address";
 import {
   asksForStart,

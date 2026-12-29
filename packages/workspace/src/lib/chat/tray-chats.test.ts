@@ -27,6 +27,7 @@ function chat(
     lastUserMessageAt: 1,
     runningTasks: [],
     title: over.id,
+    unread: false,
     ...over,
   } as Chat;
 }
@@ -65,6 +66,7 @@ describe("the chats the menu bar can show", () => {
         status: "working",
         step: "Reading plans",
         title: "pricing",
+        unread: false,
       },
       {
         id: "board",
@@ -72,6 +74,7 @@ describe("the chats the menu bar can show", () => {
         latest: { at: 6, text: "Writing" },
         status: "working",
         title: "board",
+        unread: false,
       },
       {
         id: "digest",
@@ -79,6 +82,7 @@ describe("the chats the menu bar can show", () => {
         schedule,
         status: "waiting",
         title: "digest",
+        unread: false,
       },
     ]);
   });
@@ -97,6 +101,8 @@ describe("the chats the menu bar can show", () => {
       [working, chat({ id: "idle", status: "idle", updatedAt: 2 })],
       // The step moved on, but not its first line.
       [{ ...working, ownStep: "Reading\nmore" }],
+      // A reply it has not shown the person, for its dot.
+      [{ ...working, unread: true }],
       [{ ...working, status: "waiting" }],
     );
 
@@ -105,6 +111,6 @@ describe("the chats the menu bar can show", () => {
       sent.push(shown.map(({ id }) => id));
     }
 
-    expect(sent).toEqual([["pricing"], []]);
+    expect(sent).toEqual([["pricing"], ["pricing"], []]);
   });
 });

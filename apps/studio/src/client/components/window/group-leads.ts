@@ -1,7 +1,7 @@
 import { type WindowTab } from "@/shared/window/window-tab";
 import { useLayoutEffect, useRef } from "react";
 
-import { type ChatNeed, chatNeedOf } from "./chat-mark";
+import { type ChatNeed, chatNeedOf } from "@/shared/chat-need";
 import { type Chat } from "./chats";
 import { type ScreenNames } from "./screen-presentation";
 import {

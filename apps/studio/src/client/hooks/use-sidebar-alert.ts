@@ -1,6 +1,6 @@
-import { type ChatNeed } from "@/client/components/window/chat-mark";
 import { useNetworkStatus } from "@/client/hooks/use-network-status";
 import { rpcClient } from "@/client/rpc/client";
+import { type ChatNeed } from "@/shared/chat-need";
 import { type BellNotice } from "@/shared/notices";
 import { useQuery } from "@tanstack/react-query";
 

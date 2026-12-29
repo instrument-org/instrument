@@ -211,7 +211,7 @@ import { setArchived } from "../window/chat-actions";
 import { CARD_ROOM, CARD_TABLE_ROOM, ChatCard } from "../window/chat-card";
 import { discardChat } from "../window/delete-chat";
 import { chatListed, chatListOptions } from "../window/chat-list-query";
-import { type ChatBadge, chatBadgeOf } from "../window/chat-mark";
+import { type ChatBadge, chatBadgeOf } from "@/shared/chat-need";
 import { askChatHead } from "../window/chat-head-requests";
 import { ChatLoading } from "../window/chat-loading";
 import { useChatTasks } from "../window/child-tasks-query";

@@ -1,4 +1,5 @@
 import { nextRunOf } from "@/electron-main/schedules/scheduled-here";
+import { type ChatNeed, chatNeedOf } from "@/shared/chat-need";
 import { runTimeWords } from "@/shared/run-time-words";
 import { nextRunTimes, type TrayChat } from "@instrument-org/workspace/chats";
 import { type DeviceId } from "@instrument-org/workspace/device";
@@ -18,7 +19,13 @@ export type TrayIcon = "idle" | "working";
  * out.
  */
 export type TraySection = {
-  chats: { id: TrayChat["id"]; line?: string; title: string }[];
+  chats: {
+    /** What its dot says, the one the chat has in the sidebar. */
+    dot?: ChatNeed;
+    id: TrayChat["id"];
+    line?: string;
+    title: string;
+  }[];
   label: "Scheduled" | "Working";
   more: number;
 };
@@ -34,6 +41,12 @@ export type TraySchedules = {
   now: number;
 };
 
+/** A chat's row before what it says under its title. */
+function rowOf(chat: TrayChat): TraySection["chats"][number] {
+  const dot = chatNeedOf([chat]);
+  return { ...(dot && { dot }), id: chat.id, title: chat.title };
+}
+
 /** The chats at work, newest first, each with the step it is on. */
 function workingSection(list: TrayChat[]): TraySection[] {
   if (list.length === 0) {
@@ -47,9 +60,8 @@ function workingSection(list: TrayChat[]): TraySection[] {
   return [
     {
       chats: newest.slice(0, WORKING_ROWS).map((chat) => ({
-        id: chat.id,
+        ...rowOf(chat),
         line: chat.step ?? chat.latest?.text,
-        title: chat.title,
       })),
       label: "Working",
       more: Math.max(newest.length - WORKING_ROWS, 0),
@@ -86,22 +98,23 @@ function scheduledSection(
   const coming: { next: number; row: TraySection["chats"][number] }[] = [];
   const paused: TraySection["chats"] = [];
   for (const chat of list) {
-    const { id, schedule, title } = chat;
+    const { schedule } = chat;
+    const row = rowOf(chat);
     const next = nextRunOf(chat, now);
     if (!schedule || (next === undefined && !schedule.paused)) {
       continue;
     }
     const ask = askOfLastRun(chat, now);
     if (ask !== undefined) {
-      waiting.push({ id, line: `Waiting on you: ${ask}`, title });
+      waiting.push({ ...row, line: `Waiting on you: ${ask}` });
     } else if (next === undefined) {
-      paused.push({ id, line: "Paused", title });
+      paused.push({ ...row, line: "Paused" });
     } else {
       const words = runTimeWords(next, now, locale);
       const elsewhere =
         schedule.runsOn === here ? undefined : nameOf(schedule.runsOn);
       const line = elsewhere === undefined ? words : `${words} on ${elsewhere}`;
-      coming.push({ next, row: { id, line, title } });
+      coming.push({ next, row: { ...row, line } });
     }
   }
   const rows = [
@@ -134,8 +147,8 @@ export function chatsAfterRunEnded(chats: readonly TrayChat[]): TrayChat[] {
 
 /**
  * What the menu bar shows of the chats it can show (`trayChatsOf`): the
- * ones at work, then with `schedules` the scheduled ones not at work, and the icon,
- * with a dot while one works. A chat waiting on the person is listed
+ * ones at work, then with `schedules` the scheduled ones not at work, each
+ * with the dot it has in the sidebar, and the icon, with a dot while one works. A chat waiting on the person is listed
  * only as a scheduled one: a card left unanswered stays open for good, and
  * its notification and the app's own lists already show it.
  */

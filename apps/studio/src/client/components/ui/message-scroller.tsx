@@ -1,4 +1,4 @@
-import { type ChatBadge } from "@/client/components/window/chat-mark";
+import { type ChatBadge } from "@/shared/chat-need";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { cn } from "@/client/lib/utils";

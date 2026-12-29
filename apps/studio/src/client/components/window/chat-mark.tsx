@@ -5,57 +5,13 @@ import {
 } from "@/client/components/icons/icon-with-dot";
 import { Spinner } from "@/client/components/ui/spinner";
 import { type Chat } from "@/client/components/window/chats";
+import { chatNeedOf } from "@/shared/chat-need";
 
 import { chatTypeOf } from "./chat-glyph";
 
 /** Whether a chat is at work, here or on another computer it asked, with no question waiting on the person. */
 export function isAtWork(chat: Pick<Chat, "status"> | undefined): boolean {
   return chat?.status === "working";
-}
-
-/** Whether a chat waits on the person, read or not, on screen or not. */
-function isAsking(chat: Pick<Chat, "status"> | undefined): boolean {
-  return chat?.status === "waiting";
-}
-
-/** Whether a chat's last turn stopped short: it failed, or ran into a limit. */
-function isStopped(chat: Pick<Chat, "status"> | undefined): boolean {
-  return chat?.status === "failed" || chat?.status === "limited";
-}
-
-/** What a chat's state asks of the person, read or not: it waits on them, or its last turn stopped short. */
-export type ChatBadge = "asking" | "stopped";
-
-export function chatBadgeOf(
-  chat: Pick<Chat, "status"> | undefined,
-): ChatBadge | undefined {
-  if (isAsking(chat)) {
-    return "asking";
-  }
-  return isStopped(chat) ? "stopped" : undefined;
-}
-
-/** What a chat has for the person: what its state asks of them, or something in it not yet seen. */
-export type ChatNeed = "unread" | ChatBadge;
-
-/** Strongest first. */
-const NEEDS = ["asking", "stopped", "unread"] as const satisfies ChatNeed[];
-
-/**
- * The strongest thing any of these chats has for the person, which a chat's
- * dot, a tab group, a folded project and the hidden sidebar's button all go by. Work is
- * none of them, since it asks nothing.
- */
-export function chatNeedOf(
-  chats: readonly (Pick<Chat, "status" | "unread"> | undefined)[],
-): ChatNeed | undefined {
-  const needs = new Set(
-    chats.flatMap((chat) => [
-      chatBadgeOf(chat),
-      ...(chat?.unread === true ? (["unread"] as const) : []),
-    ]),
-  );
-  return NEEDS.find((need) => needs.has(need));
 }
 
 /**

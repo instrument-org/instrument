@@ -16,7 +16,8 @@ import { fork } from "radashi";
 import { type ReactNode, useState } from "react";
 
 import { useAppsBySlug } from "./apps-by-slug";
-import { chatNeedOf, isAtWork } from "./chat-mark";
+import { chatNeedOf } from "@/shared/chat-need";
+import { isAtWork } from "./chat-mark";
 import { ProjectWords } from "./chat-row";
 import { ChatTime } from "./chat-time";
 import { type Project } from "./chats";

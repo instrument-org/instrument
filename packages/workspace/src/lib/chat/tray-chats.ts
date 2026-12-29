@@ -7,7 +7,7 @@ import { type Chat } from "./chats";
  */
 export type TrayChat = Pick<
   Chat,
-  "id" | "lastUserMessageAt" | "schedule" | "status" | "title"
+  "id" | "lastUserMessageAt" | "schedule" | "status" | "title" | "unread"
 > & {
   /** Where the chat stands (`Chat.latest`), its text cut to its first line. */
   latest?: { at: number; text: string };
@@ -44,6 +44,7 @@ export function trayChatsOf(chats: readonly Chat[]): TrayChat[] {
         status: chat.status,
         ...(step !== undefined && { step: firstLine(step) }),
         title: chat.title,
+        unread: chat.unread,
       },
     ];
   });

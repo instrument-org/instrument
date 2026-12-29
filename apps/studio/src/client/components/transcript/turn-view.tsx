@@ -57,7 +57,7 @@ import { SentFolderChips } from "../sent-folder-chips";
 import { TaskEventNote } from "../task-event-note";
 import { useReleaseAutoScroll } from "../transcript-scroll-context";
 import { MessageScrollerItem, ScrollPin } from "../ui/message-scroller";
-import { MessageBubble, UserMessage } from "../user-message";
+import { MessageBubble, UndoSendButton, UserMessage } from "../user-message";
 import { formatElapsed } from "@/client/lib/format-time";
 import { cn } from "@/client/lib/utils";
 import { EditMessageBox } from "./edit-message-box";
@@ -473,19 +473,29 @@ function OpenerView({
   const canEdit =
     editing && !editing.isSending && !editing.shown && !isWaiting && !fromChat;
   // Only a message sent from a draft has one to give back.
-  const canUndoSend =
+  const undoSend =
     (isQueued || waitingElsewhere === message.id) &&
     onUndoSend !== undefined &&
     message.role === "user" &&
-    message.metadata.fromDraft !== undefined;
+    message.metadata.fromDraft !== undefined
+      ? () => {
+          onUndoSend(message.id);
+        }
+      : undefined;
   return (
     <div className="flex flex-col gap-1">
       {/* What went with the message, one row of the composer's own chips. */}
       {chips.length + folders.length + files.length > 0 && (
         <div
-          className="flex w-full flex-wrap justify-end gap-1.5 select-none"
+          className="group/sent-row flex w-full flex-wrap items-center justify-end gap-1.5 select-none"
           data-slot="sent-with-message"
         >
+          {/* Beside the words where there are any. */}
+          {undoSend && !text && (
+            <div className="flex shrink-0 items-center opacity-0 group-hover/sent-row:opacity-100 focus-within:opacity-100">
+              <UndoSendButton onUndoSend={undoSend} />
+            </div>
+          )}
           <SentChips chatId={chatId} chips={chips} />
           <SentFolderChips folders={folders} />
           <SentFileChips chatId={chatId} files={files} />
@@ -502,13 +512,7 @@ function OpenerView({
                 }
               : undefined
           }
-          onUndoSend={
-            canUndoSend
-              ? () => {
-                  onUndoSend(message.id);
-                }
-              : undefined
-          }
+          onUndoSend={undoSend}
           part={text}
         />
       )}

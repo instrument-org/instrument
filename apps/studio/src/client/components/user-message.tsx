@@ -56,6 +56,25 @@ const TONES = {
   },
 };
 
+/** Takes a queued message back into the reply box. */
+export function UndoSendButton({ onUndoSend }: { onUndoSend: () => void }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          aria-label="Undo send"
+          className={SHARED.messageFooterButton}
+          onClick={onUndoSend}
+          type="button"
+        >
+          <ArrowUUpLeftIcon size={MESSAGE_FOOTER_ICON_SIZE} />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>Undo send</TooltipContent>
+    </Tooltip>
+  );
+}
+
 export const UserMessage = memo(function UserMessage({
   isQueued = false,
   onEdit,
@@ -180,21 +199,7 @@ export function MessageBubble({
               <TooltipContent>Edit message</TooltipContent>
             </Tooltip>
           )}
-          {onUndoSend && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  aria-label="Undo send"
-                  className={SHARED.messageFooterButton}
-                  onClick={onUndoSend}
-                  type="button"
-                >
-                  <ArrowUUpLeftIcon size={MESSAGE_FOOTER_ICON_SIZE} />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>Undo send</TooltipContent>
-            </Tooltip>
-          )}
+          {onUndoSend && <UndoSendButton onUndoSend={onUndoSend} />}
           <CopyButton
             className={SHARED.messageFooterButton}
             data-copy-message=""

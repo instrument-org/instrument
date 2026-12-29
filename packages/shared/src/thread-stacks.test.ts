@@ -153,14 +153,24 @@ describe("runStackSampler", () => {
     ).href;
     const worker = new Worker(
       `const { parentPort, workerData } = require("node:worker_threads");
-      import(${JSON.stringify(moduleUrl)}).then(({ runStackSampler }) =>
-        runStackSampler(workerData, (message) => parentPort.postMessage(message)));`,
+      import(${JSON.stringify(moduleUrl)}).then(({ runStackSampler }) => {
+        runStackSampler(workerData, (message) => parentPort.postMessage(message));
+        parentPort.postMessage("looking");
+      });`,
       { eval: true, workerData: { beatAt, beats } },
     );
     workers.push(worker);
     const taken: StackTaken[] = [];
-    worker.on("message", (message: StackTaken) => taken.push(message));
-    return { taken, worker };
+    const looking = new Promise<void>((resolve) => {
+      worker.on("message", (message: "looking" | StackTaken) => {
+        if (message === "looking") {
+          resolve();
+        } else {
+          taken.push(message);
+        }
+      });
+    });
+    return { looking, taken };
   }
 
   /** Holds this thread `ms` without yielding, as a loop that never ends would. */
@@ -172,10 +182,8 @@ describe("runStackSampler", () => {
   }
 
   it("takes the stack of a stall, naming the code that holds the thread", async () => {
-    const { taken, worker } = startSampler();
-    await new Promise((resolve) => worker.once("online", resolve));
-    // Long enough for the worker to load the module and start looking.
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    const { looking, taken } = startSampler();
+    await looking;
     // A stall of this thread before now has a stack of its own.
     const before = taken.length;
 

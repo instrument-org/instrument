@@ -222,6 +222,12 @@ export function TabStrip({
   // where they were, until the pointer leaves the row or a tab opens, so the
   // next tab's close lands where the last one was, as Chromium's strip does.
   const [heldRoom, setHeldRoom] = useState<number>();
+  // The tabs closed from under the pointer and still in the list, each with
+  // what the row gives up as it goes. A page's tab stays until its page has
+  // answered the close, and the others keep their widths until it leaves.
+  const [pressedClosed, setPressedClosed] = useState<
+    { end: number; key: string; taken: number }[]
+  >([]);
   // The room the tabs have, once the row has been measured.
   const [room, setRoom] = useState<number>();
   // Where each drawn tab's right edge is this frame, so a tab opening beside
@@ -247,6 +253,7 @@ export function TabStrip({
     setArriving([]);
     setClosing([]);
     setHeldRoom(undefined);
+    setPressedClosed([]);
   } else if (isListChanged) {
     const seenKeys = seen.map((tab) => tab.key);
     const opened = keys.filter((key) => !seenKeys.includes(key));
@@ -255,8 +262,19 @@ export function TabStrip({
     );
     setSeen(tabs);
     setArriving(opened);
+    const left = pressedClosed.filter(({ key }) => !keys.includes(key));
+    if (left.length > 0) {
+      setPressedClosed(pressedClosed.filter(({ key }) => keys.includes(key)));
+    }
     if (opened.length > 0) {
       setHeldRoom(undefined);
+    } else if (left.length > 0) {
+      setHeldRoom(
+        left.reduce(
+          (held, { taken }) => held - taken,
+          heldRoom ?? Math.max(...left.map(({ end }) => end)),
+        ),
+      );
     }
     if (closed.length > 0 && !prefersReducedMotion) {
       setClosing((current) => [
@@ -408,7 +426,14 @@ export function TabStrip({
                 // Its own cross or a middle press, so the pointer is over the
                 // row unless a key pressed the cross.
                 if (!scrolls && !isStill && rowRef.current?.matches(":hover")) {
-                  setHeldRoom(layout.end - (place?.width ?? 0) - TAB_GAP);
+                  setPressedClosed((pressed) => [
+                    ...pressed.filter(({ key }) => key !== tab.key),
+                    {
+                      end: layout.end,
+                      key: tab.key,
+                      taken: (place?.width ?? 0) + TAB_GAP,
+                    },
+                  ]);
                 }
                 onClose(tab.key);
               }}
@@ -455,6 +480,7 @@ export function TabStrip({
       className={cn("flex h-10 shrink-0 items-center gap-1 px-2", className)}
       onPointerLeave={() => {
         setHeldRoom(undefined);
+        setPressedClosed([]);
       }}
       ref={rowRef}
     >

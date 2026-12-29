@@ -5,6 +5,7 @@ import {
 } from "@instrument-org/workspace/workspace-host-protocol";
 import { MessageChannelMain, type MessagePortMain } from "electron";
 
+import { logger } from "./electron-logger";
 import { onWorkspacePortAsk } from "./workspace-process-launch";
 import {
   type HostRun,
@@ -52,38 +53,51 @@ export function windowHostPorts<P>({
   let started: RunGrants<P> | undefined;
   let stopped = false;
 
+  /**
+   * Posts `message` to a window's page, and answers whether it went: posting
+   * to one whose renderer has crashed throws. The page it loads next asks for
+   * a port of its own.
+   */
+  const post = (
+    { contents }: { contents: WindowContents<P> },
+    message: WindowPortMessage,
+    transfer: P[],
+  ): boolean => {
+    try {
+      contents.postMessage(WORKSPACE_PORT_CHANNEL.port, message, transfer);
+      return true;
+    } catch (error) {
+      logger.warn(
+        `Could not post ${message.type} to window ${contents.id}`,
+        error,
+      );
+      return false;
+    }
+  };
+
   const give = (
     window: { contents: WindowContents<P>; nonce: string },
     run: RunGrants<P>,
   ) => {
     const { port1: hostEnd, port2: pageEnd } = makeChannel();
-    run.grant(
-      { name: "window", t: "port", webContentsId: window.contents.id },
-      hostEnd,
-    );
-    window.contents.postMessage(
-      WORKSPACE_PORT_CHANNEL.port,
-      {
-        nonce: window.nonce,
-        run: run.run,
-        type: "workspace-port",
-      } satisfies WindowPortMessage,
-      [pageEnd],
-    );
+    const message = {
+      nonce: window.nonce,
+      run: run.run,
+      type: "workspace-port",
+    } as const;
+    if (post(window, message, [pageEnd])) {
+      run.grant(
+        { name: "window", t: "port", webContentsId: window.contents.id },
+        hostEnd,
+      );
+    }
   };
 
   const tellStopped = (window: {
     contents: WindowContents<P>;
     nonce: string;
   }) => {
-    window.contents.postMessage(
-      WORKSPACE_PORT_CHANNEL.port,
-      {
-        nonce: window.nonce,
-        type: "workspace-stopped",
-      } satisfies WindowPortMessage,
-      [],
-    );
+    post(window, { nonce: window.nonce, type: "workspace-stopped" }, []);
   };
 
   return {

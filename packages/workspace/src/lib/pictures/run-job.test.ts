@@ -87,13 +87,13 @@ describe("runPictureJob", () => {
 
   it("reports what the worker threw between jobs, and fails a job under way with it as the cause", async () => {
     const reports = spyOnReports();
-    // Answers a job where the picture has a width, and then throws.
+    // Answers a job where the picture has a width, and throws at anything else.
     setPictureWorkerFactory((options) => {
       const worker = new Worker(
         `const { parentPort } = require("node:worker_threads");
         parentPort.on("message", ({ id, input }) => {
-          if (input.width > 0) parentPort.postMessage({ id, output: "done" });
-          setImmediate(() => { throw new RangeError("planted"); });
+          if (!(input?.width > 0)) throw new RangeError("planted");
+          parentPort.postMessage({ id, output: "done" });
         });`,
         { ...options, eval: true },
       );
@@ -104,6 +104,9 @@ describe("runPictureJob", () => {
       runPictureJob("png", { data: new Uint8Array(), height: 1, width });
 
     await expect(job(1)).resolves.toBe("done");
+    // Once the answer is in: Node can hand over an error ahead of a message
+    // sent before it.
+    started[0]?.postMessage({});
     await expect.poll(() => reports.mock.calls).toHaveLength(1);
     expect(reports).toHaveBeenCalledWith(
       expect.objectContaining({ message: "planted", name: "RangeError" }),

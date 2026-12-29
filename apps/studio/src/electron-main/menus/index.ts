@@ -1,3 +1,4 @@
+import { whenChatListRead } from "@/electron-main/lib/launch-list-read";
 import { offerNewWindowTask } from "@/electron-main/lib/new-window-task";
 import { isSetupUp } from "@/electron-main/lib/setup-state";
 import { askToSkipSetup, canSkipSetup } from "@/electron-main/lib/skip-setup";
@@ -33,6 +34,7 @@ import {
   onCommandsAnswered,
   recentlyClosedOf,
 } from "./surface-answers";
+import { drawMenuSymbols } from "./symbol";
 import { setMenuUpdateReady } from "./utils";
 
 const applicationMenu = createMenuRebuilder({
@@ -45,6 +47,12 @@ const applicationMenu = createMenuRebuilder({
 
 export function createApplicationMenu(): void {
   applicationMenu.now();
+  // Drawing the rows' symbols holds the main thread long enough to put off
+  // the first window's page, so they come once that shows its list.
+  void whenChatListRead().then(() => {
+    drawMenuSymbols();
+    applicationMenu.soon();
+  });
 
   app.on("browser-window-focus", () => {
     applicationMenu.soon();
@@ -172,7 +180,8 @@ function readApplicationMenu(): {
 
   return {
     // The rows as they read, and what their clicks act on. An icon goes with
-    // its row's label, and is an image that says nothing here.
+    // its row's label, and is an image that says nothing here but that it
+    // is there.
     key: JSON.stringify(
       [
         template,
@@ -180,7 +189,7 @@ function readApplicationMenu(): {
         openWindows.map(({ id }) => id),
         recentlyClosed,
       ],
-      (name, value: unknown) => (name === "icon" ? undefined : value),
+      (name, value: unknown) => (name === "icon" ? true : value),
     ),
     made: template,
   };

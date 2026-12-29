@@ -139,6 +139,7 @@ function fakeHosts() {
     };
     started.push(host);
     return {
+      forkedAt: Date.now(),
       kill: () => {
         host.killed = true;
       },

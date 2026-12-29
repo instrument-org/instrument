@@ -14,7 +14,7 @@ So the time goes to something only the running app does around a crash: what mai
 
 ## The signal
 
-`Workspace process <pid> answered hello in <N> as run <run> (...): its process started <A>ms after the fork, loaded its script in <B>ms and answered <C>ms later` from `apps/studio/src/electron-main/lib/workspace-host-supervisor.ts`, for runs after the first. Compare A, B and C with run 1's on the same computer.
+`Workspace process <pid> answered hello in <N> as run <run> (...): its process started <A>ms after the fork, loaded its script in <B>ms and answered <C>ms later` from `apps/studio/src/electron-main/lib/workspace-host-supervisor.ts`, for runs after the first. Compare A, B and C with run 1's on the same computer. Run 1's C also holds the wait for main to connect, since a launch forks that process while main is still loading (`forkHostEarly`).
 
 ## Where to look
 

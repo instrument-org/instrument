@@ -189,13 +189,6 @@ describe("the host in a worker thread", () => {
 
     stopped = true;
     await expect(stop()).resolves.toBe(0);
-    // The shell is started ahead of the first command, and this main starts none.
-    expect(errors).toEqual([
-      expect.objectContaining({
-        cause: expect.objectContaining({
-          message: "Main has no services.shell.start",
-        }),
-      }),
-    ]);
+    expect(errors).toEqual([]);
   }, 120_000);
 });

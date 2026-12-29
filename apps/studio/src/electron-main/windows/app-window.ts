@@ -8,6 +8,7 @@ import {
 } from "@/shared/constants";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
+import { noteChatListRead } from "@/electron-main/lib/launch-list-read";
 import { logBootMark } from "@/electron-main/lib/boot-timing";
 import { createContextMenu } from "@/electron-main/lib/context-menu";
 import { guardNavigation } from "@/electron-main/lib/guard-navigation";
@@ -977,6 +978,9 @@ export function restoreAppWindows({
       if (BOOT_MARKS.some((known) => known === mark) && !marked.has(mark)) {
         marked.add(mark);
         logBootMark(`window ${id} ${String(mark)}`);
+        if (mark === "chat list read") {
+          noteChatListRead();
+        }
       }
     });
     return window;

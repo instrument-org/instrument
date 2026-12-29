@@ -2,7 +2,6 @@ import { aiGatewayApp } from "@instrument-org/ai-gateway";
 import { type SupportedMessagePort } from "@orpc/client/message-port";
 import ms from "ms";
 
-import { warmBashWorker } from "../bash-worker/client";
 import { installReporter } from "../reporter";
 import { type Snapshot } from "../snapshot";
 import {
@@ -163,9 +162,8 @@ function whenSentWhole<T extends object>(
  * whole (`MAIN_STATE_WAIT_MS`), the records copier over main, the places
  * its start values give (`installPlaces`), and the workspace's actor on the services the host builds of main's and the
  * model caches it keeps in the computer's folder (`servicesFromMain`), once
- * it has read them, the key files and the routes, then the agent's shell
- * ahead of its first command. Calls on the ports this host serves reach
- * that workspace from then on. A start that fails is reported by main,
+ * it has read them, the key files and the routes. Calls on the ports this
+ * host serves reach that workspace from then on. A start that fails is reported by main,
  * which the failed answer reaches.
  */
 export async function startInHost(): Promise<void> {
@@ -209,8 +207,6 @@ export async function startInHost(): Promise<void> {
   const { apps, models } = started.services;
   startMovingDefaultModel(models, { setupAsks, state: mainState });
   void setFirstMediaModels(models);
-  // Once the workspace can report, which a shell that fails to start does.
-  warmBashWorker();
   void forgetThenPublish(apps);
   startAppSignInChecks(apps);
   startDeviceModels(models, {

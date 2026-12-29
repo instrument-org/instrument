@@ -13,7 +13,7 @@ type FakeChild = EventEmitter & {
   stderr: PassThrough;
 };
 
-const { children, crashes, ports, published } = vi.hoisted(() => ({
+const { children, crashes, ports, published, runKind } = vi.hoisted(() => ({
   children: [] as FakeChild[],
   crashes: [] as { lines: readonly string[]; reason: string; run: number }[],
   ports: [] as (EventEmitter & {
@@ -23,6 +23,8 @@ const { children, crashes, ports, published } = vi.hoisted(() => ({
     start: () => void;
   })[],
   published: [] as string[],
+  /** Whether this computer has a workspace with a folder. */
+  runKind: { value: "placed" },
 }));
 
 const appEvents = new EventEmitter();
@@ -113,6 +115,7 @@ vi.mock("./workspace-run", () => ({
     id: "w1",
     machineDir: path.join("machine", "w1"),
   }),
+  getWorkspaceRun: () => ({ kind: runKind.value }),
 }));
 vi.mock("./problem-reports", () => ({
   recordHostCrash: (crash: (typeof crashes)[number]) => {
@@ -126,6 +129,7 @@ async function load() {
   vi.resetModules();
   return {
     ...(await import("./workspace-host-runs")),
+    ...(await import("./workspace-host-fork")),
     ...(await import("./workspace-host")),
   };
 }
@@ -194,6 +198,7 @@ describe("the workspace's host process", () => {
     crashes.length = 0;
     ports.length = 0;
     published.length = 0;
+    runKind.value = "placed";
     appEvents.removeAllListeners();
     vi.useFakeTimers();
     // The fake hosts' pids are made up: a kill must signal no real process.
@@ -400,6 +405,44 @@ describe("the workspace's host process", () => {
     );
     expect(crashes.map(({ reason }) => reason)).toEqual(["crashed"]);
     supervisor.kill();
+  });
+
+  it("starts its first run on the process forked ahead of it, and the next on one of its own", async () => {
+    const { forkHostEarly, startWorkspaceHost } = await load();
+    forkHostEarly();
+    expect(children).toHaveLength(1);
+    const supervisor = startWorkspaceHost();
+
+    expect(children).toHaveLength(1);
+    const { answerHello, child, crash, start } = lastHost();
+    expect(start.run).toBe(1);
+    answerHello();
+    crash("crashed");
+    child.stderr.end();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersToNextTimerAsync();
+
+    expect(children).toHaveLength(2);
+    expect(lastHost().start.run).toBe(2);
+    supervisor.kill();
+  });
+
+  it("forks its first run afresh where the process forked ahead of it has ended", async () => {
+    const { forkHostEarly, startWorkspaceHost } = await load();
+    forkHostEarly();
+    children[0]?.emit("exit", 5);
+    const supervisor = startWorkspaceHost();
+
+    expect(children).toHaveLength(2);
+    expect(lastHost().start.run).toBe(1);
+    supervisor.kill();
+  });
+
+  it("forks nothing ahead where the workspace has no folder yet", async () => {
+    runKind.value = "unplaced";
+    const { forkHostEarly } = await load();
+    forkHostEarly();
+    expect(children).toHaveLength(0);
   });
 
   it("starts the host with its heap limit, and with its inspector where a development run names a port", async () => {

@@ -112,6 +112,8 @@ export interface HostEnd {
 
 /** A host the supervisor started: its control port, and the process behind it. */
 export interface HostConnection {
+  /** When the process was forked, in epoch ms, which can be well before main connects to it. */
+  readonly forkedAt: number;
   /** Ends the process at once. */
   kill(): void;
   /** Told once, however the process ended. */
@@ -269,7 +271,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
     }
     this.#connection = connection;
     this.#greetedPid = undefined;
-    const startedAt = Date.now();
+    const { forkedAt } = connection;
     let hello: (HelloResult & { at: number }) | undefined;
     /** Why the supervisor itself ended the process, which outranks how Chromium saw it end. */
     let endedFor: string | undefined;
@@ -430,7 +432,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
       // Both clocks are this computer's, so the wait splits into the
       // process starting, its script loading and the answer coming back.
       this.#log.info(
-        `Workspace process ${pid} answered hello in ${ms(hello.at - startedAt)} as run ${run} (protocol ${hello.protocolVersion}, build ${hello.build}): its process started ${Math.round(hello.processStartedAt - startedAt)}ms after the fork, loaded its script in ${Math.round(hello.loadedAt - hello.processStartedAt)}ms and answered ${hello.at - hello.loadedAt}ms later`,
+        `Workspace process ${pid} answered hello in ${ms(hello.at - forkedAt)} as run ${run} (protocol ${hello.protocolVersion}, build ${hello.build}): its process started ${Math.round(hello.processStartedAt - forkedAt)}ms after the fork, loaded its script in ${Math.round(hello.loadedAt - hello.processStartedAt)}ms and answered ${hello.at - hello.loadedAt}ms later`,
       );
       let starting: Promise<void> | undefined;
       this.#runs?.started({

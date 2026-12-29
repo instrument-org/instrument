@@ -1,10 +1,12 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-const { closeStartupStages, handleBootFailure, launch } = vi.hoisted(() => ({
-  closeStartupStages: vi.fn(),
-  handleBootFailure: vi.fn(),
-  launch: { opened: Promise.resolve() },
-}));
+const { closeStartupStages, forkHostEarly, handleBootFailure, launch } =
+  vi.hoisted(() => ({
+    closeStartupStages: vi.fn(),
+    forkHostEarly: vi.fn(),
+    handleBootFailure: vi.fn(),
+    launch: { opened: Promise.resolve(), opensAsUsual: true },
+  }));
 
 vi.mock("electron", () => ({
   app: { isPackaged: false, whenReady: () => Promise.resolve() },
@@ -30,10 +32,12 @@ vi.mock("./lib/startup-stages", () => ({
   waitForAnswer: (ask: () => unknown) => ask(),
 }));
 vi.mock("./before-ready", () => ({
+  forkHostEarly,
   gotTheLock: true,
   handleBootFailure,
   lockfile: undefined,
   noteLostLock: vi.fn(),
+  opensAsUsual: () => launch.opensAsUsual,
   showEarlyWindow: vi.fn(),
 }));
 vi.mock("./index", () => ({
@@ -45,7 +49,26 @@ vi.mock("./index", () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   vi.resetModules();
+  launch.opensAsUsual = true;
 });
+
+it.each([
+  { forks: 1, launchKind: "comes up as usual", opensAsUsual: true },
+  { forks: 0, launchKind: "asks something first", opensAsUsual: false },
+])(
+  "forks the workspace's process ahead $forks times on a launch that $launchKind",
+  async ({ forks, opensAsUsual }) => {
+    launch.opened = Promise.resolve();
+    launch.opensAsUsual = opensAsUsual;
+
+    await import("./boot");
+
+    await vi.waitFor(() => {
+      expect(closeStartupStages).toHaveBeenCalledOnce();
+    });
+    expect(forkHostEarly).toHaveBeenCalledTimes(forks);
+  },
+);
 
 it("counts a launch as started only once its windows are up", async () => {
   let open = () => {};

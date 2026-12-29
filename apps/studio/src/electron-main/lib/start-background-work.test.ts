@@ -3,6 +3,7 @@ import {
   type MainState,
 } from "@instrument-org/workspace/workspace-host-protocol";
 import { createORPCClient } from "@orpc/client";
+import ms from "ms";
 import { expect, it, vi } from "vitest";
 
 import { quitMachine } from "./quit-machine";
@@ -29,6 +30,7 @@ async function launch() {
   const { LinkClosedError } =
     await import("@instrument-org/workspace/workspace-host-link");
   const { startBackgroundWork } = await import("./start-background-work");
+  const { noteChatListRead } = await import("./launch-list-read");
   const { bindHostRun, noteHostStarted } =
     await import("./workspace-host-client");
   const { emitHostEnd } = await import("./workspace-host-runs");
@@ -72,11 +74,13 @@ async function launch() {
       }
     };
   };
-  return { asked, quit, startBackgroundWork, startRun };
+  return { asked, noteChatListRead, quit, startBackgroundWork, startRun };
 }
 
-it("prepares the skills and links soffice on the next run where the first ended under them", async () => {
-  const { asked, startBackgroundWork, startRun } = await launch();
+it("prepares the skills and links soffice on the next run where the first ended under them, and warms the shell of each", async () => {
+  const { asked, noteChatListRead, startBackgroundWork, startRun } =
+    await launch();
+  noteChatListRead();
   const end = startRun(1, ["prepareBundledSkills", "linkOfficeIfInstalled"]);
   startBackgroundWork(Promise.resolve(true));
   await settled();
@@ -85,6 +89,7 @@ it("prepares the skills and links soffice on the next run where the first ended 
     "run 1: linkOfficeIfInstalled",
     "run 1: prepareBundledSkills",
     "run 1: startRecordArrivals",
+    "run 1: warmShell",
   ]);
 
   end();
@@ -97,12 +102,15 @@ it("prepares the skills and links soffice on the next run where the first ended 
     "run 2: prepareBundledSkills",
     "run 2: removeUnusedSkillEnvironments",
     "run 2: startRecordArrivals",
+    "run 2: warmShell",
   ]);
   expect(warned).not.toHaveBeenCalled();
 });
 
 it("waits out a quit approved as the first run starts, which may be taken back", async () => {
-  const { asked, quit, startBackgroundWork, startRun } = await launch();
+  const { asked, noteChatListRead, quit, startBackgroundWork, startRun } =
+    await launch();
+  noteChatListRead();
   quit.approveQuitQuietly();
   startRun(1);
   startBackgroundWork(Promise.resolve(true));
@@ -113,4 +121,46 @@ it("waits out a quit approved as the first run starts, which may be taken back",
   await settled();
 
   expect(asked).toContain("run 1: prepareBundledSkills");
+});
+
+it("waits out a quit approved while the chat list is still being read", async () => {
+  const { asked, noteChatListRead, quit, startBackgroundWork, startRun } =
+    await launch();
+  startRun(1);
+  startBackgroundWork(Promise.resolve(true));
+  await settled();
+  quit.approveQuitQuietly();
+  noteChatListRead();
+  await settled();
+  expect(asked).toEqual(["run 1: startRecordArrivals"]);
+
+  quit.withdrawQuitApproval();
+  await settled();
+
+  expect(asked).toContain("run 1: prepareBundledSkills");
+});
+
+it("leaves the disk to the first chat list, and starts anyway where no window reads one", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const read = await launch();
+    read.startRun(1);
+    read.startBackgroundWork(Promise.resolve(true));
+    await settled();
+    expect(read.asked).toEqual(["run 1: startRecordArrivals"]);
+    read.noteChatListRead();
+    await settled();
+    expect(read.asked).toContain("run 1: prepareBundledSkills");
+
+    const unread = await launch();
+    unread.startRun(1);
+    unread.startBackgroundWork(Promise.resolve(true));
+    await settled();
+    expect(unread.asked).toEqual(["run 1: startRecordArrivals"]);
+    vi.advanceTimersByTime(ms("5 seconds"));
+    await settled();
+    expect(unread.asked).toContain("run 1: prepareBundledSkills");
+  } finally {
+    vi.useRealTimers();
+  }
 });

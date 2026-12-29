@@ -912,7 +912,7 @@ function cardModelOutput(
     )
   ) {
     lines.push(
-      `The user cannot connect an app that is not on the card. Fix each one now and ask for it with ${TOOL_NAMES.connectApp} on its own, or tell the user, in your line, that it is not connected and why.`,
+      `The user cannot connect an app that is not on the card, and has not seen this. Fix each one now and ask for it with ${TOOL_NAMES.connectApp} on its own.`,
     );
   }
   return failedAll

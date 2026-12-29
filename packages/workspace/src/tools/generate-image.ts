@@ -621,7 +621,7 @@ function failureForModel(
         ? `The image model, ${model.name} on ${model.connection}, needs the user signed in to ${APP_NAME}.`
         : "Nothing connected here makes images.";
       return surface === "tool"
-        ? `${what} A card under your reply offers the person a free ${APP_NAME} account, which makes images in any chat, and stays there until they sign in. Say so in one plain sentence and leave the image for now: when they sign in from the card, you are woken to make it. ${model ? "They can also pick another image model" : "They can also add a provider that makes images"} at ${IMAGE_MODEL_SETTING_LINK}.`
+        ? `${what} A card under your reply offers the person a free ${APP_NAME} account, which makes images in any chat, and stays there until they sign in. Leave the image for now: when they sign in from the card, you are woken to make it. ${model ? "They can also pick another image model" : "They can also add a provider that makes images"} at ${IMAGE_MODEL_SETTING_LINK}.`
         : `${what} A free ${APP_NAME} account does. Call the generate_image tool itself for one of them: that shows the person a card to sign in from. ${setting}`;
     }
     case "refused": {
@@ -630,11 +630,11 @@ function failureForModel(
           ? `their ${APP_NAME} usage has run out for now`
           : `their ${APP_NAME} account has no plan that covers it`;
       return surface === "tool"
-        ? `${APP_NAME} turned the image away: ${why}. While that lasts, a card under your reply shows them what they can do. Say so in one plain sentence and leave the image for now. ${named} ${setting}`
-        : `${APP_NAME} turned the image away: ${why}. Tell the person in one plain sentence and leave the images for now. ${named} ${setting}`;
+        ? `${APP_NAME} turned the image away: ${why}. While that lasts, a card under your reply shows them what they can do. Leave the image for now. ${named} ${setting}`
+        : `${APP_NAME} turned the image away: ${why}. Leave the images for now. ${named} ${setting}`;
     }
     default: {
-      return `${output.errorMessage}\n${named} ${setting} When another model might make it, say so and link that setting.`;
+      return `${output.errorMessage}\n${named} ${setting}`;
     }
   }
 }

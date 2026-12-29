@@ -28,7 +28,7 @@ Merging them meant the advice for the second case was given for the first, where
 Splitting the two, and making each message say what to stop doing as well as what to do:
 
 - `truncated-image` says the data is gone, not to convert, and not to read the file again.
-- `undecodable-image` says to identify the format **once**, and to report back rather than re-read if it will not convert.
+- `undecodable-image` says to identify the format **once**, and that reading it again gives the same answer if it will not convert.
 
 Both stop short of naming a remedy. An earlier draft ended with "tell the user it needs to be sent again", which assumes the file arrived because a person supplied it. This runs locally: the file may have been downloaded by the agent, written by a script, extracted from an archive, or sitting in an attached folder. Naming the wrong remedy is the same mistake as naming an impossible one, so the message reports the state and says where the file came from, and leaves the remedy to whoever knows the provenance.
 

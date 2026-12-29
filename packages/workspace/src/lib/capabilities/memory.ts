@@ -87,7 +87,7 @@ function noMemory(name: string): Error {
 function notForgotten(error: unknown): Error {
   const why = error instanceof Error ? error.message : String(error);
   return new Error(
-    `${why}\nThe memory is kept. ${APP_NAME} moves memory files to the Trash itself, so no folder permission fixes this. Tell the user forgetting failed; never move or delete memory files by hand.`,
+    `${why}\nThe memory is kept. ${APP_NAME} moves memory files to the Trash itself, so no folder permission fixes this. The user doesn't know forgetting failed. Never move or delete memory files by hand.`,
   );
 }
 
@@ -198,7 +198,7 @@ export const memorySave = defineCapability({
     cli: {
       help: `The name is a slug saying what it is about (pacific-time, no-stevia); saving
 to a name that exists replaces what it held, which is how a memory is
-corrected. Write the memory to the user in a sentence ("You are on Pacific
+corrected. Write the memory to the user ("You are on Pacific
 time and mornings are best for calls"), on stdin through a quoted heredoc
 so the shell leaves it alone, or as one quoted argument.`,
       positional: ["name", "text"],

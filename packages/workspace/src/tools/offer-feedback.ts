@@ -189,13 +189,13 @@ const offerFeedbackCapability = defineCapability({
         type: "text",
         value: output.offered
           ? output.suggestion
-            ? `Nothing is sent yet: a line under your reply asks the user whether to suggest ${output.suggestion.name}. End with the whole answer to what they asked, and leave out the suggestion and the directory.`
+            ? `Nothing is sent yet: a line under your reply asks the user whether to suggest ${output.suggestion.name}. It doesn't show your answer to what they asked.`
             : output.asked
-              ? "Nothing is sent yet: a card under your reply asks the user whether to send it. The card doesn't show your answer, so end with the whole answer to what they asked, and leave out the card, the team and sending, which the card covers."
-              : "The user sees your write-up on a card and decides there, so your reply leaves the card to speak for itself and carries on with the work."
+              ? "Nothing is sent yet: a card under your reply asks the user whether to send it. The card doesn't show your answer to what they asked."
+              : "The user sees your write-up on a card and decides there. Carry on with the work."
           : output.reason === "background"
             ? "No card: only the chat offers this. Say what broke in your report to the chat."
-            : "No card was shown this time, as is usual for an offer of your own; your reply carries on with the work. If the user asked for this, call again with `userAsked` true.",
+            : "No card was shown this time, as is usual for an offer of your own. Carry on with the work. If the user asked for this, call again with `userAsked` true.",
       }),
       name: "offer_feedback",
       output: OfferFeedbackOutputSchema,

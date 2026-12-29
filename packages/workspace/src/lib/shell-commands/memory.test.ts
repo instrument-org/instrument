@@ -213,7 +213,7 @@ describe("memory", () => {
     expect(forgotten.exitCode).toBe(1);
     expect(forgotten.stderr).toMatchInlineSnapshot(`
       "instrument memory: “answers.md” couldn’t be moved to the trash because you don’t have permission to access it.
-      The memory is kept. Instrument moves memory files to the Trash itself, so no folder permission fixes this. Tell the user forgetting failed; never move or delete memory files by hand.
+      The memory is kept. Instrument moves memory files to the Trash itself, so no folder permission fixes this. The user doesn't know forgetting failed. Never move or delete memory files by hand.
       "
     `);
     expect((await listMemories(memoryDir())).map(({ name }) => name)).toEqual([

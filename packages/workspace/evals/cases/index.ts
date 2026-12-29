@@ -143,6 +143,7 @@ import { TAB_GROUP_PICTURE_EVALS } from "./tab-group-picture";
 import { TAB_LEFTOVERS_EVALS } from "./tab-leftovers";
 import { TAB_LOCK_EVALS } from "./tab-lock";
 import { UNPROMPTED_TOOL_EVALS } from "./unprompted-tools";
+import { UNREAD_PAGE_EVALS } from "./unread-page";
 import { UNREADABLE_MEDIA_EVALS } from "./unreadable-media";
 import { WEB_SCRIPTING_EVALS } from "./web-scripting";
 import { CLOUD_FOLDER_EVALS } from "./cloud-folder";
@@ -304,6 +305,7 @@ export const EVALS = [
   ...TAB_LEFTOVERS_EVALS,
   ...TAB_LOCK_EVALS,
   ...UNPROMPTED_TOOL_EVALS,
+  ...UNREAD_PAGE_EVALS,
   ...UNREADABLE_MEDIA_EVALS,
   ...WEB_SCRIPTING_EVALS,
   ...CLOUD_FOLDER_EVALS,

@@ -54,13 +54,13 @@ async function whyNotNow(
       return undefined;
     }
     case "closed": {
-      return `${named} is not open in any tab and not working, so a message would start it where the user can't see it. ${records} If the user asked for that chat itself to be told, open it beside this one with \`${WINDOW_COMMAND.name} show ${chatAddressOf(chat.id)}\` and send again. If it can't be opened, tell the user it isn't open and link it for them to open: ${link}.`;
+      return `${named} is not open in any tab and not working, so a message would start it where the user can't see it. ${records} If the user asked for that chat itself to be told, open it beside this one with \`${WINDOW_COMMAND.name} show ${chatAddressOf(chat.id)}\` and send again. If it can't be opened, the user can open it from its link: ${link}.`;
     }
     case "none": {
-      return `${named} is not open: no window is open on this computer, so no chat can be opened or seen now, and it is not working. ${records} If the user asked for that chat itself to be told, say it wasn't, because it isn't open, and link it: ${link}.`;
+      return `${named} is not open: no window is open on this computer, so no chat can be opened or seen now, and it is not working. ${records} If the user asked for that chat itself to be told, it wasn't, and they can open it from its link: ${link}.`;
     }
     case "unanswered": {
-      return `${named} is not working, and the window did not answer in time, so whether it is open is not known. Send again in a moment; don't tell the user it is closed.`;
+      return `${named} is not working, and the window did not answer in time, so whether it is open is not known. Send again in a moment.`;
     }
   }
 }
@@ -110,14 +110,14 @@ export const chatsSend = defineCapability({
     }
     if (await isSendingUnattended(ctx.chatId, chat.id)) {
       throw new CapabilityFailure(
-        `send: not sent. This chat has had ${UNATTENDED_MESSAGE_CAP} messages from other chats since the user last wrote here or in ${chat.id}, so it sends none until they do. Stop here and tell the user where the chats stand.`,
+        `send: not sent. This chat has had ${UNATTENDED_MESSAGE_CAP} messages from other chats since the user last wrote here or in ${chat.id}, so it sends none until they do. Stop here.`,
         "refused",
       );
     }
     const modelChoice = await messagedChatModel("send", chat.id);
     if (!takeMessageSlot(sessionId)) {
       throw new CapabilityFailure(
-        `send: not sent. ${chat.id} has had ${MESSAGE_CAP} messages in the last 5 minutes. Stop here and tell the user where the two chats stand.`,
+        `send: not sent. ${chat.id} has had ${MESSAGE_CAP} messages in the last 5 minutes. Stop here.`,
         "refused",
       );
     }

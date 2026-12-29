@@ -39,7 +39,7 @@ function searchAnswer<T extends Record<string, unknown>>(
     after:
       failed.length > 0
         ? [
-            `These ${what} failed to answer, so this may be missing results: ${failed.join(", ")}. Say so, or search them again on their own.`,
+            `These ${what} failed to answer, so this may be missing results: ${failed.join(", ")}. They can be searched again on their own.`,
           ]
         : [],
     structured: {
@@ -1213,13 +1213,13 @@ function sendOutcome(
   }
   if (status === "missing") {
     return {
-      said: `Messages said it sent it, but it isn't in the conversation with ${to} in Messages' history, so it may not have gone. Tell the person, and have them look in Messages before sending it again.`,
+      said: `Messages said it sent it, but it isn't in the conversation with ${to} in Messages' history, so it may not have gone. The person can see in Messages whether it did; don't send it again before they have looked.`,
       status: "missing",
     };
   }
   if (status.error !== 0) {
     throw new ToolRefusal(
-      `Messages couldn't send it to ${to} (error ${status.error}); it shows as Not Delivered in the conversation. Tell the person; they can retry it from Messages.`,
+      `Messages couldn't send it to ${to} (error ${status.error}); it shows as Not Delivered in the conversation. They can retry it from Messages.`,
     );
   }
   if (status.delivered) {
@@ -1275,7 +1275,7 @@ function sendHandle(context: ToolContext, to: string): string {
 
 export const MESSAGES_APP: MacAppDefinition = {
   about:
-    "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history, so reading it needs the person to let Instrument in once; a refused read says how for this Mac's macOS. When the work needs past messages and a read is refused, tell the person that first, in a sentence, before any screenshot, export or file-picker fallback, and let them choose. People are named from Contacts where Instrument is allowed into it; `with` takes a name then, and a phone number or email always. Attachments are files on this Mac, by their full paths.",
+    "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history, so reading it needs the person to let Instrument in once; a refused read says how for this Mac's macOS. When the work needs past messages and a read is refused, letting Instrument in or a fallback (a screenshot, an export, the file picker) is the person's choice, so ask before using one. People are named from Contacts where Instrument is allowed into it; `with` takes a name then, and a phone number or email always. Attachments are files on this Mac, by their full paths.",
   bundleId: "com.apple.MobileSMS",
   name: "Messages",
   server: "apple-messages",

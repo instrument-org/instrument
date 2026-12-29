@@ -301,7 +301,7 @@ export const SCHEDULING_PLATFORMS: Partial<Record<string, NodeJS.Platform[]>> =
 
 /** What the agent hears for a scheduling command it tries to run. */
 function schedulingRefusal(name: string): string {
-  return `${name} doesn't run here: a job it schedules would run later, outside this conversation's sandbox. Do the work in this turn instead, and if something genuinely needs to run on a schedule, tell the person to set it up themselves.`;
+  return `${name} doesn't run here: a job it schedules would run later, outside this conversation's sandbox. Do the work in this turn instead, and something that genuinely needs to run on a schedule is the person's to set up.`;
 }
 
 /**

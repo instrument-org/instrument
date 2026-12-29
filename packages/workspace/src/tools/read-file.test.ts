@@ -1165,7 +1165,7 @@ describe("toModelOutput", () => {
     expect(
       unsupportedFormatMessage("undecodable-image", "image/png"),
     ).toMatchInlineSnapshot(
-      `"Cannot read \`./photo.png\` as an image: nothing identifies these bytes as one. It may be a different format under an image's name, or not an image at all. Identify it once with \`ffprobe -v error -show_format -show_streams -of json './photo.png'\` or \`file\`. If it is a format that converts, convert it and read the result; if it is not, say so rather than reading this file again."`,
+      `"Cannot read \`./photo.png\` as an image: nothing identifies these bytes as one. It may be a different format under an image's name, or not an image at all. Identify it once with \`ffprobe -v error -show_format -show_streams -of json './photo.png'\` or \`file\`. If it is a format that converts, convert it and read the result; if it is not, reading this file again gives the same answer."`,
     );
   });
 

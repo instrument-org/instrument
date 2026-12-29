@@ -329,7 +329,7 @@ describe("GenerateImage with nothing that makes images", () => {
       .toMatchInlineSnapshot(`
         {
           "type": "error-text",
-          "value": "Nothing connected here makes images. A card under your reply offers the person a free Instrument account, which makes images in any chat, and stays there until they sign in. Say so in one plain sentence and leave the image for now: when they sign in from the card, you are woken to make it. They can also add a provider that makes images at [Image model](instrument://settings/image-model).",
+          "value": "Nothing connected here makes images. A card under your reply offers the person a free Instrument account, which makes images in any chat, and stays there until they sign in. Leave the image for now: when they sign in from the card, you are woken to make it. They can also add a provider that makes images at [Image model](instrument://settings/image-model).",
         }
       `);
   });
@@ -355,12 +355,12 @@ describe("GenerateImage when the image model fails", () => {
     });
     expect(GenerateImage.toModelOutput({ input, output, toolCallId: "call_1" }))
       .toMatchInlineSnapshot(`
-      {
-        "type": "error-text",
-        "value": "Failed to generate image with Auto on Instrument: quota
-      The image model is Auto on Instrument. The user picks the image model at [Image model](instrument://settings/image-model). When another model might make it, say so and link that setting.",
-      }
-    `);
+        {
+          "type": "error-text",
+          "value": "Failed to generate image with Auto on Instrument: quota
+        The image model is Auto on Instrument. The user picks the image model at [Image model](instrument://settings/image-model).",
+        }
+      `);
   });
 });
 

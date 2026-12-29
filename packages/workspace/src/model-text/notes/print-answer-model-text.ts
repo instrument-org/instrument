@@ -16,7 +16,7 @@ export function printAnswerModelNote(
       : "";
   switch (data.result) {
     case "printed":
-      return systemNote`The user pressed Print: ${file} printed (${data.settings ?? "the settings you asked for"}).${changed} Tell them what came out.`;
+      return systemNote`The user pressed Print: ${file} printed (${data.settings ?? "the settings you asked for"}).${changed}`;
     case "in-dialog":
       return systemNote`The user printed ${file} from the system Print dialog, with settings of their own you don't know.`;
     case "declined":

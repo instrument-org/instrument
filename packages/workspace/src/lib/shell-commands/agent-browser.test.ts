@@ -1197,7 +1197,7 @@ describe("agent-browser routing", () => {
       expect(result.exitCode).toBe(1);
       expect(set).toEqual([]);
       expect(result.stderr).toMatchInlineSnapshot(`
-        "✗ The person muted this tab. Only they can unmute it: ask them to click the speaker on the tab.
+        "✗ The person muted this tab. Only they can unmute it, with the speaker on the tab.
         "
       `);
     });
@@ -1224,7 +1224,7 @@ describe("agent-browser routing", () => {
 
       expect(first.stdout).toMatchInlineSnapshot(`
         "✓ Done
-        The user muted tab tab_01M5Q29YA0CTZ3NQY76Z3JQWBF. Leave it muted; tell them in your reply if the work needs sound.
+        The user muted tab tab_01M5Q29YA0CTZ3NQY76Z3JQWBF. Leave it muted: only they can unmute it.
         Sound started in tab tab_01M5Q2CY3JB5G7KJVE1QA1HK0B, muted. \`agent-browser unmute\` plays it aloud; do that only when the user asked for sound.
         "
       `);

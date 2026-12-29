@@ -143,7 +143,7 @@ export function taskEventModelNote(
     return systemNote`
       A task you created is waiting on the user:
       ${lines.join("\n")}
-      This note did not wake you. The card already tells the user which folder and why, and their answer on it wakes the task, so leave it unsaid unless they ask, and don't ask for the folder yourself. Words in the chat open no folder: if they say yes here, point them to the card. If they want the work done without the folder, tell the task with \`${TASK_COMMAND.name} send <id>\`.
+      This note did not wake you. The card already tells the user which folder and why, and their answer on it wakes the task, so don't ask for the folder yourself. Words in the chat open no folder: if they say yes here, point them to the card. If they want the work done without the folder, tell the task with \`${TASK_COMMAND.name} send <id>\`.
     `;
   }
 
@@ -176,7 +176,7 @@ export function taskEventModelNote(
     return systemNote`
       ${data.events.length === 1 ? "Another computer took a task you asked it to run:" : "Other computers took tasks you asked them to run:"}
       ${lines.join("\n")}
-      Nobody typed anything; this note is why you are awake. Tell the user in a line, giving only what is above. You will be told when it finishes.
+      Nobody typed anything; this note is why you are awake. What is above is all that is known so far. You will be told when it finishes.
     `;
   }
 
@@ -186,7 +186,7 @@ export function taskEventModelNote(
     return systemNote`
       ${data.events.length === 1 ? "A task you asked another computer to run has not started:" : "Tasks you asked other computers to run have not started:"}
       ${lines.join("\n")}
-      Nobody typed anything; this note is why you are awake. Tell the user in a line, giving only the reason above, and offer to run it here instead with \`${TASK_COMMAND.name} new\` without --on when it does not need that computer and that computer did not take it. You will be told if it starts and finishes later.
+      Nobody typed anything; this note is why you are awake. The reason above is all that is known. Work that does not need that computer, and that it did not take, can run here if the user wants: \`${TASK_COMMAND.name} new\` without --on. You will be told if it starts and finishes later.
     `;
   }
 

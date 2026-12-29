@@ -376,7 +376,7 @@ describe("a card asking for several apps", () => {
       "
       <instrument-system-note>
       The user answered your question "Which Google account should I use?": you@example.com
-      Your sign-in card still waits on the user: connected: Google Drive (drive) as you@example.com; skipped by the user: Google Docs (docs); not answered yet: Gmail (gmail). The card shows them the count, so leave it out; you are woken when every app on it is answered.
+      Your sign-in card still waits on the user: connected: Google Drive (drive) as you@example.com; skipped by the user: Google Docs (docs); not answered yet: Gmail (gmail). The card shows them the count. You are woken when every app on it is answered.
       </instrument-system-note>"
     `);
 

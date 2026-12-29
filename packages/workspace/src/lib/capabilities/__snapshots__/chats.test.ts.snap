@@ -6,16 +6,16 @@ exports[`instrument chats send > starts nothing in a chat at work on another com
 `;
 
 exports[`instrument chats send > starts nothing in a chat closed, and says why 1`] = `
-"instrument chats: send: not sent. lisbon ("Trip to Lisbon") is not open in any tab and not working, so a message would start it where the user can't see it. Its whole conversation is in "$INSTRUMENT_CHATS/lisbon": read what you need there and do the work here. If the user asked for that chat itself to be told, open it beside this one with \`instrument window show instrument://chat/lisbon\` and send again. If it can't be opened, tell the user it isn't open and link it for them to open: [Trip to Lisbon](instrument://chat/lisbon).
+"instrument chats: send: not sent. lisbon ("Trip to Lisbon") is not open in any tab and not working, so a message would start it where the user can't see it. Its whole conversation is in "$INSTRUMENT_CHATS/lisbon": read what you need there and do the work here. If the user asked for that chat itself to be told, open it beside this one with \`instrument window show instrument://chat/lisbon\` and send again. If it can't be opened, the user can open it from its link: [Trip to Lisbon](instrument://chat/lisbon).
 "
 `;
 
 exports[`instrument chats send > starts nothing in a chat when the window does not answer, and says why 1`] = `
-"instrument chats: send: not sent. lisbon ("Trip to Lisbon") is not working, and the window did not answer in time, so whether it is open is not known. Send again in a moment; don't tell the user it is closed.
+"instrument chats: send: not sent. lisbon ("Trip to Lisbon") is not working, and the window did not answer in time, so whether it is open is not known. Send again in a moment.
 "
 `;
 
 exports[`instrument chats send > starts nothing in a chat with no window open, and says why 1`] = `
-"instrument chats: send: not sent. lisbon ("Trip to Lisbon") is not open: no window is open on this computer, so no chat can be opened or seen now, and it is not working. Its whole conversation is in "$INSTRUMENT_CHATS/lisbon": read what you need there and do the work here. If the user asked for that chat itself to be told, say it wasn't, because it isn't open, and link it: [Trip to Lisbon](instrument://chat/lisbon).
+"instrument chats: send: not sent. lisbon ("Trip to Lisbon") is not open: no window is open on this computer, so no chat can be opened or seen now, and it is not working. Its whole conversation is in "$INSTRUMENT_CHATS/lisbon": read what you need there and do the work here. If the user asked for that chat itself to be told, it wasn't, and they can open it from its link: [Trip to Lisbon](instrument://chat/lisbon).
 "
 `;

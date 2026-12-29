@@ -134,7 +134,7 @@ describe("permissionAnswerModelNote for a command run as administrator", () => {
     ],
     [
       { answer: "declined", kind: "admin", target: command },
-      "The user didn't allow this command, and nothing ran. Don't run it another way: give them a Markdown link that opens its page of the system's settings, as your system information shows, and say what to change there.",
+      "The user didn't allow this command, and nothing ran. Don't run it another way. They can make the change themselves on its page of the system's settings, which a Markdown link opens, as your system information shows.",
     ],
     [
       {

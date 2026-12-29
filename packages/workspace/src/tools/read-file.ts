@@ -1030,7 +1030,7 @@ const readFileCapability = defineCapability({
                 `Cannot read \`${output.filePath}\` as an image: nothing identifies these bytes as one.`,
                 "It may be a different format under an image's name, or not an image at all.",
                 `Identify it once with \`${FFPROBE_COMMAND.name} -v error -show_format -show_streams -of json ${shellQuoted(output.filePath)}\` or \`file\`.`,
-                "If it is a format that converts, convert it and read the result; if it is not, say so rather than reading this file again.",
+                "If it is a format that converts, convert it and read the result; if it is not, reading this file again gives the same answer.",
               ].join(" "),
             };
           }

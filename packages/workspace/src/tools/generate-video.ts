@@ -335,7 +335,7 @@ function startedForModel({
       `The model does not take what you asked for ${ignored.join(" and ")}, so it uses what is given above.`,
     byTask === true
       ? "The chat that started this task is woken with the file when it is ready, so do not wait for it: finish what else you were given and say in your result that the video is being made and where it will be."
-      : "You are woken with the file when it is ready, so do not wait for it, check on it or link it yet. Tell the user in a line that it is being made and that they can keep chatting, and go on with anything else they asked for.",
+      : "You are woken with the file when it is ready, so do not wait for it, check on it or link it yet. The user can keep chatting meanwhile. Go on with anything else they asked for.",
   ]
     .filter((line) => typeof line === "string")
     .join("\n");
@@ -353,7 +353,7 @@ function failureForModel({
   videoModel,
 }: Extract<Output, { state: "failure" }>): string {
   if (errorType === "no-video-model") {
-    return `No AI video model is connected. A card under your reply lets the user sign in to Grok with their own paid Grok or X subscription, and you are woken to make the video once they do. Say in a sentence or two that you need a video model, that they can sign in to Grok below if they pay for it, or ${ADD_PROVIDER_LINK} such as Google or OpenRouter. In the same reply, offer the nearest thing you can make with what is connected: a simple animation made with code, or a still picture if an image model is set. The card stays where it is, so once they turn it down or move on, the video is settled.`;
+    return `No AI video model is connected. A card under your reply lets the user sign in to Grok with their own paid Grok or X subscription, and you are woken to make the video once they do. They can also ${ADD_PROVIDER_LINK} such as Google or OpenRouter. What is connected can still make something near it: a simple animation made with code, or a still picture if an image model is set. The card stays where it is, so once they turn it down or move on, the video is settled.`;
   }
   return [
     errorType === "api-call" && videoModel
@@ -362,8 +362,8 @@ function failureForModel({
     videoModel &&
       `The video model is ${videoModel.name} on ${videoModel.connection}, which the user picks at ${VIDEO_MODEL_SETTING_LINK}.`,
     mayHaveStarted === true &&
-      "The provider may have taken the request and charged for it all the same. Say so.",
-    "Tell the user plainly what went wrong, and link that setting when another model might make it. Do not ask for the video again unless they say to: every try can cost them.",
+      "The provider may have taken the request and charged the user for it all the same.",
+    "Do not ask for the video again unless they say to: every try can cost them.",
   ]
     .filter((line) => typeof line === "string")
     .join("\n");

@@ -128,7 +128,7 @@ export async function appProgramPath(
   // file says it was not changed since.
   if (!(await here.isSignedBy(program, listed.teamId))) {
     return {
-      error: `${appName}'s server is not signed by ${appName}'s developer, so it was not started. Tell the user; reinstalling ${appName} is the fix.`,
+      error: `${appName}'s server is not signed by ${appName}'s developer, so it was not started. Reinstalling ${appName} is the fix, which is the user's to do.`,
     };
   }
   return { path: program };

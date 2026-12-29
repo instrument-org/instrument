@@ -32,7 +32,7 @@ export function scheduledRunModelNote({
   timeZone,
 }: SessionMessageDataPart.ScheduledRunDataPart): string {
   if (nudge !== undefined) {
-    return systemNote`This scheduled run ("${name}") ended without finishing what the schedule is for (nudge ${nudge.toString()} of ${SCHEDULED_RUN_NUDGES.toString()}). Carry on with it, or say plainly why you can't.`;
+    return systemNote`This scheduled run ("${name}") ended without finishing what the schedule is for (nudge ${nudge.toString()} of ${SCHEDULED_RUN_NUDGES.toString()}). Carry on with it, or say why you can't.`;
   }
   const which =
     by === "person"

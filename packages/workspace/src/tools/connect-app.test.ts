@@ -581,7 +581,7 @@ describe("connect_app", () => {
           "type": "text",
           "value": "One card asking the user to connect Linear (linear), Notion (notion) is in the conversation, a row for each. Your turn ended on it. You are woken once, when every row is answered, with a note saying which apps they connected, as which account where it is known, and which they skipped. Do not poll, and do not test before the note.
         - jira is not on the card and is not connected: No app is "jira", and the directory has no service by that name. Look up how it is reached, set it up (\`instrument app new jira --name '<Name>' --mcp <url>\`, or \`--api <base-url> --auth bearer --test <path>\`, or \`--web <url>\`), then ask.
-        The user cannot connect an app that is not on the card. Fix each one now and ask for it with connect_app on its own, or tell the user, in your line, that it is not connected and why.",
+        The user cannot connect an app that is not on the card, and has not seen this. Fix each one now and ask for it with connect_app on its own.",
         }
       `);
   });

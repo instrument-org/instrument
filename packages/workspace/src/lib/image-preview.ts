@@ -420,7 +420,7 @@ export async function previewImage({
         "Could not decode the pixel data in this image: its header reads correctly",
         "and ffmpeg could not render it. The file is likely damaged somewhere after",
         "the header. Salvaging part of it may be possible depending on the format;",
-        "if it is not, say so rather than reading this file again.",
+        "if it is not, reading this file again gives the same answer.",
       ].join(" "),
     );
   }

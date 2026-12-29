@@ -196,22 +196,32 @@ describe("windowHostPorts", () => {
     ]);
   });
 
-  it("has a window that asks once a host started afresh links wait for its run, and for the next after it ends", () => {
+  it("has a window that asks once a host is started afresh wait for its run, and for the next after it ends", () => {
     const windows = portsForWindows();
     windows.linked(hostRun(1));
     windows.ended(1);
     windows.stoppedForGood();
 
+    windows.expectRuns();
+    const early = windowContents(6);
+    windows.asked(early, "nonce-6");
     windows.linked(hostRun(2));
     windows.started(2);
     windows.ended(2);
-    const window = windowContents(7);
-    windows.asked(window, "nonce-7");
+    const later = windowContents(7);
+    windows.asked(later, "nonce-7");
     windows.linked(hostRun(3));
     windows.started(3);
 
-    expect(window.posted.map(({ message }) => message)).toEqual([
-      { nonce: "nonce-7", run: 3, type: "workspace-port" },
+    const heard = [early, later].map(({ posted }) =>
+      posted.map(({ message }) => message),
+    );
+    expect(heard).toEqual([
+      [
+        { nonce: "nonce-6", run: 2, type: "workspace-port" },
+        { nonce: "nonce-6", run: 3, type: "workspace-port" },
+      ],
+      [{ nonce: "nonce-7", run: 3, type: "workspace-port" }],
     ]);
   });
 });

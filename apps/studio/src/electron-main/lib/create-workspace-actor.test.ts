@@ -86,7 +86,10 @@ vi.mock("./main-services/start-values", () => ({
 }));
 vi.mock("./relaunch", () => ({}));
 vi.mock("./setup-facts", () => ({ noteRecordsLookedOnce: vi.fn() }));
-vi.mock("./window-host-ports", () => ({ startWindowHostPorts: vi.fn() }));
+vi.mock("./window-host-ports", () => ({
+  expectWindowHostPorts: vi.fn(),
+  startWindowHostPorts: vi.fn(),
+}));
 
 const DEVICE = DeviceIdSchema.parse("dev_AAAAAAAA");
 

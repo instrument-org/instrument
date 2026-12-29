@@ -37,8 +37,8 @@ type RunGrants<P> = {
  * page with the nonce its preload gave the page. A window that asks again,
  * as a page that loads again does, is given a port for its new page; one
  * that is destroyed is given none again. Once no run follows, every window,
- * and each that asks after, is told so in place of a port, until a host
- * started afresh links a run.
+ * and each that asks after, is told so in place of a port, until a host is
+ * started afresh (`expectRuns`).
  */
 export function windowHostPorts<P>({
   makeChannel,
@@ -127,14 +127,13 @@ export function windowHostPorts<P>({
         started = undefined;
       }
     },
-    /**
-     * Run `run` of the host process answered `hello`, and can be granted
-     * ports: runs follow again, where the host was started afresh after it
-     * stopped for good.
-     */
+    /** A host that stopped for good is started afresh: a window that asks from here on waits for its run. */
+    expectRuns(): void {
+      stopped = false;
+    },
+    /** Run `run` of the host process answered `hello`, and can be granted ports. */
     linked(run: RunGrants<P>): void {
       runs.set(run.run, run);
-      stopped = false;
     },
     /** Run `run`'s workspace started: every window is given a port to it. */
     started(run: number): void {
@@ -187,4 +186,9 @@ export function startWindowHostPorts(): void {
   onHostStoppedForGood(() => {
     windowPorts.stoppedForGood();
   });
+}
+
+/** Has windows wait for a port again, as a host that stopped for good is started afresh. */
+export function expectWindowHostPorts(): void {
+  ports?.expectRuns();
 }

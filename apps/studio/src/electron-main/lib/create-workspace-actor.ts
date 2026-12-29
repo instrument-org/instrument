@@ -90,7 +90,10 @@ import {
   onHostRun,
   onHostStoppedForGood,
 } from "./workspace-host-runs";
-import { startWindowHostPorts } from "./window-host-ports";
+import {
+  expectWindowHostPorts,
+  startWindowHostPorts,
+} from "./window-host-ports";
 import { noteRecordsLookedOnce } from "./setup-facts";
 import { quitExitCode } from "./relaunch";
 import { startBackgroundWork } from "./start-background-work";
@@ -548,8 +551,8 @@ function startHostProcess({ startValues }: { startValues: () => StartValues }) {
 
 /**
  * Starts the host process afresh once it stopped for good, for a start of
- * the workspace asked for again: main's calls to it and its runs' service
- * wait for the next run.
+ * the workspace asked for again: main's calls to it, its runs' service and
+ * the windows' ports wait for the next run.
  * The process that stopped has ended, so the new one is the only writer.
  */
 function startHostProcessAfresh(
@@ -557,5 +560,6 @@ function startHostProcessAfresh(
 ): void {
   expectHostRuns();
   host.runs.expectRuns();
+  expectWindowHostPorts();
   startWorkspaceHostAfresh();
 }

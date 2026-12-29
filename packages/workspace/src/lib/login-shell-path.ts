@@ -200,6 +200,9 @@ export function loginShellAnswered(): boolean {
 /** Settles the wait `adoptProgramSearchPath` started, once. */
 let settleAdopted: (() => void) | undefined;
 
+/** Whether the read's answer came before `adoptProgramSearchPath` did, which then has nothing to take. */
+let answerCameFirst = false;
+
 /**
  * Takes the PATH programs run with from the process that reads the login
  * shell, in place of reading it here, so the person's rc files run once per
@@ -207,7 +210,8 @@ let settleAdopted: (() => void) | undefined;
  * `path` is that PATH now. While `answered` is false, `shellPathReady`
  * waits for `adoptLoginShellPath` to bring the PATH the read settled on, or
  * for as long as a read here would have taken, after which the PATH given
- * now stands, as main's own does when its read fails.
+ * now stands, as main's own does when its read fails. Where that answer is
+ * already here, since it comes another way than `path` does, it stands.
  */
 export function adoptProgramSearchPath({
   answered: alreadyAnswered,
@@ -218,6 +222,10 @@ export function adoptProgramSearchPath({
   path: string;
   timeoutMs?: number;
 }): void {
+  if (answerCameFirst) {
+    answerCameFirst = false;
+    return;
+  }
   if (given) {
     setProgramSearchPath(given);
   }
@@ -248,6 +256,7 @@ export function adoptProgramSearchPath({
 export function adoptLoginShellPath(given: string): void {
   if (given) {
     setProgramSearchPath(given);
+    answerCameFirst = !settleAdopted;
   }
   settleAdopted?.();
 }

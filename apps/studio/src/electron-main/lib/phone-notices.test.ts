@@ -115,6 +115,8 @@ describe("createPhoneNotices", () => {
   let saved: { name: string; title: string | undefined }[];
   let removed: string[];
   let shownElsewhere: string[];
+  /** Whether a notice can be given to the computer in use. */
+  let canShowElsewhere: boolean;
   let hasPhone: boolean;
 
   const news = (chat: string, kind: "done" | "needs-you" = "done") => ({
@@ -135,8 +137,10 @@ describe("createPhoneNotices", () => {
         return Promise.resolve(true);
       },
       showElsewhere: ({ title }) => {
-        shownElsewhere.push(title);
-        return Promise.resolve();
+        if (canShowElsewhere) {
+          shownElsewhere.push(title);
+        }
+        return Promise.resolve(canShowElsewhere);
       },
       standingOf: (chat) =>
         Promise.resolve(
@@ -155,6 +159,7 @@ describe("createPhoneNotices", () => {
     saved = [];
     removed = [];
     shownElsewhere = [];
+    canShowElsewhere = true;
     hasPhone = true;
   });
   afterEach(() => {
@@ -200,6 +205,15 @@ describe("createPhoneNotices", () => {
     place = AWAY;
     await vi.advanceTimersByTimeAsync(MINUTE);
     expect(saved.map(({ title }) => title)).toEqual(["trip"]);
+  });
+
+  it("gives a chat to the computer in use again where that failed", async () => {
+    place = { ...AWAY, inUseElsewhere: true };
+    canShowElsewhere = false;
+    await create().offer(news("trip"), { fromPhone: false });
+    canShowElsewhere = true;
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(shownElsewhere).toEqual(["trip"]);
   });
 
   it("never tells the phone late of a chat, and still does of a question", async () => {
@@ -258,6 +272,35 @@ describe("createPhoneNotices", () => {
       "four",
       "2 more chats finished",
     ]);
+  });
+
+  describe("chats gathered as they open the app on an iPad", () => {
+    const gathered = async () => {
+      const phone = create();
+      for (const chat of ["one", "two", "three"]) {
+        await phone.offer(news(chat), { fromPhone: false });
+      }
+      place = { ...AWAY, phoneInUse: true };
+      await vi.advanceTimersByTimeAsync(2 * MINUTE);
+      expect(saved.map(({ title }) => title)).toEqual(["one"]);
+    };
+
+    it("wait until they close it, without the one read there", async () => {
+      await gathered();
+      standings.set("two", { open: false, unread: false });
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      place = AWAY;
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      expect(saved.map(({ title }) => title)).toEqual(["one", "three"]);
+    });
+
+    it("are let go once they are old", async () => {
+      await gathered();
+      await vi.advanceTimersByTimeAsync(12 * MINUTE);
+      place = AWAY;
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      expect(saved.map(({ title }) => title)).toEqual(["one"]);
+    });
   });
 
   it("tells of a question whose chat can't be read once it can", async () => {

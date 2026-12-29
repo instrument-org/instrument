@@ -214,6 +214,19 @@ describe("main's side of the scheduled runs", () => {
     expect(noted).toEqual([true, false]);
   });
 
+  it("stops counting a one-off's run the host's next run did not take up", async () => {
+    noted.length = 0;
+    const reader = start();
+    const running = facts([{ chatId: NEWS, due: EIGHT_AM }], false);
+    reader.facts?.(running);
+    reader.ended?.(running, CRASHED);
+    // All the next run says: the chat went before it could take the run up.
+    reader.facts?.(facts([], false));
+    opened(reader);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(noted).toEqual([true, false]);
+  });
+
   it("counts none for the quit once its deadline passes while the host does not answer", async () => {
     startSchedules({ deviceId: HERE, revealChat: vi.fn() });
     const deadline = new AbortController();

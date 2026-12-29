@@ -386,6 +386,7 @@ describe("the in-app browser across a port", () => {
 
     expect(host.hasNoWindow).toBe(true);
     for (const member of [
+      "capture",
       "humanCheck",
       "humanCheckPassed",
       "memoryLevel",

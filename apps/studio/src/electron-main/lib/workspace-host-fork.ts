@@ -70,8 +70,9 @@ function hostExecArgv({ inspect }: { inspect: string | undefined }): string[] {
 /** Forks a process for run `run` of the host, with that run's start. */
 export function forkHostProcess(run: number): HostProcess {
   const { id, machineDir } = getLocalWorkspace();
-  // How its end is told apart from every other process's.
-  const serviceName = `${HOST_SERVICE_NAME} ${id}`;
+  // How its end is told apart from every other process's, and from another
+  // run's, whose end Chromium can tell of after this one was forked.
+  const serviceName = `${HOST_SERVICE_NAME} ${id} ${run}`;
   const start = {
     build: hostBuild(),
     canAnswerTabAsks: true,

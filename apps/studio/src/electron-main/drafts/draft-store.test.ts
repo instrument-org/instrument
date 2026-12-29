@@ -426,6 +426,15 @@ describe("a window's ops", () => {
 
     apply({ at: DAY, chatId: CHAT, id: "a", type: "claim", words: "hi" });
     expect(store.snapshot().unsentAsks).toBeUndefined();
+
+    // Claimed again for a second try, which fails too.
+    apply(
+      { id: "a", type: "release" },
+      { at: DAY + 1, chatId: CHAT, id: "a", type: "claim", words: "hi" },
+    );
+    expect(store.snapshot().unsentAsks).toBeUndefined();
+    apply({ id: "a", type: "release" });
+    expect(store.snapshot().unsentAsks).toEqual(["a"]);
   });
 
   it("keep front matter another program left", async () => {

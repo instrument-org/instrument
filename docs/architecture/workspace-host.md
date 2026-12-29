@@ -115,7 +115,7 @@ The quit stops the host stage by stage, each stage bounded by its own deadline, 
 4. The records copier sends what was just written.
 5. The host is asked to `shutdown`, and killed if it has not exited in a second.
 
-A host that has not answered `hello` as the teardown begins has no work to stop and is killed then, so no run starts under it (`HostSupervisor.quitting`).
+A host whose workspace has not started as the teardown begins has no agent to stop and is killed then, so no run starts under it (`HostSupervisor.quitting`).
 
 The host ignores a stop of the app's process group, so only these stages end it, or main going. Where main is gone (its port closes, or its pid no longer answers), the host writes why to stderr, runs its exit handlers and ends itself with SIGKILL ([`end-at-once.ts`](../../packages/workspace/src/lib/workspace-host/end-at-once.ts)), since `process.exit` waits for every file read under way and one of a file iCloud evicted may never end.
 

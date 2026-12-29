@@ -181,11 +181,11 @@ export function createPhoneNotices({
   remove: (name: string) => Promise<unknown>;
   /** Answers false in a build that can never save one. */
   save: (name: string, fields: Record<string, string>) => Promise<boolean>;
-  /** Gives a notice to the computer the person is using. */
+  /** Gives a notice to the computer the person is using; answers false where it could not. */
   showElsewhere: (
     notice: PhoneNotice,
     options: { scheduled: boolean },
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   /** None where the chat can't be read, as when the host process ends meanwhile. */
   standingOf: (
     chat: ChatId,
@@ -257,9 +257,12 @@ export function createPhoneNotices({
         whereabouts: place,
       });
       if (step === "elsewhere" && !one.toldElsewhere) {
-        one.toldElsewhere = true;
-        await showElsewhere(one.notice, { scheduled: one.scheduled });
-        log(`${one.notice.kind} notice given to the computer in use`);
+        one.toldElsewhere = await showElsewhere(one.notice, {
+          scheduled: one.scheduled,
+        });
+        if (one.toldElsewhere) {
+          log(`${one.notice.kind} notice given to the computer in use`);
+        }
       }
       // With no phone to tell, it waits for them to be at a computer again.
       const isWaiting = step === "send" && !(canSave && hasPhone());
@@ -287,18 +290,26 @@ export function createPhoneNotices({
       }
       await send([one], one.notice);
     }
-    if (gathering.length > 0 && Date.now() - lastDoneAt >= GATHER_MS) {
+    // While they have the app open on a phone or an iPad these wait too,
+    // looked at each time, since they may read one there and close it.
+    if (
+      gathering.length > 0 &&
+      (place.phoneInUse || Date.now() - lastDoneAt >= GATHER_MS)
+    ) {
       const chats: Held[] = [];
-      const unreadable = new Set<Held>();
+      const waiting = new Set<Held>();
       for (const one of gathering) {
         const seen = await isSeen(one, one.at, place);
-        if (seen === undefined) {
-          unreadable.add(one);
-        } else if (!seen) {
+        if (seen || Date.now() - one.at > DONE_IS_NEWS_MS) {
+          continue;
+        }
+        if (seen === undefined || place.phoneInUse) {
+          waiting.add(one);
+        } else {
           chats.push(one);
         }
       }
-      gathering = gathering.filter((one) => unreadable.has(one));
+      gathering = gathering.filter((one) => waiting.has(one));
       const [first] = chats;
       if (first) {
         lastDoneAt = Date.now();

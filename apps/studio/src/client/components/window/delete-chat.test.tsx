@@ -29,23 +29,32 @@ interface Deleted {
   offer?: string;
 }
 
-const { deleteIds, held, onlyCopies, running, showInFolder, undoDelete } =
-  vi.hoisted(() => ({
-    deleteIds: vi.fn<(input: { ids: string[] }) => Promise<Deleted>>(),
-    /** Each offer the window holds open, with what ends it on main's side. */
-    held: new Map<string, { end: () => void }>(),
-    /** The work folders with a file the person was handed that is nowhere else. */
-    onlyCopies: vi.fn<() => Promise<string[]>>(),
-    running: vi.fn<() => Promise<unknown[]>>(),
-    showInFolder: vi.fn<(folder: string) => void>(),
-    undoDelete:
-      vi.fn<
-        (input: {
-          chats: string[];
-          offer: string;
-        }) => Promise<{ failed: string[]; listed: null }>
-      >(),
-  }));
+const {
+  cutOff,
+  deleteIds,
+  held,
+  onlyCopies,
+  running,
+  showInFolder,
+  undoDelete,
+} = vi.hoisted(() => ({
+  /** How many of the next holds of an offer the workspace's run ends under before it answers. */
+  cutOff: { holds: 0 },
+  deleteIds: vi.fn<(input: { ids: string[] }) => Promise<Deleted>>(),
+  /** Each offer the window holds open, with what ends it on main's side. */
+  held: new Map<string, { end: () => void }>(),
+  /** The work folders with a file the person was handed that is nowhere else. */
+  onlyCopies: vi.fn<() => Promise<string[]>>(),
+  running: vi.fn<() => Promise<unknown[]>>(),
+  showInFolder: vi.fn<(folder: string) => void>(),
+  undoDelete:
+    vi.fn<
+      (input: {
+        chats: string[];
+        offer: string;
+      }) => Promise<{ failed: string[]; listed: null }>
+    >(),
+}));
 
 vi.mock("@/client/lib/show-in-files", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/client/lib/show-in-files")>()),
@@ -66,21 +75,29 @@ vi.mock("@/client/rpc/client", async () => ({
             },
           },
           undoOffer: {
-            call: async function* (
+            call: (
               { offer }: { offer: string },
               { signal }: { signal: AbortSignal },
-            ) {
-              // An aborted request never reaches main.
-              signal.throwIfAborted();
-              const over = new Promise<void>((end) => {
-                held.set(offer, { end });
-                signal.addEventListener("abort", () => {
-                  end();
-                });
-              });
-              yield { stands: true };
-              await over;
-              held.delete(offer);
+            ) => {
+              if (cutOff.holds > 0) {
+                cutOff.holds -= 1;
+                return Promise.reject(new LinkClosedError());
+              }
+              return Promise.resolve(
+                (async function* () {
+                  // An aborted request never reaches main.
+                  signal.throwIfAborted();
+                  const over = new Promise<void>((end) => {
+                    held.set(offer, { end });
+                    signal.addEventListener("abort", () => {
+                      end();
+                    });
+                  });
+                  yield { stands: true };
+                  await over;
+                  held.delete(offer);
+                })(),
+              );
             },
           },
         },
@@ -130,6 +147,7 @@ beforeEach(() => {
     toastList.remove(id);
   }
   held.clear();
+  cutOff.holds = 0;
   getDefaultStore().set(deletedChatsAtom, new Map());
   onlyCopies.mockResolvedValue([]);
   running.mockResolvedValue([]);
@@ -254,6 +272,15 @@ describe("deleting a chat", () => {
       expect(isGone()).toBe(false);
     });
     expect(says()).toEqual([]);
+  });
+
+  it("keeps its Undo up, held by the workspace's next run, where the one it reached ended before it held it", async () => {
+    cutOff.holds = 1;
+    await deleteChat(new QueryClient(), CHAT);
+    await vi.waitFor(() => {
+      expect(held.has("offer")).toBe(true);
+    });
+    expect(says()).toEqual(["Deleted the chat"]);
   });
 
   it("does nothing for a chat already deleted", async () => {

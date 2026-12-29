@@ -625,7 +625,11 @@ describe("the keys a person gives an app", () => {
         await expect(give()).resolves.toEqual({ outcome });
 
         expect(tested.mock.calls).toEqual([
-          [expect.objectContaining({ trying: [{ value: "n3w" }] })],
+          [
+            expect.objectContaining({
+              trying: { keys: [{ value: "n3w" }], origin: OWN },
+            }),
+          ],
         ]);
         expect(await saved()).toEqual([OLD]);
         expect(await appsConfig.connections.get("keyed")).toMatchObject({

@@ -29,6 +29,7 @@ import {
   type SignInOpensIn,
 } from "../connection";
 import { type ApiAppManifest, type McpAppManifest } from "../manifest";
+import { pointsElsewhereMessage } from "../credential-origin";
 import { boundTo, credentialOrigin } from "../origin-bound";
 import { beginPendingSignIn, endPendingSignIn } from "../pending-sign-ins";
 import {
@@ -93,6 +94,8 @@ interface Preparing {
   callbackAddress: string;
   id: string;
   oauth: NonNullable<WorkspaceAppsConfig["oauth"]>;
+  /** The address the person was shown the sign-in is to. */
+  origin: string;
   signIn: SignIn;
   slug: string;
 }
@@ -136,12 +139,15 @@ export async function startSignIn({
   apps,
   lapseMs = SIGN_IN_TTL_MS,
   opensIn,
+  origin,
   slug,
 }: {
   apps: WorkspaceAppsConfig;
   /** How long the sign-in waits for the browser before it lapses. */
   lapseMs?: number;
   opensIn: SignInOpensIn;
+  /** The address the person was shown the sign-in is to: an app set up for another starts none. */
+  origin: string;
   slug: string;
 }): Promise<Result<SignInStart, McpConnectionError>> {
   const { oauth } = apps;
@@ -179,6 +185,7 @@ export async function startSignIn({
       callbackAddress: first.value.callbackAddress,
       id,
       oauth,
+      origin,
       signIn,
       slug,
     });
@@ -271,6 +278,12 @@ async function prepare(
     return err({ message: loaded.error.message, reason: "connect" });
   }
   const { manifest, manifestHash } = loaded.value;
+  if (credentialOrigin(manifest) !== preparing.origin) {
+    return err({
+      message: pointsElsewhereMessage(manifest, preparing.origin),
+      reason: "connect",
+    });
+  }
   if (manifest.type === "api" && manifest.auth.kind === "oauth") {
     return prepareApi(preparing, manifest, manifestHash);
   }

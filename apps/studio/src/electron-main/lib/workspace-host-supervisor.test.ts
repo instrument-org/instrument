@@ -331,7 +331,10 @@ describe("the workspace host's supervisor", () => {
     const second = fakeHosts();
     second.supervisor.start();
     second.last().answerHello();
+    void second.startWorkspace();
+    second.last().answerStart();
     second.supervisor.quitting();
+    expect(second.last().killed).toBe(false);
     second.last().end(crashed);
     vi.advanceTimersByTime(PAST_EVERY_DELAY);
     expect(second.started).toHaveLength(1);
@@ -351,6 +354,20 @@ describe("the workspace host's supervisor", () => {
     last().answerHello();
     last().end({ exitCode: 0, reason: "killed" });
     expect(runs).toEqual(["end 1 quit quit"]);
+  });
+
+  it("ends a host still starting its workspace as the quit began, so its start is never told", async () => {
+    const { last, runs, startWorkspace, supervisor } = fakeHosts();
+    supervisor.start();
+    last().answerHello();
+    const start = startWorkspace();
+    supervisor.quitting();
+    expect(last().killed).toBe(true);
+
+    last().answerStart();
+    last().end({ exitCode: 0, reason: "killed" });
+    await expect(start).rejects.toThrow("ended before it started");
+    expect(runs).toEqual(["run 1", "end 1 quit quit"]);
   });
 
   it("tells the last end that no other host follows", () => {

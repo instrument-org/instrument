@@ -451,6 +451,9 @@ export function startAgentCompletionNotifications({
     hasOtherDevice = found;
     if (found) {
       dropOldNotices();
+      // For those the last run of the app left still fresh, whose own drop
+      // ended with it.
+      setTimeout(dropOldNotices, NOTICE_FRESH_MS).unref();
     }
   });
   const phoneLog = logger.scope("phoneNotices");
@@ -486,8 +489,10 @@ export function startAgentCompletionNotifications({
           },
         });
         setTimeout(dropOldNotices, NOTICE_FRESH_MS).unref();
+        return true;
       } catch (error) {
         phoneLog.warn("Could not give a notice to another computer", error);
+        return false;
       }
     },
     standingOf: async (id, { cutOff, question }) => {

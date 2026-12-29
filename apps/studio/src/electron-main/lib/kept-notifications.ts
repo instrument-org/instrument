@@ -114,9 +114,24 @@ export async function putNotificationsBack({
       if (!waiting.includes(one)) {
         continue;
       }
+      let isPosted = false;
+      if (isStanding) {
+        try {
+          isPosted = await postQuietNotification(one);
+        } catch (error) {
+          // It stays among those waiting, for the next time.
+          warn("Could not put one of the last run's notifications back", error);
+          continue;
+        }
+      }
+      // The quit has written down what waits, this one with it.
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- a quit can begin while it is posted
+      if (isQuitting) {
+        break;
+      }
       waiting = waiting.filter((other) => other !== one);
       writeKeptNotifications(waiting);
-      if (isStanding && (await postQuietNotification(one))) {
+      if (isPosted) {
         putBack.add(one.id);
         show(one);
       }

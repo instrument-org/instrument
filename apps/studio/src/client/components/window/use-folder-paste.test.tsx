@@ -1,6 +1,6 @@
 import { filesCutAtom } from "@/client/atoms/window";
-import { fireEvent, render } from "@testing-library/react";
-import { createStore, Provider } from "jotai";
+import { renderWithProviders } from "@/tests/render";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { useRef } from "react";
 import { expect, it, vi } from "vitest";
 
@@ -44,14 +44,13 @@ it.each([
     files: [{ isFolder: false, path: "/other/notes.txt" }],
     isCut,
   });
-  const store = createStore();
-  store.set(filesCutAtom, ["/other/notes.txt"]);
-  const { getByTestId } = render(
-    <Provider store={store}>
-      <Folder />
-    </Provider>,
-  );
-  fireEvent.paste(getByTestId("folder"), { clipboardData: { items: [] } });
+  const { store } = renderWithProviders(<Folder />);
+  act(() => {
+    store.set(filesCutAtom, ["/other/notes.txt"]);
+  });
+  fireEvent.paste(screen.getByTestId("folder"), {
+    clipboardData: { items: [] },
+  });
   await vi.waitFor(() => {
     expect(copyInto.mock.calls.length + moveInto.mock.calls.length).toBe(1);
   });

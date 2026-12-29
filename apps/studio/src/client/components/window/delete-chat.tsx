@@ -243,9 +243,12 @@ function whileUp(
     }
     isHeld = true;
     try {
-      const stands = await rpcClient.workspace.chats.live.undoOffer.call(
-        { chats: [...chats], offer },
-        { signal: holding.signal },
+      // A run that ends before it answers is not followed as a stream is.
+      const stands = await throughRuns(() =>
+        rpcClient.workspace.chats.live.undoOffer.call(
+          { chats: [...chats], offer },
+          { signal: holding.signal },
+        ),
       );
       for await (const _ of stands) {
         // Ended before the delete was answered. The workspace has heard of it by
@@ -322,9 +325,10 @@ async function restoreChats(
 }
 
 /**
- * Makes a delete or its Undo again on the next run of the workspace's
- * process where the one it reached ended under it, which may have done it
- * before it could answer. Either finds what is done already and does the rest.
+ * Makes a delete, its Undo or the holding of one again on the next run of the
+ * workspace's process where the one it reached ended under it, which may have
+ * done it before it could answer. Each finds what is done already and does the
+ * rest.
  */
 async function throughRuns<T>(call: () => Promise<T>): Promise<T> {
   for (;;) {

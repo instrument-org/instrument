@@ -139,7 +139,7 @@ A page that walks one stuck person out (the instrument-page cookbook's "Click by
 
 - **Their version.** PostHog's `api.apps.catalog.fetched` events carry `properties.email` and `properties.clientVersion`, so a query on their address gives the build and when it changed. A build from before 3.0 reports from `api.tryinstrument.com`.
 - **An older build.** `git worktree add --detach <path> v<version>`, then `.claude/hooks/worktree-setup.sh <path>`, and boot it with that checkout's own driver (`.agents/skills/studio-chrome-devtools/scripts/studio-drive.mjs` in builds from before `scripts/studio-drive`) on `--workspace documents`. A state that only the network brings, such as the Update pill, is reached by hard-coding the component's query result in that worktree; remove the worktree after.
-- **What 3.x shows someone coming from 2.x on first launch.** `rpc upgradeIntros.replay '{"id":"tab-groups"}'` puts the upgrade dialog and its two coach marks up again in any instance.
+- **What 3.x shows someone coming from 2.x on first launch.** `rpc upgradeIntros.replay '{"id":"tab-groups"}'` puts the upgrade dialog and its two coach marks up again in any instance. `'{"id":"scheduled-chats"}'` does the same for the one coach mark 3.2 shows someone coming from 3.1.
 - **The stand-in model.** Its name and replies show in the window; replace that text in the page before each `shot` with what the person would see.
 
 ## Limits

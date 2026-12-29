@@ -1,4 +1,7 @@
 import { DefaultButton } from "@/client/components/ui/answer-buttons";
+import { chatListOptions } from "@/client/components/window/chat-list-query";
+import { type Chat } from "@/client/components/window/chats";
+import { useWindow } from "@/client/components/window/context";
 import { sidebarOpenAtom } from "@/client/atoms/tab-groups";
 import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
 import {
@@ -12,10 +15,12 @@ import {
   useSidePanel,
 } from "@/client/components/window/side-panel-state";
 import { rpcClient } from "@/client/rpc/client";
-import { type UpgradeIntroId } from "@/shared/upgrade-intros";
+import { osConventions } from "@/client/lib/utils";
+import { NEW_SCHEDULED_CHAT_WORDS } from "@/shared/new-scheduled-chat";
+import { type DueUpgradeIntro } from "@/shared/upgrade-intros";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { CoachMark } from "./coach-mark";
 import {
@@ -25,35 +30,54 @@ import {
 } from "./tab-groups-pictures";
 import { TextSizeIntro } from "./text-size-intro";
 
+const hasScheduledChat = (chats: readonly Chat[]) =>
+  chats.some((chat) => chat.schedule !== undefined);
+
 /**
  * The introduction this computer still owes the person after a big upgrade
  * (`shared/upgrade-intros.ts`), shown once, in the first window that asks
- * for it, after setup if setup is up.
+ * for it, after setup if setup is up. Scheduled chats' waits for the chat
+ * list too, since someone with a chat scheduled is never shown it.
  */
 export function UpgradeIntro({ groupUp }: { groupUp: string | undefined }) {
   const { data: due } = useQuery(
     rpcClient.upgradeIntros.live.due.experimental_liveOptions(),
   );
   const isSetupUp = useIsSetupUp();
-  const [shown, setShown] = useState<UpgradeIntroId>();
-  const asked = useRef<UpgradeIntroId>(undefined);
+  // Undefined until the workspace has sent the list, however long it takes to start.
+  const { data: hasScheduled } = useQuery({
+    ...chatListOptions(),
+    select: hasScheduledChat,
+  });
+  const [shown, setShown] = useState<DueUpgradeIntro>();
+  const asked = useRef<DueUpgradeIntro>(undefined);
   const { mutate: claim } = useMutation(
     rpcClient.upgradeIntros.claim.mutationOptions(),
   );
-  const finish = useMutation(rpcClient.upgradeIntros.finish.mutationOptions());
+  const { mutate: finish } = useMutation(
+    rpcClient.upgradeIntros.finish.mutationOptions(),
+  );
   useEffect(() => {
-    // Once none is due, one made due again (Developer mode's command) is
-    // asked for afresh.
-    if (!due) {
-      asked.current = undefined;
+    if (
+      !due ||
+      isSetupUp ||
+      (asked.current?.id === due.id && asked.current.replay === due.replay)
+    ) {
       return;
     }
-    if (isSetupUp || asked.current === due) {
-      return;
+    if (due.id === "scheduled-chats") {
+      if (hasScheduled === undefined || groupUp === undefined) {
+        return;
+      }
+      if (hasScheduled && due.replay === 0) {
+        asked.current = due;
+        finish({ id: due.id });
+        return;
+      }
     }
     asked.current = due;
     claim(
-      { id: due },
+      { id: due.id },
       {
         onSuccess: (isOurs) => {
           if (isOurs) {
@@ -62,7 +86,7 @@ export function UpgradeIntro({ groupUp }: { groupUp: string | undefined }) {
         },
       },
     );
-  }, [claim, due, isSetupUp]);
+  }, [claim, due, finish, groupUp, hasScheduled, isSetupUp]);
   // Setup can come back over an intro already claimed (a notification
   // answer that lands late), and the intro waits under it.
   if (shown === undefined || isSetupUp) {
@@ -72,18 +96,108 @@ export function UpgradeIntro({ groupUp }: { groupUp: string | undefined }) {
     setShown(undefined);
   };
   const done = () => {
-    finish.mutate({ id: shown });
+    finish({ id: shown.id });
     hide();
   };
-  return shown === "text-size" ? (
-    <TextSizeIntro
-      onClose={() => {
-        finish.mutate({ id: shown });
+  if (shown.id === "text-size") {
+    return (
+      <TextSizeIntro
+        onClose={() => {
+          finish({ id: shown.id });
+        }}
+        onExited={hide}
+      />
+    );
+  }
+  if (shown.id === "scheduled-chats") {
+    return (
+      <ScheduledChatsIntro
+        groupUp={groupUp}
+        isNeeded={!hasScheduled || shown.replay > 0}
+        onDone={done}
+        onNeverShown={hide}
+      />
+    );
+  }
+  return <TabGroupsIntro groupUp={groupUp} onDone={done} />;
+}
+
+/**
+ * Scheduled chats for someone coming from 3.1: one coach mark on the side
+ * panel's Scheduled section, with the panel opened if it was closed.
+ */
+function ScheduledChatsIntro({
+  groupUp,
+  isNeeded,
+  onDone,
+  onNeverShown,
+}: {
+  groupUp: string | undefined;
+  /** False once a chat is scheduled while the mark is up, which takes it down. */
+  isNeeded: boolean;
+  onDone: () => void;
+  /** Puts the introduction off to the next launch, for a panel with no Scheduled section on screen. */
+  onNeverShown: () => void;
+}) {
+  const appWindow = useWindow();
+  const sidePanel = useSidePanel(groupUp);
+  const setPanelView = useSetAtom(sidePanelViewAtom(groupUp ?? ""));
+  const didScroll = useRef(false);
+  const openPanel = useEffectEvent(() => {
+    setPanelView("home");
+    sidePanel.setOpen(true);
+  });
+  const takeDown = useEffectEvent(onDone);
+  useEffect(() => {
+    if (isNeeded) {
+      openPanel();
+    } else {
+      takeDown();
+    }
+  }, [isNeeded]);
+  if (!isNeeded) {
+    return null;
+  }
+  return (
+    <CoachMark
+      action={{
+        label: "Schedule a chat",
+        onClick: () => {
+          onDone();
+          appWindow.ask(NEW_SCHEDULED_CHAT_WORDS);
+        },
       }}
-      onExited={hide}
-    />
-  ) : (
-    <TabGroupsIntro groupUp={groupUp} onDone={done} />
+      dismiss={{ label: "Got it", onClick: onDone }}
+      find={() => {
+        const panel = findSidePanel();
+        const section = panel?.querySelector(
+          '[data-panel-section="scheduled"]',
+        );
+        if (!panel || !section) {
+          return undefined;
+        }
+        // The person orders the sections, so it can stand below the fold.
+        if (!didScroll.current) {
+          didScroll.current = true;
+          section.scrollIntoView({ block: "nearest" });
+        }
+        return boxAround([section], panel);
+      }}
+      keepsCaret
+      onMissing={(wasShown) => {
+        if (wasShown) {
+          onDone();
+        } else {
+          onNeverShown();
+        }
+      }}
+      side="left"
+      title="Introducing scheduled chats"
+    >
+      Ask Instrument to check a web page every morning, or to do any job you
+      repeat. Scheduled chats run while Instrument is open or in{" "}
+      {osConventions().trayPlace}.
+    </CoachMark>
   );
 }
 
@@ -238,11 +352,16 @@ function findGroupRows(): DOMRect | undefined {
   return boxAround([...rows], list);
 }
 
-/** The side panel's Chats, or the whole panel when it lists none. */
-function findPanelChats(): DOMRect | undefined {
-  const panel = [...document.querySelectorAll("[data-side-panel]")].find(
+/** The side panel on screen. */
+function findSidePanel(): Element | undefined {
+  return [...document.querySelectorAll("[data-side-panel]")].find(
     (each) => each.getBoundingClientRect().width > 0,
   );
+}
+
+/** The side panel's Chats, or the whole panel when it lists none. */
+function findPanelChats(): DOMRect | undefined {
+  const panel = findSidePanel();
   if (!panel) {
     return undefined;
   }

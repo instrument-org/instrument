@@ -2,7 +2,11 @@
 // (`shared/upgrade-intros.ts`), kept in machine state by id.
 import { publisher } from "@/electron-main/rpc/publisher";
 import { getMachineState } from "@/electron-main/stores/machine/state";
-import { UPGRADE_INTROS, type UpgradeIntroId } from "@/shared/upgrade-intros";
+import {
+  type DueUpgradeIntro,
+  UPGRADE_INTROS,
+  type UpgradeIntroId,
+} from "@/shared/upgrade-intros";
 import semver from "semver";
 
 type IntroStates = Readonly<Record<string, "due" | "seen">>;
@@ -48,10 +52,17 @@ export function noteUpgradeIntros(previous: string | undefined): void {
   }
 }
 
-/** The first introduction still due, in the order they were added. */
-export function dueUpgradeIntro(): null | UpgradeIntroId {
+/** The last introduction Developer mode's command replayed this launch. */
+let replayed: DueUpgradeIntro | undefined;
+
+/** The introduction to show next: the one replayed, else the first still due in the order they were added. */
+export function dueUpgradeIntro(): DueUpgradeIntro | null {
   const states = getMachineState().get("upgradeIntros") ?? {};
-  return UPGRADE_INTROS.find((intro) => states[intro.id] === "due")?.id ?? null;
+  if (replayed && states[replayed.id] === "due") {
+    return replayed;
+  }
+  const intro = UPGRADE_INTROS.find((each) => states[each.id] === "due");
+  return intro ? { id: intro.id, replay: 0 } : null;
 }
 
 /** Whether a window took an introduction this launch, which shows one at most. */
@@ -59,7 +70,7 @@ let isClaimed = false;
 
 /** Whether the asking window may show `id`; yes keeps every window from any other until the next launch. */
 export function claimUpgradeIntro(id: UpgradeIntroId): boolean {
-  if (isClaimed || dueUpgradeIntro() !== id) {
+  if (isClaimed || dueUpgradeIntro()?.id !== id) {
     return false;
   }
   isClaimed = true;
@@ -80,5 +91,6 @@ export function finishUpgradeIntro(id: UpgradeIntroId): void {
 /** Makes `id` due again and free for the window that asks first, for Developer mode's command. */
 export function replayUpgradeIntro(id: UpgradeIntroId): void {
   isClaimed = false;
+  replayed = { id, replay: (replayed?.replay ?? 0) + 1 };
   setIntro(id, "due");
 }

@@ -17,11 +17,13 @@ export interface MenuItemLike {
 
 /**
  * Whether a menu answers a chord: `enabled` when an item that can run has it,
- * `disabled` when only a dimmed or hidden item does, and `none` when no item
- * has it. A role item (Copy, Hide) answers its role's chord when it sets none,
- * read through an Electron method its typings leave out: `unread` when a role
- * item without a chord of its own lacks that method, since every Copy and
- * Undo would then read as answered by nothing.
+ * `disabled` when only one that can't does, and `none` when no item has it. A
+ * dimmed item can't run, nor can one in a hidden menu. A hidden item can on a
+ * Mac, where the app's second chords are hidden items. A role item (Copy,
+ * Hide) answers its role's chord when it sets none, read through an Electron
+ * method its typings leave out: `unread` when a role item without a chord of
+ * its own lacks that method, since every Copy and Undo would then read as
+ * answered by nothing.
  *
  * With Command held a Mac reports the character a key makes without Shift, so
  * ⇧⌘] arrives as `]` where its item's chord is compared as `}`. Such a press is
@@ -56,7 +58,7 @@ export function menuAnswerFor(
           matchesAccelerator(press, accelerator, { isMac }),
         )
       ) {
-        if (item.enabled && isShown && item.visible) {
+        if (item.enabled && isShown && (item.visible || isMac)) {
           return true;
         }
         answer = "disabled";

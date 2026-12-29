@@ -62,11 +62,13 @@ describe("menuAnswerFor", () => {
     ).toBe(answer);
   });
 
-  // With Command held a Mac reports the key's plain character, Shift or not.
-  it("finds the item for ⇧⌘], which a Mac reports as ]", () => {
+  // The app's second chords are hidden items, and with Command held a Mac
+  // reports the key's plain character, Shift or not.
+  it("finds the hidden item for ⇧⌘], which a Mac reports as ]", () => {
+    const next = item({ accelerator: "CmdOrCtrl+Shift+]", visible: false });
     expect(
       menuAnswerFor(
-        { items: [item({ accelerator: "CmdOrCtrl+Shift+]" })] },
+        { items: [item({ submenu: [next] })] },
         { ...press("]"), code: "BracketRight", shift: true },
         { isMac: true },
       ),

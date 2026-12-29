@@ -1,10 +1,9 @@
+import { Fold, TurningCaret } from "@/client/components/ui/fold";
 import { formatNumber } from "@/client/lib/format-number";
 import { rpcClient } from "@/client/rpc/client";
 import { cn } from "@/client/lib/utils";
 import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import { type ChatId, type StoreId } from "@instrument-org/workspace/client";
-import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
-import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { CopyCheckIcon } from "@/client/components/icons/two-state-icons";
 import { useQuery } from "@tanstack/react-query";
 import { group } from "radashi";
@@ -491,14 +490,13 @@ function Opens({
         }}
         type="button"
       >
-        {open ? (
-          <CaretDownIcon className="size-3 shrink-0 text-muted-foreground" />
-        ) : (
-          <CaretRightIcon className="size-3 shrink-0 text-muted-foreground" />
-        )}
+        <TurningCaret
+          className="size-3 shrink-0 text-muted-foreground"
+          isOpen={open}
+        />
         <div className="min-w-0 flex-1">{head}</div>
       </button>
-      {open && children}
+      <Fold isOpen={open}>{children}</Fold>
     </div>
   );
 }

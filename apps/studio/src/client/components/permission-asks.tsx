@@ -1,3 +1,4 @@
+import { Fold } from "@/client/components/ui/fold";
 import { MacAppIcon } from "@/client/components/mac-app-icon";
 import { PageFavicon } from "@/client/components/favicon";
 import { onHostRun, rpcClient } from "@/client/rpc/client";
@@ -1731,7 +1732,7 @@ function AdminAnswerNote({
           )}
         />
       </button>
-      {open ? (
+      <Fold isOpen={open}>
         <div className="mt-1 mb-2 ml-6 rounded-xl bg-muted/50 px-3 py-2">
           <BashCommandPreview command={data.target} />
           {outcome.is === "ran" && outcome.output !== "" ? (
@@ -1750,7 +1751,7 @@ function AdminAnswerNote({
             </p>
           ) : null}
         </div>
-      ) : null}
+      </Fold>
     </div>
   );
 }

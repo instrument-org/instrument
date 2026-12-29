@@ -5,6 +5,7 @@ import { cn } from "@/client/lib/utils";
 
 import { ChatLineIcon } from "../chat-line";
 import { useReleaseAutoScroll } from "../transcript-scroll-context";
+import { Fold } from "../ui/fold";
 import { ChatGlyph } from "../window/chat-glyph";
 import { ChatTitleLink } from "./chat-title-link";
 import { useKeptOpen } from "./kept-open";
@@ -53,11 +54,11 @@ export function ChatMessageLine({
           )}
         />
       </div>
-      {isOpen && (
+      <Fold isOpen={isOpen}>
         <p className="mt-1 mb-2 ml-2 border-l border-border pl-4 text-sm leading-5 wrap-break-word whitespace-pre-wrap">
           {text}
         </p>
-      )}
+      </Fold>
     </div>
   );
 }

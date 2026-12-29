@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { Skeleton } from "@/client/components/ui/skeleton";
+import { Fold } from "@/client/components/ui/fold";
 import { AccountIcon } from "@/client/components/window/account-mark";
 import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
 import { AppIcon, SignInBadge } from "@/client/components/window/app-icon";
@@ -1480,7 +1481,10 @@ function ReadyCardFrame({
         </h2>
         {all}
       </div>
-      {isOpen ? children : <div className="h-3" />}
+      <Fold isOpen={isOpen}>{children}</Fold>
+      <Fold isOpen={!isOpen}>
+        <div className="h-3" />
+      </Fold>
     </section>
   );
 }

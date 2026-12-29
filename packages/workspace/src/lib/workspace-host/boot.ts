@@ -49,7 +49,7 @@ import { loadChatGPTAccounts } from "../model-access/chatgpt-account";
 import { startDeviceModels } from "../model-access/device-models";
 import { loadGrokAccounts } from "../model-access/grok-account";
 import { setFirstMediaModels } from "../model-access/media-model";
-import { followMovesAhead } from "../permissions/move-permission-paths";
+import { followMovesAhead } from "../follow-moves";
 import { loadModelCaches } from "../model-access/model-caches";
 import { loadModelRoutes } from "../model-access/model-routes";
 import { startMovingDefaultModel } from "../model-access/move-default-model";

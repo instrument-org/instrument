@@ -13,7 +13,8 @@ import {
 } from "../chat/project-folders-file";
 import { movedOutputOf } from "../moved-outputs";
 import { noteMovesAhead, readMovesAhead } from "../rewrite-stored-paths";
-import { followMovesAhead, movePermissionPaths } from "./move-permission-paths";
+import { followMovesAhead } from "../follow-moves";
+import { movePermissionPaths } from "./move-permission-paths";
 import { type Level } from "./places";
 import {
   reachOf,

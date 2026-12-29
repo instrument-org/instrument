@@ -128,23 +128,56 @@ export function rewriteProjectFolderPathsSync(
 ): number {
   let moved = 0;
   updateJsonRecordSync(projectFoldersFileIn(machineDir), (record) =>
-    changedLists(record, (lists) =>
-      Object.fromEntries(
-        Object.entries(lists).map(([projectId, folders]) => [
-          projectId,
-          folders.map((folder) => {
-            const to = where(folder.path);
-            if (to === folder.path) {
-              return folder;
-            }
-            moved += 1;
-            return { ...folder, path: to };
-          }),
-        ]),
-      ),
-    ),
+    changedLists(record, (lists) => {
+      const after = listsAfterMove(lists, where);
+      ({ moved } = after);
+      return after.lists;
+    }),
   );
   return moved;
+}
+
+/** {@link rewriteProjectFolderPathsSync} while the workspace runs, which hears of it as of {@link setProjectFolders}. */
+export async function rewriteProjectFolderPaths(
+  where: (hostPath: string) => string,
+): Promise<void> {
+  let moved = 0;
+  await updateJsonRecord(
+    projectFoldersFileIn(workspaceMachineDir()),
+    (record) =>
+      changedLists(record, (lists) => {
+        const after = listsAfterMove(lists, where);
+        ({ moved } = after);
+        return after.lists;
+      }),
+  );
+  if (moved > 0) {
+    for (const listener of WRITE_LISTENERS) {
+      listener();
+    }
+  }
+}
+
+/** The lists with each path where `where` says it is now, and how many moved. */
+function listsAfterMove(
+  lists: FolderLists,
+  where: (hostPath: string) => string,
+): { lists: FolderLists; moved: number } {
+  let moved = 0;
+  const after = Object.fromEntries(
+    Object.entries(lists).map(([projectId, folders]) => [
+      projectId,
+      folders.map((folder) => {
+        const to = where(folder.path);
+        if (to === folder.path) {
+          return folder;
+        }
+        moved += 1;
+        return { ...folder, path: to };
+      }),
+    ]),
+  );
+  return { lists: after, moved };
 }
 
 /** Whether this computer has adopted the projects an earlier build kept in `Projects/`. */

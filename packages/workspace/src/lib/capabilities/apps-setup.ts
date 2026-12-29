@@ -44,17 +44,18 @@ import {
 } from "../apps/connection";
 import {
   otherAppsOfService,
-  serviceNamesAccount,
   serviceOfApp,
   unnamedToAsk,
 } from "../apps/service-siblings";
 import { appFileOf } from "../apps/app-file";
+import { appTitles } from "../apps/titles";
 import {
   APP_MANIFEST_EXAMPLE,
   type AppManifest,
   AppManifestSchema,
   type AppSlug,
   AppSlugSchema,
+  hasOwnAccount,
   manifestHash,
 } from "../apps/manifest";
 import {
@@ -515,7 +516,7 @@ async function runGuide(slug: string, text: string | undefined, role: Role) {
       app.slug,
       adds ? `${had.trimEnd()}\n\n${written}` : written,
     );
-    recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
+    touchedApp(app);
     const stored = await readAppGuide(app.slug);
     if (stored !== null) {
       recordAppGuideHandOff({ app: base, guide: stored });
@@ -627,7 +628,7 @@ async function runIcon(
     throw new Error(`${source} cannot be ${app.slug}'s icon: ${checked.error}`);
   }
   await setAppIcon(app.slug, bytes, checked.fileName);
-  recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
+  touchedApp(app);
   await appChanged(app.slug);
   return ok(
     `${app.slug} is drawn with ${source} now, everywhere it appears.\n`,
@@ -641,7 +642,7 @@ async function runRename(slug: string, name: string) {
       ? new CapabilityFailure(error.message, "refused")
       : error;
   });
-  recordSetupTouch({ existedBefore: true, kind: "app", name: named });
+  touchedApp({ name: named, slug: app.slug });
   await appChanged(app.slug);
   return ok(`${app.slug} is ${named} wherever it appears now.\n`);
 }
@@ -680,7 +681,7 @@ async function runAccount(
   }
   if (clear) {
     await nameAppAccount(app.slug, undefined);
-    recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
+    touchedApp(app);
     await appChanged(app.slug);
     return ok(`${app.slug} no longer names an account.\n`);
   }
@@ -701,7 +702,7 @@ async function runAccount(
         : error;
     },
   );
-  recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
+  touchedApp(app);
   await appChanged(app.slug);
   const service = catalogEntryForApp(app.slug, manifest)?.slug;
   const siblings =
@@ -713,8 +714,16 @@ async function runAccount(
       ? ` It opens at ${manifest.url}, that account's own address.`
       : "";
   return ok(
-    `${app.slug} is ${app.name} (${named}) wherever it appears now.${moved}${await besideAnotherAccount(app.slug)}${await nameUnnamedToo(siblings, "before you reply")}\n`,
+    `${await shownNow(app, named)}${moved}${await besideAnotherAccount(app.slug)}${await nameUnnamedToo(siblings, "before you reply")}\n`,
   );
+}
+
+/** How an app whose account was just named reads to the user, which its account tells apart from the service's others. */
+async function shownNow(app: AppInfo, named: string): Promise<string> {
+  const titled = (await appTitles()).get(splitWay(app.slug).app);
+  return titled?.shared
+    ? `${app.slug} shows as ${titled.title} now.`
+    : `${app.slug} is ${app.name} (${named}) wherever it appears now.`;
 }
 
 /** What the command asks of how the account looks to the user, or nothing where it asks nothing. */
@@ -757,7 +766,7 @@ async function changeLook(app: AppInfo, change: AccountLookChange) {
       ? new CapabilityFailure(error.message, "refused")
       : error;
   });
-  recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
+  touchedApp(app);
   await appChanged(slug);
   const said = [
     change.name === undefined
@@ -808,9 +817,9 @@ async function besideAnotherAccount(slug: AppSlug): Promise<string> {
     : "";
 }
 
-/** Whether an app is signed in to an account, on its site or by a sign-in or key. */
-function hasOwnAccount(manifest: AppManifest): boolean {
-  return manifest.type === "web" || serviceNamesAccount(manifest);
+/** Records that the turn changed an app that was there already. */
+function touchedApp({ name, slug }: Pick<AppInfo, "name" | "slug">): void {
+  recordSetupTouch({ existedBefore: true, kind: "app", name, slug });
 }
 
 /**
@@ -975,7 +984,7 @@ async function runSetup(slug: string, text: string | undefined, role: Role) {
     app.manifest,
     read.app.manifest,
   );
-  recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
+  touchedApp(app);
   await appChanged(app.slug);
   const retest =
     manifestHash(read.app.manifest) === app.manifestHash
@@ -1333,6 +1342,7 @@ async function runNew(input: z.output<typeof NewInput>) {
     existedBefore: existing.isOk(),
     kind: "app",
     name: named,
+    slug,
   });
   const prompts = guidePlaceholdersLeft(manifest, guide);
   // A key already in the store outlives the manifest that asked for it, so

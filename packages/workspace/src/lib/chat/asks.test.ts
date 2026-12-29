@@ -1,12 +1,16 @@
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { expect, it, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
+import { forgetApps, seedApps } from "../../test/helpers/seed-app";
+import { recordConnection } from "../apps/connection";
+import { AppSlugSchema } from "../apps/manifest";
+import { setAppAccount } from "../apps/store";
 import {
   type AskingCall,
   cardLine,
@@ -315,4 +319,52 @@ it("names a connected app's card for a further address by the address, once no a
       ),
     }),
   ).toBe("Send your Shelfmark key to uploads.shelfmark.example?");
+});
+
+it("records whose account a card asks for, or that it is one more", async () => {
+  onTestFinished(forgetApps);
+  const web = (user: string) => ({
+    service: "gmail",
+    type: "web",
+    url: `https://mail.google.com/mail/${user}`,
+  });
+  await seedApps({
+    gmail: { name: "Gmail", setup: web("u/0/") },
+    "gmail-2": { name: "Gmail", setup: web("u/1/") },
+    "gmail-3": { name: "Gmail", setup: web("u/2/") },
+  });
+  await recordConnection("gmail", { status: "connected" });
+  await recordConnection("gmail-2", { status: "connected" });
+  await setAppAccount(AppSlugSchema.parse("gmail-2"), "sam@example.com");
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  await recordSignIn(
+    {
+      chatId,
+      messageId: StoreId.newMessageId(),
+      partId: StoreId.newPartId(),
+      sessionId,
+      signal: undefined,
+    },
+    ["gmail", "gmail-2", "gmail-3"].map((slug) => ({ name: "Gmail", slug })),
+    undefined,
+  );
+  const [card] = await openAsks(chatId);
+  if (card?.kind !== "sign-in") {
+    throw new Error("expected the sign-in card up");
+  }
+  // The first connected before and nobody named it, so it is not a new one.
+  expect(card.apps).toEqual([
+    { name: "Gmail", slug: "gmail", standing: "waiting" },
+    {
+      name: "Gmail",
+      slug: "gmail-2",
+      standing: "waiting",
+      title: "Gmail · sam@example.com",
+    },
+    { another: true, name: "Gmail", slug: "gmail-3", standing: "waiting" },
+  ]);
+  expect(cardLine({ ...card, apps: card.apps.slice(2) })).toBe(
+    "Waiting for you to connect another Gmail account",
+  );
 });

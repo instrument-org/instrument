@@ -7,6 +7,7 @@ import {
   type AppInfo,
   type PublishedSignIn,
   listApps,
+  removedApps,
   signInsElsewhere,
   withWays,
 } from "./store";
@@ -111,6 +112,7 @@ export async function namedAppAccounts(): Promise<string[]> {
     ...(await withWays(apps)).map(({ manifest }) => manifest.account),
     ...Object.values(connections).map(({ account }) => account),
     ...[...elsewhere.values()].flat().map(({ account }) => account),
+    ...[...(await removedApps()).values()].map(({ account }) => account),
   ];
   return [...new Set(accounts.filter((account) => account !== undefined))];
 }

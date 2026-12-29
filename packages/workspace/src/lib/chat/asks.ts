@@ -3,7 +3,6 @@ import {
   SEND_KEYS_TITLE,
   sendKeyTitle,
 } from "@instrument-org/shared/key-address-copy";
-import { unique } from "radashi";
 import { ulid } from "ulid";
 
 import {
@@ -24,7 +23,10 @@ import {
   type QuestionAsk,
   type SignInAsk,
 } from "../../schemas/chat-state";
+import { askedAppNames } from "../apps/app-title";
 import { type CardRowAsk, isSameRow, rowAsk } from "../apps/card-row";
+import { appTitles, type TitledAppHere } from "../apps/titles";
+import { splitWay } from "../apps/app-ways";
 import { type DeviceId } from "../../schemas/device-id";
 import { type PrintSettings } from "../../schemas/print-settings";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
@@ -479,6 +481,7 @@ export async function recordSignIn(
   if (apps.length === 0) {
     return;
   }
+  const titles = await appTitles();
   // An app's further addresses are asked for apart from the app itself.
   const isAskedAgain = (row: CardRowAsk) =>
     apps.some((app) => isSameRow(app, row));
@@ -524,6 +527,7 @@ export async function recordSignIn(
           name: app.name,
           ...rowAsk(app),
           standing: "waiting",
+          ...whoseAccount(titles.get(splitWay(app.slug).app)),
         })),
         askedAt: at,
         askers: [{ at, partId: asker.partId, sessionId: asker.sessionId }],
@@ -539,6 +543,20 @@ export async function recordSignIn(
     );
     await Promise.all(writes);
   });
+}
+
+/** What a card says of whose account an app is as it asks for it. */
+function whoseAccount(
+  app: TitledAppHere | undefined,
+): Pick<SessionMessageDataPart.SignInProgress[number], "another" | "title"> {
+  if (app === undefined) {
+    return {};
+  }
+  if (app.account !== undefined) {
+    return app.title === app.name ? {} : { title: app.title };
+  }
+  // One that connected before and lost its name is not a new account.
+  return app.isUnnamed && app.neverConnected ? { another: true } : {};
 }
 
 /**
@@ -945,8 +963,7 @@ export function cardLine(
         ? sendKeyTitle({ app: first.name, hosts: first.hosts })
         : SEND_KEYS_TITLE;
     }
-    // An app and a further connection of it are a row each, under one name.
-    return `Waiting for you to connect ${unique(apps.map((app) => app.name)).join(", ")}`;
+    return `Waiting for you to connect ${askedAppNames(apps).join(", ")}`;
   }
   const kind = card.kind === "permission" ? card.on : card.kind;
   const status =

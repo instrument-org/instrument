@@ -68,6 +68,44 @@ describe("actionsNoteRows", () => {
     ]);
   });
 
+  it("says which account of a service an app row was about", () => {
+    const mercury = {
+      hasAccount: true,
+      isNamedByPerson: false,
+      isUnnamed: false,
+      name: "Mercury",
+      service: "mercury",
+      shared: true,
+      slug: "mercury",
+      title: "Mercury",
+    };
+    const second = { ...mercury, slug: "mercury-second" };
+    const action = (slug?: string) =>
+      at(3, { did: "signed in", kind: "app", name: "Mercury", slug });
+    const apps = (slug: string | undefined, here: (typeof mercury)[]) =>
+      actionsNoteRows([action(slug)], {
+        chatId,
+        sentAt: SENT,
+        titles: new Map(here.map((app) => [app.slug, app])),
+      })[0]?.apps;
+
+    const both = [mercury, second];
+    expect(apps("mercury-second", both)).toEqual([
+      "another Mercury account (mercury-second)",
+    ]);
+    expect(apps("mercury", both)).toEqual(["Mercury (mercury)"]);
+    expect(apps("mercury", [{ ...mercury, shared: false }])).toEqual([
+      "Mercury",
+    ]);
+    // Removed since, beside one still here, and with none.
+    expect(apps("mercury-second", [mercury])).toEqual([
+      "Mercury (mercury-second)",
+    ]);
+    expect(apps("mercury-second", [])).toEqual(["Mercury"]);
+    // From before the slug was recorded.
+    expect(apps(undefined, both)).toEqual(["Mercury"]);
+  });
+
   it("leaves out what a cap dropped and reading this very chat", () => {
     expect(
       actionsNoteRows(

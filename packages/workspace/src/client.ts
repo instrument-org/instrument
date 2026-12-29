@@ -83,6 +83,14 @@ export { askTargetName } from "./lib/permissions/ask-target";
 export { placeLine } from "./lib/location-words";
 export { isLocalNetworkHost, isWebAppAddress } from "./lib/apps/app-address";
 export { ownWayId, splitWay } from "./lib/apps/app-ways";
+export {
+  appTitle,
+  askedAppNames,
+  askedAppRow,
+  connectAppsTitle,
+  type AskedApp,
+  UNNAMED_ACCOUNT,
+} from "./lib/apps/app-title";
 export { isSameRow, rowAsk } from "./lib/apps/card-row";
 export { onSameSite } from "./lib/apps/same-site";
 export { jobEventModelNote } from "./model-text/notes/job-event-model-text";

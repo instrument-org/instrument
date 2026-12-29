@@ -44,7 +44,8 @@ export function historyVisits({
       ...entryText(entry, {
         isMixed: false,
         modelName: () => "",
-        words: { trash },
+        // No visit is to an app the log names.
+        words: { appName: ({ name }) => name, trash },
       }),
       id: entry.id,
       kind: "visit" as const,

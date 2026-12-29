@@ -87,7 +87,7 @@ describe("app commands and the turn's setup changes", () => {
           text === undefined ? EMPTY_BYTES : encodeUtf8ToBytes(text),
         ),
       ).resolves.toEqual([
-        { change: "changed", kind: "app", name: `Setup ${chats}` },
+        { change: "changed", id: slug, kind: "app", name: `Setup ${chats}` },
       ]);
     },
   );

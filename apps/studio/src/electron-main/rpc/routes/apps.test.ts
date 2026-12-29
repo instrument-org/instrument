@@ -194,6 +194,7 @@ vi.mock(
       listWays: () =>
         Promise.resolve(storedApps().filter(({ slug }) => slug.includes("."))),
       listServicesToSetUp: () => Promise.resolve([]),
+      removedApps: () => Promise.resolve(new Map()),
       accountLooks: () => Promise.resolve(new Map()),
       computersConnectedOn: () =>
         Promise.resolve(
@@ -1385,6 +1386,7 @@ describe("disconnect", () => {
       did: "disconnected",
       kind: "app",
       name: "Asana",
+      slug: "asana",
     });
   });
 

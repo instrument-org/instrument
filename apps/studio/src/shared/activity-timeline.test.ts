@@ -23,6 +23,12 @@ import {
 } from "./activity-timeline";
 import { isListedAction, type Show } from "@/shared/history-show";
 
+const WORDS = {
+  appName: ({ name, slug }: { name: string; slug?: string | undefined }) =>
+    slug === "gmail-2" ? "Gmail · sam@harbordesk.example" : name,
+  trash: "Trash",
+};
+
 // Times are local, so a day head is the same wherever the suite runs.
 const at = (hour: number, minute: number, second = 0) =>
   new Date(2026, 10, 5, hour, minute, second).getTime();
@@ -422,6 +428,13 @@ describe("actionText", () => {
     { at: time, did: "sign-in failed", kind: "app", name: "Gmail" },
     { at: time, did: "signed in", kind: "app", name: "Gmail" },
     { at: time, did: "disconnected", kind: "app", name: "Gmail" },
+    {
+      at: time,
+      did: "signed in",
+      kind: "app",
+      name: "Gmail",
+      slug: "gmail-2",
+    },
     { at: time, from: "2.0.13", kind: "update", to: "2.0.14" },
     {
       at: time,
@@ -487,7 +500,7 @@ describe("actionText", () => {
         if (each.kind === "capped") {
           return [];
         }
-        const { context, title } = actionText(each, { trash: "Trash" });
+        const { context, title } = actionText(each, WORDS);
         return [`${each.kind}: ${title} | ${context}`];
       }),
     ).toMatchInlineSnapshot(`
@@ -510,6 +523,7 @@ describe("actionText", () => {
         "app: Gmail | Couldn’t sign in",
         "app: Gmail | Signed in",
         "app: Gmail | Disconnected",
+        "app: Gmail · sam@harbordesk.example | Signed in",
         "update: Instrument 2.0.14 | Updated",
         "permission: Downloads | Allowed Kitchen remodel quotes to use it",
         "permission: Gmail | Allowed Kitchen remodel quotes to use it",
@@ -604,7 +618,7 @@ describe("actionText", () => {
     ];
     expect(
       changes.map((each) => {
-        const { context, title } = actionText(each, { trash: "Trash" });
+        const { context, title } = actionText(each, WORDS);
         return `${title} | ${context}`;
       }),
     ).toMatchInlineSnapshot(`
@@ -652,6 +666,7 @@ describe("actionText", () => {
         "page: {"kind":"page","url":"https://www.irs.gov/refunds"}",
         "page: {"kind":"page","url":"https://www.irs.gov/refunds"}",
         "download: {"href":"/files?file=%2FUsers%2Fsam%2FDownloads%2FGlobex%20NDA.pdf&path=&root=~","kind":"screen"}",
+        "app: {"href":"/apps","kind":"screen"}",
         "app: {"href":"/apps","kind":"screen"}",
         "app: {"href":"/apps","kind":"screen"}",
         "app: {"href":"/apps","kind":"screen"}",
@@ -721,7 +736,7 @@ describe("entriesShown", () => {
       modelName: (id) => (id === null ? "" : "Claude Haiku 5.5"),
       q,
       show,
-      words: { trash: "Trash" },
+      words: WORDS,
     }).map((each) => each.id);
 
   it.each([
@@ -775,7 +790,7 @@ describe("entryText", () => {
       {
         isMixed: true,
         modelName: (id) => (id === null ? "" : "Claude Haiku 5.5"),
-        words: { trash: "Trash" },
+        words: WORDS,
       },
     );
 

@@ -23,6 +23,7 @@ import {
   appFingerprint,
   appKey,
   appsStore,
+  dropNumbersFromNames,
   dropServiceToSetUp,
   listApps,
   listServicesToSetUp,
@@ -31,6 +32,7 @@ import {
   readAppGuide,
   readAppSetup,
   removeApp,
+  removedApps,
   setAppAccount,
   signInsElsewhere,
   writeApp,
@@ -309,7 +311,7 @@ describe("writing an app", () => {
     expect(await listServicesToSetUp()).toEqual(["linear"]);
   });
 
-  it("numbers the name when another app already has it", async () => {
+  it("gives each account of a service the service's own name", async () => {
     await seedApp("gmail", {
       name: "Gmail",
       setup: { type: "web", url: "https://mail.google.com" },
@@ -317,13 +319,57 @@ describe("writing an app", () => {
     const named = await writeApp({
       guide: "",
       manifest: AppManifestSchema.parse({
+        service: "gmail",
         type: "web",
         url: "https://mail.google.com/mail/u/1/",
       }),
       name: "Gmail",
       slug: AppSlugSchema.parse("gmail-2"),
     });
-    expect(named).toBe("Gmail 2");
+    expect(named).toBe("Gmail");
+  });
+
+  it("numbers the name of an app with no account when another has it", async () => {
+    await seedApp("drafts", { name: "Drafts", setup: drafts });
+    const named = await writeApp({
+      guide: "",
+      manifest: AppManifestSchema.parse({ ...drafts, package: "other-server" }),
+      name: "Drafts",
+      slug: AppSlugSchema.parse("drafts-2"),
+    });
+    expect(named).toBe("Drafts 2");
+  });
+
+  it("reads and rewrites a numbered account as the service's name, and leaves a chosen one", async () => {
+    const setup = {
+      service: "gmail",
+      type: "web",
+      url: "https://mail.google.com/mail/u/1/",
+    };
+    await seedApp("gmail-2", { name: "Gmail 2", setup });
+    await seedApp("gmail-3", { name: "Gmail (personal)", setup });
+    await seedApp("drafts-2", { name: "Drafts 2", setup: drafts });
+    const store = await appsStore();
+    const storedName = (key: string) =>
+      store.get(appKey(AppSlugSchema.parse(key)));
+
+    const names = async () =>
+      Object.fromEntries(
+        (await listApps()).apps.map(({ name, slug: at }) => [at, name]),
+      );
+    const plain = {
+      "drafts-2": "Drafts 2",
+      "gmail-2": "Gmail",
+      "gmail-3": "Gmail (personal)",
+    };
+    expect(await names()).toEqual(plain);
+    expect(storedName("gmail-2")).toMatchObject({ name: "Gmail 2" });
+
+    expect(await dropNumbersFromNames()).toEqual(["gmail-2"]);
+
+    expect(storedName("gmail-2")).toEqual({ guide: "", name: "Gmail", setup });
+    expect(await names()).toEqual(plain);
+    expect(await dropNumbersFromNames()).toEqual([]);
   });
 
   it("keeps the name the person gave it, the guide, and keys this build does not read", async () => {
@@ -443,6 +489,25 @@ describe("an app's icon", () => {
 
     expect(await findAppIcon(slug)).toBeUndefined();
     expect((await loadApp(slug)).isErr()).toBe(true);
+  });
+});
+
+describe("removedApps", () => {
+  it("says whose account an app was until it is set up again", async () => {
+    const setup = { type: "web", url: "https://mail.google.com" };
+    const gmail = AppSlugSchema.parse("gmail");
+    const was = { account: "sam@example.com", name: "Gmail" };
+    await seedApp(gmail, { name: "Gmail", setup });
+
+    await removeApp(gmail, was);
+    expect([...(await removedApps())]).toEqual([["gmail", was]]);
+
+    await seedApp(gmail, { name: "Gmail", setup });
+    expect([...(await removedApps())]).toEqual([]);
+
+    // Removed again with nothing known of its account.
+    await removeApp(gmail);
+    expect([...(await removedApps())]).toEqual([]);
   });
 });
 

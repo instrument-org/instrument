@@ -56,7 +56,7 @@ export function actionSentence(
       return `downloaded ${shellPath(action.path)}${action.url ? ` from ${action.url}` : ""}`;
     }
     case "app": {
-      return `${APP_DID[action.did]} the app "${action.name}"`;
+      return `${APP_DID[action.did]} the app "${action.name}"${action.slug === undefined ? "" : ` (${action.slug})`}`;
     }
     case "account": {
       return `${byApp(action)}${ACCOUNT_DID[action.did]} the ${action.name} account`;

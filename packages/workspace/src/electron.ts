@@ -205,6 +205,7 @@ export {
   addServicesToSetUp,
   APP_NAME_MAX_LENGTH,
   AppRenameRefused,
+  dropNumbersFromNames,
   dropServiceToSetUp,
   listApps,
   listServicesToSetUp,
@@ -212,11 +213,13 @@ export {
   loadApp,
   readAppGuide,
   removeApp,
+  removedApps,
   renameApp,
   withWays,
 } from "./lib/apps/store";
 export { splitWay } from "./lib/apps/app-ways";
-export { shownAppName } from "./lib/apps/app-file";
+export { connectAppsTitle, withAccount } from "./lib/apps/app-title";
+export { appTitles } from "./lib/apps/titles";
 export { grokPlanSignedInHere, grokPlanSwitchedOnHere } from "./lib/apps/x-app";
 export { isXApp } from "./lib/apps/x-site";
 export { type AppTestReport, runAppTest } from "./lib/apps/test-app";

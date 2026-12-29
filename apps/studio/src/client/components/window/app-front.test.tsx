@@ -216,6 +216,37 @@ describe("a service with several accounts", () => {
     },
   );
 
+  it("asks for a name on an account that has none, with the day it was connected where two have none", async () => {
+    const day = (date: string) => new Date(`${date}T12:00:00`).getTime();
+    const unnamed = (slug: string, connectedAt: number) => ({
+      ...gmail,
+      account: undefined,
+      connection: { connectedAt, status: "connected", updatedAt: 1 },
+      slug,
+    });
+    const second = unnamed("gmail-2", day("2020-12-12"));
+    const { onToApps, wrap } = setUp([gmail, second]);
+    const { queryClient } = renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+
+    expect(await screen.findByText("Unnamed account")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Open" })).toHaveLength(2);
+    expect(screen.queryByText(/^Connected December/)).toBeNull();
+
+    setApps(queryClient, [
+      gmail,
+      second,
+      unnamed("gmail-3", day("2020-12-29")),
+    ]);
+    expect(await screen.findByText(/^Connected December 12/)).toBeTruthy();
+    expect(screen.getByText(/^Connected December 29/)).toBeTruthy();
+
+    const [add] = screen.getAllByRole("button", { name: "Add name" });
+    fireEvent.click(add as HTMLElement);
+    expect(await screen.findByText("Edit account")).toBeTruthy();
+  });
+
   it("opens an account's menu on a right-click of its row", async () => {
     const { onToApps, wrap } = setUp([gmail, personal]);
     renderWithProviders(

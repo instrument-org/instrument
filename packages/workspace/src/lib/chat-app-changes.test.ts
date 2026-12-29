@@ -13,6 +13,7 @@ import { createMemoryAppsConfig } from "./apps/memory-config";
 import { loadApp, writeApp } from "./apps/store";
 import {
   appEventsBetween,
+  appsToldByTurn,
   appWakeNote,
   currentChatApps,
   detectChatAppChanges,
@@ -525,5 +526,33 @@ describe("appEventsBetween, for an app with several connections", () => {
     ],
   ])("tells %s", (_case, before, after, expected) => {
     expect(appEventsBetween(before, after)).toEqual(expected);
+  });
+});
+
+describe("appsToldByTurn", () => {
+  it("tells only the account the turn touched, not another of its service", async () => {
+    createMockChatConfig(ChatIdSchema.parse("app-turn-accounts"));
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      apps: createMemoryAppsConfig(),
+    });
+    onTestFinished(forgetApps);
+    const setup = (user: number) => ({
+      service: "gmail",
+      type: "web",
+      url: `https://mail.google.com/mail/u/${user}/`,
+    });
+    await seedApp("gmail", { name: "Gmail", setup: setup(0) });
+    await seedApp("gmail-2", { name: "Gmail", setup: setup(1) });
+    const gone = { connected: true, fingerprint: "a", name: "Gmail" };
+
+    const told = await appsToldByTurn({
+      slugs: ["gmail-2", "gmail-3"],
+      told: { gmail: gone, "gmail-3": gone },
+    });
+
+    expect(Object.keys(told ?? {})).toEqual(["gmail-2", "gmail-3"]);
+    expect(told?.["gmail-2"]).toMatchObject({ name: "Gmail" });
+    expect(told?.["gmail-3"]).toBeNull();
   });
 });

@@ -540,8 +540,8 @@ async function toAskFor(
 }
 
 /** This turn's own doing, which the next message has no news of. */
-function touched({ name }: AppInfo, { existedBefore = true } = {}): void {
-  recordSetupTouch({ existedBefore, kind: "app", name });
+function touched({ name, slug }: AppInfo, { existedBefore = true } = {}): void {
+  recordSetupTouch({ existedBefore, kind: "app", name, slug });
 }
 
 /** Sets up a service by its directory name, on its site where that is asked for. */

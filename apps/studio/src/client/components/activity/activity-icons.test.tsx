@@ -101,4 +101,35 @@ describe("ActionIcon", () => {
     fireEvent.error(container.querySelector("img")!);
     expect(read()).toBe("glyph");
   });
+
+  it("marks an app's row as the account its slug names, and an older one as none", async () => {
+    const gmail = (slug: string, account: string) => ({
+      account,
+      look: { color: "#007fc3", isChosen: false },
+      name: "Notion",
+      service: "notion",
+      slug,
+      type: "web",
+      ways: [],
+    });
+    data.set("apps.live.list", {
+      apps: [gmail("notion", "Harbor Desk"), gmail("notion-2", "Northwind")],
+      commandLines: [],
+      removed: {},
+    });
+    const row = (name: string, slug?: string): ShownAction => ({
+      at,
+      did: "signed in",
+      kind: "app",
+      name,
+      ...(slug !== undefined && { slug }),
+    });
+    const markOf = async (action: ShownAction) =>
+      (await drawn(action)).container
+        .querySelector("[data-account-mark]")
+        ?.getAttribute("data-account-mark");
+    expect(await markOf(row("Notion", "notion-2"))).toBe("Northwind");
+    expect(await markOf(row("Notion", "notion"))).toBe("Harbor Desk");
+    expect(await markOf(row("Notion 2"))).toBeUndefined();
+  });
 });

@@ -1,5 +1,6 @@
 import {
   checkAppSignIns,
+  dropNumbersFromNames,
   forgetAppsAsRemoved,
   publishAppSignIns,
 } from "@instrument-org/workspace/electron";
@@ -61,6 +62,10 @@ async function forgetThenPublish(): Promise<void> {
       );
     },
   }).catch(warn);
+  // What an earlier build named "Gmail 2" goes by the service's name.
+  await dropNumbersFromNames().catch((error: unknown) => {
+    log.warn(new Error("Could not rename numbered apps", { cause: error }));
+  });
   await publishAppSignIns().catch((error: unknown) => {
     log.warn(new Error("Could not publish app sign-ins", { cause: error }));
   });

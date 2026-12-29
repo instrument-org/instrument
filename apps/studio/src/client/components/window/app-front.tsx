@@ -59,7 +59,11 @@ import {
   AppThenSteps,
 } from "@/client/components/window/app-steps-card";
 import { AppKeys } from "@/client/components/window/app-keys";
-import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
+import {
+  accountWords,
+  ADD_NAME_LABEL,
+  useAppsBySlug,
+} from "@/client/components/window/apps-by-slug";
 import {
   firstConnectNeed,
   waitingLine,
@@ -107,12 +111,17 @@ import { appMentionToken, splitAppMentions } from "@/client/lib/app-mention";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { osConventions } from "@/client/lib/utils";
 import { macAppPermission, privacyPaneForApp } from "@/client/lib/privacy-pane";
+import { dayOfYear } from "@/client/lib/date-words";
 import { toast } from "@/client/lib/toast";
 import { ArrowBendDownRightIcon } from "@phosphor-icons/react/ArrowBendDownRight";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { UserIcon } from "@phosphor-icons/react/User";
-import { SITE_SIGN_IN_WORDS, splitWay } from "@instrument-org/workspace/client";
+import {
+  SITE_SIGN_IN_WORDS,
+  splitWay,
+  UNNAMED_ACCOUNT,
+} from "@instrument-org/workspace/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { withoutWww, APP_NAME_SLUG } from "@instrument-org/shared";
 import { useAtom, useAtomValue, useStore } from "jotai";
@@ -425,6 +434,9 @@ export function AppFront({
   const added =
     isOnAiSite || xApp ? [] : accounts.filter((each) => !isNewAccount(each));
   const isSeveral = added.length > 1;
+  const unnamed = accounts.filter(
+    (each) => accountWords(each, accounts).isUnnamed,
+  );
   // What a chip for the page names: the service where it has several accounts.
   const mention = { name, slug: isSeveral ? service : slug };
   // Its further connections, where its own is drawn another way than as a
@@ -655,7 +667,12 @@ export function AppFront({
                   hasAvatar={rows.length > 1}
                   key={each.slug}
                   name={name}
-                  serviceName={entry?.name}
+                  connectedAt={
+                    unnamed.length > 1
+                      ? each.connection?.connectedAt
+                      : undefined
+                  }
+                  isUnnamed={unnamed.includes(each)}
                   onOpen={
                     isSeveral && each.home !== undefined && browser
                       ? () => {
@@ -684,7 +701,10 @@ export function AppFront({
         ) : null}
 
         {toConnect.map((each) => {
-          const title = accountTitle(each, entry?.name);
+          const title =
+            accountName(each) ??
+            accountWords(each, accounts).title ??
+            each.name;
           return each.type === "cli" || each.status === "needs-steps" ? (
             <AppStepsCard
               key={each.slug}
@@ -874,17 +894,6 @@ function takesSignIn(app: App): boolean {
 }
 
 /**
- * What an account's row is titled: whose it is, else its app's name, or its
- * slug where the name is only the service's and another account has it too.
- */
-function accountTitle(app: App, serviceName: string | undefined): string {
-  return (
-    accountName(app) ??
-    (app.slug === app.service || app.name !== serviceName ? app.name : app.slug)
-  );
-}
-
-/**
  * Takes the sign-in a Connect press left due for an account
  * (`signInsDueAtom`) off once the row has started it, or at once where the
  * row has nothing to start it with: left, it would start whenever the page
@@ -921,20 +930,23 @@ function useDueSignIn(slug: string, startsHere: boolean) {
 /** One account of the app's service: whose it is, where it stands, and what to do about it. */
 function AppAccountRow({
   app,
+  connectedAt,
   hasAvatar,
+  isUnnamed,
   name,
   onOpen,
   onRemoved,
-  serviceName,
 }: {
   app: App;
+  /** When it connected, for a row that nothing else tells from another's. */
+  connectedAt: number | undefined;
   hasAvatar: boolean;
+  /** Whether nobody has named it while the service has another account. */
+  isUnnamed: boolean;
   name: string;
   /** Opens the account's own address, for a service with several. */
   onOpen: (() => void) | undefined;
   onRemoved: (() => void) | undefined;
-  /** What the directory calls the service. */
-  serviceName: string | undefined;
 }) {
   const waitingIn = useAtomValue(signInsWaitingAtom).get(app.slug)?.where;
   const isConnected = app.status === "connected";
@@ -943,12 +955,13 @@ function AppAccountRow({
     app.slug,
     isSignedOut && !hasWaysIn(app),
   );
-  const title = accountTitle(app, serviceName);
+  const title = isUnnamed ? UNNAMED_ACCOUNT : (accountName(app) ?? app.name);
   const [isEditing, setIsEditing] = useState(false);
   const edit = () => {
     setIsEditing(true);
   };
-  const face = { label: title, look: app.look };
+  // Its letter is the service's while nobody has said whose it is.
+  const face = { label: isUnnamed ? app.name : title, look: app.look };
   // The row's own mark, once there is something to tell apart; pressing it
   // or the name edits the account.
   const lead = isPlain(app.look) ? undefined : hasAvatar ||
@@ -983,6 +996,10 @@ function AppAccountRow({
   );
   // The account itself, where the person calls it something else.
   const account = app.look.name === undefined ? undefined : app.account;
+  const connectedOn =
+    isUnnamed && isConnected && connectedAt !== undefined
+      ? `Connected ${dayOfYear(connectedAt, Date.now(), { month: "long" })}`
+      : undefined;
   const open = onOpen ? (
     <Button
       className="text-foreground"
@@ -991,6 +1008,16 @@ function AppAccountRow({
       variant="outline"
     >
       Open
+    </Button>
+  ) : null;
+  const addName = isUnnamed ? (
+    <Button
+      className="text-foreground"
+      onClick={edit}
+      size="sm"
+      variant="outline"
+    >
+      {ADD_NAME_LABEL}
     </Button>
   ) : null;
   const menu = (
@@ -1009,11 +1036,14 @@ function AppAccountRow({
           end={
             <>
               {open}
+              {addName}
               {menu}
             </>
           }
           lead={lead}
-          {...(account !== undefined && { line: account })}
+          {...(account !== undefined
+            ? { line: account }
+            : connectedOn !== undefined && { line: connectedOn })}
           title={titled}
         />
         <AppWaysIn
@@ -1029,7 +1059,7 @@ function AppAccountRow({
     waitingIn !== undefined && !isConnected
       ? undefined
       : isConnected
-        ? "Connected"
+        ? (connectedOn ?? "Connected")
         : isUsableOnSite(app)
           ? "Using the website"
           : isSignedOut
@@ -1052,7 +1082,10 @@ function AppAccountRow({
                 startsIn={due}
               />
             ) : (
-              open
+              <>
+                {open}
+                {addName}
+              </>
             )}
             {menu}
           </>

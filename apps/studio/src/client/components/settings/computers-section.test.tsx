@@ -178,6 +178,7 @@ function showPage({
         ],
         commandLines: [],
         invalid: [],
+        removed: {},
         toSetUp: [],
         use: {},
       },

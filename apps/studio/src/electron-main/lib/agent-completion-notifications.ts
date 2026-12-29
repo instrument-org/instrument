@@ -18,6 +18,7 @@ import {
   askTargetName,
   chatSettles,
   chatTitle,
+  connectAppsTitle,
   isInPasswordsPlace,
   openAsks,
   siteOf,
@@ -33,7 +34,7 @@ import {
   sendKeyTitle,
 } from "@instrument-org/shared/key-address-copy";
 import { app, BrowserWindow, Notification, powerMonitor } from "electron";
-import { sleep, unique } from "radashi";
+import { sleep } from "radashi";
 
 import { createChatNotifications } from "./chat-notifications";
 import { deleteNotice, saveNotice } from "./mac-native";
@@ -96,8 +97,6 @@ const FOLDER_BUTTONS = [
   { decision: "allowed", label: "Allow" },
   { decision: "declined", label: "Don’t allow" },
 ] as const;
-
-const LIST = new Intl.ListFormat("en", { type: "conjunction" });
 
 /**
  * The card a notification says a chat waits on, as the person reads it, and
@@ -164,19 +163,14 @@ export function cardNotice(
 
 /** What a sign-in card asks for: the apps to connect, or only for keys to go further. */
 function signInLine(apps: Extract<Ask, { kind: "sign-in" }>["apps"]): string {
-  // An app and a further connection of it are a row each, under one name.
-  const names = unique(
-    apps.flatMap(({ hosts, name }) => (hosts === undefined ? [name] : [])),
-  );
+  const connects = apps.filter(({ hosts }) => hosts === undefined);
   const [only] = apps;
-  if (names.length === 0 && only?.hosts !== undefined) {
+  if (connects.length === 0 && only?.hosts !== undefined) {
     return apps.length === 1
       ? sendKeyTitle({ app: only.name, hosts: only.hosts })
       : SEND_KEYS_TITLE;
   }
-  return names.length <= 2
-    ? `Connect ${LIST.format(names)}`
-    : `Connect ${names.length} apps`;
+  return connectAppsTitle(connects);
 }
 
 /** The first card this computer can answer, which the chat waits on. */

@@ -1,5 +1,5 @@
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { ownWayId, splitWay } from "@instrument-org/workspace/client";
+import { appTitle, ownWayId, splitWay } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 
 import { type AccountFace, accountName, isPlain } from "./account-mark";
@@ -67,6 +67,8 @@ export type AppOfSlug = {
   icon?: string | undefined;
   /** Whether the account's mark was chosen rather than its default. */
   isMarkChosen?: boolean;
+  /** Whether nobody has named the account while its service has another here, which its title says. */
+  isUnnamed?: boolean;
   /** Whether the app is a server that runs on this computer rather than a service on the web. */
   local?: boolean;
   name: string;
@@ -76,9 +78,9 @@ export type AppOfSlug = {
   shared?: boolean;
   site: string | undefined;
   /**
-   * What a tab or a list of pages calls it: its name, with the account added
-   * when the person named it or another app of the same service is here, so
-   * two Gmails read apart.
+   * What a tab or a list of pages calls it (`appTitle`): its name, with the
+   * account added when the person named it or another app of the same service
+   * is here, so two Gmails read apart.
    */
   title?: string;
 };
@@ -137,31 +139,97 @@ export function useAppsBySlug(): AppsBySlug {
  * service's own.
  */
 export function accountWords(
-  app: Pick<App, "account" | "look" | "name" | "service" | "slug">,
-  all: readonly Pick<App, "service" | "slug">[],
-): Pick<AppOfSlug, "face" | "shared" | "title"> {
-  const { look, name, service, slug } = app;
-  const shared =
-    service !== undefined &&
-    all.some((other) => other.slug !== slug && other.service === service);
+  app: Pick<
+    App,
+    "account" | "look" | "name" | "neverConnected" | "service" | "slug"
+  > &
+    SetUpAs,
+  all: readonly Pick<App, "neverConnected" | "service" | "slug">[],
+): Pick<AppOfSlug, "face" | "isUnnamed" | "shared" | "title"> {
+  const { look, name } = app;
   const account = accountName(app);
+  const { isUnnamed, shared, title } = appTitle(
+    {
+      ...app,
+      account,
+      hasAccount: hasAccount(app),
+      isNamedByPerson: look.name !== undefined,
+    },
+    all,
+  );
   return {
     ...(!isPlain(look) &&
       ((shared && account !== undefined) || look.isChosen) && {
         face: { label: account ?? name, look },
       }),
+    ...(isUnnamed && { isUnnamed }),
     shared,
-    title:
-      account !== undefined && (shared || look.name !== undefined)
-        ? `${name} · ${account}`
-        : name,
+    title,
+  };
+}
+
+/** What of an app's setup says whether it has an account. */
+type SetUpAs = { authKind?: string; type: App["type"] };
+
+/** Whether an app is signed in to an account, on its site or by a sign-in or key (`hasOwnAccount` in main). */
+function hasAccount({ authKind, type }: SetUpAs): boolean {
+  return (
+    type === "web" ||
+    ((type === "api" || type === "mcp") && authKind !== "none")
+  );
+}
+
+/** An app's title where a line says what happened to it, with no word of an account nobody has named. */
+export function saidTitle(app: AppOfSlug): string {
+  return app.isUnnamed ? app.name : (app.title ?? app.name);
+}
+
+/**
+ * What to call an app an older record names, by its slug where the record
+ * has one: as it is called today, as it was when it was removed, and
+ * otherwise by the name in the record, without the number an earlier build
+ * gave a second account's ("Gmail 2").
+ */
+export function useRecordedAppName(): (recorded: {
+  name: string;
+  slug?: string | undefined;
+}) => string {
+  const drawn = useAppsBySlug();
+  const removed = useQuery(rpcClient.apps.live.list.experimental_liveOptions())
+    .data?.removed;
+  const names = new Set([...drawn.values()].map(({ name }) => name));
+  return ({ name, slug }) => {
+    const was = slug === undefined ? undefined : removed?.[slug];
+    if (was !== undefined) {
+      return was;
+    }
+    const app = slug === undefined ? undefined : drawn.get(slug);
+    if (app !== undefined) {
+      return saidTitle(app);
+    }
+    const unnumbered = /^(.+) [1-9]\d*$/.exec(name)?.[1];
+    return unnumbered !== undefined && !names.has(name) && names.has(unnumbered)
+      ? unnumbered
+      : name;
   };
 }
 
 /** Whether an account is one of several with a mark nobody has chosen, which connecting it offers to. */
-export function wantsMark(app: AppOfSlug | undefined): boolean {
+function wantsMark(app: AppOfSlug | undefined): boolean {
   return app?.shared === true && app.isMarkChosen !== true;
 }
+
+/** What connecting an account beside its service's others offers: a name where it has none, else its mark. */
+export function accountOffer(app: AppOfSlug | undefined): string | undefined {
+  return app?.isUnnamed
+    ? ADD_NAME_LABEL
+    : wantsMark(app)
+      ? "Edit account"
+      : undefined;
+}
+
+/** Names an account nobody has, in the account's dialog. */
+export const ADD_NAME_LABEL = "Add name";
 
 /**
  * Whether words naming an app mean its service rather than the one account

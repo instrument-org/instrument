@@ -40,7 +40,10 @@ import { Textarea } from "@/client/components/ui/textarea";
 import { isDictating } from "@/client/hooks/use-dictation";
 import { useModalBack } from "@/client/hooks/use-modal-back";
 import { ActionIcon } from "@/client/components/activity/activity-icons";
-import { useIconsByName } from "@/client/components/activity/icons-by-name";
+import {
+  useHistoryWords,
+  useIconsByName,
+} from "@/client/components/activity/icons-by-name";
 import { actionText, type ShownAction } from "@/shared/activity-timeline";
 import {
   aboutFields,
@@ -1401,7 +1404,7 @@ function ActionsReview({
   item: FeedbackItem;
   readAt: number;
 }) {
-  const words = { trash: osConventions().trash };
+  const words = useHistoryWords();
   const iconsByName = useIconsByName();
   const actions = sentActions(item.files[0]?.content ?? "");
   return (

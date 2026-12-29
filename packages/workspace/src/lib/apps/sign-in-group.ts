@@ -10,9 +10,12 @@ type SignInProgress = SessionMessageDataPart.SignInProgress;
 
 /** An app with a row on a sign-in card. */
 interface CardApp extends CardRowAsk {
+  /** What the row was asked with of whose account it is (`SignInProgressSchema`), kept as it stood. */
+  another?: true | undefined;
   name: string;
   /** Where the row stood when the card was last written, which the decline of a plan's row or an address's is kept in. */
   standing?: SignInProgress[number]["standing"];
+  title?: string | undefined;
 }
 
 /** How an app's connection reads on its card's row. */
@@ -117,9 +120,11 @@ export async function signInProgress(
       return [
         {
           ...(account === undefined ? {} : { account }),
+          ...(row.another && { another: row.another }),
           name: loaded.value.name,
           slug,
           standing,
+          ...(row.title !== undefined && { title: row.title }),
         },
       ];
     }),

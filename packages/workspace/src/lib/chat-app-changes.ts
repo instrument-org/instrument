@@ -360,34 +360,32 @@ function isAnotherAccount(was: ToldWay, now: ToldWay): boolean {
 }
 
 /**
- * What the conversation's own turn did to apps (by their folders' names), as
+ * What the conversation's own turn did to apps (by their slugs), as
  * the agent now knows them, for the turn's `data-setupChanges` part to carry
  * so the next message does not tell the agent what it did itself: each such
  * app as it stands, and `null` for one told before that is gone. Only those
  * apps: a change made elsewhere meanwhile is still news.
  */
 export async function appsToldByTurn({
-  names,
+  slugs,
   told,
 }: {
-  names: readonly string[];
+  slugs: readonly string[];
   /** What the session was told before the turn (`lastToldApps`). */
   told: ToldApps | undefined;
 }): Promise<Record<string, ToldApps[string] | null> | undefined> {
-  if (names.length === 0 || told === undefined) {
+  if (slugs.length === 0 || told === undefined) {
     return undefined;
   }
   const current = await currentChatApps();
-  const own = new Set(names);
   const changed: Record<string, ToldApps[string] | null> = {};
-  for (const [slug, app] of Object.entries(told)) {
-    if (own.has(app.name)) {
-      changed[slug] = null;
-    }
-  }
-  for (const [slug, app] of Object.entries(current)) {
-    if (own.has(app.name)) {
+  // A further way of an app is told with it.
+  for (const slug of new Set(slugs.map((each) => splitWay(each).app))) {
+    const app = current[slug];
+    if (app !== undefined) {
       changed[slug] = app;
+    } else if (told[slug] !== undefined) {
+      changed[slug] = null;
     }
   }
   return changed;

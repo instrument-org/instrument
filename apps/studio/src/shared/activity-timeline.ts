@@ -235,8 +235,11 @@ export function withDayHeads(
 /** A row's one line: what it names, then the muted words after it. */
 export type RowText = { context: string; title: string };
 
-/** The words of the system the rows are read on: where a deleted file waits. */
-export type Words = { trash: string };
+/** What the rows are read with: where the system keeps a deleted file, and what an app the log names is called today. */
+export type Words = {
+  appName: (app: { name: string; slug?: string | undefined }) => string;
+  trash: string;
+};
 
 /** One name, or the first and how many more. */
 const namesOf = (paths: readonly string[]) => {
@@ -320,7 +323,7 @@ export function actionText(action: ShownAction, words: Words): RowText {
       };
     }
     case "app": {
-      return { context: APP_CONTEXT[action.did], title: action.name };
+      return { context: APP_CONTEXT[action.did], title: words.appName(action) };
     }
     case "account": {
       return {

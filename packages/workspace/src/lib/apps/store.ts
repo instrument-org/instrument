@@ -21,6 +21,7 @@ import {
   type AppFile,
   appFileOf,
   isOwnSetupKey,
+  shownAppName,
   unusedAppName,
 } from "./app-file";
 import {
@@ -31,6 +32,7 @@ import {
 import {
   type AppManifest,
   AppManifestSchema,
+  hasOwnAccount,
   manifestHash,
   type AppSlug,
   AppSlugSchema,
@@ -90,6 +92,8 @@ const CONNECTED_PREFIX = "connected/";
  */
 const FORGOT_PREFIX = "forgot/";
 const LOOKED_FOR_REMOVED_KEY = "looked-for-removed";
+/** `removed-app/<slug>`: whose account an app was as it was removed, so an older chat or History can still say which. */
+const REMOVED_APP_PREFIX = "removed-app/";
 
 /**
  * An app's value in the store. Loose, so a field a newer build adds goes
@@ -129,7 +133,7 @@ export interface AppInfo {
   manifest: AppManifest;
   /** What the connection record is pinned to: the manifest as the store has it. */
   manifestHash: string;
-  /** What the person calls it. */
+  /** What it is called: its service's name for an account of one, however many there are (`appTitle` tells them apart), else its own. */
   name: string;
   /** The app's own slug, or the app's with one of its ways (`app-ways.ts`). */
   slug: AppSlug;
@@ -899,9 +903,10 @@ function accountNameRefusal(
  * Writes an app: its manifest over the setup it had, keeping the keys this
  * build does not read. An app already here keeps its name, whatever the
  * person has renamed it to, and keeps its guide unless `replacesGuide` says
- * the service is reached another way now. A new one takes `name`, numbered
- * where another app has that name, which is what a second account of one
- * service comes to. Answers the name the app has.
+ * the service is reached another way now. A new account of a service in the
+ * directory takes the service's name, whoever else has it; any other new app
+ * takes `name`, numbered where another app has that name. Answers the name
+ * the app has.
  */
 export async function writeApp({
   guide,
@@ -958,7 +963,17 @@ export async function writeApp({
         key === appKey(slug) ? [] : [appValueOf(value)?.name ?? ""],
       ),
     ];
-    const named = here?.name ?? base?.name ?? unusedAppName(name, taken);
+    const kind = plainName(
+      slug,
+      manifest,
+      here?.name ?? base?.name ?? name.trim(),
+    );
+    const isServices =
+      hasOwnAccount(manifest) &&
+      kind === catalogEntryForApp(slug, manifest)?.name;
+    const named = isServices
+      ? kind
+      : (here?.name ?? base?.name ?? unusedAppName(name, taken));
     const keptGuide = here === undefined || replacesGuide ? "" : here.guide;
     return {
       ops: setOps(
@@ -982,11 +997,79 @@ export async function writeApp({
 }
 
 /**
+ * Rewrites the names an earlier build numbered to tell accounts of one
+ * service apart ("Gmail 2") as the service's own, leaving any other name.
+ * Each is stamped just past the value it replaces, so a change another
+ * computer has made since, which this one has yet to read, stays. Answers
+ * the apps renamed; nothing is written where there are none.
+ */
+export async function dropNumbersFromNames(): Promise<string[]> {
+  const stores = await appStores();
+  const renamed: string[] = [];
+  for (const store of [stores.workspace, stores.local]) {
+    await writeApps(
+      () => ({
+        ops: [...store.entries(APP_PREFIX)].flatMap(([key, raw]) => {
+          const slug = key.slice(APP_PREFIX.length);
+          const value = appValueOf(raw);
+          const read = value && readValue(slug, value);
+          if (value === undefined || read?.kind !== "app") {
+            return [];
+          }
+          const name = plainName(slug, read.app.manifest, value.name);
+          if (name === value.name) {
+            return [];
+          }
+          renamed.push(slug);
+          const changed = store.changedAt(key)?.getTime() ?? 0;
+          return [
+            {
+              at: changed + 1,
+              key,
+              t: "set" as const,
+              value: { ...value, name },
+            },
+          ];
+        }),
+        result: undefined,
+      }),
+      store,
+    );
+  }
+  return renamed;
+}
+
+const RemovedAppSchema = z.object({
+  account: z.string().min(1),
+  name: z.string().min(1),
+});
+
+/** The removed apps whose account was known, by slug, but for one set up again since. */
+export async function removedApps(): Promise<
+  Map<string, z.output<typeof RemovedAppSchema>>
+> {
+  const stores = await appStores();
+  return new Map(
+    [...stores.workspace.entries(REMOVED_APP_PREFIX)].flatMap(([key, raw]) => {
+      const slug = key.slice(REMOVED_APP_PREFIX.length);
+      const parsed = RemovedAppSchema.safeParse(raw);
+      return parsed.success && holding(stores, slug) === undefined
+        ? [[slug, parsed.data] as const]
+        : [];
+    }),
+  );
+}
+
+/**
  * Takes the app, its icon, its ways and every computer's sign-in for each
  * out of the workspace's store, and out of this computer's own; for a way,
- * that way and its sign-ins alone.
+ * that way and its sign-ins alone. `was` is whose account the app was, where
+ * that is known (`removedApps`).
  */
-export async function removeApp(slug: AppSlug): Promise<void> {
+export async function removeApp(
+  slug: AppSlug,
+  was?: z.output<typeof RemovedAppSchema>,
+): Promise<void> {
   const { app, way } = splitWay(slug);
   const isGone = (name: string) =>
     name === slug || (way === undefined && splitWay(name).app === app);
@@ -1011,7 +1094,23 @@ export async function removeApp(slug: AppSlug): Promise<void> {
     ],
     result: undefined,
   });
-  await writeApps(removes);
+  await writeApps((store) => {
+    const { ops, result } = removes(store);
+    const key = `${REMOVED_APP_PREFIX}${slug}`;
+    return {
+      ops: [
+        ...ops,
+        ...(way !== undefined
+          ? []
+          : was !== undefined
+            ? [{ key, t: "set" as const, value: was }]
+            : store.get(key) === undefined
+              ? []
+              : [{ key, t: "del" as const }]),
+      ],
+      result,
+    };
+  });
   await writeApps(removes, await localAppsStore());
 }
 
@@ -1396,15 +1495,31 @@ export async function appFingerprint(slug: AppSlug): Promise<string> {
     .digest("base64url");
 }
 
+/**
+ * An app's name with no number an earlier build gave it: an account of a
+ * service in the directory goes by the service's name. Read as well as
+ * cleaned up (`dropNumbersFromNames`), since an earlier build on another
+ * computer goes on writing them.
+ */
+function plainName(
+  slug: string,
+  manifest: AppManifest,
+  stored: string,
+): string {
+  return hasOwnAccount(manifest)
+    ? shownAppName(stored, catalogEntryForApp(slug, manifest)?.name)
+    : stored;
+}
+
 /** An app, or a way read as one, as it is listed. */
-function appInfoOf(stores: AppStores, name: string, app: AppFile): AppInfo {
+function appInfoOf(stores: AppStores, stored: string, app: AppFile): AppInfo {
   const isWay = splitWay(app.id).way !== undefined;
   const isLocal = holding(stores, app.id) === stores.local;
   return {
     ...(isLocal && { local: true as const }),
     manifest: app.manifest,
     manifestHash: manifestHash(app.manifest),
-    name,
+    name: plainName(app.id, app.manifest, stored),
     // A way is shared by its first connection, and by nothing else.
     ...((isLocal || (!isWay && !hasConnected(stores.workspace, app.id))) && {
       neverConnected: true as const,

@@ -72,7 +72,10 @@ vi.mock("./bookmarks-bar", async () => {
 });
 vi.mock("./side-panel", () => ({ SidePanelHere: () => null }));
 
-vi.mock("./apps-by-slug", () => ({ useAppsBySlug: () => new Map() }));
+vi.mock("./apps-by-slug", () => ({
+  accountOffer: () => undefined,
+  useAppsBySlug: () => new Map(),
+}));
 vi.mock("./shell-context", () => ({
   useShell: () => ({ chatTitles: new Map() }),
 }));

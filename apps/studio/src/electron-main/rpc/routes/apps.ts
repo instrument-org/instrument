@@ -127,7 +127,9 @@ import {
   requireAppKeys,
   runAppTest,
   searchAppCatalogByMeaning,
-  shownAppName,
+  appTitles,
+  removedApps,
+  withAccount,
   withAppMcpClient,
   appCatalogChanges,
   appChanged,
@@ -284,7 +286,7 @@ const AppListItemBaseSchema = z.object({
   home: z.string().optional(),
   /** The app's own icon, else its Mac app's for a local server that drives one, else the directory's; drawn in place of the site's. */
   icon: z.string().optional(),
-  /** What the app is called on screen (`shownAppName`): a second account's numbered name reads as the service's. */
+  /** What the app is called, its service's name for each account of one (`appTitle`). */
   name: z.string(),
   /** The directory's slug for the service the app reaches, shared by every app of that service. */
   service: z.string().optional(),
@@ -569,6 +571,8 @@ const AppListSchema = z.object({
    */
   commandLines: z.array(AppListItemSchema),
   invalid: z.array(z.object({ message: z.string(), slug: z.string() })),
+  /** What the removed apps whose account was known were called, by slug: "Mercury · Northwind". */
+  removed: z.record(z.string(), z.string()),
   /** The directory's services the person means to set up on this computer, oldest first. */
   toSetUp: z.array(z.string()),
   /**
@@ -655,7 +659,7 @@ const list = base.output(AppListSchema).handler(async () => {
         name:
           signIn !== undefined && isServicesOnlyApp(signIn, apps)
             ? (entry?.name ?? app.name)
-            : shownAppName(app.name, entry?.name),
+            : app.name,
         ...withService(entry?.slug),
         site: appSiteFor(app.slug, app.manifest),
         slug: app.slug,
@@ -768,6 +772,12 @@ const list = base.output(AppListSchema).handler(async () => {
     apps: byUse(use, apps.filter((app) => !isCommandLine(app)).flatMap(itemOf)),
     commandLines: apps.filter(isCommandLine).flatMap(itemOf),
     invalid,
+    removed: Object.fromEntries(
+      [...(await removedApps())].map(([slug, { account, name }]) => [
+        slug,
+        withAccount(name, account),
+      ]),
+    ),
     toSetUp: await listServicesToSetUp(),
     use,
   };
@@ -2289,22 +2299,28 @@ const dismiss = base
 const disconnect = base
   .input(z.object({ slug: AppSlugSchema }))
   .handler(async ({ input }) => {
-    const name = await actionName(input.slug);
+    const named = await actionNamed(input.slug);
     if (splitWay(input.slug).way === undefined) {
       await disconnectWholeApp(input.slug);
     } else {
       const loaded = await loadApp(input.slug);
       await disconnectApp(loaded.isOk() ? loaded.value.slug : input.slug);
     }
-    recordPersonAction({ did: "disconnected", kind: "app", name });
+    recordPersonAction({
+      did: "disconnected",
+      kind: "app",
+      ...named,
+    });
   });
 
-/** An app as the action log names it, and one of its connections as the `app` command does too. */
-async function actionName(slug: string): Promise<string> {
+/** An app as the action log names it, and one of its connections as the `app` command does too, which its name says. */
+async function actionNamed(
+  slug: string,
+): Promise<{ name: string; slug?: string }> {
   const name = await appName(slug);
   return splitWay(slug).way === undefined
-    ? name
-    : `one connection to ${name} (${slug})`;
+    ? { name, slug }
+    : { name: `one connection to ${name} (${slug})` };
 }
 
 /**
@@ -2317,17 +2333,27 @@ const remove = base
   .input(z.object({ slug: AppSlugSchema }))
   .handler(async ({ input }) => {
     const loaded = await loadApp(input.slug);
-    const name = await actionName(input.slug);
+    const named = await actionNamed(input.slug);
     const entry =
       loaded.isOk() && splitWay(input.slug).way === undefined
         ? catalogEntryForApp(input.slug, loaded.value.manifest)
         : undefined;
+    const was = (await appTitles()).get(input.slug);
     await disconnectWholeApp(input.slug, { event: "removed" });
     await forgetSharedLook(input.slug);
-    await removeApp(input.slug);
+    await removeApp(
+      input.slug,
+      was?.account === undefined
+        ? undefined
+        : { account: was.account, name: was.name },
+    );
     await removeLocalServer(input.slug);
     await appChanged(input.slug);
-    recordPersonAction({ did: "removed", kind: "app", name });
+    recordPersonAction({
+      did: "removed",
+      kind: "app",
+      ...named,
+    });
     if (entry !== undefined) {
       forgetConnectBannerHosts(
         connectBannerHostsOffering({ entry, hosts: readConnectBannerHosts() }),

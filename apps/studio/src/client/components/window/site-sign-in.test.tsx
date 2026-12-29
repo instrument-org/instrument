@@ -184,8 +184,13 @@ describe("the bar over a sign-in page", () => {
       const [app] = notes("connected", 2).apps;
       mocks.apps.mockResolvedValue({
         apps: [
-          { ...app, service: "notes" },
-          { ...app, service: "notes", slug: "notes-2" },
+          { ...app, account: "Harbor Desk", service: "notes" },
+          {
+            ...app,
+            account: "Northwind",
+            service: "notes",
+            slug: "notes-2",
+          },
         ],
       });
       renderWithProviders(<Tabs chatId={chatId} />);

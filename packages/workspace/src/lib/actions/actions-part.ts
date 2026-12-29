@@ -3,6 +3,7 @@ import { type SessionMessageDataPart } from "../../schemas/session/message-data-
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { StoreId } from "../../schemas/store-id";
+import { appTitles, type TitledAppHere } from "../apps/titles";
 import { isFromUser } from "../message-gap";
 import { readActions } from "./read";
 import { type Action } from "./schema";
@@ -101,6 +102,28 @@ function countOf(action: Action): number {
   }
 }
 
+/** An app as the note names it: an account beside its service's others by its slug too. */
+function appNamed(
+  { name, slug }: Extract<Action, { kind: "app" }>,
+  titles: ReadonlyMap<string, TitledAppHere> | undefined,
+): string {
+  const app = slug === undefined ? undefined : titles?.get(slug);
+  if (app === undefined) {
+    // One removed, while another account of its service is still here.
+    return slug !== undefined &&
+      [...(titles?.values() ?? [])].some((other) => other.name === name)
+      ? `${name} (${slug})`
+      : name;
+  }
+  if (!app.shared) {
+    return name;
+  }
+  // The service's first account has the service's own slug.
+  return app.slug === app.service
+    ? `${name} (${app.slug})`
+    : `another ${name} account (${app.slug})`;
+}
+
 /**
  * The note's rows from the actions before a message, oldest first: each
  * kind, how many in a row, the apps an app row was about, and the whole
@@ -111,7 +134,16 @@ function countOf(action: Action): number {
  */
 export function actionsNoteRows(
   actions: readonly Action[],
-  { chatId, sentAt }: { chatId: ChatId; sentAt: Date },
+  {
+    chatId,
+    sentAt,
+    titles,
+  }: {
+    chatId: ChatId;
+    sentAt: Date;
+    /** The apps here, by slug, for saying which account of a service one is. */
+    titles?: ReadonlyMap<string, TitledAppHere>;
+  },
 ): Row[] {
   const rows: Row[] = [];
   for (const action of actions) {
@@ -126,7 +158,7 @@ export function actionsNoteRows(
       0,
       Math.floor((sentAt.getTime() - Date.parse(action.at)) / 60_000),
     );
-    const app = action.kind === "app" ? action.name : undefined;
+    const app = action.kind === "app" ? appNamed(action, titles) : undefined;
     const last = rows.at(-1);
     if (last?.kind === kind) {
       last.count += countOf(action);
@@ -180,7 +212,13 @@ export async function createActionsPart({
     since: Math.max(until - NOTE_WINDOW_MS, previous + 1),
     until,
   });
-  const rows = actionsNoteRows(actions, { chatId, sentAt: createdAt });
+  const rows = actionsNoteRows(actions, {
+    chatId,
+    sentAt: createdAt,
+    ...(actions.some((action) => action.kind === "app") && {
+      titles: await appTitles(),
+    }),
+  });
   if (rows.length === 0) {
     return undefined;
   }

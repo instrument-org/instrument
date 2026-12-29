@@ -35,7 +35,7 @@ const EXPIRING = new Set<AIGatewayProviderConfig.Type["type"]>([
  * Refreshes each of `configs`' credentials that has expired, so a list asks
  * the provider with one it accepts.
  */
-async function refreshExpired(
+export async function refreshExpired(
   access: Pick<ModelAccess, "refreshExpiredCredentials">,
   configs: readonly AIGatewayProviderConfig.Type[],
 ): Promise<void> {

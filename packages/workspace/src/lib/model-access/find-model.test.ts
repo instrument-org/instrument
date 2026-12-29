@@ -5,7 +5,7 @@ import {
 } from "@instrument-org/ai-gateway";
 import { noopModelCache } from "@instrument-org/ai-gateway/model-cache";
 import { CLAUDE_ACCOUNT_PROVIDER_CONFIG } from "@instrument-org/shared";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { findModel } from "./find-model";
 
@@ -71,5 +71,64 @@ describe("a model on a Claude account main has not read", () => {
     expect(found.ok ? undefined : found.error.message).toMatchInlineSnapshot(
       `"Couldn’t read your Claude account from Claude Code. Try again."`,
     );
+  });
+});
+
+describe("a model on a ChatGPT account whose token expired", () => {
+  const GPT = AIGatewayModelURI.Schema.parse(
+    "openai/gpt-5.5?provider=chatgpt-account&providerConfigId=account-1",
+  );
+
+  /** An account whose token is replaced once it is refreshed, and the token each list was asked for with. */
+  function expiredAccount(listed: AIGatewayModel.Type[] | undefined) {
+    let token = "expired";
+    const askedWith: (null | string)[] = [];
+    vi.stubGlobal("fetch", (_url: unknown, init?: RequestInit) => {
+      askedWith.push(new Headers(init?.headers).get("authorization"));
+      return Promise.resolve(new Response("{}", { status: 401 }));
+    });
+    const refreshExpiredCredentials = vi.fn(() => {
+      token = "fresh";
+      return Promise.resolve(true);
+    });
+    const access = {
+      getAIProviderConfigs: () => [
+        // Only what a look-up reads.
+        {
+          apiKey: token,
+          cacheIdentifier: "chatgpt-account-account-1",
+          id: "account-1",
+          type: "chatgpt-account",
+        } as AIGatewayProviderConfig.Type,
+      ],
+      modelCache: { ...noopModelCache, read: () => listed },
+      refreshExpiredCredentials,
+    };
+    return { access, askedWith, refreshExpiredCredentials };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("is asked for with the replacement where no list here has it", async () => {
+    const { access, askedWith } = expiredAccount(undefined);
+
+    await findModel(access, GPT);
+
+    expect(new Set(askedWith)).toEqual(new Set(["Bearer fresh"]));
+  });
+
+  it("is found in a list kept here without refreshing", async () => {
+    const { access, refreshExpiredCredentials } = expiredAccount([
+      {
+        canonicalId: "gpt-5.5",
+        params: { provider: "chatgpt-account", providerConfigId: "account-1" },
+        uri: GPT,
+      } as AIGatewayModel.Type,
+    ]);
+
+    expect((await findModel(access, GPT)).ok).toBe(true);
+    expect(refreshExpiredCredentials).not.toHaveBeenCalled();
   });
 });

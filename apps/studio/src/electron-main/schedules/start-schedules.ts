@@ -7,6 +7,7 @@ import ms from "ms";
 
 import { notifyRunStopped } from "../lib/agent-completion-notifications";
 import { captureServerException } from "../lib/capture-server-exception";
+import { type KnownFacts } from "../lib/agent-facts";
 import { createScopedLogger } from "../lib/electron-logger";
 import { type AgentReader } from "../lib/follow-agent";
 import { postToHost } from "../lib/tell-host";
@@ -54,6 +55,13 @@ export async function scheduledChatsQuitStops(
 /** How long a start that failed in a run of the host still up waits to be made again. */
 const START_AGAIN_MS = ms("1 minute");
 
+/**
+ * How long after the scheduler answers that it started main counts again
+ * whether anything is scheduled: a run it took up is in the facts, which
+ * come beside that answer.
+ */
+const FACTS_WAIT_MS = ms("1 second");
+
 /** Runs a run of the host process that ended had under way, by chat, for the next run's scheduler to take up. */
 const cutOff = new Map<ChatId, RunUnderWay>();
 
@@ -77,6 +85,21 @@ export function startSchedules({
 }): AgentReader {
   here = deviceId;
   let anyScheduled: boolean | undefined;
+  let last: KnownFacts["schedules"] = { any: "not read", underWay: [] };
+
+  const noteScheduled = () => {
+    // A one-off has no run to come from the moment its only one starts, and
+    // a run the last host process ended with is taken up by this one.
+    const isRunning = last.underWay.length > 0 || cutOff.size > 0;
+    if (last.any === "not read" && !isRunning) {
+      return;
+    }
+    const has = isRunning || last.any === true;
+    if (has !== anyScheduled) {
+      anyScheduled = has;
+      noteScheduledChats(has);
+    }
+  };
 
   // Once in each run: the host lets one asked again in the same run be.
   const startScheduler = async (host: HostClient, isAgain = false) => {
@@ -99,6 +122,10 @@ export function startSchedules({
     for (const { chatId } of takenUp) {
       cutOff.delete(chatId);
     }
+    // No facts follow for one it did not take up, as where its chat is gone.
+    if (takenUp.length > 0) {
+      setTimeout(noteScheduled, FACTS_WAIT_MS).unref();
+    }
   };
 
   powerMonitor.on("resume", () => {
@@ -110,18 +137,9 @@ export function startSchedules({
         cutOff.set(run.chatId, run);
       }
     },
-    facts: ({ schedules: { any, underWay } }) => {
-      // A one-off has no run to come from the moment its only one starts, and
-      // a run the last host process ended with is taken up by this one.
-      const isRunning = underWay.length > 0 || cutOff.size > 0;
-      if (any === "not read" && !isRunning) {
-        return;
-      }
-      const has = isRunning || any === true;
-      if (has !== anyScheduled) {
-        anyScheduled = has;
-        noteScheduledChats(has);
-      }
+    facts: ({ schedules }) => {
+      last = schedules;
+      noteScheduled();
     },
     news: (news) => {
       if (news.type !== "scheduledRunEnded") {

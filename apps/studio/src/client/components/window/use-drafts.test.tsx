@@ -1,3 +1,4 @@
+import { type WindowTabs } from "@/shared/window/tab-model";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { makeNewChatDraftAtom } from "@/client/drafts/new-chat-box";
 import { applyDraftOpsAtom, updateDraftAtom } from "@/client/drafts/store";
@@ -17,6 +18,7 @@ const calls = vi.hoisted(() => ({
   listed: vi.fn((_input: unknown) => Promise.resolve([] as unknown[])),
   router: true,
   discard: vi.fn((_input: unknown) => Promise.resolve({})),
+  dismiss: vi.fn((_input: unknown) => Promise.resolve({})),
   turn: vi.fn<(href: string) => void>(),
   warn: vi.fn(),
 }));
@@ -34,6 +36,9 @@ vi.mock("@/client/rpc/client", async () => ({
         session: { queryKey: () => ["session"] },
         discard: { call: calls.discard },
       },
+      dismissals: {
+        set: { mutationOptions: () => ({ mutationFn: calls.dismiss }) },
+      },
       message: {
         create: { mutationOptions: () => ({ mutationFn: calls.create }) },
         list: { call: calls.listed },
@@ -41,6 +46,20 @@ vi.mock("@/client/rpc/client", async () => ({
     },
   }),
 }));
+
+vi.mock("./window-tabs", async (original) => {
+  const { atom } = await import("jotai");
+  // The new chat's tab, in a group in Garden's well.
+  const tabs: WindowTabs = {
+    activeByGroup: {},
+    groups: { "group:1": { project: "garden" } },
+    tabs: [{ group: "group:1", href: "/chats", id: "new", kind: "screen" }],
+  };
+  return {
+    ...(await original<typeof import("./window-tabs")>()),
+    windowTabsAtom: atom(tabs),
+  };
+});
 
 vi.mock("@/client/lib/group-tab-router-registry", () => ({
   getGroupTabRouter: () =>
@@ -112,6 +131,42 @@ describe("starting a chat from a new chat's tab", () => {
     expect(calls.turn).toHaveBeenCalledWith(
       chatHref(ChatIdSchema.parse(calls.chat)),
     );
+  });
+});
+
+describe("a new chat sent from a tab in a project's well", () => {
+  async function sendUnder(projectId: string | undefined) {
+    calls.create.mockClear();
+    calls.dismiss.mockClear();
+    let drafts: ReturnType<typeof useDrafts> | undefined;
+    const { store } = renderWithProviders(
+      <Drafts
+        onDrafts={(current) => {
+          drafts = current;
+        }}
+      />,
+    );
+    const id = store.set(makeNewChatDraftAtom, { tabId: TAB.id, words: "Go" });
+    store.set(updateDraftAtom, {
+      id,
+      update: (draft) => ({ ...draft, ...(projectId ? { projectId } : {}) }),
+    });
+    drafts?.startChat(id, { modelURI: MODEL, prompt: "Go" }, TAB.id);
+    await waitFor(() => {
+      expect(calls.create).toHaveBeenCalled();
+    });
+  }
+
+  it("turns down the well's offer with another project picked", async () => {
+    await sendUnder("travel");
+    expect(calls.dismiss.mock.calls[0]?.[0]).toMatchObject({
+      dismissals: { [`project-offer/${calls.chat}`]: { about: "garden" } },
+    });
+  });
+
+  it("leaves the well's offer to be made with no project picked", async () => {
+    await sendUnder(undefined);
+    expect(calls.dismiss).not.toHaveBeenCalled();
   });
 });
 

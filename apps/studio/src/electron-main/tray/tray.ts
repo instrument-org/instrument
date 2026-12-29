@@ -607,7 +607,7 @@ function quitOrKeepRunning() {
  * it away once it does not, bringing back the windows Quit put away. With
  * no window up the icon stays until one comes up (`watchWindow`): it is
  * then the only way back to the app and to its Quit, and the last scheduled
- * chat can go with every window closed, as a one-off's run starts or
+ * chat can go with every window closed, as a one-off's run ends or
  * another computer stops it.
  */
 function applyKeepsRunning() {

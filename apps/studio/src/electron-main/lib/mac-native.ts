@@ -1154,7 +1154,10 @@ export function watchPresses(
   heard: (press: z.output<typeof PressSchema>) => void,
 ): void {
   loadModule()?.watchPresses?.((json) => {
-    heard(PressSchema.parse(JSON.parse(json)));
+    const press = PressSchema.safeParse(JSON.parse(json));
+    if (press.success) {
+      heard(press.data);
+    }
   });
 }
 

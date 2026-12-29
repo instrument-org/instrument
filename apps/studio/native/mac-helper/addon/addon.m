@@ -19,6 +19,7 @@
 #import <UserNotifications/UserNotifications.h>
 #include "../cloudkit/notice.h"
 #include "../key-value-store/watch.h"
+#include <math.h>
 #include <node_api.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
@@ -32,6 +33,17 @@
 
 typedef void (^Done)(NSDictionary *result);
 typedef void (^Work)(Done done);
+
+/// A value as JSON text the caller frees, or NULL for one JSON has no form for
+/// (a NaN, a date): NSJSONSerialization raises an exception on those, which
+/// ends the app, so everything this file writes goes through here.
+static char *jsonText(NSDictionary *value) {
+  if (value == nil || ![NSJSONSerialization isValidJSONObject:value]) {
+    return NULL;
+  }
+  NSData *data = [NSJSONSerialization dataWithJSONObject:value options:0 error:nil];
+  return data == nil ? NULL : strndup(data.bytes, data.length);
+}
 
 /// Resolves the promise on the JS thread with the JSON the work produced.
 static void settle(napi_env env, napi_value js_callback, void *context, void *data) {
@@ -56,15 +68,12 @@ static napi_value answer(napi_env env, Work work) {
   napi_create_threadsafe_function(env, NULL, NULL, name, 0, 1, NULL, NULL, deferred, settle,
                                   &tsfn);
   work(^(NSDictionary *result) {
-    NSData *data = [NSJSONSerialization dataWithJSONObject:result options:0 error:nil];
-    NSString *text = data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]
-                          : @"{\"error\":\"could not encode the answer\"}";
-    char *json = strdup(text.UTF8String);
+    char *text = jsonText(result) ?: strdup("{\"error\":\"could not encode the answer\"}");
     // An answer that comes as the app quits finds the environment gone. The
     // call then gives up this thread's hold itself, which can free `tsfn`, so
     // releasing it as well would abort the process.
-    if (napi_call_threadsafe_function(tsfn, json, napi_tsfn_blocking) != napi_ok) {
-      free(json);
+    if (napi_call_threadsafe_function(tsfn, text, napi_tsfn_blocking) != napi_ok) {
+      free(text);
       return;
     }
     napi_release_threadsafe_function(tsfn, napi_tsfn_release);
@@ -1199,13 +1208,10 @@ static napi_value watchKeyValueStore(napi_env env, napi_callback_info info) {
     // The watch alone never keeps the process running.
     napi_unref_threadsafe_function(env, tsfn);
     [observers addObject:InstrumentWatchKeyValueStore(^(NSString *kind, NSDictionary *values) {
-                 NSData *data =
-                     [NSJSONSerialization dataWithJSONObject:@{@"kind" : kind, @"values" : values}
-                                                     options:0
-                                                       error:nil];
-                 NSString *text = [[NSString alloc] initWithData:data
-                                                        encoding:NSUTF8StringEncoding];
-                 napi_call_threadsafe_function(tsfn, strdup(text.UTF8String), napi_tsfn_blocking);
+                 char *text = jsonText(@{@"kind" : kind, @"values" : values});
+                 if (text != NULL) {
+                   napi_call_threadsafe_function(tsfn, text, napi_tsfn_blocking);
+                 }
                })];
   }
   napi_value result;
@@ -1254,6 +1260,10 @@ static void endPressWatch(napi_env env, void *data, void *hint) {
 /// its top left in points, the view under it, and whether it only brought the
 /// window forward. The press goes on as it would have. Answers at once whether
 /// it watches.
+///
+/// Leaves out a press that is nowhere on the window, which no hand made: window
+/// switchers (AltTab, yabai, AutoRaise) send one, its place NaN or far away, to
+/// give a window the keyboard.
 static napi_value watchPresses(napi_env env, napi_callback_info info) {
   napi_value argv[1];
   size_t argc = 1;
@@ -1282,6 +1292,11 @@ static napi_value watchPresses(napi_env env, napi_callback_info info) {
                                          return event;
                                        }
                                        NSPoint point = event.locationInWindow;
+                                       NSRect bounds = {NSZeroPoint, window.frame.size};
+                                       if (!isfinite(point.x) || !isfinite(point.y) ||
+                                           !NSPointInRect(point, NSInsetRect(bounds, -1, -1))) {
+                                         return event;
+                                       }
                                        NSView *view = [content.superview ?: content hitTest:point];
                                        NSInteger number = event.eventNumber;
                                        NSMutableDictionary *press = [@{
@@ -1298,15 +1313,11 @@ static napi_value watchPresses(napi_env env, napi_callback_info info) {
                                        dispatch_async(dispatch_get_main_queue(), ^{
                                          press[@"isWakeOnly"] =
                                              number == wakeOnlyEventNumber ? @YES : @NO;
-                                         NSData *data =
-                                             [NSJSONSerialization dataWithJSONObject:press
-                                                                             options:0
-                                                                               error:nil];
-                                         NSString *text =
-                                             [[NSString alloc] initWithData:data
-                                                                   encoding:NSUTF8StringEncoding];
-                                         napi_call_threadsafe_function(
-                                             tsfn, strdup(text.UTF8String), napi_tsfn_nonblocking);
+                                         char *text = jsonText(press);
+                                         if (text != NULL) {
+                                           napi_call_threadsafe_function(tsfn, text,
+                                                                         napi_tsfn_nonblocking);
+                                         }
                                        });
                                        return event;
                                      }];

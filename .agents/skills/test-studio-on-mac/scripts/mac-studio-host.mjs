@@ -8,7 +8,7 @@
 //   node mac-studio-host.mjs stop   --host <ssh-host>
 //   node mac-studio-host.mjs tunnel --host <ssh-host> [--local-port <port>]
 //   node mac-studio-host.mjs status --host <ssh-host>
-//   node mac-studio-host.mjs reset-vm --base <utm-vm> --vm <utm-vm> --host <ssh-host> [--dir <folder>] [--purpose <words>]
+//   node mac-studio-host.mjs reset-vm --base <utm-vm> --vm <utm-vm> --host <ssh-host> [--dir <folder>] [--purpose <words>] [--concurrent]
 //   node mac-studio-host.mjs release --host <ssh-host> [--keep-running]
 //
 // Every command but status takes the host for the agent session running it
@@ -17,6 +17,10 @@
 // session holds it. The lock lapses when its session ends or after
 // LOCK_IDLE_MS without a command. `release` shuts down the VMs the session
 // started with reset-vm, unless given --keep-running, and gives the lock up.
+//
+// reset-vm starts one VM at a time on this computer: while any other VM runs,
+// whoever started it, it waits up to VM_WAIT_MS. `--concurrent` starts one
+// beside the others.
 //
 // `--dir` defaults to $INSTRUMENT_VM_DIR, this computer's folder of base VMs.
 //
@@ -31,6 +35,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
+import { once } from "node:events";
 import {
   existsSync,
   mkdirSync,
@@ -52,6 +57,14 @@ const CDP_PORT = 48183;
 const LOCK_IDLE_MS = 2 * 60 * 60 * 1000;
 /** How long a utmctl call may take before UTM counts as not answering. */
 const UTM_TIMEOUT_MS = 20_000;
+/** How long reset-vm waits for the other VMs on this computer to stop. */
+const VM_WAIT_MS = Number(process.env.VM_WAIT_SECONDS ?? 30 * 60) * 1000;
+/**
+ * Listened on, here only, from finding no other VM running until this one has
+ * started, so two resets can't both find none. It frees itself when the
+ * process ends, however it ends.
+ */
+const VM_START_PORT = 47183;
 const PREVIEW_ARCHIVE_PATTERN =
   /^Instrument Preview \(([\da-z-]+)\)-.*-arm64-mac\.zip$/u;
 const NAME_PATTERN = /^[\da-z-]+$/u;
@@ -133,7 +146,8 @@ async function main() {
         fail("Pass --base <clean UTM VM> --vm <UTM VM to replace>.");
       }
       const dir = takeFlag("--dir", process.env.INSTRUMENT_VM_DIR || undefined);
-      return report(await resetVm(host, base, vm, dir));
+      const concurrent = takeSwitch("--concurrent");
+      return report(await resetVm(host, base, vm, dir, concurrent));
     }
     default:
       fail(
@@ -619,6 +633,71 @@ async function startHidden(vm) {
     );
 }
 
+/**
+ * Waits until no VM but `vm`, which is about to be replaced, runs on this
+ * computer, and returns the turn to close once `vm` has started. Gives up
+ * after VM_WAIT_MS, leaving `host` free unless a VM was started on it.
+ */
+async function takeVmTurn(host, vm) {
+  const deadline = Date.now() + VM_WAIT_MS;
+  let said;
+  for (;;) {
+    const turn = await listenAlone(VM_START_PORT);
+    const others = turn ? runningVms().filter((name) => name !== vm) : [];
+    if (turn && others.length === 0) return turn;
+    turn?.close();
+    const blocker = turn
+      ? others.map(describeVm).join(", ")
+      : "another reset-vm that is starting one";
+    if (Date.now() >= deadline) {
+      if (!readLock(host)?.vms?.length) rmSync(lockPath(host), { force: true });
+      fail(
+        `Gave up after ${Math.round(VM_WAIT_MS / 60_000)} min waiting for ${blocker}; ${vm} was not touched. Ask its session or the person whether it is done; don't stop it yourself.`,
+      );
+    }
+    if (blocker !== said) {
+      console.error(
+        `waiting for ${blocker}: one VM runs at a time on this computer. This starts by itself once it stops, or gives up in ${Math.ceil((deadline - Date.now()) / 60_000)} min. If it is this session's and done with, release its host.`,
+      );
+      said = blocker;
+    }
+    await sleep(Math.min(5000, Math.max(0, deadline - Date.now())));
+  }
+}
+
+/** A server on `port`, or undefined while another process has it. */
+async function listenAlone(port) {
+  const server = createServer().listen(port, "127.0.0.1");
+  try {
+    await once(server, "listening");
+    return server;
+  } catch (error) {
+    if (error.code === "EADDRINUSE") return undefined;
+    throw error;
+  }
+}
+
+/** The names of the VMs UTM has running, starting, paused or stopping. */
+function runningVms() {
+  const listed = utm("list");
+  if (!listed.ok) fail(`UTM did not list its VMs: ${listed.out}`);
+  return listed.out
+    .split("\n")
+    .map((line) => /^[\dA-F-]{36}\s+(\S+)\s+(.+)$/u.exec(line.trim()))
+    .filter((match) => match && match[1] !== "stopped")
+    .map((match) => match[2]);
+}
+
+/** A VM's name, with what the session that started it said it is for. */
+function describeVm(vm) {
+  const folder = path.dirname(lockPath(""));
+  const held = readdirSync(folder)
+    .filter((file) => file.endsWith(".json"))
+    .map((file) => readLock(path.basename(file, ".json")))
+    .find((lock) => lock?.vms?.some(({ name }) => name === vm));
+  return held ? `${vm} ("${held.purpose}", pid ${held.pid})` : vm;
+}
+
 function vmStatus(vm) {
   return utm("status", vm).out;
 }
@@ -634,7 +713,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * UTM's own storage, so with `dir`, the folder holding the base's bundle,
  * the clone is made beside it instead (`cloneBeside`).
  */
-async function resetVm(host, base, vm, dir) {
+async function resetVm(host, base, vm, dir, concurrent) {
   if (base === vm)
     fail(
       `--vm must name the clone, not the base: resetting ${vm} would delete the clean copy.`,
@@ -646,6 +725,7 @@ async function resetVm(host, base, vm, dir) {
       `${base} must stay stopped; it is the clean copy. UTM says: ${baseStatus || "(nothing)"}.`,
     );
   if (dir) checkBaseBundle(base, dir);
+  const turn = concurrent ? undefined : await takeVmTurn(host, vm);
   // The clone is thrown away, so it is powered off rather than shut down.
   if (vmStatus(vm) === "started" && !(await powerOff(vm)))
     fail(`${vm} did not stop within 30 seconds, so it was not deleted.`);
@@ -667,6 +747,7 @@ async function resetVm(host, base, vm, dir) {
   }
   recordVm(host, vm, mac);
   await startHidden(vm);
+  turn?.close();
   for (let i = 0; i < 36; i++) {
     const probe = spawnSync(
       "ssh",

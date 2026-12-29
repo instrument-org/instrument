@@ -40,6 +40,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A utility process with one inherited stream crashes main on Windows](a-utility-process-with-one-inherited-stream-crashes-windows.md): fixed for the workspace host, which ignores stdout and pipes stderr.
 - [A context or prop value the React Compiler cannot keep renders everything that reads it](a-value-the-react-compiler-cannot-keep.md): open, recorded 2026-12-19.
 - [A window stuck above other apps that macOS reports as normal](a-window-stuck-above-other-apps.md): open, seen twice, on 2.1.0-beta.22 (macOS 27.0) and 3.0.10-beta.0 (macOS 27.0.1, 2026-12-10), and not reproduced.
+- [A window switcher focuses a window with a press that is nowhere](a-window-switcher-focuses-with-a-press-nowhere.md): handled in the Mac module (`addon.m`), checked by `mac-presses.test.ts`.
 - [Acting on another device through file sync: claims, at most once, and what it means for sends to other computers](acting-on-another-device-through-file-sync.md): research.
 - [Admin asks added values that older builds drop](admin-asks-added-values-older-builds-drop.md): open, checked 2026-11-28.
 - [Agent-browser `download` never restores the browser's download behavior](agent-browser-download-behavior-not-reset.md): moot here.

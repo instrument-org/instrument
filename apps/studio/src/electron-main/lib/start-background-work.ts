@@ -3,6 +3,7 @@ import { fromWireError } from "@instrument-org/workspace/workspace-host-main";
 import { logger } from "./electron-logger";
 import { followHost } from "./follow-host";
 import { installPythonBaseInEachRun } from "./install-python-base";
+import { whenChatListRead } from "./launch-list-read";
 import { whenNoQuitUnderWay } from "./quit";
 import { removeFormerRuntime } from "./runtime-dir";
 import { againOnNextRun, hostClient } from "./workspace-host-client";
@@ -16,7 +17,9 @@ let backgroundStarted = false;
  * its host process after the first starts again what that run holds in its
  * memory alone (the look at another device's records) or may have left
  * half done (the Python packages, and the skills and the `soffice` link
- * where the run ended under them); what the first run wrote stays.
+ * where the run ended under them); what the first run wrote stays. All but the look at another device's records
+ * waits for the launch's first chat list (`whenChatListRead`), so none of
+ * it takes the disk or the processor from the window coming up.
  */
 export function startBackgroundWork(started: Promise<boolean>): void {
   void started.then(async (didStart) => {
@@ -44,6 +47,8 @@ export function startBackgroundWork(started: Promise<boolean>): void {
         what: "the look at another device's chat records",
       },
     );
+    await whenChatListRead();
+    await whenNoQuitUnderWay();
     // In the background: a shell builds its mounts per command, so the bundled
     // skills appear in the shell for the first command after this lands. What
     // the runtime folder replaced, which nothing reads, goes after, the `bin`

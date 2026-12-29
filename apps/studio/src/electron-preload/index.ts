@@ -460,6 +460,7 @@ const api: Window["api"] = {
           ipcRenderer.send(LEAVING_CHANNEL.done, token);
         });
     });
+    ipcRenderer.send(LEAVING_CHANNEL.ready);
   },
   onGuestState: (listener) => {
     const forward = (_event: unknown, told: GuestStateMessage) => {

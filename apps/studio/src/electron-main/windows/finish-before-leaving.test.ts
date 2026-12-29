@@ -13,15 +13,23 @@ vi.mock("../lib/electron-logger", () => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
 
-const { finishBeforeLeaving } = await import("./finish-before-leaving");
+const { finishBeforeLeaving, serveLeaving } =
+  await import("./finish-before-leaving");
+serveLeaving();
 
-/** A window that answers each ask after `answerMs`, or never. */
+/**
+ * A window that answers each ask after `answerMs`, or never, whose page has
+ * started, and is still loading an image or so where `isLoading`.
+ */
 function windowAnswering(
   id: number,
   answerMs: number | null,
-  { isLoading = false }: { isLoading?: boolean } = {},
+  {
+    hasStarted = true,
+    isLoading = false,
+  }: { hasStarted?: boolean; isLoading?: boolean } = {},
 ) {
-  return Object.assign(new EventEmitter(), {
+  const contents = Object.assign(new EventEmitter(), {
     id,
     isCrashed: () => false,
     isDestroyed: () => false,
@@ -35,6 +43,10 @@ function windowAnswering(
       }
     },
   });
+  if (hasStarted) {
+    ipc.main?.emit(LEAVING_CHANNEL.ready, { sender: contents });
+  }
+  return contents;
 }
 
 beforeEach(() => {
@@ -48,7 +60,7 @@ afterEach(() => {
 it("settles once every window has answered", async () => {
   let settled = false;
   const finishing = finishBeforeLeaving(
-    // The calls only reach `send`, `id`, `isCrashed`, `isDestroyed`, `isLoadingMainFrame` and the events.
+    // The calls only reach `send`, `id`, `isCrashed`, `isDestroyed` and the events.
     [windowAnswering(1, 10), windowAnswering(2, 50)] as never,
     { deadlineMs: 1000 },
   ).then(() => {
@@ -92,12 +104,26 @@ it("goes on without waiting for a window whose page goes while it is asked", asy
   expect(gone.listenerCount("render-process-gone")).toBe(0);
 });
 
-it("goes on without waiting for a window still loading its page", async () => {
+it("waits for a window whose page has started and is still loading", async () => {
+  let settled = false;
+  void finishBeforeLeaving(
+    [windowAnswering(1, 10, { isLoading: true })] as never,
+    { deadlineMs: 1000 },
+  ).then(() => {
+    settled = true;
+  });
+  await vi.advanceTimersByTimeAsync(9);
+  expect(settled).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(settled).toBe(true);
+});
+
+it("goes on without waiting for a window whose page has not started", async () => {
   let settled = false;
   void finishBeforeLeaving(
     [
       windowAnswering(1, 10),
-      windowAnswering(2, null, { isLoading: true }),
+      windowAnswering(2, null, { hasStarted: false }),
     ] as never,
     { deadlineMs: 1000 },
   ).then(() => {

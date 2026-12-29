@@ -6,13 +6,25 @@ import { logger } from "../lib/electron-logger";
 /**
  * How long a quit waits on the windows to finish what they put off. What
  * they send is a few small writes to main, so a window that has not answered
- * by then is one that cannot (still loading) and the quit goes on without it.
- * A window whose page is gone, or still loading its page, which nobody could
- * have done anything in yet, is not waited on at all.
+ * by then is one that cannot (loading its page again) and the quit goes on
+ * without it. A window whose page is gone, or has not started, so nobody
+ * could have done anything in it yet, is not waited on at all. One whose page
+ * has started is asked even while it is still loading: it shows, and takes
+ * what a person does, before its last image is in.
  */
 export const FINISH_BEFORE_LEAVING_MS = 2000;
 
 let tokens = 0;
+
+/** The windows whose page has started, and so hears an ask. */
+const started = new WeakSet<WebContents>();
+
+/** Hears each window's page start. Called before any window exists. */
+export function serveLeaving(): void {
+  ipcMain.on(LEAVING_CHANNEL.ready, ({ sender }) => {
+    started.add(sender);
+  });
+}
 
 /**
  * Asks each window to finish what it has put off (`client/lib/before-leaving.ts`)
@@ -27,9 +39,7 @@ export async function finishBeforeLeaving(
 ): Promise<void> {
   const asking = windows.filter(
     (contents) =>
-      !contents.isDestroyed() &&
-      !contents.isCrashed() &&
-      !contents.isLoadingMainFrame(),
+      !contents.isDestroyed() && !contents.isCrashed() && started.has(contents),
   );
   if (asking.length === 0) {
     return;

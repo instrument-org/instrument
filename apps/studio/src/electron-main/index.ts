@@ -72,6 +72,7 @@ import {
 } from "@/electron-main/windows/app-window";
 import { type AppWindowAsk } from "@/electron-main/windows/app-window-asks";
 import { ensureForegroundWindowVisible } from "@/electron-main/windows/ensure-foreground-visible";
+import { serveLeaving } from "@/electron-main/windows/finish-before-leaving";
 import { getForegroundWindow } from "@/electron-main/windows/foreground";
 import { holdNativeForDriving } from "@/electron-main/windows/held-native";
 import { startLaunch } from "@/electron-main/windows/launch";
@@ -429,6 +430,7 @@ async function bootstrapPrimaryInstance() {
   closeTabsOfDownloads();
   serveDrafts();
   serveBookmarks();
+  serveLeaving();
   serveRendererExceptions();
   serveWindowActions();
 

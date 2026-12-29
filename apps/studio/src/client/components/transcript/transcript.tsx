@@ -159,6 +159,7 @@ export function Transcript({
   const keptOpen = givenKeptOpen ?? ownKeptOpen;
   const videosInTheMaking = useVideoIdsInTheMaking();
   const [movedCards] = useState<MovedCardsCache>(() => new WeakMap());
+  const tasks = useTasks();
   const recorded = turnsOf(
     messages,
     {
@@ -169,7 +170,7 @@ export function Transcript({
     },
     cache,
   );
-  const turns = withoutMovedCards(recorded, useTasks(), movedCards);
+  const turns = withoutMovedCards(recorded, tasks, movedCards);
   // What each turn is drawn with keeps its object while it is equal, so a
   // token streaming into the last reply leaves every other turn's memo whole.
   const [kept] = useState<KeptPerTurn>(() => ({

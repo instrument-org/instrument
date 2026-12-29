@@ -79,6 +79,17 @@ const WindowTabActionSchema = z.discriminatedUnion("kind", [
    */
   z.object({ kind: z.literal("bringAcross"), tabId: z.string() }),
   /**
+   * Brings up the tab the chat's own agent just clicked or typed in, on its
+   * side of its group, only over another page that agent opened to work in
+   * that the user has not used, nor picked since `since`, when its turn
+   * began. Any other tab up there stays, and so does the group on screen.
+   */
+  z.object({
+    kind: z.literal("follow"),
+    since: z.number(),
+    tabId: z.string(),
+  }),
+  /**
    * Steps a tab back or forward as its Back and Forward buttons do: through
    * its page's own history first, then its screen's, then between the pages
    * and screens it showed. Never past a tab's start into the tab a link
@@ -186,9 +197,16 @@ const WindowTabActionSchema = z.discriminatedUnion("kind", [
   /**
    * Gives a page an agent made with no tab its tab in the chat, right after
    * the chat's tab and behind, as the page goes somewhere: the guest is
-   * already there, so the tab takes its id and nothing loads again.
+   * already there, so the tab takes its id and nothing loads again. With
+   * `waits`, it stays behind even another page the agent opened to work in,
+   * for `follow` to bring up.
    */
-  z.object({ kind: z.literal("adopt"), tabId: z.string(), url: z.string() }),
+  z.object({
+    kind: z.literal("adopt"),
+    tabId: z.string(),
+    url: z.string(),
+    waits: z.boolean().optional(),
+  }),
   /**
    * A tab group as the chat reads it, by its id: by default the group of the
    * chat's tab the person last sent from. Asked at the moment a tab is named

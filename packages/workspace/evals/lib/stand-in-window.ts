@@ -670,6 +670,10 @@ export function createStandInWindow(chrome?: SharedChrome) {
         }
         return { tabId: tab.id };
       }
+      case "follow": {
+        // It keeps no record of who opened a tab, so the one up stays up.
+        return { tabId: tab.id };
+      }
       case "read": {
         return { error: "the stand-in window has no page to read." };
       }

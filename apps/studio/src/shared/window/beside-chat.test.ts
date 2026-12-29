@@ -9,6 +9,7 @@ import {
   type ChatGesture,
   CLICK_PLACES,
   comesUpOverWorkedIn,
+  isFollowedTo,
   handOverBesideChat,
   newTabHrefOn,
   openBesideChat,
@@ -1314,5 +1315,64 @@ describe("what a new tab opens at", () => {
     ["a chat alone's own side", windowOf([chatTab], "chat"), 0, NEW_CHAT],
   ])("%s", (_label, state, side, expected) => {
     expect(newTabHrefOn(state, G, side)).toBe(expected);
+  });
+});
+
+describe("isFollowedTo", () => {
+  const mine = page("mine", 1, CHAT);
+  const next = page("next", 1, CHAT);
+  const follows = (
+    tabs: WindowTab[],
+    [focused, beside]: [string, string],
+    { persons, to = "next" }: { persons?: string; to?: string } = {},
+  ) =>
+    isFollowedTo(groupLayoutOf(windowOf(tabs, focused, beside), G), to, {
+      chat: CHAT,
+      isPersons: (tab) => tab.id === persons,
+    });
+
+  it("comes up over the agent's own working page", () => {
+    expect(follows([chatTab, mine, next], ["chat", "mine"])).toBe(true);
+  });
+
+  it.each<[string, boolean]>([
+    [
+      "with the keyboard on that side",
+      follows([chatTab, mine, next], ["mine", "chat"]),
+    ],
+    [
+      "over a page the person opened",
+      follows([chatTab, page("a", 1), next], ["chat", "a"]),
+    ],
+    [
+      "over a page the agent showed them",
+      follows(
+        [chatTab, { ...mine, shownToPerson: true }, next],
+        ["chat", "mine"],
+      ),
+    ],
+    [
+      "over a page they used or picked",
+      follows([chatTab, mine, next], ["chat", "mine"], { persons: "mine" }),
+    ],
+    [
+      "over the chat, for a page behind it on its side",
+      follows([chatTab, page("own", undefined, CHAT), mine], ["mine", "chat"], {
+        to: "own",
+      }),
+    ],
+  ])("stays behind %s", (_label, isFollowed) => {
+    expect(isFollowed).toBe(false);
+  });
+
+  it("leaves a page given its tab as the agent acts in it behind, to be followed to", () => {
+    const layout = groupLayoutOf(windowOf([chatTab, mine], "chat", "mine"), G);
+    expect(
+      agentPlacementOf(layout, { chatTab: "chat", waits: true }),
+    ).toMatchObject({ front: false, side: 1 });
+    expect(agentPlacementOf(layout, { chatTab: "chat" })).toMatchObject({
+      front: true,
+      side: 1,
+    });
   });
 });

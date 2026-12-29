@@ -84,7 +84,7 @@ it("gives the chat's page with no tab its tab, at its address, and asks the wind
   });
 
   expect(asked).toEqual([
-    { kind: "adopt", tabId, url: "https://example.com/menu" },
+    { kind: "adopt", tabId, url: "https://example.com/menu", waits: true },
     { kind: "list" },
     { kind: "list" },
     { kind: "bringAcross", tabId },

@@ -171,7 +171,9 @@ async function actOnTablessPages(
     case "step": {
       const page = own(action.tabId);
       return page !== undefined &&
-        (await giveTablessPageItsTab(chatId, page.tabId))
+        (await giveTablessPageItsTab(chatId, page.tabId, {
+          waits: action.kind === "bringAcross",
+        }))
         ? { given: page.tabId }
         : undefined;
     }
@@ -195,12 +197,14 @@ async function actOnTablessPages(
  * Gives a page of the chat's with no tab its tab in the chat's group, as
  * the window places a page an agent opened to work in (`adopt`): behind the
  * chat on its own side where the chat is alone, across from it otherwise,
- * keeping its id so nothing loads again. Answers whether the page has its
- * tab now; one the host gave none stays without.
+ * keeping its id so nothing loads again. With `waits`, it stays behind any
+ * tab up across from the chat. Answers whether the page has its tab now; one
+ * the host gave none stays without.
  */
 export async function giveTablessPageItsTab(
   chatId: ChatId,
   tabId: string,
+  { waits = false }: { waits?: boolean } = {},
 ): Promise<boolean> {
   const page = tablessPageNamed(tabId);
   if (page?.chatId !== chatId) {
@@ -213,6 +217,7 @@ export async function giveTablessPageItsTab(
       url:
         getWorkspaceConfig().browser.getTargetAddress(page.targetId) ??
         "about:blank",
+      ...(waits ? { waits } : {}),
     },
     askedBy: chatId,
     group: chatId,

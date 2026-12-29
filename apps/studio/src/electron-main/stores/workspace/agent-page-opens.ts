@@ -101,7 +101,11 @@ export function agentPageOpen(
             command: {
               args: [
                 {
-                  ask: { agent: "work", chatTab: place.after },
+                  ask: {
+                    agent: "work",
+                    chatTab: place.after,
+                    ...(action.waits === true ? { waits: true } : {}),
+                  },
                   id: id.data,
                 },
               ],

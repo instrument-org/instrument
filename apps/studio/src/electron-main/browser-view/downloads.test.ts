@@ -251,6 +251,7 @@ function recordOf(
     role: "webview",
     soundChangedAt: 0,
     userInputAt,
+    usedByPerson: false,
     wasScrolled: false,
   };
 }

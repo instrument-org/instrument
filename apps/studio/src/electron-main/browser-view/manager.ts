@@ -335,6 +335,8 @@ export interface BrowserViewManager {
   ) => void;
   // Whether a person has used any of these pages.
   isPageUsed: (targets: readonly BrowserTargetId[]) => boolean;
+  /** Whether a person has clicked, tapped, typed or scrolled in the page since its guest was made. */
+  isPageUsedByPerson: (target: BrowserTargetId) => boolean;
   browser: BrowserConfig;
   // The targets one window's renderer mounts and whether each guest has
   // attached yet. Its pool mounts a guest for every id; the UI treats only
@@ -1340,6 +1342,9 @@ function createBrowserViewManager(): BrowserViewManager {
         );
       }
       if (isPersonUse(type, byAgent)) {
+        if (record) {
+          record.usedByPerson = true;
+        }
         notePersonUsedTab(targetId, () => keptOpenerOfTab(targetId));
       }
       if (byPerson && type === "mouseDown") {
@@ -2923,6 +2928,12 @@ function createBrowserViewManager(): BrowserViewManager {
         const entry = entries.get(target);
         return entry !== undefined && isUsed(entry);
       }),
+    isPageUsedByPerson: (target) => {
+      const guestId = entries.get(target)?.webContents?.id;
+      return (
+        guestId !== undefined && guests.get(guestId)?.usedByPerson === true
+      );
+    },
     askBeforeClosingPages: async (closing) => {
       const asked = [...entries.values()].filter(
         (entry) =>

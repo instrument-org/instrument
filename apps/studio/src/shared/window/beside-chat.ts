@@ -267,6 +267,12 @@ export interface BesideAsk {
    * across, which this one takes the place of while it is up there.
    */
   replaces?: string;
+  /**
+   * On a page given its tab as an agent acts in it: it waits behind whatever
+   * is up across from the chat, and comes up only as its chat's own agent is
+   * followed to it (`isFollowedTo`).
+   */
+  waits?: boolean;
 }
 
 /** Where an open beside a chat lands (`besidePlacementOf`). */
@@ -440,7 +446,13 @@ function personPlacementOf(
  */
 export function agentPlacementOf(
   layout: GroupLayout,
-  { agent = "work", chatTab, isOnScreen = true, previous }: BesideAsk,
+  {
+    agent = "work",
+    chatTab,
+    isOnScreen = true,
+    previous,
+    waits = false,
+  }: BesideAsk,
 ): BesidePlacement {
   const isShown = isShownByAgent(agent);
   const isHandedOver = agent === "handOver";
@@ -489,7 +501,7 @@ export function agentPlacementOf(
   const isWorkedOn = layout.focused === across.side;
   const front = isShown
     ? !isOnScreen || !isWorkedOn || isAskedInFront
-    : !isWorkedOn && isOwnScratchUp;
+    : !waits && !isWorkedOn && isOwnScratchUp;
   const isAfterPrevious =
     previous !== undefined && across.tabs.some((tab) => tab.id === previous);
   const blank = isAfterPrevious ? undefined : onlyHomeTab(across.tabs);
@@ -583,6 +595,36 @@ export function comesUpOverWorkedIn(
       : sideAcrossFromChat(layout, chatTab, tabId)) ?? own;
   const up = layout.sides[side]?.up;
   return layout.focused === side && up !== undefined && up !== tabId;
+}
+
+/**
+ * Whether the tab a chat's agent just clicked or typed in comes up, so the
+ * person sees the page it works in: only over another page that agent opened
+ * to work in and never showed the person (`wasShownToPerson`), on a side
+ * without the keyboard, and never over one that is the person's by now
+ * (`isPersons`). It comes up on its own side of its own group, whatever
+ * group a window shows. Only a page tab does, since one of the app's own
+ * screens coming up is logged as the person's view of it.
+ */
+export function isFollowedTo(
+  layout: GroupLayout,
+  tabId: string,
+  { chat, isPersons }: { chat: ChatId; isPersons: (tab: WindowTab) => boolean },
+): boolean {
+  const index = sideIndexOf(layout, tabId);
+  const side = index === undefined ? undefined : layout.sides[index];
+  if (side === undefined || index === layout.focused || side.up === tabId) {
+    return false;
+  }
+  const tab = side.tabs.find((each) => each.id === tabId);
+  const up = side.tabs.find((each) => each.id === side.up);
+  return (
+    tab?.kind === "page" &&
+    up !== undefined &&
+    up.openedBy === chat &&
+    !wasShownToPerson(up) &&
+    !isPersons(up)
+  );
 }
 
 /** Where an open from a chat lands: the person's (`personPlacementOf`) or the agent's (`agentPlacementOf`). */

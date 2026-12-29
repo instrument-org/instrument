@@ -2345,6 +2345,7 @@ const ANSWERED_IN_MAIN = [
   "changeBookmarks",
   "close",
   "closeGroup",
+  "follow",
   "joinSides",
   "nameGroup",
   "pinGroup",

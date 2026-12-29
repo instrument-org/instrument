@@ -8,7 +8,9 @@ import { freshTabId } from "@/shared/tab-actions";
 import { closedGroupTabOf, closedSideOf } from "@/shared/window/closed-entry";
 import { joinTabGroups } from "@/shared/window/tab-members";
 import { visitIdOf } from "@/shared/window/tab-history";
-import { tabNamed } from "@/shared/window/tab-model";
+import { type WindowTab } from "@/shared/window/window-tab";
+import { isFollowedTo } from "@/shared/window/beside-chat";
+import { groupLayoutOf, tabNamed } from "@/shared/window/tab-model";
 import { type TabOpValue } from "@/shared/window/tab-ops";
 import { newGroupKey } from "@/shared/window/window-href";
 import { applyBookmarkOpsFromMain } from "@/electron-main/bookmarks/serve-bookmarks";
@@ -33,6 +35,7 @@ import {
   keptTabsOf,
   putOnClosedList,
 } from "@/electron-main/stores/workspace/kept-state";
+import { wasPickedSince } from "@/electron-main/stores/workspace/person-picks";
 import { askTabsInMain } from "@/electron-main/stores/workspace/serve-tab-asks";
 import { makeTabGuest } from "@/electron-main/stores/workspace/tab-guests";
 import { tabMembersIn } from "@/electron-main/stores/workspace/tab-service";
@@ -69,7 +72,8 @@ import { BrowserWindow, webContents } from "electron";
  * the bookmarks main keeps, whichever window shows them: a page tab's text
  * (`readInMain`); a tab or a tab group closed (`agentTabClose`); a page
  * opened beside its chat's tab or into a group it named, and a page it made
- * given its tab there (`adopt`, `agentPageOpen`); a page tab's guest brought
+ * given its tab there (`adopt`, `agentPageOpen`); the page it works in
+ * brought up over another of its own (`follow`); a page tab's guest brought
  * back (`restore`); a close reopened, by the window whose closed list has
  * it; a group's sides joined, its pin or its name; and the bookmarks
  * listed, kept or changed. Main makes each page's guest, in the
@@ -123,6 +127,9 @@ async function answerInMain(
   }
   if (action.kind === "reopenClosed" && isWindowOpen) {
     return reopenForAgent(action);
+  }
+  if (action.kind === "follow") {
+    return followAgent(action, chat);
   }
   if (
     action.kind === "joinSides" ||
@@ -335,6 +342,40 @@ async function changeBookmarksForAgent(
           },
         }),
   };
+}
+
+/**
+ * Brings up the page a chat's agent works in where it may (`isFollowedTo`),
+ * on its side of its group and nothing more: no window changes the group it
+ * shows, and the keyboard stays where it is. A page is the person's once
+ * they used it, or picked its tab since the agent's turn began.
+ */
+function followAgent(
+  { since, tabId }: Extract<WindowTabRequest["action"], { kind: "follow" }>,
+  chat: ChatId | undefined,
+): Omit<WindowTabAnswer, "requestId"> {
+  const tab = namedTab(tabId);
+  if (tab === undefined) {
+    return { error: `no tab ${tabId} is open.` };
+  }
+  const isPersons = (each: WindowTab) => {
+    const target = browserTargetOrNull(visitIdOf(each));
+    return (
+      wasPickedSince(each.id, since) ||
+      (target !== null && getBrowserViewManager().isPageUsedByPerson(target))
+    );
+  };
+  if (
+    chat !== undefined &&
+    tab.group !== undefined &&
+    isFollowedTo(groupLayoutOf(keptGroups(), tab.group), tab.id, {
+      chat,
+      isPersons,
+    })
+  ) {
+    askTabsInMain({ args: [tab.id], op: "raiseTab" });
+  }
+  return { tabId: tab.id };
 }
 
 /**

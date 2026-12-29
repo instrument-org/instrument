@@ -65,6 +65,8 @@ export type AppOfSlug = {
   /** Where the service's signed-in web app is, when the directory or the app says. */
   home?: string | undefined;
   icon?: string | undefined;
+  /** Whether the account's mark was chosen rather than its default. */
+  isMarkChosen?: boolean;
   /** Whether the app is a server that runs on this computer rather than a service on the web. */
   local?: boolean;
   name: string;
@@ -117,6 +119,7 @@ export function useAppsBySlug(): AppsBySlug {
             ...accountWords(app, all),
             home: app.home,
             icon: app.icon,
+            isMarkChosen: app.look.isChosen,
             local: app.type === "mcp-local",
             name: app.name,
             service: app.service,
@@ -153,6 +156,11 @@ export function accountWords(
         ? `${name} · ${account}`
         : name,
   };
+}
+
+/** Whether an account is one of several with a mark nobody has chosen, which connecting it offers to. */
+export function wantsMark(app: AppOfSlug | undefined): boolean {
+  return app?.shared === true && app.isMarkChosen !== true;
 }
 
 /**

@@ -42,6 +42,27 @@ function Window({
 const asana = { name: "Asana", slug: "asana", status: "connected" };
 
 it.each([
+  { label: "Edit account", others: ["asana-2"], what: "beside another" },
+  { label: undefined, others: [], what: "by itself" },
+])("offers to edit an account connected $what", async ({ label, others }) => {
+  const said = vi.spyOn(toast, "success");
+  said.mockClear();
+  served.apps = ["asana", ...others].map((slug) => ({
+    ...asana,
+    service: "asana",
+    slug,
+    type: "mcp",
+  }));
+  renderWithProviders(<Window openScreen={vi.fn()} slug="asana" />);
+  await vi.waitFor(() => {
+    expect(said).toHaveBeenCalled();
+  });
+  expect(said.mock.calls[0]?.[1]?.action).toEqual(
+    label === undefined ? undefined : expect.objectContaining({ label }),
+  );
+});
+
+it.each([
   [
     "an app",
     { ...asana, type: "mcp" },

@@ -1,7 +1,9 @@
+import { openEditAccount } from "@/client/atoms/edit-account-modal";
 import { AppLead } from "@/client/components/toast-leads";
 import {
   findApp,
   useAppsBySlug,
+  wantsMark,
 } from "@/client/components/window/apps-by-slug";
 import { type OpenAsk } from "@/client/components/window/open-ask";
 import { rpcClient } from "@/client/rpc/client";
@@ -10,6 +12,9 @@ import { useQuery } from "@tanstack/react-query";
 import { atom, useAtom } from "jotai";
 import { useEffect, useEffectEvent } from "react";
 import { toast } from "@/client/lib/toast";
+
+/** Offered as an account connects beside its service's others. */
+export const EDIT_ACCOUNT_LABEL = "Edit account";
 
 /** Where a sign-in page opens: the window's own browser, or the user's. */
 export type SignInDestination = "app" | "external";
@@ -68,6 +73,17 @@ export function useSignInLanding(
         const shown = appsBySlug.get(slug);
         const name = shown?.title ?? shown?.name ?? slug;
         toast.success(`Connected ${name}`, {
+          // In a chat the agent sees to its picture.
+          ...(!inChat &&
+            way === undefined &&
+            wantsMark(shown) && {
+              action: {
+                label: EDIT_ACCOUNT_LABEL,
+                onClick: () => {
+                  openEditAccount(base);
+                },
+              },
+            }),
           description:
             way !== undefined
               ? "Instrument can work in it without opening a tab."

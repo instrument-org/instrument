@@ -142,7 +142,12 @@ export type TabLocation =
       selected?: string;
     }
   | { kind: "newTab" }
-  | { kind: "page"; url: string };
+  | {
+      /** Whether the page is still on its way to the address, which a person typed (`useTypedLoad`), so nothing is known of the site there. */
+      isComing?: boolean;
+      kind: "page";
+      url: string;
+    };
 
 /**
  * The place the field shows, as the parts a person reads it in.

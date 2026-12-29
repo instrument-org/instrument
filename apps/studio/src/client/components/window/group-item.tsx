@@ -22,6 +22,7 @@ import {
   ActiveTabProvider,
   useIsActiveTab,
 } from "@/client/hooks/use-active-tab";
+import { useTypedLoad } from "@/client/hooks/use-typed-load";
 import { useSetAtom } from "jotai";
 import {
   type ReactNode,
@@ -227,6 +228,16 @@ export function GroupItem({
       browser?.open(url, { group, replacing: up });
     }
   };
+  const typedLoad = useTypedLoad(targetId);
+  /** A site named in the field over this tab, which the field goes on saying while a page there is on its way. */
+  const openTyped = (url: string) => {
+    if (page) {
+      windowTabs.startedOver(up.id);
+      typedLoad.load(page, url);
+    } else {
+      openHere(url);
+    }
+  };
   // Back walks what is up (the page's own history, the screen's trail),
   // then what the tab showed before it. The row's arrows and every step
   // asked of the page take these.
@@ -376,7 +387,7 @@ export function GroupItem({
           : {})}
       >
         <TabLocationRow
-          address={addressOfTab(up)}
+          address={typedLoad.url ?? addressOfTab(up)}
           canGoBack={canGoBack}
           canGoForward={canGoForward}
           {...(location.kind === "file"
@@ -394,7 +405,7 @@ export function GroupItem({
           location={location}
           onBack={goBack}
           onForward={goForward}
-          onSite={openHere}
+          onSite={openTyped}
           onVisit={visitHere}
           {...(versions
             ? { placeNote: <FileVersionsButton {...versions} /> }
@@ -495,14 +506,16 @@ export function GroupItem({
   if (up.kind === "page") {
     const filePath = pageFilePath;
     const pageLocation: TabLocation =
-      filePath === undefined
-        ? { kind: "page", url: up.url ?? "" }
-        : {
-            asPage: true,
-            kind: "file",
-            name: shownName(filePath),
-            path: filePath,
-          };
+      typedLoad.url !== undefined
+        ? { isComing: true, kind: "page", url: typedLoad.url }
+        : filePath === undefined
+          ? { kind: "page", url: up.url ?? "" }
+          : {
+              asPage: true,
+              kind: "file",
+              name: shownName(filePath),
+              path: filePath,
+            };
     return (
       <Bare
         anchorRef={anchorRef}

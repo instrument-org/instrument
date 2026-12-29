@@ -49,6 +49,7 @@ import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { ChartDonutIcon } from "@phosphor-icons/react/ChartDonut";
 import { CheckSquareIcon } from "@phosphor-icons/react/CheckSquare";
 import { CodeIcon } from "@phosphor-icons/react/Code";
+import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { LinkBreakIcon } from "@phosphor-icons/react/LinkBreak";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { useQuery } from "@tanstack/react-query";
@@ -229,7 +230,11 @@ export function TabLocationRow({
       address={address}
       isFolding
       isOnBar={isWords}
-      title={title || bookmarkTitleOf(location, iCloudApps)}
+      // The title is the page's still up, while the one typed is coming.
+      title={
+        (location.kind === "page" && location.isComing ? "" : title) ||
+        bookmarkTitleOf(location, iCloudApps)
+      }
     />
   );
   return (
@@ -632,7 +637,13 @@ function Field({
     });
     return (
       <>
-        {isExtensionPage ? (
+        {location.isComing ? (
+          // In the site control's place, and no control: what is known of a
+          // site, its connection above all, is known once its page is here.
+          <span className="-ml-1.5 grid size-6 shrink-0 place-items-center text-foreground/60">
+            <GlobeIcon aria-hidden className="size-3.5" />
+          </span>
+        ) : isExtensionPage ? (
           <ExtensionPageBadge url={location.url} />
         ) : (
           <SiteInfo

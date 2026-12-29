@@ -12,7 +12,7 @@ A page is a guide when its file has an `instrument-page` block saying so:
 </script>
 ```
 
-Main reads the block from the file on disk (`guideDeclaredIn`, `shared/guides.ts`), never from the page, so a page cannot claim to be a guide its file does not say. The `id` names the guide's progress and stays the same across versions of the file.
+Main reads the block from the file on disk (`guideDeclaredIn`, `shared/guides.ts`), never from the page, so a page cannot claim to be a guide its file does not say. Every local page a tab loads is read for one, in one pass, up to 16 MB, the most a page opened from its link may be. The `id` names the guide's progress and stays the same across versions of the file.
 
 ## The object
 

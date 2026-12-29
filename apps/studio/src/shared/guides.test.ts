@@ -28,6 +28,16 @@ describe("guideDeclaredIn", () => {
   ])("%s", (html, expected) => {
     expect(guideDeclaredIn(html)).toEqual(expected);
   });
+
+  // Every local page that loads is read on main, which waits for it.
+  it.each([
+    ["script tags left open", "<script "],
+    ["declarations with no end", `<script id="instrument-page">`],
+  ])("reads a page of %s in one pass", (_name, repeated) => {
+    const started = performance.now();
+    expect(guideDeclaredIn(repeated.repeat(50_000))).toBeNull();
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
 });
 
 describe("guideCallOf", () => {

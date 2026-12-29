@@ -621,6 +621,9 @@ export function serveGuides({
   });
 }
 
+/** How large a page is read for a guide's declaration, as large as a page opened from its link may be. */
+const MAX_GUIDE_BYTES = 16 * 1024 * 1024;
+
 /** The guide a guest's page declares in its file, when guides are on and it is a local file. */
 function guideOf(guest: WebContents): GuideBoot | null {
   if (!getWorkspaceFeatures().guides) {
@@ -631,6 +634,10 @@ function guideOf(guest: WebContents): GuideBoot | null {
     return null;
   }
   try {
+    // oxlint-disable-next-line studio/no-sync-file-check -- the size of the file read on the next line, for the same reason
+    if (fs.statSync(file).size > MAX_GUIDE_BYTES) {
+      return null;
+    }
     // oxlint-disable-next-line studio/no-sync-content-read -- the guest has just loaded this file, so its bytes are on disk, and the preload's boot asks synchronously
     return guideDeclaredIn(fs.readFileSync(file, "utf8"));
   } catch {

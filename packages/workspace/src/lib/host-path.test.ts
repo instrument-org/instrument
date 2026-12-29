@@ -9,6 +9,7 @@ import {
   insideAnyOf,
   namesStream,
   realHostPath,
+  storedAccents,
   withoutShellEscapes,
   withoutTrailingDots,
 } from "./host-path";
@@ -99,6 +100,24 @@ describe("realHostPath", () => {
       expect(realHostPath(`/System/Volumes/Data${target}`)).toBe(target);
     },
   );
+});
+
+describe.runIf(process.platform === "darwin")("storedAccents", () => {
+  const root = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "stored-accents-")),
+  );
+  const stored = path.join(root, "Cafe\u0301");
+  fs.mkdirSync(path.join(stored, "Menus"), { recursive: true });
+
+  afterAll(() => {
+    fs.rmSync(root, { force: true, recursive: true });
+  });
+
+  it("spells an accented folder as the disk does, above one named in another case, which stays", () => {
+    expect(storedAccents(path.join(root, "Caf\u00E9", "menus"))).toBe(
+      path.join(stored, "menus"),
+    );
+  });
 });
 
 // The system's resolver is stood in for, as it answers on Windows, over a

@@ -35,6 +35,37 @@ const settings = {
   dangerouslyAllowEveryFolder: false,
 };
 
+// A Mac opens one folder by its accented name composed or decomposed; other
+// systems open two.
+describe.each([
+  { asked: "Caf\u00E9", form: "decomposed", ruled: "Cafe\u0301" },
+  { asked: "Cafe\u0301", form: "composed", ruled: "Caf\u00E9" },
+])("a rule for a $form name, asked for the other way", ({ asked, ruled }) => {
+  const isOneFolder = process.platform === "darwin";
+
+  it.each([
+    ["never", "read", isOneFolder ? "never" : "allow"],
+    ["allow", "write", isOneFolder ? "allow" : "ask"],
+  ] as const)("holds %s on a Mac alone", (level, op, reached) => {
+    const rules = rulesFor({
+      home,
+      settings: {
+        ...settings,
+        folders: [
+          {
+            addedAt: new Date(0),
+            level,
+            path: AbsolutePathSchema.parse(inHome(ruled)),
+          },
+        ],
+      },
+    });
+    expect(
+      reachOf(rules, nodePath.join(inHome(asked), "a.txt"), op).level,
+    ).toBe(reached);
+  });
+});
+
 describe.runIf(process.platform === "darwin")("reachOf on a Mac", () => {
   const rules = rulesFor({
     grants: [

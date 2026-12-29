@@ -5,6 +5,7 @@ import { z } from "zod";
 import { recordAction } from "../../lib/actions/log";
 import { keepAnswersOf } from "../../lib/actions/read";
 import { getCurrentDate } from "../../lib/get-current-date";
+import { composedPath } from "../../lib/host-path";
 import { PERMISSION_LEVEL_WORDS } from "../../lib/screen-words";
 import { homeDataLayout } from "../../lib/workspace-layout";
 import { nativeSandboxOff, type SandboxOff } from "../../lib/native-sandbox";
@@ -287,7 +288,9 @@ const removeFolder = base
   .handler(async ({ context, input }) => {
     const updated = await updatePermissionSettings((settings) => ({
       ...settings,
-      folders: settings.folders.filter((f) => f.path !== input.path),
+      folders: settings.folders.filter(
+        (f) => composedPath(f.path) !== composedPath(input.path),
+      ),
     }));
     recordAction({ did: "removed", kind: "permission", path: input.path });
     return view(updated, context);

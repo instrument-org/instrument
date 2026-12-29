@@ -12,7 +12,7 @@ import { type ExecuteError, executeError } from "./execute-error";
 import { formatBytes } from "./format-bytes";
 import { normalizePath } from "./normalize-path";
 import { openReachedFile } from "./reached-fs";
-import { relativeWithin } from "./path-containment";
+import { shellPathWithin } from "./host-path";
 import {
   awaitOurBlocks,
   BLOCK_EVENT_WAIT_MS,
@@ -150,9 +150,9 @@ export async function toolFs(
   const home = shellPath(layout.rules.home);
 
   const inWorkFolder = (resolved: string) =>
-    relativeWithin(cwd, resolved) !== null;
+    shellPathWithin(cwd, resolved) !== null;
   const shown = (resolved: string) => {
-    const inside = relativeWithin(cwd, resolved);
+    const inside = shellPathWithin(cwd, resolved);
     return inside === null ? resolved : `.${inside}`;
   };
 

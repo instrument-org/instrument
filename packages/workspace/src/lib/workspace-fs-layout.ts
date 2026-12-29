@@ -41,15 +41,17 @@ import { absolutePathJoin } from "./absolute-path-join";
 import { VERSIONS_FOLDERS } from "./chat/versions-folder";
 import {
   canonicalizeThroughMissing,
+  hasTwoSpellings,
   hostPathWithin,
   insideAnyOf,
   realHostPath,
   realRoot,
+  shellPathWithin,
+  storedAccents,
   throughDriveOf,
 } from "./host-path";
 import { nativeCommandsSandboxed } from "./native-sandbox";
 import { normalizePath } from "./normalize-path";
-import { relativeWithin } from "./path-containment";
 import { pathExists } from "./path-exists";
 import { pathIsWithin } from "./path-is-within";
 import { ReadOnlyBaseFs } from "./read-only-base-fs";
@@ -268,6 +270,7 @@ export async function buildBashFs(
   // is refused, the skills it ships are read-only, and the chat's folder is
   // open.
   const { links, roots } = await mountRoots(layout);
+  const mountedAt: string[] = [];
   for (const mount of roots) {
     const readOnly = mount.readOnly && !holdsWritable(layout, mount);
     // Where the folder really is, which a filesystem over the disk compares
@@ -335,10 +338,14 @@ export async function buildBashFs(
       rules,
       spell: (hostPath) => shellPath(hostPath),
     });
+    // Named as the disk stores it, so a listing of the folder above names it
+    // once.
+    const shellRoot = storedAccents(mount.shellRoot);
+    mountedAt.push(shellRoot);
     fs.mount(
-      mount.shellRoot,
+      shellRoot,
       homeWalkBudget && folderHoldsAppData(mount.hostRoot)
-        ? homeWalkBudget.wrap(mounted, mount.shellRoot, (path) => {
+        ? homeWalkBudget.wrap(mounted, shellRoot, (path) => {
             // The chat's own folder walks at the sandbox's budget wherever
             // it sits, the home folder included.
             const inChat = hostPathWithin(
@@ -351,7 +358,12 @@ export async function buildBashFs(
     );
   }
 
-  return links.length > 0 ? linkedFs(fs, links) : fs;
+  // The shell finds the folder holding a path by its spelling alone, and a
+  // Mac finds a folder by its accented name composed or decomposed.
+  const accented = mountedAt.filter(hasTwoSpellings);
+  return links.length > 0 || accented.length > 0
+    ? linkedFs(fs, links, accented)
+    : fs;
 }
 
 /** A folder's name in the shell that leads through a link to another. */
@@ -364,16 +376,37 @@ interface FolderLink {
  * The shell's filesystem with each linked folder's name leading where the
  * link does, as the kernel follows it for a native program. Only the folder
  * named is followed, and what is there is the rules' to say at that path.
+ * A path into a folder of `accented`, mounts with an accented name, leads
+ * there whichever way its accents are composed (`shellPathWithin`).
  */
-function linkedFs(fs: IFileSystem, links: FolderLink[]): IFileSystem {
+function linkedFs(
+  fs: IFileSystem,
+  links: FolderLink[],
+  accented: readonly string[],
+): IFileSystem {
   const follow = (path: unknown): unknown => {
     if (typeof path !== "string") {
       return path;
     }
-    const link = links.find(
-      ({ from }) => path === from || path.startsWith(`${from}/`),
-    );
-    return link ? `${link.to}${path.slice(link.from.length)}` : path;
+    const through = (at: string, from: string, to: string) => {
+      const within = shellPathWithin(from, at);
+      return within === null ? null : within === "/" ? to : `${to}${within}`;
+    };
+    let followed = path;
+    for (const { from, to } of links) {
+      const led = through(path, from, to);
+      if (led !== null) {
+        followed = led;
+        break;
+      }
+    }
+    for (const root of accented) {
+      const led = through(followed, root, root);
+      if (led !== null) {
+        return led;
+      }
+    }
+    return followed;
   };
   return new Proxy(fs, {
     get(target, key, receiver) {
@@ -598,7 +631,7 @@ export function resolveHostPath(
 
   let best: null | { mount: WorkspaceFsMount; relative: string } = null;
   for (const mount of allMounts(layout)) {
-    const relative = relativeWithin(mount.shellRoot, normalized);
+    const relative = shellPathWithin(mount.shellRoot, normalized);
     if (relative === null) {
       continue;
     }
@@ -1109,7 +1142,8 @@ function layoutRules(
 }
 
 /**
- * The app's own data as a walk meets it, each folder where it really is:
+ * The app's own data as a walk meets it, each folder where it really is and
+ * spelled as the disk stores it:
  * the folders closed to the agent (`closed`), and the folders and files in
  * them its rules open again (`open`: the chat's work folder, what it was
  * sent, its handoff notes, the skills, the runtime's own folders). The
@@ -1126,7 +1160,7 @@ export function appDataBounds(layout: Pick<WorkspaceFsLayout, "rules">): {
 } {
   const closed = layout.rules.rules
     .filter((rule) => rule.appData && rule.deletedChat === undefined)
-    .map((rule) => realHostPath(rule.path));
+    .map((rule) => storedAccents(realHostPath(rule.path)));
   const deletedIn = new Map<string, ChatId[]>();
   for (const { deletedChat, path } of layout.rules.rules) {
     if (deletedChat !== undefined) {
@@ -1143,7 +1177,7 @@ export function appDataBounds(layout: Pick<WorkspaceFsLayout, "rules">): {
         !rule.dotEntries &&
         (rule.level === "allow" || rule.level === "readOnly"),
     )
-    .map((rule) => realHostPath(rule.path))
+    .map((rule) => storedAccents(realHostPath(rule.path)))
     .filter((opened) =>
       closed.some(
         (folder) =>
@@ -1154,7 +1188,10 @@ export function appDataBounds(layout: Pick<WorkspaceFsLayout, "rules">): {
   return {
     closed: [...new Set(closed)],
     deleted: new Map(
-      [...deletedIn].map(([folder, chats]) => [realHostPath(folder), chats]),
+      [...deletedIn].map(([folder, chats]) => [
+        storedAccents(realHostPath(folder)),
+        chats,
+      ]),
     ),
     open: [...new Set(open)],
   };
@@ -1421,8 +1458,10 @@ export function outsideFolderRefusal(
     !(unsandboxed && op === "write") &&
     (SHELL_PATH_DIRS.has(nodePath.posix.dirname(path)) ||
       (op === "read" && foundPrograms.has(path)) ||
-      allMounts(layout).some((mount) =>
-        mount.shellRoot.startsWith(`${path === "/" ? "" : path}/`),
+      allMounts(layout).some(
+        (mount) =>
+          (shellPathWithin(path === "/" ? "" : path, mount.shellRoot) ??
+            "/") !== "/",
       ))
   ) {
     return undefined;

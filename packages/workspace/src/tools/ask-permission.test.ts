@@ -5,6 +5,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { openAsks } from "../lib/chat/open-asks";
 import { grantFolder } from "../lib/chat/grants";
+import { setDenied } from "../lib/permissions/denials";
 import { ChatWrites } from "../lib/chat-writes";
 import { sessionOfChat } from "../lib/record-folders";
 import { ChatIdSchema } from "../schemas/chat-id";
@@ -228,6 +229,35 @@ describe("ask_permission", () => {
     );
     expect(await openAsks(chatId)).toEqual([]);
   });
+
+  it.runIf(process.platform === "darwin")(
+    "asks once for a folder named by each spelling of its accents, and not again once allowed",
+    async () => {
+      const chatId = await chatNamed("ask-permission-accents");
+      mkdirSync(path.join(home, "Desktop", "Cafe\u0301"), { recursive: true });
+      await ask(chatId, "folder", "~/Desktop/Cafe\u0301");
+      await ask(chatId, "folder", "~/Desktop/Caf\u00E9");
+      expect(await openAsks(chatId)).toHaveLength(1);
+
+      await setDenied(
+        chatId,
+        "folder",
+        path.join(home, "Desktop", "Cafe\u0301"),
+        true,
+      );
+      expect((await ask(chatId, "folder", "~/Desktop/Caf\u00E9")).state).toBe(
+        "refused",
+      );
+
+      // A card's yes takes back the not now, whichever way each is spelled.
+      const target = path.join(home, "Desktop", "Caf\u00E9");
+      await setDenied(chatId, "folder", target, false);
+      await grantFolder({ chatId, path: target, source: "card" });
+      expect(
+        (await ask(chatId, "folder", "~/Desktop/Cafe\u0301/a.md")).state,
+      ).toBe("allowed");
+    },
+  );
 
   it("refuses an app this computer does not have", async () => {
     const { chatId } = createMockChatConfig(

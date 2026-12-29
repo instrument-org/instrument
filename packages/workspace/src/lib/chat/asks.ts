@@ -32,6 +32,7 @@ import { StoreId } from "../../schemas/store-id";
 import { publisher } from "../../rpc/publisher";
 import { createWriteQueue } from "../create-write-queue";
 import { getCurrentDate } from "../get-current-date";
+import { composedPath } from "../host-path";
 import { askLine, type ChooseQuestion } from "../choose-call";
 import { askTargetName, siteOf } from "../permissions/ask-target";
 import { endsAsSignInPlace, isInPasswordsPlace } from "../permissions/places";
@@ -293,7 +294,7 @@ export async function recordAsk(
         ask.device === thisDevice() &&
         ask.kind === "permission" &&
         ask.on === kind &&
-        ask.target === target &&
+        composedPath(ask.target) === composedPath(target) &&
         ask.automation === system?.automation,
     );
     asker.signal?.throwIfAborted();
@@ -764,7 +765,9 @@ async function otherChatsAllowing(
       id !== chatId &&
       (on === "folder"
         ? held.grants.some(
-            (grant) => grant.kind !== "file" && grant.path === target,
+            (grant) =>
+              grant.kind !== "file" &&
+              composedPath(grant.path) === composedPath(target),
           )
         : held.appGrants.some(
             (grant) => grant.app.toLowerCase() === target.toLowerCase(),

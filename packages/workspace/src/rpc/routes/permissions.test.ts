@@ -190,6 +190,31 @@ it("keeps a folder rule for a folder inside a place", async () => {
   expect(settings.folders.map((f) => f.path)).toEqual([folder]);
 });
 
+it.runIf(process.platform === "darwin")(
+  "keeps one rule for a folder set by each spelling of its accents, and removes it by either",
+  async () => {
+    const context = { context: createContext() };
+    const composed = AbsolutePathSchema.parse("/Volumes/Caf\u00E9");
+    const decomposed = AbsolutePathSchema.parse("/Volumes/Cafe\u0301");
+    await call(
+      permissions.setFolder,
+      { level: "allow", path: composed },
+      context,
+    );
+    await call(
+      permissions.setFolder,
+      { level: "never", path: decomposed },
+      context,
+    );
+    expect((await readPermissionSettings()).folders).toMatchObject([
+      { level: "never", path: composed },
+    ]);
+
+    await call(permissions.removeFolder, { path: decomposed }, context);
+    expect((await readPermissionSettings()).folders).toEqual([]);
+  },
+);
+
 it("resets every rule, and what every chat was allowed, to a new install's", async () => {
   const context = { context: createContext() };
   await call(

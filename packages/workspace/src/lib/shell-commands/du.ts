@@ -4,8 +4,7 @@ import fs from "node:fs/promises";
 import nodePath from "node:path";
 import { Worker } from "node:worker_threads";
 
-import { hostPathWithin, realHostPath } from "../host-path";
-import { relativeWithin } from "../path-containment";
+import { hostPathWithin, realHostPath, shellPathWithin } from "../host-path";
 import { ruleRefusal } from "../permissions/rules-fs";
 import { reachOf } from "../permissions/rules";
 import { macosGuardedHomeFolders } from "../permissions/macos";
@@ -403,7 +402,7 @@ function resolveOperand(
   // Its mounts are listed as its children when they sit directly inside it;
   // anything deeper is left to just-bash, which knows the whole tree.
   const inside = [layout.chat, ...otherFolders(layout), ...layout.temp].filter(
-    (mount) => relativeWithin(path, mount.shellRoot) !== null,
+    (mount) => shellPathWithin(path, mount.shellRoot) !== null,
   );
   // A folder outside every mount that holds none is measured on the disk,
   // as the shell reads it there, where the rules allow reading it.
@@ -415,7 +414,7 @@ function resolveOperand(
     return { display, hostPath: whereItIs(hostPathOf(path)), kind: "path" };
   }
   const direct = inside.filter((mount) => {
-    const relative = relativeWithin(path, mount.shellRoot);
+    const relative = shellPathWithin(path, mount.shellRoot);
     return relative !== null && /^\/[^/]+$/.test(relative);
   });
   if (direct.length === 0 || direct.length !== inside.length) {
@@ -557,8 +556,13 @@ function child(display, name) {
   return display === "/" ? "/" + name : display.replace(/\/+$/, "") + "/" + name;
 }
 
+// As foldPath in host-path.ts does.
 const fold = (hostPath) =>
-  windows || process.platform === "darwin" ? hostPath.toLowerCase() : hostPath;
+  windows
+    ? hostPath.toLowerCase()
+    : process.platform === "darwin"
+      ? hostPath.normalize("NFC").toLowerCase()
+      : hostPath;
 const closed = new Set(bounds.closed.map(fold));
 const open = bounds.open.map(fold);
 const named = new Set(bounds.named.map(fold));

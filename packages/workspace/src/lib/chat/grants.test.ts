@@ -48,6 +48,24 @@ describe("grantFolder", () => {
     expect(await chatGrants(chatId)).toEqual([first]);
   });
 
+  it.runIf(process.platform === "darwin")(
+    "keeps one grant for a folder granted by each spelling of its accents",
+    async () => {
+      const first = await grantFolder({
+        chatId,
+        path: path.join(root, "Caf\u00E9"),
+        source: "attached",
+      });
+      await grantFolder({
+        chatId,
+        path: path.join(root, "Cafe\u0301"),
+        source: "card",
+      });
+
+      expect(await chatGrants(chatId)).toEqual([first]);
+    },
+  );
+
   // A file's grant opens its own path only, so kept for a folder now at that
   // path it would leave every later yes opening nothing.
   it("takes the place of a file's grant at the same path", async () => {

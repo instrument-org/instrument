@@ -5,9 +5,8 @@ import { cluster } from "radashi";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { shellSpelledSlashedPaths } from "../filter-shell-output";
-import { hostPathWithin, realHostPath } from "../host-path";
+import { hostPathWithin, realHostPath, shellPathWithin } from "../host-path";
 import { nativeCommandsSandboxed } from "../native-sandbox";
-import { isAtOrUnder } from "../path-containment";
 import { RG_DISK_PATH } from "../ripgrep";
 import {
   appDataBounds,
@@ -380,13 +379,15 @@ function bridgePathArgs(
       bridged.push(arg);
       continue;
     }
-    const owner = roots.find((root) => isAtOrUnder(root, named));
+    const owner = roots.find((root) => shellPathWithin(root, named) !== null);
     if (!owner) {
       // A path outside every folder the chat reaches is refused here the
       // way the shell's own commands refuse it, and asked for the same way,
       // rather than read by the real binary the rules hold to less.
       const resolved = resolvePath(named);
-      const refusal = roots.some((root) => isAtOrUnder(root, resolved))
+      const refusal = roots.some(
+        (root) => shellPathWithin(root, resolved) !== null,
+      )
         ? operandRefusal(layout, resolved)
         : outsideFolderRefusal(layout, resolved, "read");
       if (refusal) {

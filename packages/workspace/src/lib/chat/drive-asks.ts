@@ -35,7 +35,11 @@ import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { createWriteQueue } from "../create-write-queue";
 import { getCurrentDate } from "../get-current-date";
-import { canonicalizeThroughMissing, hostPathWithin } from "../host-path";
+import {
+  canonicalizeThroughMissing,
+  composedPath,
+  hostPathWithin,
+} from "../host-path";
 import { appBundleId, grantApp } from "../permissions/apps";
 import { setDenied } from "../permissions/denials";
 import {
@@ -1877,6 +1881,8 @@ export function withFolderLevel(
   folder: AbsolutePath,
   level: Level,
 ): PermissionSettings {
+  const isFolder = (held: { path: string }) =>
+    composedPath(held.path) === composedPath(folder);
   for (const place of placePaths()) {
     const [only, ...others] = place.paths;
     if (
@@ -1888,16 +1894,16 @@ export function withFolderLevel(
     ) {
       return {
         ...settings,
-        folders: settings.folders.filter((f) => f.path !== folder),
+        folders: settings.folders.filter((f) => !isFolder(f)),
         places: { ...settings.places, [place.id]: level },
       };
     }
   }
-  const known = settings.folders.find((f) => f.path === folder);
+  const known = settings.folders.find(isFolder);
   return {
     ...settings,
     folders: known
-      ? settings.folders.map((f) => (f.path === folder ? { ...f, level } : f))
+      ? settings.folders.map((f) => (isFolder(f) ? { ...f, level } : f))
       : [
           ...settings.folders,
           { addedAt: getCurrentDate(), level, path: folder },

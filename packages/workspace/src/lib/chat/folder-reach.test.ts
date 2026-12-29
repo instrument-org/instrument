@@ -126,6 +126,20 @@ describe("folderReach", () => {
     expect(mounts.slice(2)).toEqual([elsewhere, recipes]);
   });
 
+  it.runIf(process.platform === "darwin")(
+    "reaches a folder sent and in the project once, by either spelling of its accents",
+    async () => {
+      world.projects = [project("Cooking", ["/Volumes/Cafe\u0301"])];
+      world.tagged = "top_Cooking";
+
+      const mounts = await reach(
+        granted({ at: 1, path: "/Volumes/Caf\u00E9" }),
+      );
+
+      expect(mounts.slice(2)).toEqual(["/Volumes/Caf\u00E9"]);
+    },
+  );
+
   // A project's folder arrives after the folders already sent.
   it("puts a project's folder after the folders sent, namesakes included", async () => {
     const otherArchive = path.resolve(path.sep, "Volumes", "Old", "Archive");

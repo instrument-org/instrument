@@ -61,9 +61,11 @@ jobs:
     steps:
       # Defender scans every file pnpm unpacks and every file a test writes,
       # and the workspace suite writes a great many. The runner is thrown away
-      # after the job, so the scan protects nothing here.
+      # after the job, so the scan protects nothing here. A runner whose
+      # Defender service is down refuses the setting, and runs the tests anyway.
       - if: runner.os == 'Windows'
         name: Stop Defender scanning files as they are written
+        continue-on-error: true
         run: Set-MpPreference -DisableRealtimeMonitoring $true
         shell: pwsh
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2

@@ -11,6 +11,7 @@ import {
   finderPlacesWidthAtom,
 } from "@/client/atoms/window";
 import { FileSystem } from "@/client/components/extend/file-system";
+import { pathParent } from "@/client/components/extend/file-system-paths";
 import type {
   FileSystemHandle,
   FileSystemItem,
@@ -452,23 +453,29 @@ export function ComputerPage({
   const folderOnScreenPath = isFolderless
     ? undefined
     : (currentListing?.path ?? hostPathOf(onScreen, rootHostPath ?? root));
-  // The room on the disk the folder is on, for the status bar, read again
-  // whenever the folder's listing changes, since what changed it took or
-  // gave back space.
+  // The room on the disk of the folder the status bar counts, which in the
+  // columns is the one the selection is in. Asked with the folder's listing
+  // rather than after it, so the two are said together, and read again
+  // whenever that listing changes, since what changed it took or gave back
+  // space.
+  const countedFolder =
+    view === "columns" && selectedPath !== null
+      ? pathParent(selectedPath)
+      : onScreen;
+  const countedListing = listingOf(countedFolder);
   const freeSpace = useQuery(
     rpcClient.workspace.computer.freeSpace.queryOptions({
-      input:
-        currentListing === undefined
-          ? skipToken
-          : { path: currentListing.path },
+      input: isFolderless
+        ? skipToken
+        : { path: hostPathOf(countedFolder, rootHostPath ?? root) },
     }),
   );
   const { refetch: readFreeSpace } = freeSpace;
   useEffect(() => {
-    if (currentListing !== undefined) {
+    if (countedListing !== undefined) {
       void readFreeSpace({ cancelRefetch: false });
     }
-  }, [currentListing, readFreeSpace]);
+  }, [countedListing, readFreeSpace]);
 
   // The screen's own frame, which says whether a key was pressed in the folder.
   const frameRef = useRef<HTMLDivElement | null>(null);
@@ -551,8 +558,8 @@ export function ComputerPage({
 
   // A search in the columns lists its results in a table instead.
   const areColumnsDrawn = view === "columns" && !query;
-  // A folder's listing read before it is opened, unless reading it would
-  // have macOS ask the person first.
+  // A folder's listing and its disk's free space read before it is opened,
+  // unless reading it would have macOS ask the person first.
   const readAhead = (prefix: string) => {
     if (isRecents || macosAsksFirst(hostPathOf(prefix))) {
       return;
@@ -562,6 +569,11 @@ export function ComputerPage({
         { id: WINDOW_ID, path: hostPathOf(prefix) },
         { staleMs: REFRESH_MS },
       ),
+    );
+    void queryClient.prefetchQuery(
+      rpcClient.workspace.computer.freeSpace.queryOptions({
+        input: { path: hostPathOf(prefix, rootHostPath ?? root) },
+      }),
     );
   };
   const isDropOpen = !isRecents && settled;
@@ -986,10 +998,11 @@ export function ComputerPage({
                             }
                           : undefined
                       }
-                      {...(freeSpace.data === undefined ||
-                      freeSpace.data === null
-                        ? {}
-                        : { freeSpace: freeSpace.data })}
+                      {...(!isFolderless && freeSpace.isPending
+                        ? { freeSpace: null }
+                        : typeof freeSpace.data === "number"
+                          ? { freeSpace: freeSpace.data }
+                          : {})}
                       getHostPath={(item) => hostPathOfItem(item) || undefined}
                       {...(keptPaths.size === 0
                         ? {}

@@ -14,17 +14,18 @@ import type { FileSystemProps } from "./file-system-types";
 export function FileSystemStatusBar({
   count,
   freeSpace,
+  isPending,
   partialFolder,
-  searchPending,
   selected,
 }: {
   count: number;
   freeSpace: FileSystemProps["freeSpace"];
+  /** The folder or the search is still being read, whose count would be part of one: no count is shown. */
+  isPending: boolean;
   partialFolder: FileSystemProps["partialFolder"];
-  /** A search still being read, whose count would be part of one: no count is shown. */
-  searchPending: boolean;
   selected: number;
 }) {
+  const isBlank = isPending || freeSpace === null;
   const counted = count.toLocaleString(displayLocale);
   const listed =
     selected > 0
@@ -37,14 +38,14 @@ export function FileSystemStatusBar({
       className="flex h-6 shrink-0 items-center justify-center gap-2 border-t px-3 text-xs text-muted-foreground tabular-nums"
       data-file-system-status=""
     >
-      {searchPending ? null : (
+      {isBlank ? null : (
         <span className="truncate">
           {freeSpace === undefined
             ? listed
             : `${listed}, ${formatFreeSpace(freeSpace)} ${osConventions().freeSpaceWord}`}
         </span>
       )}
-      {partialFolder && !searchPending ? (
+      {partialFolder && !isBlank ? (
         <button
           className="shrink-0 text-foreground hover:underline"
           onClick={partialFolder.action.onPress}

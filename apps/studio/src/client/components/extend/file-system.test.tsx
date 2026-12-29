@@ -109,6 +109,29 @@ describe("FileSystem", () => {
     },
   );
 
+  // The count is centered, so one that lands and is then added to moves.
+  it("says nothing in the status bar until it can say all of it", () => {
+    const status = () =>
+      document.querySelector("[data-file-system-status]")?.textContent;
+    const listing = { defaultView: "table", items: FILES } as const;
+    const { rerender } = renderWithProviders(
+      <FileSystem
+        {...listing}
+        freeSpace={5_000_000_000}
+        items={[]}
+        pendingFolders={new Set([""])}
+      />,
+    );
+    expect(status()).toBe("");
+    rerender(<FileSystem {...listing} freeSpace={null} />);
+    expect(status()).toBe("");
+    rerender(<FileSystem {...listing} freeSpace={5_000_000_000} />);
+    expect(status()).toMatch(/^5 items, 5.* available$/);
+    // A disk that does not say leaves the count.
+    rerender(<FileSystem {...listing} />);
+    expect(status()).toBe("5 items");
+  });
+
   it("says a folder read with nothing in it is empty", () => {
     renderWithProviders(<FileSystem defaultView="table" items={[]} />);
 
@@ -1226,7 +1249,9 @@ describe("FileSystem", () => {
       );
 
       expect(screen.queryByText(/Nothing here/)).toBeNull();
-      expect(document.querySelector("[data-file-system-status]")).toBeNull();
+      expect(
+        document.querySelector("[data-file-system-status]")?.textContent,
+      ).toBe("");
     });
 
     it("offers a common kind the folder lacks by a word typed, and narrows to it", () => {

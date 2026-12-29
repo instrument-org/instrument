@@ -2102,7 +2102,7 @@ export function FileSystem({
         </div>
         {shownView === "list" ? listBeside : null}
       </div>
-      {currentUnreadable === null && !isLoadingCurrentFolder ? (
+      {currentUnreadable === null ? (
         <FileSystemStatusBar
           count={
             shownView === "table" && isViewShown && listedCount !== null
@@ -2118,8 +2118,11 @@ export function FileSystem({
           // Search results are from every folder under this one, and so
           // from any disk mounted there.
           freeSpace={isSearching ? undefined : freeSpace}
+          isPending={
+            isLoadingCurrentFolder ||
+            (isSearching && searchResultsPending === true)
+          }
           partialFolder={partialFolder}
-          searchPending={isSearching && searchResultsPending === true}
           selected={selectedPaths.length}
         />
       ) : null}

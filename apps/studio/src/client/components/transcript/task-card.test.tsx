@@ -157,24 +157,15 @@ describe("TaskCardRow for a task sent more work", () => {
     expect(document.body.textContent).toBe("Starting2s");
   });
 
-  it("marks a first card the chat sent on from mid-step as continued below", () => {
-    const isContinued = (task: ChildTask) => {
-      renderBoth(task);
-      const mark = within(screen.getByTestId("first")).queryByRole("img", {
-        name: "Continued below",
-      });
-      cleanup();
-      return mark !== null;
-    };
+  it("goes on in the first card when a send mid-step has no card of its own", () => {
     const busy = resumed(true);
     const [first, ...rest] = busy.slices;
-    expect({
-      finished: isContinued(busy),
-      handedOn: isContinued({
+    expect(
+      renderBoth({
         ...busy,
         slices: first ? [{ ...first, handedOn: true }, ...rest] : rest,
-      }),
-    }).toStrictEqual({ finished: false, handedOn: true });
+      }).first,
+    ).toBe("Reading 2025 plansPricing40s");
   });
 });
 

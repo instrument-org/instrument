@@ -59,6 +59,7 @@ import {
   RevisedMessagesContext,
 } from "./message-edit-sources";
 import { KeptOpen, KeptOpenContext, useKeptOpen } from "./kept-open";
+import { type MovedCardsCache, withoutMovedCards } from "./moved-task-cards";
 import { gapBetween, type RowKind, TURN_GAP } from "./row-gaps";
 import { RunningLine } from "./running-line";
 import { runningLineItems, type VideoSpacePlaces } from "./running-work";
@@ -66,6 +67,7 @@ import { ScheduleLine } from "./schedule-line";
 import {
   useIsCardAway,
   useRunningWork,
+  useTasks,
   useVideoIdsInTheMaking,
 } from "./transcript-data";
 import { firstKindOf, TurnView } from "./turn-view";
@@ -156,7 +158,8 @@ export function Transcript({
   const [ownKeptOpen] = useState(() => new KeptOpen());
   const keptOpen = givenKeptOpen ?? ownKeptOpen;
   const videosInTheMaking = useVideoIdsInTheMaking();
-  const turns = turnsOf(
+  const [movedCards] = useState<MovedCardsCache>(() => new WeakMap());
+  const recorded = turnsOf(
     messages,
     {
       isRunning,
@@ -166,6 +169,7 @@ export function Transcript({
     },
     cache,
   );
+  const turns = withoutMovedCards(recorded, useTasks(), movedCards);
   // What each turn is drawn with keeps its object while it is equal, so a
   // token streaming into the last reply leaves every other turn's memo whole.
   const [kept] = useState<KeptPerTurn>(() => ({

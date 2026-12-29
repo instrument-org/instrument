@@ -53,9 +53,12 @@ function pictureWorker(start: PictureWorkerFactory): Worker {
     }
   });
   const endAll = (why: string, cause?: Error) => {
-    if (worker === started) {
-      worker = undefined;
+    // One that threw ends twice, its error and then its exit, by when the
+    // jobs waiting may be another worker's.
+    if (worker !== started) {
+      return;
     }
+    worker = undefined;
     for (const [id, job] of waiting) {
       waiting.delete(id);
       job.reject(new Error(why, { cause }));

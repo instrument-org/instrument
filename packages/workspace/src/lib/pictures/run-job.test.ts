@@ -117,6 +117,32 @@ describe("runPictureJob", () => {
     expect(reports).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves the next worker's jobs be when the one that threw exits", async () => {
+    // The first throws on its job; each one after answers its own.
+    setPictureWorkerFactory((options) => {
+      const worker = new Worker(
+        started.length === 0
+          ? `require("node:worker_threads").parentPort.on("message", () => {
+              throw new RangeError("planted");
+            });`
+          : `const { parentPort } = require("node:worker_threads");
+            parentPort.on("message", ({ id }) => {
+              parentPort.postMessage({ id, output: "done" });
+            });`,
+        { ...options, eval: true },
+      );
+      started.push(worker);
+      return worker;
+    });
+    const job = () =>
+      runPictureJob("png", { data: new Uint8Array(), height: 1, width: 1 });
+
+    const again = job().catch(() => job());
+
+    await expect(again).resolves.toBe("done");
+    expect(started).toHaveLength(2);
+  });
+
   it("draws each page of a PDF with its size, color and ink", async () => {
     inWorker();
     const pdf = drawnPdf([

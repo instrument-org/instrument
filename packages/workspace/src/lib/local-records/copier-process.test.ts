@@ -9,7 +9,12 @@ import { stuckFile } from "../../test/helpers/stuck-file";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { recordLine } from "../records/record";
 import { DEVICE_A, DEVICE_B, header, sessionId } from "../records/test-records";
-import { type CopierConnection, CopierClient } from "./copier-client";
+import {
+  type CopierClientOptions,
+  type CopierConnection,
+  CopierClient,
+} from "./copier-client";
+import { type CopierUncaught } from "./copier-protocol";
 import { spawnCopier } from "./copier-process";
 import { localRecordsLayout } from "./local-layout";
 
@@ -34,13 +39,19 @@ const dataDir = (...parts: string[]) =>
 const machineDir = () => path.join(dir.path, "machine");
 
 /** The copier process and main's client, with the connection running now. */
-function startCopier() {
+function startCopier({
+  nodeArgs = [],
+  ...options
+}: { nodeArgs?: string[] } & Pick<
+  CopierClientOptions,
+  "onError" | "onUncaught"
+> = {}) {
   let current: CopierConnection | undefined;
   let exited = Promise.resolve();
   const client = new CopierClient({
     connect: () => {
       const connection = spawnCopier({
-        args: ["--import", "tsx", ENTRY],
+        args: ["--import", "tsx", ...nodeArgs, ENTRY],
         command: process.execPath,
         start: {
           device: DEVICE_A,
@@ -61,6 +72,7 @@ function startCopier() {
     folderDataDir: dataDir(),
     machineDir: machineDir(),
     restartDelaysMs: [0],
+    ...options,
   });
   client.start();
   // Windows keeps a killed process's files open until it has exited, and
@@ -238,6 +250,44 @@ describe("the copier's process", { timeout: 60_000 }, () => {
     client.stop();
     await Promise.all(exits);
     expect(errors).toHaveLength(1);
+  });
+
+  it("tells main of an error nothing in it caught, with its type and stack, a few times where it repeats", async () => {
+    // Throws in one place ten times once the copier listens for it.
+    const planted = `
+      const timer = setInterval(() => {
+        if (process.listenerCount("uncaughtException") === 0) return;
+        clearInterval(timer);
+        for (let n = 0; n < 10; n++) {
+          setImmediate(function throwPlanted() { throw new TypeError("planted " + n); });
+        }
+      }, 10);`;
+    const errors: unknown[] = [];
+    const uncaught: CopierUncaught[] = [];
+    const { client } = startCopier({
+      nodeArgs: [
+        "--import",
+        `data:text/javascript,${encodeURIComponent(planted)}`,
+      ],
+      onError: (error) => errors.push(error),
+      onUncaught: (each) => uncaught.push(each),
+    });
+
+    await until(() => uncaught.length >= 5, 20_000);
+    // Answered after everything the copier sent before it.
+    await client.settled();
+    expect(uncaught).toHaveLength(5);
+    expect(uncaught[0]).toMatchObject({
+      error: {
+        stack: expect.stringContaining("throwPlanted"),
+        type: "TypeError",
+        value: "planted 0",
+      },
+      heldBack: 0,
+      mechanism: "uncaughtException",
+      process: { name: "records-copier" },
+    });
+    expect(errors).toEqual([]);
   });
 
   it.skipIf(process.platform === "win32")(

@@ -6,7 +6,7 @@ import { convertHTMLToMarkdown } from "./html-markdown.ts";
 /** What `htmlToMarkdown` hands the worker, and what the worker answers. */
 export type HtmlToMarkdownAnswer =
   | { markdown: string; ok: true }
-  | { error: string; ok: false };
+  | { error: Error; ok: false };
 
 // Converts one page and answers. The converter reads a page in one pass, but
 // a page it handles badly would hold the workspace host's thread, and every
@@ -24,7 +24,7 @@ if (parentPort) {
     };
   } catch (error) {
     answer = {
-      error: error instanceof Error ? error.message : String(error),
+      error: error instanceof Error ? error : new Error(String(error)),
       ok: false,
     };
   }

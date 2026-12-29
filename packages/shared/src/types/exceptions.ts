@@ -1,4 +1,4 @@
-import type { Breadcrumb } from "../exceptions/schema";
+import type { Breadcrumb, EventContexts } from "../exceptions/schema";
 
 /**
  * What the code capturing an exception knows about it, beyond the error
@@ -22,12 +22,22 @@ export type CaptureContext = {
   data?: Record<string, unknown>;
   /** False for what only a global handler caught. Defaults to true. */
   handled?: boolean;
+  /**
+   * How many more of it went unreported since the last one reported, held
+   * back by a repeat limit (`createFaultGate`); the event counts them.
+   */
+  heldBack?: number;
   /** `fatal` for a process that ended. Defaults to `error`. */
   level?: "error" | "fatal";
   /** How it was caught: `rpc`, `error-boundary`, `uncaughtException`, ... */
   mechanism?: string;
   messageId?: string;
   modelId?: string;
+  /**
+   * The process the error was thrown in, where that is not the one building
+   * the event (`processContext`).
+   */
+  process?: EventContexts["process"];
   providerId?: string;
   /** The RPC procedure that threw, dotted: `chats.send`. */
   rpcPath?: string;

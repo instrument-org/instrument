@@ -70,6 +70,21 @@ describe("serveWindowPort", () => {
     await ending;
   });
 
+  it("warns of a procedure with too many streams open to the window", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const window = windowPort(7);
+
+    for (let row = 0; row < 51; row++) {
+      await window.client.workspace.browser.live.inUse();
+    }
+
+    expect(warn.mock.calls).toEqual([
+      [
+        "RPC streams: workspace.browser.live.inUse has 51 streams open to window 7 (51 open in all)",
+      ],
+    ]);
+  });
+
   it("sends main a window call's fault, named by its path", async () => {
     const captured: { error: unknown; rpcPath: unknown }[] = [];
     onTestFinished(

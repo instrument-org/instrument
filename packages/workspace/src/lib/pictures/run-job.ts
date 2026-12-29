@@ -6,6 +6,7 @@ import {
   type PictureJobKind,
   type PictureJobs,
 } from "./jobs";
+import { report } from "../reporter";
 import { type PictureJobAnswer, type PictureJobMessage } from "./worker";
 
 /**
@@ -46,22 +47,26 @@ function pictureWorker(start: PictureWorkerFactory): Worker {
       started.unref();
     }
     if ("error" in answer) {
-      job?.reject(new Error(answer.error));
+      job?.reject(answer.error);
     } else {
       job?.resolve(answer.output);
     }
   });
-  const endAll = (why: string) => {
+  const endAll = (why: string, cause?: Error) => {
     if (worker === started) {
       worker = undefined;
     }
     for (const [id, job] of waiting) {
       waiting.delete(id);
-      job.reject(new Error(why));
+      job.reject(new Error(why, { cause }));
     }
   };
   started.on("error", (error: Error) => {
-    endAll(`The picture worker stopped: ${error.message}`);
+    if (waiting.size === 0) {
+      // No job is there to fail with it.
+      report(error, { handled: false, mechanism: "worker" });
+    }
+    endAll(`The picture worker stopped: ${error.message}`, error);
   });
   started.on("exit", () => {
     endAll("The picture worker stopped");

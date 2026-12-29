@@ -17,7 +17,7 @@ export interface PictureJobMessage<K extends PictureJobKind = PictureJobKind> {
 
 /** What the picture worker answers a job: its output, or why there is none. */
 export type PictureJobAnswer =
-  | { error: string; id: number }
+  | { error: Error; id: number }
   | { id: number; output: unknown };
 
 // The worker `runPictureJob` starts and keeps: it decodes, joins, masks and
@@ -38,7 +38,7 @@ if (port) {
       },
       (error: unknown) => {
         port.postMessage({
-          error: error instanceof Error ? error.message : String(error),
+          error: error instanceof Error ? error : new Error(String(error)),
           id: message.id,
         } satisfies PictureJobAnswer);
       },

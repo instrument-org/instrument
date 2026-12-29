@@ -8,7 +8,9 @@ Whether any procedure besides the one that prompted this sends a window far more
 
 ## The signal
 
-Three warnings in the main log, scope `rpc`, at most one of each per procedure per hour, through the alarm gate every such warning shares (`packages/shared/src/alarms.ts`), which also stops at 40 alarm lines a launch and then logs one line saying the rest are held back:
+Main and the workspace's host each serve a window a port of its own, `workspace.*` on the host's and every other procedure on main's, and hold what they send to the same limits ([`rpc-payload-alarms.ts`](../../packages/shared/src/rpc-payload-alarms.ts)). A window's stream counts are per port: 200 open streams is 200 of main's or 200 of the host's.
+
+Three warnings in the main log, scope `rpc` for main's port and `workspaceHost` for the host's, at most one of each per procedure per hour, through the alarm gate every such warning in a process shares (`packages/shared/src/alarms.ts`), which also stops at 40 alarm lines a launch of that process and then logs one line saying the rest are held back:
 
 - `RPC payload: <procedure> sent <N> MB in one message to window <id> (<n> messages, <M> MB in the last minute)`: one message over 1 MB. A procedure that sends a whole collection, a file or a picture as one answer.
 - `RPC payload: <procedure> sent <N> MB in <n> messages to window <id> within a minute`: one procedure sent one window over 10 MB within a rolling minute, in messages of any size. A stream that resends what it already sent.
@@ -19,9 +21,9 @@ Two more, about open streams, under the same gate:
 - `RPC streams: <procedure> has <n> streams open to window <id> (<m> open in all)`: more than 50 streams of one procedure open in one window at once. A subscription made per row, link or tab instead of once.
 - `RPC streams: window <id> has <n> streams open, past <level> (most: <procedure> <n>, ...)`: a window's open streams passed 200, and again each time they pass a doubling of it (400, 800, ...), naming the three procedures with the most open. Streams that open and never end. Each level warns once a window, so a window that drops below a level and climbs back over it says nothing new.
 
-A stream is open from the response that opens it until its done or error event, the window's abort, or the port closing. Streams are followed apart from the thousand unanswered calls, so a burst of requests never hides one. Past 4,000 open in a window, the one opened first stops being followed but stays counted as open, since nothing said it ended, and what it sends later counts as `(unknown)`.
+A stream is open from the response that opens it until its done or error event, the window's abort, or the port closing. On main's port, streams are followed apart from the thousand unanswered calls, so a burst of requests never hides one. Past 4,000 open in a window, the one opened first stops being followed but stays counted as open, since nothing said it ended, and what it sends later counts as `(unknown)`.
 
-`<procedure>` is the dotted path (`workspace.chats.live.rows`). `(unknown)` means the message's call was not one the meter had seen start, such as a call older than the thousand calls a window's meter follows. Sizes are each frame's string length, which for oRPC's JSON is its size in bytes give or take non-ASCII text. KB and MB here are thousands and millions of bytes. A launch with none of these lines sent no procedure past any limit.
+`<procedure>` is the dotted path (`workspace.chats.live.rows`). `(unknown)` means the message's call was not one the meter had seen start, such as a call older than the thousand calls a window's meter follows. On main's port sizes are each frame's string length, which for oRPC's JSON is its size in bytes give or take non-ASCII text; on the host's, whose messages are structured clones, they are an estimate of the values sent (`estimatedBytes`). The host never says `(unknown)`, since it counts each call where it answers it. KB and MB here are thousands and millions of bytes. A launch with none of these lines sent no procedure past any limit.
 
 ## Where to look
 

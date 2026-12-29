@@ -1,3 +1,6 @@
+/** What the workspace's host process is named, with a space and the workspace's local id after. */
+export const HOST_SERVICE_NAME = "Instrument Workspace";
+
 /**
  * The utility processes the app is ending itself, by the name each was
  * forked with (`serviceName`), from its kill until Chromium tells of the

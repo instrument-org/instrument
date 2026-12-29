@@ -1,4 +1,6 @@
 import { type CaptureContext } from "@instrument-org/shared";
+import { createAlarmGate } from "@instrument-org/shared/alarms";
+import { createPayloadAlarms } from "@instrument-org/shared/rpc-payload-alarms";
 import { eventIterator, os, type RouterClient, type } from "@orpc/server";
 import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -32,6 +34,16 @@ const router = {
           yield "a".repeat(1_000);
           yield "b".repeat(2_000);
         }),
+      waiting: os
+        .output(eventIterator(type<string>()))
+        .handler(async function* ({ signal }) {
+          yield "first";
+          await new Promise<void>((resolve) => {
+            signal?.addEventListener("abort", () => {
+              resolve();
+            });
+          });
+        }),
     },
   },
 };
@@ -51,6 +63,28 @@ function served(interceptors: ServedCallInterceptor[]) {
   channels.push(channel);
   serveOnPort(router, channel.port2, {}, { interceptors });
   return overPort<RouterClient<typeof router>>(channel.port1).client;
+}
+
+/** Window 7's payload alarms, and what they warned of. */
+function windowAlarms(
+  limits: Partial<Parameters<typeof createPayloadAlarms>[0]["limits"]> = {},
+) {
+  const warnings: string[] = [];
+  const alarms = createPayloadAlarms({
+    gate: createAlarmGate(),
+    limits: {
+      largeBytes: 256_000,
+      largeMessages: 10,
+      messageBytes: 1_000_000,
+      minuteBytes: 10_000_000,
+      procedureStreams: 50,
+      windowStreams: 200,
+      ...limits,
+    },
+    warn: (line) => warnings.push(line),
+    window: 7,
+  });
+  return { alarms, warnings };
 }
 
 /** The breadcrumbs a capture made now carries. */
@@ -121,7 +155,7 @@ describe("what the host's calls send, by procedure", () => {
     vi.useFakeTimers({ toFake: ["setInterval"] });
     const lines: string[] = [];
     const stop = logPayloadTotals((line) => lines.push(line), 60_000);
-    const client = served([meterPayloads]);
+    const client = served([meterPayloads(windowAlarms().alarms)]);
     await client.chats.list({ count: 20_000 });
     for await (const item of await client.chats.live.list()) {
       expect(item).toBeTruthy();
@@ -135,6 +169,61 @@ describe("what the host's calls send, by procedure", () => {
     expect(lines).toEqual([
       "RPC payload: sent in the last 1 min, largest first: chats.list 20 KB in 1 message, chats.live.list 3 KB in 3 messages",
     ]);
+  });
+});
+
+describe("the warnings of what the host sends a window", () => {
+  it("names a procedure that sends a window too much at once or in a minute", async () => {
+    const { alarms, warnings } = windowAlarms({
+      messageBytes: 19_000,
+      minuteBytes: 41_000,
+    });
+    const client = served([meterPayloads(alarms)]);
+
+    await client.chats.list({ count: 20_000 });
+    for await (const item of await client.chats.live.list()) {
+      expect(item).toBeTruthy();
+    }
+    await client.chats.list({ count: 10_000 });
+    expect(warnings).toEqual([
+      "RPC payload: chats.list sent 0.0 MB in one message to window 7 (1 message, 0.0 MB in the last minute)",
+    ]);
+
+    await client.chats.list({ count: 12_000 });
+    expect(warnings.slice(1)).toEqual([
+      "RPC payload: chats.list sent 0.0 MB in 3 messages to window 7 within a minute",
+    ]);
+  });
+
+  it("counts a stream as open until it ends or its caller gives it up", async () => {
+    const { alarms, warnings } = windowAlarms({ procedureStreams: 2 });
+    const client = served([meterPayloads(alarms)]);
+
+    const [ended, left] = await Promise.all([
+      client.chats.live.list(),
+      client.chats.live.waiting(),
+    ]);
+    for await (const item of ended) {
+      expect(item).toBeTruthy();
+    }
+    await vi.waitFor(() => {
+      expect(alarms.openStreams()).toBe(1);
+    });
+    // As a window leaves a live read: nothing more of it will come.
+    await left.next();
+    await left.return?.();
+    await vi.waitFor(() => {
+      expect(alarms.openStreams()).toBe(0);
+    });
+    expect(warnings).toEqual([]);
+
+    const open = await Promise.all(
+      Array.from({ length: 3 }, () => client.chats.live.waiting()),
+    );
+    expect(warnings).toEqual([
+      "RPC streams: chats.live.waiting has 3 streams open to window 7 (3 open in all)",
+    ]);
+    await Promise.all(open.map((stream) => stream.return?.()));
   });
 });
 

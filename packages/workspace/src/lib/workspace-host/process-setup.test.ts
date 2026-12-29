@@ -10,7 +10,15 @@ import path from "node:path";
 import tls from "node:tls";
 import { promisify } from "node:util";
 import { MessageChannel } from "node:worker_threads";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { installedAppsHereAmong } from "../apps/step-probes";
 import { loginShellAnswered, shellPathReady } from "../login-shell-path";
@@ -23,9 +31,14 @@ import { mainServicesOf, standInMain } from "../../test/helpers/stand-in-main";
 import { mainClientOver, mainLinkOver } from "./main-contract";
 import { serveMain } from "./main-contract/serve-main";
 import { notServedYet, notServedYetGroup } from "./not-served-yet";
-import { reportProcessErrors, setUpHostProcess } from "./process-setup";
+import {
+  reportErrorsSoFar,
+  reportProcessErrors,
+  setUpHostProcess,
+} from "./process-setup";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 import { type MainServices } from "./protocol";
+import * as reporter from "../reporter";
 import { spyOnReports } from "../../test/helpers/report-spy";
 
 /** The proxy variables a developer's environment may carry, which would keep Claude Code's from being set. */
@@ -214,8 +227,14 @@ describe("reportProcessErrors", () => {
       target.emit("unhandledRejection", dropped);
 
       expect(captureException.mock.calls).toEqual([
-        [thrown, { handled: false, mechanism: "uncaughtException" }],
-        [rejected, { handled: false, mechanism: "unhandledRejection" }],
+        [
+          thrown,
+          { handled: false, heldBack: 0, mechanism: "uncaughtException" },
+        ],
+        [
+          rejected,
+          { handled: false, heldBack: 0, mechanism: "unhandledRejection" },
+        ],
       ]);
       expect(stderr).toHaveBeenCalledWith(
         expect.stringContaining("unhandledRejection from a network failure"),
@@ -223,6 +242,109 @@ describe("reportProcessErrors", () => {
     } finally {
       stderr.mockRestore();
     }
+  });
+
+  it("reports an error that keeps coming a few times a minute, then once more with how many it held back", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const captureException = spyOnReports();
+    const target = new EventEmitter();
+    reportProcessErrors(target);
+    // Rejected in one place, a new error with another id each time.
+    const reject = (id: number) => {
+      target.emit(
+        "unhandledRejection",
+        new Error(`Chat ${id} could not be read`),
+      );
+    };
+
+    for (let id = 0; id < 40; id++) {
+      reject(id);
+    }
+    expect(captureException).toHaveBeenCalledTimes(5);
+    target.emit("unhandledRejection", new TypeError("another problem"));
+    expect(captureException).toHaveBeenCalledTimes(6);
+
+    vi.advanceTimersByTime(60_000);
+    reject(40);
+    expect(captureException).toHaveBeenLastCalledWith(
+      expect.objectContaining({ message: "Chat 40 could not be read" }),
+      { handled: false, heldBack: 35, mechanism: "unhandledRejection" },
+    );
+  });
+
+  it("keeps what is thrown before a reporter is installed and reports each once after", () => {
+    const stderr = vi
+      .spyOn(process.stderr, "write")
+      .mockImplementation(() => true);
+    onTestFinished(() => {
+      stderr.mockRestore();
+    });
+    // A process before its reporter is installed.
+    vi.spyOn(reporter, "hasReporter").mockReturnValue(false);
+    const captureException = spyOnReports();
+    const target = new EventEmitter();
+    reportProcessErrors(target);
+    const early = new Error("thrown while starting");
+    target.emit("uncaughtException", early);
+    expect(captureException).not.toHaveBeenCalled();
+    expect(stderr).toHaveBeenCalledWith(
+      expect.stringContaining("thrown while starting"),
+    );
+
+    vi.mocked(reporter.hasReporter).mockRestore();
+    reportErrorsSoFar();
+    reportErrorsSoFar();
+
+    expect(captureException.mock.calls).toEqual([
+      [early, { handled: false, heldBack: 0, mechanism: "uncaughtException" }],
+    ]);
+  });
+
+  it("says once that writes fail on a full disk, and reports none of them", () => {
+    const captureException = spyOnReports();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    onTestFinished(() => {
+      warn.mockRestore();
+    });
+    const target = new EventEmitter();
+    reportProcessErrors(target);
+
+    for (let write = 0; write < 3; write++) {
+      target.emit(
+        "unhandledRejection",
+        Object.assign(new Error("ENOSPC: no space left on device, write"), {
+          code: "ENOSPC",
+          syscall: "write",
+        }),
+      );
+    }
+
+    expect(captureException).not.toHaveBeenCalled();
+    expect(warn.mock.calls).toEqual([
+      ["A write failed with ENOSPC; later ones are left out"],
+    ]);
+  });
+
+  it("leaves out an error that reporting another raised", async () => {
+    const target = new EventEmitter();
+    const captureException = spyOnReports().mockImplementationOnce(() => {
+      queueMicrotask(() => {
+        target.emit("unhandledRejection", new Error("The link closed"));
+      });
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    onTestFinished(() => {
+      warn.mockRestore();
+    });
+    reportProcessErrors(target);
+
+    target.emit("uncaughtException", new Error("thrown"));
+    await new Promise(setImmediate);
+
+    expect(captureException).toHaveBeenCalledTimes(1);
   });
 
   it("writes an error the workspace could not take to stderr, and never throws from a listener", () => {

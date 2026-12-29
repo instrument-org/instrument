@@ -9,7 +9,7 @@ import {
 
 export type OfficeWorkerMessage =
   | { answer: OfficeAnswer; kind: "answer" }
-  | { error: string; kind: "error" };
+  | { error: Error; kind: "error" };
 
 // Reads one Office file. A large workbook takes seconds to go through, which
 // would hold every chat if it ran on the workspace's own thread. Outside a
@@ -20,7 +20,7 @@ if (parentPort) {
     message = { answer: runOfficeJob(workerData as OfficeJob), kind: "answer" };
   } catch (error) {
     message = {
-      error: error instanceof Error ? error.message : String(error),
+      error: error instanceof Error ? error : new Error(String(error)),
       kind: "error",
     };
   }

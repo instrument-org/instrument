@@ -57,13 +57,18 @@ export function formatExceptionEvent(
   return lines.join("\n");
 }
 
+/** The process an event was thrown in, by name. */
+export function eventProcess(event: ExceptionEvent): string {
+  return event.contexts.process.name ?? event.process;
+}
+
 function headline(event: ExceptionEvent): string {
   const how = [
     event.area,
     event.mechanism,
     event.handled ? "handled" : "unhandled",
     event.level,
-    event.process,
+    eventProcess(event),
   ].join(", ");
   const when =
     event.count > 1

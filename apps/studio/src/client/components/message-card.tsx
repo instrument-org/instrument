@@ -7,7 +7,6 @@ import { Button } from "@/client/components/ui/button";
 import { ButtonGroup } from "@/client/components/ui/button-group";
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -390,7 +389,8 @@ const OPEN_SENT: Record<MessageKind, string> = {
  *
  * A message that is a new version of earlier text (`edit`) tints its new
  * words, each saying what it replaced while pointed at; its ⋯ hides the tint
- * and copies the original.
+ * and copies the original, and is gone while the card shows the person's edit,
+ * whose own menu takes its place.
  * A card that a later card in the chat replaces (`RevisedMessagesContext`)
  * folds to one line, Earlier version, until it is opened, so only the newest
  * version offers Send; a card already sent, or being sent, stays whole.
@@ -567,8 +567,10 @@ export function MessageCard({
     isEditing &&
     message.kind === "email" &&
     (draft.cc === undefined || draft.bcc === undefined);
-  const showsRevision = edit !== undefined && settled && !isEditing;
   const showsEdited = editable && isEdited && !isEditing;
+  // One menu at a time: the person's edit has its own, with its own original.
+  const showsRevision =
+    edit !== undefined && settled && !isEditing && !showsEdited;
   const headLabel =
     message.kind === "prompt"
       ? undefined
@@ -828,6 +830,16 @@ export function MessageCard({
         ) : shown !== message ? (
           <ChatBoxActions>
             <CopyWholeButton getMessage={() => shown} label="Copy original" />
+            <Button
+              onClick={() => {
+                setShowsOriginal(false);
+              }}
+              size="compact"
+              variant="secondary"
+            >
+              <EyeIcon />
+              Show edited
+            </Button>
           </ChatBoxActions>
         ) : message.kind === "prompt" ? (
           <PromptActions
@@ -952,9 +964,10 @@ function RevisionMenu({
 }
 
 /**
- * The person's edit's ⋯, beside the word Edited in the card's head: Show
- * Original puts the agent's words in its place until unchecked, Copy Original
- * takes them, and Revert to Original drops the edit.
+ * The person's edit's menu, under the word Edited in the card's head: Show
+ * Original puts the agent's words in its place, and the head then says
+ * Original, until Show Edited is picked here or pressed under the body; Copy
+ * Original takes them, and Revert to Original drops the edit.
  */
 function EditedMenu({
   getOriginal,
@@ -972,20 +985,25 @@ function EditedMenu({
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <button
-          className="flex items-center gap-0.5 rounded-md px-1.5 py-1 hover:bg-foreground/6 hover:text-foreground data-[state=open]:bg-foreground/6 data-[state=open]:text-foreground [&_svg]:size-3"
+          className={cn(
+            "flex items-center gap-0.5 rounded-md px-1.5 py-1 hover:bg-foreground/6 hover:text-foreground data-[state=open]:bg-foreground/6 data-[state=open]:text-foreground [&_svg]:size-3",
+            showsOriginal && "bg-foreground/6 text-foreground",
+          )}
           type="button"
         >
-          Edited
+          {showsOriginal ? "Original" : "Edited"}
           <CaretDownIcon />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" side="bottom">
-        <DropdownMenuCheckboxItem
-          checked={showsOriginal}
-          onCheckedChange={onShowOriginal}
+        <DropdownMenuItem
+          onSelect={() => {
+            onShowOriginal(!showsOriginal);
+          }}
         >
-          Show Original
-        </DropdownMenuCheckboxItem>
+          <EyeIcon className="size-4" />
+          {showsOriginal ? "Show Edited" : "Show Original"}
+        </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={() => {
             void navigator.clipboard.writeText(wholeOf(getOriginal()));

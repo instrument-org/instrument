@@ -488,7 +488,7 @@ describe("an email card in a chat's own reply", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Edited" }));
     await userEvent.click(
-      screen.getByRole("menuitemcheckbox", { name: "Show Original" }),
+      screen.getByRole("menuitem", { name: "Show Original" }),
     );
     await expect
       .element(screen.getByText("Dishwasher still broken"))
@@ -499,6 +499,17 @@ describe("an email card in a chat's own reply", () => {
     expect(
       screen.getByRole("button", { exact: true, name: "Send" }).all(),
     ).toEqual([]);
+
+    // The head names what shows, and the way back is under the body.
+    await expect
+      .element(screen.getByRole("button", { name: "Original" }))
+      .toBeVisible();
+    expect(screen.getByRole("button", { name: "Edited" }).all()).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "Show edited" }));
+    await expect
+      .element(screen.getByRole("button", { exact: true, name: "Send" }))
+      .toBeVisible();
+    expect(screen.getByText("Dishwasher still broken").all()).toEqual([]);
 
     await userEvent.click(screen.getByRole("button", { name: "Edited" }));
     await userEvent.click(
@@ -511,6 +522,40 @@ describe("an email card in a chat's own reply", () => {
       .element(screen.getByText("Dishwasher still broken"))
       .toBeVisible();
     expect(screen.getByRole("button", { name: "Edited" }).all()).toEqual([]);
+  });
+
+  test("an edit of a revised message leaves only the Edited menu", async () => {
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={sends()}>
+          <MessageEditSourcesContext
+            value={[
+              {
+                from: "person",
+                text: "Can you tighten this?\n\nHi Marcy,\n\nI wanted to let you know that the dishwasher has been out for two weeks now. Would it be possible for someone to come by this week?\n\nThanks so much,\nCasey",
+              },
+            ]}
+          >
+            <AssistantMessage part={textPart(EMAIL)} chatId={chatId} />
+          </MessageEditSourcesContext>
+        </MessageCardSendsContext>
+      </div>,
+    );
+
+    await expect
+      .element(screen.getByRole("button", { name: "More" }))
+      .toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await userEvent.fill(
+      screen.getByRole("textbox", { name: "Body" }),
+      "Hi Marcy,\n\nCould someone come by Thursday?\n\nCasey",
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^Done/ }));
+
+    await expect
+      .element(screen.getByRole("button", { name: "Edited" }))
+      .toBeVisible();
+    expect(screen.getByRole("button", { name: "More" }).all()).toEqual([]);
   });
 
   test("Edit leaves the body's words where they were", async () => {

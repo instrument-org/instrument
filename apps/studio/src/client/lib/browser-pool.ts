@@ -1,5 +1,4 @@
 import { captureException } from "@/client/lib/capture-exception";
-import { toast } from "@/client/lib/toast";
 import { keepListening } from "@/client/lib/keep-listening";
 import { focusPage, returnKeyboardFromAgent } from "@/client/lib/keyboard-home";
 import { onKeyboardLentToPage } from "@/client/lib/keyboard-loan";
@@ -31,6 +30,7 @@ import {
   nextLoad,
 } from "@/client/lib/load-stage";
 import { inPage, pageZoom } from "@/client/lib/page-zoom";
+import { printPage } from "@/client/lib/print-page";
 import { noteWakeOnlyArea, partInside } from "@/client/lib/wake-only-areas";
 import { mainClient } from "@/client/rpc/main-client";
 import {
@@ -749,7 +749,10 @@ export function initBrowserPool(): () => void {
   });
   followLoadFailures(signal);
   followMissedWheels(signal);
-  const stopPopups = initPopupPool();
+  const stopPopups = initPopupPool({
+    onLoaded: notifyShownPageLoaded,
+    onShownChange: notifyShown,
+  });
   const stopGuestStates = window.api.onGuestState?.(noteGuestState);
 
   return () => {
@@ -765,6 +768,12 @@ export function initBrowserPool(): () => void {
 }
 
 const shownPageLoadedListeners = new Set<() => void>();
+
+function notifyShownPageLoaded() {
+  for (const listener of shownPageLoadedListeners) {
+    listener();
+  }
+}
 
 /** Calls `listener` each time a page a slot shows finishes loading. */
 export function onShownPageLoaded(listener: () => void) {
@@ -1431,9 +1440,7 @@ function ensureWebview(
   webview.addEventListener("did-stop-loading", () => {
     follow({ type: "did-stop-loading" });
     if (pool.get(targetId)?.lastReportedShown === true) {
-      for (const listener of shownPageLoadedListeners) {
-        listener();
-      }
+      notifyShownPageLoaded();
     }
   });
 
@@ -1623,13 +1630,7 @@ function guestHandle(
       }, undefined);
     },
     print: () => {
-      // Main runs the dialog, on the Mac outside the app's process, since
-      // Chromium's own stops every window until it closes.
-      void mainClient.browser.page.print
-        .call({ webContentsId })
-        .catch((error: unknown) => {
-          toast.error("Couldn’t print the page", { cause: error });
-        });
+      printPage(webContentsId);
     },
     reload: ({ byItself = false, ignoreCache = false } = {}) => {
       if (!byItself) {

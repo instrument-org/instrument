@@ -25,9 +25,12 @@ const page = vi.hoisted(() => ({
   /** What the page looks like, which its next picture is of. */
   looks: "opened",
   place: vi.fn(() => Promise.resolve()),
+  print: vi.fn((_page: object) => Promise.reject(new Error("No printer"))),
   tell: (_event: unknown, _state?: object): void => undefined,
 }));
 
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock("@/client/lib/toast", () => ({ toast: { error: toastError } }));
 vi.mock("@/client/rpc/main-client", () => ({
   mainClient: {
     browser: {
@@ -49,6 +52,7 @@ vi.mock("@/client/rpc/main-client", () => ({
             ),
         },
       },
+      page: { print: { call: page.print } },
       popup: {
         capture: { call: () => Promise.resolve(`data:,${page.looks}`) },
         place: { call: page.place },
@@ -61,8 +65,17 @@ vi.mock("@/client/rpc/main-client", () => ({
 }));
 
 /** Shows the popup in a slot of the window; answers where its picture stands. */
-async function showPopup() {
-  onTestFinished(initPopupPool());
+async function showPopup(onHeard: (what: string) => void = () => undefined) {
+  onTestFinished(
+    initPopupPool({
+      onLoaded: () => {
+        onHeard("loaded");
+      },
+      onShownChange: () => {
+        onHeard("shown change");
+      },
+    }),
+  );
   await new Promise<void>((adopted) => {
     reconcilePopups([{ id: targetId, popup: true } as never], adopted);
   });
@@ -170,5 +183,24 @@ it("says the page's zoom and its steps moved, which no event of the page's does"
   page.tell(null, { canGoBack: true, zoom: 1.25 });
   await vi.waitFor(() => {
     expect(heard).toEqual(["zoom 1.25", "steps"]);
+  });
+});
+
+it("tells the pool of pages a slot took a popup, and that it loaded", async () => {
+  const heard = vi.fn();
+  await showPopup(heard);
+  expect(heard.mock.calls).toEqual([["shown change"]]);
+  page.tell({ detail: {}, name: "did-stop-loading" });
+  await vi.waitFor(() => {
+    expect(heard.mock.lastCall).toEqual(["loaded"]);
+  });
+});
+
+it("says a popup's page did not print, as a tab's page does", async () => {
+  await showPopup();
+  getPopup(targetId)?.print();
+  expect(page.print.mock.lastCall).toEqual([{ webContentsId: 7 }]);
+  await vi.waitFor(() => {
+    expect(toastError).toHaveBeenCalledOnce();
   });
 });

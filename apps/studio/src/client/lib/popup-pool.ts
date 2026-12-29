@@ -8,6 +8,7 @@ import {
   releaseGuestFocus,
 } from "@/client/lib/page-keyboard";
 import { inPage, pageZoom } from "@/client/lib/page-zoom";
+import { printPage } from "@/client/lib/print-page";
 import {
   followPopupKeyboard,
   hearPopupKeyboard,
@@ -94,6 +95,18 @@ const BAR_GAP = 8;
 
 /** The most of the page bars may take, over which a picture stands in for it. */
 const BARS_AT_MOST = 0.5;
+
+/** What the pool of pages tells its own listeners of a popup, given as it starts (`initPopupPool`). */
+type PopupListeners = {
+  /** A popup a slot shows finished loading. */
+  onLoaded: () => void;
+  /** A slot took a popup, or let it go. */
+  onShownChange: () => void;
+};
+let heardBy: PopupListeners = {
+  onLoaded: () => undefined,
+  onShownChange: () => undefined,
+};
 
 const RECONNECT_DELAY_MS = 1000;
 
@@ -330,6 +343,7 @@ function reportShown(popup: Popup, shown: boolean) {
   if (!shown) {
     releaseGuestFocus(popup.targetId);
   }
+  heardBy.onShownChange();
   toMain(
     mainClient.browser.syncGuestShown.call({
       shown,
@@ -443,7 +457,6 @@ function popupHandle(
       | "clearHistory"
       | "devTools"
       | "forward"
-      | "print"
       | "reload"
       | "reloadIgnoringCache"
       | "stop",
@@ -496,7 +509,10 @@ function popupHandle(
       act("devTools");
     },
     print: () => {
-      act("print");
+      const page = state();
+      if (page) {
+        printPage(page.webContentsId);
+      }
     },
     reload: ({ byItself = false, ignoreCache = false } = {}) => {
       if (!byItself) {
@@ -548,7 +564,8 @@ function replaceAll() {
  * layers come and go over the slots. Call once at startup, beside the
  * `<webview>` pool; returns the way to stop.
  */
-export function initPopupPool(): () => void {
+export function initPopupPool(listeners: PopupListeners): () => void {
+  heardBy = listeners;
   const controller = new AbortController();
   const { signal } = controller;
   // Floating layers are portalled into the body or into the zoomed tree, so
@@ -601,6 +618,9 @@ export function initPopupPool(): () => void {
               popup.load = nextLoad(popup.load, { type: event.name });
             }
             emit(popup, event.name, event.detail);
+            if (event.name === "did-stop-loading" && popup.shown) {
+              heardBy.onLoaded();
+            }
           }
         }
       } catch (error) {

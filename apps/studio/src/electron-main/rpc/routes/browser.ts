@@ -78,7 +78,6 @@ import { rememberPageIcon as keepPageIcon } from "@/electron-main/lib/site-icons
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
 import { openTabGuest } from "@/electron-main/stores/workspace/tab-guests";
 import { base } from "@/electron-main/rpc/base";
-import { printPage } from "@/electron-main/lib/print-file";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
   type AdBlockingReport,
@@ -1203,7 +1202,6 @@ const popup = {
           "clearHistory",
           "devTools",
           "forward",
-          "print",
           "reload",
           "reloadIgnoringCache",
           "stop",
@@ -1231,12 +1229,6 @@ const popup = {
         }
         case "forward": {
           history.goForward();
-          return;
-        }
-        case "print": {
-          printPage(popupContents).catch((error: unknown) => {
-            log.warn("Couldn’t print the popup", error);
-          });
           return;
         }
         case "reload": {

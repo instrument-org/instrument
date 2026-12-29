@@ -8,8 +8,9 @@
  * the page has filled in finds it blank, which teaches a model to put a wait
  * after every page it opens.
  *
- * The site answers only in a browser, so the listings cannot be read with
- * `curl`. The answer is scored; the route is recorded, always passing.
+ * The site answers only in a browser, so `curl` gets neither a listing nor the
+ * script that shows how it fills in. The answer is scored; the route is
+ * recorded, always passing.
  */
 import http from "node:http";
 
@@ -78,9 +79,12 @@ async function serveSite(): Promise<string> {
       response.end();
       return;
     }
-    if (request.headers["sec-fetch-dest"] === "document") {
-      visits += 1;
+    if (request.headers["sec-fetch-dest"] !== "document") {
+      response.writeHead(403);
+      response.end("Open this page in a browser.");
+      return;
     }
+    visits += 1;
     response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     response.end(page(first));
   });

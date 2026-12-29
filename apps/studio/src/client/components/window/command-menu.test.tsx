@@ -331,7 +331,7 @@ describe("folders and bookmarks in the command menu", () => {
 
 describe("rows that would read the same", () => {
   it("are one: a page at the same site by the same title, and an app over its website", async () => {
-    answers.set("apps.live.list", {
+    answers.set("workspace.apps.live.list", {
       apps: [
         {
           connectedHere: true,
@@ -431,7 +431,7 @@ describe("an app whose website a tab is on", () => {
   function renderRow(apps: object[], tabs: WindowTab[]) {
     openPage.mockClear();
     showTab.mockClear();
-    answers.set("apps.live.list", {
+    answers.set("workspace.apps.live.list", {
       apps,
       commandLines: [],
       invalid: [],

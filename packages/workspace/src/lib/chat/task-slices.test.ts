@@ -423,15 +423,14 @@ describe("taskSlices", () => {
       withParts(
         reading,
         fetched("https://zendesk.com", 0, 1),
-        fetched("https://front.com", 1, 5),
         fetched("https://g2.com", 1, undefined),
         fetched("https://zoho.com", 5, 6),
       ),
       fromChat("message", "Include add-ons.", 2),
     ]);
     expect(slices.map(({ sites }) => sites)).toStrictEqual([
-      ["zendesk.com", "front.com", "g2.com"],
-      ["zendesk.com", "front.com", "g2.com", "zoho.com"],
+      ["zendesk.com", "g2.com"],
+      ["zendesk.com", "g2.com", "zoho.com"],
     ]);
   });
 

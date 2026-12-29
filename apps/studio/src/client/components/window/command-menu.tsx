@@ -207,6 +207,9 @@ import { showChatsInPanel } from "@/client/components/window/chats-ask";
 import { fileUrlOf } from "@/shared/file-url";
 import { type PickPlace } from "@/client/components/window/open-ask";
 import { useOpenPageTab } from "@/client/components/window/open-page-tab";
+import { useOwnApps } from "@/client/components/window/use-own-apps";
+import { appsOfPage } from "@/shared/app-visits";
+import { sameAddress } from "@/shared/bookmark-address";
 import {
   pickPlaceOf,
   useHeldPickPlace,
@@ -344,6 +347,8 @@ type Item = {
    * place.
    */
   switchTo?: () => void;
+  /** Whether a plain pick goes to a tab already open rather than opening one, which the row's end says: an app whose website a tab is on. */
+  switches?: true;
   type: "item";
 };
 
@@ -485,6 +490,36 @@ export function useCommandMenuRows({
         showTab(tab);
       },
     };
+  };
+
+  const ownApps = useOwnApps();
+  /**
+   * The tab of this window, other than the one in front, on an app's website:
+   * one at the address its row opens, else any on the site. None where other
+   * apps share the site (two accounts of a service), since nothing about a
+   * page says which it is.
+   */
+  const tabOnSiteOf = (slug: string, website: string) => {
+    const onSite = allTabs.filter((tab) => {
+      if (
+        tab.kind !== "page" ||
+        tab.url === undefined ||
+        tab.group === undefined ||
+        tab.id === frontTab?.id
+      ) {
+        return false;
+      }
+      const apps = appsOfPage(tab.url, ownApps);
+      return apps.length === 1 && apps[0]?.slug === slug;
+    });
+    return (
+      onSite.find(
+        (tab) =>
+          tab.kind === "page" &&
+          tab.url !== undefined &&
+          sameAddress(tab.url, website),
+      ) ?? onSite[0]
+    );
   };
 
   const preferences = useQuery(
@@ -1658,6 +1693,8 @@ export function useCommandMenuRows({
     website: string | undefined,
     ranges: null | number[],
   ): Item {
+    const openTab =
+      website === undefined ? undefined : tabOnSiteOf(slug, website);
     return {
       detail: website === undefined ? "App" : whereOfAddress(website),
       icon: (
@@ -1669,16 +1706,19 @@ export function useCommandMenuRows({
       label: app.name,
       navigates: true,
       ranges,
-      // Its website where it has one, its page in Instrument otherwise.
-      run: (place) => {
+      // Its website where it has one, in the tab already on it for a plain
+      // pick, and its page in Instrument otherwise.
+      run: (place = "here") => {
         if (website === undefined) {
           openScreen(`${APPS_HREF}/${slug}`, place);
+        } else if (openTab !== undefined && place === "here") {
+          showTab(openTab);
         } else {
           openPage(website, place);
         }
       },
       type: "item",
-      ...(website === undefined ? {} : switchToOf(website)),
+      ...(openTab === undefined ? {} : { switches: true }),
     };
   }
 
@@ -1998,20 +2038,19 @@ function runItem(
   if (item === undefined) {
     return;
   }
-  const switchToTab =
-    isSwitch && place === "here" && item.switchTo !== undefined;
+  const isPressed = isSwitch && place === "here" && item.switchTo !== undefined;
   rpcClient.window.noteCommandMenuPick
     .call({
       by,
       otherGroup: item.groupRow !== undefined && !item.isHere,
       place,
       row: (item.id.split(":", 1)[0] ?? item.id).slice(0, 64),
-      switchToTab,
+      switchToTab: isPressed || (place === "here" && item.switches === true),
     })
     .catch(() => {
       // The log line is all it is for.
     });
-  if (switchToTab) {
+  if (isPressed) {
     item.switchTo?.();
     return;
   }
@@ -2783,6 +2822,8 @@ function ResultRows({
                       )}
                       {isPicked && held !== "here" && row.navigates ? (
                         <PickPlaceLabel place={held} />
+                      ) : row.switches ? (
+                        <PickPlaceLabel place="openTab" />
                       ) : row.switchTo ? (
                         <SwitchToTabButton
                           isKeyed={isPicked && selection.isSwitchKeyed}

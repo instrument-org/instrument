@@ -99,4 +99,11 @@ describe("splitLinks", () => {
       "<a -> https://a.example> and <b@c.example -> mailto:b@c.example> and <https://d.example -> https://d.example>",
     );
   });
+
+  // Looking for an address from every character of it takes longer than a test
+  // may, on the thread every chat runs on.
+  it("reads a long run of text with no space in it at once", () => {
+    const pasted = "A1b2".repeat(25_000);
+    expect(shape(pasted)).toBe(pasted);
+  });
 });

@@ -2,6 +2,7 @@ import { Worker } from "node:worker_threads";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { drawnPdf } from "../../test/helpers/drawn-pdf";
+import { spyOnReports } from "../../test/helpers/report-spy";
 import { decodePng } from "./png";
 import { pdfiumWasmPath } from "./pdfium-wasm";
 import { runPictureJob, setPictureWorkerFactory } from "./run-job";
@@ -54,7 +55,11 @@ describe("runPictureJob", () => {
         ],
         width: 1,
       }),
-    ).rejects.toThrow("Not a PNG");
+      // As it was thrown, so a report of it names the line that threw.
+    ).rejects.toMatchObject({
+      message: "Not a PNG",
+      stack: expect.stringContaining("png.ts"),
+    });
     const png = await runPictureJob("png", {
       data: Uint8Array.from([0, 0, 0, 0xff]),
       height: 1,
@@ -78,6 +83,38 @@ describe("runPictureJob", () => {
     await expect(cut).rejects.toThrow("The picture worker stopped");
     expect(decodePng(await runPictureJob("png", bitmap)).width).toBe(1);
     expect(started).toHaveLength(2);
+  });
+
+  it("reports what the worker threw between jobs, and fails a job under way with it as the cause", async () => {
+    const reports = spyOnReports();
+    // Answers a job where the picture has a width, and then throws.
+    setPictureWorkerFactory((options) => {
+      const worker = new Worker(
+        `const { parentPort } = require("node:worker_threads");
+        parentPort.on("message", ({ id, input }) => {
+          if (input.width > 0) parentPort.postMessage({ id, output: "done" });
+          setImmediate(() => { throw new RangeError("planted"); });
+        });`,
+        { ...options, eval: true },
+      );
+      started.push(worker);
+      return worker;
+    });
+    const job = (width: number) =>
+      runPictureJob("png", { data: new Uint8Array(), height: 1, width });
+
+    await expect(job(1)).resolves.toBe("done");
+    await expect.poll(() => reports.mock.calls).toHaveLength(1);
+    expect(reports).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "planted", name: "RangeError" }),
+      { handled: false, mechanism: "worker" },
+    );
+
+    await expect(job(0)).rejects.toMatchObject({
+      cause: expect.objectContaining({ name: "RangeError" }),
+      message: "The picture worker stopped: planted",
+    });
+    expect(reports).toHaveBeenCalledTimes(1);
   });
 
   it("draws each page of a PDF with its size, color and ink", async () => {

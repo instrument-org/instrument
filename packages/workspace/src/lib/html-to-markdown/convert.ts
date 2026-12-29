@@ -37,7 +37,7 @@ export async function htmlToMarkdown(
     workerData: html,
   });
   if (!answer.ok) {
-    throw new Error(answer.error);
+    throw answer.error;
   }
   return answer.markdown;
 }

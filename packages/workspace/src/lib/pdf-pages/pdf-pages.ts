@@ -61,9 +61,9 @@ async function runJob(
     workerData: { job, wasmPath: host.wasmPath } satisfies PdfWorkerData,
   });
   if (last.kind !== "answer") {
-    throw new Error(
-      last.kind === "error" ? last.error : "Reading the PDF ended early",
-    );
+    throw last.kind === "error"
+      ? last.error
+      : new Error("Reading the PDF ended early");
   }
   return last.answer;
 }

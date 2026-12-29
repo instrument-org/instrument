@@ -15,7 +15,7 @@ export interface PdfWorkerData {
 
 export type PdfWorkerMessage =
   | { answer: PdfAnswer; kind: "answer" }
-  | { error: string; kind: "error" }
+  | { error: Error; kind: "error" }
   | { kind: "progress"; progress: PdfProgress };
 
 // Does one job with one PDF, saying each page as it is done. A page can take
@@ -35,7 +35,7 @@ if (parentPort) {
     },
     (error: unknown) => {
       post({
-        error: error instanceof Error ? error.message : String(error),
+        error: error instanceof Error ? error : new Error(String(error)),
         kind: "error",
       });
     },

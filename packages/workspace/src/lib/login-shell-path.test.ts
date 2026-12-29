@@ -295,6 +295,18 @@ describe("adoptProgramSearchPath", () => {
     expect(await pathSeenBySpawn()).toBe(answer);
   });
 
+  it("keeps the read's answer where it came before the PATH that stood in for it", async () => {
+    const answer = path.join(dir, "answered");
+    adoptLoginShellPath(answer);
+    adoptProgramSearchPath({
+      answered: false,
+      path: path.join(dir, "saved"),
+    });
+
+    expect(programSearchPath()).toBe(answer);
+    expect(await settledNow(shellPathReady())).toBe(true);
+  });
+
   it("stops waiting after a read's time and keeps the PATH given", async () => {
     vi.useFakeTimers();
     const stand = path.join(dir, "saved");

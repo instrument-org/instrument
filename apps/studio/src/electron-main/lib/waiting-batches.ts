@@ -12,8 +12,9 @@ import path from "node:path";
  * launch appends to a file of its own, a line per batch with when main
  * received it, so a line cut off by the process ending loses that batch
  * alone; the next launch to open the store applies every launch's file in
- * order, after its own upgrades, and deletes each once it is applied. A quit
- * keeps the drafts it could not save the same way (`saveUnsavedDrafts`).
+ * order, after its own upgrades, and deletes each once what it changed is
+ * saved. A quit keeps the drafts it could not save the same way
+ * (`saveUnsavedDrafts`).
  */
 
 /** A batch kept for its store, with when main received it, in ms. */
@@ -43,14 +44,30 @@ export function waitingBatches<Op>(
         const folder = dir();
         fs.mkdirSync(folder, { recursive: true });
         // oxlint-disable-next-line studio/no-sync-content-read, studio/no-sync-write -- a line in the machine folder, on local disk, that has to land before a quit under way can end the app
-        fs.appendFileSync(
-          path.join(folder, LAUNCH_FILE),
-          `${JSON.stringify({ at: Date.now(), batch })}\n`,
-        );
+        fs.appendFileSync(path.join(folder, LAUNCH_FILE), lineOf(batch));
         return true;
       } catch {
         return false;
       }
+    },
+
+    /**
+     * Keeps `batch` in place of all that `files` keep, this launch's own
+     * included, as synchronously as `hold`. Answers whether it was written;
+     * where it was not, `files` are as they were.
+     */
+    replace(files: readonly string[], batch: OpBatch<Op>): boolean {
+      const own = path.join(dir(), LAUNCH_FILE);
+      const unfinished = `${own}.new`;
+      try {
+        // oxlint-disable-next-line studio/no-sync-write -- as `hold`'s line
+        fs.writeFileSync(unfinished, lineOf(batch));
+        fs.renameSync(unfinished, own);
+      } catch {
+        return false;
+      }
+      this.remove(files.filter((file) => file !== own));
+      return true;
     },
 
     /**
@@ -111,6 +128,11 @@ export function waitingBatches<Op>(
       }
     },
   };
+}
+
+/** A batch as a line of its file, received now. */
+function lineOf(batch: OpBatch<unknown>): string {
+  return `${JSON.stringify({ at: Date.now(), batch })}\n`;
 }
 
 function heldOf<Op>(

@@ -270,6 +270,9 @@ describe("a window's changes sent while a launch's upgrades run, and the app qui
     workspace.dir = fs.realpathSync(
       fs.mkdtempSync(path.join(os.tmpdir(), "serve-drafts-")),
     );
+    const { dataDir } = workspaceLayout(workspace.dir);
+    fs.mkdirSync(dataDir);
+    fs.writeFileSync(path.join(dataDir, "workspace.json"), "{}");
     // A quit approved during the upgrades: the start never settles.
     const first = await launch(new Promise<void>(() => undefined));
     void first.apply({
@@ -481,6 +484,83 @@ describe("a quit with drafts it cannot save", () => {
       "Plan the trip",
     ]);
     expect(fs.readFileSync(file, "utf8")).toContain("Plan for Mars");
+  });
+
+  describe("and a next launch that can't save them either", () => {
+    /** That launch, its drafts read, and what brings the workspace back. */
+    async function launchedWhileAway() {
+      const { quit } = await quitWhileAway();
+      await quit();
+      const { dataDir } = workspaceLayout(workspace.dir);
+      fs.renameSync(dataDir, `${dataDir} away`);
+      const run = await launch(Promise.resolve());
+      run.open();
+      expect((await wordsOnceRead(run.drafts)).toSorted()).toEqual([
+        "Buy paint",
+        "Plan the trip",
+      ]);
+      return {
+        ...run,
+        back: () => {
+          copier?.stop();
+          fs.rmSync(dataDir, { force: true, recursive: true });
+          fs.renameSync(`${dataDir} away`, dataDir);
+        },
+      };
+    }
+
+    it("keeps them for the launch after, where that one ends with no quit", async () => {
+      const { back } = await launchedWhileAway();
+      back();
+
+      expect((await relaunched()).toSorted()).toEqual([
+        "Buy paint",
+        "Plan the trip",
+      ]);
+      expect(fs.readdirSync(waiting())).toEqual([]);
+    });
+
+    it("keeps them until they are saved", async () => {
+      const { apply, back } = await launchedWhileAway();
+      const write = (seq: number) =>
+        apply({
+          client: "window",
+          ops: ["a", "b"].map((id) => ({
+            at: 70_000 + seq,
+            id,
+            set: { words: `Written ${seq.toString()}` },
+            type: "update",
+          })),
+          seq,
+        });
+      await write(1);
+      expect(fs.readdirSync(waiting())).toHaveLength(1);
+      back();
+      await write(2);
+
+      expect(fs.readdirSync(waiting())).toEqual([]);
+    });
+
+    it("has its own quit keep them as they are by then", async () => {
+      const { apply, back, drafts } = await launchedWhileAway();
+      await apply({
+        client: "window",
+        ops: [
+          {
+            at: 70_000,
+            id: "a",
+            set: { words: "Plan the trip to Rome" },
+            type: "update",
+          },
+          { id: "b", type: "remove" },
+        ],
+        seq: 1,
+      });
+      drafts.saveUnsavedDrafts();
+      back();
+
+      expect(await relaunched()).toEqual(["Plan the trip to Rome"]);
+    });
   });
 
   it("logs it where the machine folder can't be written either", async () => {

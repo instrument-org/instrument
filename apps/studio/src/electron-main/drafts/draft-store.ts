@@ -125,7 +125,7 @@ export function createDraftStore({
 }: {
   /** This computer's device id, written as the `sender` of each draft it sends. */
   deviceId: string;
-  /** Called with the drafts each time they change, from a window or from disk. */
+  /** Called with the drafts each time they change, from a window or from disk, or one is saved late. */
   onChange: (snapshot: DraftsSnapshot) => void;
   /** Called when a draft or a paste finds no room on the disk. */
   onDiskFull: () => void;
@@ -401,6 +401,7 @@ export function createDraftStore({
     clearTimeout(retry);
     retry = undefined;
     const before = drafts;
+    const waiting = unsaved.size;
     refresh(unsaved);
     for (const id of unsaved) {
       const draft = drafts.find((entry) => entry.id === id);
@@ -410,7 +411,7 @@ export function createDraftStore({
         write(draft, { force: false });
       }
     }
-    if (drafts !== before) {
+    if (drafts !== before || unsaved.size < waiting) {
       onChange(snapshot());
     }
   };

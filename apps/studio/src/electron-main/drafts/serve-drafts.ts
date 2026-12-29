@@ -92,6 +92,29 @@ const waitingApplied = new Promise<void>((resolve, reject) => {
 // A launch with no batch waiting on it has no one to hear it fail.
 waitingApplied.catch(() => undefined);
 
+/**
+ * The kept batches' files once applied, with the ids of the drafts they
+ * changed, for as long as one of those could not be written: the files have
+ * the only copy of it on disk.
+ */
+let applied: undefined | { files: string[]; ids: ReadonlySet<string> };
+
+/** Deletes the applied batches' files once each draft they changed is saved, or in its chat. */
+function dropApplied(store: ReturnType<typeof createDraftStore>) {
+  if (
+    applied &&
+    !notSavedBy(store).some((draft) => applied?.ids.has(draft.id))
+  ) {
+    WAITING.remove(applied.files);
+    applied = undefined;
+  }
+}
+
+/** The drafts that could not be written yet, but for one whose message is in its chat. */
+function notSavedBy(store: ReturnType<typeof createDraftStore>): Draft[] {
+  return store.unsaved().filter(({ send }) => send?.stage !== "sent");
+}
+
 /** The window each draft was claimed from to be sent, as its web contents' id, by the draft's id. */
 const claimedFrom = new Map<string, number>();
 /** The windows heard as they close. */
@@ -168,27 +191,33 @@ let keptAtQuit = "[]";
  * one whose message is in its chat. Asked again as the quit goes on, it
  * keeps them all again where any changed, and the next launch reads only the
  * last it kept: a draft written on, sent, thrown away or saved in between is
- * as the quit left it.
+ * as the quit left it. What it keeps takes the place of an earlier quit's
+ * that this launch could not save either (`applied`).
  */
 export function saveUnsavedDrafts() {
   if (!STORE) {
     return;
   }
   STORE.saveUnsaved();
-  const ops = STORE.unsaved()
-    .filter(({ send }) => send?.stage !== "sent")
-    .map((draft): DraftOp => ({ draft: leftDraftOf(draft), type: "create" }));
+  dropApplied(STORE);
+  const ops = notSavedBy(STORE).map(
+    (draft): DraftOp => ({ draft: leftDraftOf(draft), type: "create" }),
+  );
   const written = JSON.stringify(ops);
   if (written === keptAtQuit) {
     return;
   }
-  if (!WAITING.hold({ client: QUIT_CLIENT, ops, seq: 1 })) {
+  const batch = { client: QUIT_CLIENT, ops, seq: 1 };
+  if (
+    !(applied ? WAITING.replace(applied.files, batch) : WAITING.hold(batch))
+  ) {
     logger.error(
       `Could not keep ${ops.length.toString()} unsaved draft(s) for the next launch`,
     );
     return;
   }
   keptAtQuit = written;
+  applied = undefined;
 }
 
 /**
@@ -270,6 +299,9 @@ export function openDrafts(
     },
     onChange: (snapshot) => {
       tell(shown(snapshot));
+      if (STORE) {
+        dropApplied(STORE);
+      }
     },
     onDiskFull,
     rootDir: getWorkspaceFolder(),
@@ -322,7 +354,8 @@ export function openDrafts(
  * Applies the batches windows sent before the drafts were open, this
  * launch's and those an earlier launch quit before applying, and puts back
  * the drafts an earlier launch's quit could not save, as that quit last kept
- * them, in the order they came, then deletes them. Each is applied as the window sent it, so
+ * them, in the order they came, then deletes them once every draft they
+ * changed is saved (`dropApplied`). Each is applied as the window sent it, so
  * its acks reach a window of this launch that is waiting on one. An op on a
  * draft changed since the batch came (on another device, or by a build that
  * reads no such file) is passed over, as the newer change wins, which also makes a
@@ -341,6 +374,7 @@ async function applyWaiting(
       .filter(({ batch }) => batch.client === QUIT_CLIENT)
       .map((each) => [each.file, each]),
   );
+  const ids = new Set<string>();
   for (const each of held) {
     if (
       each.batch.client === QUIT_CLIENT &&
@@ -353,6 +387,9 @@ async function applyWaiting(
       ops: each.batch.ops.flatMap((op) => opsStillToApply(op, each, found)),
     };
     store.apply(batch);
+    for (const op of batch.ops) {
+      ids.add(draftIdOf(op));
+    }
     newTabDrafts.applied(
       // A draft put back was started before, which was followed then.
       each.batch.client === QUIT_CLIENT
@@ -361,7 +398,13 @@ async function applyWaiting(
       store.snapshot().drafts,
     );
   }
-  WAITING.remove(files);
+  applied = { files, ids };
+  dropApplied(store);
+}
+
+/** The draft an op is on. */
+function draftIdOf(op: DraftOp): string {
+  return op.type === "create" ? op.draft.id : op.id;
 }
 
 function opsStillToApply(
@@ -372,7 +415,7 @@ function opsStillToApply(
   if (isEarlier && op.type === "claim") {
     return [];
   }
-  const id = op.type === "create" ? op.draft.id : op.id;
+  const id = draftIdOf(op);
   const draft = found.find((each) => each.id === id);
   if (draft === undefined) {
     return [op];

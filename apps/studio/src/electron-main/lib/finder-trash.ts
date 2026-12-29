@@ -5,13 +5,15 @@ import { promisify } from "node:util";
  * Finder's own delete, which moves a file to the Trash as the person's
  * Delete in Finder does, and answers where it landed: iCloud Drive's Trash
  * for a file iCloud keeps. The path comes past `--` as the script's one
- * value, so nothing in it is read as AppleScript.
+ * value, so nothing in it is read as AppleScript. The variable can't be named
+ * `target`: Finder has a property by that name, so inside its `tell` the script
+ * asked for that instead and failed with -1728.
  */
 // oxlint-disable-next-line studio/no-os-words -- AppleScript run only on macOS
 export const FINDER_DELETE = `on run argv
-  set target to (POSIX file (item 1 of argv)) as alias
+  set theItem to (POSIX file (item 1 of argv)) as alias
   with timeout of 30 seconds
-    tell application "Finder" to set landed to delete target
+    tell application "Finder" to set landed to delete theItem
   end timeout
   return POSIX path of (landed as alias)
 end run`;

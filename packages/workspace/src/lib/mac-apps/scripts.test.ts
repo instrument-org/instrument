@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 
+import { listArgs } from "./records";
 import { MAIL_SCRIPTS } from "./scripts";
 
 /**
@@ -55,5 +56,51 @@ describe.skipIf(process.platform !== "darwin")("Mail's list", () => {
 
   it("takes the newest unread, and no more than there are", async () => {
     expect(await newestPlaces(inbox, 9, true)).toMatchInlineSnapshot(`"6,2,3"`);
+  });
+});
+
+/** The places a search picks from these subjects, and the phrases each has, by the real `osascript`. */
+async function matchingPlaces(
+  subjects: string[],
+  phrases: string[],
+  limit: number,
+): Promise<string> {
+  const script = `${MAIL_SCRIPTS.search
+    .replace("on run argv", "on asShipped(argv)")
+    .replace("end run", "end asShipped")}
+on run argv
+	set {theQueries, i} to my takeList(argv, 2)
+	set {subjects, i} to my takeList(argv, i)
+	set my theSubjects to subjects
+	repeat with k from 1 to count of subjects
+		set end of my theSenders to missing value
+	end repeat
+	set {places, matched} to my matchingPlaces(theQueries, (item 1 of argv) as integer)
+	set out to {}
+	repeat with i from 1 to count of places
+		set end of out to ((item i of places) as text) & ":" & my joined(item i of matched, ",")
+	end repeat
+	return my joined(out, " ")
+end run`;
+  const { stdout } = await promisify(execFile)("/usr/bin/osascript", [
+    "-e",
+    script,
+    "--",
+    String(limit),
+    ...listArgs(phrases),
+    ...listArgs(subjects),
+  ]);
+  return stdout.trim();
+}
+
+describe.skipIf(process.platform !== "darwin")("Mail's search", () => {
+  it("takes the first of each phrase up to the limit, past the ones another filled", async () => {
+    expect(
+      await matchingPlaces(
+        ["Invoice 9", "INVOICE 8", "Lunch", "Invoice 7", "Invoice for lunch"],
+        ["invoice", "lunch"],
+        2,
+      ),
+    ).toMatchInlineSnapshot(`"1:1 2:1 3:2 5:1,2"`);
   });
 });

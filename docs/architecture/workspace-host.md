@@ -127,7 +127,7 @@ Every function the host's services are built of is sorted once in `CROSSINGS`, a
 
 | How it crosses | Direction | What it is |
 | --- | --- | --- |
-| `call` | host to main | Answered once by main (72 rows). |
+| `call` | host to main | Answered once by main (73 rows). |
 | `json` | host to main | Answered once by main as JSON text, which costs main one `JSON.stringify` where a large object would cost it oRPC's walk and a structured clone (1 row: the browser's CDP commands). |
 | `stream` | host to main | Items main yields until the call's signal aborts (7 rows: what a page tells an agent attached to it and one only listening, four of the copier's and the browser coming back from a sign-in to an app). |
 | `notice` | host to main | Told one way through the notice lane (8 rows). |
@@ -137,7 +137,7 @@ Every function the host's services are built of is sorted once in `CROSSINGS`, a
 | Host procedure | main or a window to host | A call or stream of the host's router (`HOST_STREAMS` names the streams outside a `live` or `events` group). |
 | Granted port | main to host | A `main`, `host`, `shell` or `window` port, over the control port. |
 
-Why each of the 88 rows main serves lives in main (`WHY_IN_MAIN`):
+Why each of the 89 rows main serves lives in main (`WHY_IN_MAIN`):
 
 | Reason | Rows | What holds it in main |
 | --- | --- | --- |
@@ -145,7 +145,7 @@ Why each of the 88 rows main serves lives in main (`WHY_IN_MAIN`):
 | `secret` | 5 | A credential main keeps encrypted: the Instrument account and its state, what a web search is sent with, signed with the account's token, a request signed with it (location), and the report of an error the person has no sign of. |
 | `main-store` | 11 | A store main writes and its windows read: the agent's settings, the model routes the host keeps in the workspace's state, the setup guides, the person's history and bookmarks (a removed chat's taken away), the workspace's layout marks, main's log. |
 | `shared-limit` | 18 | One thing the whole app keeps across runs: the records copier, this device's one sender (16 rows), and the process trees main ends when a run does. |
-| `person` | 3 | It waits on, or is attributed to, the person at the app: what an agent reads from the tabs or does to them, and a permission macOS asks on the app's behalf. |
+| `person` | 4 | It waits on, or is attributed to, the person at the app: what an agent reads from the tabs or does to them, a folder they choose in the system's panel, and a permission macOS asks on the app's behalf. |
 | `studio-code` | 7 | It runs the app's own code and files, which the workspace package does not carry: the Instrument folder's icon, Windows' drive names, the installed Mac apps, our API's sign-in setup, and Claude Code's sign-ins, whether main has read them yet, and their usage. Each is asked rarely, and a host without the app goes without them. |
 
 The records copier's rows go through main to main's client of the copier, not over a port of the host's own. The copier is a Node child process (`spawnCopier`) that main starts through the Mac's launcher, so a read of a file iCloud evicted fails at once, and it speaks over Node's IPC channel; Electron hands a port only to a window or a utility process, and a utility process cannot start through the launcher. Main's own stores (device status, tab groups, bookmarks, guides, onboarding, drafts) write through the same client, and the copier is this device's one sender across runs of the host, so it stays main's. What crosses is a call when a chat is removed for good, a look once a minute while a window is in front, a take-in of the activity log, and the copier's status and changed files as streams, not a message per record written.

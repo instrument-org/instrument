@@ -8,6 +8,7 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { bundledMacApps } from "../mac-apps/bundled-apps";
 import {
+  folderOfApp,
   lookAsTheApp,
   macAppStatus,
   macosGuardedRoot,
@@ -102,10 +103,12 @@ describe("macAppStatus", () => {
     });
 
     for (const app of bundledMacApps()) {
-      expect([app.name, await macAppStatus(app, { request: true })]).toEqual([
-        app.name,
-        "not-asked",
-      ]);
+      const status = await macAppStatus(app, {
+        request: true,
+        // An app whose data is in a folder is asked about only for its scripts.
+        ...(folderOfApp(app) && { automation: true }),
+      });
+      expect([app.name, status]).toEqual([app.name, "not-asked"]);
     }
   });
 

@@ -103,6 +103,7 @@ import {
 import { useExtensionActions } from "@/client/components/window/browser-extensions";
 import {
   ConnectControls,
+  CHOOSE_FOLDER_COPY,
   localServerLine,
   macAppAccessLine,
 } from "@/client/components/window/connect-controls";
@@ -676,6 +677,7 @@ export function AppFront({
               app={app}
               cloudFolders={cloudFolders}
               entry={entry}
+              foldersToChoose={list.data?.foldersToChoose ?? []}
               isConnectingHere={isConnecting}
               name={name}
               slug={slug}
@@ -801,6 +803,7 @@ export function AppFront({
               app={each}
               cloudFolders={[]}
               entry={entry}
+              foldersToChoose={list.data?.foldersToChoose ?? []}
               isConnectingHere={false}
               key={each.slug}
               name={title}
@@ -1609,6 +1612,7 @@ function AppSetUp({
   app,
   cloudFolders,
   entry,
+  foldersToChoose,
   isConnectingHere,
   name,
   slug,
@@ -1617,6 +1621,8 @@ function AppSetUp({
   /** The folders the service keeps in step on this computer. */
   cloudFolders: CloudFolder[];
   entry: CatalogEntry | undefined;
+  /** The Mac apps whose folder connecting has the person choose (`AppList`). */
+  foldersToChoose: readonly string[];
   /** The page's own Connect running, as one pressed off the page runs it. */
   isConnectingHere: boolean;
   name: string;
@@ -1648,7 +1654,9 @@ function AppSetUp({
   const waitingIn = useAtomValue(signInsWaitingAtom).get(slug)?.where;
   const isWeb = app?.type === "web";
   const isBundled = app?.type === "mcp-local" && app.bundled;
-  // Not Messages or Voice Memos: their first read asks for their folder.
+  const asksForFolder = isBundled
+    ? app.asksForFolder
+    : app === undefined && isMacApp && foldersToChoose.includes(entry.slug);
   const asksMacos = isBundled
     ? app.asksMacos
     : app === undefined && isMacApp && entry.asksMacos === true;
@@ -1848,6 +1856,8 @@ function AppSetUp({
     ) : app?.status === "needs-sign-in" &&
       app.connection?.connectedAt !== undefined ? (
       `You’ve been signed out of ${name}.`
+    ) : asksForFolder ? (
+      CHOOSE_FOLDER_COPY
     ) : asksMacos ? (
       macAppAccessLine(name)
     ) : (

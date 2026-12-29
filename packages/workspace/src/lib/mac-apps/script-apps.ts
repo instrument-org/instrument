@@ -1266,7 +1266,7 @@ function sendHandle(context: ToolContext, to: string): string {
 
 export const MESSAGES_APP: MacAppDefinition = {
   about:
-    "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history: the first read puts up a card on which the person chooses the Messages folder, once. Sending is what needs permission to control Messages, which macOS asks them about before the first message goes; reading works without it. People are named from Contacts where Instrument is allowed into it; `with` takes a name then, and a phone number or email always. An attachment is given by its path, in a folder no command reads: for the file itself, ask the person to attach it.",
+    "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history: connecting the app has the person choose the Messages folder, once, and a read macOS still refuses puts up a card for it. Sending is what needs permission to control Messages, which macOS asks them about before the first message goes; reading works without it. People are named from Contacts where Instrument is allowed into it; `with` takes a name then, and a phone number or email always. An attachment is given by its path, in a folder no command reads: for the file itself, ask the person to attach it.",
   bundleId: "com.apple.MobileSMS",
   name: "Messages",
   server: "apple-messages",

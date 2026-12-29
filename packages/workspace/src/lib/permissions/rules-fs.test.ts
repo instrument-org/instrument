@@ -25,6 +25,7 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { listFolder } from "../chat/folder-look";
 import { accountCanWrite } from "./account-can-write";
+import { appleAppFolderOf } from "./ask-target";
 import { closedNote, folderAsk, ruleRefusal, rulesFs } from "./rules-fs";
 import { permissionSettingsOf, type Rule, type Rules, rulesFor } from "./rules";
 
@@ -499,11 +500,7 @@ it("says why each kind of closed path is closed", () => {
     [
       "an Apple app's",
       {
-        appleApp: {
-          folder: "Library/Messages",
-          name: "Messages",
-          server: "apple-messages",
-        },
+        appleApp: appleAppFolderOf("/h/Library/Messages"),
         level: "never",
         path: "/h/Library/Messages",
         source: "system",

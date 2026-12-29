@@ -22,6 +22,8 @@ const served = vi.hoisted(() => ({
   catalog: [] as unknown[],
   cloudFolders: [] as unknown[],
   extensions: [] as unknown[],
+  /** The Mac apps connecting which has the person choose their folder. */
+  foldersToChoose: [] as string[],
   mutations: [] as [string, unknown][],
   steps: null as unknown,
 }));
@@ -51,6 +53,7 @@ vi.mock("@/client/rpc/client", async () => ({
             return {
               apps: served.apps.map(listedApp),
               commandLines: served.commandLines.map(listedApp),
+              foldersToChoose: served.foldersToChoose,
               invalid: [],
               toSetUp: [],
             };
@@ -177,6 +180,7 @@ beforeEach(() => {
   served.calls = [];
   served.cloudFolders = [];
   served.commandLines = [];
+  served.foldersToChoose = [];
   served.mutations = [];
   served.steps = null;
 });
@@ -1051,6 +1055,41 @@ describe("a service reached by a server on this computer, not yet connected", ()
 });
 
 describe("a Mac app waiting on macOS", () => {
+  it.each([
+    [["apple-messages"], "Your Mac will ask you to confirm the folder."],
+    [[], "Instrument can then work in Messages for you."],
+  ])(
+    "says before it is set up whether its folder is to choose: %j",
+    async (foldersToChoose, line) => {
+      const { onToApps, wrap } = setUp([]);
+      served.foldersToChoose = foldersToChoose;
+      served.catalog = [
+        {
+          authMethods: [],
+          category: "communication",
+          description: "",
+          examples: [],
+          family: "apple",
+          interfaces: [{ bundleId: "com.apple.MobileSMS", format: "mac-app" }],
+          name: "Messages",
+          slug: "apple-messages",
+          tagline: "",
+          tier: "featured",
+        },
+      ];
+      renderWithProviders(
+        wrap(
+          <AppFront
+            onToApps={onToApps}
+            reportsScreen={false}
+            slug="apple-messages"
+          />,
+        ),
+      );
+      expect(await screen.findByText(line)).toBeTruthy();
+    },
+  );
+
   it("is still to connect, with nothing to sign in to", async () => {
     const { onToApps, wrap } = setUp([
       {
@@ -1119,15 +1158,23 @@ describe("a Mac app waiting on macOS", () => {
   it.each([
     [
       "needs-approval",
+      true,
+      "Connect Messages",
+      "Your Mac will ask you to confirm the folder.",
+    ],
+    [
+      "needs-approval",
+      false,
       "Connect Messages",
       "Instrument can then work in Messages for you.",
     ],
-    ["failed", "Messages didn’t connect", "Try connecting it again."],
+    ["failed", false, "Messages didn’t connect", "Try connecting it again."],
   ] as const)(
-    "says nothing of macOS for Messages: %s",
-    async (status, title, line) => {
+    "asks for no permission in System Settings for Messages: %s, its folder closed %s",
+    async (status, asksForFolder, title, line) => {
       const { onToApps, wrap } = setUp([
         {
+          asksForFolder,
           asksMacos: false,
           authKind: "none",
           bundled: true,

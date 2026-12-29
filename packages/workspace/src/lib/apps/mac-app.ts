@@ -1,9 +1,13 @@
+import os from "node:os";
+
 import { publisher } from "../../rpc/publisher";
 import { type AskingCall } from "../chat/asks";
 import { macAppWithBundleId } from "../mac-apps/bundled-apps";
 import { macosRefusalIn } from "../mac-apps/refusal";
 import { type MacAppDefinition } from "../mac-apps/tool";
 import {
+  folderOfApp,
+  lookAgainAtMacApp,
   lookAgainAtMacApps,
   lookedAtMacAppStatus,
   macAppStatus,
@@ -11,6 +15,7 @@ import {
   macosAppFolderCard,
   noteMacAppAnswer,
 } from "../permissions/macos";
+import { appleAppFoldersIn } from "../permissions/ask-target";
 import { reachedByPermission } from "../permissions/macos-permission-apps";
 import { workspacePlaces } from "../workspace-places";
 import { bundledMacApp, macosRefusalError } from "./bundled-mac-app";
@@ -139,8 +144,14 @@ export async function macosRefusalCard({
   meta: unknown;
 }): Promise<{ askId: string; message: string } | undefined> {
   const refusal = isError ? macosRefusalIn(meta) : undefined;
+  // A message sent says nothing of the folder Messages is read from, so an
+  // app with a folder is told by a look at it, whatever the call answered.
+  const hasFolder = folderOfApp(app) !== undefined;
+  if (hasFolder) {
+    await lookAgainAtFolderOf(app);
+  }
   if (refusal === undefined) {
-    if (!isError) {
+    if (!isError && !hasFolder) {
       noteMacAppAnswer(app, "allowed");
     }
     return undefined;
@@ -154,6 +165,18 @@ export async function macosRefusalCard({
     return macosAppCard(asker, app, { automation, known: "denied" });
   }
   return macosAppCard(asker, app, { automation });
+}
+
+/**
+ * Looks again inside the folder `app` is read from, and has every list of
+ * apps read again when macOS's answer moved, as the person choosing it on a
+ * chat's card moves it.
+ */
+async function lookAgainAtFolderOf(app: MacAppDefinition): Promise<void> {
+  const before = await lookedAtMacAppStatus(app);
+  if ((await lookAgainAtMacApp(app)) !== before) {
+    publisher.publish("app.updated", null);
+  }
 }
 
 /**
@@ -202,9 +225,43 @@ export async function connectionAsMacosSays(
 }
 
 /**
+ * The folder connecting the app has the person choose, looked at now: the
+ * one Messages' or Voice Memos' tools read, while macOS keeps Instrument out
+ * of it. Undefined once macOS lets Instrument in, where there is no such
+ * folder, and for any other app.
+ */
+export async function folderToChooseFor(
+  manifest: AppManifest,
+): Promise<undefined | { holds: string; path: string }> {
+  const app = bundledMacApp(manifest);
+  const folder = app && folderOfApp(app);
+  if (
+    app === undefined ||
+    folder === undefined ||
+    (await lookAgainAtMacApp(app)) !== "not-asked"
+  ) {
+    return undefined;
+  }
+  return { holds: folder.app.holds, path: folder.path };
+}
+
+/**
+ * The bundled servers of the Mac apps whose folder macOS keeps Instrument out
+ * of, as last looked at: connecting one has the person choose its folder.
+ */
+export async function macAppFoldersToChoose(): Promise<string[]> {
+  const closed = await Promise.all(
+    appleAppFoldersIn(os.homedir()).map(async ({ app }) =>
+      (await lookedAtMacAppStatus(app)) === "not-asked" ? [app.server] : [],
+    ),
+  );
+  return closed.flat();
+}
+
+/**
  * Whether connecting the Mac app the manifest runs the bundled server of has
- * macOS ask the person. Not for one whose data is in a folder (Messages,
- * Voice Memos), which the first read asks for, nor for any other app.
+ * macOS ask the person. Not for one whose data is in a folder
+ * (`macAppFoldersToChoose`), nor for any other app.
  */
 export function connectingAsksMacos(manifest: AppManifest): boolean {
   const app = bundledMacApp(manifest);

@@ -175,6 +175,7 @@ function showPage({
           app("linear", "Linear", "needs-sign-in"),
         ],
         commandLines: [],
+        foldersToChoose: [],
         invalid: [],
         removed: {},
         toSetUp: [],

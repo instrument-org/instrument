@@ -7,7 +7,7 @@
     "Summarize my last voice memo",
     "Which voice memo has the gate code in it?"
   ],
-  "description": "The Mac's own Voice Memos app, with the recordings synced from your iPhone: searches your recordings and their transcripts once you let Instrument into the Voice Memos folder.",
+  "description": "The Mac's own Voice Memos app, with the recordings synced from your iPhone: searches your recordings and their transcripts.",
   "domain": "apple.com",
   "authMethods": [],
   "interfaces": [
@@ -15,7 +15,7 @@
       "format": "mac-app",
       "name": "Voice Memos",
       "bundleId": "com.apple.VoiceMemos",
-      "limits": "It finds recordings, reads the transcripts Voice Memos made, and copies recordings into a folder, where one with no transcript can be transcribed with the local-ml skill. It can't record, rename or delete, and a recording that is only in iCloud has to be downloaded in Voice Memos first. macOS keeps the recordings from every other app until the person chooses the Voice Memos folder on a card in the chat, once, which the first read puts up."
+      "limits": "It finds recordings, reads the transcripts Voice Memos made, and copies recordings into a folder, where one with no transcript can be transcribed with the local-ml skill. It can't record, rename or delete, and a recording that is only in iCloud has to be downloaded in Voice Memos first. macOS keeps the recordings from every other app until the person chooses the Voice Memos folder, once, which connecting the app asks for."
     }
   ],
   "macBundleIds": ["com.apple.VoiceMemos"],

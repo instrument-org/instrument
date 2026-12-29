@@ -23,10 +23,15 @@ import {
 } from "../../test/helpers/mac-apps-launch";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { openPermissionAsks } from "../chat/asks";
+import { listFolder } from "../chat/folder-look";
 import { ChatWrites } from "../chat-writes";
 import { createLocalBashEnv } from "../create-bash-env";
 import { publisher } from "../../rpc/publisher";
-import { lookAgainAtMacApps, noteMacAppAnswer } from "../permissions/macos";
+import {
+  lookAgainAtMacApp,
+  lookAgainAtMacApps,
+  noteMacAppAnswer,
+} from "../permissions/macos";
 import { installMacosAccess } from "../permissions/macos-access";
 import { updatePermissionSettings } from "../permissions/rules";
 import { chatDir, sessionOfChat } from "../record-folders";
@@ -36,8 +41,12 @@ import { createMemoryAppsConfig } from "./memory-config";
 import {
   askMacosForBundledApp,
   connectionAsMacosSays,
+  folderToChooseFor,
   lookAgainAtBundledMacApps,
+  macAppFoldersToChoose,
+  macosRefusalCard,
 } from "./mac-app";
+import { bundledMacApp } from "./bundled-mac-app";
 import { AppManifestSchema } from "./manifest";
 import { setUpFromDirectory } from "./set-up";
 import { loadApp, readAppGuide } from "./store";
@@ -49,6 +58,11 @@ vi.mock("./guide-hand-off", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guide-hand-off")>()),
   anyAppGuideHandedOver: () => true,
   appGuideHandedOver: () => true,
+}));
+
+// No look inside this computer's own Messages folder.
+vi.mock(import("../chat/folder-look"), () => ({
+  listFolder: vi.fn(() => Promise.resolve("missing" as const)),
 }));
 
 const PHOTOS = { bundleId: "com.apple.Photos", name: "Photos" };
@@ -740,18 +754,98 @@ describe("a Mac app's connection as macOS says", () => {
     expect(await connectionAsMacosSays(fromNpm, connected)).toBe(connected);
   });
 
-  // Someone who said no to controlling Messages can still read it.
-  it("leaves Messages connected, and asks macOS nothing to connect it", async () => {
-    await macosSays("denied");
+  describe("an app whose data is in a folder macOS guards", () => {
     const messages = AppManifestSchema.parse({
       auth: { kind: "none" },
       package: "apple-messages",
       runtime: "bundled",
       type: "mcp-local",
     });
-    expect(await connectionAsMacosSays(messages, connected)).toBe(connected);
-    expect(await askMacosForBundledApp(messages)).toBe("unknown");
-    expect(await askMacosForBundledApp(reminders)).toBe("denied");
+
+    /** Messages' folder as a look inside it finds it, macOS having refused control of Messages. */
+    async function folderIs(looked: Awaited<ReturnType<typeof listFolder>>) {
+      vi.mocked(listFolder).mockResolvedValue(looked);
+      await macosSays("denied");
+      await lookAgainAtMacApp({
+        bundleId: "com.apple.MobileSMS",
+        name: "Messages",
+      });
+    }
+
+    it.each([
+      ["open", "connected", undefined],
+      [
+        "system",
+        "needs-approval",
+        expect.stringMatching(/Library[\\/]Messages$/),
+      ],
+      // Never signed in to iMessage here: there is no folder to choose.
+      ["missing", "connected", undefined],
+    ] as const)(
+      "reads its folder being %s as %s, whatever macOS says of controlling it",
+      async (looked, status, chooses) => {
+        await folderIs(looked);
+        const read = await connectionAsMacosSays(messages, connected);
+        expect(read?.status).toBe(status);
+        expect((await folderToChooseFor(messages))?.path).toEqual(chooses);
+        expect((await macAppFoldersToChoose()).includes("apple-messages")).toBe(
+          chooses !== undefined,
+        );
+      },
+    );
+
+    it("asks macOS nothing to connect it", async () => {
+      await folderIs("system");
+      const asked = vi.fn(() => Promise.resolve("denied" as const));
+      onTestFinished(installMacosAccess({ macAppAccess: asked }));
+      expect(await askMacosForBundledApp(messages)).toBe("not-asked");
+      expect(asked).not.toHaveBeenCalled();
+      expect(await askMacosForBundledApp(reminders)).toBe("denied");
+    });
+
+    /** A call to Messages that answered, as its reads and sends do. */
+    async function callAnswers() {
+      const app = bundledMacApp(messages);
+      if (app === undefined) {
+        throw new Error("expected Messages' bundled app");
+      }
+      await macosRefusalCard({
+        app,
+        asker: {
+          chatId: ChatIdSchema.parse("messages-answered"),
+          partId: StoreId.newPartId(),
+          sessionId: StoreId.newSessionId(),
+          signal: new AbortController().signal,
+        },
+        isError: false,
+        meta: undefined,
+      });
+    }
+
+    it("still waits on its folder after a message is sent", async () => {
+      await folderIs("system");
+      await callAnswers();
+      expect((await connectionAsMacosSays(messages, connected))?.status).toBe(
+        "needs-approval",
+      );
+    });
+
+    it("reads as connected once a chat's card opened its folder", async () => {
+      await folderIs("system");
+      vi.mocked(listFolder).mockResolvedValue("open");
+      const reads = vi.fn();
+      const stop = publisher.subscribe("app.updated", reads);
+      try {
+        await callAnswers();
+        await callAnswers();
+      } finally {
+        stop();
+      }
+      expect(reads).toHaveBeenCalledOnce();
+      expect((await connectionAsMacosSays(messages, connected))?.status).toBe(
+        "connected",
+      );
+    });
   });
 
   it("has every list of apps read again only when macOS's answer moved", async () => {

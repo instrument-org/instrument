@@ -374,6 +374,8 @@ describe("the file and Trash calls the host makes through main", () => {
     const { host } = hostServicesOf(
       standInMain({
         files: {
+          chooseFolder: ({ startingAt, window }) =>
+            Promise.resolve(window === 7 ? startingAt : null),
           ensureOutputFolderIcon: (folder) => {
             iconed.push(folder);
             return Promise.resolve();
@@ -384,6 +386,9 @@ describe("the file and Trash calls the host makes through main", () => {
 
     await host.files.ensureOutputFolderIcon?.(dir);
     expect(iconed).toEqual([dir]);
+    const asked = { buttonLabel: "Allow", message: "", startingAt: dir };
+    expect(await host.files.chooseFolder?.({ ...asked, window: 7 })).toBe(dir);
+    expect(await host.files.chooseFolder?.(asked)).toBeNull();
     expect(host.files.driveNames).toBeUndefined();
     expect(host.files.macAppAccess).toBeUndefined();
   });

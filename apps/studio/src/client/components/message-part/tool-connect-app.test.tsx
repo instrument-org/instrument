@@ -589,6 +589,41 @@ describe("the card for one of the Mac's own apps", () => {
   );
 });
 
+describe("the card for a Mac app whose folder macOS keeps closed", () => {
+  it("says the Mac will ask for the folder, in place of what runs", async () => {
+    mocks.apps.mockResolvedValue({
+      apps: [
+        {
+          asksForFolder: true,
+          asksMacos: false,
+          authKind: "none",
+          bundled: true,
+          connection: { status: "needs-approval", updatedAt: 1 },
+          endpoint: "apple-messages",
+          hasCredential: false,
+          keys: [],
+          name: "Messages",
+          runs: "Instrument's own server for Messages",
+          slug: "apple-messages",
+          status: "needs-approval",
+          type: "mcp-local",
+        },
+      ],
+    });
+    renderCard(undefined, {
+      kind: "run",
+      name: "Messages",
+      slug: "apple-messages",
+      state: "asked",
+    });
+
+    await waitFor(() => {
+      expect(reads()).toContain("Your Mac will ask you to confirm the folder.");
+    });
+    expect(reads().join("\n")).not.toContain("own server");
+  });
+});
+
 describe("the card for an app that takes several keys", () => {
   const datadog = (
     keys: { endsIn?: string; isSaved: boolean; label: string }[],

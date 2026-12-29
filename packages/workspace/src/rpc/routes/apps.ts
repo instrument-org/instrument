@@ -21,6 +21,7 @@ import {
 } from "../../lib/apps/bundled-mac-app";
 import { splitWay } from "../../lib/apps/app-ways";
 import { type PersonData } from "../../lib/person-data";
+import { type HostFiles } from "../../lib/host-files";
 import { appChanged, appListChanged } from "../../lib/apps/changed";
 import {
   disconnectApp,
@@ -42,7 +43,10 @@ import { inspectorTools, runInspectorRead } from "../../lib/apps/inspector";
 import { appKeySlots, type GivenKey } from "../../lib/apps/keys";
 import { credentialOrigin } from "../../lib/apps/origin-bound";
 import { unsendableKey } from "../../lib/apps/request";
-import { askMacosForBundledApp } from "../../lib/apps/mac-app";
+import {
+  askMacosForBundledApp,
+  folderToChooseFor,
+} from "../../lib/apps/mac-app";
 import {
   type AppManifest,
   type AppSlug,
@@ -154,25 +158,59 @@ const allow = appBase
         message: `${name} now runs ${describeLocalLaunch(manifest, name)}. Check that before you allow it.`,
       });
     }
-    const { apps, personData } = context.services;
     if (input.chatId !== undefined) {
-      await waitInChat(apps, input.slug, input.chatId);
+      await waitInChat(context.services.apps, input.slug, input.chatId);
     }
-    return allowApp(apps, personData, input.slug, app, signal);
+    return allowApp(context.services, input.slug, app, {
+      signal,
+      window: context.webContentsId,
+    });
   });
 
 /**
  * Lets the app's server run and tests it. One of the Mac's own apps asks
  * macOS first, raising its prompt while the person is here pressing
- * Connect, and stays unconnected when macOS keeps the app out.
+ * Connect, and stays unconnected when macOS keeps the app out. One whose
+ * tools read a folder macOS guards has the person choose it in the Mac's own
+ * panel, and is left as it was, with nothing gone wrong, when they cancel or
+ * choose another.
  */
 async function allowApp(
-  apps: WorkspaceAppsConfig,
-  personData: Pick<PersonData, "browserHasSiteData">,
+  {
+    apps,
+    files,
+    personData,
+  }: {
+    apps: WorkspaceAppsConfig;
+    files: Pick<HostFiles, "chooseFolder">;
+    personData: Pick<PersonData, "browserHasSiteData">;
+  },
   slug: string,
   { manifest, manifestHash }: { manifest: AppManifest; manifestHash: string },
-  signal: AbortSignal | undefined,
+  {
+    signal,
+    window,
+  }: {
+    signal: AbortSignal | undefined;
+    /** The one Connect was pressed in, which the panel opens on. */
+    window: number | undefined;
+  },
 ): Promise<AppTestReport> {
+  const folder = await folderToChooseFor(manifest);
+  if (folder !== undefined) {
+    await files.chooseFolder?.({
+      buttonLabel: "Allow",
+      message: `Press Allow to let Instrument read your ${folder.holds}.`,
+      startingAt: folder.path,
+      ...(window !== undefined && { window }),
+    });
+    // Told by the folder and not by what was chosen: one holding it opens it
+    // too, and any other leaves it closed.
+    if ((await folderToChooseFor(manifest)) !== undefined) {
+      appListChanged();
+      return { checks: [], passed: false, slug };
+    }
+  }
   const macApp = bundledMacApp(manifest);
   if (
     macApp !== undefined &&
@@ -300,13 +338,10 @@ const setUp = appBase
         // and pressing Connect is that: macOS is asked and the app connected
         // now. One that waits on steps (a Mac app to install first) is asked
         // for on its card once they are done.
-        await allowApp(
-          apps,
-          context.services.personData,
-          result.slug,
-          loaded.value,
+        await allowApp(context.services, result.slug, loaded.value, {
           signal,
-        );
+          window: context.webContentsId,
+        });
       }
     }
     const status = (await apps.connections.get(result.slug))?.status;

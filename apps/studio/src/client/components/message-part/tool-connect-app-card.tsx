@@ -17,6 +17,7 @@ import {
 } from "@/client/components/window/apps-by-slug";
 import {
   ConnectControls,
+  CHOOSE_FOLDER_COPY,
   localServerLine,
   macAppAccessLine,
   useUnlistedPackageLine,
@@ -761,24 +762,27 @@ function ConnectRow({
   );
   // What it runs at this moment, which is what Allow agrees to: the setup can
   // have been written over since the card was asked.
-  const runs = app?.type === "mcp-local" ? app.runs : row.runs;
+  const server = app?.type === "mcp-local" ? app : undefined;
+  const runs = server?.runs ?? row.runs;
   const runsLine =
     actionable && kind === "run" && runs !== undefined
-      ? app?.type === "mcp-local" && app.bundled
-        ? // macOS asks once, so a failed row's own line says where to turn it on.
-          status === "failed" || !app.asksMacos
-          ? undefined
-          : macAppAccessLine(row.name)
-        : [
-            ...(row.runs === undefined || runs === row.runs
-              ? []
-              : [`The setup for ${row.name} has changed.`]),
-            localServerLine({
-              inApp: app?.type === "mcp-local" && app.inApp,
-              runs,
-            }),
-            ...(unlistedLine === undefined ? [] : [unlistedLine]),
-          ].join(" ")
+      ? server?.asksForFolder
+        ? CHOOSE_FOLDER_COPY
+        : server?.bundled
+          ? // macOS asks once, so a failed row's own line says where to turn it on.
+            status === "failed" || !server.asksMacos
+            ? undefined
+            : macAppAccessLine(row.name)
+          : [
+              ...(row.runs === undefined || runs === row.runs
+                ? []
+                : [`The setup for ${row.name} has changed.`]),
+              localServerLine({
+                inApp: server?.inApp === true,
+                runs,
+              }),
+              ...(unlistedLine === undefined ? [] : [unlistedLine]),
+            ].join(" ")
       : undefined;
   // Whose sign-in a command would give chats, said before Connect gives it.
   const commandLine =

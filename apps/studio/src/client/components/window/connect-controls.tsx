@@ -70,6 +70,14 @@ const SITE_BOX_BUTTONS =
   "flex shrink-0 items-center gap-1.5 @max-md/transcript:flex-col-reverse @max-md/transcript:items-end";
 
 /**
+ * What Connect does on a Mac app whose folder macOS still keeps closed: it
+ * opens the Mac's own panel at the folder.
+ */
+export const CHOOSE_FOLDER_COPY =
+  // oxlint-disable-next-line studio/no-os-words -- only a Mac app asks for a folder
+  "Your Mac will ask you to confirm the folder.";
+
+/**
  * What allowing an app's server on this computer does, as the card asking
  * for the go-ahead says it: `runs` names the server, and one inside the
  * app itself or inside Instrument (`inApp`) has nothing to install.

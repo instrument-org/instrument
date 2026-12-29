@@ -3,6 +3,7 @@ import { getMimeType } from "@instrument-org/workspace/files";
 import { liveRead } from "@instrument-org/workspace/rpc";
 import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { recordFileOpen } from "@/electron-main/browser-view/history-store";
+import { chooseFolder } from "@/electron-main/lib/folder-panel";
 import { storeFileOpenNativeImage } from "@/electron-main/lib/app-protocol";
 import { computerFileBase as computerFileBaseUrl } from "@/electron-main/lib/computer-files";
 import {
@@ -48,7 +49,6 @@ import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { macStartWindowDrag } from "@/electron-main/lib/mac-native";
 import { hasKeyboard } from "@/electron-main/windows/on-screen";
 import { setTrafficLightsShown } from "@/electron-main/windows/traffic-lights";
-import { osConventionsFor } from "@/shared/os-conventions";
 import { THIRD_PARTY_LICENSES_DIR_NAME } from "@/shared/third-party-licenses";
 import { ExceptionEventSchema } from "@instrument-org/shared/exceptions";
 import { eventIterator } from "@orpc/server";
@@ -637,48 +637,18 @@ const prepareDrag = base
 const showFolderPicker = base
   .input(
     z.object({
-      /** What the confirm button says; the system's own word when absent. */
       buttonLabel: z.string().min(1).optional(),
-      /**
-       * A line the panel shows above the file list. The sheet covers the
-       * window that asked, so a picker opened for a reason carries the reason
-       * with it rather than leaving it behind under the sheet.
-       */
       message: z.string().min(1).optional(),
-      /**
-       * Where the panel opens. Picking a folder in the system's own panel is
-       * the person's intent, which the Mac honors without its own prompt, so a
-       * panel opened at a folder it refused to read is the way to read it.
-       */
       startingAt: HostPathSchema.optional(),
     }),
   )
   .output(z.object({ path: z.string() }).nullable())
   .handler(async ({ context, input }) => {
-    // Pass the parent window so macOS presents a window-modal sheet, which keeps
-    // the open-panel service warm across opens. Without a parent it falls back to
-    // app-modal and cold-starts the panel every time (~2-3s). The window that
-    // asked, so a picker opened from a second window opens on that window and
-    // never on one that is not on screen: a dialog owned by a hidden window is a
-    // question nobody can answer, and reads as the app having stopped.
-    const parentWindow = getCallingWindow(context.webContentsId);
-    const title =
-      input.message ?? osConventionsFor(process.platform).folderPickerTitle;
-    const options = {
-      ...(input.buttonLabel ? { buttonLabel: input.buttonLabel } : {}),
-      ...(input.startingAt ? { defaultPath: input.startingAt } : {}),
-      ...(input.message ? { message: input.message } : {}),
-      ...(title ? { title } : {}),
-      properties: ["openDirectory", "createDirectory"] as const,
-    } satisfies Electron.OpenDialogOptions;
-    const result = await (parentWindow
-      ? dialog.showOpenDialog(parentWindow, options)
-      : dialog.showOpenDialog(options));
-    if (result.canceled || result.filePaths.length === 0) {
-      return null;
-    }
-    const selectedPath = result.filePaths[0];
-    return selectedPath ? { path: selectedPath } : null;
+    const chosen = await chooseFolder(
+      getCallingWindow(context.webContentsId),
+      input,
+    );
+    return chosen === null ? null : { path: chosen };
   });
 
 /**

@@ -24,7 +24,7 @@ import { type MacApp } from "./apps";
 import { macosAccess } from "./macos-access";
 import { reachedByPermission } from "./macos-permission-apps";
 import { ABOVE_REPLY_BOX } from "../screen-words";
-import { appleAppFolderOf } from "./ask-target";
+import { appleAppFolderOf, appleAppFoldersIn } from "./ask-target";
 
 /**
  * How often the window list is read while a look macOS may be asking about
@@ -362,8 +362,15 @@ export async function macosAppFolderCard(
   });
   return {
     askId,
-    message: `macOS itself keeps ${APP_NAME} out of the folder ${app.name} stores its data in, not the person's settings. They now see a card ${ABOVE_REPLY_BOX} that lets them choose it, and their answer wakes you; stop here and say what you're waiting for.`,
+    message: `macOS itself keeps ${APP_NAME} out of the folder ${app.name} stores its data in, not the person's settings. They now see a card ${ABOVE_REPLY_BOX} that lets them choose it, and their answer wakes you, so stop here.`,
   };
+}
+
+/** The folder `app` keeps its data in and its tools read, where it is one of `appleAppFoldersIn`. */
+export function folderOfApp(app: MacApp) {
+  return appleAppFoldersIn(os.homedir()).find(
+    (folder) => folder.app.bundleId === app.bundleId,
+  );
 }
 
 /**
@@ -405,9 +412,11 @@ export function noteMacAppAnswer(
  */
 export function lookedAtMacAppStatus(app: MacApp): Promise<MacAppStatus> {
   const known = looks.get(app.bundleId);
-  if (known !== undefined) {
-    return known.status;
-  }
+  return known === undefined ? lookAgainAtMacApp(app) : known.status;
+}
+
+/** Where macOS stands on the app reaching `app` now, asking nothing, which readers of the last look then find. */
+export function lookAgainAtMacApp(app: MacApp): Promise<MacAppStatus> {
   const status = macAppStatus(app);
   looks.set(app.bundleId, { app, status });
   return status;
@@ -442,6 +451,9 @@ const MACOS_STATUS_PATIENCE_MS = 10_000;
  * `request` raises the system's prompt when nobody has answered it, and
  * waits for their answer. `automation` asks about controlling an app whose
  * data macOS guards apart from that (Photos, Messages), in place of the data.
+ * An app whose data is in a folder (`folderOfApp`) is told by a look inside
+ * it, which raises no prompt: refused there reads as not asked, since only
+ * the person choosing the folder opens it.
  */
 export async function macAppStatus(
   app: MacApp,
@@ -451,11 +463,22 @@ export async function macAppStatus(
   }: { automation?: true; request?: boolean } = {},
 ): Promise<"allowed" | "denied" | "not-asked" | "unknown"> {
   const access = macosAccess().macAppAccess;
-  if (
-    access === undefined ||
-    (automation === undefined && !reachedByPermission(app))
-  ) {
+  if (access === undefined) {
     return "unknown";
+  }
+  if (automation === undefined) {
+    const folder = folderOfApp(app);
+    if (folder !== undefined) {
+      const looked = await listFolder(folder.path);
+      return looked === "open"
+        ? "allowed"
+        : looked === "system"
+          ? "not-asked"
+          : "unknown";
+    }
+    if (!reachedByPermission(app)) {
+      return "unknown";
+    }
   }
   // Only these two fields: a bundled app's entry holds functions, which can't
   // cross to main, and a call that can't cross reads as macOS not saying.

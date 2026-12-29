@@ -22,7 +22,7 @@ Everything below was run against the installed, signed app, either through its o
 | `tccutil reset All <bundle id>` | clears every answer; the Documents prompt came back | no effect |
 | `xattr -d com.apple.macl` | n/a | exits 0 and changes nothing (the attribute is protected) |
 
-The panel is drawn by macOS out of the app's process, so it lists a refused folder's contents and choosing it is taken as the person's intent. Nothing the person can reach in System Settings undoes a pick. Deleting the folder would drop the attribute with it; that was not tried.
+The panel is drawn by macOS out of the app's process, so it lists a refused folder's contents and choosing it is taken as the person's intent. Nothing the person can reach in System Settings undoes a pick. The attribute goes with the folder: on 27.3 a Messages folder moved aside and made again from its files, without the attribute, was refused until it was chosen again. It stays through a change of signing certificate, so a build with the same bundle id signed by another identity read the folder the first one had been given.
 
 A folder the app creates gets the same attribute. With Documents refused, the app made `Documents/AppMade` (creating inside a refused folder succeeds, see [the folder ask finding](macos-folder-ask-holds-listings-not-writes.md)); the new folder carried a `com.apple.macl` and a later process of the app could list it while `Documents` itself still failed with `EPERM`. So an Instrument folder the app made inside Documents stays readable to it whatever the Documents switch says.
 
@@ -89,11 +89,17 @@ Checked 2026-12-29 on clean VMs with synthetic data, reading `~/Library/Messages
 | Added by hand under Files & Folders › Instrument (+, the folder, the password) | opens | not tried | stays `EPERM`, with its switch on | not tried |
 | Chosen in Instrument's folder panel, nothing added in System Settings | opens, all but `Attachments` | opens, `Attachments` with it | opens | opens |
 | After a pick, once the app quits | stays open | stays open | stays open | stays open |
-| After a pick, once the Mac restarts | stays open | stays open | not tried | not tried |
+| After a pick, once the Mac restarts | stays open | stays open | stays open | not tried |
 
 - **Messages' database is three files.** `chat.db`, `chat.db-wal` and `chat.db-shm` open together with the one pick, and a message only in the write-ahead log is read.
 - **On 27.3 `Messages/Attachments` is a folder of its own to macOS**, which checks `kTCCServiceSystemPolicyPrivateFolders` for that path and refuses it after Messages has been picked. A second pick, of `Attachments`, opens it. The Messages tools read only the database, so they don't need it.
 - **A group container takes two answers**: `kTCCServiceSystemPolicyPrivateFolders`, which adding it by hand gives, and `kTCCServiceSystemPolicyAppDataDetailed`, which macOS logs as "would require prompt" and refuses. Nothing in System Settings offers the second for an Apple app. The panel pick writes `com.apple.macl` on the folder, which passes both.
 - **macOS 26.6.2 opens both the same way**, checked in a development build started with its own privacy (`boot --own-privacy`): a chat's read was refused, its card went up, and choosing the folder there opened it. The chat then read a transcript Voice Memos had written itself, from an `.m4a`, and `search_messages` answered. The build's Info.plist needed the Apple Events reason first, without which macOS refuses control of Messages and never asks.
 
-Not checked: a restart with Voice Memos' folder chosen, a transcript Voice Memos wrote into a `.qta`, and a pick of Mail's or Safari's folder.
+**Connect asks for the folder.** Connecting Messages or Voice Memos looks inside its folder and opens the panel there while macOS refuses it (`folderToChooseFor` in `packages/workspace/src/lib/apps/mac-app.ts`, `allowApp` in `packages/workspace/src/rpc/routes/apps.ts`). The workspace's own process looks, main shows the panel (`services.files.chooseFolder`), and the workspace's process looks again. What follows was checked on 27.3 with a signed build of before that process, when main did all three; that macOS answers a look from the workspace's process the same way once main's panel closes has not been checked.
+
+- A second look, once the panel closes, tells whether it worked. After Cancel, and after Allow on Documents, the folder was still refused and the app stayed not connected.
+- Since a pick can't be undone, **disconnecting closes nothing at macOS's level**. What keeps chats out is Instrument's own rule for the two folders ([Apple apps' folders](../architecture/agent-sandbox.md)): with the app disconnected and the folder still open to the process, the shell, native `sqlite3`, `cat`, Node, Python, `read_file` and `ask_permission` were all refused, with other apps' files set to Allowed and a folder rule allowing `~/Library/Messages`.
+- Connecting again finishes with no panel, and an app whose folder has closed since reads as not connected the next time it is looked at. A chat that reads it first gets the folder card.
+
+Not checked: a transcript Voice Memos wrote into a `.qta`, and a pick of Mail's or Safari's folder.

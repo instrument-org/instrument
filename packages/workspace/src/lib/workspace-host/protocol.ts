@@ -520,10 +520,15 @@ const browserRows = {
  */
 export type FilesService = Pick<
   HostFiles,
-  "driveNames" | "ensureOutputFolderIcon" | "macAppAccess" | "pathOfFileId"
+  | "chooseFolder"
+  | "driveNames"
+  | "ensureOutputFolderIcon"
+  | "macAppAccess"
+  | "pathOfFileId"
 >;
 
 const filesRows = {
+  chooseFolder: "call",
   driveNames: "call",
   ensureOutputFolderIcon: "call",
   macAppAccess: "call",
@@ -862,8 +867,8 @@ export type MainRowPath = RowPath<typeof MAIN_ROWS>;
  *   and the apps' keys and sign-ins are not among them: the host keeps
  *   them, in key files main seals for it.
  * - `person`: it waits on, or is attributed to, the person at the app:
- *   an ask in a window, or a permission the system asks on the app's
- *   behalf.
+ *   an ask in a window, a folder they choose in the system's panel, or a
+ *   permission the system asks on the app's behalf.
  * - `main-store`: it reads or writes a store main writes and its windows
  *   read: the preferences, the drafts, the bookmarks, the history, the workspace's state
  *   (the model routes the host keeps there among it), main's log.
@@ -926,6 +931,7 @@ export const WHY_IN_MAIN = {
   "services.copier.statuses": "shared-limit",
   "services.copier.takeIn": "shared-limit",
   "services.copier.takeInOwn": "shared-limit",
+  "services.files.chooseFolder": "person",
   "services.files.driveNames": "studio-code",
   "services.files.ensureOutputFolderIcon": "studio-code",
   "services.files.macAppAccess": "person",

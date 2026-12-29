@@ -171,6 +171,7 @@ export function filesFromMain(main: FromMain): HostFiles {
   const { downloader, nativeModulePath, viewRule } = main.start;
   return {
     ...(cloud && { cloudServiceOf: cloudServiceFrom(main.state) }),
+    ...(has.chooseFolder && { chooseFolder: rows.chooseFolder }),
     ...(has.driveNames && { driveNames: rows.driveNames }),
     ...(has.ensureOutputFolderIcon && {
       ensureOutputFolderIcon: rows.ensureOutputFolderIcon,

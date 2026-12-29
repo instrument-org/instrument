@@ -52,13 +52,14 @@ import {
   userMessage,
 } from "./records/test-records";
 import {
+  offerAgain,
   removalsTried,
   removeForGood,
   startRemovals,
   stopRemovals,
 } from "./remove-deleted-chats";
 import { installReporter } from "./reporter";
-import { offerUndo } from "./undo-offers";
+import { isUndoOffered, offerUndo } from "./undo-offers";
 import { updateSessionTitle } from "./update-session-title";
 import { workDir } from "./work-dir";
 import { closeWorkspaceDb } from "./workspace-db";
@@ -492,6 +493,41 @@ describe("a chat deleted here", () => {
 
     expect(deletedChats()).toEqual([chat]);
     expect(await fs.readdir(inDir(CHATS))).toEqual([chat]);
+  });
+
+  it("is kept by a run that follows another while a window still shows its Undo, and goes after a while where none does", async () => {
+    vi.spyOn(chatRecords(), "launchedAt", "get").mockReturnValue(new Date(0));
+    const unshown = await chatFor(
+      undefined,
+      ChatIdSchema.parse("2026-12-01-o"),
+    );
+    await inFolder(unshown);
+    await deleted();
+    await deleted(unshown);
+    vi.useFakeTimers({ toFake: ["clearTimeout", "setTimeout"] });
+
+    await relaunch();
+    offerAgain("shown", [chat], services);
+    expect(deletedChats().toSorted()).toEqual([unshown, chat].toSorted());
+
+    await vi.advanceTimersByTimeAsync(31_000);
+    vi.useRealTimers();
+    await vi.waitFor(async () => {
+      expect(await leftOf(unshown)).toEqual([]);
+    });
+    expect(deletedChats()).toEqual([chat]);
+    expect(isUndoOffered(chat)).toBe(true);
+  });
+
+  it("goes at once at a launch, deleted before it", async () => {
+    await deleted();
+    vi.spyOn(chatRecords(), "launchedAt", "get").mockReturnValue(
+      new Date(Date.now() + 1),
+    );
+
+    await relaunch();
+
+    expect(await leftOf(chat)).toEqual([]);
   });
 
   it("is a chat again where a message typed on another computer came in before it went", async () => {

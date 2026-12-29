@@ -33,12 +33,15 @@ interface Offer {
 
 const offers = new Map<string, Offer>();
 
-/** Offers to undo the delete of `chats`, in one, and answers the offer's id. */
+/**
+ * Offers to undo the delete of `chats`, in one, and answers the offer's id:
+ * a new one, or the one a window still shows it by (`offerAgain`).
+ */
 export function offerUndo(
   chats: readonly ChatId[],
   onOver: Offer["onOver"],
+  id: string = randomUUID(),
 ): string {
-  const id = randomUUID();
   const offer: Offer = {
     chats: new Set(chats),
     isEnding: false,
@@ -48,6 +51,11 @@ export function offerUndo(
   offers.set(id, offer);
   standFor(id, offer);
   return id;
+}
+
+/** Whether an offer by that id can still be taken. */
+export function isOffer(id: string): boolean {
+  return offers.has(id);
 }
 
 /** Whether a chat's delete can still be undone. */

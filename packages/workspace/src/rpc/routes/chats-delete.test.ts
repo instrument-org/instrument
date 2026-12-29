@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { readActions } from "../../lib/actions/read";
+import { putBackDeletedChat } from "../../lib/delete-chat";
 import {
   archiveChat,
   chatById,
@@ -77,7 +78,8 @@ async function chatTitled(title: string): Promise<{
 }
 
 const erase = (...ids: ChatId[]) => call(chats.delete, { ids }, { context });
-const undo = (offer = "") => call(chats.undoDelete, { offer }, { context });
+const undo = (offer = "", ...ids: ChatId[]) =>
+  call(chats.undoDelete, { chats: ids, offer }, { context });
 
 /** What a live route says, as it says it, until the test is done. */
 async function hears<T>(
@@ -117,7 +119,7 @@ it("deletes several in one, with one Undo that restores them all, said to every 
     failed: [],
   });
   expect(chatIds()).toEqual([]);
-  expect((await undo(offer)).failed).toEqual([]);
+  expect((await undo(offer, plums.id, figs.id)).failed).toEqual([]);
   expect(chatIds().toSorted()).toEqual([plums.id, figs.id].toSorted());
   await vi.waitFor(() => {
     expect(heard).toHaveLength(4);
@@ -140,7 +142,7 @@ it("removes the chats for good once the window showing the Undo no longer does, 
     vi.useRealTimers();
   });
   const toast = await hears((signal) =>
-    call(chats.live.undoOffer, { offer }, { context, signal }),
+    call(chats.live.undoOffer, { chats: [id], offer }, { context, signal }),
   );
   await vi.advanceTimersByTimeAsync(30_000);
   expect(toast.heard).toEqual([{ stands: true }]);
@@ -153,7 +155,31 @@ it("removes the chats for good once the window showing the Undo no longer does, 
   await removalsTried();
 
   expect(await foldersHere()).toEqual([]);
-  await expect(undo(offer)).rejects.toThrow("can’t be undone");
+  await expect(undo(offer, id)).rejects.toThrow("can’t be undone");
+});
+
+it("goes on with a delete and its Undo that the run before ended under", async () => {
+  const plums = await chatTitled("Plum jam");
+  const figs = await chatTitled("Fig jam");
+  await erase(plums.id, figs.id);
+  // Neither the offer nor the answer to either reached the window.
+  const again = await erase(plums.id, figs.id);
+  expect(again).toMatchObject({ deleted: [plums.id, figs.id], failed: [] });
+  (await putBackDeletedChat(plums.id))._unsafeUnwrap();
+
+  const input = { chats: [plums.id, figs.id], offer: "shown" };
+  const toast = await hears((signal) =>
+    call(chats.live.undoOffer, input, { context, signal }),
+  );
+  await vi.waitFor(() => {
+    expect(toast.heard).toEqual([{ stands: true }]);
+  });
+
+  const restored = await undo("pressed", plums.id, figs.id);
+
+  expect(restored.failed).toEqual([]);
+  expect(chatIds().toSorted()).toEqual([plums.id, figs.id].toSorted());
+  expect((await undo("pressed", plums.id, figs.id)).failed).toEqual([]);
 });
 
 it("deletes the rest where one could not be, and names it", async () => {
@@ -227,7 +253,7 @@ it("stays a chat another computer purged, listed by unarchiving it, once archive
 it("keeps in History, under the chat's title, that it was deleted and put back", async () => {
   const { id } = await chatTitled("Plum jam");
   const { offer } = await erase(id);
-  await undo(offer);
+  await undo(offer, id);
 
   expect(
     (await readActions({ personData: {}, since: 0 })).filter(

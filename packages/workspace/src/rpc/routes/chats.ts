@@ -78,17 +78,18 @@ import { SessionMessageDataPart } from "../../schemas/session/message-data-part"
 import { recordChanges } from "../../lib/record-changes";
 import {
   chatOfSession,
+  isChatLeaving,
   resolveChat,
   sessionOfChat,
 } from "../../lib/record-folders";
 import { deleteChat, putBackDeletedChat } from "../../lib/delete-chat";
-import { removeForGood } from "../../lib/remove-deleted-chats";
-import { workFoldersWithOnlyCopies } from "../../lib/only-copies";
 import {
-  offerUndo,
-  takeUndoOffer,
-  undoOfferStands,
-} from "../../lib/undo-offers";
+  offerAgain,
+  offerUndoOf,
+  removeForGood,
+} from "../../lib/remove-deleted-chats";
+import { workFoldersWithOnlyCopies } from "../../lib/only-copies";
+import { takeUndoOffer, undoOfferStands } from "../../lib/undo-offers";
 import {
   FileVersionHistorySchema,
   fileVersionHistory,
@@ -1027,6 +1028,8 @@ const workFoldersWithOnlyCopiesRoute = base
  * and which could not be, with one Undo for all of them, and where the live
  * chat list stands once they have left it. The Undo is the window's to hold
  * open (`undoOffer`), and once it is over the chats are removed for good.
+ * Made again on the next run where the one it reached ended under it: a chat
+ * that run had deleted is left as it is, and the Undo is for it too.
  */
 const deleteChatsRoute = base
   .input(
@@ -1067,11 +1070,7 @@ const deleteChatsRoute = base
       deleted,
       failed: failed.map(({ id }) => id),
       listed: await refreshRows(input.ids),
-      offer: offerUndo(deleted, (chats) => {
-        for (const id of chats) {
-          removeForGood(id, context.services);
-        }
-      }),
+      offer: offerUndoOf(deleted, context.services),
     };
   });
 
@@ -1084,40 +1083,50 @@ async function refreshRows(ids: readonly ChatId[]) {
   );
 }
 
+/** An Undo by its id, with the chats the window shows it for. */
+const UndoOfferSchema = z.object({
+  chats: ChatIdSchema.array(),
+  offer: z.string(),
+});
+
 /**
  * Stands for as long as an Undo can be pressed, and is over as it ends. The
  * window that shows the Undo reads this until its toast goes, which is what
- * ends it (`lib/undo-offers.ts`).
+ * ends it (`lib/undo-offers.ts`). A window's read goes on in the next run of
+ * the workspace's process, which offers it again (`offerAgain`).
  */
 const liveUndoOfferRoute = base
-  .input(z.object({ offer: z.string() }))
+  .input(UndoOfferSchema)
   .output(eventIterator(z.object({ stands: z.literal(true) })))
-  .handler(async function* ({ input, signal }) {
+  .handler(async function* ({ context, input, signal }) {
+    offerAgain(input.offer, input.chats, context.services);
     yield* undoOfferStands(input.offer, signal);
   });
 
 /**
  * Restores the chats an Undo is for, with their tasks, and answers with where
  * the live chat list stands once they are in it again. Those that could not
- * be restored are named, and the Undo stands for them still.
+ * be restored are named, and the Undo stands for them still. One that is
+ * listed counts as restored, by a run that ended before it could say so.
  */
 const undoDeleteRoute = base
-  .input(z.object({ offer: z.string() }))
+  .input(UndoOfferSchema)
   .output(z.object({ failed: ChatIdSchema.array(), listed: ListedAtSchema }))
-  .handler(async ({ errors, input }) => {
+  .handler(async ({ context, errors, input }) => {
+    offerAgain(input.offer, input.chats, context.services);
     const taken = await takeUndoOffer(input.offer, async (id) => {
       const result = await putBackDeletedChat(id);
       if (result.isOk()) {
         recordChatChange(id, await chatTitle(id), { did: "put back" });
       }
     });
-    if (!taken) {
+    const failed = input.chats.filter(
+      (id) => isChatLeaving(id) || resolveChat(id) === undefined,
+    );
+    if (!taken && failed.length > 0) {
       throw errors.NOT_FOUND({ message: "That can’t be undone any more." });
     }
-    return {
-      failed: taken.failed,
-      listed: await refreshRows([...taken.back, ...taken.failed]),
-    };
+    return { failed, listed: await refreshRows(input.chats) };
   });
 
 const ChatDeletionSchema = z.discriminatedUnion("did", [

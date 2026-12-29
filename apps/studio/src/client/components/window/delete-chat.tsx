@@ -5,6 +5,7 @@ import {
 } from "@/client/atoms/deleted-chats";
 import { deleteChatModalAtom } from "@/client/atoms/delete-chat-modal";
 import { rpcClient } from "@/client/rpc/client";
+import { LinkClosedError } from "@/client/rpc/host-link";
 import { aboutChat, firstAndMore } from "@/client/components/toast-leads";
 import { displayLocale } from "@/client/lib/display-locale";
 import { toast } from "@/client/lib/toast";
@@ -152,10 +153,11 @@ export function deleteChats(
       return { failed: [] };
     }
     try {
-      const { deleted, listed, offer } =
-        await rpcClient.workspace.chats.delete.call({
+      const { deleted, listed, offer } = await throughRuns(() =>
+        rpcClient.workspace.chats.delete.call({
           ids: chats.map(({ id }) => id),
-        });
+        }),
+      );
       for (const id of deleted) {
         paintings.get(id)?.landed(listed);
       }
@@ -179,7 +181,8 @@ export function deleteChats(
    * Raises the toast that says so, with the one Undo there is. The workspace
    * keeps the chats while the toast is up and removes them once it goes, however it
    * goes, and has it taken down when it has been up too long (`undoOffer`),
-   * so an Undo on screen always works. Answers the toast's id.
+   * so an Undo on screen always works, one the workspace's process ended
+   * under too. Answers the toast's id.
    */
   const offerUndo = (
     message: string,
@@ -192,7 +195,10 @@ export function deleteChats(
       undoToo?: () => void;
     },
   ) => {
-    const standing = whileUp(answered);
+    const standing = whileUp(
+      answered,
+      chats.map(({ id }) => id),
+    );
     const toastId = toast(message, {
       ...about,
       action: {
@@ -219,10 +225,15 @@ export function deleteChats(
 
 /**
  * Holds the workspace's Undo open until `end`, and settles `over` once it no longer
- * stands: a minute has gone by, or every chat came back another way. One
- * with nothing to undo stands until `end`.
+ * stands: a minute has gone by, or every chat came back another way. The
+ * read goes on in the next run of the workspace's process where one ends
+ * under it, which keeps the chats for it. One with nothing to undo stands
+ * until `end`.
  */
-function whileUp(answered: Promise<Pick<Answer, "offer">>) {
+function whileUp(
+  answered: Promise<Pick<Answer, "offer">>,
+  chats: readonly ChatId[],
+) {
   const holding = new AbortController();
   let isHeld = false;
   let hasEnded = false;
@@ -233,7 +244,7 @@ function whileUp(answered: Promise<Pick<Answer, "offer">>) {
     isHeld = true;
     try {
       const stands = await rpcClient.workspace.chats.live.undoOffer.call(
-        { offer },
+        { chats: [...chats], offer },
         { signal: holding.signal },
       );
       for await (const _ of stands) {
@@ -244,7 +255,7 @@ function whileUp(answered: Promise<Pick<Answer, "offer">>) {
         }
       }
     } catch {
-      // Ended here, or the run of the workspace that held the offer has gone.
+      // Ended here, or no run of the workspace follows the one that held it.
     }
   });
   return {
@@ -267,7 +278,12 @@ async function restoreChats(
   let failed: readonly ChatToDelete[] = chats;
   let cause: unknown;
   try {
-    const undone = await rpcClient.workspace.chats.undoDelete.call({ offer });
+    const undone = await throughRuns(() =>
+      rpcClient.workspace.chats.undoDelete.call({
+        chats: chats.map(({ id }) => id),
+        offer,
+      }),
+    );
     failed = chats.filter(({ id }) => undone.failed.includes(id));
     chatsCameBack(
       chats.flatMap(({ id }) => (undone.failed.includes(id) ? [] : [id])),
@@ -303,6 +319,23 @@ async function restoreChats(
   void standing.over.then(() => {
     toast.dismiss(toastId);
   });
+}
+
+/**
+ * Makes a delete or its Undo again on the next run of the workspace's
+ * process where the one it reached ended under it, which may have done it
+ * before it could answer. Either finds what is done already and does the rest.
+ */
+async function throughRuns<T>(call: () => Promise<T>): Promise<T> {
+  for (;;) {
+    try {
+      return await call();
+    } catch (error) {
+      if (!(error instanceof LinkClosedError)) {
+        throw error;
+      }
+    }
+  }
 }
 
 /**

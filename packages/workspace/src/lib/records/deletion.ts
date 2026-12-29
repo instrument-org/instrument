@@ -35,7 +35,7 @@ export type SeqsRead = Readonly<Record<string, number>>;
 export interface MadeOver {
   /** When the standing `archived` line was made, where there was one. */
   archivedAt?: Date | undefined;
-  /** When it was made, which a purge does not say. Only ever for sorting. */
+  /** When it was made, which a purge does not say. For sorting, and for knowing one made since the app launched; never for whether it stands. */
   at?: Date | undefined;
   read: SeqsRead;
 }

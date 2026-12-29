@@ -32,6 +32,7 @@ import {
   isKeyed,
   isSetUp,
   keyTitle,
+  removalWords,
 } from "@/client/components/window/app-connection-words";
 import {
   firstConnectNeed,
@@ -58,7 +59,6 @@ import { useModalBack } from "@/client/hooks/use-modal-back";
 import { toast } from "@/client/lib/toast";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { hostsInWords } from "@instrument-org/shared/key-address-copy";
-import { APP_NAME } from "@instrument-org/shared";
 import { ownWayId } from "@instrument-org/workspace/client";
 import { KeyIcon } from "@phosphor-icons/react/Key";
 import { PlugIcon } from "@phosphor-icons/react/Plug";
@@ -453,11 +453,14 @@ function ConnectionMenu({
                 : `Remove the direct connection to ${name}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {connection.hasCredential
-                ? `${APP_NAME} forgets ${connection.keys.length > 1 ? "these keys" : "this key"}. You can add it again any time.`
-                : connection.status === "connected"
-                  ? `${APP_NAME} forgets its sign-in. You can add it again any time.`
-                  : "You can add it again any time."}
+              {removalWords({
+                hasSignIn:
+                  !connection.hasCredential &&
+                  connection.status === "connected",
+                keys: connection.hasCredential
+                  ? Math.max(connection.keys.length, 1)
+                  : 0,
+              })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

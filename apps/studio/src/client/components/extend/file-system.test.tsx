@@ -1182,7 +1182,7 @@ describe("FileSystem", () => {
       expect(
         screen.getByText("No results for “zebra”").parentElement?.textContent,
       ).toMatchInlineSnapshot(
-        `"No results for “zebra”Documents and Downloads weren’t searched.Search DocumentsSearch DownloadsmacOS keeps Instrument out of Desktop.Open System SettingsClear search"`,
+        `"No results for “zebra”Documents and Downloads weren’t searched.Search DocumentsSearch DownloadsInstrument doesn’t have permission to search Desktop.Open System SettingsClear search"`,
       );
       fireEvent.click(screen.getByRole("button", { name: "Search Downloads" }));
       expect(onAllowFolder.mock.calls).toEqual([["/Users/mac-user/Downloads"]]);

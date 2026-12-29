@@ -118,11 +118,11 @@ export function NetworkStatusIndicator({
         ) : (
           <>
             <p className="text-sm font-semibold text-foreground">
-              Can’t reach Instrument models
+              Can’t reach Instrument
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Chats on Instrument models, web search, and dictation aren’t
-              available right now.
+              Instrument’s AI models, web search, dictation and image generation
+              aren’t available right now.
             </p>
             {isDeveloperMode && (
               <div className="mt-3 border-t pt-3 text-xs text-muted-foreground">

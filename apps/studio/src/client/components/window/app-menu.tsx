@@ -7,7 +7,7 @@ import { AppLead } from "@/client/components/toast-leads";
 import {
   connectionsToCheck,
   isSetUp,
-  savedWithApp,
+  removalLine,
 } from "@/client/components/window/app-connection-words";
 import { useAppTest } from "@/client/components/window/use-app-test";
 import {
@@ -51,7 +51,6 @@ import { useRowMenuOpen } from "@/client/components/window/app-page-parts";
 import { useConnectOnPage } from "@/client/components/window/use-connect-from-directory";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { toast } from "@/client/lib/toast";
-import { APP_NAME } from "@instrument-org/shared";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
@@ -203,7 +202,6 @@ function useAppMenu({
     }
   };
 
-  const saved = savedWithApp(app);
   const connections = connectionsToCheck(app);
   // One of the Mac's own apps, of which a Mac has one, reaching every
   // account added to it: there is no account of its own to name or add.
@@ -358,9 +356,7 @@ function useAppMenu({
           <AlertDialogHeader lead={picture}>
             <AlertDialogTitle>{`Remove ${name}?`}</AlertDialogTitle>
             <AlertDialogDescription>
-              {saved === undefined
-                ? "You can add it again any time."
-                : `${APP_NAME} forgets ${saved}. You can add it again any time.`}
+              {removalLine(app, name)}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

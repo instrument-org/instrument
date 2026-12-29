@@ -526,7 +526,7 @@ export const SETTINGS_PAGES: Record<
     detail: `The services ${APP_NAME} works in for you, and connecting another.`,
   },
   Memory: {
-    detail: `What ${APP_NAME} remembers about you, one file per memory, which you can search, open, forget, or add to from another AI.`,
+    detail: `What ${APP_NAME} remembers about you, one file per memory, which you can search, open, delete, or add to from another AI.`,
   },
   Skills: {
     detail: `The skills ${APP_NAME} can use, and making a new one.`,

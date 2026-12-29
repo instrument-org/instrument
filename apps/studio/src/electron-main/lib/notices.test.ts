@@ -652,7 +652,7 @@ describe("notices", () => {
       body: "Instrument can’t use Windows’ sandbox on this computer, so programs like Python scripts can reach any file you can.",
       kind: "security",
       severity: "critical",
-      title: "Programs the agent runs can reach all your files",
+      title: "Programs Instrument runs can reach all your files",
     });
     notices.dismissNotice(warning?.id ?? "");
     expect(notices.listNotices()).toEqual([]);
@@ -668,7 +668,7 @@ describe("notices", () => {
     expect(notices.listNotices()).toMatchObject([
       {
         severity: "info",
-        title: "Programs the agent runs can reach all your files",
+        title: "Programs Instrument runs can reach all your files",
       },
     ]);
   });

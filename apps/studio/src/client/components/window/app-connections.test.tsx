@@ -483,7 +483,7 @@ describe("an app with several connections", () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        "Instrument forgets this key. You can add it again any time.",
+        "The saved key will be deleted. You’ll need it to connect again.",
       ),
     ).toBeTruthy();
     press("Remove");

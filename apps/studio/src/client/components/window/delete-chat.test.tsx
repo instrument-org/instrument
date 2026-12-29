@@ -244,9 +244,11 @@ describe("deleting a chat", () => {
       renderWithProviders(<DeleteButton chat={chat} />);
       fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 
-      await screen.findByText("Stop and delete the chat?");
+      await screen.findByText(/^Stop and delete “Quiet dishwashers/u);
       expect(deleteIds).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole("button", { name: "Stop and Delete" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Stop and Delete Chat" }),
+      );
       await waitFor(() => {
         expect(deleteIds).toHaveBeenCalledWith({ ids: [CHAT.id] });
       });

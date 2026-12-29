@@ -298,8 +298,7 @@ function UnrecognizedFolders() {
                 : ""}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              The folder goes to the {osConventions().trash}, so you can still
-              get it back.
+              You can restore it from the {osConventions().trash}.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

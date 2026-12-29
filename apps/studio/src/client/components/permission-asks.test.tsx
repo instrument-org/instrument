@@ -320,7 +320,7 @@ describe("PermissionAsksFoot", () => {
 
     expect(
       await screen.findByText(
-        "Error applying your answer on Studio Mac. Please try again.",
+        "Couldn’t apply your answer on Studio Mac. Please try again.",
       ),
     ).toBeDefined();
     expect(buttons()).toContain("Allow");

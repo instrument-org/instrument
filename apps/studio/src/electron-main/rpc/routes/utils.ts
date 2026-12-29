@@ -214,7 +214,7 @@ const HostPathSchema = z
 const openFileWith = base
   .errors({
     ERROR_OPENING_FILE: {
-      message: "Error opening file",
+      message: "Couldn’t open the file",
     },
     FILE_NOT_FOUND: {
       message: "File not found",
@@ -325,7 +325,7 @@ const fileOpenCandidates = base
 const openPath = base
   .errors({
     ERROR_OPENING_FILE: {
-      message: "Error opening file",
+      message: "Couldn’t open the file",
     },
     FILE_NOT_FOUND: {
       message: "File not found",

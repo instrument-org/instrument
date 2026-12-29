@@ -107,13 +107,13 @@ export function ExtensionInstallModal() {
                       ? `Remove “${content.name}”?`
                       : `Allow “${content.name}” to do more?`}
                 </DialogTitle>
-                {content.kind !== "remove" && (
-                  <DialogDescription>
-                    {content.lines.length > 0
+                <DialogDescription>
+                  {content.kind === "remove"
+                    ? "Its settings and saved data will be deleted."
+                    : content.lines.length > 0
                       ? "It will be able to:"
                       : "It doesn’t require any special permissions."}
-                  </DialogDescription>
-                )}
+                </DialogDescription>
                 {content.lines.length > 0 && (
                   <ul className="list-disc space-y-1 pl-5 text-sm">
                     {content.lines.map((line) => (

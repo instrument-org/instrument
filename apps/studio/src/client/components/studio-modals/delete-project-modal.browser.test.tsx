@@ -130,11 +130,10 @@ it("names what goes with the project on its button, and turns it red once anythi
     name: `Also move “Travel” to the ${osConventions().trash}`,
   });
   const chats = sheet.getByRole("checkbox", {
-    name: "Also delete its 3 chats",
+    name: "Also delete its 3 chats, including 1 archived",
   });
   await expect.element(folder).not.toBeChecked();
   await expect.element(chats).not.toBeChecked();
-  await expect.element(sheet.getByText("1 is archived.")).toBeVisible();
   await expect.element(confirmButton()).toHaveAccessibleName("Delete Project");
   await expect
     .element(confirmButton())
@@ -192,15 +191,15 @@ it("says a chat going with the project is at work, and leads its button with Sto
   const sheet = await sheetFor(TRAVEL);
   travelChats({ tokyoWorking: true });
   const chats = sheet.getByRole("checkbox", {
-    name: "Also delete its 3 chats",
+    name: "Also delete its 3 chats, including 1 archived",
   });
   await expect.element(confirmButton()).toHaveAccessibleName("Delete Project");
   await expect
-    .element(sheet.getByText(/1 is still working\./))
+    .element(sheet.getByText("1 is still working."))
     .not.toBeInTheDocument();
 
   await userEvent.click(chats);
-  await expect.element(sheet.getByText(/1 is still working\./)).toBeVisible();
+  await expect.element(sheet.getByText("1 is still working.")).toBeVisible();
   await expect
     .element(confirmButton())
     .toHaveAccessibleName("Stop and Delete Project and Chats");
@@ -222,7 +221,7 @@ it("says a chat going with the project is at work, and leads its button with Sto
     .element(confirmButton())
     .toHaveAccessibleName("Delete Project, Folder and Chats");
   await expect
-    .element(sheet.getByText(/1 is still working\./))
+    .element(sheet.getByText("1 is still working."))
     .not.toBeInTheDocument();
 
   travelChats({ tokyoWorking: true });
@@ -236,7 +235,9 @@ it("hands the chats at work to the delete with the rest, which stops them as it 
   const sheet = await sheetFor(TRAVEL);
   travelChats({ tokyoWorking: true });
   await userEvent.click(
-    sheet.getByRole("checkbox", { name: "Also delete its 3 chats" }),
+    sheet.getByRole("checkbox", {
+      name: "Also delete its 3 chats, including 1 archived",
+    }),
   );
   await userEvent.click(confirmButton());
   await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();

@@ -38,9 +38,10 @@ export function DeleteChatModal() {
     >
       <AlertDialogContent>
         <AlertDialogHeader lead={<GlyphLead icon={ChatCircleIcon} />}>
-          <AlertDialogTitle>Stop and delete the chat?</AlertDialogTitle>
+          <AlertDialogTitle>{`Stop and delete ${named}?`}</AlertDialogTitle>
           <AlertDialogDescription>
-            {`Deleting ${named} stops what it’s working on.`}
+            It’s still working. Undo restores the chat, but the work won’t start
+            again.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -52,7 +53,7 @@ export function DeleteChatModal() {
             }}
             variant="destructive"
           >
-            Stop and Delete
+            Stop and Delete Chat
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

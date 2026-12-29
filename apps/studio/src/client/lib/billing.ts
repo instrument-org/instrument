@@ -898,7 +898,7 @@ export const FEATURE_WORDS = {
   decisions: "suggestions",
   dictation: "dictation",
   images: "image generation",
-  models: `${APP_NAME}’s models`,
+  models: `${APP_NAME}’s AI models`,
   search: "web search",
 } satisfies Record<HostedFeature, string>;
 

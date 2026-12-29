@@ -106,7 +106,7 @@ describe("ActivitySection", () => {
     expect(await screen.findByText("14 things")).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox", { name: "AI usage" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Changes you made" }));
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear history" }));
     await waitFor(() => {
       expect(clear).toHaveBeenCalledWith({
         changes: false,

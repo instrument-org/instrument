@@ -534,7 +534,7 @@ function PermissionAskCard({
         {holds ? <AskWarning>{holds}</AskWarning> : null}
         {ask.failed && !ask.answered ? (
           <AskWarning title={ask.failed.message}>
-            {`Error applying your answer on ${ask.computer}. Please try again.`}
+            {`Couldn’t apply your answer on ${ask.computer}. Please try again.`}
           </AskWarning>
         ) : null}
         {ask.away && !ask.answered ? (

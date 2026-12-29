@@ -175,19 +175,22 @@ describe("Remove…", () => {
     type: "api",
   });
   it.each([
-    [oauth, "Instrument forgets its sign-in. You can add it again any time."],
-    [key, "Instrument forgets its key. You can add it again any time."],
+    [
+      oauth,
+      "The saved sign-in will be deleted. You can add Asana again any time.",
+    ],
+    [key, "The saved key will be deleted. You’ll need it to add Asana again."],
     [
       { ...oauth, ways: [key] },
-      "Instrument forgets its sign-in and key. You can add it again any time.",
+      "The saved sign-in and key will be deleted. You’ll need the key to add Asana again.",
     ],
     [
       { ...key, ways: [{ ...key, slug: "asana.other" }] },
-      "Instrument forgets its keys. You can add it again any time.",
+      "The saved keys will be deleted. You’ll need them to add Asana again.",
     ],
     [
       { ...oauth, connectedHere: false, status: "needs-sign-in" },
-      "You can add it again any time.",
+      "You can add Asana again any time.",
     ],
   ])("says what goes with the app: %#", async (app, line) => {
     await openMenu(app as unknown as App);

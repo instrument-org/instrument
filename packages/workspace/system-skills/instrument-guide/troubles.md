@@ -97,7 +97,7 @@ On Instrument's models, as shown here, a card offers Send a report; on any other
 ## Offline
 
 - Computer offline: an icon beside Search at the top of the sidebar, named “Offline”, opens **You’re offline** Instrument can’t reach AI providers until your computer is back online. Your local files and folders still work.
-- Instrument's servers not answering: an icon beside Search at the top of the sidebar, named “Can’t reach Instrument”, opens **Can’t reach Instrument models** Chats on Instrument models, web search, and dictation aren’t available right now.
+- Instrument's servers not answering: an icon beside Search at the top of the sidebar, named “Can’t reach Instrument”, opens **Can’t reach Instrument** Instrument’s AI models, web search, dictation and image generation aren’t available right now.
 - A reply that failed while offline: **Couldn’t connect** You’re offline. Instrument will try again when you’re back online. [Try now]
 - The same while online: **Couldn't connect** Instrument couldn't reach the model. Check your connection, then try again. [Send a report, Change model, Try again]
 

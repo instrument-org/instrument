@@ -496,7 +496,7 @@ function toastInstallFailure(cause: unknown) {
       },
     },
     cause,
-    description: "You can try again whenever you’re ready.",
+    description: "You can try again or download it yourself in Settings.",
   });
 }
 

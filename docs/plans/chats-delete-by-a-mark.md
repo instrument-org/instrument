@@ -45,7 +45,7 @@ Delete is one press, but for the one thing Undo can't bring back:
 
 | The chat | Title | Line | Buttons |
 | --- | --- | --- | --- |
-| Is at work | Stop and delete the chat? | Deleting “<title>” stops what it’s working on. | Cancel, Stop and Delete |
+| Is at work | Stop and delete “<title>”? | It’s still working. Undo restores the chat, but the work won’t start again. | Cancel, Stop and Delete Chat |
 
 It says nothing of the work folder. What is in it is nearly always the agent's own working files, and a question about them stopped a person over something they don't need. Delete Project's chats box takes the project's archived chats with the rest and says how many there are.
 

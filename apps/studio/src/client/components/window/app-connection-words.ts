@@ -47,11 +47,8 @@ export function connectionsToCheck(
     .map((each) => ({ slug: each.slug, title: connectionTitle(each) }));
 }
 
-/**
- * What Remove takes with an app, from what is saved here: "its sign-in",
- * "its key" or both. Undefined where nothing is.
- */
-export function savedWithApp(app: App): string | undefined {
+/** What Remove deletes with an app, from what is saved here, and what adding it again takes. */
+export function removalLine(app: App, name: string): string {
   const connections = [app, ...app.ways];
   const keys = connections.reduce(
     (count, each) =>
@@ -64,11 +61,30 @@ export function savedWithApp(app: App): string | undefined {
       (each.type === "web" ||
         (each.type !== "cli" && each.authKind === "oauth")),
   );
-  const saved = [
-    ...(hasSignIn ? ["sign-in"] : []),
-    ...(keys > 0 ? [keys > 1 ? "keys" : "key"] : []),
-  ];
-  return saved.length === 0 ? undefined : `its ${saved.join(" and ")}`;
+  return removalWords({ hasSignIn, keys, name });
+}
+
+/** The line under a question about removing something with `keys` keys and perhaps a sign-in saved. `name` is the app, left out for one connection of several. */
+export function removalWords({
+  hasSignIn,
+  keys,
+  name,
+}: {
+  hasSignIn: boolean;
+  keys: number;
+  name?: string;
+}): string {
+  const key = keys > 1 ? "keys" : "key";
+  const again = name === undefined ? "connect again" : `add ${name} again`;
+  const anyTime = `You can add ${name ?? "it"} again any time.`;
+  if (keys === 0) {
+    return hasSignIn
+      ? `The saved sign-in will be deleted. ${anyTime}`
+      : anyTime;
+  }
+  return hasSignIn
+    ? `The saved sign-in and ${key} will be deleted. You’ll need the ${key} to ${again}.`
+    : `The saved ${key} will be deleted. You’ll need ${keys > 1 ? "them" : "it"} to ${again}.`;
 }
 
 /** What a connection's key is called, as a title ("Personal access token") or in the middle of a sentence. */

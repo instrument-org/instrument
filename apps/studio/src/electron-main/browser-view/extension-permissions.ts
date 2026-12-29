@@ -116,14 +116,14 @@ const PERMISSION_LINES: [permission: string, line: string][] = [
   ["clipboardWrite", "Change what you copy"],
   ["history", "Read and change your browsing history"],
   ["bookmarks", "Read and change your bookmarks"],
-  ["nativeMessaging", "Talk to its own app on this computer"],
+  ["nativeMessaging", "Connect to its own app on this computer"],
   ["management", "See and manage the browser's other extensions"],
   ["downloads", "Manage what you download"],
   ["downloads.open", "Open files you download"],
   ["notifications", "Show notifications"],
   ["privacy", "Change the browser's privacy settings"],
   ["clipboardRead", "Read what you copy"],
-  ["geolocation", "Know where you are"],
+  ["geolocation", "See your location"],
   ["topSites", "See the sites you visit most"],
 ];
 

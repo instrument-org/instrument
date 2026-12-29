@@ -9,27 +9,33 @@ import {
 } from "./parse-message";
 
 /**
- * A message card the agent sent for the person, once it has: when, the sent
- * message's address where it has one, and the person's message that asked
- * for it. Kept on the reply's text part, under {@link MESSAGES_SENT_KEY} in
- * its metadata, one entry per card by the card's place among the part's
- * message fences, so every device shows the card sent. A build that does not
- * know the key keeps it as it was written.
+ * A message card whose button the agent did for the person, once it has:
+ * `as` says what came of it in a word or a few ("Drafted", "Scheduled for
+ * Monday, 9 AM"), with when, the address of what it made where it has one,
+ * and the person's message that asked for it. Kept on the reply's text part,
+ * under {@link MESSAGES_DONE_KEY} in its metadata, one entry per card by the
+ * card's place among the part's message fences, so every device shows it. A
+ * build that does not know the key keeps it as it was written.
  */
-const MessageSentSchema = z.object({
+const MessageDoneSchema = z.object({
+  as: z.string().min(1),
   asked: StoreId.MessageSchema,
   at: z.iso.datetime({ offset: true }),
   fence: z.number().int().nonnegative(),
   link: z.url().optional(),
 });
 
-type MessageSent = z.output<typeof MessageSentSchema>;
+type MessageDone = z.output<typeof MessageDoneSchema>;
 
-export const MESSAGES_SENT_KEY = "messagesSent";
+export const MESSAGES_DONE_KEY = "messagesDone";
+
+/** Where replies from before `messagesDone` keep the cards that were sent, which is all a card could be. */
+const MESSAGES_SENT_KEY = "messagesSent";
+const MessageSentSchema = MessageDoneSchema.omit({ as: true });
 
 /**
  * The kinds of message the agent can send for the person from a card, as the
- * message-send part names them: each goes somewhere the agent can reach (a
+ * message-action part names them: each goes somewhere the agent can reach (a
  * mail app, Messages, Slack, a site's form or profile), and the agent asks
  * where when the card doesn't say. A prompt has its own Send.
  */
@@ -103,20 +109,26 @@ export function messageAtFence(
     : parseMessage(match.groups?.body ?? "");
 }
 
-/** Every card the agent sent from a reply, as its part's metadata keeps them. */
-export function messagesSentOf(
+/** Every card of a reply whose button the agent did, as its part's metadata keeps them. */
+export function messagesDoneOf(
   metadata: Record<string, unknown>,
-): MessageSent[] {
-  const parsed = z
+): MessageDone[] {
+  const done = z
+    .array(MessageDoneSchema)
+    .safeParse(metadata[MESSAGES_DONE_KEY]);
+  const sent = z
     .array(MessageSentSchema)
     .safeParse(metadata[MESSAGES_SENT_KEY]);
-  return parsed.success ? parsed.data : [];
+  return [
+    ...(done.success ? done.data : []),
+    ...(sent.success ? sent.data.map((each) => ({ ...each, as: "Sent" })) : []),
+  ];
 }
 
-/** How the card at `fence` was sent, or nothing while it has not been. */
-export function messageSentAt(
+/** What came of the button pressed on the card at `fence`, or nothing until the agent has done it. */
+export function messageDoneAt(
   metadata: Record<string, unknown>,
   fence: number,
-): MessageSent | undefined {
-  return messagesSentOf(metadata).find((sent) => sent.fence === fence);
+): MessageDone | undefined {
+  return messagesDoneOf(metadata).find((done) => done.fence === fence);
 }

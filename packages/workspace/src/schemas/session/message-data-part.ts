@@ -74,6 +74,7 @@ export namespace SessionMessageDataPart {
     "memory",
     "messageGap",
     "movedFrom",
+    "messageAction",
     "messageSend",
     "modelAnswered",
     "modelChange",
@@ -252,6 +253,7 @@ export namespace SessionMessageDataPart {
     // The message card the person pressed Send on, for the agent to send: the
     // card reads it to show it is being sent, and the person's words beside
     // it are all the transcript shows of it.
+    messageAction: { author: "person", cadence: "event", shown: "hidden" },
     messageSend: { author: "person", cadence: "event", shown: "hidden" },
     // Which model wrote the last reply, which the reply's own footer shows.
     modelAnswered: { author: "any", cadence: "diff", shown: "dev" },
@@ -1050,8 +1052,9 @@ export namespace SessionMessageDataPart {
   export type SuggestionsDataPart = z.output<typeof SuggestionsDataPartSchema>;
 
   /**
-   * The message card in a reply the person pressed Send on, for the agent to
-   * send for them: the card by its reply's part and its place among that
+   * The message card in a reply the person pressed Send on, written before a
+   * card's buttons were the agent's to name (`messageAction`), for the agent
+   * to send for them: the card by its reply's part and its place among that
    * part's message fences, and its words as the card showed them at the
    * press, which is what the agent sends. `kind` is the card's, among the
    * kinds the agent can send; `via` where the card says it goes; `cc` and
@@ -1073,6 +1076,19 @@ export namespace SessionMessageDataPart {
   });
 
   export type MessageSendDataPart = z.output<typeof MessageSendDataPartSchema>;
+
+  /**
+   * A button the person pressed on a message card in a reply, for the agent
+   * to do what it says: `action` is the button's words, and the rest names
+   * the card and holds its words as it showed them at the press.
+   */
+  export const MessageActionDataPartSchema = MessageSendDataPartSchema.extend({
+    action: z.string().min(1),
+  });
+
+  export type MessageActionDataPart = z.output<
+    typeof MessageActionDataPartSchema
+  >;
 
   /**
    * A message card in a reply as the person edited it: the card by its
@@ -2946,6 +2962,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.memory]: MemoryDataPartSchema,
     [NameSchema.enum.messageGap]: MessageGapDataPartSchema,
     [NameSchema.enum.movedFrom]: MovedFromDataPartSchema,
+    [NameSchema.enum.messageAction]: MessageActionDataPartSchema,
     [NameSchema.enum.messageSend]: MessageSendDataPartSchema,
     [NameSchema.enum.modelAnswered]: ModelAnsweredDataPartSchema,
     [NameSchema.enum.checklistTicks]: ChecklistTicksDataPartSchema,

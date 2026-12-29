@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   isMessageDocument,
   MESSAGE_FENCE,
+  messageActionsOf,
   parseMessage,
 } from "./parse-message";
 
@@ -159,5 +160,71 @@ describe("isMessageDocument", () => {
     ["# Notes", false],
   ])("%j is %s", (source, expected) => {
     expect(isMessageDocument(source)).toBe(expected);
+  });
+});
+
+describe("a card's buttons", () => {
+  const headed = (header: string) => `---\n${header}\n---\nHi`;
+
+  it.each([
+    [
+      "a list under actions:",
+      headed("message: email\nactions:\n  - Compose draft\n  - Send now"),
+      ["Compose draft", "Send now"],
+    ],
+    [
+      "a list in brackets",
+      headed('actions: [Send now, "Send Monday, 9 AM"]\nmessage: chat'),
+      ["Send now", "Send Monday, 9 AM"],
+    ],
+    [
+      "one beside actions:, its comma part of it",
+      headed("message: chat\nactions: Send Monday, 9 AM"),
+      ["Send Monday, 9 AM"],
+    ],
+    [
+      "a list beside a subject YAML can't read",
+      headed(
+        "message: email\nsubject: Re: lunch: Friday\nactions:\n- Compose draft",
+      ),
+      ["Compose draft"],
+    ],
+    [
+      "a list in headers with no front matter",
+      "message: chat\nactions:\n  - Send now\nto: Sam\n\nHi",
+      ["Send now"],
+    ],
+    [
+      "a list of only Copy, which every card has",
+      headed("message: post\nactions:\n  - Copy post"),
+      [],
+    ],
+    ["an empty list, for words only to copy", headed("actions: []"), []],
+    [
+      "no list, for an email",
+      headed("message: email"),
+      ["Compose draft", "Send now"],
+    ],
+    ["no list, for anything else", headed("message: chat"), ["Send"]],
+    [
+      "a list with nothing written in it yet",
+      "---\nmessage: chat\nactions:",
+      ["Send"],
+    ],
+  ])("reads %s", (_name, source, actions) => {
+    expect(messageActionsOf(parseMessage(source))).toEqual(actions);
+  });
+
+  it("keeps the fields around the list and the body under it", () => {
+    expect(
+      parseMessage(
+        "message: chat\nactions:\n  - Send now\nto: Sam\n\n- Milk\n- Eggs",
+      ),
+    ).toEqual({
+      actions: ["Send now"],
+      body: "- Milk\n- Eggs",
+      kind: "chat",
+      to: "Sam",
+    });
   });
 });

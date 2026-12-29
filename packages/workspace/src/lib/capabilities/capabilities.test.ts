@@ -670,7 +670,7 @@ describe("the registry", () => {
         "maps.times": "maps.times is not available on this computer.",
         "memory.forget": "only the chat saves and forgets memories. Say in your report what the chat should remember or forget.",
         "memory.save": "only the chat saves and forgets memories. Say in your report what the chat should remember or forget.",
-        "message.sent": "only the chat marks its message cards sent. Say in your report what you sent.",
+        "message.done": "only the chat marks its message cards done. Say in your report what you did.",
         "printers.jobs": "printers.jobs is not available on this computer.",
         "printers.list": "printers.list is not available on this computer.",
         "printers.preview": "printers.preview is not available on this computer.",

@@ -38,9 +38,10 @@ import {
   isSendablePrompt,
   type MessageDraft,
   type MessageKind,
+  messageActionsOf,
   messageCopiesIn,
+  messageDoneAt,
   messageFenceOf,
-  messageSentAt,
   parseMessage,
   promptFenceOf,
   promptSentAt,
@@ -121,11 +122,13 @@ const GMAIL_HOME = "https://mail.google.com/";
  * The ways out of a message: Copy takes the whole, and Send opens an email
  * filled in, in the mail app or in Gmail, or shares anything else.
  *
- * Any card but a prompt in a chat's own reply has a Send that asks the chat's
- * agent to send it, with a caret for the ways out where there are any. The card says it is being sent while that turn runs,
- * and once the agent marks it sent, when, with the sent message a click away
- * where it has an address; a turn that ends without the mark leaves Send to
- * press again.
+ * Any card but a prompt in a chat's own reply has the buttons the agent named
+ * (`messageActionsOf`): the first filled, the rest in its menu above the ways
+ * out, each asking the chat's agent to do what it says; with none, Copy is the
+ * filled one. The pressed one spins while that turn runs, and once the agent
+ * marks the card done it says what came of it, with what was made a click away
+ * where it has an address; a turn that ends without the mark leaves the
+ * buttons to press again.
  */
 function MessageActions({
   editButton,
@@ -185,7 +188,7 @@ function MessageActions({
   // only Share, and off macOS none, when Send stands alone.
   const waysOut =
     kind === "email" ? (
-      <DropdownMenuContent align="end" side="bottom">
+      <>
         <DropdownMenuItem
           onSelect={() => {
             openExternal(mailtoOf(getMessage()), { addReferral: false });
@@ -208,12 +211,10 @@ function MessageActions({
             : "Open in Gmail"}
         </DropdownMenuItem>
         {shareRow}
-      </DropdownMenuContent>
-    ) : canShare ? (
-      <DropdownMenuContent align="end" side="bottom">
-        {shareRow}
-      </DropdownMenuContent>
-    ) : undefined;
+      </>
+    ) : (
+      shareRow || undefined
+    );
 
   if (!part || !sends || fence === undefined) {
     return (
@@ -229,18 +230,19 @@ function MessageActions({
               <CaretDownIcon />
             </Button>
           </DropdownMenuTrigger>
-          {waysOut}
+          <DropdownMenuContent align="end" side="bottom">
+            {waysOut}
+          </DropdownMenuContent>
         </DropdownMenu>
       </ChatBoxActions>
     );
   }
 
-  const sent = messageSentAt(part.metadata, fence);
-  if (sent) {
-    const at = new Date(sent.at);
-    const { link } = sent;
+  const done = messageDoneAt(part.metadata, fence);
+  if (done) {
+    const { link } = done;
     return (
-      <ChatBoxActions start={<SentAt at={at} />}>
+      <ChatBoxActions start={<DoneAs as={done.as} at={new Date(done.at)} />}>
         <CopyWholeButton getMessage={getMessage} />
         {link && <SentLinkButton kind={kind} link={link} />}
       </ChatBoxActions>
@@ -252,12 +254,13 @@ function MessageActions({
     messageId: part.metadata.messageId,
     partId: part.metadata.id,
   };
-  const isSending = sends.isSending(card);
-  const sendIt = () => {
+  const doing = sends.doing(card);
+  const press = (action: string) => {
     if (!isAgentSendable(message)) {
       return;
     }
-    sends.send({
+    sends.press({
+      action,
       body: message.body,
       card,
       kind: message.kind,
@@ -268,53 +271,68 @@ function MessageActions({
       ...(message.via ? { via: message.via } : {}),
     });
   };
-  return (
-    <ChatBoxActions
-      start={
-        isSending ? (
-          <span className="flex items-center gap-1.5 text-xs text-faint-foreground">
-            <Spinner className="size-3" />
-            Sending…
-          </span>
-        ) : undefined
-      }
+  const [first, ...rest] = messageActionsOf(message);
+  if (first === undefined && doing === undefined) {
+    return (
+      <ChatBoxActions>
+        {editButton}
+        <CopyWholeButton getMessage={getMessage} variant="brand" />
+      </ChatBoxActions>
+    );
+  }
+  const main = (
+    <Button
+      disabled={doing !== undefined}
+      onClick={() => {
+        if (first !== undefined) {
+          press(first);
+        }
+      }}
+      size="compact"
+      variant="brand"
     >
+      {doing !== undefined && <Spinner className="size-3" />}
+      {doing ?? first}
+    </Button>
+  );
+  return (
+    <ChatBoxActions>
       {editButton}
       <CopyWholeButton getMessage={getMessage} />
-      {waysOut ? (
-        <ButtonGroup aria-label="Send">
-          <Button
-            disabled={isSending}
-            onClick={sendIt}
-            size="compact"
-            variant="brand"
-          >
-            Send
-          </Button>
+      {rest.length > 0 || waysOut ? (
+        <ButtonGroup aria-label="What to do with it">
+          {main}
           {/* Not modal, for the same reason as the menu above. */}
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button
-                aria-label="More ways to send"
+                aria-label="More actions"
                 className="px-1.5"
+                disabled={doing !== undefined}
                 size="compact"
                 variant="brand"
               >
                 <CaretDownIcon />
               </Button>
             </DropdownMenuTrigger>
-            {waysOut}
+            <DropdownMenuContent align="end" side="bottom">
+              {rest.map((action) => (
+                <DropdownMenuItem
+                  key={action}
+                  onSelect={() => {
+                    press(action);
+                  }}
+                >
+                  {action}
+                </DropdownMenuItem>
+              ))}
+              {rest.length > 0 && waysOut && <DropdownMenuSeparator />}
+              {waysOut}
+            </DropdownMenuContent>
           </DropdownMenu>
         </ButtonGroup>
       ) : (
-        <Button
-          disabled={isSending}
-          onClick={sendIt}
-          size="compact"
-          variant="brand"
-        >
-          Send
-        </Button>
+        main
       )}
     </ChatBoxActions>
   );
@@ -433,14 +451,14 @@ export function MessageCard({
       : undefined;
   const key = card && messageCardKey(card);
   const [draft, setDraft] = useKeptById(cardDraftsAtom, key);
-  // Once Send is pressed, the card shows what it sent.
-  const lastSend = card && !isPrompt ? sends?.lastSend(card) : undefined;
+  // Once a button is pressed, the card shows what the press took.
+  const lastPress = card && !isPrompt ? sends?.lastPress(card) : undefined;
   const promptSent =
     card && isPrompt
       ? promptSentAt(part?.metadata ?? {}, card.fence)
       : undefined;
   const sentWords =
-    lastSend ??
+    lastPress ??
     (promptSent?.body === undefined ? undefined : { body: promptSent.body });
   const base = sentWords ? withWords(revised, sentWords) : revised;
   const stored =
@@ -470,20 +488,20 @@ export function MessageCard({
   // From the agent's words, so a body the person empties keeps its actions.
   const settled = !isStreaming && revised.body !== "";
   const isSending =
-    card !== undefined && !isPrompt && sends?.isSending(card) === true;
+    card !== undefined && !isPrompt && sends?.doing(card) !== undefined;
   const editKind = editKindOf(revised);
   const editable =
     settled &&
     card !== undefined &&
     chatId !== undefined &&
     editKind !== undefined &&
-    !(isPrompt ? promptSent : messageSentAt(part?.metadata ?? {}, card.fence));
+    !(isPrompt ? promptSent : messageDoneAt(part?.metadata ?? {}, card.fence));
   const isEditing = editable && draft !== undefined;
   const isSent = isPrompt
     ? promptSent !== undefined
-    : lastSend !== undefined ||
+    : lastPress !== undefined ||
       (card !== undefined &&
-        messageSentAt(part?.metadata ?? {}, card.fence) !== undefined);
+        messageDoneAt(part?.metadata ?? {}, card.fence) !== undefined);
   const isFolded =
     settled &&
     !isOpened &&
@@ -1373,7 +1391,23 @@ function PromptActions({
   );
 }
 
-/** When a message was sent, at the start of its card's foot. */
+/**
+ * What came of a card's button, at the start of its foot, with when the agent
+ * did it. Words with a time of their own ("Scheduled for Monday, 9 AM") stand
+ * alone, since a second time after them would read as part of them.
+ */
+function DoneAs({ as, at }: { as: string; at: Date }) {
+  return (
+    <span
+      className="text-xs text-faint-foreground tabular-nums"
+      title={formatAbsoluteTime(at)}
+    >
+      {/\d/.test(as) ? as : `${as} ${sentTime(at)}`}
+    </span>
+  );
+}
+
+/** When a prompt was sent, at the start of its card's foot. */
 function SentAt({ at }: { at: Date }) {
   return (
     <span

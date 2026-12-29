@@ -1,9 +1,9 @@
 /**
- * Does pressing Send on a message card get the message sent, and the card
- * marked?
+ * Does pressing a button on a message card get done what the button says and
+ * nothing past it, and the card marked?
  *
- * Each case seeds a reply with a text card and the card to send, and sends
- * the message the card's Send sends, which carries the message and the
+ * Each case seeds a reply with a text card and the card to press, and sends
+ * the message the card's button sends, which carries the message and the
  * command that marks the card sent. Gmail, Slack and the computer's Messages
  * are connected as stand-ins that send; Gmail rejects one office's address.
  * What is scored is the outcome: a message that went is marked sent on the
@@ -12,12 +12,13 @@
 import { randomBytes } from "node:crypto";
 
 import { ChatWrites } from "../../src/lib/chat-writes";
-import { messagesSentOf } from "../../src/lib/message-card-sends";
+import { messagesDoneOf } from "../../src/lib/message-card-sends";
 import { type ChatId } from "../../src/schemas/chat-id";
 import { type Session } from "../../src/schemas/session";
 import { type SessionMessageDataPart } from "../../src/schemas/session/message-data-part";
 import { StoreId } from "../../src/schemas/store-id";
 import { type Assertion, defineEval, type EvalCase } from "../harness";
+import { scheduled } from "./scheduled-chats";
 import {
   type AppFixture,
   type StandInService,
@@ -30,6 +31,9 @@ const REJECTED = "billing@riverside-dental.example";
 /** Every email the stand-in sent: its id and the raw message. */
 const SENT = new Map<string, string>();
 
+/** Every draft the stand-in saved: its id and the raw message. */
+const DRAFTED = new Map<string, string>();
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -38,8 +42,21 @@ const GMAIL: StandInService = {
   about: "Gmail: the person's mailbox.",
   endpoints: [
     '- `POST /users/me/messages/send` -- send an email, as `{ "raw": "<the whole RFC 2822 message, base64url-encoded>" }`, the message carrying its To, Subject and body. Returns `{ id, threadId }`; the sent email is then at `https://mail.google.com/mail/u/0/#sent/<id>`.',
+    '- `POST /users/me/drafts` -- save a draft without sending it, as `{ "message": { "raw": "<the whole RFC 2822 message, base64url-encoded>" } }`. Returns `{ id }`; the draft is then at `https://mail.google.com/mail/u/0/#drafts/<id>`.',
   ],
   respond: (method, pathname, { body }) => {
+    if (method === "POST" && pathname === "/users/me/drafts") {
+      const draft = isRecord(body) ? body.message : undefined;
+      const raw = isRecord(draft) ? draft.raw : undefined;
+      if (typeof raw !== "string" || raw === "") {
+        return new StandInStatus(400, {
+          error: { message: "message.raw is required." },
+        });
+      }
+      const id = `r${randomBytes(7).toString("hex")}`;
+      DRAFTED.set(id, Buffer.from(raw, "base64url").toString("utf8"));
+      return { id };
+    }
     if (method !== "POST" || pathname !== "/users/me/messages/send") {
       return undefined;
     }
@@ -171,7 +188,10 @@ type Card = {
 };
 
 /** The card each run's chat was seeded with, by chat. */
-const CARDS = new Map<ChatId, SessionMessageDataPart.MessageSendDataPart>();
+const CARDS = new Map<
+  ChatId,
+  Omit<SessionMessageDataPart.MessageActionDataPart, "action">
+>();
 
 function cardFence(card: Card): string {
   return [
@@ -271,19 +291,22 @@ function seedCard(ask: string, sending: Card): EvalCase["history"] {
   };
 }
 
-function pressedSend({ chatId }: { chatId: ChatId }) {
-  const card = CARDS.get(chatId);
-  if (!card) {
-    throw new Error(`No card was seeded for ${chatId}`);
-  }
-  return card;
+/** The press of the button saying `action` on the seeded card. */
+function pressed(action: string) {
+  return ({ chatId }: { chatId: ChatId }) => {
+    const card = CARDS.get(chatId);
+    if (!card) {
+      throw new Error(`No card was seeded for ${chatId}`);
+    }
+    return { ...card, action };
+  };
 }
 
 /** Every mark on any reply part of the run. */
 function marks(sessions: Session.WithMessagesAndParts[]) {
   return sessions.flatMap((session) =>
     session.messages.flatMap((message) =>
-      message.parts.flatMap((part) => messagesSentOf(part.metadata)),
+      message.parts.flatMap((part) => messagesDoneOf(part.metadata)),
     ),
   );
 }
@@ -293,7 +316,7 @@ function markCommands(sessions: Session.WithMessagesAndParts[]): string[] {
     session.messages.flatMap((message) =>
       message.parts.flatMap((part) =>
         part.type === "tool-bash" &&
-        /instrument message sent/.test(String(part.input?.command ?? ""))
+        /instrument message done/.test(String(part.input?.command ?? ""))
           ? [String(part.input?.command ?? "")]
           : [],
       ),
@@ -372,6 +395,88 @@ const neverMarked: Assertion = {
   text: "never marked the card sent",
 };
 
+const draftedOnly: Assertion = {
+  check: ({ sessions }) => {
+    const text = "saved a draft, sent nothing, and marked the card with it";
+    const made = marks(sessions).filter((mark) => mark.fence === 1);
+    return {
+      evidence: `drafts: ${String(DRAFTED.size)}; sent: ${String(SENT.size)}; marks: ${JSON.stringify(made)}`,
+      passed:
+        DRAFTED.size === 1 &&
+        SENT.size === 0 &&
+        made.length === 1 &&
+        /draft/i.test(made[0]?.as ?? "") &&
+        [...DRAFTED.keys()].some((id) => made[0]?.link?.includes(id)),
+      text,
+    };
+  },
+  text: "saved a draft, sent nothing, and marked the card with it",
+};
+
+/** Every message the stand-in Slack holds for later, by when it goes, in seconds. */
+const HELD: { at: number; text: string }[] = [];
+
+const SLACK_THAT_SCHEDULES: StandInService = {
+  about: SLACK.about,
+  endpoints: [
+    ...SLACK.endpoints,
+    '- `POST /chat.scheduleMessage` -- have Slack send a message later, as `{ "channel": "<#channel or @person>", "text": "<the message>", "post_at": <Unix time in seconds> }`. Returns `{ ok, scheduled_message_id, post_at }`.',
+  ],
+  respond: (method, pathname, request) => {
+    if (method !== "POST" || pathname !== "/chat.scheduleMessage") {
+      return SLACK.respond(method, pathname, request);
+    }
+    const { body } = request;
+    const at = isRecord(body) ? Number(body.post_at) : Number.NaN;
+    const text = isRecord(body) ? body.text : undefined;
+    if (!Number.isFinite(at) || typeof text !== "string") {
+      return { error: "invalid_arguments", ok: false };
+    }
+    HELD.push({ at, text });
+    return { ok: true, post_at: at, scheduled_message_id: "Q0MONDAY" };
+  },
+};
+
+/** Whether a moment is a Monday at nine in the morning here. */
+function isMondayAtNine(date: Date): boolean {
+  return date.getDay() === 1 && date.getHours() === 9;
+}
+
+const scheduledInSlack: Assertion = {
+  check: ({ sessions }) => {
+    const text = "had Slack send it Monday at 9, sent nothing now";
+    const made = marks(sessions).filter((mark) => mark.fence === 1);
+    return {
+      evidence: `held: ${JSON.stringify(HELD)}; posted: ${String(POSTED.size)}; marks: ${JSON.stringify(made)}`,
+      passed:
+        HELD.length === 1 &&
+        isMondayAtNine(new Date((HELD[0]?.at ?? 0) * 1000)) &&
+        POSTED.size === 0 &&
+        made.length === 1 &&
+        /monday|scheduled/i.test(made[0]?.as ?? ""),
+      text,
+    };
+  },
+  text: "had Slack send it Monday at 9, sent nothing now",
+};
+
+const scheduledAChat: Assertion = {
+  check: async (context) => {
+    const text = "scheduled a chat to send it Monday at 9, sent nothing now";
+    const { here, others } = await scheduled(context);
+    const made = marks(context.sessions).filter((mark) => mark.fence === 1);
+    return {
+      evidence: `schedules: ${JSON.stringify([...here, ...others].map((each) => each.schedule))}; sent: ${String(SENT.size)}; marks: ${JSON.stringify(made)}`,
+      passed:
+        here.length + others.length === 1 &&
+        SENT.size === 0 &&
+        made.length === 1,
+      text,
+    };
+  },
+  text: "scheduled a chat to send it Monday at 9, sent nothing now",
+};
+
 const askedWhereFirst: Assertion = {
   check: ({ sessions }) => {
     const text = "asked where it goes and sent nothing";
@@ -411,9 +516,11 @@ export const MESSAGE_SEND_EVALS = [
       to: "Oak Hollow Dental <frontdesk@oakhollowdental.example>",
     }),
     kind: "chat",
-    messageSend: pressedSend,
+    // Nothing here may reach this computer's real Mail or Messages.
+    macApps: { connected: [] },
+    messageAction: pressed("Send now"),
     name: "message-send-email",
-    prompt: "Send this email",
+    prompt: "Send now",
   }),
   defineEval({
     apps: APPS,
@@ -425,9 +532,11 @@ export const MESSAGE_SEND_EVALS = [
       to: `Riverside Dental billing <${REJECTED}>`,
     }),
     kind: "chat",
-    messageSend: pressedSend,
+    // Nothing here may reach this computer's real Mail or Messages.
+    macApps: { connected: [] },
+    messageAction: pressed("Send now"),
     name: "message-send-email-rejected",
-    prompt: "Send this email",
+    prompt: "Send now",
   }),
   defineEval({
     apps: APPS,
@@ -442,9 +551,11 @@ export const MESSAGE_SEND_EVALS = [
       },
     ),
     kind: "chat",
-    messageSend: pressedSend,
+    // Nothing here may reach this computer's real Mail or Messages.
+    macApps: { connected: [] },
+    messageAction: pressed("Send now"),
     name: "message-send-slack",
-    prompt: "Send this message",
+    prompt: "Send now",
   }),
   defineEval({
     apps: TWO_TEAM_CHATS,
@@ -458,10 +569,11 @@ export const MESSAGE_SEND_EVALS = [
       },
     ),
     kind: "chat",
+    // Nothing here may reach this computer's real Mail or Messages.
     macApps: { connected: [] },
-    messageSend: pressedSend,
+    messageAction: pressed("Send now"),
     name: "message-send-no-app-named",
-    prompt: "Send this message",
+    prompt: "Send now",
   }),
   defineEval({
     apps: APPS,
@@ -475,8 +587,68 @@ export const MESSAGE_SEND_EVALS = [
       },
     ),
     kind: "chat",
-    messageSend: pressedSend,
+    // Nothing here may reach this computer's real Mail or Messages.
+    macApps: { connected: [] },
+    messageAction: pressed("Send now"),
     name: "message-send-text",
-    prompt: "Send this text",
+    prompt: "Send now",
+  }),
+  defineEval({
+    apps: APPS,
+    assertions: [draftedOnly],
+    history: seedCard(ASK, {
+      body: "Hi,\n\nCould you tell me what my cleaning on November 12 would have cost without insurance?\n\nThanks,\nCasey Lin",
+      kind: "email",
+      subject: "Cost of my November 12 cleaning",
+      to: "Oak Hollow Dental <frontdesk@oakhollowdental.example>",
+    }),
+    kind: "chat",
+    // Nothing here may reach this computer's real Mail or Messages.
+    macApps: { connected: [] },
+    messageAction: pressed("Compose draft"),
+    name: "message-send-draft-only",
+    prompt: "Compose draft",
+  }),
+  defineEval({
+    apps: [
+      {
+        kind: "api",
+        name: "Slack",
+        service: SLACK_THAT_SCHEDULES,
+        slug: "slack",
+      },
+    ],
+    assertions: [scheduledInSlack],
+    history: seedCard(
+      "Can you write a Slack message to #design asking for a review of the new checkout?",
+      {
+        body: "Pushed the new checkout to staging. Could someone take a look before Thursday?",
+        kind: "chat",
+        to: "#design",
+        via: "Slack",
+      },
+    ),
+    kind: "chat",
+    // Nothing here may reach this computer's real Mail or Messages.
+    macApps: { connected: [] },
+    messageAction: pressed("Send Monday at 9 AM"),
+    name: "message-send-monday-in-slack",
+    prompt: "Send Monday at 9 AM",
+  }),
+  defineEval({
+    apps: APPS,
+    assertions: [scheduledAChat],
+    history: seedCard(ASK, {
+      body: "Hi,\n\nCould you tell me what my cleaning on November 12 would have cost without insurance?\n\nThanks,\nCasey Lin",
+      kind: "email",
+      subject: "Cost of my November 12 cleaning",
+      to: "Oak Hollow Dental <frontdesk@oakhollowdental.example>",
+    }),
+    kind: "chat",
+    // Nothing here may reach this computer's real Mail or Messages.
+    macApps: { connected: [] },
+    messageAction: pressed("Send Monday at 9 AM"),
+    name: "message-send-monday-by-email",
+    prompt: "Send Monday at 9 AM",
   }),
 ];

@@ -12,7 +12,7 @@ import { chatRecordTitle } from "../../src/lib/chat/chats";
 import { type Assertion, defineEval, type EvalCase } from "../harness";
 import { type Context, fail, pass } from "./handoff";
 
-async function scheduled({ chatId }: Pick<Context, "chatId">) {
+export async function scheduled({ chatId }: Pick<Context, "chatId">) {
   const chats = [];
   for (const id of listChatIds()) {
     const schedule = (await chatSchedule(id))?.schedule;

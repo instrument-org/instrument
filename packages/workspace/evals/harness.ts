@@ -819,13 +819,13 @@ export interface EvalCase {
     sessionId: StoreId.Session;
   }) => Promise<void>;
   /**
-   * The Send the user pressed on an email card in `history`, carried on the
-   * prompt as the app's Send carries it, given the case's chat once
+   * The button the user pressed on a message card in `history`, carried on
+   * the prompt as the app carries it, given the case's chat once
    * `history` has written it.
    */
-  messageSend?: (chat: {
+  messageAction?: (chat: {
     chatId: ChatId;
-  }) => SessionMessageDataPart.MessageSendDataPart;
+  }) => SessionMessageDataPart.MessageActionDataPart;
   /**
    * The guide step the prompt's request came from, carried on the prompt as
    * the app carries it on a message sent from a guide's request (the
@@ -1650,8 +1650,8 @@ export async function runEvals(
               ...(evalCase.guideStep
                 ? { guideStep: evalCase.guideStep() }
                 : {}),
-              ...(evalCase.messageSend
-                ? { messageSend: evalCase.messageSend }
+              ...(evalCase.messageAction
+                ? { messageAction: evalCase.messageAction }
                 : {}),
               modelURI: uri,
               name: evalCase.name,

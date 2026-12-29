@@ -216,6 +216,18 @@ export const DATA_PART_SAMPLES = {
       { id: "pick", title: "Pick one" },
     ],
   },
+  messageAction: {
+    action: "Compose draft",
+    body: "Hi Dana,\n\nCould we move the walkthrough to Friday at 10?\n\nThanks,\nSam",
+    card: {
+      fence: 0,
+      messageId: "msg_01M0000000000000000000000R",
+      partId: "prt_01M0000000000000000000000R",
+    },
+    kind: "email",
+    subject: "Moving Thursday's walkthrough to Friday",
+    to: "Dana Whitfield <dana@whitfield.studio>",
+  },
   messageSend: {
     body: "Hi Dana,\n\nCould we move the walkthrough to Friday at 10?\n\nThanks,\nSam",
     card: {

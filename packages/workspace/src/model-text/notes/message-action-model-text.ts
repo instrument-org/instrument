@@ -3,7 +3,7 @@ import { TOOL_NAMES } from "../../tools/name";
 import { MESSAGE_COMMAND } from "../commands/message-command";
 import { systemNote } from "./system-note";
 
-type Kind = SessionMessageDataPart.MessageSendDataPart["kind"];
+type Kind = SessionMessageDataPart.MessageActionDataPart["kind"];
 
 /** What the card is, as the note names it. */
 const WHAT: Record<Kind, string> = {
@@ -16,7 +16,7 @@ const WHAT: Record<Kind, string> = {
 };
 
 /** Where each kind goes from, and what its link is; a text has none. */
-function whereFrom(data: SessionMessageDataPart.MessageSendDataPart): {
+function whereFrom(data: SessionMessageDataPart.MessageActionDataPart): {
   from: string;
   link?: string;
 } {
@@ -24,13 +24,13 @@ function whereFrom(data: SessionMessageDataPart.MessageSendDataPart): {
   switch (data.kind) {
     case "email": {
       return {
-        from: "from where they send mail (the Gmail or mail app they use), finding the address if the card names none",
-        link: "the sent email's address",
+        from: "where they send mail (the Gmail or mail app they use), finding the address if the card names none",
+        link: "the email's or draft's address",
       };
     }
     case "text": {
       return {
-        from: `from ${via ?? "Messages"} on their computer, to the person the card names`,
+        from: `in ${via ?? "Messages"} on their computer, to the person the card names`,
       };
     }
     case "chat": {
@@ -38,7 +38,7 @@ function whereFrom(data: SessionMessageDataPart.MessageSendDataPart): {
         from: via
           ? `in ${via}, in its app or on its website`
           : "in the app where they talk with the person the card names",
-        link: "the sent message's permalink",
+        link: "the message's permalink",
       };
     }
     case "post":
@@ -62,12 +62,13 @@ function whereFrom(data: SessionMessageDataPart.MessageSendDataPart): {
 }
 
 /**
- * The note on the message the person sent by pressing Send on a message card
- * in a reply: the message as the card showed it, to send as written from
- * where that kind goes, and the command that marks the card sent once it has.
+ * The note on the message the person sent by pressing a button on a message
+ * card in a reply: the button's words, the message as the card showed it,
+ * where that kind goes, and the command that marks the card once the agent
+ * has done what the button says.
  */
-export function messageSendModelNote(
-  data: SessionMessageDataPart.MessageSendDataPart,
+export function messageActionModelNote(
+  data: SessionMessageDataPart.MessageActionDataPart,
 ): string {
   const card = `${data.card.partId}:${data.card.fence}`;
   const what = WHAT[data.kind];
@@ -84,14 +85,15 @@ export function messageSendModelNote(
   const ask =
     data.kind === "email"
       ? ""
-      : ` If you can't tell where it goes, ask with \`${TOOL_NAMES.choose}\` before sending.`;
-  const mark =
+      : ` If you can't tell where it goes, ask with \`${TOOL_NAMES.choose}\` first.`;
+  const mark = `${MESSAGE_COMMAND.name} done --card ${card} --as "<what came of it, such as Drafted or Sent>"`;
+  const run =
     link === undefined
-      ? `\`${MESSAGE_COMMAND.name} sent --card ${card}\``
-      : `\`${MESSAGE_COMMAND.name} sent --card ${card} --link <${link}>\` (leave out --link when it has none)`;
+      ? `\`${mark}\``
+      : `\`${mark} --link <${link}>\` (leave out --link when it has none)`;
   return systemNote`
-    The user pressed Send on your ${what} card. Send it for them exactly as written, ${from}:
+    The user pressed "${data.action}" on your ${what} card. Do what that button says and nothing past it (a draft is saved and left unsent; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, ${from}:
     ${[...head, "", data.body, ""].join("\n")}
-    Once it has gone, run ${mark}. If you can't send it, say why and don't run it.${ask}
+    Once that is done, run ${run}. If you can't do it, say why and don't run it.${ask}
   `;
 }

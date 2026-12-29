@@ -278,7 +278,8 @@ const create = base
       /** The tab group the chat works in, as the window read it at the send. */
       layout: LayoutReadSchema.optional(),
       /** The message card the person pressed Send on, for the agent to send. */
-      messageSend: SessionMessageDataPart.MessageSendDataPartSchema.optional(),
+      messageAction:
+        SessionMessageDataPart.MessageActionDataPartSchema.optional(),
       /** What was chosen for the model, `null` for its defaults; left out, the chat's stands. */
       modelChoice: ModelChoiceSchema.nullable().optional(),
       /** The model to send on; left out, the chat's own, or the default for a chat with none. */
@@ -344,7 +345,7 @@ const create = base
         id,
         interrupt,
         layout,
-        messageSend,
+        messageAction,
         modelChoice,
         modelURI: chosenModelURI,
         picked,
@@ -484,7 +485,7 @@ const create = base
               files: sending.files,
               folders: sending.folders,
               ...(fromDraft ? { fromDraft } : {}),
-              ...(messageSend ? { messageSend } : {}),
+              ...(messageAction ? { messageAction } : {}),
               modelChoice,
               modelURI,
               prompt,
@@ -670,7 +671,7 @@ const create = base
               ...(fromDraft ? { fromDraft } : {}),
               ...(guideStep ? { guideStep } : {}),
               ...(layout ? { layout } : {}),
-              ...(messageSend ? { messageSend } : {}),
+              ...(messageAction ? { messageAction } : {}),
               modelChoice,
               modelURI,
               ...(picked ? { picked } : {}),

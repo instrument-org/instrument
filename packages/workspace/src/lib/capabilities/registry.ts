@@ -68,7 +68,7 @@ import {
   printersPrint,
   printersShow,
 } from "./printers";
-import { messageSent } from "./message";
+import { messageDone } from "./message";
 import { questionWithdraw } from "./question";
 import {
   projectsAddFolder,
@@ -177,7 +177,7 @@ export const CAPABILITIES: readonly Capability[] = [
   printersPreview,
   printersPrint,
   printersJobs,
-  messageSent,
+  messageDone,
   questionWithdraw,
   projectsList,
   projectsCreate,

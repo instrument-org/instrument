@@ -100,6 +100,7 @@ import {
   type LayoutRead,
   type SessionMessageDataPart,
   type SessionMessagePart,
+  type StepPart,
   StoreId,
   type ChatId,
   type TakenBack,
@@ -181,6 +182,7 @@ import {
   isSameMessage,
   MessageCardSendsContext,
   messageCardKey,
+  type PressedMessage,
 } from "../message-card-sends";
 import { LeftOpenLine, leftOpenOptions } from "../transcript/left-open-line";
 import {
@@ -236,18 +238,14 @@ const NO_NEXT_STEPS: readonly string[] = [];
 /** What a box that writes into no chat's reply reads for its reply. */
 const noReplyLinksAtom = atom(undefined);
 
-/** The person's words when they press Send on a message card for the agent to send it. */
-const SEND_THIS: Record<
-  SessionMessageDataPart.MessageSendDataPart["kind"],
-  string
-> = {
-  chat: "Send this message",
-  comment: "Post this comment",
-  email: "Send this email",
-  other: "Use this",
-  post: "Post this",
-  text: "Send this text",
-};
+/** The button the person pressed on a message card, where the part is one. */
+function pressedMessageOf(
+  part: SessionMessagePart.Type | StepPart,
+): PressedMessage | undefined {
+  return part.type === "data-messageAction" || part.type === "data-messageSend"
+    ? part.data
+    : undefined;
+}
 
 // The composer's whole box, notes inside it and buttons included: a share of
 // the chat's height (`--conversation-height`), up to a handful of lines.
@@ -1375,34 +1373,30 @@ export function ChatConversation({
     : undefined;
 
   // Ahead of the handlers that read them: with this state hook between
-  // them and `lastSends`, the compiler keeps none of those handlers.
-  // A card's Send, from the press until the message it sent is stored: the
-  // card, and how many messages the transcript had then.
+  // them and `lastPresses`, the compiler keeps none of those handlers.
+  // A card's button, from the press until the message it sent is stored: its
+  // words, the card, and how many messages the transcript had then.
   const [pressedCard, setPressedCard] = useState<{
+    action: string;
     after: number;
     key: string;
   }>();
-  // The card the person's newest message asked the agent to send, which
-  // stays being sent while that turn runs.
-  const askedCard = messages
+  // The press the person's newest message carries, which the agent is doing
+  // while that turn runs.
+  const askedPress = messages
     .findLast((message) => message.role === "user")
-    ?.parts.find(
-      (
-        part,
-      ): part is Extract<
-        SessionMessagePart.Type,
-        { type: "data-messageSend" }
-      > => part.type === "data-messageSend",
-    )?.data.card;
-  // What the person pressed Send on, by card, the newest of each.
-  const lastSends = new Map(
+    ?.parts.map((part) => pressedMessageOf(part))
+    .find((pressed) => pressed !== undefined);
+  // What the person pressed a button on, by card, the newest of each.
+  const lastPresses = new Map(
     messages.flatMap((message) =>
       message.role === "user"
-        ? message.parts.flatMap((part) =>
-            part.type === "data-messageSend"
-              ? [[messageCardKey(part.data.card), part.data] as const]
-              : [],
-          )
+        ? message.parts.flatMap((part) => {
+            const pressed = pressedMessageOf(part);
+            return pressed
+              ? [[messageCardKey(pressed.card), pressed] as const]
+              : [];
+          })
         : [],
     ),
   );
@@ -1410,21 +1404,21 @@ export function ChatConversation({
    * What goes with a message as on screen, with the question up on the card
    * over the box, which the message may answer by a choice's number, and the
    * chat's message cards the person edited and has not sent, leaving out
-   * the one this message's Send takes. With nothing else said, the
+   * the one whose button this message carries. With nothing else said, the
    * conversation is what was in view.
    */
   const withCardsOnScreen = (
     viewing: SessionMessageDataPart.ViewContextDataPart | undefined,
-    sending?: SessionMessageDataPart.MessageSendDataPart,
+    pressing?: PressedMessage,
   ) => {
     const question = questionDock.questionOnScreen();
-    // An edit Send already took is in the message that sent it.
+    // An edit a press already took is in the message that carries it.
     const editedMessages = (cardEdits ?? []).filter((edited) => {
-      const sent = lastSends.get(messageCardKey(edited.card));
+      const pressed = lastPresses.get(messageCardKey(edited.card));
       return (
-        !(sent && isSameMessage(sent, edited)) &&
+        !(pressed && isSameMessage(pressed, edited)) &&
         messageCardKey(edited.card) !==
-          (sending && messageCardKey(sending.card))
+          (pressing && messageCardKey(pressing.card))
       );
     });
     if (question === undefined && editedMessages.length === 0) {
@@ -1462,11 +1456,11 @@ export function ChatConversation({
   const sendNextStep = (
     prompt: string,
     {
-      messageSend,
+      messageAction,
       onFailed,
       suggestions,
     }: {
-      messageSend?: SessionMessageDataPart.MessageSendDataPart;
+      messageAction?: SessionMessageDataPart.MessageActionDataPart;
       onFailed?: () => void;
       suggestions?: SessionMessageDataPart.SuggestionsDataPart;
     } = {},
@@ -1491,13 +1485,13 @@ export function ChatConversation({
           sendMessage({
             id,
             ...(layout ? { layout } : {}),
-            ...(messageSend && { messageSend }),
+            ...(messageAction && { messageAction }),
             modelChoice: sentChoice,
             modelURI: selectedModelURI,
             prompt,
             sessionId: selectedSessionId,
             ...(suggestions && { suggestions }),
-            viewing: withCardsOnScreen(viewing, messageSend),
+            viewing: withCardsOnScreen(viewing, messageAction),
           }).then(noop, failed),
         (error: unknown) => {
           failed();
@@ -1529,28 +1523,37 @@ export function ChatConversation({
   const messageCardSends =
     draftKey.scope === "chat" && !isLookingBack && !isArchived
       ? {
-          isSending: (card: { fence: number; partId: string }) => {
+          doing: (card: { fence: number; partId: string }) => {
             const key = messageCardKey(card);
-            return (
-              isTranscriptRunning &&
-              ((askedCard !== undefined && messageCardKey(askedCard) === key) ||
-                (pressedCard?.key === key &&
-                  pressedCard.after === messages.length))
-            );
+            if (!isTranscriptRunning) {
+              return undefined;
+            }
+            if (
+              pressedCard?.key === key &&
+              pressedCard.after === messages.length
+            ) {
+              return pressedCard.action;
+            }
+            return askedPress && messageCardKey(askedPress.card) === key
+              ? (askedPress.action ?? "Send")
+              : undefined;
           },
-          lastSend: (card: { fence: number; partId: string }) =>
-            lastSends.get(messageCardKey(card)),
-          send: (messageSend: SessionMessageDataPart.MessageSendDataPart) => {
-            const sent = sendNextStep(SEND_THIS[messageSend.kind], {
-              messageSend,
+          lastPress: (card: { fence: number; partId: string }) =>
+            lastPresses.get(messageCardKey(card)),
+          press: (
+            messageAction: SessionMessageDataPart.MessageActionDataPart,
+          ) => {
+            const sent = sendNextStep(messageAction.action, {
+              messageAction,
               onFailed: () => {
                 setPressedCard(undefined);
               },
             });
             if (sent) {
               setPressedCard({
+                action: messageAction.action,
                 after: messages.length,
-                key: messageCardKey(messageSend.card),
+                key: messageCardKey(messageAction.card),
               });
             }
           },

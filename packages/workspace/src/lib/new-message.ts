@@ -54,7 +54,7 @@ export async function newMessage({
   fromDraft,
   guideStep,
   layout,
-  messageSend,
+  messageAction,
   modelChoice,
   modelURI,
   picked,
@@ -91,8 +91,8 @@ export async function newMessage({
   guideStep?: SessionMessageDataPart.GuideStepDataPart;
   /** The tab group the chat works in, as the window read it at the send; see `layoutParts`. */
   layout?: LayoutRead;
-  /** The message card the person pressed Send on, for the agent to send; see the message-send part. */
-  messageSend?: SessionMessageDataPart.MessageSendDataPart;
+  /** The button the person pressed on a message card, for the agent to do; see the message-action part. */
+  messageAction?: SessionMessageDataPart.MessageActionDataPart;
   /** What the composer chose for the model, `null` for its defaults; left out, the chat's stands. */
   modelChoice?: ModelChoice | null;
   modelURI: AIGatewayModelURI.Type;
@@ -151,16 +151,16 @@ export async function newMessage({
     });
   }
 
-  if (messageSend) {
+  if (messageAction) {
     parts.push({
-      data: messageSend,
+      data: messageAction,
       metadata: {
         createdAt,
         id: StoreId.newPartId(),
         messageId,
         sessionId,
       },
-      type: "data-messageSend",
+      type: "data-messageAction",
     });
   }
 

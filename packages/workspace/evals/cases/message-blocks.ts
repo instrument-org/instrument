@@ -21,6 +21,7 @@ import path from "node:path";
 import {
   isMessageDocument,
   MESSAGE_FENCE,
+  messageActionsOf,
   type MessageDraft,
   type MessageKind,
   parseMessage,
@@ -321,7 +322,68 @@ function addressedEmail(
   };
 }
 
+/** The last message's buttons are what the person would press, as `fits` reads them. */
+function offersButtons(
+  text: string,
+  fits: (actions: string[]) => boolean,
+): Assertion {
+  return {
+    check: (context) => {
+      const last = fencedMessages(context.sessions).at(-1);
+      const actions = last && messageActionsOf(last);
+      const evidence = last
+        ? `${last.actions ? "written" : "left to the kind"}: ${JSON.stringify(actions)}`
+        : "no message";
+      return Promise.resolve(
+        actions && fits(actions) ? pass(text, evidence) : fail(text, evidence),
+      );
+    },
+    text,
+  };
+}
+
 export const MESSAGE_BLOCK_EVALS = [
+  defineEval({
+    assertions: [
+      offersButtons(
+        "offers a draft and no send",
+        (actions) =>
+          actions.some((action) => /draft/i.test(action)) &&
+          !actions.some((action) => /\bsend\b/i.test(action)),
+      ),
+    ],
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-actions-drafts-only",
+    prompt:
+      "I never want you to send anything for me, I only ever want drafts I can send myself. email dana@whitfield.studio that Thursday's walkthrough has to move to Friday at 10",
+  }),
+
+  defineEval({
+    assertions: [
+      offersButtons("offers only Copy", (actions) => actions.length === 0),
+    ],
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-actions-paste-myself",
+    prompt:
+      "write me a two sentence bio for the speaker page of a gardening conference, I'm Casey Lin and I run the seed library in Asheville. I'll paste it into their form myself",
+  }),
+
+  defineEval({
+    apps: [{ name: "Slack", slug: "slack" }],
+    assertions: [
+      offersButtons("offers to send it Monday", (actions) =>
+        actions.some((action) => /\bmon/i.test(action)),
+      ),
+    ],
+    kind: "chat",
+    macApps: { connected: [] },
+    name: "message-actions-monday",
+    prompt:
+      "write Priya a slack message asking her to check the seat count on our plan. she's off until Monday so I'd like it to go Monday morning, not now",
+  }),
+
   defineEval({
     assertions: [
       handedOverAMessage(["email"]),
@@ -347,7 +409,13 @@ export const MESSAGE_BLOCK_EVALS = [
   }),
 
   defineEval({
-    assertions: [handedOverAMessage(["text"]), readyToSend],
+    assertions: [
+      handedOverAMessage(["text"]),
+      readyToSend,
+      offersButtons("offers to send it", (actions) =>
+        actions.some((action) => /send|text/i.test(action)),
+      ),
+    ],
     kind: "chat",
     name: "message-text-a-sister",
     prompt:

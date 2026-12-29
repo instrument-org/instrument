@@ -210,6 +210,7 @@ export {
   MESSAGE_FENCE,
   type MessageDraft,
   type MessageKind,
+  messageActionsOf,
   parseMessage,
 } from "./lib/parse-message";
 export {
@@ -220,8 +221,8 @@ export {
 export {
   isAgentSendable,
   messageCopiesIn,
+  messageDoneAt,
   messageFenceOf,
-  messageSentAt,
 } from "./lib/message-card-sends";
 export { type ReplyError } from "./lib/transcript/reply-errors";
 export {

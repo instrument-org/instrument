@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { messageSendModelNote } from "../../model-text/notes/message-send-model-text";
+import { messageActionModelNote } from "../../model-text/notes/message-action-model-text";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
@@ -11,9 +11,9 @@ import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
-import { messagesSentOf } from "../message-card-sends";
+import { messagesDoneOf } from "../message-card-sends";
 import { sessionOfChat } from "../record-folders";
-import { messageSent } from "./message";
+import { messageDone } from "./message";
 import { usePlaces } from "../../test/helpers/use-places";
 
 let chatId = ChatIdSchema.parse("2026-12-01-message-cards");
@@ -70,19 +70,20 @@ async function reply() {
       chatId,
     )
   )._unsafeUnwrap();
-  const ctx = { chatId, sessionId } as Parameters<typeof messageSent.run>[1];
+  const ctx = { chatId, sessionId } as Parameters<typeof messageDone.run>[1];
   return { ctx, messageId, partId, sessionId };
 }
 
 /** The person's message pressing Send on the card at `fence`. */
-async function pressSend(
+async function pressButton(
   card: { messageId: StoreId.Message; partId: StoreId.Part },
   fence: number,
 ) {
   const sessionId = session();
   const createdAt = new Date();
   const messageId = StoreId.newMessageId();
-  const data: SessionMessageDataPart.MessageSendDataPart = {
+  const data: SessionMessageDataPart.MessageActionDataPart = {
+    action: "Compose draft",
     body: "Hi! What would it have cost?",
     card: { ...card, fence },
     kind: "email",
@@ -102,7 +103,7 @@ async function pressSend(
               messageId,
               sessionId,
             },
-            text: "Send this email",
+            text: "Compose draft",
             type: "text",
           },
           {
@@ -113,7 +114,7 @@ async function pressSend(
               messageId,
               sessionId,
             },
-            type: "data-messageSend",
+            type: "data-messageAction",
           },
         ],
         role: "user",
@@ -124,98 +125,117 @@ async function pressSend(
   return { data, messageId };
 }
 
-async function sentOf(partId: StoreId.Part) {
+async function doneOf(partId: StoreId.Part) {
   const history = (
     await ChatReads.history({ chatId, sessionId: session() })
   )._unsafeUnwrap().messages;
   const part = history
     .flatMap((message) => message.parts)
     .find((each) => each.metadata.id === partId);
-  return part ? messagesSentOf(part.metadata) : [];
+  return part ? messagesDoneOf(part.metadata) : [];
 }
 
-describe("instrument message sent", () => {
-  it("marks the card sent on the reply, once, with the message that asked", async () => {
+describe("instrument message done", () => {
+  it("marks the card done on the reply, once, with the message that asked", async () => {
     const { ctx, messageId, partId } = await reply();
-    const asked = await pressSend({ messageId, partId }, 1);
+    const asked = await pressButton({ messageId, partId }, 1);
     const link = "https://mail.google.com/mail/u/0/#sent/19ad";
 
-    const first = await messageSent.run({ card: `${partId}:1`, link }, ctx);
-    expect(first.already).toBe(false);
-    expect(messageSent.text(first)).toMatchInlineSnapshot(
-      `"Marked sent. The card shows it on every device."`,
+    const first = await messageDone.run(
+      { as: "Drafted", card: `${partId}:1`, link },
+      ctx,
     );
-    const again = await messageSent.run({ card: `${partId}:1` }, ctx);
+    expect(first.already).toBe(false);
+    expect(messageDone.text(first)).toMatchInlineSnapshot(
+      `"Marked. The card shows it on every device."`,
+    );
+    const again = await messageDone.run(
+      { as: "Drafted", card: `${partId}:1` },
+      ctx,
+    );
     expect(again).toEqual({ already: true, at: first.at });
 
-    expect(await sentOf(partId)).toEqual([
-      { asked: asked.messageId, at: first.at, fence: 1, link },
+    expect(await doneOf(partId)).toEqual([
+      { as: "Drafted", asked: asked.messageId, at: first.at, fence: 1, link },
     ]);
   });
 
   it.each([
-    ["a card the user didn't press Send on", 1, false],
+    ["a card the user pressed no button on", 1, false],
     ["a prompt card, which has its own Send", 2, true],
     ["a place past the reply's cards", 3, true],
   ])("refuses %s", async (_name, fence, pressed) => {
     const { ctx, messageId, partId } = await reply();
     if (pressed) {
-      await pressSend({ messageId, partId }, fence);
+      await pressButton({ messageId, partId }, fence);
     }
     await expect(
-      messageSent.run({ card: `${partId}:${String(fence)}` }, ctx),
+      messageDone.run(
+        { as: "Drafted", card: `${partId}:${String(fence)}` },
+        ctx,
+      ),
     ).rejects.toThrow();
-    expect(await sentOf(partId)).toEqual([]);
+    expect(await doneOf(partId)).toEqual([]);
   });
 
-  it("marks a text card sent with no link", async () => {
+  it("marks a text card done with no link", async () => {
     const { ctx, messageId, partId } = await reply();
-    const asked = await pressSend({ messageId, partId }, 0);
+    const asked = await pressButton({ messageId, partId }, 0);
 
-    const first = await messageSent.run({ card: `${partId}:0` }, ctx);
+    const first = await messageDone.run(
+      { as: "Drafted", card: `${partId}:0` },
+      ctx,
+    );
 
-    expect(await sentOf(partId)).toEqual([
-      { asked: asked.messageId, at: first.at, fence: 0 },
+    expect(await doneOf(partId)).toEqual([
+      { as: "Drafted", asked: asked.messageId, at: first.at, fence: 0 },
     ]);
   });
 
   it("adds a link to a card marked without one", async () => {
     const { ctx, messageId, partId } = await reply();
-    const asked = await pressSend({ messageId, partId }, 1);
+    const asked = await pressButton({ messageId, partId }, 1);
     const link = "https://acme.slack.com/archives/C0DESIGN/p1796157759";
 
-    const first = await messageSent.run({ card: `${partId}:1` }, ctx);
-    const linked = await messageSent.run({ card: `${partId}:1`, link }, ctx);
+    const first = await messageDone.run(
+      { as: "Drafted", card: `${partId}:1` },
+      ctx,
+    );
+    const linked = await messageDone.run(
+      { as: "Drafted", card: `${partId}:1`, link },
+      ctx,
+    );
     expect(linked).toEqual({ already: false, at: first.at });
-    const again = await messageSent.run(
-      { card: `${partId}:1`, link: "https://example.com/other" },
+    const again = await messageDone.run(
+      { as: "Drafted", card: `${partId}:1`, link: "https://example.com/other" },
       ctx,
     );
     expect(again.already).toBe(true);
 
-    expect(await sentOf(partId)).toEqual([
-      { asked: asked.messageId, at: first.at, fence: 1, link },
+    expect(await doneOf(partId)).toEqual([
+      { as: "Drafted", asked: asked.messageId, at: first.at, fence: 1, link },
     ]);
   });
 
   it("refuses a card no reply has", async () => {
     const { ctx } = await reply();
     await expect(
-      messageSent.run({ card: `${StoreId.newPartId()}:0` }, ctx),
+      messageDone.run({ as: "Drafted", card: `${StoreId.newPartId()}:0` }, ctx),
     ).rejects.toThrow("no reply of yours has the card");
   });
 });
 
-describe("the note on a pressed Send", () => {
+describe("the note on a pressed button", () => {
   const card = {
     fence: 0,
     messageId: StoreId.MessageSchema.parse("msg_01M0000000000000000000000R"),
     partId: StoreId.PartSchema.parse("prt_01M0000000000000000000000R"),
   };
 
-  it("sends a Slack message in Slack and links its permalink", () => {
+  it("does it in Slack for a Slack message and links its permalink", () => {
     expect(
-      messageSendModelNote({
+      messageActionModelNote({
+        action: "Send now",
         body: "Pushed the fix, can you take a look?",
         card,
         kind: "chat",
@@ -225,20 +245,21 @@ describe("the note on a pressed Send", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      The user pressed Send on your message card. Send it for them exactly as written, in Slack, in its app or on its website:
+      The user pressed "Send now" on your message card. Do what that button says and nothing past it (a draft is saved and left unsent; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, in Slack, in its app or on its website:
       To: #design
       Via: Slack
 
       Pushed the fix, can you take a look?
 
-      Once it has gone, run \`instrument message sent --card prt_01M0000000000000000000000R:0 --link <the sent message's permalink>\` (leave out --link when it has none). If you can't send it, say why and don't run it. If you can't tell where it goes, ask with \`choose\` before sending.
+      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>" --link <the message's permalink>\` (leave out --link when it has none). If you can't do it, say why and don't run it. If you can't tell where it goes, ask with \`choose\` first.
       </instrument-system-note>"
     `);
   });
 
   it("puts a draft where the card says it goes", () => {
     expect(
-      messageSendModelNote({
+      messageActionModelNote({
+        action: "Send now",
         body: "Sam and I build furniture people keep for decades.",
         card,
         kind: "other",
@@ -248,20 +269,21 @@ describe("the note on a pressed Send", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      The user pressed Send on your draft card. Send it for them exactly as written, into LinkedIn, where the card says it goes:
+      The user pressed "Send now" on your draft card. Do what that button says and nothing past it (a draft is saved and left unsent; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, into LinkedIn, where the card says it goes:
       To: People who visit the profile
       Via: LinkedIn
 
       Sam and I build furniture people keep for decades.
 
-      Once it has gone, run \`instrument message sent --card prt_01M0000000000000000000000R:0 --link <the address of the page it went on>\` (leave out --link when it has none). If you can't send it, say why and don't run it. If you can't tell where it goes, ask with \`choose\` before sending.
+      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>" --link <the address of the page it went on>\` (leave out --link when it has none). If you can't do it, say why and don't run it. If you can't tell where it goes, ask with \`choose\` first.
       </instrument-system-note>"
     `);
   });
 
-  it("sends a text from Messages and marks it with no link", () => {
+  it("does it in Messages for a text and marks it with no link", () => {
     expect(
-      messageSendModelNote({
+      messageActionModelNote({
+        action: "Send now",
         body: "Running ten minutes late",
         card,
         kind: "text",
@@ -270,19 +292,20 @@ describe("the note on a pressed Send", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      The user pressed Send on your text card. Send it for them exactly as written, from Messages on their computer, to the person the card names:
+      The user pressed "Send now" on your text card. Do what that button says and nothing past it (a draft is saved and left unsent; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, in Messages on their computer, to the person the card names:
       To: Sam
 
       Running ten minutes late
 
-      Once it has gone, run \`instrument message sent --card prt_01M0000000000000000000000R:0\`. If you can't send it, say why and don't run it. If you can't tell where it goes, ask with \`choose\` before sending.
+      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:0 --as "<what came of it, such as Drafted or Sent>"\`. If you can't do it, say why and don't run it. If you can't tell where it goes, ask with \`choose\` first.
       </instrument-system-note>"
     `);
   });
 
   it("gives the email as the card showed it and the command to mark it", () => {
     expect(
-      messageSendModelNote({
+      messageActionModelNote({
+        action: "Send now",
         body: "Hi! Quick question:\nwhat would it have cost?\n\nThanks!\nMorgan",
         card: {
           fence: 1,
@@ -298,7 +321,7 @@ describe("the note on a pressed Send", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      The user pressed Send on your email card. Send it for them exactly as written, from where they send mail (the Gmail or mail app they use), finding the address if the card names none:
+      The user pressed "Send now" on your email card. Do what that button says and nothing past it (a draft is saved and left unsent; a send set for later that the app can't hold until then goes to a chat you schedule for that time, with the message in what its run does), with the words exactly as written, where they send mail (the Gmail or mail app they use), finding the address if the card names none:
       To: Oak Hollow Dental
       Subject: Quick question about my November visit
 
@@ -308,7 +331,7 @@ describe("the note on a pressed Send", () => {
       Thanks!
       Morgan
 
-      Once it has gone, run \`instrument message sent --card prt_01M0000000000000000000000R:1 --link <the sent email's address>\` (leave out --link when it has none). If you can't send it, say why and don't run it.
+      Once that is done, run \`instrument message done --card prt_01M0000000000000000000000R:1 --as "<what came of it, such as Drafted or Sent>" --link <the email's or draft's address>\` (leave out --link when it has none). If you can't do it, say why and don't run it.
       </instrument-system-note>"
     `);
   });

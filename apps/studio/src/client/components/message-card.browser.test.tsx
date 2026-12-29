@@ -226,9 +226,9 @@ test("a draft for a profile has Edit, and its Send asks the chat to put it there
     ].join("\n"),
   );
   const value = {
-    isSending: vi.fn(() => false),
-    lastSend: vi.fn(() => undefined),
-    send: vi.fn(),
+    doing: vi.fn(() => undefined),
+    lastPress: vi.fn(() => undefined),
+    press: vi.fn(),
   };
   const screen = await renderInBrowser(
     <div style={{ width: 560 }}>
@@ -244,7 +244,8 @@ test("a draft for a profile has Edit, and its Send asks the chat to put it there
   await userEvent.click(
     screen.getByRole("button", { exact: true, name: "Send" }),
   );
-  expect(value.send).toHaveBeenCalledWith({
+  expect(value.press).toHaveBeenCalledWith({
+    action: "Send",
     body: "Sam and I build furniture people keep for decades.",
     card: {
       fence: 0,
@@ -272,9 +273,9 @@ describe("a Slack message card in a chat's own reply", () => {
   test("Send asks the chat to send it in Slack", async () => {
     const part = textPart(SLACK);
     const value = {
-      isSending: vi.fn(() => false),
-      lastSend: vi.fn(() => undefined),
-      send: vi.fn(),
+      doing: vi.fn(() => undefined),
+      lastPress: vi.fn(() => undefined),
+      press: vi.fn(),
     };
     const screen = await renderInBrowser(
       <div style={{ width: 560 }}>
@@ -287,7 +288,8 @@ describe("a Slack message card in a chat's own reply", () => {
     await userEvent.click(
       screen.getByRole("button", { exact: true, name: "Send" }),
     );
-    expect(value.send).toHaveBeenCalledWith({
+    expect(value.press).toHaveBeenCalledWith({
+      action: "Send",
       body: "Pushed the fix, can you take a look?",
       card: {
         fence: 0,
@@ -308,9 +310,9 @@ describe("a Slack message card in a chat's own reply", () => {
         <PageOpenContext value={openPage}>
           <MessageCardSendsContext
             value={{
-              isSending: vi.fn(() => false),
-              lastSend: vi.fn(() => undefined),
-              send: vi.fn(),
+              doing: vi.fn(() => undefined),
+              lastPress: vi.fn(() => undefined),
+              press: vi.fn(),
             }}
           >
             <AssistantMessage
@@ -358,9 +360,9 @@ describe("cards in one reply with the same words", () => {
       "```",
     ].join("\n");
   const sends = () => ({
-    isSending: vi.fn(() => false),
-    lastSend: vi.fn(() => undefined),
-    send: vi.fn(),
+    doing: vi.fn(() => undefined),
+    lastPress: vi.fn(() => undefined),
+    press: vi.fn(),
   });
 
   test("each keeps its own edit and Send", async () => {
@@ -387,7 +389,7 @@ describe("cards in one reply with the same words", () => {
     await userEvent.click(send.nth(0));
     await userEvent.click(send.nth(1));
     expect(
-      value.send.mock.calls.map(([{ body, card, to }]) => ({
+      value.press.mock.calls.map(([{ body, card, to }]) => ({
         body,
         fence: card.fence,
         to,
@@ -418,19 +420,19 @@ describe("cards in one reply with the same words", () => {
     await userEvent.click(
       screen.getByRole("button", { exact: true, name: "Send" }).nth(1),
     );
-    expect(value.send.mock.calls.map(([{ card }]) => card.fence)).toEqual([1]);
+    expect(value.press.mock.calls.map(([{ card }]) => card.fence)).toEqual([1]);
   });
 });
 
 describe("an email card in a chat's own reply", () => {
   function sends(
-    isSending = false,
-    lastSend?: SessionMessageDataPart.MessageSendDataPart,
+    doing?: string,
+    lastPress?: SessionMessageDataPart.MessageSendDataPart,
   ) {
     return {
-      isSending: vi.fn(() => isSending),
-      lastSend: vi.fn(() => lastSend),
-      send: vi.fn(),
+      doing: vi.fn(() => doing),
+      lastPress: vi.fn(() => lastPress),
+      press: vi.fn(),
     };
   }
 
@@ -471,9 +473,10 @@ describe("an email card in a chat's own reply", () => {
       .element(screen.getByRole("button", { name: "Edited" }))
       .toBeVisible();
     await userEvent.click(
-      screen.getByRole("button", { exact: true, name: "Send" }),
+      screen.getByRole("button", { exact: true, name: "Compose draft" }),
     );
-    expect(value.send).toHaveBeenCalledWith({
+    expect(value.press).toHaveBeenCalledWith({
+      action: "Compose draft",
       body: "Hi Marcy,\n\nCould someone come by Thursday?\n\nCasey",
       card: {
         fence: 0,
@@ -497,7 +500,7 @@ describe("an email card in a chat's own reply", () => {
       .element(screen.getByRole("button", { name: "Copy original" }))
       .toBeVisible();
     expect(
-      screen.getByRole("button", { exact: true, name: "Send" }).all(),
+      screen.getByRole("button", { exact: true, name: "Compose draft" }).all(),
     ).toEqual([]);
 
     // The head names what shows, and the way back is under the body.
@@ -507,7 +510,9 @@ describe("an email card in a chat's own reply", () => {
     expect(screen.getByRole("button", { name: "Edited" }).all()).toEqual([]);
     await userEvent.click(screen.getByRole("button", { name: "Show edited" }));
     await expect
-      .element(screen.getByRole("button", { exact: true, name: "Send" }))
+      .element(
+        screen.getByRole("button", { exact: true, name: "Compose draft" }),
+      )
       .toBeVisible();
     expect(screen.getByText("Dishwasher still broken").all()).toEqual([]);
 
@@ -516,7 +521,9 @@ describe("an email card in a chat's own reply", () => {
       screen.getByRole("menuitem", { name: "Revert to Original" }),
     );
     await expect
-      .element(screen.getByRole("button", { exact: true, name: "Send" }))
+      .element(
+        screen.getByRole("button", { exact: true, name: "Compose draft" }),
+      )
       .toBeVisible();
     await expect
       .element(screen.getByText("Dishwasher still broken"))
@@ -667,7 +674,7 @@ describe("an email card in a chat's own reply", () => {
     const screen = await renderInBrowser(
       <div style={{ width: 560 }}>
         <MessageCardSendsContext
-          value={sends(false, {
+          value={sends(undefined, {
             body: "Hi Marcy, does Thursday work?",
             card: {
               fence: 0,
@@ -689,7 +696,7 @@ describe("an email card in a chat's own reply", () => {
     expect(screen.getByRole("button", { name: "Edited" }).all()).toEqual([]);
   });
 
-  test("Send asks the chat to send it, and the caret has the ways out", async () => {
+  test("with no buttons named, it offers a draft first, then a send and the ways out", async () => {
     const part = textPart(EMAIL);
     const value = sends();
     const screen = await renderInBrowser(
@@ -704,9 +711,10 @@ describe("an email card in a chat's own reply", () => {
       .element(screen.getByText("Dishwasher still broken"))
       .toBeVisible();
     await userEvent.click(
-      screen.getByRole("button", { exact: true, name: "Send" }),
+      screen.getByRole("button", { exact: true, name: "Compose draft" }),
     );
-    expect(value.send).toHaveBeenCalledWith({
+    expect(value.press).toHaveBeenCalledWith({
+      action: "Compose draft",
       body: "Hi Marcy,\n\nThe dishwasher has been out for two weeks now. Could someone come by this week?\n\nThanks,\nCasey",
       card: {
         fence: 0,
@@ -720,19 +728,78 @@ describe("an email card in a chat's own reply", () => {
 
     // The caret joins Send flush, with no rounded corner where they meet.
     const caret = screen
-      .getByRole("button", { name: "More ways to send" })
+      .getByRole("button", { name: "More actions" })
       .element();
     expect(getComputedStyle(caret).borderTopLeftRadius).toBe("0px");
 
-    await userEvent.click(
-      screen.getByRole("button", { name: "More ways to send" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "More actions" }));
     await expect
       .element(screen.getByRole("menuitem", { name: /Share/ }))
       .toBeVisible();
     await expect
       .element(screen.getByRole("menuitem", { name: /Open in/ }).first())
       .toBeVisible();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Send now" }));
+    expect(value.press).toHaveBeenLastCalledWith(
+      expect.objectContaining({ action: "Send now" }),
+    );
+  });
+
+  test("with an empty list of buttons, it only copies", async () => {
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={sends()}>
+          <AssistantMessage
+            chatId={chatId}
+            part={textPart(
+              EMAIL.replace("message: email", "message: email\nactions: []"),
+            )}
+          />
+        </MessageCardSendsContext>
+      </div>,
+    );
+
+    await expect
+      .element(screen.getByRole("button", { exact: true, name: "Copy" }))
+      .toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /^(Compose draft|Send|More)/ }).all(),
+    ).toEqual([]);
+  });
+
+  test.each([
+    ["Drafted", "Drafted Mar 5, 2024"],
+    ["Scheduled for Monday, 9 AM", "Scheduled for Monday, 9 AM"],
+  ])("once the agent marks it %s, it says so", async (as, words) => {
+    const part = textPart(EMAIL);
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={sends()}>
+          <AssistantMessage
+            chatId={chatId}
+            part={{
+              ...part,
+              metadata: {
+                ...part.metadata,
+                messagesDone: [
+                  {
+                    as,
+                    asked: StoreId.newMessageId(),
+                    at: "2024-03-05T11:31:00.000Z",
+                    fence: 0,
+                  },
+                ],
+              },
+            }}
+          />
+        </MessageCardSendsContext>
+      </div>,
+    );
+
+    await expect.element(screen.getByText(words)).toBeVisible();
+    expect(
+      screen.getByRole("button", { exact: true, name: "Compose draft" }).all(),
+    ).toEqual([]);
   });
 
   test("while its fence streams in, it shows no Copy or Send", async () => {
@@ -753,9 +820,9 @@ describe("an email card in a chat's own reply", () => {
     await expect
       .element(screen.getByText("Dishwasher still broken"))
       .toBeVisible();
-    expect(screen.getByRole("button", { name: /^(Copy|Send)$/ }).all()).toEqual(
-      [],
-    );
+    expect(
+      screen.getByRole("button", { name: /^(Copy|Compose draft)$/ }).all(),
+    ).toEqual([]);
   });
 
   test("once its fence closes, its buttons show while the reply streams on, and an edit begun then survives the reply settling", async () => {
@@ -774,10 +841,12 @@ describe("an email card in a chat's own reply", () => {
     );
 
     await expect
-      .element(screen.getByRole("button", { exact: true, name: "Send" }))
+      .element(
+        screen.getByRole("button", { exact: true, name: "Compose draft" }),
+      )
       .toBeVisible();
     expect(
-      screen.getByRole("button", { exact: true, name: "Send" }).all(),
+      screen.getByRole("button", { exact: true, name: "Compose draft" }).all(),
     ).toHaveLength(1);
 
     await userEvent.click(screen.getByRole("button", { name: "Edit" }));
@@ -794,7 +863,9 @@ describe("an email card in a chat's own reply", () => {
     // first is in its form, with Cancel and Done instead.
     await expect
       .poll(() =>
-        screen.getByRole("button", { exact: true, name: "Send" }).all(),
+        screen
+          .getByRole("button", { exact: true, name: "Compose draft" })
+          .all(),
       )
       .toHaveLength(1);
     await expect
@@ -802,18 +873,19 @@ describe("an email card in a chat's own reply", () => {
       .toHaveValue("Hi Marcy, any news?");
   });
 
-  test("while its turn runs, it says it is sending and Send waits", async () => {
+  test("while its turn runs, the buttons wait", async () => {
     const screen = await renderInBrowser(
       <div style={{ width: 560 }}>
-        <MessageCardSendsContext value={sends(true)}>
+        <MessageCardSendsContext value={sends("Compose draft")}>
           <AssistantMessage part={textPart(EMAIL)} chatId={chatId} />
         </MessageCardSendsContext>
       </div>,
     );
 
-    await expect.element(screen.getByText("Sending…")).toBeVisible();
     await expect
-      .element(screen.getByRole("button", { exact: true, name: "Send" }))
+      .element(
+        screen.getByRole("button", { exact: true, name: "Compose draft" }),
+      )
       .toBeDisabled();
   });
 

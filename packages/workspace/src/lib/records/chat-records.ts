@@ -1928,15 +1928,28 @@ export class ChatRecords {
         noteChatTurn(session, message.metadata.createdAt);
       }
     }
-    for (const session of chat.fold.chat().sessions) {
-      const { id } = session;
-      const unmarked = cutOff.includes(id)
-        ? undefined
-        : unmarkedCutOff(chat.fold.chat(), session, {
-            device: this.device,
-            now,
-          });
-      if (unmarked) {
+    const endTurn = (id: StoreId.Session) => {
+      // One a power cut takes is written again at the next open.
+      const ended = this.#endTurn(chat, id, "cutOff", { commit: false });
+      if (ended) {
+        settling.push(ended.catch(onUnwritten));
+        if (!cutOff.includes(id)) {
+          cutOff.push(id);
+        }
+      }
+    };
+    for (const { id } of chat.fold.chat().sessions) {
+      // Ended first, so a message that waited behind the reply cut off is
+      // read as a turn of its own that never began.
+      if (cutOff.includes(id)) {
+        endTurn(id);
+      }
+      const folded = chat.fold.chat();
+      const session = folded.sessions.find((each) => each.id === id);
+      const unmarked =
+        session &&
+        unmarkedCutOff(folded, session, { device: this.device, now });
+      if (session && unmarked) {
         noteChatTurn(session, unmarked.at);
         if (!unmarked.hasBegun) {
           settling.push(
@@ -1966,14 +1979,7 @@ export class ChatRecords {
           ).catch(onUnwritten),
         );
       }
-      // One a power cut takes is written again at the next open.
-      const ended = this.#endTurn(chat, id, "cutOff", { commit: false });
-      if (ended) {
-        settling.push(ended.catch(onUnwritten));
-        if (!cutOff.includes(id)) {
-          cutOff.push(id);
-        }
-      }
+      endTurn(id);
     }
     if (cutOff.length > 0) {
       void Promise.all(settling).then(() => {

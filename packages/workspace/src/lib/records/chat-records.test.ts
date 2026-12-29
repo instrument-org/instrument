@@ -713,6 +713,21 @@ describe("ChatRecords", () => {
       ],
       ["before it began", () => asked({ begun: false })],
       [
+        "before it began, waiting behind a reply cut off with it",
+        async () => {
+          await asked();
+          await records.service.appendMessage(
+            CHAT,
+            assistantMessage(chatSession, messageId(2), at(2)),
+          );
+          await records.service.appendMessage(
+            CHAT,
+            userMessage(chatSession, messageId(5), at(5)),
+          );
+        },
+        [...cutOffTurn, `began ${messageId(5)}`, `cutOff ${messageId(5)}`],
+      ],
+      [
         "before a wake's turn began, its note carrying a question still open",
         async () => {
           await asked();

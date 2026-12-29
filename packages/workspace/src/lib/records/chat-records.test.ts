@@ -596,6 +596,42 @@ describe("ChatRecords", () => {
     },
   );
 
+  it("takes out a draft's message a power cut left without its words", async () => {
+    await records.service.startSession(CHAT, {
+      createdAt: at(0),
+      id: chatSession,
+    });
+    const message = userMessage(chatSession, messageId(1), at(1));
+    await records.service.appendMessageWithParts(CHAT, {
+      ...message,
+      metadata: { ...message.metadata, fromDraft: "draft-a" },
+      parts: [
+        {
+          metadata: {
+            createdAt: at(1),
+            id: partId(1),
+            messageId: messageId(1),
+            sessionId: chatSession,
+          },
+          text: "Water the ferns",
+          type: "text",
+        },
+      ],
+      role: "user",
+    });
+    const log = path.join(
+      records.dirOf(CHAT),
+      logFileName(chatSession, DEVICE_A),
+    );
+    const bytes = await fs.readFile(log);
+    await fs.writeFile(log, bytes.subarray(0, bytes.length - 40));
+
+    await sweptAfterLaunchAt(at(50));
+
+    const [session] = (await foldedFromDisk()).sessions;
+    expect(session?.messages).toEqual([]);
+  });
+
   describe("a turn a crash cut off with nothing in its messages to say so", () => {
     /** The chat's one message, its turn begun unless told otherwise. */
     async function asked({

@@ -687,11 +687,13 @@ export class ChatRecords {
    * A message and its parts, which every read sees together: one write to
    * the log, so one that fails (a full disk, a picture that could not be
    * kept) leaves nothing of the message rather than a message without its
-   * words.
+   * words. The messages it takes the place of (`replaces`) go in that write
+   * too, so neither a crash nor a failure leaves both versions of an edit.
    */
   appendMessageWithParts(
     chatId: ChatId,
     { parts, ...message }: SessionMessage.WithParts,
+    replaces?: { edited: StoreId.Message; messages: StoreId.Message[] },
   ): Promise<void> {
     return this.#with(chatId, (chat) => {
       const strays = parts.filter(
@@ -710,6 +712,16 @@ export class ChatRecords {
         [
           this.#messageRecord(chat, message),
           ...parts.map((part) => this.#partRecord(chat, part)),
+          ...(replaces && replaces.messages.length > 0
+            ? [
+                this.#retractRecord(
+                  chat,
+                  message.metadata.sessionId,
+                  replaces.messages,
+                  replaces.edited,
+                ),
+              ]
+            : []),
         ],
         {
           commit:
@@ -784,19 +796,7 @@ export class ChatRecords {
     }
     return this.#with(chatId, (chat) =>
       this.#logTogether(chat, sessionId, [
-        {
-          body: {
-            t: "retract",
-            at: this.#now(),
-            messages,
-            ...(edited !== undefined && { edited }),
-          },
-          changed: () => {
-            for (const id of messages) {
-              recordMessageChanged(chat.id, { id, removed: true, sessionId });
-            }
-          },
-        },
+        this.#retractRecord(chat, sessionId, messages, edited),
       ]),
     );
   }
@@ -1297,6 +1297,27 @@ export class ChatRecords {
       [this.#partRecord(chat, part)],
       { commit },
     );
+  }
+
+  #retractRecord(
+    chat: OpenChat,
+    sessionId: StoreId.Session,
+    messages: StoreId.Message[],
+    edited?: StoreId.Message,
+  ): RecordToQueue {
+    return {
+      body: {
+        t: "retract",
+        at: this.#now(),
+        messages,
+        ...(edited !== undefined && { edited }),
+      },
+      changed: () => {
+        for (const id of messages) {
+          recordMessageChanged(chat.id, { id, removed: true, sessionId });
+        }
+      },
+    };
   }
 
   #partRecord(chat: OpenChat, part: SessionMessagePart.Type): RecordToQueue {
@@ -1834,6 +1855,10 @@ export class ChatRecords {
    * settled it names their sessions on `sessions.cutOff`, which is how a chat
    * hears of a task a crash ended (`lib/chat/wake.ts`), and the app of a turn
    * of the chat's own (`lib/tell-app-of-chats.ts`).
+   *
+   * A draft's message with nothing in it is one whose write was cut between
+   * its line and its words': it goes from the session, so its draft, which
+   * still has them, reads as not sent.
    */
   #sweep(chat: OpenChat): void {
     const now = this.#now();
@@ -1872,6 +1897,24 @@ export class ChatRecords {
       finishedAt: now,
       finishReason: "aborted" as const,
     });
+    for (const session of chat.fold.chat().sessions) {
+      const wordless = session.messages
+        .filter(
+          ({ id, metadata, parts, role }) =>
+            role === "user" &&
+            parts.length === 0 &&
+            metadata.fromDraft !== undefined &&
+            session.writtenBy.get(id) === this.device,
+        )
+        .map(({ id }) => id);
+      if (wordless.length > 0) {
+        settling.push(
+          this.#logTogether(chat, session.id, [
+            this.#retractRecord(chat, session.id, wordless),
+          ]).catch(onUnwritten),
+        );
+      }
+    }
     for (const session of chat.fold.chat().sessions) {
       const own = session.messages.findLast(
         (message) =>

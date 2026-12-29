@@ -738,22 +738,13 @@ const create = base
             // session runs it when its turn comes and never writes it again.
             // An edit's message goes in as the ones it replaces go out, so the
             // words are never in neither.
-            const [written, retracted] = await Promise.all([
-              ChatWrites.sendMessage(ready, chatId),
-              edit
-                ? ChatWrites.retract(
-                    chatId,
-                    finalSessionId,
-                    edit.takesOut,
-                    edit.edited.id,
-                  )
-                : undefined,
-            ]);
+            const written = await ChatWrites.sendMessage(
+              ready,
+              chatId,
+              edit && { edited: edit.edited.id, messages: edit.takesOut },
+            );
             if (written.isErr()) {
               throw toORPCError(written.error, errors);
-            }
-            if (retracted?.isErr()) {
-              throw toORPCError(retracted.error, errors);
             }
             const message = written.value;
             // The draft is the message's from here, kept until the turn this

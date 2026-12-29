@@ -1,3 +1,4 @@
+import { isPageElement } from "@/client/lib/page-element";
 import {
   SURFACE_COMMANDS,
   type SurfaceCommand,
@@ -24,7 +25,7 @@ export function isShown(element: Element, { opacity = false } = {}) {
   if (element.closest("[inert]") !== null) {
     return false;
   }
-  return element.tagName === "WEBVIEW"
+  return isPageElement(element)
     ? element.hasAttribute(PAGE_ON_SCREEN)
     : element.checkVisibility({
         opacityProperty: opacity,

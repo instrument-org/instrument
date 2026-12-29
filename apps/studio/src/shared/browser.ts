@@ -283,6 +283,8 @@ export interface GuestCapture {
 export interface PopupState {
   canGoBack: boolean;
   canGoForward: boolean;
+  /** The icons the page up has named; none until it names one. */
+  favicons: string[];
   loading: boolean;
   title: string;
   url: string;
@@ -302,6 +304,12 @@ export type PopupEvent =
       name: "did-fail-load";
     }
   | { detail: { favicons: string[] }; name: "page-favicon-updated" }
+  | {
+      /** Whether the window asked for it (`popup.moveKeyboard`). */
+      detail: { asked: boolean };
+      name: "focus";
+    }
+  | { detail: object; name: "blur" }
   | { detail: { httpResponseCode: number; url: string }; name: "did-navigate" }
   | {
       detail: { isInPlace: boolean; isMainFrame: boolean; url: string };

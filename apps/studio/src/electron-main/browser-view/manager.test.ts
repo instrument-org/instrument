@@ -58,6 +58,8 @@ import { TargetClosedError } from "./entry";
 
 /** Where each view stands, by its page. */
 const viewBounds = vi.hoisted(() => new Map<unknown, unknown>());
+/** What has the keyboard, as Electron says it; a view gives it up as it hides. */
+const keyboard = vi.hoisted((): { in: unknown } => ({ in: null }));
 /** The window of each host that has one, by the host's id. */
 const windowsOfHosts = vi.hoisted(() => new Map<number, unknown>());
 vi.mock("electron", () => ({
@@ -78,8 +80,13 @@ vi.mock("electron", () => ({
     setBounds(bounds: object) {
       viewBounds.set(this.webContents, bounds);
     }
-    setVisible() {}
+    setVisible(visible: boolean) {
+      if (!visible && keyboard.in === this.webContents) {
+        keyboard.in = null;
+      }
+    }
   },
+  webContents: { getFocusedWebContents: () => keyboard.in },
 }));
 vi.mock("./page-dialogs", () => ({
   answerAgentDialog: () => ({}),
@@ -1217,6 +1224,10 @@ describe("getBrowserViewManager", () => {
       expect(openFromPage(asked)).toMatchObject({
         action: "allow",
         outlivesOpener: true,
+        // It is given the keyboard, and takes none as it loads.
+        overrideBrowserWindowOptions: {
+          webPreferences: { focusOnNavigation: false },
+        },
       });
       opener.ipc.emit(PAGE_SCRIPT_OPEN_CHANNEL, {}, "end");
       expect(openFromPage(asked)).toMatchObject({ action: "deny" });
@@ -1249,6 +1260,41 @@ describe("getBrowserViewManager", () => {
       page.emit("enter-html-full-screen");
       manager.setGuestShown(popupId, false);
       expect(page.executeJavaScriptInIsolatedWorld).toHaveBeenCalledOnce();
+    });
+
+    it("leaves the keyboard in a popup hidden behind something of the window's, and hands it to the window as the popup's tab leaves", () => {
+      const { manager, page, popupId } = popupInAnotherWindow(1275, 1276);
+      onTestFinished(() => {
+        keyboard.in = null;
+      });
+      const windowsPage = {
+        focus: () => {
+          keyboard.in = windowsPage;
+        },
+      };
+      Object.assign(windowsOfHosts.get(1276) as object, {
+        isDestroyed: () => false,
+        isFocused: () => true,
+        webContents: windowsPage,
+      });
+      Object.assign(page, {
+        focus: () => {
+          keyboard.in = page;
+        },
+        isFocused: () => keyboard.in === page,
+      });
+      manager.placePopup(popupId, { height: 600, width: 700, x: 300, y: 80 });
+      manager.setGuestShown(popupId, true);
+      manager.movePopupKeyboard(popupId, true);
+      // By identity: the page's stand-in answers anything, and cannot be printed.
+      expect(keyboard.in === page).toBe(true);
+
+      manager.placePopup(popupId, null);
+      expect(keyboard.in === page).toBe(true);
+
+      manager.setGuestShown(popupId, false);
+      manager.placePopup(popupId, null);
+      expect(keyboard.in === windowsPage).toBe(true);
     });
 
     it.each([

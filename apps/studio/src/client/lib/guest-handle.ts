@@ -64,6 +64,12 @@ export interface GuestHandle {
    * guest that comes back there, as `as`. The guest has no steps meanwhile.
    */
   leaveHistory(left: { as: BrowserTargetId; url: string }): Promise<void>;
+  /**
+   * The icons the page named before the window could listen for them, as a
+   * popup's page does, loading ahead of its tab. A webview's page loads only
+   * once its tab listens, so its `page-favicon-updated` says them all.
+   */
+  favicons(): string[];
   find(text: string, options?: { findNext?: boolean; forward?: boolean }): void;
   /** Whether the page, or a frame in it, is still loading. */
   isLoading(): boolean;

@@ -1,6 +1,7 @@
 import { PAGE_CHORD_TAKEN_CHANNEL } from "@/shared/browser-guest-channels";
 import { PRESS_AGAIN_MS } from "@/shared/window-shortcuts";
 import { type BrowserWindow, type Input, type WebContents } from "electron";
+import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { front, heard, sent } = vi.hoisted(() => ({
@@ -11,6 +12,7 @@ const { front, heard, sent } = vi.hoisted(() => ({
 
 vi.mock("electron", () => ({
   BrowserWindow: { fromWebContents: () => front.window },
+  webContents: { fromId: () => ({ isDestroyed: () => false }) },
   ipcMain: {
     on: (channel: string, listener: (event: unknown) => void) => {
       heard.set(channel, listener);
@@ -35,12 +37,13 @@ import {
   listenForCommandMenuTaken,
   noteCommandMenuKey,
 } from "./command-menu-in-page";
+import { guests } from "./guest-registry";
 
 const isMac = process.platform === "darwin";
 const MAIN_FRAME = 1;
 const newPage = () =>
   ({
-    hostWebContents: {},
+    hostWebContents: { isDestroyed: () => false },
     mainFrame: { frameTreeNodeId: MAIN_FRAME },
   }) as unknown as WebContents; // a stand-in for the fields read
 
@@ -100,6 +103,18 @@ describe("the command menu's chord in a page", () => {
     expect(holdKeys).toHaveBeenCalledTimes(1);
     // The page left the second press, which comes back through the app menu.
     expect(commandMenuChordOpensMenu(window)).toBe(false);
+  });
+
+  it("says to press again in a page's popup, which no `<webview>` hosts", () => {
+    guest = Object.assign(new EventEmitter(), {
+      hostWebContents: null,
+      id: 9,
+      mainFrame: { frameTreeNodeId: MAIN_FRAME },
+    }) as unknown as WebContents;
+    guests.track(guest, "popup").entry = { hostId: 7 } as never;
+    chord();
+    pageTakes();
+    expect(sent).toEqual(["hint up"]);
   });
 
   it("opens the menu on a press the page left, holding the keys typed after it", () => {

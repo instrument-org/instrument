@@ -17,6 +17,7 @@ const pool = vi.hoisted(() => {
   const listeners = new Set<(event: string, detail: object) => void>();
   return {
     attached: new Set<string>(),
+    favicons: [] as string[],
     heard: (event: string, detail: object = {}) => {
       for (const listener of listeners) {
         listener(event, detail);
@@ -31,6 +32,7 @@ const pool = vi.hoisted(() => {
 
 vi.mock("@/client/lib/browser-pool", () => ({
   getGuest: () => ({
+    favicons: () => pool.favicons,
     on: (event: string, listener: (fired: object) => void) => {
       const relay = (fired: string, detail: object) => {
         if (fired === event) {
@@ -298,4 +300,39 @@ it("takes in the first look at many file pages with no other work between", asyn
   } finally {
     notifyManager.setScheduler(defaultScheduler);
   }
+});
+
+it("shows the icon a page named before its tab could listen for it", () => {
+  const opened = StoreId.newTabId();
+  pool.attached.add(browserTargetOf(opened));
+  pool.url = "https://shop.example/print";
+  pool.favicons = ["https://shop.example/icon.svg"];
+  const { store } = renderWithProviders(
+    <BrowserTabs
+      chromeInto={null}
+      fieldInto={null}
+      ref={null}
+      reloadInto={null}
+    />,
+  );
+  act(() => {
+    store.set(seedWindowTabGroupsAtom, [GROUP]);
+    store.set(seedWindowTabsAtom, {
+      activeByGroup: { [GROUP]: opened },
+      groups: {},
+      tabs: [
+        {
+          group: GROUP,
+          id: opened,
+          kind: "page",
+          openedAt: 1,
+          url: "https://shop.example/print",
+        },
+      ],
+    });
+  });
+
+  expect(
+    store.get(windowTabsAtom).tabs.find((tab) => tab.id === opened),
+  ).toMatchObject({ favicon: "https://shop.example/icon.svg" });
 });

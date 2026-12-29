@@ -1,11 +1,6 @@
 import { captureException } from "@/client/lib/capture-exception";
-import { toast } from "@/client/lib/toast";
 import { keepListening } from "@/client/lib/keep-listening";
-import {
-  focusPage,
-  isPersonInPage,
-  returnKeyboardFromAgent,
-} from "@/client/lib/keyboard-home";
+import { focusPage, returnKeyboardFromAgent } from "@/client/lib/keyboard-home";
 import { onKeyboardLentToPage } from "@/client/lib/keyboard-loan";
 import {
   dialogInFront,
@@ -17,9 +12,10 @@ import {
   callOffKeyboardSends,
   forgetPageKeyboard,
   handKeyboardBackFromParked,
-  keepKeyboardOnItsSide,
   onHostBlur,
+  pageLostKeyboard,
   pagePressed,
+  pageTookKeyboard,
   passKeyboardTo,
   recordHostFocus,
   releaseGuestFocus,
@@ -34,6 +30,7 @@ import {
   nextLoad,
 } from "@/client/lib/load-stage";
 import { inPage, pageZoom } from "@/client/lib/page-zoom";
+import { printPage } from "@/client/lib/print-page";
 import { noteWakeOnlyArea, partInside } from "@/client/lib/wake-only-areas";
 import { mainClient } from "@/client/rpc/main-client";
 import {
@@ -179,6 +176,7 @@ import {
   initPopupPool,
   isPopupShown,
   isPopupTarget,
+  popupElements,
   reconcilePopups,
   withdrawPopupSlot,
 } from "./popup-pool";
@@ -301,16 +299,30 @@ function noteGuestState({ state, targetId, webContentsId }: GuestStateMessage) {
 // The slot currently showing each guest.
 const paintOwners = new Map<BrowserTargetId, symbol>();
 
+// A popup's page is held by a pool of its own, and is ready from the start.
 setPagePool({
   // A spare is never shown or focused until a tab takes it.
-  count: () => [...pool.values()].filter((pooled) => !pooled.spare).length,
-  guestOf: (targetId) => pool.get(targetId)?.webview,
-  guests: () =>
-    [...pool].map(([targetId, pooled]) => [targetId, pooled.webview]),
-  isShownInSlot: (targetId) => paintOwners.has(targetId),
+  count: () =>
+    [...pool.values()].filter((pooled) => !pooled.spare).length +
+    popupElements().length,
+  guestOf: (targetId) =>
+    pool.get(targetId)?.webview ?? getPopupElement(targetId) ?? undefined,
+  guests: () => [
+    ...[...pool].map(([targetId, pooled]): [BrowserTargetId, HTMLElement] => [
+      targetId,
+      pooled.webview,
+    ]),
+    ...popupElements(),
+  ],
+  isShownInSlot: (targetId) =>
+    paintOwners.has(targetId) || isPopupShown(targetId),
   readyGuestOf: (targetId) => {
     const pooled = pool.get(targetId);
-    return pooled?.handle ? pooled.webview : undefined;
+    return pooled
+      ? pooled.handle
+        ? pooled.webview
+        : undefined
+      : (getPopupElement(targetId) ?? undefined);
   },
 });
 
@@ -737,7 +749,10 @@ export function initBrowserPool(): () => void {
   });
   followLoadFailures(signal);
   followMissedWheels(signal);
-  const stopPopups = initPopupPool();
+  const stopPopups = initPopupPool({
+    onLoaded: notifyShownPageLoaded,
+    onShownChange: notifyShown,
+  });
   const stopGuestStates = window.api.onGuestState?.(noteGuestState);
 
   return () => {
@@ -753,6 +768,12 @@ export function initBrowserPool(): () => void {
 }
 
 const shownPageLoadedListeners = new Set<() => void>();
+
+function notifyShownPageLoaded() {
+  for (const listener of shownPageLoadedListeners) {
+    listener();
+  }
+}
 
 /** Calls `listener` each time a page a slot shows finishes loading. */
 export function onShownPageLoaded(listener: () => void) {
@@ -1346,15 +1367,10 @@ function ensureWebview(
   // unreliable for `<webview>` guests, but focus/blur on the element itself
   // tracks the host document's activeElement correctly.
   webview.addEventListener("focus", () => {
-    void mainClient.browser.syncFocus.call({
-      byPerson: isPersonInPage(webview),
-      focused: true,
-      targetId,
-    });
-    keepKeyboardOnItsSide(targetId);
+    pageTookKeyboard(targetId, webview);
   });
   webview.addEventListener("blur", () => {
-    void mainClient.browser.syncFocus.call({ focused: false, targetId });
+    pageLostKeyboard(targetId);
   });
   // A key the page had no use for, for whoever walks what it is shown
   // beside; and whether something of the page's is open over it.
@@ -1424,9 +1440,7 @@ function ensureWebview(
   webview.addEventListener("did-stop-loading", () => {
     follow({ type: "did-stop-loading" });
     if (pool.get(targetId)?.lastReportedShown === true) {
-      for (const listener of shownPageLoadedListeners) {
-        listener();
-      }
+      notifyShownPageLoaded();
     }
   });
 
@@ -1590,6 +1604,7 @@ function guestHandle(
     clearHistory: () => {
       void clearHistory();
     },
+    favicons: () => [],
     find: (text, options) => {
       guard(() => webview.findInPage(text, options), 0);
     },
@@ -1616,13 +1631,7 @@ function guestHandle(
       }, undefined);
     },
     print: () => {
-      // Main runs the dialog, on the Mac outside the app's process, since
-      // Chromium's own stops every window until it closes.
-      void mainClient.browser.page.print
-        .call({ webContentsId })
-        .catch((error: unknown) => {
-          toast.error("Couldn’t print the page", { cause: error });
-        });
+      printPage(webContentsId);
     },
     reload: ({ byItself = false, ignoreCache = false } = {}) => {
       if (!byItself) {

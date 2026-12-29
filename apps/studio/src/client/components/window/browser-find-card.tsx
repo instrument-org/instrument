@@ -50,6 +50,8 @@ export function BrowserFindCard({
         align="end"
         alignOffset={8}
         className="w-90 p-1.5"
+        // A popup's page starts below it (`popup-pool.ts`).
+        data-page-find=""
         onCloseAutoFocus={(event) => {
           event.preventDefault();
         }}

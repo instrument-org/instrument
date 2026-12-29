@@ -23,6 +23,7 @@ import { noop } from "radashi";
 
 import { printPage } from "@/electron-main/lib/print-file";
 
+import { hostOfGuest } from "./guest-registry";
 import {
   downloadFromPage,
   type MenuDownloadRequest,
@@ -240,7 +241,7 @@ function tabPageItems(
     { type: "separator" },
     {
       click: () => {
-        const host = guest.hostWebContents;
+        const host = hostOfGuest(guest);
         void savePageWithDialog(
           guest,
           host ? BrowserWindow.fromWebContents(host) : null,

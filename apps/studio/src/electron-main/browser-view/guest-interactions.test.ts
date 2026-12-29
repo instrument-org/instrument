@@ -3,6 +3,7 @@ import {
   type MenuItemConstructorOptions,
   type WebContents,
 } from "electron";
+import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -10,6 +11,7 @@ import {
   menuDownloadRequest,
   setExtensionMenuItems,
 } from "./guest-interactions";
+import { guests } from "./guest-registry";
 
 // A menu reads as the items it was built from and those appended after.
 const { buildFromTemplate, MenuItem } = vi.hoisted(() => ({
@@ -31,11 +33,13 @@ const { buildFromTemplate, MenuItem } = vi.hoisted(() => ({
 }));
 
 const { WINDOW } = vi.hoisted(() => ({ WINDOW: { id: "window" } }));
+const windowPage = { isDestroyed: () => false };
 vi.mock("electron", () => ({
   BrowserWindow: { fromWebContents: () => WINDOW },
   clipboard: { writeText: vi.fn() },
   Menu: { buildFromTemplate },
   MenuItem,
+  webContents: { fromId: () => windowPage },
 }));
 
 vi.mock("@/electron-main/lib/open-external", () => ({
@@ -81,7 +85,7 @@ const CAT = "https://example.com/cat.jpg";
 function buildMenu(
   linkURL: string,
   params: Record<string, unknown> = {},
-  { inPopup = false } = {},
+  { hostWebContents = windowPage as null | object, inPopup = false } = {},
 ) {
   const handlers = new Map<string, (event: unknown, params: unknown) => void>();
   const loadURL = vi.fn(() => Promise.resolve());
@@ -100,7 +104,8 @@ function buildMenu(
     copyImageAt,
     copyVideoFrameAt,
     getZoomFactor: () => 2,
-    hostWebContents: {},
+    hostWebContents,
+    id: 9,
     executeJavaScript: vi.fn(() => Promise.resolve()),
     loadURL,
     navigationHistory: {
@@ -383,6 +388,22 @@ describe("the guest context menu", () => {
     const { lines } = buildMenu("");
     setExtensionMenuItems(() => []);
     expect(lines.slice(-3)).toEqual(["View Page Source", "---", "1Password"]);
+  });
+
+  it("saves a popup's page over the window its tab is in", () => {
+    const { click } = buildMenu("", {}, { hostWebContents: null });
+    guests.track(
+      // The fields a record reads.
+      Object.assign(new EventEmitter(), { id: 9 }) as unknown as WebContents,
+      "popup",
+    ).entry = { hostId: 7 } as never;
+
+    click("Save As…");
+
+    expect(savePageWithDialog).toHaveBeenLastCalledWith(
+      expect.anything(),
+      WINDOW,
+    );
   });
 
   it("saves, prints and opens the page's source in a tab", () => {

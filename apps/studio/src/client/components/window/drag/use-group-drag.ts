@@ -1,3 +1,4 @@
+import { isPageElement } from "@/client/lib/page-element";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { useAtomValue } from "jotai";
 import { clamp } from "radashi";
@@ -438,7 +439,7 @@ function underPointOf(
     !page ||
     !under ||
     !page.contains(under) ||
-    under.tagName === "WEBVIEW" ||
+    isPageElement(under) ||
     under.tagName === "IFRAME"
   ) {
     return "over";

@@ -24,6 +24,7 @@ import {
 import { type MacApp } from "./apps";
 import { macosAccess } from "./macos-access";
 import { ABOVE_REPLY_BOX } from "../screen-words";
+import { isVoiceMemosFolder } from "./ask-target";
 
 /**
  * How often the window list is read while a look macOS may be asking about
@@ -224,15 +225,16 @@ export function macosRefusedFolders(): string[] {
 
 /**
  * The card a folder macOS refused takes: one the person can open from the
- * card (another app's container among them), or one only Full Disk Access
- * opens (Mail's or Messages' folder, an Apple app's container), which
- * Instrument never asks for, so its card offers no way in.
+ * card (another app's container and Voice Memos' folder among them), or one
+ * of Apple's own (Mail's or Messages' folder, an Apple app's container),
+ * whose card offers no way in.
  */
 export function macosRefusalStatus(
   hostPath: string,
 ): "macos-private" | "macos-refused" {
   return macosGuardedRoot(hostPath) !== undefined ||
-    isOtherAppsContainer(hostPath)
+    isOtherAppsContainer(hostPath) ||
+    isVoiceMemosFolder(hostPath)
     ? "macos-refused"
     : "macos-private";
 }
@@ -367,6 +369,26 @@ export async function macosAppCard(
       macStatus === "denied"
         ? `macOS itself keeps ${APP_NAME} ${keeps} not the person's settings. They now see a card ${ABOVE_REPLY_BOX} that opens ${setting}, and their answer wakes you, so stop here.`
         : `macOS asks the person before ${APP_NAME} first ${uses}. They now see a card ${ABOVE_REPLY_BOX}, beside the system's prompt, and their answer wakes you, so stop here.`,
+  };
+}
+
+/**
+ * Raises the chat's card for the folder `app` keeps its data in, which macOS
+ * keeps the app out of: choosing the folder from the card is what opens it.
+ * It opens to the app's own reader alone, and gives the chat no folder.
+ */
+export async function macosAppFolderCard(
+  asker: AskingCall,
+  app: MacApp,
+  folder: string,
+): Promise<{ askId: string; message: string }> {
+  const askId = await recordAsk(asker, "folder", folder, {
+    allowed: "allowed",
+    status: "macos-refused",
+  });
+  return {
+    askId,
+    message: `macOS itself keeps ${APP_NAME} out of the folder ${app.name} stores its data in, not the person's settings. They now see a card ${ABOVE_REPLY_BOX} that lets them choose it, and their answer wakes you; stop here and say what you're waiting for.`,
   };
 }
 

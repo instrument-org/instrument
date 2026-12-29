@@ -183,6 +183,10 @@ describe.runIf(process.platform === "darwin")("macosRefusalStatus", () => {
     ["Library/Containers/com.example.recipes/Data", "macos-refused"],
     ["Library/Containers/com.apple.mail", "macos-private"],
     ["Library/Group Containers/group.com.apple.notes", "macos-private"],
+    [
+      "Library/Group Containers/group.com.apple.VoiceMemos.shared",
+      "macos-refused",
+    ],
     ["Library/Containers", "macos-private"],
     [".Trash", "macos-private"],
   ])("%s is %s", (folder, status) => {

@@ -3,6 +3,7 @@ import { MUSIC_APP } from "./music-app";
 import { PHOTOS_APP } from "./photos-app";
 import { MAIL_APP, MESSAGES_APP, NOTES_APP } from "./script-apps";
 import { type MacAppDefinition } from "./tool";
+import { VOICE_MEMOS_APP } from "./voice-memos-app";
 
 /**
  * The Mac's own apps Instrument bundles an MCP server for, each an ordinary
@@ -17,4 +18,5 @@ export const MAC_APPS: readonly MacAppDefinition[] = [
   NOTES_APP,
   PHOTOS_APP,
   REMINDERS_APP,
+  VOICE_MEMOS_APP,
 ];

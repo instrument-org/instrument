@@ -207,7 +207,7 @@
       "description": "Anthropic's sandbox runtime (srt) behind Claude Code: Seatbelt profiles on macOS, bubblewrap with a network namespace on Linux, a proxy enforcing a host allowlist. A peer of the agent's own Seatbelt and bubblewrap sandbox (docs/architecture/agent-sandbox.md), for comparing how each closes the same holes."
     },
     "mac-app-connectors": {
-      "description": "Open-source tools that drive the same Apple frameworks and apps as the Mac apps' MCP server (lib/mac-apps, native/mac-helper). Their issue trackers record what EventKit, Contacts, PhotoKit, Music and the AppleScript of Mail, Notes and Messages refuse or get wrong, often before our tools meet it; search them before adding or changing a write tool on one of those apps (docs/architecture/mac-native-bridge.md, Adding a capability).",
+      "description": "Open-source tools that drive the same Apple frameworks and apps as the Mac apps' MCP server (lib/mac-apps, native/mac-helper). Their issue trackers record what EventKit, Contacts, PhotoKit, Music, Voice Memos' files and the AppleScript of Mail, Notes and Messages refuse or get wrong, often before our tools meet it; search them before adding or changing a write tool on one of those apps (docs/architecture/mac-native-bridge.md, Adding a capability).",
       "references": {
         "remindctl": {
           "source": "github:openclaw/remindctl",
@@ -228,6 +228,14 @@
         "imcp": {
           "source": "github:mattt/iMCP",
           "description": "Mac app serving Contacts, Calendar, Reminders and Messages over MCP (Swift). Its issues cover Contacts saves refused for cards with a note on macOS 26 and later, and phone-number matching."
+        },
+        "tsrp": {
+          "source": "github:mattt/TSRP",
+          "description": "Swift library that reads Voice Memos' library and the transcripts in its .m4a and .qta files. Its VoiceMemosLibrary.md writes up the database, the atoms and the transcript JSON, with where each fact comes from."
+        },
+        "apple-voice-memo-mcp": {
+          "source": "github:jwulff/apple-voice-memo-mcp",
+          "description": "MCP server over Voice Memos' library. Its issues cover transcripts missed in a second track, recordings with no file path, and memory use on long recordings."
         },
         "apple-maps-mcp": {
           "source": "github:eneko-codes/apple-maps-mcp",

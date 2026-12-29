@@ -72,10 +72,23 @@ Checked 2026-12-24 on macOS 27.3 (the macOS test VM), with a sandboxed app from 
 | Later listings | `EPERM`, no further notice |
 | Folder panel pick | opens the folder, and it stays open after a relaunch |
 | The switch in Files & Folders | opens the folder. From 27.3 it is behind the ⓘ beside Instrument (`folderLine` in `electron-main/windows/privacy-pane-steps.ts`), and it takes a confirmation and the account password |
-| Mail, Messages, Safari, Trash | `EPERM` from `access(2)` too, no notice, no switch: Full Disk Access only |
+| Mail, Safari, Trash | `EPERM` from `access(2)` too, no notice, no switch: Full Disk Access only. Not tried since with a panel pick, which opens Messages and Voice Memos (below) |
 
 - **A container is two folders.** `Containers/<id>` lists freely; `Containers/<id>/Data` is the guarded one and carries its own `com.apple.macl`. Picking the container leaves `Data` refused, so a look has to be at `Data` (`containerData` in `lib/permissions/macos.ts`) and the panel has to start there (`folderToChoose` in `shared/macos-guarded-folders.ts`). A group container has no such split.
 - **Not every container is guarded.** An app extension's container, whose `Data` had no `com.apple.macl`, read freely with no grant.
 - **So the notice can wait for the person's Allow.** `ask_permission` checks with `access(2)` alone, the chat's card comes first, and the look that raises macOS's notice happens after Allow. Either way of opening the folder closes the card when the person comes back, and the chat goes on.
 
 Not checked: macOS 26, where the same look raises a system prompt.
+
+### Apple's own apps: Messages and Voice Memos
+
+Checked 2026-12-29 as the signed app on clean VMs with synthetic data: reading `~/Library/Messages` and `~/Library/Group Containers/group.com.apple.VoiceMemos.shared`. The first read of either is `EPERM` with no prompt, no notice and no row in Files & Folders.
+
+| | Messages (27.3) | Voice Memos (27.3) | Voice Memos (15.8) |
+| --- | --- | --- | --- |
+| Added by hand under Files & Folders › Instrument (+, the folder, the password) | opens | stays `EPERM`, with its switch on | not tried |
+| Chosen in Instrument's folder panel, nothing added in System Settings | opens | opens, and stays open after the app quits | opens, and stays open after the app quits |
+
+A group container takes two answers: `kTCCServiceSystemPolicyPrivateFolders`, which adding it by hand gives, and `kTCCServiceSystemPolicyAppDataDetailed`, which macOS logs as "would require prompt" and refuses. Nothing in System Settings offers the second for an Apple app. The panel pick writes `com.apple.macl` on the folder, which passes both.
+
+Not checked: a restart of the Mac, macOS 26, and a pick of Mail's or Safari's folder.

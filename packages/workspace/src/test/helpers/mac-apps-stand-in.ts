@@ -28,6 +28,7 @@ import { AppScriptsSchema, scriptedApp } from "../../lib/mac-apps/app-scripts";
 import { macAppNamed } from "../../lib/mac-apps/bundled-apps";
 import { type RunResult } from "../../lib/mac-apps/backend";
 import * as messagesHistory from "../../lib/mac-apps/messages-history";
+import * as voiceMemos from "../../lib/mac-apps/voice-memos-library";
 import { MUSIC_SCRIPTS } from "../../lib/mac-apps/music-app";
 import { MAIL_SCRIPTS, NOTES_SCRIPTS } from "../../lib/mac-apps/scripts";
 import { createMacAppServer } from "../../lib/mac-apps/server";
@@ -1079,6 +1080,8 @@ const PHOTOS_CHANGES = new Set([
 const server = createMacAppServer(app, {
   messagesDatabase: "/nonexistent/chat.db",
   messagesHistory,
+  voiceMemos,
+  voiceMemosRecordings: path.join(path.dirname(stateFile), "Recordings"),
   helper: (args) => {
     logged({ helper: args });
     return Promise.resolve(

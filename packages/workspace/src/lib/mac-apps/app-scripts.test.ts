@@ -11,6 +11,7 @@ import {
   systemBackend,
 } from "./backend";
 import * as messagesHistory from "./messages-history";
+import * as voiceMemos from "./voice-memos-library";
 import { macosRefusalIn } from "./refusal";
 import { createMacAppServer } from "./server";
 
@@ -30,6 +31,8 @@ function recording(answer: RunResult) {
   const backend: MacAppBackend = {
     messagesDatabase: "/nonexistent/chat.db",
     messagesHistory,
+    voiceMemos,
+    voiceMemosRecordings: "/nonexistent/Recordings",
     script: (script, values, _signal, language) => {
       runs.push({ language, script, values });
       return Promise.resolve(answer);

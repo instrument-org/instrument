@@ -49,6 +49,7 @@ import { newDeviceId } from "../../lib/records/device-id";
 import { localRecordsLayout } from "../../lib/local-records/local-layout";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { type PermissionDecision } from "../../schemas/ask";
+import { VOICE_MEMOS_FOLDER } from "../../lib/permissions/ask-target";
 import { chatDenials } from "../../lib/permissions/denials";
 import { locationLevel } from "../../lib/permissions/location";
 import { installMacosAccess } from "../../lib/permissions/macos-access";
@@ -1165,6 +1166,39 @@ describe("permissions.answer", () => {
       expect(wokenSince(sentBefore)).toEqual([
         { answer: ["always"], sessionId: own },
       ]);
+    });
+
+    it("gives the chat no folder when the card stood for macOS's refusal alone", async () => {
+      const { chatId, own } = await chatWithTask();
+      await recordAsk(
+        { chatId, sessionId: own, signal: undefined },
+        "folder",
+        path.join(os.homedir(), VOICE_MEMOS_FOLDER),
+        { allowed: "allowed", status: "macos-refused" },
+      );
+      const [card] = await openAsks(chatId);
+      const sentBefore = sent.length;
+      const retry = () =>
+        call(
+          permissions.retry,
+          { askId: card?.id ?? "", id: chatId },
+          { context: context() },
+        );
+
+      macos.look = () => Promise.resolve("system");
+      await retry();
+      expect(await openAsks(chatId)).toEqual([
+        expect.objectContaining({ status: "macos-refused" }),
+      ]);
+
+      macos.look = () => Promise.resolve("open");
+      await retry();
+      expect(await openAsks(chatId)).toEqual([]);
+      expect(wokenSince(sentBefore)).toEqual([
+        { answer: ["allowed"], sessionId: own },
+      ]);
+      expect(foldersToldSince(sentBefore)).toEqual([[]]);
+      expect(await chatGrants(chatId)).toEqual([]);
     });
 
     it("joins an Allow from another window to the look already running", async () => {

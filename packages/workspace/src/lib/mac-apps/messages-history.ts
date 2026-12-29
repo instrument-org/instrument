@@ -1,11 +1,10 @@
-import { statSync } from "node:fs";
-import os from "node:os";
 import {
-  DatabaseSync,
+  type DatabaseSync,
   type SQLInputValue,
   type SQLOutputValue,
 } from "node:sqlite";
 
+import { APPLE_EPOCH, appleSeconds, isoWithOffset } from "./apple-dates";
 import { attributedBodyText } from "./attributed-body";
 import {
   HANDLE_TAG,
@@ -15,6 +14,7 @@ import {
   type People,
   sameHandle,
 } from "./messages-people";
+import { expandHome, openProtectedDatabase } from "./protected-database";
 import { ToolRefusal } from "./tool";
 
 /**
@@ -33,16 +33,6 @@ export const MESSAGES_DATABASE = "~/Library/Messages/chat.db";
 
 /** The first macOS that lets a person add the Messages folder alone to an app. */
 const FOLDER_GRANT_MACOS = [27, 3] as const;
-
-/**
- * SQLite's codes for a database it reached but couldn't read: busy, locked,
- * damaged, or not a database. Anything else opening it, `SQLITE_CANTOPEN`
- * above all, is macOS keeping Instrument out.
- */
-const UNREADABLE_DATABASE: ReadonlySet<number> = new Set([5, 6, 11, 26]);
-
-/** Seconds from 1970 to 2001-01-01, where Apple's dates start. */
-const APPLE_EPOCH = 978_307_200;
 
 /** A reaction or its removal, which is a row about another message rather than a message. */
 const REACTION = "m.associated_message_type BETWEEN 2000 AND 3999";
@@ -91,11 +81,6 @@ function hasRetractedParts(summary: SQLOutputValue | undefined): boolean {
   );
 }
 
-/** The path with a leading `~` made the home folder. */
-function expandHome(file: string): string {
-  return file.startsWith("~/") ? `${os.homedir()}${file.slice(1)}` : file;
-}
-
 /**
  * What the person does to let Instrument read Messages' history, for the
  * macOS this Mac runs: the folder alone from 27.3, Full Disk Access before,
@@ -127,37 +112,14 @@ export function openMessages(
   file: string,
   macos: string | undefined,
 ): DatabaseSync {
-  const path = expandHome(file);
-  try {
-    statSync(path);
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      throw new ToolRefusal(
-        "Messages has no history on this Mac: it has never been signed in to iMessage here.",
-      );
-    }
-    throw new ToolRefusal(messagesAccessRefusal(macos));
-  }
-  let database: DatabaseSync | undefined;
-  try {
-    database = new DatabaseSync(path, { readOnly: true });
-    // A read of the schema is what fails when macOS refuses the file.
-    database.prepare("SELECT 1 FROM message LIMIT 1").get();
-    return database;
-  } catch (error) {
-    database?.close();
-    if (
-      error instanceof Error &&
-      "errcode" in error &&
-      UNREADABLE_DATABASE.has(Number(error.errcode) & 0xff)
-    ) {
-      const why = "errstr" in error ? String(error.errstr) : error.message;
-      throw new ToolRefusal(
-        `Messages' history could not be read just now (${why}), though Instrument is let in. Try again in a moment; if it keeps failing, quitting and reopening Messages usually clears it.`,
-      );
-    }
-    throw new ToolRefusal(messagesAccessRefusal(macos));
-  }
+  return openProtectedDatabase(file, {
+    app: "Messages",
+    missing:
+      "Messages has no history on this Mac: it has never been signed in to iMessage here.",
+    name: "Messages' history",
+    refused: () => new ToolRefusal(messagesAccessRefusal(macos)),
+    table: "message",
+  });
 }
 
 /** A stored date above this counts nanoseconds; one at or below it, from older macOS, seconds. */
@@ -194,28 +156,9 @@ export function appleDate(value: unknown): null | string {
   return isoWithOffset(new Date(value + APPLE_EPOCH * 1000));
 }
 
-/** A date as `2026-10-29T14:00:00-05:00`, in this Mac's time zone. */
-function isoWithOffset(date: Date): string {
-  const two = (n: number) => String(Math.abs(n)).padStart(2, "0");
-  const offset = -date.getTimezoneOffset();
-  const sign = offset < 0 ? "-" : "+";
-  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}T${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}${sign}${two(Math.trunc(offset / 60))}:${two(offset % 60)}`;
-}
-
-/** An agent's date, `2026-10-06` as local midnight or a full ISO time, as an Apple date in nanoseconds. */
+/** An agent's date as an Apple date in nanoseconds. */
 function appleNanos(text: string, name: string): bigint {
-  const day = /^(\d{4})-(\d\d)-(\d\d)$/.exec(text);
-  const date = day
-    ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]))
-    : new Date(text);
-  if (Number.isNaN(date.getTime())) {
-    throw new ToolRefusal(
-      `${name} is a date, as 2026-10-06 or 2026-10-06T14:30.`,
-    );
-  }
-  return (
-    BigInt(Math.round(date.getTime() / 1000 - APPLE_EPOCH)) * 1_000_000_000n
-  );
+  return BigInt(appleSeconds(text, name)) * 1_000_000_000n;
 }
 
 /** The web addresses in a message's text, each once. */

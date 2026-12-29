@@ -13,6 +13,7 @@ import {
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { type RunResult } from "./backend";
 import * as messagesHistory from "./messages-history";
+import * as voiceMemos from "./voice-memos-library";
 import {
   appleDate,
   linksIn,
@@ -180,6 +181,8 @@ async function call(
     macosVersion: "27.3",
     messagesDatabase: file,
     messagesHistory,
+    voiceMemos,
+    voiceMemosRecordings: "/nonexistent/Recordings",
     script: () => Promise.reject(new Error("no scripts here")),
   }).connect(serverSide);
   const client = new Client({ name: "test", version: "1.0.0" });
@@ -675,6 +678,8 @@ describe("a message just sent", () => {
     await createMacAppServer(MESSAGES_APP, {
       messagesDatabase: file,
       messagesHistory,
+      voiceMemos,
+      voiceMemosRecordings: "/nonexistent/Recordings",
       script: (_script, values) => {
         sentValues.push(values);
         if (writes) {

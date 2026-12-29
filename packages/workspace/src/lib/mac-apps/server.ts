@@ -3,7 +3,12 @@ import { type CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
 import { type MacAppBackend } from "./backend";
 import { MACOS_REFUSAL_META } from "./refusal";
-import { type MacAppDefinition, MacosRefused, ToolRefusal } from "./tool";
+import {
+  FolderRefused,
+  type MacAppDefinition,
+  MacosRefused,
+  ToolRefusal,
+} from "./tool";
 
 /**
  * One Mac app's MCP server: its tools, each answering with its data as
@@ -52,6 +57,19 @@ export function createMacAppServer(
                     app.through === "helper" && { automation: true }),
                   bundleId: app.bundleId,
                   reason: error.reason,
+                },
+              },
+              content: [{ text: error.message, type: "text" }],
+              isError: true,
+            };
+          }
+          if (error instanceof FolderRefused) {
+            return {
+              _meta: {
+                [MACOS_REFUSAL_META]: {
+                  bundleId: app.bundleId,
+                  folder: error.folder,
+                  reason: "denied",
                 },
               },
               content: [{ text: error.message, type: "text" }],

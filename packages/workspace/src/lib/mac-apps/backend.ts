@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import os from "node:os";
 
 import * as messagesHistory from "./messages-history";
+import * as voiceMemosLibrary from "./voice-memos-library";
 
 /** What one run of the helper or of a script answered. */
 export interface RunResult {
@@ -41,6 +42,10 @@ export interface MacAppBackend {
     signal?: AbortSignal,
     language?: ScriptLanguage,
   ) => Promise<RunResult>;
+  /** The reads of Voice Memos' library, taken from here as Messages' are. */
+  voiceMemos: typeof voiceMemosLibrary;
+  /** The folder of Voice Memos' recordings and the database that lists them. */
+  voiceMemosRecordings: string;
 }
 
 /**
@@ -152,6 +157,8 @@ export function systemBackend(
         signal,
         timeoutMs,
       ),
+    voiceMemos: voiceMemosLibrary,
+    voiceMemosRecordings: voiceMemosLibrary.VOICE_MEMOS_RECORDINGS,
   };
 }
 

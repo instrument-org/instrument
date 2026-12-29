@@ -22,6 +22,20 @@ export class MacosRefused extends Error {
   }
 }
 
+/**
+ * macOS keeping Instrument out of the folder an app keeps its data in, which
+ * the person opens by choosing that folder in Instrument's folder panel.
+ */
+export class FolderRefused extends Error {
+  constructor(
+    /** The folder to choose, by its full path. */
+    readonly folder: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 /** A tool's answer: the data, and the text a person or the agent reads. */
 interface ToolAnswer {
   structured: Record<string, unknown>;

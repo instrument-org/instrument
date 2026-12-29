@@ -8,6 +8,7 @@ import {
   lookedAtMacAppStatus,
   macAppStatus,
   macosAppCard,
+  macosAppFolderCard,
   noteMacAppAnswer,
 } from "../permissions/macos";
 import { workspacePlaces } from "../workspace-places";
@@ -142,6 +143,9 @@ export async function macosRefusalCard({
       noteMacAppAnswer(app, "allowed");
     }
     return undefined;
+  }
+  if (refusal.folder !== undefined) {
+    return macosAppFolderCard(asker, app, refusal.folder);
   }
   const { automation } = refusal;
   if (refusal.reason === "denied") {

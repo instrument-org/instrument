@@ -64,16 +64,17 @@ export function macosKeepsOut(hostPath: string): boolean {
 
 /**
  * Apple's own apps' storage, which macOS keeps from every other app without
- * asking the person. Another app's container is left to its card: macOS may
- * ask about that one.
+ * asking the person. The app offers no way into it but Voice Memos' card
+ * (`isVoiceMemosFolder`), though the folder panel opens Messages' folder too
+ * (docs/findings/macos-folder-grants-open-panel-vs-prompt.md). Another app's
+ * container is left to its card: macOS may ask about that one.
  */
 const APPLE_STORAGE =
   /\/Library\/(?:(?:Containers\/com\.apple\.|Group Containers\/(?:group\.)?com\.apple\.)[^/]+|Mail|Messages)(?:\/|$)/;
 
 /**
  * Whether `hostPath` is in another developer's app's container, which the
- * person can open to the app from its folder panel or System Settings, as
- * they can't Apple's own.
+ * person can open to the app from its folder panel or System Settings.
  */
 export function isOtherAppsContainer(hostPath: string): boolean {
   return (

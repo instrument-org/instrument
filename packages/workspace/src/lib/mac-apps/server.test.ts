@@ -6,6 +6,7 @@ import { callMcpTool } from "../apps/mcp/client";
 import { macAppNamed } from "./bundled-apps";
 import { type MacAppBackend, type RunResult } from "./backend";
 import * as messagesHistory from "./messages-history";
+import * as voiceMemos from "./voice-memos-library";
 import { noteHtml } from "./records";
 import { MUSIC_SCRIPTS } from "./music-app";
 import { macosRefusalIn } from "./refusal";
@@ -31,6 +32,8 @@ function recording(answer: RunResult) {
     },
     messagesDatabase: NO_HISTORY,
     messagesHistory,
+    voiceMemos,
+    voiceMemosRecordings: "/nonexistent/Recordings",
     script: (script, values) => {
       scripts.push({ script, values });
       return Promise.resolve(answer);
@@ -457,6 +460,8 @@ describe("Photos", () => {
       },
       messagesDatabase: NO_HISTORY,
       messagesHistory,
+      voiceMemos,
+      voiceMemosRecordings: "/nonexistent/Recordings",
       script: (_script, values) => {
         scripts.push(values);
         return Promise.resolve(found);
@@ -817,6 +822,8 @@ describe("a stopped call", () => {
       },
       messagesDatabase: NO_HISTORY,
       messagesHistory,
+      voiceMemos,
+      voiceMemosRecordings: "/nonexistent/Recordings",
       script: () => Promise.resolve(ok("")),
     };
     const client = await connect("apple-calendar", backend);
@@ -1094,6 +1101,8 @@ describe("the scripted apps' values", () => {
     const backend: MacAppBackend = {
       messagesDatabase: NO_HISTORY,
       messagesHistory,
+      voiceMemos,
+      voiceMemosRecordings: "/nonexistent/Recordings",
       script: (script, values) => {
         if (script === MAIL_SCRIPTS.messageIds) {
           asked.push(values);
@@ -1500,6 +1509,8 @@ describe("macOS refusing the app", () => {
     const client = await connect("apple-contacts", {
       messagesDatabase: NO_HISTORY,
       messagesHistory,
+      voiceMemos,
+      voiceMemosRecordings: "/nonexistent/Recordings",
       script: () => Promise.resolve(ok("")),
     });
     const result = await client.callTool({

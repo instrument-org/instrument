@@ -376,6 +376,33 @@ describe("a call to a Mac app", () => {
     );
   }, 30_000);
 
+  // A folder where the database should be is refused the way macOS refuses
+  // the real one: found, and not opened.
+  it("raises a card for Voice Memos' folder when macOS refuses it, giving the chat no folder", async () => {
+    await mkdir(path.join(standIn.recordings, "CloudRecordings.db"), {
+      recursive: true,
+    });
+    const chat = await chatWith("mac-app-voice-memos", "apple-voice-memos", {
+      macAppAccess: () => Promise.resolve("denied"),
+    });
+    const { asks, result } = await chat.exec(
+      `instrument app call apple-voice-memos find_recordings '{}'`,
+    );
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain(
+      "the folder Voice Memos stores its data in",
+    );
+    const cards = await openPermissionAsks(chat.chatId);
+    expect(cards).toMatchObject([
+      {
+        kind: "folder",
+        status: "macos-refused",
+        target: path.dirname(standIn.recordings),
+      },
+    ]);
+    expect(asks).toEqual(cards.map((card) => card.id));
+  }, 30_000);
+
   // Photos' search controls Photos, which macOS asks about under Automation
   // apart from the library, so its card goes up before the search runs.
   it.each([

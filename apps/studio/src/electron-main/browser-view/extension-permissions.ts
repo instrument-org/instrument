@@ -1,6 +1,8 @@
 import type { ExtensionAccess } from "@/electron-main/stores/workspace/browser-extensions";
 import { z } from "zod";
 
+import { isUnsupportedPermission } from "./extension-support";
+
 const StringsSchema = z
   .array(z.unknown())
   .transform((items) =>
@@ -43,6 +45,20 @@ export function joinAccess(
   return {
     origins: [...new Set([...a.origins, ...b.origins])],
     permissions: [...new Set([...a.permissions, ...b.permissions])],
+  };
+}
+
+/**
+ * What a person agreed to: the access less the permissions that do nothing in
+ * this browser, which no line named. One that starts to work is then new, and
+ * asked about before the extension has it.
+ */
+export function agreedAccess(access: ExtensionAccess): ExtensionAccess {
+  return {
+    ...access,
+    permissions: access.permissions.filter(
+      (permission) => !isUnsupportedPermission(permission),
+    ),
   };
 }
 
@@ -98,7 +114,12 @@ const EVERY_SITE = /^(<all_urls>|(\*|https?):\/\/\*\/.*)$/;
 
 const EVERY_SITE_LINE = "Read and change what you see on every site";
 
-/** What each permission a person would notice means, in the order the sheet lists them. */
+/**
+ * What each permission a person would notice means, in the order the sheet
+ * lists them. A line shows only while its permission works in this browser
+ * (`isUnsupportedPermission`). `privacy` has none: its stand-in changes
+ * nothing.
+ */
 const PERMISSION_LINES: [permission: string, line: string][] = [
   ["tabs", "See the addresses and titles of the pages you open"],
   ["webNavigation", "See the addresses and titles of the pages you open"],
@@ -120,7 +141,6 @@ const PERMISSION_LINES: [permission: string, line: string][] = [
   ["downloads", "Manage what you download"],
   ["downloads.open", "Open files you download"],
   ["notifications", "Show notifications"],
-  ["privacy", "Change the browser’s privacy settings"],
   ["clipboardRead", "Read what you copy"],
   ["geolocation", "See your location"],
   ["topSites", "See the sites you visit most"],
@@ -131,7 +151,8 @@ const PERMISSION_LINES: [permission: string, line: string][] = [
  * adding it, the way the sheet Chrome shows does: every site first, then each
  * permission that touches something they would notice, each said once. A
  * permission that only lets the extension run (storage, alarms, a menu item,
- * scripting, the request APIs) says nothing, as it does in Chrome.
+ * scripting, the request APIs) says nothing, as it does in Chrome, and
+ * neither does one that does nothing in this browser.
  */
 export function permissionLines(access: ExtensionAccess): string[] {
   const permissions = new Set(access.permissions);
@@ -149,7 +170,11 @@ export function permissionLines(access: ExtensionAccess): string[] {
     }
   }
   for (const [permission, line] of PERMISSION_LINES) {
-    if (permissions.has(permission) && !lines.includes(line)) {
+    if (
+      permissions.has(permission) &&
+      !isUnsupportedPermission(permission) &&
+      !lines.includes(line)
+    ) {
       lines.push(line);
     }
   }

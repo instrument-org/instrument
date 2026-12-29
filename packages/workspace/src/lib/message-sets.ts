@@ -6,7 +6,7 @@ import {
 } from "./parse-message";
 
 /** One message of a set, by its place among its reply's message fences. */
-export interface MessageInSet {
+interface MessageInSet {
   fence: number;
   /** Whether its fence is still being written. */
   isArriving: boolean;

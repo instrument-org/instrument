@@ -224,11 +224,7 @@ export {
   messageDoneAt,
   messageFenceOf,
 } from "./lib/message-card-sends";
-export {
-  type MessageInSet,
-  type MessageSet,
-  messageSetsIn,
-} from "./lib/message-sets";
+export { type MessageSet, messageSetsIn } from "./lib/message-sets";
 export { type UntoldEdits } from "./lib/untold-edits";
 export { type ReplyError } from "./lib/transcript/reply-errors";
 export {

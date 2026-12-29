@@ -1,5 +1,6 @@
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
+import { LinkClosedError } from "@/client/rpc/host-link";
 import {
   type AIGatewayModelURI,
   type ModelChoice,
@@ -18,6 +19,9 @@ export function useSaveDefaultModel({
         toast.error("Couldn’t change the default model", { cause: error });
         onError?.();
       },
+      // One the host's run ended under is saved in the next.
+      retry: (_count, error) => error instanceof LinkClosedError,
+      retryDelay: 0,
     }),
   );
 }

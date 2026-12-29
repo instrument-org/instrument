@@ -64,54 +64,97 @@ export function createMessageOptions(
 /**
  * The same for a send that is in {@link sendInOrder} already: its message
  * goes only once the chat's opening message has gone through, whichever way
- * that went.
- *
- * A send from a draft that met the end of the host's run (`LinkClosedError`)
- * may have stored its message first, and then it was sent: the session, read
- * from the next run, says which.
+ * that went, and one from a draft goes again as {@link sendAcrossRuns} has it.
  */
-export function createMessageInOrderOptions(
-  options?: Parameters<
-    typeof rpcClient.workspace.message.create.mutationOptions
-  >[0],
-) {
+export function createMessageInOrderOptions({
+  claimAgain,
+  ...options
+}: Parameters<typeof rpcClient.workspace.message.create.mutationOptions>[0] & {
+  /** Claims the send's draft again, once main may have given it back (`claimDraftAgainAtom`). */
+  claimAgain?: (claim: {
+    chatId: ChatId;
+    id: string;
+    words: string;
+  }) => Promise<unknown>;
+} = {}) {
   return {
     ...rpcClient.workspace.message.create.mutationOptions(options),
     mutationFn: async (input: CreateMessageInput) => {
       if (input.sessionId) {
         await openings.get(input.sessionId);
       }
-      try {
-        return await rpcClient.workspace.message.create.call(input);
-      } catch (error) {
-        const { fromDraft, id, sessionId } = input;
-        if (
-          error instanceof LinkClosedError &&
-          fromDraft !== undefined &&
-          sessionId !== undefined &&
-          (await isSentFromDraft({ draftId: fromDraft, id, sessionId }))
-        ) {
-          return { sessionId: StoreId.SessionSchema.parse(sessionId) };
-        }
-        throw error;
+      const { fromDraft, id, prompt, sessionId } = input;
+      const send = () => rpcClient.workspace.message.create.call(input);
+      if (fromDraft === undefined || sessionId === undefined) {
+        return await send();
       }
+      const sent = await sendAcrossRuns({
+        claimAgain:
+          claimAgain &&
+          (() => claimAgain({ chatId: id, id: fromDraft, words: prompt })),
+        isStored: () =>
+          rpcClient.workspace.message.sentFromDraft.call({
+            draftId: fromDraft,
+            id,
+            sessionId,
+          }),
+        send,
+      });
+      return sent ?? { sessionId: StoreId.SessionSchema.parse(sessionId) };
     },
   };
 }
 
 /**
- * Whether the session has a message from the draft; not where it can't be
- * read. Asked again of the next run where the one asked ends before it says.
+ * Sends a draft's message, and settles what became of it where the host's
+ * run ends under the send (`LinkClosedError`), which may have stored it
+ * first. The next run says (`isStored`): one stored is sent, answered with
+ * nothing, and one that is not goes again, its draft claimed again before,
+ * since main gives back the drafts a run ended under. It goes again once: a
+ * message two runs end on may be what ends them, and is the person's again.
  */
-async function isSentFromDraft(
-  input: Parameters<typeof rpcClient.workspace.message.sentFromDraft.call>[0],
-): Promise<boolean> {
-  for (;;) {
+export async function sendAcrossRuns<T>({
+  claimAgain,
+  isStored,
+  send,
+}: {
+  /** None for a send that is not made again. */
+  claimAgain: (() => Promise<unknown>) | undefined;
+  isStored: () => Promise<boolean>;
+  send: () => Promise<T>;
+}): Promise<T | undefined> {
+  for (let isAgain = false; ; isAgain = true) {
     try {
-      return await rpcClient.workspace.message.sentFromDraft.call(input);
+      return await send();
     } catch (error) {
       if (!(error instanceof LinkClosedError)) {
-        return false;
+        throw error;
+      }
+      // Unread where it can't be read, which says neither.
+      const stored = await askAcrossRuns(isStored).catch(() => undefined);
+      if (stored) {
+        return undefined;
+      }
+      if (stored === undefined || isAgain || claimAgain === undefined) {
+        throw error;
+      }
+      await claimAgain();
+    }
+  }
+}
+
+/**
+ * The answer to `call`, made again on the next run each time the host's run
+ * ends before it answers (`LinkClosedError`), until one does or no run
+ * follows. For a call that comes to the same made twice.
+ */
+export async function askAcrossRuns<T>(call: () => Promise<T>): Promise<T> {
+  for (;;) {
+    try {
+      return await call();
+    } catch (error) {
+      if (!(error instanceof LinkClosedError)) {
+        throw error;
       }
     }
   }

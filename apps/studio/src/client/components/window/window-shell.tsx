@@ -455,6 +455,7 @@ export function WindowShell({
     sentStored,
     startChat,
     startingIds,
+    waitingTabIds,
   } = useDrafts({
     browser,
     chatTitles,
@@ -610,6 +611,7 @@ export function WindowShell({
     sentWords: (chatId) => sent.get(chatId)?.words,
     projects,
     startingIds,
+    waitingTabIds,
   };
 
   return (

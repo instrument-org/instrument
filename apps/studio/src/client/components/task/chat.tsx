@@ -50,6 +50,7 @@ import { flushWords, hasWaitingWords } from "@/client/drafts/settle-words";
 import { type Draft, holdsSomething, repliesOf } from "@/shared/drafts";
 import {
   applyDraftOpsAtom,
+  claimDraftAgainAtom,
   draftsAtom,
   releaseDraftAtom,
   updateDraftAtom,
@@ -473,8 +474,10 @@ export function ChatConversation({
   // `mutateAsync` is the same function throughout. Each send goes through
   // `sendInOrder`, and answers what became of its own message, where
   // `mutate` answers only for the latest.
+  const claimAgain = useSetAtom(claimDraftAgainAtom);
   const { isPending: isSending, mutateAsync: sendMessage } = useMutation(
     createMessageInOrderOptions({
+      claimAgain,
       onError: (error) => {
         toast.error("Couldn’t send your message", { cause: error });
       },

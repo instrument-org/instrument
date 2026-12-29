@@ -70,6 +70,8 @@ export interface WindowShell {
   ) => void;
   /** The drafts this window is sending, until each is its chat. */
   startingIds: ReadonlySet<string>;
+  /** The tabs whose box sent a new chat's first words that is taking a moment to be made. */
+  waitingTabIds: ReadonlySet<string>;
   /**
    * Starts a chat with the words, as a new tab's box starts one: in a tab
    * group of its own, sent on the default model. With no default model yet,

@@ -30,8 +30,12 @@ import {
 import { AskButton } from "@/client/components/window/app-page-parts";
 import { WindowContext } from "@/client/components/window/context";
 import { pressShortcut } from "@/client/components/window/drag/press-bookmark";
-import { groupReturnAtom } from "@/client/components/window/group-return";
+import {
+  groupLastUp,
+  openedGroupsAtom,
+} from "@/client/components/window/group-return";
 import { useGroupTab } from "@/client/components/window/group-tab";
+import { windowTabGroupsAtom } from "@/client/components/window/open-groups";
 import { useShell } from "@/client/components/window/shell-context";
 import { chatOfTab, selectedTabIn } from "@/shared/window/tab-model";
 import { windowTabsAtom } from "@/client/components/window/window-tabs";
@@ -106,18 +110,24 @@ export function HelpPage() {
 }
 
 /**
- * The chat up in the group Help was opened from, while closing Help still
- * goes back there: what feedback sent from Help is most likely about.
+ * The chat up in the group that comes up as Help closes, where Help was
+ * opened as a group of its own: what feedback sent from Help is most likely
+ * about.
  */
 function chatHelpCameFrom(
   store: ReturnType<typeof useStore>,
   group: string | undefined,
 ): ChatId | undefined {
-  const back = store.get(groupReturnAtom);
-  if (group === undefined || back?.group !== group) {
+  if (group === undefined || !store.get(openedGroupsAtom).has(group)) {
     return undefined;
   }
-  const tab = selectedTabIn(store.get(windowTabsAtom), back.to);
+  const state = store.get(windowTabsAtom);
+  const listed = store.get(windowTabGroupsAtom) ?? [];
+  const last = groupLastUp(
+    state.groups,
+    listed.filter((each) => each !== group),
+  );
+  const tab = last === undefined ? undefined : selectedTabIn(state, last);
   return tab && chatOfTab(tab);
 }
 

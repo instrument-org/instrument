@@ -598,10 +598,9 @@ describe("Open in New Tab Group", () => {
           gesture: "newGroup",
         });
       });
-      expect(newGroup.mock.calls[0]?.[1]).toEqual({
-        returns: "untilUnrelated",
-        ...(isUnder ? { place: { after: GROUP } } : {}),
-      });
+      expect(newGroup.mock.calls[0]?.[1]).toEqual(
+        isUnder ? { place: { after: GROUP } } : {},
+      );
     },
   );
 });
@@ -669,9 +668,7 @@ describe("opening a bookmark folder's bookmarks together", () => {
           "kind": "screen",
         },
         "made": [
-          {
-            "returns": "untilUnrelated",
-          },
+          {},
         ],
         "opened": [
           "page https://a.example/ in group_new after nothing, up",

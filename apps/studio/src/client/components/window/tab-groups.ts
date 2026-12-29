@@ -26,11 +26,7 @@ import { starterNoteAtom } from "./starter-note";
 import { tabGroupListCommand } from "@/shared/window/tab-group-list-ops";
 import { appTabsAtom, groupOfHref, openInNewWindow } from "./app-tabs";
 import { useAppTabs } from "./use-app-tabs";
-import {
-  groupReturnAtom,
-  type GroupReturns,
-  returnAfterArrival,
-} from "./group-return";
+import { groupLastUp, openedGroupsAtom, shownAfterAll } from "./group-return";
 import { chatListOptions } from "./chat-list-query";
 import { type Chat, draftName } from "./chats";
 import { isGroupScreenHref } from "./group-screen";
@@ -497,10 +493,35 @@ export function useTabGroupActions() {
       keptTabGroupsOf(kept)?.includes(group),
     );
 
+  /** The group up last of those this window lists, `group` aside (`groupLastUp`). */
+  const lastUpBesides = (group: string | undefined) =>
+    groupLastUp(
+      store.get(windowTabsAtom).groups,
+      (store.get(windowTabGroupsAtom) ?? []).filter((each) => each !== group),
+    );
+
+  /** Keeps that a group came up, on its own record. */
+  const noteUp = (group: string) => {
+    windowTabs.setGroupOwn(group, {
+      shownAt: shownAfterAll(store.get(windowTabsAtom).groups, Date.now()),
+    });
+  };
+
+  /**
+   * The window onto a group of its list, kept as the one up last as it is
+   * asked for: two can be asked for before the window draws either.
+   */
+  const goTo = (group: string, { replace = false } = {}) => {
+    if (groupUp() !== group) {
+      noteUp(group);
+    }
+    appTabs.navigate(groupHref(group), { replace });
+  };
+
   /** Brings a group up here, at the top of the list when it was not open here. */
   const showHere = (group: string, { replace = false } = {}) => {
     listHere(group);
-    appTabs.navigate(groupHref(group), { replace });
+    goTo(group, { replace });
   };
 
   /**
@@ -510,7 +531,7 @@ export function useTabGroupActions() {
    */
   const show = (group: string) => {
     if (isListedHere(group)) {
-      appTabs.navigate(groupHref(group));
+      goTo(group);
       return;
     }
     // Closed windows that can come back are among these; main looks only
@@ -682,12 +703,9 @@ export function useTabGroupActions() {
     }
   };
 
-  const setReturn = (group: string, returns: GroupReturns) => {
-    const to = groupUp();
-    store.set(
-      groupReturnAtom,
-      to === undefined ? undefined : { group, once: returns === "once", to },
-    );
+  /** Keeps that a group was made to show the person something (`openedGroupsAtom`). */
+  const noteOpened = (group: string) => {
+    store.set(openedGroupsAtom, (groups) => new Set([...groups, group]));
   };
 
   /**
@@ -700,18 +718,20 @@ export function useTabGroupActions() {
   const make = ({
     fill,
     href,
+    isOpened = fill !== undefined || href !== undefined,
     isShownHere = true,
     moving,
     pinned = false,
     place,
     project,
     replace = false,
-    returns,
   }: {
     /** Opens what the group starts with. */
     fill?: (group: string) => void;
     /** A screen the group starts on, as a tab. */
     href?: string;
+    /** Whether it was made to show the person something (`openedGroupsAtom`): one that starts on more than a new tab, unless what it starts on was open. */
+    isOpened?: boolean;
     /** Whether this window comes up on it: not for one a window of its own is opening on. */
     isShownHere?: boolean;
     /** A tab to move into the new group in place of opening one. */
@@ -724,13 +744,9 @@ export function useTabGroupActions() {
     project?: null | string;
     /** Takes the place of the window's address rather than stepping on from it. */
     replace?: boolean;
-    /** Closing it goes back to the group up now (`GroupReturn`): until the person goes on to another, or, for `once`, switches away at all. */
-    returns?: GroupReturns;
   } = {}) => {
     const group = newGroupKey();
-    if (returns !== undefined && isShownHere) {
-      setReturn(group, returns);
-    }
+    const before = store.get(windowTabsAtom).tabs;
     const into = project === undefined ? place?.project : project;
     if (into) {
       windowTabs.setGroupOwn(group, { project: into });
@@ -763,10 +779,11 @@ export function useTabGroupActions() {
       windowTabs.setGroupOwn(group, { sidePanel: true });
     }
     if (isShownHere) {
+      if (isOpened && !before.some((tab) => tab.id === first?.id)) {
+        noteOpened(group);
+      }
       // From a screen that is no tab group's, the new group takes its place.
-      appTabs.navigate(groupHref(group), {
-        replace: replace || groupUp() === undefined,
-      });
+      goTo(group, { replace: replace || groupUp() === undefined });
     }
     return group;
   };
@@ -792,8 +809,9 @@ export function useTabGroupActions() {
       ...(project === undefined
         ? {}
         : { href: newChatHref(undefined, { project }) }),
+      isOpened: false,
       project: project ?? null,
-      ...(leaving === undefined ? { returns: "once" } : { replace: true }),
+      replace: leaving !== undefined,
     });
     if (leaving !== undefined) {
       closeAll([leaving], group);
@@ -832,32 +850,31 @@ export function useTabGroupActions() {
       },
       place: { after: entry.group, ...(entry.pinned ? { pinned: true } : {}) },
       project: entry.project ?? null,
-      returns: "untilUnrelated",
     });
   };
 
   /**
-   * The group to show once `group` is gone: the one it goes back to
-   * (`GroupReturn`) while that is in the list, else for a group in a well
-   * the next of that well's groups, else its previous one, a folded well's
-   * hidden ones included, so the window stays in the project. Past those,
-   * the row under it in the sidebar, else the one above, else none. The
-   * rows are read as the sidebar shows them, a folded well's hidden ones
-   * left out, or worked out from `list` where no row of it shows the group,
-   * pinned ones first. A row can outlast its group until the next render, so
-   * only groups still on this window's list count.
+   * The group to show once `group` is gone: the one up last before it. With
+   * none left that has ever been up, for a group in a well the next of that
+   * well's groups, else its previous one, a folded well's hidden ones
+   * included, so the window stays in the project. Past those, the row under
+   * it in the sidebar, else the one above, else none. The rows are read as
+   * the sidebar shows them, a folded well's hidden ones left out, or worked
+   * out from `list` where no row of it shows the group, pinned ones first. A
+   * row can outlast its group until the next render, so only groups still on
+   * this window's list count.
    */
-  const neighborOf = (group: string, list: readonly TabGroup[]) => {
+  const nextAfter = (group: string, list: readonly TabGroup[]) => {
+    const last = lastUpBesides(group);
+    if (last !== undefined) {
+      return last;
+    }
     const rows = store.get(sidebarRowOrderAtom);
     const order = rows?.includes(group)
       ? rows
       : inSidebarOrder(list).map((entry) => entry.group);
     const isLeft = (each: string) => each === group || isListedHere(each);
     const left = order.filter(isLeft);
-    const back = store.get(groupReturnAtom);
-    if (back?.group === group && left.includes(back.to)) {
-      return back.to;
-    }
     const well = store
       .get(sidebarWellGroupsAtom)
       ?.find((groups) => groups.includes(group))
@@ -872,8 +889,8 @@ export function useTabGroupActions() {
   /**
    * Closes a group: it leaves this window's list and goes, tabs and all. Its
    * chats go on with whatever they were doing, and one with no tab left
-   * anywhere is in the side panel's chat list. The window moves on to the next
-   * group when it was showing this one.
+   * anywhere is in the side panel's chat list. The window goes back to the
+   * group up before it when it was showing this one (`nextAfter`).
    */
   const close = (group: string, list: readonly TabGroup[]) => {
     drop(group);
@@ -891,7 +908,7 @@ export function useTabGroupActions() {
       drop(group);
     }
     if (up !== undefined && groups.includes(up)) {
-      appTabs.navigate(groupHref(keep), { replace: true });
+      goTo(keep, { replace: true });
     }
   };
 
@@ -954,15 +971,14 @@ export function useTabGroupActions() {
     const isWhole = forms.length === 1 && emptied.length === 1;
     const group = isWhole && from !== undefined ? from : undefined;
     if (group === undefined) {
-      for (const each of emptied) {
-        if (state.groups?.[each]?.pinned !== true) {
-          moveOff(
-            each,
-            list.filter(
-              (entry) => !emptied.includes(entry.group) || entry.group === each,
-            ),
-          );
-        }
+      const leaving = emptied.filter(
+        (each) => state.groups?.[each]?.pinned !== true,
+      );
+      for (const each of leaving) {
+        unlistHere(each);
+      }
+      for (const each of leaving) {
+        moveOff(each, list);
       }
     }
     const opening =
@@ -1014,16 +1030,16 @@ export function useTabGroupActions() {
     listHere(group, at);
   };
 
-  /** The window off a group that is going, to the next in the list, when it was showing it. */
+  /** The window off a group that is going, when it was showing it (`nextAfter`). */
   const moveOff = (group: string, list: readonly TabGroup[]) => {
     if (groupUp() !== group) {
       return;
     }
-    const next = neighborOf(group, list);
+    const next = nextAfter(group, list);
     if (next === undefined) {
       make();
     } else {
-      appTabs.navigate(groupHref(next), { replace: true });
+      goTo(next, { replace: true });
     }
   };
 
@@ -1033,10 +1049,7 @@ export function useTabGroupActions() {
    * often as it is asked for, and no tab already on it is brought up in its
    * place.
    */
-  const openChat = (
-    chat: ChatId,
-    options: { replace?: boolean; returns?: "untilUnrelated" } = {},
-  ) => {
+  const openChat = (chat: ChatId, options: { replace?: boolean } = {}) => {
     make({ href: chatHref(chat), ...options });
   };
 
@@ -1056,7 +1069,7 @@ export function useTabGroupActions() {
     }
     windowTabs.select(tab.id);
     if (options.replace === true && isListedHere(tab.group)) {
-      appTabs.navigate(groupHref(tab.group), { replace: true });
+      goTo(tab.group, { replace: true });
       return;
     }
     show(tab.group);
@@ -1205,16 +1218,12 @@ export function useTabGroupActions() {
    * Puts up one thing handed over from outside the app (a link, a file from
    * the Finder) in the tab already showing it (`bringUp`), and otherwise as
    * a new group of its own, since something from outside never joins a
-   * group the person has; `returns` says how long a group made goes back to
-   * the one up now (`GroupReturn`).
+   * group the person has.
    */
-  const showOrMake = (
-    href: string,
-    { returns }: { returns?: GroupReturns } = {},
-  ): undefined | WindowTab => {
+  const showOrMake = (href: string): undefined | WindowTab => {
     const tab = bringUp(href);
     if (tab === undefined) {
-      make({ href, ...(returns === undefined ? {} : { returns }) });
+      make({ href });
     }
     return tab;
   };
@@ -1226,8 +1235,8 @@ export function useTabGroupActions() {
    * so a tab in another window's group is found here too. Answers with the
    * tab, or undefined where no tab is writing the draft. With `replace`, the
    * window's address the draft was asked at is replaced rather than walked
-   * past, and a window that hands the draft to another goes back to a group
-   * of its own.
+   * past, and a window that hands the draft to another goes back to the
+   * group it had up last.
    */
   const revealDraft = (
     draft: string,
@@ -1246,15 +1255,15 @@ export function useTabGroupActions() {
     }
     windowTabs.select(tab.id);
     if (replace && isListedHere(tab.group)) {
-      appTabs.navigate(groupHref(tab.group), { replace: true });
+      goTo(tab.group, { replace: true });
       return tab;
     }
     if (replace) {
-      const [first] = here;
-      if (first === undefined) {
+      const back = lastUpBesides(undefined) ?? here[0];
+      if (back === undefined) {
         make({ replace: true });
       } else {
-        appTabs.navigate(groupHref(first), { replace: true });
+        goTo(back, { replace: true });
       }
     }
     show(tab.group);
@@ -1311,12 +1320,11 @@ export function useTabGroupActions() {
    * (`projectsGroupIn`), one per window: the one this window has, else a
    * group that is nothing but the Projects page, which becomes it, else a
    * new one. Closing it goes back to the group up now, as Back from its page
-   * does (`GroupReturn`).
+   * does (`openedGroupsAtom`).
    */
   const showProjects = () => {
     const state = store.get(windowTabsAtom);
     const listed = store.get(windowTabGroupsAtom) ?? [];
-    const up = groupUp();
     const found =
       projectsGroupIn(state, listed) ??
       groupsOfOneTab(state, listed).find((group) => {
@@ -1328,20 +1336,14 @@ export function useTabGroupActions() {
         );
       });
     if (found === undefined) {
-      const made = make({
-        href: SCREENS.projects.href,
-        project: null,
-        returns: "untilUnrelated",
-      });
+      const made = make({ href: SCREENS.projects.href, project: null });
       windowTabs.setGroupOwn(made, { showsOnly: "projects" });
       return;
     }
     if (state.groups?.[found]?.showsOnly === undefined) {
       windowTabs.setGroupOwn(found, { showsOnly: "projects" });
     }
-    if (found !== up) {
-      setReturn(found, "untilUnrelated");
-    }
+    noteOpened(found);
     const page = tabsIn(state, found).find(isProjectsTab);
     if (
       page?.kind === "screen" &&
@@ -1380,9 +1382,10 @@ export function useTabGroupActions() {
       },
       isShownHere: isUp,
       project: null,
-      ...(isUp ? { returns: "untilUnrelated" as const } : {}),
     });
-    if (!isUp) {
+    if (isUp) {
+      noteOpened(made);
+    } else {
       listHere(made);
     }
   };
@@ -1400,6 +1403,7 @@ export function useTabGroupActions() {
     hasTabs,
     keepPinned,
     keepProjectsGroup,
+    lastUpBesides,
     letGo,
     listChat,
     listGettingStarted,
@@ -1410,6 +1414,7 @@ export function useTabGroupActions() {
     moveTabs,
     moveToNewWindow,
     newTab,
+    noteUp,
     openChat,
     openNew,
     openWindowFor,
@@ -1563,9 +1568,14 @@ export function useTabGroupUpkeep(href: string, open: readonly TabGroup[]) {
           tabGroupListCommand("listGroup", { group }),
         );
       }
-      if (lastUp.current !== group) {
-        store.set(groupReturnAtom, (back) => returnAfterArrival(back, group));
-        windowTabs.setGroupOwn(group, { shownAt: Date.now() });
+      // One the window came to by its address alone, a launch's first above
+      // all, is not kept as up yet (`goTo`).
+      if (
+        lastUp.current !== group &&
+        (lastUp.current === undefined ||
+          groups.lastUpBesides(undefined) !== group)
+      ) {
+        groups.noteUp(group);
       }
       lastUp.current = group;
       return;
@@ -1575,12 +1585,12 @@ export function useTabGroupUpkeep(href: string, open: readonly TabGroup[]) {
       open.some((entry) => entry.group === lastUp.current)
         ? lastUp.current
         : undefined;
+    const back = into ?? groups.lastUpBesides(undefined) ?? open[0]?.group;
     if (screen.kind === "inbox") {
-      const next = into ?? open[0]?.group;
-      if (next === undefined) {
+      if (back === undefined) {
         groups.make();
       } else {
-        appTabs.navigate(groupHref(next), { replace: true });
+        appTabs.navigate(groupHref(back), { replace: true });
       }
       return;
     }
@@ -1592,7 +1602,6 @@ export function useTabGroupUpkeep(href: string, open: readonly TabGroup[]) {
       // script's goto) opens where it lives, as from any opener, and the
       // window stands on a group again, or at the screen the link names.
       const at = openLinkAddress(href);
-      const back = into ?? open[0]?.group;
       if (at !== undefined) {
         appTabs.navigate(at, { replace: true });
       } else if (back === undefined) {

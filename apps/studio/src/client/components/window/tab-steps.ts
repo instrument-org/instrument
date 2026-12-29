@@ -11,8 +11,8 @@ export type StepDirection = "back" | "forward";
  * tree), the screen's own router, and the visits across the boundary between
  * pages and screens. Past them all, back from a tab a link opened closes it
  * and returns to the tab the link was in (`backToOpenerOf`), and back from
- * the one tab of a group made to step back from closes the group and returns
- * to the group it was opened from (`groupToStepBackTo`).
+ * the one tab of a group made to show the person something closes the group
+ * and goes to the one up before it (`groupToStepBackTo`).
  */
 const STEP_LAYERS = ["guest", "screen", "visits", "opener", "group"] as const;
 
@@ -57,7 +57,7 @@ export function stepStackOf(
     guest: { canGoBack: boolean; canGoForward: boolean } | undefined;
     /** Whether the tab a link to this one was in is there to return to. */
     hasOpener?: boolean;
-    /** Whether closing the tab's group returns to the group it was opened from. */
+    /** Whether closing the tab's group goes to the group up before it. */
     returnsToGroup?: boolean;
   },
 ): StepStack {

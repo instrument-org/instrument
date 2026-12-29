@@ -24,7 +24,7 @@ export function useBuiltInPageOpener({
   // browser's own pages do, whatever else its group has, unless the group is
   // a split. A
   // group the person added a tab or a side to is theirs, so the page opens
-  // apart from it. It goes back to the group it was opened from, as Back or
+  // apart from it. It goes back to the group up before it, as Back or
   // closing it. Settings asked for with no part named opens at General, a
   // tab of it already open included. The Projects page is only ever the
   // group the sidebar's Projects row stands for (`showProjects`).
@@ -48,7 +48,7 @@ export function useBuiltInPageOpener({
       openScreen(opensAt, { gesture: "browserPage" });
       return;
     }
-    groups.make({ href: opensAt, returns: "untilUnrelated" });
+    groups.make({ href: opensAt });
   });
   useLayoutEffect(
     () =>

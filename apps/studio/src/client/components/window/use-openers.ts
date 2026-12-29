@@ -117,11 +117,7 @@ export function useOpeners({
    */
   newGroup: (
     fill: (group: string) => void,
-    options?: {
-      isShownHere?: boolean;
-      place?: SidebarPlace;
-      returns?: "untilUnrelated";
-    },
+    options?: { isShownHere?: boolean; place?: SidebarPlace },
   ) => string;
   /** Opens a chat as a new tab group of its own (`useTabGroupActions().openChat`). */
   openChat: (chat: ChatId) => void;
@@ -268,12 +264,9 @@ export function useOpeners({
         (group) => {
           put({ group });
         },
-        {
-          returns: "untilUnrelated",
-          ...(source === undefined || windowTabs.groupOwn[source]?.pinned
-            ? {}
-            : { place: { after: source } }),
-        },
+        source === undefined || windowTabs.groupOwn[source]?.pinned
+          ? {}
+          : { place: { after: source } },
       );
       return;
     }

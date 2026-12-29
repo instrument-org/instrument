@@ -294,7 +294,7 @@ export function WindowShell({
       names,
       newGroup: (fill, options) => groups.make({ fill, ...options }),
       openChat: (chat) => {
-        groups.openChat(chat, { returns: "untilUnrelated" });
+        groups.openChat(chat);
       },
       reopenClosed: (entry) => {
         reopenClosed(TabIdSchema.parse(entry));

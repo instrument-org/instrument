@@ -11,6 +11,7 @@ import { type ReactNode, useSyncExternalStore } from "react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { seedAppTabsAtom } from "./app-tabs";
+import { groupToStepBackTo, openedGroupsAtom } from "./group-return";
 import { sidebarRowOrderAtom, sidebarWellGroupsAtom } from "./held-chord-hints";
 import { seedWindowTabGroupsAtom, windowTabGroupsAtom } from "./open-groups";
 import {
@@ -24,6 +25,7 @@ import {
   projectPageOf,
   selectedTabIn,
   tabsIn,
+  type WindowTabs,
 } from "@/shared/window/tab-model";
 import { seedWindowTabsAtom, windowTabsAtom } from "./window-tabs";
 
@@ -202,6 +204,65 @@ describe("New", () => {
   });
 });
 
+describe("Back from the start of a new group's one tab", () => {
+  type Actions = ReturnType<typeof useTabGroupActions>;
+  it.each<[string, (actions: Actions) => void, string | undefined]>([
+    [
+      "goes to the group up before it, for a page asked for",
+      ({ make }) => {
+        make({ href: "/files?path=/a" });
+      },
+      GROUP,
+    ],
+    [
+      "is none, for one New made in a project",
+      ({ openNew: openNewGroup }) => {
+        openNewGroup("travel");
+      },
+      undefined,
+    ],
+    [
+      "is none, for a tab that was open, taken out of its group",
+      ({ make, moveTab }) => {
+        make({
+          fill: (group) => {
+            moveTab("tab_other", group);
+          },
+        });
+      },
+      undefined,
+    ],
+  ])("%s", (_case, makes, back) => {
+    const { actions, history, seed, store } = windowWithGroup();
+    act(() => {
+      seed({
+        activeByGroup: { [GROUP]: CHAT_TAB },
+        groups: {},
+        tabs: [CHAT_TAB, "tab_other"].map((id) => ({
+          group: GROUP,
+          href: "/apps",
+          id,
+          kind: "screen",
+        })),
+      });
+      history.replace(groupHref(GROUP));
+    });
+    act(() => {
+      makes(actions());
+    });
+    const state = store.get(windowTabsAtom);
+    const [made = ""] = store.get(windowTabGroupsAtom) ?? [];
+    expect(made).not.toBe(GROUP);
+    expect(
+      groupToStepBackTo(selectedTabIn(state, made), {
+        listed: store.get(windowTabGroupsAtom) ?? [],
+        opened: store.get(openedGroupsAtom),
+        state,
+      }),
+    ).toBe(back);
+  });
+});
+
 describe("a group's project, which lists it and files no chat", () => {
   /** The project a group is listed in, and the one its new chat's box is filed under. */
   const projectsOf = (
@@ -372,14 +433,17 @@ describe("the group that comes up as one closes", () => {
           title: "",
         }) satisfies TabGroup,
     );
-  const windowOnGroups = (up: string) => {
+  const windowOnGroups = (up: string, groups: WindowTabs["groups"] = {}) => {
     const window = windowWithGroup();
     act(() => {
       window.seed({
         activeByGroup: {},
-        groups: Object.fromEntries(
-          PINNED.map((group) => [group, { pinned: true }]),
-        ),
+        groups: {
+          ...Object.fromEntries(
+            PINNED.map((group) => [group, { pinned: true }]),
+          ),
+          ...groups,
+        },
         tabs: LISTED.map((group) => ({
           group,
           href: "/apps",
@@ -471,42 +535,53 @@ describe("the group that comes up as one closes", () => {
     });
   };
 
-  it("is the one a new group was made in", () => {
-    const window = windowOnGroups("group:b");
-    act(() => {
-      window.actions().openNew();
+  it("is the one up before it, in another project or not, each close a step further back", () => {
+    // Every group comes up in one millisecond, and they still have an order.
+    vi.useFakeTimers({ now: 1000 });
+    onTestFinished(() => {
+      vi.useRealTimers();
     });
-    expect(closed(window)).toBe(groupHref("group:b"));
-  });
-
-  it("is a neighbor of a new group once switched away from", () => {
-    const window = windowOnGroups("group:b");
+    const window = windowOnGroups("group:c");
     act(() => {
-      window.actions().openNew();
+      window.store.set(sidebarWellGroupsAtom, [
+        ["group:a", "group:b"],
+        ["group:pin2", "group:c"],
+      ]);
     });
-    const { groupUp } = window.actions();
-    const made = groupUp() ?? "";
+    arriveAt(window, "group:pin1");
+    arriveAt(window, "group:a");
+    arriveAt(window, "group:c");
     arriveAt(window, "group:b");
-    arriveAt(window, made);
-    expect(closed(window)).not.toBe(groupHref("group:b"));
+    expect([closed(window), closed(window), closed(window)]).toEqual([
+      groupHref("group:c"),
+      groupHref("group:a"),
+      groupHref("group:pin1"),
+    ]);
   });
 
-  it.each([
-    ["the one it was opened from, looked at in between", "group:b", true],
-    ["a neighbor, once another was looked at", "group:c", false],
-  ])("for a group opened from another is %s", (_case, between, isBack) => {
+  it("is the one up before it for two groups made before a render", () => {
     const window = windowOnGroups("group:b");
     act(() => {
-      window.actions().make({
-        href: "/apps",
-        returns: "untilUnrelated",
-      });
+      const { make } = window.actions();
+      make({ href: "/files?path=/a" });
+      make({ href: "/files?path=/b" });
     });
-    const { groupUp } = window.actions();
-    const made = groupUp() ?? "";
-    arriveAt(window, between);
-    arriveAt(window, made);
-    expect(closed(window) === groupHref("group:b")).toBe(isBack);
+    const [, first = ""] = window.store.get(windowTabGroupsAtom) ?? [];
+    expect([closed(window), closed(window)]).toEqual([
+      groupHref(first),
+      groupHref("group:b"),
+    ]);
+  });
+
+  it("is the one up last before a relaunch", () => {
+    const window = windowOnGroups("group:b", {
+      "group:a": { shownAt: 20 },
+      "group:c": { shownAt: 10 },
+    });
+    expect([closed(window), closed(window)]).toEqual([
+      groupHref("group:a"),
+      groupHref("group:c"),
+    ]);
   });
 });
 

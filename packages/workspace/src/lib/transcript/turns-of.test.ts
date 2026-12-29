@@ -434,7 +434,7 @@ describe("turnsOf", () => {
     );
     expect(turn && shape(turn)).toMatchInlineSnapshot(`
       [
-        "activity: Checking the page x2",
+        "activity: Checking the page x1",
       ]
     `);
   });
@@ -443,7 +443,7 @@ describe("turnsOf", () => {
     [
       "half of another name",
       { activity: "Conn" },
-      ["activity: Setting up Linear x2"],
+      ["activity: Setting up Linear x1"],
     ],
     [
       "a name the next field has begun after",
@@ -469,7 +469,7 @@ describe("turnsOf", () => {
     expect(turn && shape(turn)).toEqual(rows);
   });
 
-  it("leaves a first row unnamed while its name is half written", () => {
+  it("goes on Thinking while a first call's name is half written", () => {
     const [turn] = turnsOf(
       [
         typed("Connect Linear"),
@@ -485,7 +485,62 @@ describe("turnsOf", () => {
       ],
       { isRunning: true },
     );
-    expect(turn && shape(turn)).toEqual(["activity: (unnamed) x1"]);
+    expect(turn && shape(turn)).toEqual([]);
+    expect(turn?.live?.kind).toBe("thinking");
+  });
+
+  it.each([
+    ["its first call", (one: TranscriptMessage) => [one]],
+    [
+      "calls over several replies",
+      (one: TranscriptMessage) => [
+        one,
+        message("assistant", (id) => [
+          call(id, "bash", { command: "pwd" }, undefined, "input-available"),
+        ]),
+      ],
+    ],
+  ])("keeps the working line on Thinking's clock through %s", (_, replies) => {
+    const asks = typed("Count the boxes");
+    const empty = message("assistant", () => []);
+    const [thinking] = turnsOf([asks, empty], { isRunning: true });
+    const counting = {
+      ...message("assistant", (id) => [
+        call(id, "bash", { activity: "Counting boxes", command: "ls" }),
+      ]),
+      id: empty.id,
+      metadata: empty.metadata,
+    } as TranscriptMessage;
+    const [working] = turnsOf([asks, ...replies(counting)], {
+      isRunning: true,
+    });
+    expect(working?.live?.kind).toBe("activity");
+    expect(working?.live).toHaveProperty(
+      "since",
+      thinking?.live?.kind === "thinking" && thinking.live.since,
+    );
+  });
+
+  it("starts the working line's clock over after words", () => {
+    let wordsEnded: Date | undefined;
+    const [turn] = turnsOf(
+      [
+        typed("Count the boxes"),
+        message("assistant", (id) => {
+          const words = said(id, "Counting them.");
+          wordsEnded = tick();
+          return [
+            {
+              ...words,
+              metadata: { ...words.metadata, endedAt: wordsEnded },
+            } as SessionMessagePart.Type,
+            call(id, "bash", { command: "ls" }, undefined, "input-available"),
+          ];
+        }),
+      ],
+      { isRunning: true },
+    );
+    expect(turn?.live).toMatchObject({ kind: "activity", since: wordsEnded });
   });
 
   it("ends the activity at a task's card, and starts a new row after it", () => {

@@ -268,6 +268,13 @@ export class FlickerTracker {
           .every((each) => !before.has(each.key))
       ) {
         swappedIn.add(replacement.key);
+        // Thinking and the first call after it are one line.
+        if (
+          element.kind === "thinking" &&
+          replacement.kind === "activity:live"
+        ) {
+          continue;
+        }
         report(
           "swap",
           [element.key, replacement.key],

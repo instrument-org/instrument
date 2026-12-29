@@ -196,12 +196,15 @@ type BranchedFromPart = Extract<
  * What the working line says of a turn in flight. `thought` is the thought
  * nothing has followed yet, which the line opens onto, since no row draws one.
  * `summarizing` is a summary of the conversation being written ahead of the
- * next request, which the line names in place of Thinking.
+ * next request, which the line names in place of Thinking. `since` is when
+ * what came before the line ended, so a line that goes from Thinking to its
+ * first call keeps one clock.
  */
 type TurnLive =
   | {
       activityId: StoreId.Part;
       kind: "activity";
+      since: Date;
       summarizing?: true;
       thought?: StepPart;
     }
@@ -1318,6 +1321,11 @@ function rowsOf(
         if (isThought(part)) {
           continue;
         }
+        // The agent is still writing what to call it, so there is no work to
+        // name yet: the line goes on saying what it said.
+        if (isLive && part.isNaming) {
+          continue;
+        }
         if (
           part.tool === "tool-generate_video" &&
           (isRunningStep(part) ||
@@ -2087,14 +2095,19 @@ function liveOf(
     return undefined;
   }
   if (last?.kind === "activity") {
-    return { activityId: last.id, kind: "activity", ...opens };
+    return {
+      activityId: last.id,
+      kind: "activity",
+      since: lineBeganAt(first, body, last.id),
+      ...opens,
+    };
   }
   if (last?.kind === "text" && last.part.state === "streaming") {
     return { kind: "writing" };
   }
   return {
     kind: "thinking",
-    since: lastEventAt(body) ?? first.metadata.createdAt,
+    since: lineBeganAt(first, body),
     ...opens,
   };
 }
@@ -2116,6 +2129,57 @@ function thoughtGoingOn(
     (each) => each.type === "text" || isStepPart(each),
   );
   return part && isStepPart(part) && isThought(part) ? part : undefined;
+}
+
+/**
+ * When the working line began: when what came before it ended, which is
+ * everything before its first call, or everything there is while it says
+ * Thinking. The agent goes from one reply to the next in a turn without the
+ * line starting over, a retry included.
+ */
+function lineBeganAt(
+  first: TranscriptMessage,
+  body: readonly TranscriptMessage[],
+  firstCall?: StoreId.Part,
+): Date {
+  let latest = first.metadata.createdAt;
+  const see = (at: Date | undefined) => {
+    if (at && at > latest) {
+      latest = at;
+    }
+  };
+  for (const [index, message] of body.entries()) {
+    if (!goesOnFromReply(body, index)) {
+      see(message.metadata.createdAt);
+    }
+    for (const part of message.parts) {
+      if (part.metadata.id === firstCall) {
+        return latest;
+      }
+      if (!(isStepPart(part) && isThought(part))) {
+        const { endedAt } = part.metadata;
+        see(endedAt instanceof Date ? endedAt : undefined);
+      }
+    }
+  }
+  return latest;
+}
+
+/** Whether the agent went straight on to the message at `index` from the reply before it, rather than being started again on an error or a wake. */
+function goesOnFromReply(
+  body: readonly TranscriptMessage[],
+  index: number,
+): boolean {
+  const before = body[index - 1];
+  if (body[index]?.role !== "assistant" || before?.role !== "assistant") {
+    return false;
+  }
+  const outcome = errorOutcomeOf(before, {
+    isLive: true,
+    lastMessageId: body.at(-1)?.id,
+    next: body[index],
+  });
+  return outcome === undefined || outcome.cause.startsWith("Retried:");
 }
 
 /** When the last thing in these messages ended. */

@@ -128,7 +128,7 @@ export function RowLine({
         }
       }}
     >
-      {isLive ? <ArrivingWords text={label} /> : label}
+      {isLive ? <ArrivingWords swaps text={label} /> : label}
       {isLive && <ShimmerSweep text={label} />}
     </span>
   );
@@ -401,25 +401,28 @@ function useLeadApp(
  * An activity: while it works the line with its clock and a line under it
  * saying what it is at (`liveDetail`), and once done a quiet line opening onto its calls. Only
  * the one working has a clock. One a blocked step ended the turn in opens by
- * itself, to what blocked it.
+ * itself, to what blocked it. With no calls yet it is Thinking, a line of its
+ * own that the first call names and opens the second line under.
  */
 export function ActivityRowView({
   chatId,
   isLive,
   isSummarizing = false,
   row,
+  since = row.startedAt,
   thought,
 }: {
   chatId: ChatId;
   isLive: boolean;
   /** A summary of the conversation is being written before the next call. */
   isSummarizing?: boolean;
-  row: ActivityRow;
+  row: Omit<ActivityRow, "id"> & { id: string };
+  /** When its clock counts from (`TurnLive`). */
+  since?: Date | undefined;
   /** The thought going on, which the row's own steps leave out. */
   thought?: TurnStep;
 }) {
   const [chosenOpen, setIsOpen] = useKeptOpen(`activity:${row.id}`);
-  const isOpen = chosenOpen ?? row.endsBlocked ?? false;
   const [hasWorked, setHasWorked] = useState(isLive);
   if (isLive && !hasWorked) {
     setHasWorked(true);
@@ -431,13 +434,18 @@ export function ActivityRowView({
   const current = row.steps.findLast((step) => step.explanation !== undefined);
   const lastStep = steps.at(-1);
   const opened = thought ? [...row.steps, thought] : row.steps;
+  const isOpen = opened.length > 0 && (chosenOpen ?? row.endsBlocked ?? false);
   // Its line is its one call's own, so it opens straight onto that call.
   const isOneCall = opened.length === 1 && !(row.title && isWarned(opened[0]));
   const warns =
     steps.some((step) => step.blocked) || (isOneCall && isWarned(lastStep));
   const { lead, rest } = useLeadApp(row.apps, isLive || warns);
   const label =
-    isLive && !lastStep ? (row.title ?? "Thinking") : activityLine(row);
+    isLive && !lastStep
+      ? isSummarizing
+        ? SUMMARIZING_LINE
+        : "Thinking"
+      : activityLine(row);
   // A row that has just come settles on its first words without a roll, its
   // name arriving included, since it has only just moved into place; after
   // that a new call in a row the agent didn't name rolls it on. A name that
@@ -467,25 +475,28 @@ export function ActivityRowView({
           />
         )
       }
-      onClick={() => {
-        releaseAutoScroll();
-        setIsOpen(!isOpen);
-      }}
-      places={<Badges apps={rest} files={row.files} sites={row.sites} />}
-      right={
-        isLive && <span>{formatElapsed(now - row.startedAt.getTime())}</span>
+      onClick={
+        opened.length === 0
+          ? undefined
+          : () => {
+              releaseAutoScroll();
+              setIsOpen(!isOpen);
+            }
       }
+      places={<Badges apps={rest} files={row.files} sites={row.sites} />}
+      right={isLive && <span>{formatElapsed(now - since.getTime())}</span>}
       rollKey={isLive ? rollKey : undefined}
     >
       {/* Folds away as the work finishes, so what is under the row moves up
           on the turn's curve rather than jumping a line. */}
       <AnimatePresence initial={false}>
-        {isLive && (
+        {isLive && lastStep && (
           <motion.span
-            className="ml-6 block h-4 truncate text-xs text-faint-foreground"
-            exit={{ height: 0, marginBottom: 0, marginTop: 0, opacity: 0 }}
             // Drawn up under the words, whose own line is taller than they are.
-            style={{ marginBottom: 5, marginTop: -3 }}
+            animate={{ height: 16, marginBottom: 5, marginTop: -3, opacity: 1 }}
+            className="ml-6 block truncate text-xs text-faint-foreground"
+            exit={{ height: 0, marginBottom: 0, marginTop: 0, opacity: 0 }}
+            initial={{ height: 0, marginBottom: 0, marginTop: 0, opacity: 0 }}
             transition={isReduced ? { duration: 0 } : FOLD_TRANSITION}
           >
             <LiveDetail
@@ -722,13 +733,7 @@ function StepRow({
  * What an opened step shows: what blocked it, else, read whole, a call's card
  * or a thought's words.
  */
-export function StepDetail({
-  chatId,
-  step,
-}: {
-  chatId: ChatId;
-  step: TurnStep;
-}) {
+function StepDetail({ chatId, step }: { chatId: ChatId; step: TurnStep }) {
   return step.blocked ? (
     <StepSentence
       action={

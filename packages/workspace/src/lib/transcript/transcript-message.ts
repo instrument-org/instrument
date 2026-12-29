@@ -92,6 +92,8 @@ export interface StepPart {
   file?: string;
   /** The images an image call made, by the model that made them. */
   imageModels?: SessionMessageDataPart.ImageModelCount[];
+  /** It is only starting to arrive: nothing of it is in but its `activity`, half written. */
+  isNaming?: true;
   metadata: {
     createdAt: Date;
     endedAt?: Date;
@@ -502,6 +504,7 @@ function toolStep(
     ...(explanation && { explanation }),
     ...(file !== undefined && { file }),
     ...(imageModels && { imageModels }),
+    ...(isNaming(part) && { isNaming: true as const }),
     metadata: part.metadata,
     ...(output.processId && { processId: output.processId }),
     ...(part.state === "output-error" &&
@@ -575,6 +578,14 @@ export function isStillArriving(
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- a streaming input is the model's partial JSON as parsed so far
     part.input !== null &&
     Object.keys(part.input).at(-1) === field
+  );
+}
+
+/** Whether a call's input is arriving with nothing after `activity`, which comes first. */
+function isNaming(part: SessionMessagePart.ToolPart): boolean {
+  return (
+    part.state === "input-streaming" &&
+    Object.keys(part.input ?? {}).every((field) => field === "activity")
   );
 }
 

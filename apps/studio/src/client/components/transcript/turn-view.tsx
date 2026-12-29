@@ -1,6 +1,7 @@
 import { type ChatSeparator } from "@/client/lib/chat-separators";
 import { workedLine } from "@/client/lib/worked-line";
 import {
+  type ActivityRow,
   type ChatId,
   type ComputerLine,
   FOLD_WAIT_MS,
@@ -12,14 +13,18 @@ import {
   type SessionMessagePart,
   type StepPart,
   type StoreId,
-  SUMMARIZING_LINE,
   type Turn,
   type TurnOpener,
   taskBoxesOf,
   type TurnRow,
   type TurnVideos,
 } from "@instrument-org/workspace/client";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  AnimatePresence,
+  motion,
+  useIsPresent,
+  useReducedMotion,
+} from "motion/react";
 import {
   type ComponentProps,
   memo,
@@ -77,7 +82,6 @@ import {
   FoldedWords,
   openedActivityEdges,
   RowLine,
-  StepDetail,
 } from "./activity-row";
 import { BranchedFromLine } from "./branched-from-line";
 import { DrawnRow, useDrawnRows } from "./drawn-row";
@@ -119,6 +123,10 @@ const THINKING_AFTER_MS = 1000;
  * words open where they will stay. As the fold takes the rows over the pinned
  * one, that row's gap changes to the one under the Worked row on the same
  * curve; what is pinned is its words, below the gap.
+ *
+ * Thinking has nothing under it to slide, so it fades in where it stands, and
+ * it goes in the frame something else comes, or what came would show a line
+ * too low.
  */
 function FoldingRow({
   children,
@@ -126,6 +134,7 @@ function FoldingRow({
   gap,
   id,
   isPinned = false,
+  isThinking = false,
   mayBeBox,
   onDraws,
   opens,
@@ -133,6 +142,8 @@ function FoldingRow({
   children: ReactNode;
   /** Kept still on screen while rows above it fold (`usePinnedRow`). */
   isPinned?: boolean;
+  /** It says Thinking, and no call has named it yet (`useWorkingLine`). */
+  isThinking?: boolean;
   /** Whether it opens from nothing when it comes, read when it mounts. */
   opens: boolean;
 } & Pick<
@@ -142,13 +153,18 @@ function FoldingRow({
   const isReduced = useReducedMotion();
   const transition = isReduced ? { duration: 0 } : FOLD_TRANSITION;
   const ref = useRef<HTMLDivElement>(null);
+  const isPresent = useIsPresent();
   return (
     <motion.div
       animate="open"
-      className="flex min-w-0 flex-col"
+      className={cn(
+        "flex min-w-0 flex-col",
+        isThinking && !isPresent && "hidden",
+      )}
       exit="leaving"
-      initial={opens ? "closed" : false}
+      initial={isThinking ? "unseen" : opens ? "closed" : false}
       variants={{
+        unseen: { opacity: 0 },
         closed: { height: 0, opacity: 0, overflow: "hidden" },
         open: {
           height: "auto",
@@ -705,6 +721,7 @@ function TurnBody({
   const cardOpens = useCardOpens(card !== undefined && !isCardAway);
   const { onFoldClosed, pinnedRow } = usePinnedRow(turn, isFolded);
   const { drawn, onDraws } = useDrawnRows();
+  const { keyOf, thinking } = useWorkingLine(turn, isHolding);
   // Everything the turn draws, in order: the rows that open and fold, then
   // what stands under them.
   const folding: TurnPiece[] = shown.flatMap((row, index) => {
@@ -748,7 +765,7 @@ function TurnBody({
           gap={gap}
           id={row.id}
           isPinned={row.id === pinnedRow}
-          key={row.id}
+          key={keyOf(row.id)}
           mayBeBox={mayBeBox(row)}
           onDraws={onDraws}
           opens={row.kind !== "text"}
@@ -763,6 +780,7 @@ function TurnBody({
               isNewest={isLast && index === turn.rows.length - 1}
               isSummarizing={live?.summarizing === true}
               row={row}
+              since={live?.since}
               thought={live?.thought}
               videos={videos}
             />
@@ -794,6 +812,45 @@ function TurnBody({
     });
     return pieces;
   });
+  if (thinking) {
+    const { key, live } = thinking;
+    const expected = { bottom: "line", top: "line" } as const;
+    folding.push({
+      draw: (gap) => (
+        <FoldingRow
+          expected={expected}
+          gap={gap}
+          id={key}
+          isThinking
+          key={key}
+          onDraws={onDraws}
+          opens={false}
+        >
+          <RowView
+            chatId={chatId}
+            isLast={isLast}
+            isLive
+            isSummarizing={live.summarizing === true}
+            row={{
+              apps: [],
+              files: [],
+              id: key,
+              imageModels: [],
+              kind: "activity",
+              said: [],
+              sites: [],
+              startedAt: live.since,
+              steps: [],
+            }}
+            since={live.since}
+            thought={live.thought}
+          />
+        </FoldingRow>
+      ),
+      expected,
+      id: key,
+    });
+  }
   /** A piece that comes and goes at once, however it does that itself. */
   const still = (
     id: string,
@@ -827,21 +884,6 @@ function TurnBody({
     turn.computerLine && <ComputerLineRow line={turn.computerLine} />,
   );
   const under = [
-    ...still(
-      "thinking",
-      "line",
-      turn.live?.kind === "thinking" && !isHolding && (
-        <ThinkingRow
-          isSummarizing={turn.live.summarizing === true}
-          since={turn.live.since}
-          thought={
-            turn.live.thought && (
-              <StepDetail chatId={chatId} step={turn.live.thought} />
-            )
-          }
-        />
-      ),
-    ),
     ...still("stopped", "line", isLast && hasStopped && <StoppedLine />),
     ...still(
       "stopped-files",
@@ -975,6 +1017,51 @@ interface TurnPiece {
   id: string;
   /** What goes under it with no gap of the rows' own. */
   under?: ReactElement | false | undefined;
+}
+
+/**
+ * The line saying what the agent is at, which lasts from Thinking through the
+ * calls that follow: the first call's row takes the key Thinking had, so it is
+ * the same element with a name on it. `keyOf` is every row's key, and
+ * `thinking` is there while the line says Thinking.
+ *
+ * Thinking waits a moment before it shows, since the gaps between most of what
+ * an agent does are too short to read, and then stays until what follows it. A
+ * summary of the conversation being written is named at once, since it takes
+ * seconds.
+ */
+function useWorkingLine(turn: Turn, isHolding: boolean) {
+  const live = turn.live?.kind === "thinking" ? turn.live : undefined;
+  const activityId =
+    turn.live?.kind === "activity" ? turn.live.activityId : undefined;
+  const isDue =
+    usePassed(live && live.since.getTime() + THINKING_AFTER_MS) ||
+    live?.summarizing === true;
+  const [line, setLine] = useState<{
+    /** The keys of the rows that began as Thinking, by row. */
+    began: ReadonlyMap<string, string>;
+    count: number;
+    isShown: boolean;
+  }>({ began: new Map(), count: 0, isShown: false });
+  const key = `thinking:${turn.id}:${line.count.toString()}`;
+  const isShown = live !== undefined && !isHolding && (isDue || line.isShown);
+  if (isShown !== line.isShown) {
+    setLine(
+      isShown
+        ? { ...line, isShown }
+        : {
+            began: activityId
+              ? new Map(line.began).set(activityId, key)
+              : line.began,
+            count: line.count + 1,
+            isShown,
+          },
+    );
+  }
+  return {
+    keyOf: (rowId: string) => line.began.get(rowId) ?? rowId,
+    thinking: isShown ? { key, live } : undefined,
+  };
 }
 
 /**
@@ -1156,52 +1243,22 @@ function useIsFolded(turn: Turn): boolean {
 }
 
 /**
- * "Thinking", and for how long, while no call is running. It waits a moment
- * before it shows and fades in, since the gaps between most of what an agent does
- * are too short to read, and then it stays until the row that follows it. A
- * model with words for what it is thinking can be opened to read them, for when
- * it has been at it a while. A summary of the conversation being written is
- * named instead, at once, since it takes seconds.
+ * Thinking, and for how long, under a message still on its way to the chat,
+ * as the working line draws it once the message is in a turn.
  */
-export function ThinkingRow({
-  isSummarizing = false,
-  since,
-  thought,
-}: {
-  isSummarizing?: boolean;
-  since: Date;
-  thought?: ReactNode;
-}) {
+export function ThinkingRow({ since }: { since: Date }) {
   const now = useTicking(true);
-  const isDue = usePassed(since.getTime() + THINKING_AFTER_MS) || isSummarizing;
-  const [hasShown, setHasShown] = useState(isDue);
-  const [isOpen, setIsOpen] = useState(false);
-  const releaseAutoScroll = useReleaseAutoScroll();
-  if (isDue && !hasShown) {
-    setHasShown(true);
-  }
-  if (!hasShown) {
+  if (!usePassed(since.getTime() + THINKING_AFTER_MS)) {
     return null;
   }
   return (
     <div className="animate-in duration-300 fade-in-0 motion-reduce:animate-none">
       <RowLine
         isLive
-        isOpen={isOpen}
-        label={isSummarizing ? SUMMARIZING_LINE : "Thinking"}
+        label="Thinking"
         mark={<WorkingMark />}
-        onClick={
-          thought
-            ? () => {
-                releaseAutoScroll();
-                setIsOpen((open) => !open);
-              }
-            : undefined
-        }
         right={formatElapsed(now - since.getTime())}
-      >
-        {isOpen && thought && <div className="mt-1 ml-6 pb-2">{thought}</div>}
-      </RowLine>
+      />
     </div>
   );
 }
@@ -1329,6 +1386,7 @@ function RowView({
   isNewest = false,
   isSummarizing = false,
   row,
+  since,
   thought,
   videos,
 }: {
@@ -1338,7 +1396,10 @@ function RowView({
   /** Nothing comes after it in the chat. */
   isNewest?: boolean;
   isSummarizing?: boolean;
-  row: TurnRow;
+  /** A row of the turn, or the working line before it has a call (`useWorkingLine`). */
+  row: TurnRow | (Omit<ActivityRow, "id"> & { id: string });
+  /** When the working line's clock counts from. */
+  since?: Date | undefined;
   thought?: StepPart;
   videos?: TurnVideos | undefined;
 }) {
@@ -1351,6 +1412,7 @@ function RowView({
           isLive={isLive}
           isSummarizing={isSummarizing}
           row={row}
+          since={since}
           thought={thought}
         />
       );

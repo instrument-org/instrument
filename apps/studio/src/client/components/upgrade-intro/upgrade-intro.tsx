@@ -186,9 +186,9 @@ function TabGroupsIntro({
           // copy: neil
           title="All your chats live here"
         >
-          {/* copy: neil */}
+          {/* copy: jeremy */}
           The side panel lists all your chats, including ones in closed tab
-          groups. Open any chat in a tab&nbsp;group, or click Chats to search
+          groups. Open any chat in a tab&nbsp;group, or click See all to search
           and filter.
         </CoachMark>
       )}

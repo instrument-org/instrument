@@ -7,9 +7,9 @@ import type {
   FileSystemIndex,
 } from "./file-system-types";
 import {
+  dateSpanForms,
   formatByteSize,
-  formatDateSpan,
-  formatTimestamp,
+  timestampForms,
 } from "./file-system-format";
 import { FileSystemFolderGlyph } from "./file-system-icons";
 import { FittedFileVisual } from "./file-system-file-visual";
@@ -83,9 +83,9 @@ export function FileSystemSelectionStack({
     sizes.length > 0
       ? formatByteSize(sizes.reduce((sum, size) => sum + size, 0))
       : null;
-  const rows: Array<[string, string]> = [];
-  const created = formatDateSpan(entries.map((entry) => entry.createdAt));
-  const updated = formatDateSpan(entries.map((entry) => entry.updatedAt));
+  const rows: InformationRow[] = [];
+  const created = dateSpanForms(entries.map((entry) => entry.createdAt));
+  const updated = dateSpanForms(entries.map((entry) => entry.updatedAt));
   if (created) rows.push(["Created", created]);
   if (updated) rows.push(["Modified", updated]);
   return (
@@ -146,39 +146,90 @@ export function FileSystemInformation({
   entry: FileSystemEntry;
   index: FileSystemIndex;
 }) {
-  const rows: Array<[string, string]> = [];
-  const created = formatTimestamp(entry.createdAt);
-  const updated = formatTimestamp(entry.updatedAt);
+  const rows: InformationRow[] = [];
+  const created = timestampForms(entry.createdAt);
+  const updated = timestampForms(entry.updatedAt);
   if (created) rows.push(["Created", created]);
   if (updated) rows.push(["Modified", updated]);
   // A file's size is already beside its kind, under its name.
   if (entry.kind === "folder") {
     const childCount = index.children.get(entry.path)?.length;
     if (childCount !== undefined) {
-      rows.push(["Items", `${childCount}`]);
+      rows.push(["Items", [`${childCount}`]]);
     }
   }
   return <FileSystemInformationRows rows={rows} />;
 }
-/** The Information table under a preview: a label and its value per row. */
-function FileSystemInformationRows({
-  rows,
-}: {
-  rows: Array<[string, string]>;
-}) {
+/** A label and its value, written each way it can be, the fullest first. */
+type InformationRow = [label: string, forms: string[]];
+/**
+ * The Information table under a preview: a label and its value per row.
+ *
+ * Each value is drawn as the fullest of its forms that fits on one line in
+ * the room beside its label, the way the Finder's preview writes a date in
+ * words, then in numbers, then without its time as the pane narrows. The
+ * rows step down together, so Created and Modified are never written two
+ * ways, and where a row's last form doesn't fit it wraps as it must.
+ *
+ * Every form is laid out unseen and out of the flow, so one reading gives
+ * each one's width and a resize settles without trying them in turn. A value
+ * takes the room its row has left whatever it draws, so choosing a form
+ * never changes the room it is chosen for.
+ */
+function FileSystemInformationRows({ rows }: { rows: InformationRow[] }) {
+  const table = React.useRef<HTMLDListElement>(null);
+  // How many forms down from the fullest every row is written.
+  const [step, setStep] = React.useState(0);
+  const written = rows.map(([, forms]) => forms.join("\n")).join("\n\n");
+  React.useLayoutEffect(() => {
+    const element = table.current;
+    if (!element) return;
+    const fit = () => {
+      const steps = [...element.querySelectorAll("dd")].map((value) => {
+        const room = value.getBoundingClientRect().width;
+        const widths = [...value.querySelectorAll("[data-form]")].map(
+          (form) => form.getBoundingClientRect().width,
+        );
+        // Half a pixel for widths that round apart.
+        const first = widths.findIndex((width) => width <= room + 0.5);
+        return first === -1 ? widths.length - 1 : first;
+      });
+      setStep(Math.max(0, ...steps));
+    };
+    fit();
+    const resizes = new ResizeObserver(fit);
+    resizes.observe(element);
+    return () => {
+      resizes.disconnect();
+    };
+  }, [written]);
   if (rows.length === 0) return null;
   return (
     <div className="border-t pt-3">
       <div className="mb-1.5 text-xs font-semibold">Information</div>
-      <dl className="space-y-1">
-        {rows.map(([label, value]) => (
+      <dl className="space-y-1" ref={table}>
+        {rows.map(([label, forms]) => (
           <div
             className="flex items-baseline justify-between gap-3 text-xs"
             key={label}
           >
             <dt className="shrink-0 text-muted-foreground">{label}</dt>
-            <dd className="text-right" suppressHydrationWarning>
-              {value}
+            <dd
+              className="relative min-w-0 flex-1 text-right"
+              suppressHydrationWarning
+            >
+              {forms.map((form, at) => (
+                <span
+                  aria-hidden
+                  className="invisible absolute top-0 right-0 whitespace-nowrap"
+                  data-form
+                  // In the order given, and two forms can read the same.
+                  key={at}
+                >
+                  {form}
+                </span>
+              ))}
+              {forms[Math.min(step, forms.length - 1)]}
             </dd>
           </div>
         ))}

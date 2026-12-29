@@ -14,6 +14,7 @@ import {
 import { pathIsWithin } from "../path-is-within";
 import { movePermissionPaths } from "../permissions/move-permission-paths";
 import { validateFolderName } from "../project-folder-name";
+import { forgetMovesAhead, noteMovesAhead } from "../rewrite-stored-paths";
 import { replaceTextFile } from "../rewrite-file";
 import { type SyncedStore } from "../synced-store/synced-store";
 import { utcStamp } from "../utc-stamp";
@@ -924,7 +925,7 @@ async function updateProjectNow(
   change: ProjectChange,
 ): Promise<{ head: string | undefined; id: string } | undefined> {
   await store.caughtUp();
-  const { rootDir } = workspacePlaces();
+  const { rootDir, workspaceMachineDir } = workspacePlaces();
   const records = projectRecords(store);
   const projectId = projectAliases(records).get(asked) ?? asked;
   const record = records.get(projectId);
@@ -988,7 +989,13 @@ async function updateProjectNow(
   if (moved) {
     // Before anything else can be asked of the folder: a rule closing one
     // inside it holds only at the path it names.
-    await movePermissionPaths([moved]).catch(report);
+    const areRulesWritten = await movePermissionPaths([moved]).then(
+      () => true,
+      (error: unknown) => {
+        report(error);
+        return false;
+      },
+    );
     tellApp({ ...moved, type: "projectFolderMoved" });
     primary = moved.to;
     if (home === undefined) {
@@ -1001,6 +1008,9 @@ async function updateProjectNow(
       if (folders.length > 0) {
         await setProjectFolders(projectId, [moved.to, ...folders.slice(1)]);
       }
+    }
+    if (areRulesWritten) {
+      logProblems(forgetMovesAhead(workspaceMachineDir, [moved]));
     }
   }
   const nextRetired = change.retired ?? record.retired;
@@ -1063,7 +1073,9 @@ function defaultFolderParent(
  * Renames the folder the app made for a project in `dir`, a `Projects/`,
  * along with the project. Nothing where that folder is not on this
  * computer, and a `ProjectNameError` where `dir` has another folder by the
- * new name.
+ * new name. The move is noted on this computer first (`noteMovesAhead`), so
+ * where the host ends before the rules and the project's folders say where it
+ * went, its next run writes them (`followMovesAhead`).
  */
 async function moveDefaultFolder(
   dir: string,
@@ -1087,6 +1099,20 @@ async function moveDefaultFolder(
       `${PROJECTS_FOLDER_NAME} already has a folder called “${to}”`,
     );
   }
-  await fs.promises.rename(source, target);
-  return { from: source, to: target };
+  const move = { from: source, to: target };
+  const { workspaceMachineDir } = workspacePlaces();
+  logProblems(noteMovesAhead(workspaceMachineDir, [move]));
+  try {
+    await fs.promises.rename(source, target);
+  } catch (error) {
+    logProblems(forgetMovesAhead(workspaceMachineDir, [move]));
+    throw error;
+  }
+  return move;
+}
+
+function logProblems(problems: readonly string[]) {
+  for (const problem of problems) {
+    console.error(`Project folder's move: ${problem}`);
+  }
 }

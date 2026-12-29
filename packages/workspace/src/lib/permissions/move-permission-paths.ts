@@ -36,11 +36,11 @@ export async function movePermissionPaths(
 }
 
 /**
- * The moves main noted (`noteMovesAhead`) and no run of the host has answered
- * for, written as a run starts into every file of the host's that names a
+ * The moves noted (`noteMovesAhead`) by main for Files, or by the host for a
+ * project's folder, that no run of the host finished, written as a run starts into every file of the host's that names a
  * path: Settings › Permissions first, before a chat can read what a rule left
  * on its old name would open, then the projects' folders and the handed-over
- * files. Main's own stores followed each move as Files made it (`followMove`).
+ * files. Main's own stores follow a move as it is made (`followMove`).
  * Once all are written the moves are taken off the note, so a rule given
  * since to a folder with an old name stays on that folder.
  */

@@ -12,6 +12,7 @@ import {
   vi,
 } from "vitest";
 
+import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { utcStamp } from "../utc-stamp";
 import { onAgentNews } from "../agent-news";
@@ -26,6 +27,7 @@ import {
   rulesFor,
   updatePermissionSettings,
 } from "../permissions/rules";
+import { readMovesAhead } from "../rewrite-stored-paths";
 import { PROJECT_ID_FILE_NAME } from "./project-file";
 import { readProjectFolders, setProjectFolders } from "./project-folders-file";
 import {
@@ -481,6 +483,59 @@ describe("updateProject", () => {
           type: "projectFolderMoved",
         },
       ],
+    ]);
+  });
+
+  it("notes a folder's rename until its rules are written, for the next run to follow", async () => {
+    const machineDir = workspacePlaces().workspaceMachineDir;
+    const made = await createProject({ name: "Trips" });
+    const move = {
+      from: path.join(projectsDir(), "Trips"),
+      to: path.join(projectsDir(), "Travel"),
+    };
+    const rename = fs.rename;
+    const noted: unknown[] = [];
+    vi.spyOn(fsSync.promises, "rename").mockImplementation(async (from, to) => {
+      if (from === move.from) {
+        noted.push(...readMovesAhead(machineDir, []));
+      }
+      await rename(from, to);
+    });
+
+    await updateProject(made.id, { name: "Travel" });
+
+    expect(noted).toEqual([move]);
+    expect(readMovesAhead(machineDir, [])).toEqual([]);
+  });
+
+  it("notes no rename of a folder that could not be renamed", async () => {
+    const made = await createProject({ name: "Trips" });
+    vi.spyOn(fsSync.promises, "rename").mockRejectedValue(new Error("EPERM"));
+
+    await expect(updateProject(made.id, { name: "Travel" })).rejects.toThrow(
+      "EPERM",
+    );
+
+    expect(readMovesAhead(workspacePlaces().workspaceMachineDir, [])).toEqual(
+      [],
+    );
+  });
+
+  it("leaves a folder's rename noted where its rules could not be written", async () => {
+    const machineDir = workspacePlaces().workspaceMachineDir;
+    const made = await createProject({ name: "Trips" });
+    fsSync.writeFileSync(
+      path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.permissions),
+      "{",
+    );
+
+    await updateProject(made.id, { name: "Travel" });
+
+    expect(readMovesAhead(machineDir, [])).toEqual([
+      {
+        from: path.join(projectsDir(), "Trips"),
+        to: path.join(projectsDir(), "Travel"),
+      },
     ]);
   });
 

@@ -547,9 +547,6 @@ interface Chat {
   archived: Set<boolean>;
   title: Set<string | undefined>;
   deleted: Set<boolean>;
-  putBack?: string[];
-  /** A kill during its delete can leave its work folder, which goes last. */
-  deleteWasCut?: true;
   /** Work under way as it was deleted may fail and say so. */
   everDeleted?: true;
   answers: {
@@ -777,7 +774,15 @@ class Round {
           },
         ]);
         try {
-          await createMessageOptions().mutationFn({
+          await createMessageOptions({
+            claimAgain: (claim) => {
+              applyDraftOpsInMain([
+                { id: claim.id, type: "release" },
+                { ...claim, at: Date.now(), device, type: "claim" },
+              ]);
+              return Promise.resolve();
+            },
+          }).mutationFn({
             fromDraft: draft,
             id: chat.id,
             modelURI,
@@ -924,22 +929,21 @@ class Round {
     const at = this.#chats.indexOf(chat);
     chat.everDeleted = true;
     chat.deleted.add(true);
+    let offer: string | undefined;
     this.#do(
       `delete ${at}`,
       async () => {
-        const { putBack } = await window_.chats.trash({ id: chat.id });
-        chat.putBack = putBack ?? undefined;
+        ({ offer } = await window_.chats.delete({ ids: [chat.id] }));
       },
       (error) => {
         if (error !== undefined) {
-          chat.deleteWasCut = true;
           return;
         }
         chat.deleted = new Set([true]);
-        const back = chat.putBack;
-        if (back && this.#random.chance(0.7)) {
+        const undo = offer;
+        if (undo !== undefined && this.#random.chance(0.7)) {
           this.#mark(chat.deleted, false, `undo the delete of ${at}`, () =>
-            window_.chats.putBack({ id: chat.id, putBack: back }),
+            window_.chats.undoDelete({ offer: undo }),
           );
         }
       },
@@ -1199,20 +1203,11 @@ class Round {
     const rows = await this.#rows();
     for (const [index, chat] of this.#chats.entries()) {
       const row = rows.get(chat.id);
-      const folder = fs.existsSync(path.join(chatsDir(), chat.id));
-      if (!chat.deleted.has(folder ? false : true)) {
-        wrong(`chat ${index} ${folder ? "is back" : "is gone"}`);
+      if (!chat.deleted.has(row === undefined)) {
+        wrong(`chat ${index} ${row ? "is back" : "is gone"}`);
       }
-      if (folder !== (row !== undefined)) {
-        wrong(
-          `chat ${index} is ${folder ? "there" : "gone"} and ${row ? "" : "not "}listed`,
-        );
-      }
-      chat.deleted = new Set([!folder]);
-      if (!folder || !row) {
-        if (!folder && !chat.deleteWasCut && fs.existsSync(workDir(chat.id))) {
-          wrong(`chat ${index} is gone and its work folder is not`);
-        }
+      chat.deleted = new Set([row === undefined]);
+      if (!row) {
         continue;
       }
       await this.#checkChat(chat, row, (what) => {
@@ -1505,7 +1500,7 @@ class Round {
     await this.#settle();
     for (const chat of this.#chats) {
       if (chat.deleted.has(false)) {
-        await window_.chats.trash({ id: chat.id }).catch(() => undefined);
+        await window_.chats.delete({ ids: [chat.id] }).catch(() => undefined);
       }
     }
   }
@@ -1570,11 +1565,9 @@ function logProblems(id: string): string[] {
       lines.pop();
     }
     const begun = new Map<string, number>();
-    for (const [at, line] of lines.entries()) {
+    for (const line of lines) {
+      // Left between a mend of a torn line and the line after it.
       if (line === "") {
-        if (at < lines.length - 1) {
-          // A torn header, or a crash between a mend and its line.
-        }
         continue;
       }
       let record: { how?: string; seq?: number; t?: string; turn?: string };

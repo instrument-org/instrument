@@ -206,6 +206,7 @@ export { imageModelName } from "./lib/transcript/image-models";
 export { latestStepIn } from "./lib/chat/step-label";
 export { SUMMARIZING_LINE } from "./lib/summarizing";
 export { imageOfferKey, type UnmadeImagePart } from "./lib/unmade-image";
+export { offerFilingTurnsDown, projectOfferKey } from "./lib/project-offer";
 export { type UnmadeVideoPart, videoOfferKey } from "./lib/unmade-video";
 export { videoOutcomeLine } from "./lib/video-outcome-line";
 export { type VideoInTheMaking } from "./lib/chat/video-jobs";

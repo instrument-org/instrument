@@ -126,8 +126,8 @@ it("fails a redirect into a closed folder with its refusal note", async () => {
       {
         "exitCode": 0,
         "stderr": "bash: <tmp>/closed/file: Read-only file system
-      "<tmp>/closed" is marked Not allowed in Settings › Permissions. Don't look for another way in; tell the person what you needed it for.
-      "<tmp>/closed/file" is marked Not allowed in Settings › Permissions. Don't look for another way in; tell the person what you needed it for.
+      "<tmp>/closed" is marked Not allowed in Settings › Permissions. Only they can change that setting. Don't look for another way in.
+      "<tmp>/closed/file" is marked Not allowed in Settings › Permissions. Only they can change that setting. Don't look for another way in.
       ",
         "stdout": "before
       after rc=1
@@ -193,7 +193,7 @@ it("reports tee and cp into a refused place and goes on", async () => {
       cp: cannot create regular file '<tmp>/closed/': Not a directory
       "<tmp>/outside" needs the person's yes. If the work needs it, ask for "<tmp>/outside" with ask_permission.
       "<tmp>/outside/tee.txt" needs the person's yes. If the work needs it, ask for "<tmp>/outside" with ask_permission.
-      "<tmp>/closed" is marked Not allowed in Settings › Permissions. Don't look for another way in; tell the person what you needed it for.
+      "<tmp>/closed" is marked Not allowed in Settings › Permissions. Only they can change that setting. Don't look for another way in.
       ",
         "stdout": "x
       rc=1

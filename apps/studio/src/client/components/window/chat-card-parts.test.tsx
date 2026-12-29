@@ -5,8 +5,10 @@ import { type AppOfSlug, AppsBySlug } from "./apps-by-slug";
 import {
   type CardFile,
   cardFilesOf,
+  cardLinksOf,
   cardPartsOf,
-  cardPlacesOf,
+  cardWebsitesOf,
+  listedFirst,
   partsOpenAtFirst,
 } from "./chat-card-parts";
 
@@ -62,63 +64,95 @@ describe("cardFilesOf", () => {
   });
 });
 
-describe("cardPlacesOf", () => {
-  const placesOf = (
+describe("cardLinksOf", () => {
+  const linksOf = (
+    links: ReturnType<typeof link>[],
     sites: string[],
-    links: string[] = [],
     apps: string[] = [],
   ) =>
-    cardPlacesOf({
-      apps,
-      appsBySlug,
-      links: links.map((url) => link(url)),
-      sites,
-    }).map((place) => [place.name, place.links.map(({ url }) => url)]);
+    cardLinksOf({ apps, appsBySlug, links, sites }).map(({ name, url }) => [
+      name,
+      url,
+    ]);
 
-  it("names a website by the app that is on it, the closest one", () => {
-    expect(placesOf(["www.youtube.com", "music.youtube.com"])).toEqual([
-      ["YouTube Music", []],
-      ["YouTube", []],
+  it("lists two links of one name on a website once, the newest", () => {
+    expect(
+      linksOf(
+        [
+          link("https://example.com/b", "the menu"),
+          link("https://www.example.com/a", "The menu"),
+          link("https://example.org/a", "the menu"),
+        ],
+        ["example.com", "example.org"],
+      ),
+    ).toEqual([
+      ["The menu", "https://example.com/b"],
+      ["The menu", "https://example.org/a"],
     ]);
   });
 
-  it("lists an app once when its website was visited too", () => {
-    expect(placesOf(["youtube.com"], [], ["youtube"])).toEqual([
-      ["YouTube", []],
+  it("leaves out front pages and the sources a reply cites", () => {
+    expect(
+      linksOf(
+        [
+          link("https://example.com/?q=tea"),
+          link("https://example.com/"),
+          link("https://cited.example.org/article"),
+        ],
+        ["pay.example.com"],
+      ),
+    ).toEqual([["A page", "https://example.com/?q=tea"]]);
+  });
+
+  it("lists a page in an app the chat used without its website", () => {
+    expect(
+      linksOf([link("https://youtube.com/watch?v=1")], [], ["youtube"]),
+    ).toHaveLength(1);
+  });
+});
+
+describe("cardWebsitesOf", () => {
+  const namesOf = (sites: string[], links: string[] = []) =>
+    cardWebsitesOf({
+      appsBySlug,
+      links: cardLinksOf({
+        apps: [],
+        appsBySlug,
+        links: links.map((url) => link(url)),
+        sites,
+      }),
+      sites,
+    }).map(({ name }) => name);
+
+  it("names a website by the app that is on it, the closest one", () => {
+    expect(namesOf(["www.youtube.com", "music.youtube.com"])).toEqual([
+      "YouTube Music",
+      "YouTube",
+    ]);
+  });
+
+  it("lists a website once however many of its hosts were reached", () => {
+    expect(namesOf(["pay.example.com", "www.example.com"])).toEqual([
+      "example.com",
     ]);
   });
 
   it("leaves out a page where people sign in, and a computer's own address", () => {
-    expect(
-      placesOf(["accounts.example.com", "localhost", "example.com"]),
-    ).toEqual([["example.com", []]]);
+    expect(namesOf(["accounts.example.com", "localhost"])).toEqual([]);
   });
 
-  it("puts a link under its place, without front pages and cited sources", () => {
+  it("leaves out a website a link is listed from", () => {
     expect(
-      placesOf(
-        ["example.com"],
-        [
-          "https://www.example.com/menu",
-          "https://example.com/?q=tea",
-          "https://example.com/",
-          "https://cited.example.org/article",
-        ],
-      ),
-    ).toEqual([
-      [
-        "example.com",
-        ["https://www.example.com/menu", "https://example.com/?q=tea"],
-      ],
-    ]);
+      namesOf(["example.com", "example.org"], ["https://www.example.com/menu"]),
+    ).toEqual(["example.org"]);
   });
 });
 
 describe("cardPartsOf", () => {
   const idsOf = (files: CardFile[]) =>
-    cardPartsOf(files, []).map((part) => [
+    cardPartsOf(files).map((part) => [
       part.id,
-      part.kind !== "place" && part.files.map(({ path }) => path),
+      part.files.map(({ path }) => path),
     ]);
 
   it("lists a folder a reply handed over as the part its files are in", () => {
@@ -133,10 +167,10 @@ describe("cardPartsOf", () => {
     ["three and no folder", [], 3, false],
   ])("gives loose files a heading: %s", (_, folders, count, isNamed) => {
     const loose = Array.from({ length: count }, (__, at) => file(`/${at}.md`));
-    const parts = cardPartsOf(
-      [...folders.map((path) => file(`${path}map.pdf`, path)), ...loose],
-      [],
-    );
+    const parts = cardPartsOf([
+      ...folders.map((path) => file(`${path}map.pdf`, path)),
+      ...loose,
+    ]);
     expect(parts.at(-1)).toMatchObject({ isNamed, kind: "files" });
   });
 });
@@ -146,12 +180,12 @@ describe("partsOpenAtFirst", () => {
     Array.from({ length: count }, (_, at) =>
       file(`/${name}/${at}.${kind}`, `/${name}/`),
     );
-  const openIn = (files: CardFile[]) => [
-    ...partsOpenAtFirst(cardPartsOf(files, []), 0),
+  const openIn = (files: CardFile[], rowsBelow = 0) => [
+    ...partsOpenAtFirst(cardPartsOf(files), rowsBelow),
   ];
 
   it("opens every part of a short card", () => {
-    expect(openIn([...folder("a", 8), ...folder("b", 8)])).toHaveLength(2);
+    expect(openIn([...folder("a", 7), ...folder("b", 8)])).toHaveLength(2);
   });
 
   it("opens the first part of a long card and those after it that fit", () => {
@@ -160,9 +194,19 @@ describe("partsOpenAtFirst", () => {
     ).toEqual(["folder:/host/a/", "folder:/host/c/"]);
   });
 
+  it("leaves room for the lists below the files", () => {
+    expect(openIn([...folder("a", 4), ...folder("b", 7)], 7)).toEqual([
+      "folder:/host/a/",
+    ]);
+  });
+
   it("counts a folder's pictures as one row", () => {
     expect(openIn([...folder("a", 9), ...folder("b", 30, "png")])).toHaveLength(
       2,
     );
   });
+});
+
+it("never leaves out a single row of a list", () => {
+  expect([6, 7].map(listedFirst)).toEqual([6, 5]);
 });

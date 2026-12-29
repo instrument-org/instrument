@@ -40,10 +40,10 @@ export const FEATURE_METADATA: Record<
 > = {
   chat_files: {
     description:
-      "Show the files, apps and links of each chat in a card beside it.",
+      "Show the files, links and websites of each chat in a card beside it.",
     labs: {
       description:
-        "Show the files, apps and links of each chat in a card beside it.",
+        "Show the files, links and websites of each chat in a card beside it.",
       title: "Chat files",
     },
     title: "Chat Files",

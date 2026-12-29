@@ -23,6 +23,17 @@ vi.mock("@/client/rpc/client", async () => ({
     },
   ),
 }));
+vi.mock("./chat-list-query", () => ({
+  chatListOptions: () => ({
+    queryFn: () => [
+      {
+        holds: { apps: [], files: [], sites: ["example.com"] },
+        id: "2026-11-14-roofer-quotes",
+      },
+    ],
+    queryKey: ["chat-list"],
+  }),
+}));
 vi.mock("@/client/hooks/use-open-target", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useGesturesFor: () => (target: { path: string }) => ({
@@ -72,7 +83,7 @@ async function show(isActive = true) {
   };
 }
 
-const head = () => screen.getByRole("button", { name: /files?$/ });
+const head = () => screen.getByRole("button", { name: /^\d+ files?/ });
 const said = () => document.querySelector("[aria-live]")?.textContent;
 
 beforeEach(() => {
@@ -194,4 +205,21 @@ it("lists a file on another computer without opening it", async () => {
   fireEvent.click(row);
 
   expect(opened).not.toHaveBeenCalled();
+});
+
+it("lists the first few links of many, and the rest on a press", async () => {
+  answer.links = Array.from({ length: 9 }, (_, at) => ({
+    at: 1,
+    messageId: "msg",
+    name: `page ${at}`,
+    url: `https://example.com/${at}`,
+  }));
+  await show();
+  fireEvent.click(screen.getByRole("button", { name: "2 files, 9 links" }));
+  const listed = () => screen.getAllByRole("button", { name: /^Page/ }).length;
+  expect(listed()).toBe(5);
+
+  fireEvent.click(screen.getByRole("button", { name: "Show 4 more" }));
+
+  expect(listed()).toBe(9);
 });

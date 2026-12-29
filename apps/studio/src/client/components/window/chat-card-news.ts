@@ -2,20 +2,15 @@ import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { shownName } from "@instrument-org/shared";
 import { useEffect, useState } from "react";
 
-import {
-  type CardFile,
-  type CardLink,
-  type CardPlace,
-  howMany,
-} from "./chat-card-parts";
+import { type CardFile, type CardLink, howMany } from "./chat-card-parts";
 
 /** How long the folded card says what a reply added, in ms. */
 const SAID_FOR = 4000;
 
-/** What a reply just added, in words, with the one file or place it is where it is one. */
+/** What a reply just added, in words, with the one file or link it is where it is one. */
 export interface CardNews {
   file?: CardFile;
-  place?: CardPlace;
+  link?: CardLink;
   words: string;
 }
 
@@ -27,7 +22,7 @@ const linkId = (link: Pick<CardLink, "url">) => `link:${link.url}`;
 
 export function seenIn(
   files: readonly CardFile[],
-  links: readonly CardLink[],
+  links: readonly Pick<CardLink, "url">[],
 ): Seen {
   return new Map([
     ...files.map((file) => [fileId(file), file.version ?? 1] as const),
@@ -39,28 +34,24 @@ export function seenIn(
 export function newsSince(
   seen: Seen,
   files: readonly CardFile[],
-  places: readonly CardPlace[],
+  links: readonly CardLink[],
 ): CardNews | undefined {
   const made = files.filter((file) => !file.isSent);
   const added = made.filter((file) => !seen.has(fileId(file)));
-  const links = places.flatMap((place) =>
-    place.links
-      .filter((link) => !seen.has(linkId(link)))
-      .map((link) => ({ link, place })),
-  );
+  const linked = links.filter((link) => !seen.has(linkId(link)));
   const [file] = added;
-  const [link] = links;
+  const [link] = linked;
   if (file && added.length === 1 && !link) {
     return { file, words: `Added ${shownName(file.path)}` };
   }
-  if (link && links.length === 1 && !file) {
-    return { place: link.place, words: `Added ${link.place.name} link` };
+  if (link && linked.length === 1 && !file) {
+    return { link, words: `Added ${link.place.name} link` };
   }
   if (file || link) {
     return {
       words: `Added ${[
         ...(file ? [howMany(added.length, "file")] : []),
-        ...(link ? [howMany(links.length, "link")] : []),
+        ...(link ? [howMany(linked.length, "link")] : []),
       ].join(", ")}`,
     };
   }
@@ -81,34 +72,26 @@ export function newsSince(
 export function useCardNews({
   files,
   isLoaded,
+  linked,
   links,
-  places,
 }: {
   files: readonly CardFile[];
   /** Whether the chat's files and links have been read at all, before which nothing is new. */
   isLoaded: boolean;
-  /** Every link of the chat's, those no place in the card has included. */
+  /** Every link of the chat's, those the card leaves out included. */
+  linked: readonly Pick<CardLink, "url">[];
   links: readonly CardLink[];
-  places: readonly CardPlace[];
 }): CardNews | undefined {
   const isActive = useIsActiveTab();
   const [seen, setSeen] = useState<Seen>();
   const [news, setNews] = useState<CardNews>();
   if (isLoaded && !seen) {
-    setSeen(seenIn(files, links));
+    setSeen(seenIn(files, linked));
   }
-  const fresh = seen && newsSince(seen, files, places);
+  const fresh = seen && newsSince(seen, files, links);
   if (fresh) {
-    // A link whose place is not in the card yet stays unseen until it is.
-    setSeen(
-      new Map([
-        ...seen,
-        ...seenIn(
-          files,
-          places.flatMap((place) => place.links),
-        ),
-      ]),
-    );
+    // A link whose website is not among the chat's yet stays unseen until it is.
+    setSeen(new Map([...seen, ...seenIn(files, links)]));
     setNews(fresh);
   }
   useEffect(() => {

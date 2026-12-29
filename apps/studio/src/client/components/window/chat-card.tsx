@@ -36,6 +36,7 @@ import {
   type ReactNode,
   useEffect,
   useEffectEvent,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -49,12 +50,15 @@ import {
   cardFilesOf,
   type CardLink,
   type CardPart,
+  cardLinksOf,
   cardPartsOf,
   type CardPlace,
-  cardPlacesOf,
+  cardWebsitesOf,
   documentCount,
   isPicture,
+  listedFirst,
   partsOpenAtFirst,
+  rowsOfList,
 } from "./chat-card-parts";
 import { chatListOptions } from "./chat-list-query";
 import { FilePicture } from "./file-picture";
@@ -92,7 +96,7 @@ const EDGE =
 
 const ROW =
   "flex h-6.5 w-full shrink-0 cursor-default items-center gap-2 rounded-lg px-2 text-left text-[13px] text-foreground/85 hover:bg-foreground/6 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden";
-/** A row of a part with a heading, under the heading's words. */
+/** A file of a folder, under the folder's name. */
 const ROW_INSIDE = "pl-8";
 /** A name that fades where it runs out of room. */
 const NAME =
@@ -109,22 +113,25 @@ function useCardContents(chatId: ChatId) {
     select: (chats) => chats.find((chat) => chat.id === chatId)?.holds,
   });
   const appsBySlug = useAppsBySlug();
-  const links = data?.links ?? [];
+  const linked = data?.links ?? [];
+  const sites = holds?.sites ?? [];
+  const links = cardLinksOf({
+    apps: holds?.apps ?? [],
+    appsBySlug,
+    links: linked,
+    sites,
+  });
   return {
     files: cardFilesOf(data),
     isLoaded: data !== undefined,
+    linked,
     links,
-    places: cardPlacesOf({
-      apps: holds?.apps ?? [],
-      appsBySlug,
-      links,
-      sites: holds?.sites ?? [],
-    }),
+    websites: cardWebsitesOf({ appsBySlug, links, sites }),
   };
 }
 
 /**
- * The files, apps and links of a chat, at the top right of its conversation.
+ * The files, links and websites of a chat, at the top right of its conversation.
  * Folded, it is two counts, and for a few seconds what a reply just added.
  * Open, it lists them: beside the conversation, which makes room, and over it
  * where the pane is too narrow for both. Positioned in the conversation's pane.
@@ -137,8 +144,8 @@ export function ChatCard({
   /** Told as the open card comes to be beside the conversation, and as it no longer is. */
   onBesideChange: (isBeside: boolean) => void;
 }) {
-  const { files, isLoaded, links, places } = useCardContents(chatId);
-  const news = useCardNews({ files, isLoaded, links, places });
+  const { files, isLoaded, linked, links, websites } = useCardContents(chatId);
+  const news = useCardNews({ files, isLoaded, linked, links });
   const [isOpenBeside, setOpenBeside] = useAtom(isOpenAtom);
   const [isOpenOver, setOpenOver] = useState(false);
   const { isRoomy, ref: paneRef } = useIsRoomy();
@@ -177,7 +184,7 @@ export function ChatCard({
     };
   }, [isOver]);
 
-  const counts = cardCounts(files, places);
+  const counts = cardCounts(files, links, websites);
   return (
     <>
       <div
@@ -231,8 +238,8 @@ export function ChatCard({
                 <>
                   <FoldedLine
                     documents={documentCount(files)}
+                    links={links.length}
                     news={news}
-                    places={places.length}
                   />
                   <CaretDownIcon className="ml-1.5 size-3 shrink-0 text-muted-foreground" />
                 </>
@@ -241,13 +248,14 @@ export function ChatCard({
           </ToolbarTooltip>
           {isOpen && (
             <div className="flex min-h-0 scrollbar-thin flex-col overflow-y-auto scroll-fade-y px-2 pb-2">
-              <CardParts
+              <CardLists
                 chatId={chatId}
                 files={files}
+                links={links}
                 onLeave={() => {
                   setOpenOver(false);
                 }}
-                places={places}
+                websites={websites}
               />
             </div>
           )}
@@ -286,12 +294,12 @@ function useIsRoomy() {
 /** The folded card's counts, which what a reply just added opens over and closes back to. */
 function FoldedLine({
   documents,
+  links,
   news,
-  places,
 }: {
   documents: number;
+  links: number;
   news: CardNews | undefined;
-  places: number;
 }) {
   // What it said last stays in it while it closes.
   const [said, setSaid] = useState(news);
@@ -305,8 +313,8 @@ function FoldedLine({
           <span className="flex min-w-0 items-center gap-1.5">
             {said.file ? (
               <KindIcon path={said.file.path} />
-            ) : said.place ? (
-              <PlaceIcon place={said.place} />
+            ) : said.link ? (
+              <PlaceIcon place={said.link.place} />
             ) : (
               <FilesIcon className="size-3.5 shrink-0 text-muted-foreground" />
             )}
@@ -318,10 +326,10 @@ function FoldedLine({
         <span className="flex items-center gap-1 tabular-nums">
           <FilesIcon className="size-3.5 shrink-0 text-muted-foreground" />
           {documents}
-          {places > 0 && (
+          {links > 0 && (
             <>
               <LinkSimpleIcon className="ml-1.5 size-3.5 shrink-0 text-muted-foreground" />
-              {places}
+              {links}
             </>
           )}
         </span>
@@ -350,66 +358,123 @@ function Widening({
   );
 }
 
-/** The folders, the other files, then the apps and websites: those with links by name, and the rest in a line. */
-function CardParts({
+/** The files, the pages the replies linked to, then the other websites the work reached. */
+function CardLists({
   chatId,
   files,
+  links,
   onLeave,
-  places,
+  websites,
 }: {
   chatId: ChatId;
   files: CardFile[];
+  links: CardLink[];
   /** Folds the card where it is over the conversation, as a row in it goes somewhere. */
   onLeave: () => void;
-  places: CardPlace[];
+  websites: CardPlace[];
 }) {
-  const parts = cardPartsOf(files, places);
-  const plain = places.filter((place) => place.links.length === 0);
-  // Two or so fit on a line.
-  const open = partsOpenAtFirst(parts, Math.ceil(plain.length / 2));
+  const parts = cardPartsOf(files);
+  const open = partsOpenAtFirst(
+    parts,
+    rowsOfList(links.length) + rowsOfList(websites.length),
+  );
   // The parts the person turned from how they started.
   const [turned, setTurned] = useState<ReadonlySet<string>>(new Set<string>());
-  const listed = (kept: CardPart[]) =>
-    kept.map((part) => (
-      <Part
-        chatId={chatId}
-        isOpen={open.has(part.id) !== turned.has(part.id)}
-        key={part.id}
-        onLeave={onLeave}
-        onTurn={() => {
-          const next = new Set(turned);
-          if (!next.delete(part.id)) {
-            next.add(part.id);
-          }
-          setTurned(next);
-        }}
-        part={part}
-      />
-    ));
   return (
     <>
-      <div className="flex flex-col gap-0.5">
-        {listed(parts.filter((part) => part.kind !== "place"))}
-      </div>
-      {places.length > 0 && (
-        <div className="mt-1.5 flex flex-col gap-0.5 border-t border-foreground/8 pt-1.5">
-          {listed(parts.filter((part) => part.kind === "place"))}
-          {plain.length > 0 && (
-            <div className="flex flex-wrap gap-x-3 gap-y-1 px-2 py-1 text-[13px] text-foreground/70">
-              {plain.map((place) => (
-                <span
-                  className="flex min-w-0 items-center gap-2"
-                  key={place.name}
-                >
-                  <PlaceIcon place={place} />
-                  <span className="truncate">{place.name}</span>
-                </span>
-              ))}
-            </div>
-          )}
+      <List title={links.length + websites.length > 0 ? "Files" : undefined}>
+        {parts.map((part) => (
+          <Part
+            chatId={chatId}
+            isOpen={open.has(part.id) !== turned.has(part.id)}
+            key={part.id}
+            onLeave={onLeave}
+            onTurn={() => {
+              const next = new Set(turned);
+              if (!next.delete(part.id)) {
+                next.add(part.id);
+              }
+              setTurned(next);
+            }}
+            part={part}
+          />
+        ))}
+      </List>
+      <LongList title="Links">
+        {links.map((link) => (
+          <LinkRow key={link.url} link={link} onLeave={onLeave} />
+        ))}
+      </LongList>
+      <LongList title="Websites">
+        {websites.map((place) => (
+          <div
+            className="flex h-6.5 shrink-0 items-center gap-2 px-2 text-[13px] text-foreground/70"
+            key={place.name}
+          >
+            <PlaceIcon place={place} />
+            <span className={NAME}>{place.name}</span>
+          </div>
+        ))}
+      </LongList>
+    </>
+  );
+}
+
+function List({
+  children,
+  title,
+}: {
+  children: ReactNode;
+  title: string | undefined;
+}) {
+  const titleId = useId();
+  return (
+    <div
+      aria-labelledby={title && titleId}
+      className="flex shrink-0 flex-col not-first:mt-2.5"
+      role="group"
+    >
+      {title && (
+        <div
+          className="px-2 pt-0.5 pb-1 text-xs text-muted-foreground"
+          id={titleId}
+        >
+          {title}
         </div>
       )}
-    </>
+      {children}
+    </div>
+  );
+}
+
+/** A list that starts with its first few rows, and shows the rest in place on a press. */
+function LongList({
+  children,
+  title,
+}: {
+  children: ReactNode[];
+  title: string;
+}) {
+  const [isAll, setAll] = useState(false);
+  const first = listedFirst(children.length);
+  if (children.length === 0) {
+    return null;
+  }
+  return (
+    <List title={title}>
+      {isAll ? children : children.slice(0, first)}
+      {first < children.length && (
+        <button
+          className={cn(ROW, ROW_INSIDE, "text-muted-foreground")}
+          onClick={() => {
+            setAll(!isAll);
+          }}
+          type="button"
+        >
+          {isAll ? "Show fewer" : `Show ${children.length - first} more`}
+        </button>
+      )}
+    </List>
   );
 }
 
@@ -431,12 +496,7 @@ function Part({
   }
   const heading = <PartHeading isOpen={isOpen} onClick={onTurn} part={part} />;
   return (
-    <div
-      className={cn(
-        "flex shrink-0 flex-col",
-        isOpen && "rounded-lg bg-foreground/4 pb-1",
-      )}
-    >
+    <div className="flex shrink-0 flex-col">
       {part.kind === "folder" ? (
         <ContextMenu>
           <ContextMenuTrigger asChild>{heading}</ContextMenuTrigger>
@@ -445,24 +505,14 @@ function Part({
       ) : (
         heading
       )}
-      {isOpen &&
-        (part.kind === "place" ? (
-          part.links.map((link) => (
-            <LinkRow key={link.url} link={link} onLeave={onLeave} />
-          ))
-        ) : (
-          <Files
-            chatId={chatId}
-            files={part.files}
-            isInside
-            onLeave={onLeave}
-          />
-        ))}
+      {isOpen && (
+        <Files chatId={chatId} files={part.files} isInside onLeave={onLeave} />
+      )}
     </div>
   );
 }
 
-/** A part's name, which opens and closes it; closed, it shows what is in it: a count of each kind of file, or the newest link. */
+/** A part's name, which opens and closes it; closed, it shows a count of each kind of file in it. */
 function PartHeading({
   isOpen,
   part,
@@ -480,30 +530,13 @@ function PartHeading({
     >
       {part.kind === "folder" ? (
         <SystemFolderIcon className="size-4 shrink-0" />
-      ) : part.kind === "place" ? (
-        <PlaceIcon place={part.place} />
       ) : (
         <FileIcon className="size-4 shrink-0 text-muted-foreground" />
       )}
-      <span
-        className={cn(
-          "truncate",
-          part.kind === "place" ? "max-w-2/3 shrink-0" : "min-w-0",
-        )}
-      >
-        {part.kind === "folder"
-          ? shownName(part.path)
-          : part.kind === "place"
-            ? part.place.name
-            : "Other files"}
+      <span className="min-w-0 truncate">
+        {part.kind === "folder" ? shownName(part.path) : "Other files"}
       </span>
-      {isOpen ? null : part.kind === "place" ? (
-        <span className="min-w-0 truncate font-normal text-muted-foreground">
-          {part.links[0]?.name}
-        </span>
-      ) : (
-        <KindCounts files={part.files} />
-      )}
+      {!isOpen && <KindCounts files={part.files} />}
     </button>
   );
 }
@@ -685,7 +718,7 @@ function FileButton({
 }
 
 function LinkRow({
-  link: { name, url },
+  link: { name, place, url },
   onLeave,
 }: {
   link: CardLink;
@@ -697,7 +730,7 @@ function LinkRow({
   });
   return (
     <button
-      className={cn(ROW, ROW_INSIDE)}
+      className={ROW}
       onAuxClick={onAuxClick}
       onClick={(event) => {
         onClick(event);
@@ -707,6 +740,7 @@ function LinkRow({
       title={name}
       type="button"
     >
+      <PlaceIcon place={place} />
       <span className={NAME}>{name}</span>
     </button>
   );
@@ -716,12 +750,12 @@ function PlaceIcon({ place }: { place: CardPlace }) {
   const appsBySlug = useAppsBySlug();
   const app = place.app === undefined ? undefined : appsBySlug.get(place.app);
   return (
-    <span className="grid size-4 shrink-0 place-items-center">
+    <span aria-hidden className="grid size-4 shrink-0 place-items-center">
       {place.app === undefined ? (
         <Favicon
           className="size-4"
           hasTooltip={false}
-          url={`https://${place.site ?? ""}`}
+          url={`https://${place.host}`}
         />
       ) : (
         <AppIcon

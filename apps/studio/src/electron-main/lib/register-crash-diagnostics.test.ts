@@ -285,7 +285,7 @@ describe("registerCrashDiagnostics", () => {
     readWindowDump.mockReturnValue({
       exceptionCode: "0x80000003",
       module: "Electron Framework",
-      pid: 4242,
+      pid: process.pid + 1,
     });
     lastProcessRead.mockReturnValue({
       at: Date.now(),
@@ -295,7 +295,7 @@ describe("registerCrashDiagnostics", () => {
             peakWorkingSetSize: 2048 * 1024,
             workingSetSize: 1024 * 1024,
           },
-          pid: 4242,
+          pid: process.pid + 1,
           type: "Tab",
         },
       ],

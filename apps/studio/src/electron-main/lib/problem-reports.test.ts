@@ -410,7 +410,8 @@ describe("problem reports", () => {
           at: 1_000,
           exceptionCode: "0x80000003",
           module,
-          pid: 4242,
+          // Never this process, whose crash is named the main process's.
+          pid: process.pid + 1,
           processType: "renderer",
         },
         event: windowEvent(module),

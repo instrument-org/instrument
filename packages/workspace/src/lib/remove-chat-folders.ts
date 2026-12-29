@@ -71,7 +71,7 @@ export async function removeChatFolders(
         forgetChat(chat);
         // After the index forgets the chat, so a digest still being read adds
         // none of its words again (`chatDigest`).
-        forgetMessages(chat);
+        await forgetMessages(chat);
       },
       forgetSessions: forgetIndexed,
       leaveOut,

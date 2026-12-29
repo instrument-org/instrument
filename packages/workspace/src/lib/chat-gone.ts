@@ -6,8 +6,9 @@ import { forgetMessages } from "./workspace-index";
 
 /**
  * What a chat's records folder going takes, once it has: the index forgets
- * the chat and what was said in it, so a write to it is refused rather than making its folder again,
- * its records let go, and whatever lists it hears it is gone. Called by the
+ * the chat, so a write to it is refused rather than making its folder again,
+ * its records let go, whatever lists it hears it is gone, and then what was
+ * said in it goes from the search index. Called by the
  * trash here and by a look that finds the folder gone (a trash on another
  * device arriving by sync, a delete in a file manager), which also sees the
  * trash here, so a chat the index has already forgotten is left alone and
@@ -15,19 +16,16 @@ import { forgetMessages } from "./workspace-index";
  * deleted.
  */
 export async function chatGone(id: ChatId): Promise<void> {
-  forgetMessages(id);
   if (isChatDeleted(id)) {
     forgetChat(id);
     recordRemoved(id);
-    return;
+  } else if (sessionOfChat(id) !== undefined) {
+    forgetChat(id);
+    // What it had yet to land has no folder to land in.
+    await writingChatRecords()
+      ?.close(id)
+      .catch(() => undefined);
+    recordRemoved(id);
   }
-  if (sessionOfChat(id) === undefined) {
-    return;
-  }
-  forgetChat(id);
-  // What it had yet to land has no folder to land in.
-  await writingChatRecords()
-    ?.close(id)
-    .catch(() => undefined);
-  recordRemoved(id);
+  await forgetMessages(id);
 }

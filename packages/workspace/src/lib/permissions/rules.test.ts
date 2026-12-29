@@ -142,6 +142,7 @@ describe.runIf(process.platform === "darwin")("reachOf on a Mac", () => {
 
   describe("an Apple app's folder its tools read", () => {
     const calls = `${home}/Library/Application Support/CallHistoryDB`;
+    const safari = `${home}/Library/Safari`;
     const messages = `${home}/Library/Messages`;
     const memos = `${home}/Library/Group Containers/group.com.apple.VoiceMemos.shared`;
     const at = (path: string) => ({
@@ -162,7 +163,10 @@ describe.runIf(process.platform === "darwin")("reachOf on a Mac", () => {
       ],
       [
         "with the folder allowed in Settings",
-        { ...settings, folders: [at(messages), at(memos), at(calls)] },
+        {
+          ...settings,
+          folders: [at(messages), at(memos), at(calls), at(safari)],
+        },
       ],
       [
         "with a folder in it allowed in Settings",
@@ -181,8 +185,9 @@ describe.runIf(process.platform === "darwin")("reachOf on a Mac", () => {
           `${messages}/Attachments/a/photo.heic`,
           `${memos}/Recordings/a.m4a`,
           `${calls}/CallHistory.storedata-wal`,
+          `${safari}/History.db`,
         ].map((path) => reachOf(held, path, "read").level),
-      ).toEqual(["never", "never", "never", "never", "never", "never"]);
+      ).toEqual(Array.from({ length: 7 }, () => "never"));
     });
 
     it("is closed to a folder granted in the chat or held by its project", () => {

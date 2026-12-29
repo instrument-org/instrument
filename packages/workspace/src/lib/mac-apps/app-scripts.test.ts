@@ -11,6 +11,7 @@ import {
   systemBackend,
 } from "./backend";
 import * as callList from "./call-list";
+import * as safari from "./safari-library";
 import * as messagesHistory from "./messages-history";
 import * as voiceMemos from "./voice-memos-library";
 import { macosRefusalIn } from "./refusal";
@@ -32,6 +33,8 @@ function recording(answer: RunResult) {
   const backend: MacAppBackend = {
     callHistoryDatabase: "/nonexistent/CallHistory.storedata",
     callList,
+    safari,
+    safariFolder: "/nonexistent/Safari",
     messagesDatabase: "/nonexistent/chat.db",
     messagesHistory,
     voiceMemos,

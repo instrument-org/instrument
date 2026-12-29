@@ -6,6 +6,7 @@ import { callMcpTool } from "../apps/mcp/client";
 import { macAppNamed } from "./bundled-apps";
 import { type MacAppBackend, type RunResult } from "./backend";
 import * as callList from "./call-list";
+import * as safari from "./safari-library";
 import * as messagesHistory from "./messages-history";
 import * as voiceMemos from "./voice-memos-library";
 import { noteHtml } from "./records";
@@ -33,6 +34,8 @@ function recording(answer: RunResult) {
     },
     callHistoryDatabase: "/nonexistent/CallHistory.storedata",
     callList,
+    safari,
+    safariFolder: "/nonexistent/Safari",
     messagesDatabase: NO_HISTORY,
     messagesHistory,
     voiceMemos,
@@ -463,6 +466,8 @@ describe("Photos", () => {
       },
       callHistoryDatabase: "/nonexistent/CallHistory.storedata",
       callList,
+      safari,
+      safariFolder: "/nonexistent/Safari",
       messagesDatabase: NO_HISTORY,
       messagesHistory,
       voiceMemos,
@@ -837,6 +842,8 @@ describe("a stopped call", () => {
       },
       callHistoryDatabase: "/nonexistent/CallHistory.storedata",
       callList,
+      safari,
+      safariFolder: "/nonexistent/Safari",
       messagesDatabase: NO_HISTORY,
       messagesHistory,
       voiceMemos,
@@ -1118,6 +1125,8 @@ describe("the scripted apps' values", () => {
     const backend: MacAppBackend = {
       callHistoryDatabase: "/nonexistent/CallHistory.storedata",
       callList,
+      safari,
+      safariFolder: "/nonexistent/Safari",
       messagesDatabase: NO_HISTORY,
       messagesHistory,
       voiceMemos,
@@ -1528,6 +1537,8 @@ describe("macOS refusing the app", () => {
     const client = await connect("apple-contacts", {
       callHistoryDatabase: "/nonexistent/CallHistory.storedata",
       callList,
+      safari,
+      safariFolder: "/nonexistent/Safari",
       messagesDatabase: NO_HISTORY,
       messagesHistory,
       voiceMemos,

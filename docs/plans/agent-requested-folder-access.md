@@ -43,7 +43,7 @@ Measured on macOS 26.6 from a process verified to lack Full Disk Access:
 | Sandboxed app data | `~/Library/Containers/<id>/Data`, `~/Library/Group Containers/<id>` | `kTCCServiceSystemPolicyAppData`, new in macOS 26. One global prompt, `NSAppDataUsageDescription`. On macOS 27, refused with no prompt and a "Data Access Blocked" notice, with a switch per app in Files & Folders after the first refusal. A pick in the folder panel opens it on 27.3, at `Data` for a container ([finding](../findings/macos-folder-grants-open-panel-vs-prompt.md#e-another-apps-folder-on-macos-27)) |
 | User folders | Desktop, Documents, Downloads | Per-folder TCC, `NS<Name>FolderUsageDescription` |
 | Removable and network volumes | | `NSRemovableVolumesUsageDescription`, `NSNetworkVolumesUsageDescription` |
-| Apple-protected | Safari, Mail, Messages, the Photos library, the TCC database, some Apple app containers | **Full Disk Access only.** No prompt is offered. A pick in the folder panel opens Messages and Voice Memos ([finding](../findings/macos-folder-grants-open-panel-vs-prompt.md#apples-own-apps-messages-and-voice-memos)) |
+| Apple-protected | Safari, Mail, Messages, the Photos library, the TCC database, some Apple app containers | No prompt is offered, and System Settings has only Full Disk Access. A pick in the folder panel opens Messages, Voice Memos, Mail and Safari ([finding](../findings/macos-folder-grants-open-panel-vs-prompt.md#apples-own-apps-messages-and-voice-memos)) |
 | Everything else under the home directory | | **None** |
 
 The dictation-app case is row one: a plain SQLite file in `~/Library/Application Support/<bundle-id>/`, readable by any process today with no permission at all.

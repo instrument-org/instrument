@@ -3,6 +3,7 @@ import os from "node:os";
 
 import * as callList from "./call-list";
 import * as messagesHistory from "./messages-history";
+import * as safariLibrary from "./safari-library";
 import * as voiceMemosLibrary from "./voice-memos-library";
 
 /** What one run of the helper or of a script answered. */
@@ -34,6 +35,10 @@ export interface MacAppBackend {
    * bundle reaches the tools' definitions, so the tools take them from here.
    */
   messagesHistory: typeof messagesHistory;
+  /** The reads of Safari's bookmarks and history, taken from here as Messages' are. */
+  safari: typeof safariLibrary;
+  /** The folder Safari keeps them in. */
+  safariFolder: string;
   /**
    * One of the app's scripts, with the values it reads as `on run argv`, or
    * as `run(argv)` in JavaScript. AppleScript where no language is named.
@@ -146,6 +151,8 @@ export function systemBackend(
     }),
     messagesDatabase: messagesHistory.MESSAGES_DATABASE,
     messagesHistory,
+    safari: safariLibrary,
+    safariFolder: safariLibrary.SAFARI_LIBRARY,
     script: (script, values, signal, language) =>
       run(
         OSASCRIPT_PATH,

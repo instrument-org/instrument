@@ -1,0 +1,34 @@
+{
+  "slug": "apple-safari",
+  "name": "Safari bookmarks and history",
+  "tagline": "Search the pages you visited and saved in Safari.",
+  "benefit": "search the pages you visited and saved in Safari",
+  "description": "Safari's bookmarks, Reading List and history on this Mac: reads the titles and addresses of pages you saved or visited. It can't control Safari or see your open tabs.",
+  "domain": "apple.com",
+  "authMethods": [],
+  "interfaces": [
+    {
+      "format": "mac-app",
+      "name": "Safari bookmarks and history",
+      "bundleId": "com.apple.Safari",
+      "limits": "It searches history by words, site and date, and lists and searches bookmarks and the Reading List. It can't open or control Safari, change a bookmark, or see open tabs, and history covers Safari's main profile only as far back as Safari has it. macOS keeps Safari's folder from every other app until the person chooses it, once, which connecting the app asks for."
+    }
+  ],
+  "macBundleIds": ["com.apple.Safari"],
+  "category": "files",
+  "aliases": [
+    "safari",
+    "safari history",
+    "safari bookmarks",
+    "browser history",
+    "reading list"
+  ],
+  "family": "apple",
+  "tier": "listed",
+  "rank": 300,
+  "examples": [
+    "What was that article about sourdough I read last week?",
+    "Which unread pages are in my Reading List?",
+    "Find the campsite I bookmarked in Safari"
+  ]
+}

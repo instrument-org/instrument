@@ -20,6 +20,7 @@ import {
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { type RunResult } from "./backend";
 import * as callList from "./call-list";
+import * as safari from "./safari-library";
 import * as messagesHistory from "./messages-history";
 import * as voiceMemos from "./voice-memos-library";
 import { appleDate, linksIn, sentMessageStatus } from "./messages-history";
@@ -184,6 +185,8 @@ async function call(
       ),
     callHistoryDatabase: "/nonexistent/CallHistory.storedata",
     callList,
+    safari,
+    safariFolder: "/nonexistent/Safari",
     messagesDatabase: file,
     messagesHistory,
     voiceMemos,
@@ -667,6 +670,8 @@ describe("a message just sent", () => {
     await createMacAppServer(MESSAGES_APP, {
       callHistoryDatabase: "/nonexistent/CallHistory.storedata",
       callList,
+      safari,
+      safariFolder: "/nonexistent/Safari",
       messagesDatabase: file,
       messagesHistory,
       voiceMemos,

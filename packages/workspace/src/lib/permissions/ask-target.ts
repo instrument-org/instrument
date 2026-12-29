@@ -15,15 +15,31 @@ export const VOICE_MEMOS_FOLDER =
 
 export const CALL_HISTORY_FOLDER = "Library/Application Support/CallHistoryDB";
 
+export const SAFARI_FOLDER = "Library/Safari";
+
+/** A folder one of Apple's own apps keeps its data in, that a bundled app reads. */
+export interface AppleAppFolder {
+  bundleId: string;
+  /** From the home folder. */
+  folder: string;
+  /** The folder's name as an ask says it, where that isn't the app's. */
+  folderName?: string;
+  /** What is in it, as the person is told. */
+  holds: string;
+  /** What the app is called in Apps. */
+  name: string;
+  /** The bundled server that reads it. */
+  server: string;
+}
+
 /**
  * The folders of Apple's own apps, from the home folder, that the app's
- * tools read, each with the bundled server that reads it and what is in it,
- * as the person is told. macOS refuses them to every app with no prompt, and
+ * tools read. macOS refuses them to every app with no prompt, and
  * opens one to an app for good when the person chooses it in that app's
  * folder panel. System Settings has no switch for any of them, and adding
  * Voice Memos' there opens nothing.
  */
-const APPLE_APP_FOLDERS = [
+const APPLE_APP_FOLDERS: readonly AppleAppFolder[] = [
   {
     bundleId: "com.apple.MobileSMS",
     folder: MESSAGES_FOLDER,
@@ -39,15 +55,21 @@ const APPLE_APP_FOLDERS = [
     server: "apple-phone",
   },
   {
+    bundleId: "com.apple.Safari",
+    folder: SAFARI_FOLDER,
+    folderName: "Safari",
+    holds: "Safari bookmarks and history",
+    name: "Safari bookmarks and history",
+    server: "apple-safari",
+  },
+  {
     bundleId: "com.apple.VoiceMemos",
     folder: VOICE_MEMOS_FOLDER,
     holds: "voice memos",
     name: "Voice Memos",
     server: "apple-voice-memos",
   },
-] as const;
-
-export type AppleAppFolder = (typeof APPLE_APP_FOLDERS)[number];
+];
 
 /** Each of those folders in `home`, with the app it belongs to. */
 export function appleAppFoldersIn(
@@ -84,7 +106,7 @@ export function askTargetName(
     return target;
   }
   const app = appleAppFolderOf(target);
-  return `“${app !== undefined && target.endsWith(app.folder) ? app.name : shownName(target)}”`;
+  return `“${app !== undefined && target.endsWith(app.folder) ? (app.folderName ?? app.name) : shownName(target)}”`;
 }
 
 /** A page's site as a line names it, its host without `www.`; undefined for no address or one with no host. */

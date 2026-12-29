@@ -106,13 +106,13 @@ Not checked: a transcript Voice Memos wrote into a `.qta`.
 
 ## F. What a pick opens of Apple's other data
 
-Checked 2026-12-29 on clean VMs running 27.3 and 15.8.4, with invented data and no Apple Account, reading as a signed preview build in a process of its own. Instrument reads one of these, the call list (its Phone app). The rest is the list to choose from.
+Checked 2026-12-29 on clean VMs running 27.3 and 15.8.4, with invented data and no Apple Account, reading as a signed preview build in a process of its own. Instrument reads two of these: the call list (its Phone app) and Safari's bookmarks and history (an app, and the start page's Import). The rest is the list to choose from.
 
 On 27.3 every folder below but Wallet's answered `EPERM` before a pick, without a prompt, though a “Data Access Blocked” notice went up during the checks. One pick in Instrument's folder panel opened each, rows still in the write-ahead log included, and each was still open after Instrument quit and after the Mac restarted. The table is in order of what a chat would gain. Paths are under `~/Library`.
 
 | Data | Folder to pick | What is in it | What a chat gains |
 | --- | --- | --- | --- |
-| Safari history, bookmarks, Reading List | `Safari` | `History.db` (SQLite): address, title, time of each visit. `Bookmarks.plist`, which has the Reading List in it | All of it: there is no Safari app |
+| Safari history, bookmarks, Reading List | `Safari` | `History.db` (SQLite): address, title, time of each visit. `Bookmarks.plist`, which has the Reading List in it | All of it |
 | Safari open tabs | `Containers/com.apple.Safari/Data`, a second pick | `SafariTabs.db`: windows, tab groups and open tabs. `CloudTabs.db`: tabs open on the person's other devices | All of it |
 | Calls | `Application Support/CallHistoryDB` | `CallHistory.storedata` (SQLite): number, name, time, length, answered or missed, in or out | All of it, the iPhone's calls too where the Mac gets them |
 | Mail | `Mail` | `V10/MailData/Envelope Index` (SQLite): subjects, senders, recipients, attachment names. Each message is an `.emlx`: a byte count, the raw message, a property list | Attachments saved to a file, which the Mail app can't do. Search in one query, where the app has Mail read a whole mailbox each time and matches only subject and sender |
@@ -139,6 +139,12 @@ What a pick does not open:
 
 **On 15.8** the same picks opened the same files, and they stayed open after a quit and a restart. That Mac had no bookmarks file, Freeform board, recent items list, FaceTime group container or Find My folder to try. Two things differ. Reading another app's group container before a pick can raise macOS's own "would like to access data from other apps" prompt, as FaceTime's did, so a look has to wait until after the pick. And `Group Containers` itself was picked there before Podcasts, Freeform, Reminders, Calendar and notifications, so for those five it isn't settled that their own pick is what opened them. The Trash was refused and not picked.
 
+**Safari's two files**, read on 27.3 after making a favorite, a bookmark in no folder, a folder with one in it and two Reading List items in Safari itself:
+
+- `Bookmarks.plist` is a binary property list, one tree. Its top level has `BookmarksBar` (Favorites), `BookmarksMenu`, `com.apple.ReadingList`, a `History` placeholder that isn't a bookmark, and the person's own folders and loose bookmarks beside them. Every item has a `WebBookmarkUUID`. One made on this version has `dateAdded` and `previewText`; Safari's starting favorites have neither. A Reading List item gets `ReadingList.DateLastViewed` once opened from the list, some seconds later. The file isn't there until the first bookmark is made.
+- `History.db` reads while Safari is running, with new visits still in the write-ahead log. An address that only passed the person on has a row of its own, with `redirect_destination` and usually no title.
+- **History keeps the codes that signing in puts in an address**: sign-in links, `code=` and `state=` of a sign-in that came back. `search_history` takes them out before a chat sees an address (`withoutSignInCodes` in `safari-library.ts`).
+
 **How far the formats can be trusted.** None is documented. The two macOS versions already differ (Mail's index has 47 tables on 15.8 and 56 on 27.3), and Mail's `V10` and Wallet's `passes23` have a version in the name. A reader would look its columns up and say plainly when they are missing, as the Messages one does. Right after a restart Mail's index once answered `database is locked` while Mail started, and read 20 seconds later.
 
-Not checked: macOS 26; rows Apple's apps wrote themselves for calls, highlights, podcasts, Journal entries, passes and Mail messages, where the rows were put in by hand and only the columns are Apple's; `Bookmarks.plist` and the notification and recent items lists past their first bytes; attachments inside an `.emlx` or a note; tabs from a real second device; voicemail; and a pick of its own for Accounts, HomeKit, Cookies, AddressBook, News or the Screen Time group container.
+Not checked: macOS 26; rows Apple's apps wrote themselves for calls, highlights, podcasts, Journal entries, passes and Mail messages, where the rows were put in by hand and only the columns are Apple's; the notification and recent items lists past their first bytes; attachments inside an `.emlx` or a note; tabs from a real second device; voicemail; and a pick of its own for Accounts, HomeKit, Cookies, AddressBook, News or the Screen Time group container.

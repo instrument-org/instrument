@@ -12,4 +12,5 @@ Text the agent reads never tells it how to respond: how long a reply should be, 
 
 **Sources:**
 - Stated 2026-12-29, on a refusal that told the agent to "say in a line what you can't do without it".
+- The main prompt's length rules, some from when each reply was a chat bubble, cut 2026-12-29 after Haiku answered as well without them.
 - [Describe the world, don't ban the behavior](describe-the-world-not-ban-the-behavior.md), which asks the same of rules about what the agent does.

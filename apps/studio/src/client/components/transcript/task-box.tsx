@@ -59,9 +59,8 @@ export function TaskBoxView({ box }: { box: TaskBox }) {
   });
   const isWorking = tasks.some(({ standing }) => standing === "working");
   const now = useTicking(isWorking);
-  const [isOpen = box.tasks.length <= STARTS_OPEN_MAX, setIsOpen] = useKeptOpen(
-    `tasks:${box.id}`,
-  );
+  const [chosenOpen, setIsOpen] = useKeptOpen(`tasks:${box.id}`);
+  const isOpen = chosenOpen ?? box.tasks.length <= STARTS_OPEN_MAX;
   const releaseAutoScroll = useReleaseAutoScroll();
   const isReduced = useReducedMotion();
   const shown = isOpen

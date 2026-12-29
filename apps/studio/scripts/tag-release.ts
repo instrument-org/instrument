@@ -1,6 +1,7 @@
 import { execFileSync, execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { parseArgs } from "node:util";
 import { readPackage } from "read-pkg";
 import semver from "semver";
 import { updatePackage } from "write-package";
@@ -106,6 +107,7 @@ function getNextPrereleaseVersion(
 
 async function main() {
   try {
+    refuseUnknownOptions();
     const versionType = process.argv[2] as "minor" | "patch" | undefined;
     const channel = prereleaseChannel(process.argv[3]);
     const releaseType = versionType || "patch";
@@ -175,6 +177,18 @@ async function main() {
     console.error("Error during release:", error);
     process.exit(1);
   }
+}
+
+/** A release can't be taken back, so an option it doesn't know, `--help` among them, stops it before anything is done. */
+function refuseUnknownOptions() {
+  parseArgs({
+    allowPositionals: true,
+    options: {
+      notes: { type: "string" },
+      onto: { type: "string" },
+      version: { type: "string" },
+    },
+  });
 }
 
 /**

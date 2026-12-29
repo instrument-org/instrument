@@ -71,6 +71,7 @@ function Harness() {
                   <div data-sent-bubble style={{ marginLeft: 200 }}>
                     <div data-slot="user-message-content">Words</div>
                   </div>
+                  <p data-message-label>Queued</p>
                 </MessageScrollerItem>
                 <MessageScrollerItem
                   style={{ height: index === sent - 1 ? reply : 600 }}
@@ -669,6 +670,9 @@ it("brings the message sent straight from where its words stood in the box", asy
   expect(start.left).toBeCloseTo(wordsFrom.left, 0);
   expect(start.top).toBeCloseTo(wordsFrom.top, 0);
   const middle = at(120);
+  // The label under it waits for it to land.
+  const label = [...document.querySelectorAll("[data-message-label]")].at(-1);
+  expect(label && getComputedStyle(label).opacity).toBe("0");
   const end = at(359.9);
   // On the line between the two all the way, the slide under it included.
   const share = (middle.left - start.left) / (end.left - start.left);

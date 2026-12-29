@@ -45,8 +45,9 @@ export function wordsSpot(root: HTMLElement | null): Spot | undefined {
 }
 
 /**
- * Carries the message under `root` from where its words stood in the box. A
- * long message is left to come up with the rest.
+ * Carries the message under `root` from where its words stood in the box, and
+ * shows the label under it only once it has landed, so it never passes over
+ * it. A long message is left to come up with the rest.
  */
 export function carryWords(
   root: HTMLElement,
@@ -62,10 +63,19 @@ export function carryWords(
     return undefined;
   }
   const inside = said.getBoundingClientRect();
-  return carry(bubble, {
+  const moving = carry(bubble, {
     left: words.left - (inside.left - at.left),
     top: words.top - (inside.top - at.top),
   });
+  if (moving) {
+    root
+      .querySelector("[data-message-label]")
+      ?.animate(
+        { offset: [0, 0.75, 1], opacity: [0, 0, 1] },
+        { duration: CARRY_MS / 0.75 },
+      );
+  }
+  return moving;
 }
 
 const left = new Map<

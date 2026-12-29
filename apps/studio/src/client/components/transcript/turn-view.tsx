@@ -350,7 +350,10 @@ export const TurnView = memo(function TurnView({
           {/* One label under the last of the messages that wait for the
             agent's next step. */}
           {turn.queued && isLast && (
-            <p className="pr-1 text-right text-xs text-muted-foreground select-none">
+            <p
+              className="pr-1 text-right text-xs text-muted-foreground select-none"
+              data-message-label=""
+            >
               {/* copy: jeremy */}
               Queued
             </p>

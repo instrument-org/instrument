@@ -188,7 +188,7 @@ function showPage({
 /** The row in the page whose title is `title`. */
 function row(title: string): HTMLElement {
   const words = screen.getByText(title, { selector: "span" });
-  const found = words.closest<HTMLElement>("div.flex, button");
+  const found = words.closest<HTMLElement>("[data-slot=settings-card] > *");
   if (!found) {
     throw new Error(`No row for ${title}`);
   }

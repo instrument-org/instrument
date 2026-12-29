@@ -237,7 +237,9 @@ type RowProps = {
 
 /**
  * A row of a card: its title over one grey line, and its control centered
- * across from them. Spread `settingAnchor(id)` on it for the search to find.
+ * across from them. Where that would leave the words under 9rem, or less
+ * than they need, the control goes on a line of its own under them, past the
+ * lead's box. Spread `settingAnchor(id)` on it for the search to find.
  */
 export function SettingsRow({
   children,
@@ -248,10 +250,28 @@ export function SettingsRow({
   ...props
 }: RowProps & Omit<ComponentProps<"div">, keyof RowProps>) {
   return (
-    <div className={cn(SETTINGS_ROW_CLASS, className)} {...props}>
-      <SettingsRowWords description={description} lead={lead} title={title} />
+    <div
+      className={cn(
+        SETTINGS_ROW_CLASS,
+        "flex-wrap gap-y-3",
+        // The lead's box and the gap after it, which the lead stands in.
+        lead && "pl-14.5",
+        className,
+      )}
+      {...props}
+    >
+      <div
+        className={cn(
+          "flex min-w-0 grow items-center gap-3.5",
+          lead
+            ? "-ml-10.5 w-[calc-size(max-content,min(size,11.625rem))]"
+            : "w-[calc-size(max-content,min(size,9rem))]",
+        )}
+      >
+        <SettingsRowWords description={description} lead={lead} title={title} />
+      </div>
       {children ? (
-        <div className="flex shrink-0 items-center gap-2">{children}</div>
+        <div className="flex min-w-0 items-center gap-2">{children}</div>
       ) : null}
     </div>
   );

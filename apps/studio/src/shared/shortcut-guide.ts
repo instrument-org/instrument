@@ -64,6 +64,7 @@ const WINDOW_GROUPS: Record<
   forward: "Pages",
   groupByPlace: "Tab Groups",
   lastTab: "Tabs",
+  markUnread: "General",
   newChat: "General",
   newTab: "Tabs",
   newTabInSplit: "Tabs",

@@ -51,6 +51,8 @@ import { useDeleteChat } from "./delete-chat";
 import { useContentDrag } from "./drag/content-drag";
 import { useGroupTab } from "./group-tab";
 import { type RowAction } from "./row-shell";
+import { formatAcceleratorText } from "@/client/lib/format-accelerator";
+import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { ProjectMark } from "./project-mark";
 import { NoProjectMark } from "./project-menu";
 import { type ChatRename, useChatRename } from "./use-chat-rename";
@@ -401,6 +403,7 @@ function ChatMenu({
             rename.start();
           }}
           projectMenu={projectMenu}
+          showsKeys
         />
       </DropdownMenuContent>
     </DropdownMenu>
@@ -427,6 +430,7 @@ export function ChatMenuItems({
   onDelete,
   onRename,
   projectMenu,
+  showsKeys = false,
   tabKeepsBookmark = false,
 }: {
   chat: Chat;
@@ -437,6 +441,8 @@ export function ChatMenuItems({
   onRename: () => void;
   /** The projects to file the chat under, as a submenu, where the menu files it. */
   projectMenu?: ChatProjectMenu | undefined;
+  /** The chat is the one up, so its rows show the chords that act on it. */
+  showsKeys?: boolean;
   /** In a tab's menu, whose own rows already add or remove the chat's bookmark. */
   tabKeepsBookmark?: boolean;
 }) {
@@ -464,6 +470,11 @@ export function ChatMenuItems({
     >
       {action.icon}
       {action.label}
+      {showsKeys && (action.id === "read" || action.id === "unread") && (
+        <menu.Shortcut>
+          {formatAcceleratorText(WINDOW_SHORTCUTS.markUnread.accelerator)}
+        </menu.Shortcut>
+      )}
     </menu.Item>
   );
   return (

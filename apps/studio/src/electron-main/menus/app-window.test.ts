@@ -391,6 +391,27 @@ describe("a row running the command menu's action", () => {
   });
 });
 
+describe("the Chat menu's Mark as Unread", () => {
+  it("has its chord, says Mark as Read for an unread chat, and is gray with no chat in front", async () => {
+    vi.resetModules();
+    const { createAppWindowMenu } = await import("./app-window");
+    const row = (offered: [MenuActionId, string][]) =>
+      createAppWindowMenu({ ...NO_WINDOW_ACTIONS, offered: new Map(offered) })
+        .flatMap(submenuRows)
+        .find((item) => item.label?.startsWith("Mark as"));
+    const accelerator =
+      process.platform === "darwin" ? "Shift+CmdOrCtrl+U" : "Alt+Shift+U";
+    expect(row([])).toMatchObject({
+      accelerator,
+      enabled: false,
+      label: "Mark as Unread",
+    });
+    const unread = row([["mark-unread", "Mark as Read"]]);
+    expect(unread).toMatchObject({ accelerator, label: "Mark as Read" });
+    expect(unread?.enabled).toBeUndefined();
+  });
+});
+
 describe("the View and History rows the window names", () => {
   it("say what the sidebar and side panel rows will do, and reopen a closed entry by its id", async () => {
     vi.resetModules();

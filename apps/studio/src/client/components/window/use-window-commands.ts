@@ -479,6 +479,11 @@ export function useWindowCommands(
           commandTarget("savePage")?.sharePage?.();
           break;
         }
+        case "markUnread": {
+          // The chat in front, which the menu's row marks too.
+          runMenuAction("mark-unread");
+          break;
+        }
         case "viewSource": {
           commandTarget("savePage")?.viewSource?.();
           break;

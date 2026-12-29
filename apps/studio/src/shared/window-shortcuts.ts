@@ -148,6 +148,15 @@ export const WINDOW_SHORTCUTS = {
     inPage: "page",
     label: "Forward",
   },
+  // Mail's own key on a Mac, and Mark as Read on a chat that is unread.
+  // Elsewhere Ctrl+U is the page's source and many Linux desktops type a
+  // character by its code with Ctrl+Shift+U, so Alt+Shift, as the tab group
+  // chords have there. In the menu alone (`CHAT_MARK_CHORDS`).
+  markUnread: {
+    accelerator: { darwin: "Shift+CmdOrCtrl+U", default: "Alt+Shift+U" },
+    inPage: "page",
+    label: "Mark as Unread",
+  },
   newChat: {
     accelerator: "CmdOrCtrl+N",
     inPage: "app",

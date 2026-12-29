@@ -288,6 +288,7 @@ export type WindowCommand =
   | "forward"
   | "focusLeftSide"
   | "focusRightSide"
+  | "markUnread"
   | "newChat"
   | "newTab"
   | "nextChat"

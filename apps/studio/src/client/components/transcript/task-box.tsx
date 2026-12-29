@@ -30,11 +30,16 @@ interface BoxedTask {
   standing: "working" | TaskStanding | undefined;
 }
 
+/** The most tasks a box shows a line each for before the reader opens it. */
+const STARTS_OPEN_MAX = 3;
+
 /**
  * Tasks the chat started together, as one box in place of a card each: what
  * the agent called the work, how many of them are done, and the time from the
- * first one's start. It keeps its height as they finish, and a press opens it
- * onto a line per task in the order they started. Once none is working, one
+ * first one's start. It keeps its height as they finish, and opens onto a line
+ * per task in the order they started: from the start for two or three, whose
+ * lines take no more room than their cards would, and at a press for more. A
+ * press closes it too. Once none is working, one
  * that failed shows its line with the box closed, so a gap in the work is seen
  * without looking for it.
  */
@@ -54,7 +59,9 @@ export function TaskBoxView({ box }: { box: TaskBox }) {
   });
   const isWorking = tasks.some(({ standing }) => standing === "working");
   const now = useTicking(isWorking);
-  const [isOpen = false, setIsOpen] = useKeptOpen(`tasks:${box.id}`);
+  const [isOpen = box.tasks.length <= STARTS_OPEN_MAX, setIsOpen] = useKeptOpen(
+    `tasks:${box.id}`,
+  );
   const releaseAutoScroll = useReleaseAutoScroll();
   const isReduced = useReducedMotion();
   const shown = isOpen
@@ -140,7 +147,8 @@ export function TaskBoxView({ box }: { box: TaskBox }) {
 
 /**
  * One task in an opened box: its mark, its name, what it came to or is at,
- * and its time, which turns into Stop under the pointer. A press opens it.
+ * and its time, which turns into Stop under the pointer. A press opens it. In
+ * a narrow chat what it came to goes under its name, so both can be read.
  */
 function TaskLine({ now, task }: { now: number; task: BoxedTask }) {
   const { facts, row, standing } = task;
@@ -161,7 +169,7 @@ function TaskLine({ now, task }: { now: number; task: BoxedTask }) {
     facts?.gone === true ||
     facts?.unstarted === true;
   const className =
-    "flex h-full min-w-0 flex-1 items-center gap-2.5 text-left outline-none";
+    "flex h-full min-w-0 flex-1 items-center gap-2.5 text-left outline-none @max-[480px]/transcript:items-start @max-[480px]/transcript:py-1.5";
   const face = (
     <>
       <ChatBoxIcon>
@@ -173,16 +181,31 @@ function TaskLine({ now, task }: { now: number; task: BoxedTask }) {
           standing && <TaskMark standing={standing} />
         )}
       </ChatBoxIcon>
-      <span className="max-w-1/2 shrink-0 truncate">{name}</span>
-      <span className="min-w-0 flex-1 truncate text-muted-foreground">
-        {words === name ? null : words}
+      <span className="flex min-w-0 flex-1 items-center gap-2.5 @max-[480px]/transcript:flex-col @max-[480px]/transcript:items-stretch @max-[480px]/transcript:gap-0">
+        <span className="max-w-1/2 shrink-0 truncate @max-[480px]/transcript:max-w-full @max-[480px]/transcript:leading-5">
+          {name}
+        </span>
+        <span className="flex min-w-0 flex-1 items-center gap-2 @max-[480px]/transcript:h-4 @max-[480px]/transcript:flex-none @max-[480px]/transcript:gap-1.5 @max-[480px]/transcript:text-xs">
+          <span className="min-w-0 flex-1 truncate text-muted-foreground @max-[480px]/transcript:flex-initial @max-[480px]/transcript:empty:hidden">
+            {words === name ? null : words}
+          </span>
+          {facts && (
+            <span className="flex shrink-0 empty:hidden">
+              <Badges
+                apps={facts.apps ?? []}
+                files={facts.files}
+                sites={facts.sites ?? []}
+              />
+            </span>
+          )}
+        </span>
       </span>
     </>
   );
   return (
     // The lit line reaches past the box's words on both sides, and its own
     // start and end where the head's do.
-    <li className="group/run -mx-2 flex h-8 min-w-0 items-center gap-2 rounded-lg px-2 text-[13px] hover:bg-foreground/5">
+    <li className="group/run -mx-2 flex h-8 min-w-0 items-center gap-2 rounded-lg px-2 text-[13px] hover:bg-foreground/5 @max-[480px]/transcript:h-12">
       {chat === undefined || isDisabled ? (
         <button
           className={className}
@@ -201,15 +224,6 @@ function TaskLine({ now, task }: { now: number; task: BoxedTask }) {
         >
           {face}
         </ScreenLinkButton>
-      )}
-      {facts && (
-        <span className="flex shrink-0 empty:hidden">
-          <Badges
-            apps={facts.apps ?? []}
-            files={facts.files}
-            sites={facts.sites ?? []}
-          />
-        </span>
       )}
       <ClockOrStop
         clock={

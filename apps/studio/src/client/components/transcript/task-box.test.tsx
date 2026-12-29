@@ -69,7 +69,11 @@ function renderBox(
       <TaskBoxView box={box} />
     </TranscriptRecordsContext>,
   );
-  return screen.getByRole("button", { expanded: false });
+  const head = document.querySelector<HTMLElement>("[aria-expanded]");
+  if (!head) {
+    throw new Error("The box has no head.");
+  }
+  return head;
 }
 
 const lines = () =>
@@ -85,14 +89,27 @@ afterEach(() => {
 });
 
 describe("TaskBoxView", () => {
-  it("counts its tasks closed, and lists them in the order they started once pressed", () => {
+  it("starts open for three tasks, and closes at a press", () => {
+    const head = renderBox([
+      task("Zendesk", "running"),
+      task("Intercom", "running"),
+      task("Front", "running"),
+    ]);
+    expect(lines()).toHaveLength(3);
+
+    fireEvent.click(head);
+    expect(head.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("counts four tasks closed, and lists them in the order they started once pressed", () => {
     const head = renderBox([
       task("Zendesk", "running", { line: "Reading Suite plans" }),
       task("Intercom", "done", { line: "$29 a seat" }),
       task("Front", "waiting", { line: "Use front.com?" }),
+      task("Crisp", "done", { line: "$95 flat" }),
     ]);
     expect(head.textContent).toContain("Reading pricing pages");
-    expect(head.textContent).toContain("1 of 3 done, 1 waiting for you");
+    expect(head.textContent).toContain("2 of 4 done, 1 waiting for you");
     expect(lines()).toEqual([]);
 
     fireEvent.click(head);
@@ -101,17 +118,19 @@ describe("TaskBoxView", () => {
       expect.stringMatching(/^ZendeskReading Suite plans1m 30s/),
       expect.stringMatching(/^Intercom\$29 a seat30s/),
       expect.stringMatching(/^FrontUse front.com\?30s/),
+      expect.stringMatching(/^Crisp\$95 flat30s/),
     ]);
   });
 
   it("shows a failed task's line closed, once none is working", () => {
     const failed = task("Kayako", "failed", { line: "Wouldn’t load", ran: 60 });
-    renderBox([failed, task("Zendesk", "running")]);
+    const done = ["Intercom", "Front"].map((name) => task(name, "done"));
+    renderBox([failed, ...done, task("Zendesk", "running")]);
     expect(lines()).toEqual([]);
     cleanup();
 
-    const head = renderBox([failed, task("Zendesk", "done")]);
-    expect(head.textContent).toContain("1 of 2 done, 1 couldn’t finish");
+    const head = renderBox([failed, ...done, task("Zendesk", "done")]);
+    expect(head.textContent).toContain("3 of 4 done, 1 couldn’t finish");
     expect(lines()).toEqual(["KayakoWouldn’t load1m"]);
   });
 

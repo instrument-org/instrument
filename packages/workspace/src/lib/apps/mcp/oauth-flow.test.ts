@@ -23,6 +23,7 @@ import { publisher } from "../../../rpc/publisher";
 import {
   memoryOAuth,
   memorySignInPages,
+  shownOrigin,
   startedSignIn,
 } from "../../../test/helpers/memory-sign-in-pages";
 import { KeyFileError } from "../../model-access/key-store";
@@ -83,6 +84,7 @@ describe("startSignIn", () => {
     const started = await startSignIn({
       apps,
       opensIn: "app",
+      origin: "https://fig-mcp.instacart.com",
       slug: "instacart",
     });
 
@@ -220,7 +222,12 @@ describe("a sign-in to an MCP server", () => {
       return { tools: [] };
     });
 
-    const again = await startSignIn({ apps, opensIn: "app", slug });
+    const again = await startSignIn({
+      apps,
+      opensIn: "app",
+      origin: await shownOrigin(slug),
+      slug,
+    });
 
     expect(again._unsafeUnwrap()).toEqual({ kind: "ended" });
     expect(await apps.connections.list()).toEqual({});
@@ -267,7 +274,12 @@ describe("a sign-in to an MCP server", () => {
       throw refused;
     });
 
-    const first = await startSignIn({ apps, opensIn: "app", slug });
+    const first = await startSignIn({
+      apps,
+      opensIn: "app",
+      origin: await shownOrigin(slug),
+      slug,
+    });
 
     expect(first._unsafeUnwrap()).toEqual({ kind: "ended" });
     expect((await store.getTokens(slug))?.value.access_token).toBe(
@@ -375,13 +387,34 @@ describe("a sign-in to an MCP server", () => {
     vi.spyOn(store, "requireSavable").mockRejectedValue(noKeyring);
     vi.spyOn(store, "saveClientInformation").mockRejectedValue(noKeyring);
 
-    await expect(startSignIn({ apps, opensIn: "app", slug })).rejects.toThrow(
-      "no keyring",
-    );
+    await expect(
+      startSignIn({
+        apps,
+        opensIn: "app",
+        origin: await shownOrigin(slug),
+        slug,
+      }),
+    ).rejects.toThrow("no keyring");
 
     expect(browser.expected).toEqual([]);
     expect(await stopSignIn(apps, slug)).toBe(false);
     expect(await apps.connections.list()).toEqual({});
+  });
+
+  it("starts only for the address the person was shown", async () => {
+    const { browser } = await setUp();
+
+    const started = await startSignIn({
+      apps,
+      opensIn: "app",
+      origin: "https://mcp.example.com",
+      slug,
+    });
+
+    expect(started._unsafeUnwrapErr().message).toContain(
+      "instead of https://mcp.example.com",
+    );
+    expect(browser.expected).toEqual([]);
   });
 
   it("says a sign-in stopped before its page was ready has ended", async () => {
@@ -394,7 +427,12 @@ describe("a sign-in to an MCP server", () => {
       },
     );
 
-    const started = await startSignIn({ apps, opensIn: "app", slug });
+    const started = await startSignIn({
+      apps,
+      opensIn: "app",
+      origin: await shownOrigin(slug),
+      slug,
+    });
 
     expect(started._unsafeUnwrap()).toEqual({ kind: "ended" });
     expect(browser.expected).toEqual([]);

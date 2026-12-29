@@ -100,9 +100,10 @@ const FRAME_KEPT_MS = 30_000;
 const capturedFrames = new Map<
   string,
   {
+    /** The window's width in points as the frame was taken: it can close, or change size, before the frame is given. */
+    contentWidth: number;
     image: NativeImage;
     letGo: ReturnType<typeof setTimeout>;
-    window: BrowserWindow;
   }
 >();
 
@@ -120,12 +121,13 @@ export const windowCamera: WindowCamera = {
         rejectEmpty: true,
       });
       const pointer = pointerIn(window);
+      const contentWidth = window.getContentBounds().width;
       const frameId = randomUUID();
       const letGo = setTimeout(() => {
         capturedFrames.delete(frameId);
       }, FRAME_KEPT_MS);
       letGo.unref();
-      capturedFrames.set(frameId, { image, letGo, window });
+      capturedFrames.set(frameId, { contentWidth, image, letGo });
       return { frameId, pointer };
     } catch (error) {
       log.info(
@@ -141,12 +143,12 @@ export const windowCamera: WindowCamera = {
     }
     capturedFrames.delete(frameId);
     clearTimeout(frame.letGo);
-    const { image, window } = frame;
+    const { contentWidth, image } = frame;
     const { bitmap, height, width } = capturedPixels(image);
     return Promise.resolve({
       data: bitmap,
       height,
-      scale: width / window.getContentBounds().width,
+      scale: width / contentWidth,
       width,
     });
   },

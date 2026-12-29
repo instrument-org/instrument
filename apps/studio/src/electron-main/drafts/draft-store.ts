@@ -789,8 +789,9 @@ export function createDraftStore({
             const claimed = drafts.find((draft) => draft.id === op.id);
             if (claimTook(claimed, op)) {
               sending.add(op.id);
-              unsentAsks.delete(op.id);
-              if (stageBefore.get(op.id) === "asked") {
+              // Let go of unsent just before, as a send made again has it.
+              const wasUnsentAsk = unsentAsks.delete(op.id);
+              if (wasUnsentAsk || stageBefore.get(op.id) === "asked") {
                 sendingAsked.add(op.id);
               }
             }

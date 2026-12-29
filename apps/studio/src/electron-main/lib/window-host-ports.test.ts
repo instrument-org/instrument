@@ -3,6 +3,7 @@ import { type HostPortGrant } from "@instrument-org/workspace/workspace-host-pro
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({}));
+vi.mock("./electron-logger", () => ({ logger: { warn: vi.fn() } }));
 
 const { windowHostPorts } = await import("./window-host-ports");
 
@@ -12,9 +13,13 @@ type End = string;
 /** A window's `webContents`, noting what it is posted. */
 function windowContents(id: number) {
   const posted: { message: unknown; ports: End[] }[] = [];
+  let crashed = false;
   let destroyed = false;
   let onDestroyed: (() => void) | undefined;
   return {
+    crash: () => {
+      crashed = true;
+    },
     destroy: () => {
       destroyed = true;
       onDestroyed?.();
@@ -26,6 +31,11 @@ function windowContents(id: number) {
     },
     postMessage: (channel: string, message: unknown, ports: End[]) => {
       expect(channel).toBe(WORKSPACE_PORT_CHANNEL.port);
+      if (crashed) {
+        throw new Error(
+          "Render frame was disposed before WebFrameMain could be accessed",
+        );
+      }
       posted.push({ message, ports });
     },
     posted,
@@ -127,6 +137,29 @@ describe("windowHostPorts", () => {
     expect(closed.posted).toEqual([]);
   });
 
+  it("gives every other window its port, and word of no run, where one's renderer has crashed", () => {
+    const windows = portsForWindows();
+    const crashed = windowContents(7);
+    const open = windowContents(8);
+    windows.asked(crashed, "nonce-7");
+    windows.asked(open, "nonce-8");
+    crashed.crash();
+
+    const run = hostRun(1);
+    windows.linked(run);
+    windows.started(1);
+    windows.ended(1);
+    windows.stoppedForGood();
+
+    expect(open.posted.map(({ message }) => message)).toEqual([
+      { nonce: "nonce-8", run: 1, type: "workspace-port" },
+      { nonce: "nonce-8", type: "workspace-stopped" },
+    ]);
+    expect(run.granted.map(({ grant }) => grant)).toEqual([
+      { name: "window", t: "port", webContentsId: 8 },
+    ]);
+  });
+
   it("gives no port to a run that ended before it started", () => {
     const windows = portsForWindows();
     const window = windowContents(7);
@@ -163,22 +196,32 @@ describe("windowHostPorts", () => {
     ]);
   });
 
-  it("has a window that asks once a host started afresh links wait for its run, and for the next after it ends", () => {
+  it("has a window that asks once a host is started afresh wait for its run, and for the next after it ends", () => {
     const windows = portsForWindows();
     windows.linked(hostRun(1));
     windows.ended(1);
     windows.stoppedForGood();
 
+    windows.expectRuns();
+    const early = windowContents(6);
+    windows.asked(early, "nonce-6");
     windows.linked(hostRun(2));
     windows.started(2);
     windows.ended(2);
-    const window = windowContents(7);
-    windows.asked(window, "nonce-7");
+    const later = windowContents(7);
+    windows.asked(later, "nonce-7");
     windows.linked(hostRun(3));
     windows.started(3);
 
-    expect(window.posted.map(({ message }) => message)).toEqual([
-      { nonce: "nonce-7", run: 3, type: "workspace-port" },
+    const heard = [early, later].map(({ posted }) =>
+      posted.map(({ message }) => message),
+    );
+    expect(heard).toEqual([
+      [
+        { nonce: "nonce-6", run: 2, type: "workspace-port" },
+        { nonce: "nonce-6", run: 3, type: "workspace-port" },
+      ],
+      [{ nonce: "nonce-7", run: 3, type: "workspace-port" }],
     ]);
   });
 });

@@ -5,6 +5,7 @@ import {
 } from "@instrument-org/workspace/workspace-host-protocol";
 import { MessageChannelMain, type MessagePortMain } from "electron";
 
+import { logger } from "./electron-logger";
 import { onWorkspacePortAsk } from "./workspace-process-launch";
 import {
   type HostRun,
@@ -36,8 +37,8 @@ type RunGrants<P> = {
  * page with the nonce its preload gave the page. A window that asks again,
  * as a page that loads again does, is given a port for its new page; one
  * that is destroyed is given none again. Once no run follows, every window,
- * and each that asks after, is told so in place of a port, until a host
- * started afresh links a run.
+ * and each that asks after, is told so in place of a port, until a host is
+ * started afresh (`expectRuns`).
  */
 export function windowHostPorts<P>({
   makeChannel,
@@ -52,38 +53,51 @@ export function windowHostPorts<P>({
   let started: RunGrants<P> | undefined;
   let stopped = false;
 
+  /**
+   * Posts `message` to a window's page, and answers whether it went: posting
+   * to one whose renderer has crashed throws. The page it loads next asks for
+   * a port of its own.
+   */
+  const post = (
+    { contents }: { contents: WindowContents<P> },
+    message: WindowPortMessage,
+    transfer: P[],
+  ): boolean => {
+    try {
+      contents.postMessage(WORKSPACE_PORT_CHANNEL.port, message, transfer);
+      return true;
+    } catch (error) {
+      logger.warn(
+        `Could not post ${message.type} to window ${contents.id}`,
+        error,
+      );
+      return false;
+    }
+  };
+
   const give = (
     window: { contents: WindowContents<P>; nonce: string },
     run: RunGrants<P>,
   ) => {
     const { port1: hostEnd, port2: pageEnd } = makeChannel();
-    run.grant(
-      { name: "window", t: "port", webContentsId: window.contents.id },
-      hostEnd,
-    );
-    window.contents.postMessage(
-      WORKSPACE_PORT_CHANNEL.port,
-      {
-        nonce: window.nonce,
-        run: run.run,
-        type: "workspace-port",
-      } satisfies WindowPortMessage,
-      [pageEnd],
-    );
+    const message = {
+      nonce: window.nonce,
+      run: run.run,
+      type: "workspace-port",
+    } as const;
+    if (post(window, message, [pageEnd])) {
+      run.grant(
+        { name: "window", t: "port", webContentsId: window.contents.id },
+        hostEnd,
+      );
+    }
   };
 
   const tellStopped = (window: {
     contents: WindowContents<P>;
     nonce: string;
   }) => {
-    window.contents.postMessage(
-      WORKSPACE_PORT_CHANNEL.port,
-      {
-        nonce: window.nonce,
-        type: "workspace-stopped",
-      } satisfies WindowPortMessage,
-      [],
-    );
+    post(window, { nonce: window.nonce, type: "workspace-stopped" }, []);
   };
 
   return {
@@ -113,14 +127,13 @@ export function windowHostPorts<P>({
         started = undefined;
       }
     },
-    /**
-     * Run `run` of the host process answered `hello`, and can be granted
-     * ports: runs follow again, where the host was started afresh after it
-     * stopped for good.
-     */
+    /** A host that stopped for good is started afresh: a window that asks from here on waits for its run. */
+    expectRuns(): void {
+      stopped = false;
+    },
+    /** Run `run` of the host process answered `hello`, and can be granted ports. */
     linked(run: RunGrants<P>): void {
       runs.set(run.run, run);
-      stopped = false;
     },
     /** Run `run`'s workspace started: every window is given a port to it. */
     started(run: number): void {
@@ -173,4 +186,9 @@ export function startWindowHostPorts(): void {
   onHostStoppedForGood(() => {
     windowPorts.stoppedForGood();
   });
+}
+
+/** Has windows wait for a port again, as a host that stopped for good is started afresh. */
+export function expectWindowHostPorts(): void {
+  ports?.expectRuns();
 }

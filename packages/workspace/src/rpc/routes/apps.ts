@@ -33,6 +33,7 @@ import {
   allowKeyHosts as sendKeysTo,
   keyAddress,
   otherKeyHosts,
+  pointsElsewhereMessage,
   saveGivenKeys,
   shownAppKeys,
 } from "../../lib/apps/credential-origin";
@@ -358,11 +359,10 @@ async function requireShownOrigin({
   slug: string;
 }): Promise<AppInfo> {
   const app = await appNamed(slug, errors);
-  const current = credentialOrigin(app.manifest);
-  if (current !== origin) {
+  if (credentialOrigin(app.manifest) !== origin) {
     appListChanged();
     throw errors.API_ERROR({
-      message: `The app now points at ${current} instead of ${origin}. Check the new address before going on.`,
+      message: pointsElsewhereMessage(app.manifest, origin),
     });
   }
   return app;
@@ -524,7 +524,7 @@ const setCredential = appBase
           personData: {},
           signal: withTestDeadline(signal),
           slug,
-          trying: keys,
+          trying: { keys, origin },
         })
       : undefined;
     if (tried !== undefined) {
@@ -673,7 +673,7 @@ const replaceCredential = appBase
       personData: {},
       signal: withTestDeadline(signal),
       slug,
-      trying: [key],
+      trying: { keys: [key], origin },
     });
     if (!report.passed) {
       return { outcome: report.keyRefused ? "refused" : "failed" } as const;
@@ -815,6 +815,7 @@ const startOAuth = appBase
     const result = await startSignIn({
       apps,
       opensIn: input.opensIn,
+      origin: input.origin,
       slug: input.slug,
     });
     if (result.isErr()) {

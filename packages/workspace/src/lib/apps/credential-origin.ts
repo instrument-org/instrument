@@ -26,6 +26,20 @@ export function credentialMovedMessage({
   return `The stored ${noun} was approved for ${savedFor}, and this manifest would send it to ${sendsTo}. A ${noun} only goes where the user gave it: ask for it again with ${TOOL_NAMES.connectApp}.`;
 }
 
+/** What a person is told where an app's setup no longer goes to the address their card or page `showed`. */
+export function pointsElsewhereMessage(
+  manifest: AppManifest,
+  showed: string,
+): string {
+  return `The app now points at ${credentialOrigin(manifest)} instead of ${showed}. Check the new address before going on.`;
+}
+
+/** Keys to test before they are kept, with the address the person gave them for: they go to no other. */
+export interface TriedKeys {
+  keys: GivenKey[];
+  origin: string;
+}
+
 export type AppKeysLookup =
   | { kind: "moved"; savedFor: string; sendsTo: string }
   | { kind: "missing"; labels: string[] }
@@ -35,13 +49,13 @@ export type AppKeysLookup =
  * The app's stored keys for the manifest as it stands, or why there are none
  * to send: one never stored, or one stored for an origin the manifest no
  * longer names. `trying` stands in for the stored ones it names, for a test
- * of keys before they are kept.
+ * of keys before they are kept, and is held to its origin as they are.
  */
 export async function lookupAppKeys(
   apps: Pick<WorkspaceAppsConfig, "getCredentials">,
   slug: string,
   manifest: AppManifest,
-  { trying = [] }: { trying?: GivenKey[] } = {},
+  { trying }: { trying?: TriedKeys | undefined } = {},
 ): Promise<AppKeysLookup> {
   const stored = await apps.getCredentials(slug);
   const origin = credentialOrigin(manifest);
@@ -50,17 +64,18 @@ export async function lookupAppKeys(
   let isMissing = false;
   for (const { label, placement } of appKeySlots(manifest)) {
     const named = (key: { label?: string | undefined }) => key.label === label;
-    const given = trying.find(named);
-    const kept = stored.find(named);
-    if (given) {
-      keys.push({ placement, value: given.value });
-    } else if (kept === undefined) {
+    const given = trying?.keys.find(named);
+    const key =
+      trying && given
+        ? { origin: trying.origin, value: given.value }
+        : stored.find(named);
+    if (key === undefined) {
       isMissing = true;
       labels.push(...(label === undefined ? [] : [label]));
-    } else if (kept.origin === origin) {
-      keys.push({ placement, value: kept.value });
+    } else if (key.origin === origin) {
+      keys.push({ placement, value: key.value });
     } else {
-      return { kind: "moved", savedFor: kept.origin, sendsTo: origin };
+      return { kind: "moved", savedFor: key.origin, sendsTo: origin };
     }
   }
   return isMissing ? { kind: "missing", labels } : { keys, kind: "ok" };

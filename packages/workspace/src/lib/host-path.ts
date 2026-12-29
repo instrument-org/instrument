@@ -119,11 +119,13 @@ export function storedAccents(hostPath: string): string {
     if (
       stored === undefined ||
       name === undefined ||
-      composedPath(stored) !== composedPath(name)
+      foldPath(stored) !== foldPath(name)
     ) {
       break;
     }
-    names[names.length - back] = stored;
+    if (composedPath(stored) === composedPath(name)) {
+      names[names.length - back] = stored;
+    }
   }
   return names.join("/");
 }

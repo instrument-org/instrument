@@ -21,6 +21,7 @@ import {
   hasNoKeyStored,
   lookupAppKeys,
   redactorFor,
+  type TriedKeys,
 } from "./credential-origin";
 import {
   type ApiAppManifest,
@@ -31,7 +32,7 @@ import {
 import { clientRefused, listMcpTools } from "./mcp/client";
 import { withAppMcpClient } from "./mcp/run";
 import { mcpAuthProviderForCommand } from "./mcp/tool-auth";
-import { bearerKey, type GivenKey, type PlacedKey } from "./keys";
+import { bearerKey, type PlacedKey } from "./keys";
 import { credentialOrigin } from "./origin-bound";
 import { performSignedInRequest } from "./api-oauth";
 import { SignInNeededError } from "./sign-in-needed-error";
@@ -132,7 +133,7 @@ export async function runAppTest({
    * connection as it stands, since the stored keys are the ones the app still
    * has: a caller that keeps one that passed records it.
    */
-  trying?: GivenKey[];
+  trying?: TriedKeys;
 }): Promise<AppTestReport> {
   const checks: AppTestCheck[] = [];
   const report = () => ({

@@ -212,7 +212,7 @@ describe("an API app's key", () => {
       personData: {},
       signal: AbortSignal.timeout(10_000),
       slug,
-      trying: [{ value: "wrong-key" }],
+      trying: { keys: [{ value: "wrong-key" }], origin: approved.origin },
     });
 
     expect(report).toMatchObject({ keyRefused: true, passed: false });
@@ -254,10 +254,25 @@ describe("an API app's key", () => {
       personData: {},
       signal: AbortSignal.timeout(10_000),
       slug,
-      trying: [{ value: "n3w" }],
+      trying: { keys: [{ value: "n3w" }], origin: approved.origin },
     });
 
     expect(report.passed).toBe(false);
+  });
+
+  it("goes only to the address it was given for while it is tried", async () => {
+    await putApp(slug, "Keyed", manifestAt(elsewhere.origin));
+
+    const report = await runAppTest({
+      apps,
+      personData: {},
+      signal: AbortSignal.timeout(10_000),
+      slug,
+      trying: { keys: [{ value: "n3w" }], origin: approved.origin },
+    });
+
+    expect(report.passed).toBe(false);
+    expect(elsewhere.authorizations).toEqual([]);
   });
 
   it("is not sent once the manifest points at another origin", async () => {
@@ -367,7 +382,7 @@ describe("the account an API's test names", () => {
       personData: {},
       signal: AbortSignal.timeout(10_000),
       slug,
-      trying: [{ value: KEY }],
+      trying: { keys: [{ value: KEY }], origin: service.origin },
     });
 
     expect(report).toMatchObject({ account: "sam@example.com", passed: true });
@@ -405,7 +420,12 @@ describe("an MCP app's sign-in", () => {
     await putApp(slug, "Signed in", manifestAt(approved.origin));
 
     const report = await testApp(slug);
-    const begun = await startSignIn({ apps, opensIn: "app", slug });
+    const begun = await startSignIn({
+      apps,
+      opensIn: "app",
+      origin: approved.origin,
+      slug,
+    });
 
     expect(report.passed).toBe(true);
     expect(begun._unsafeUnwrap()).toEqual({ kind: "connected" });
@@ -416,7 +436,12 @@ describe("an MCP app's sign-in", () => {
     await putApp(slug, "Signed in", manifestAt(elsewhere.origin));
 
     const report = await testApp(slug);
-    const begun = await startSignIn({ apps, opensIn: "app", slug });
+    const begun = await startSignIn({
+      apps,
+      opensIn: "app",
+      origin: elsewhere.origin,
+      slug,
+    });
 
     expect(report.checks.find((check) => check.name === "credential")).toEqual({
       detail: `The stored sign-in was approved for ${approved.origin}, and this manifest would send it to ${elsewhere.origin}. A sign-in only goes where the user gave it: ask for it again with connect_app.`,

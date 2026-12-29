@@ -32,7 +32,7 @@ import {
   type SupervisedEnd,
   HostSupervisor,
 } from "./workspace-host-supervisor";
-import { noteEndByApp, takeEndByApp } from "./process-ends-by-app";
+import { noteEndByApp } from "./process-ends-by-app";
 
 /** The host's own lines: what it writes to stderr. */
 const hostLog = createScopedLogger("workspaceHost");
@@ -288,7 +288,6 @@ function connectHost({
     }
     isEnded = true;
     clearTimeout(settleTimer);
-    takeEndByApp(serviceName);
     app.off("child-process-gone", onGone);
     port.close();
     const said = gone ?? { exitCode: exitCode ?? null, reason: "exited" };

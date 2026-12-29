@@ -1,4 +1,3 @@
-import { type PopupEvent } from "@/shared/browser";
 import { browserTargetOf, StoreId } from "@instrument-org/workspace/client";
 import { onTestFinished, expect, it, vi } from "vitest";
 
@@ -93,30 +92,66 @@ it("stands a picture behind a popup for a picture of the window, with the popup 
   expect(page.place.mock.lastCall).toEqual([{ bounds: slot, targetId }]);
 });
 
-it("pictures the page again as Find in Page moves on under its bar", async () => {
-  const cover = await showPopup();
-  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
-    new DOMRect(500, 0, 300, 60),
-  );
-  const bar = document.createElement("div");
-  bar.setAttribute("role", "dialog");
-  document.body.append(bar);
+/** Puts a layer of the window's own up over the page until the test ends. */
+function putUp(layer: { attribute: [string, string]; at: DOMRect }) {
+  const element = document.createElement("div");
+  element.setAttribute(...layer.attribute);
+  element.getBoundingClientRect = () => layer.at;
+  document.body.append(element);
   onTestFinished(() => {
-    bar.remove();
-    vi.restoreAllMocks();
+    element.remove();
   });
-  await vi.waitFor(() => {
-    expect(cover.style.display).toBe("block");
-  });
+  return element;
+}
 
-  page.looks = "found";
-  page.tell({
-    detail: {
-      result: { activeMatchOrdinal: 1, finalUpdate: true, matches: 1 },
-    },
-    name: "found-in-page",
-  } satisfies PopupEvent);
-  await vi.waitFor(() => {
-    expect(cover.style.backgroundImage).toContain("found");
+it("starts the page below the find card, still in use, and gives it the whole slot back after", async () => {
+  const cover = await showPopup();
+  const card = putUp({
+    attribute: ["data-page-find", ""],
+    at: new DOMRect(500, 8, 300, 44),
   });
+  await vi.waitFor(() => {
+    expect(page.place.mock.lastCall).toEqual([
+      { bounds: { height: 540, width: 800, x: 0, y: 60 }, targetId },
+    ]);
+  });
+  expect(cover.style.display).toBe("none");
+  card.remove();
+  await vi.waitFor(() => {
+    expect(page.place.mock.lastCall).toEqual([{ bounds: slot, targetId }]);
+  });
+});
+
+it.each([
+  ["a dialog", ["role", "dialog"]],
+  ["a tooltip on one of the window's layers", ["class", "z-(--layer-menu)"]],
+] as [string, [string, string]][])(
+  "stands a picture in for the page under %s",
+  async (_name, attribute) => {
+    const cover = await showPopup();
+    putUp({ attribute, at: new DOMRect(100, 0, 90, 30) });
+    await vi.waitFor(() => {
+      expect(cover.style.display).toBe("block");
+    });
+    expect(page.place.mock.lastCall).toEqual([{ bounds: null, targetId }]);
+  },
+);
+
+it("leaves the page live under a layer that is mounted but clear, as the zoom pill is between uses", async () => {
+  const cover = await showPopup();
+  putUp({
+    attribute: ["class", "z-(--layer-menu)"],
+    at: new DOMRect(100, 100, 90, 30),
+  }).style.opacity = "0";
+  putUp({
+    attribute: ["data-page-find", ""],
+    at: new DOMRect(500, 8, 300, 44),
+  });
+  // Placed again with both up, below the find card.
+  await vi.waitFor(() => {
+    expect(page.place.mock.lastCall).toEqual([
+      { bounds: { height: 540, width: 800, x: 0, y: 60 }, targetId },
+    ]);
+  });
+  expect(cover.style.display).toBe("none");
 });

@@ -33,7 +33,8 @@ import type { GuestEventMap, GuestHandle } from "./guest-handle";
  * press over it, so while a menu, a dialog or anything else of the window's
  * own floats over the slot, or the slot takes no presses (a tab or the
  * gutter held, a modal layer open), the view hides and a picture of the page
- * stands in its place.
+ * stands in its place. The find card and toasts leave the page in use, so it
+ * starts below those instead (`BARS`).
  */
 
 /** In the window's px, as the pool of pages is (`browser-pool.ts`). */
@@ -78,9 +79,21 @@ const popupTargets = new Set<BrowserTargetId>();
 let nextClaimOrder = 0;
 
 // Anything of the window's own that floats over the page: Radix's menus,
-// popovers and selects, dialogs, and toasts.
+// popovers and selects, dialogs, and whatever a class puts on one of the
+// window's layers (`WINDOW_LAYERS` in window-layers.ts).
 const FLOATING_LAYERS =
-  "[data-radix-popper-content-wrapper], [role=dialog], [role=alertdialog], [data-toast]";
+  '[data-radix-popper-content-wrapper], [role=dialog], [role=alertdialog], [class*="z-(--layer-"]';
+
+// What floats at the top of the page while the person goes on using it: the
+// find card and toasts. The view starts below them, as a browser's page does
+// below its find bar, rather than standing still as a picture.
+const BARS = "[data-page-find], [data-toast]";
+
+/** The space between a bar and the page below it, in the window's px. */
+const BAR_GAP = 8;
+
+/** The most of the page bars may take, over which a picture stands in for it. */
+const BARS_AT_MOST = 0.5;
 
 const RECONNECT_DELAY_MS = 1000;
 
@@ -249,10 +262,31 @@ function overlaps(a: DOMRect, b: Bounds) {
   );
 }
 
+/** Whether a layer shows: the zoom pill stays mounted, clear, between uses. */
+function isSeen(layer: Element) {
+  const { opacity, visibility } = getComputedStyle(layer);
+  return visibility !== "hidden" && opacity !== "0";
+}
+
 function isCovered(bounds: Bounds) {
-  return [...document.querySelectorAll(FLOATING_LAYERS)].some((layer) =>
-    overlaps(layer.getBoundingClientRect(), bounds),
+  return [...document.querySelectorAll(FLOATING_LAYERS)].some(
+    (layer) => isSeen(layer) && overlaps(layer.getBoundingClientRect(), bounds),
   );
+}
+
+/** The part of the slot below the bars over it, or null with next to none left. */
+function belowBars(bounds: Bounds): Bounds | null {
+  let { y } = bounds;
+  for (const bar of document.querySelectorAll(BARS)) {
+    const box = bar.getBoundingClientRect();
+    if (overlaps(box, bounds)) {
+      y = Math.max(y, Math.ceil(box.bottom * pageZoom()) + BAR_GAP);
+    }
+  }
+  const taken = y - bounds.y;
+  return taken > bounds.height * BARS_AT_MOST
+    ? null
+    : { ...bounds, height: bounds.height - taken, y };
 }
 
 function sameBounds(a: Bounds | null, b: Bounds | null) {
@@ -322,10 +356,12 @@ function place(popup: Popup) {
     width: inPage(bounds.width),
     zIndex: String(claim?.layer ?? 0),
   } satisfies Partial<CSSStyleDeclaration>);
-  if (claim?.takesPointer !== false && !isCovered(bounds)) {
+  const free = belowBars(bounds);
+  if (free && claim?.takesPointer !== false && !isCovered(free)) {
     popup.covered = false;
     popup.cover.style.display = "none";
-    tellMain(popup, bounds);
+    popup.cover.style.top = inPage(free.y - bounds.y);
+    tellMain(popup, free);
     return;
   }
   if (popup.covered) {
@@ -504,7 +540,7 @@ export function initPopupPool(): () => void {
   // the whole document is watched, read once a frame at most and only while
   // a slot shows a popup.
   let frame: null | number = null;
-  const observer = new MutationObserver(() => {
+  const placeSoon = () => {
     if (frame !== null || ![...popups.values()].some((popup) => popup.shown)) {
       return;
     }
@@ -512,8 +548,12 @@ export function initPopupPool(): () => void {
       frame = null;
       replaceAll();
     });
-  });
+  };
+  const observer = new MutationObserver(placeSoon);
   observer.observe(document.body, { childList: true, subtree: true });
+  // A layer that moves into place is measured again once it stands there.
+  document.addEventListener("animationend", placeSoon, { signal });
+  document.addEventListener("transitionend", placeSoon, { signal });
 
   async function run() {
     while (!controller.signal.aborted) {
@@ -544,11 +584,6 @@ export function initPopupPool(): () => void {
               event.name === "dom-ready"
             ) {
               popup.load = nextLoad(popup.load, { type: event.name });
-            } else if (event.name === "found-in-page" && popup.covered) {
-              // The find bar stands over the page, so what it found, marked
-              // and scrolled to, shows only in a new picture. A hidden page
-              // draws when it is pictured, so the first can be a frame old.
-              void takePicture(popup).then(() => takePicture(popup));
             }
             emit(popup, event.name, event.detail);
           }

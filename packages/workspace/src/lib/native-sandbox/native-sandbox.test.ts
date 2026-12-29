@@ -18,6 +18,7 @@ import { execa } from "execa";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import {
+  appNativeReach,
   type NativeReach,
   bwrapArgs,
   bwrapAvailable,
@@ -31,7 +32,12 @@ import {
 import { bwrapCommand } from "./bwrap";
 import { inheritedEnv } from "../native-env";
 import { REACHABLE_APPS } from "../permissions/apps";
-import { reachOf, type Rule } from "../permissions/rules";
+import {
+  permissionSettingsOf,
+  reachOf,
+  type Rule,
+  rulesFor,
+} from "../permissions/rules";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { runtimeLayout } from "../runtime-dir";
 import { workspacePlaces } from "../workspace-places";
@@ -719,6 +725,58 @@ describe.runIf(seatbeltAvailable())(
         expect(await append(wholeHome, target)).toBe(result);
       },
     );
+  },
+);
+
+describe.runIf(seatbeltAvailable())(
+  "the folder Messages keeps its history in, on this Mac",
+  () => {
+    const home = realpathSync(
+      mkdtempSync(path.join(os.tmpdir(), "native-sandbox-messages-")),
+    );
+    const folder = path.join(home, "Library", "Messages");
+    const beside = path.join(home, "Library", "Mail");
+    for (const each of [folder, beside]) {
+      mkdirSync(each, { recursive: true });
+      writeFileSync(path.join(each, "chat.db"), "history");
+    }
+
+    afterAll(() => {
+      rmSync(home, { force: true, recursive: true });
+    });
+
+    async function cat(reach: NativeReach | undefined, file: string) {
+      if (!reach) {
+        throw new Error("expected a reach to hold the command to");
+      }
+      const spawned = wrapNativeCommand("/bin/cat", [file], reach);
+      const { exitCode, stdout } = await execa(spawned.file, argsOf(spawned), {
+        reject: false,
+      });
+      return exitCode === 0 ? stdout : "refused";
+    }
+
+    it("is closed to a chat's command with other apps' files allowed", async () => {
+      const { rules } = rulesFor({
+        home,
+        settings: permissionSettingsOf({ places: { appFiles: "allow" } }),
+      });
+      const reach = reachOver(home, rules);
+      expect(await cat(reach, path.join(beside, "chat.db"))).toBe("history");
+      expect(await cat(reach, path.join(folder, "chat.db"))).toBe("refused");
+    });
+
+    it("is closed to a command the app starts outside any chat", async () => {
+      vi.stubEnv("HOME", home);
+      usePlaces({ nativeSandbox: true });
+      try {
+        const reach = appNativeReach();
+        expect(await cat(reach, path.join(beside, "chat.db"))).toBe("history");
+        expect(await cat(reach, path.join(folder, "chat.db"))).toBe("refused");
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
   },
 );
 

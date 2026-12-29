@@ -4,6 +4,7 @@ import path from "node:path";
 import { AsyncLocalStorage } from "node:async_hooks";
 
 import { type AppService } from "../permissions/apps";
+import { appleAppFoldersIn } from "../permissions/ask-target";
 import { placePaths } from "../permissions/places";
 import { reachOf, type Rules } from "../permissions/rules";
 import { workspacePlaces } from "../workspace-places";
@@ -79,13 +80,17 @@ export function appNativeReach(
 
 /**
  * The paths a native command may not read or write when nothing narrower
- * applies: the passwords and sign-ins place, as the built-in rules spell it.
+ * applies: the passwords and sign-ins place, as the built-in rules spell it,
+ * and on a Mac the folders of the Apple apps whose tools read them.
  */
 function credentialPlaces(home = os.homedir()): string[] {
   const passwords = placePaths(home).find((place) => place.id === "passwords");
   return [
     ...(passwords?.paths ?? []),
     ...(passwords?.closedUnlessAllowed ?? []),
+    ...(process.platform === "darwin"
+      ? appleAppFoldersIn(home).map((folder) => folder.path)
+      : []),
   ];
 }
 

@@ -26,7 +26,7 @@ import { StoreId } from "../../schemas/store-id";
 import { listFolder } from "../chat/folder-look";
 import { accountCanWrite } from "./account-can-write";
 import { closedNote, folderAsk, ruleRefusal, rulesFs } from "./rules-fs";
-import { type Rule, type Rules, rulesFor } from "./rules";
+import { permissionSettingsOf, type Rule, type Rules, rulesFor } from "./rules";
 
 vi.mock(import("../chat/folder-look"), () => ({ listFolder: vi.fn() }));
 
@@ -496,6 +496,19 @@ it("says why each kind of closed path is closed", () => {
       { denied: true, level: "never", path: "/h/D", source: "grant" },
     ],
     ["read-only", { level: "readOnly", path: "/h/S", source: "system" }],
+    [
+      "an Apple app's",
+      {
+        appleApp: {
+          folder: "Library/Messages",
+          name: "Messages",
+          server: "apple-messages",
+        },
+        level: "never",
+        path: "/h/Library/Messages",
+        source: "system",
+      },
+    ],
     ["runs at login", { level: "never", path: "/h/.zshrc", source: "system" }],
     [
       "closed in Settings",
@@ -516,6 +529,7 @@ it("says why each kind of closed path is closed", () => {
     ),
   ).toMatchInlineSnapshot(`
     {
+      "an Apple app's": "/h/x is in the folder Messages keeps its data in, which no command reads or changes, whatever the person's settings; don't look for another way in. The Messages app is the way to what is in it: \`instrument app tools apple-messages\` lists what it can do, and \`connect_app\` asks the person to connect it where it isn't connected. For a file in there the app can't give you, ask the person to attach it.",
       "closed in Settings": "/h/x is marked Not allowed in Settings › Permissions. Only they can change that setting. Don't look for another way in.",
       "not now": "/h/x: the person said not now to this folder in this chat. Don't look for another way in.",
       "read-only": "/h/x is read-only. Copy what you need out of it and change the copy.",
@@ -523,6 +537,23 @@ it("says why each kind of closed path is closed", () => {
     }
   `);
 });
+
+it.runIf(process.platform === "darwin")(
+  "puts up no card for the folder Messages keeps its history in",
+  () => {
+    const home = homeWith("Library");
+    mkdirSync(nodePath.join(home, "Library", "Messages"));
+    const asked = folderAsk({
+      hostPath: nodePath.join(home, "Library", "Messages"),
+      rules: rulesFor({ home, settings: permissionSettingsOf({}) }),
+      shown: (hostPath) => hostPath,
+    });
+    expect(asked).toMatchObject({
+      refusal: expect.stringContaining("app tools apple-messages"),
+      why: "Chats can only read this through Messages in Apps.",
+    });
+  },
+);
 
 // A word the shell expanded wrongly can leave the backslashes that kept its
 // quoted characters literal in a path. The person reads that spelling as

@@ -7,6 +7,7 @@ import { AbsolutePathSchema } from "../../schemas/paths";
 import { SYSTEM_DRIVE } from "../disk-root";
 import {
   folderToAskFor,
+  openFolder,
   permissionSettingsOf,
   reachOf,
   type Rules,
@@ -137,6 +138,98 @@ describe.runIf(process.platform === "darwin")("reachOf on a Mac", () => {
     ["write", `/System/Volumes/Data${home}/notes.md`, "ask"],
   ] as const)("%s %s by its Data-volume path is %s", (op, target, level) => {
     expect(reachOf(rules, target, op).level).toBe(level);
+  });
+
+  describe("an Apple app's folder its tools read", () => {
+    const messages = `${home}/Library/Messages`;
+    const memos = `${home}/Library/Group Containers/group.com.apple.VoiceMemos.shared`;
+    const at = (path: string) => ({
+      addedAt: new Date(0),
+      level: "allow" as const,
+      path: AbsolutePathSchema.parse(path),
+    });
+
+    it.each([
+      ["as installed", settings],
+      [
+        "with other apps' files allowed",
+        { ...settings, places: { appFiles: "allow" as const } },
+      ],
+      [
+        "with every folder used without asking",
+        { ...settings, dangerouslyAllowEveryFolder: true },
+      ],
+      [
+        "with the folder allowed in Settings",
+        { ...settings, folders: [at(messages), at(memos)] },
+      ],
+      [
+        "with a folder in it allowed in Settings",
+        {
+          ...settings,
+          folders: [at(`${messages}/Attachments`), at(`${memos}/Recordings`)],
+        },
+      ],
+    ])("is closed %s", (_when, given) => {
+      const held = rulesFor({ home, settings: given });
+      expect(
+        [
+          messages,
+          `${messages}/chat.db`,
+          `/System/Volumes/Data${messages}/chat.db`,
+          `${messages}/Attachments/a/photo.heic`,
+          `${memos}/Recordings/a.m4a`,
+        ].map((path) => reachOf(held, path, "read").level),
+      ).toEqual(["never", "never", "never", "never", "never"]);
+    });
+
+    it("is closed to a folder granted in the chat or held by its project", () => {
+      const held = rulesFor({
+        extraAllows: [`${memos}/Recordings`],
+        grants: [
+          {
+            grantedAt: new Date(0),
+            path: AbsolutePathSchema.parse(`${messages}/Attachments`),
+            source: "card",
+          },
+        ],
+        home,
+        settings,
+      });
+      expect(reachOf(held, `${messages}/Attachments/a`, "read").level).toBe(
+        "never",
+      );
+      expect(reachOf(held, `${memos}/Recordings/a.m4a`, "read").level).toBe(
+        "never",
+      );
+    });
+
+    it("stays closed to a folder opened while a command runs", () => {
+      const held = rulesFor({ home, settings });
+      openFolder(held, messages);
+      expect(reachOf(held, `${messages}/chat.db`, "read").level).toBe("never");
+    });
+
+    it("opens the one file the person sent, and nothing beside it", () => {
+      const held = rulesFor({
+        grants: [
+          {
+            grantedAt: new Date(0),
+            kind: "file",
+            path: AbsolutePathSchema.parse(`${messages}/Attachments/a.heic`),
+            source: "attached",
+          },
+        ],
+        home,
+        settings,
+      });
+      expect(
+        reachOf(held, `${messages}/Attachments/a.heic`, "read").level,
+      ).toBe("allow");
+      expect(
+        reachOf(held, `${messages}/Attachments/b.heic`, "read").level,
+      ).toBe("never");
+    });
   });
 
   it("turns asks into allows without asking but sign-ins', never never", () => {

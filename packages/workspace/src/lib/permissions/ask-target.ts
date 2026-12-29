@@ -23,10 +23,20 @@ const APPLE_APP_FOLDERS = [
   },
 ] as const;
 
+export type AppleAppFolder = (typeof APPLE_APP_FOLDERS)[number];
+
+/** Each of those folders in `home`, with the app it belongs to. */
+export function appleAppFoldersIn(
+  home: string,
+): { app: AppleAppFolder; path: string }[] {
+  return APPLE_APP_FOLDERS.map((app) => ({
+    app,
+    path: `${home}/${app.folder}`,
+  }));
+}
+
 /** The Apple app whose folder `hostPath` is, or is in, where the app's tools read it. */
-export function appleAppFolderOf(
-  hostPath: string,
-): (typeof APPLE_APP_FOLDERS)[number] | undefined {
+export function appleAppFolderOf(hostPath: string): AppleAppFolder | undefined {
   return APPLE_APP_FOLDERS.find(({ folder }) =>
     `${hostPath}/`.includes(`/${folder}/`),
   );

@@ -64,8 +64,8 @@ export function macosKeepsOut(hostPath: string): boolean {
 
 /**
  * Apple's own apps' storage, which macOS keeps from every other app without
- * asking the person. The app offers a way into the folders its tools read
- * alone (`appleAppFolderOf`), on the card those tools put up. Another app's
+ * asking the person. Two of them open to the tools of the app they belong to
+ * and never to a chat (`appleAppFoldersIn`). Another app's
  * container is left to its card: macOS may ask about that one.
  */
 const APPLE_STORAGE =

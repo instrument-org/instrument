@@ -37,6 +37,7 @@ import {
   type Rules,
 } from "./rules";
 import { PERMISSION_LEVEL_WORDS } from "../screen-words";
+import { APP_COMMAND } from "../../model-text/commands/app-command";
 import { TOOL_NAMES } from "../../tools/name";
 import { PERMISSIONS_UNREAD, PERMISSIONS_UNREAD_WHY } from "./permissions-file";
 import { placePaths } from "./places";
@@ -302,6 +303,11 @@ function closedWhy(reach: Reach): { inSettings?: true; why?: string } {
   if (rule?.appData) {
     return { why: `That's where ${APP_NAME} keeps its own data.` };
   }
+  if (rule?.appleApp) {
+    return {
+      why: `Chats can only read this through ${rule.appleApp.name} in Apps.`,
+    };
+  }
   if (rule?.denied) {
     return { why: "You said not now to this folder in this chat." };
   }
@@ -337,6 +343,10 @@ export function closedNote(reach: Reach, shown: string): string {
   const rule = reach.rule;
   if (rule?.appData) {
     return `${shown} is ${APP_NAME}'s own data, which no command reads or changes; don't look for another way in. Your work folder ($${FOLDER_VARIABLES.work}) and their Files folder ($${FOLDER_VARIABLES.files}) stay open to you, and a file the person sent is read where they keep it.`;
+  }
+  if (rule?.appleApp) {
+    const { name, server } = rule.appleApp;
+    return `${shown} is in the folder ${name} keeps its data in, which no command reads or changes, whatever the person's settings; don't look for another way in. The ${name} app is the way to what is in it: \`${APP_COMMAND.name} tools ${server}\` lists what it can do, and \`${TOOL_NAMES.connectApp}\` asks the person to connect it where it isn't connected. For a file in there the app can't give you, ask the person to attach it.`;
   }
   if (rule?.denied) {
     return `${shown}: the person said not now to this folder in this chat. Don't look for another way in.`;

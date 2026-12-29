@@ -80,6 +80,7 @@ function page(isolated: Promise<unknown>, children: (main: Frame) => Frame[]) {
 
 afterEach(() => {
   guest.documents.clear();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -94,6 +95,17 @@ describe("windowCamera.frame", () => {
       width: 2,
     });
     expect(await windowCamera.frame(captured?.frameId ?? "")).toBe(undefined);
+  });
+
+  it("gives the frame of a window that has closed since", async () => {
+    const captured = await windowCamera.capture(1);
+    vi.spyOn(shown.window, "getContentBounds").mockImplementation(() => {
+      throw new TypeError("Object has been destroyed");
+    });
+    expect(await windowCamera.frame(captured?.frameId ?? "")).toMatchObject({
+      scale: 2,
+      width: 2,
+    });
   });
 
   it("lets go of a frame never given", async () => {

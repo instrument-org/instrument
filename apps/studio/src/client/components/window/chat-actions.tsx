@@ -74,8 +74,8 @@ export function chatMenuGroups(actions: RowAction[]) {
  * since each happens there: renaming it in its title's field, filing it
  * from the project picker (left out where the menu files it from a submenu
  * of its own), and asking before it is deleted, then Schedule…
- * (`useScheduleInBox`). Every menu of a chat lists
- * them from here, beside `useChatActionsFor`'s.
+ * (`useScheduleInBox`). An open chat's menus, its title's and its tab's,
+ * list them from here, beside `useChatActionsFor`'s.
  */
 export function chatHeadActions({
   isFiled = false,

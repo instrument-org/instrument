@@ -242,6 +242,49 @@ describe("a group of two chats", () => {
   );
 });
 
+describe("the row of the group on screen", () => {
+  it.each([
+    ["a reply landing under the user", false, 0],
+    ["a mark the user set", true, 1],
+  ])("shows %s with unreadByUser %s as %d dots", (_, unreadByUser, dots) => {
+    const id = ChatIdSchema.parse("2026-09-16-plan-the-garden");
+    const tab: WindowTab = {
+      group: "group:a",
+      href: chatHref(id),
+      id: "screen-1",
+      kind: "screen",
+    };
+    const chat: Chat = {
+      archived: false,
+      firstAsk: "Plan the garden",
+      holds: { apps: [], files: [], sites: [] },
+      id,
+      lastUserMessageAt: 0,
+      messageCount: 0,
+      sessionId: StoreId.newSessionId(),
+      starred: false,
+      status: "idle",
+      title: "Plan the garden",
+      titleByApp: true,
+      unread: true,
+      unreadByUser,
+      working: false,
+    };
+    renderWithProviders(
+      <RowSourcesContext value={{ chats: [chat], drafts: [] }}>
+        <GroupRowLines
+          chatTitles={new Map()}
+          isOnScreen
+          sides={[{ tabs: [tab], up: tab }]}
+        />
+      </RowSourcesContext>,
+    );
+    expect(document.querySelectorAll('[data-chat-mark="unread"]').length).toBe(
+      dots,
+    );
+  });
+});
+
 describe("the time under a chat's icon", () => {
   const leadId = ChatIdSchema.parse("2026-09-16-plan-the-garden");
   const otherId = ChatIdSchema.parse("2026-09-17-order-the-seeds");

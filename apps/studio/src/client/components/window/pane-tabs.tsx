@@ -25,7 +25,7 @@ import {
 } from "./chat-tab-menu";
 import { chatListOptions } from "./chat-list-query";
 import { ChatMarkIcon, chatStateIcon } from "./chat-mark";
-import { type Chat, type Project } from "./chats";
+import { type Chat, isShownUnread, type Project } from "./chats";
 import { ShellContext } from "./shell-context";
 import { useTasksOf } from "./child-tasks-query";
 import { useComputerVolumes, useKnownICloudApps } from "./computer-volumes";
@@ -276,12 +276,9 @@ export function PaneTabs({
         />
       );
     } else {
-      // A chat's tab wears its dot while it is not the tab up on this side.
       icon = (
         <ChatMarkIcon
-          isUnread={
-            chat !== undefined && tab.id !== chosenId && listed?.unread === true
-          }
+          isUnread={isShownUnread(listed, { isUp: tab.id === chosenId })}
           isWorking={isScreenWorking}
           icon={
             chatStateIcon(listed, "size-3.5 shrink-0") ?? (

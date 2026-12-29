@@ -272,13 +272,19 @@ describe("PaneTabs", () => {
   });
 
   // As a window's tab on the earlier strip wears its chat's state: the
-  // shimmer and the asking bubble wherever the tab stands, the dot only on a
-  // tab behind.
+  // shimmer and the asking bubble wherever the tab stands, the dot on a
+  // tab behind, or on the tab up for a mark the user set.
   it.each<[string, Partial<Chat>, boolean, ReturnType<typeof lookOf>]>([
     ["at work, behind", { status: "working", working: true }, false, "shimmer"],
     ["at work, up", { status: "working", working: true }, true, "shimmer"],
     ["unread, behind", { unread: true }, false, "unread"],
     ["unread, up", { unread: true }, true, "plain"],
+    [
+      "marked unread by the user, up",
+      { unread: true, unreadByUser: true },
+      true,
+      "unread",
+    ],
     ["asking, behind", { status: "waiting", working: true }, false, "asking"],
     ["asking, up", { status: "waiting", working: true }, true, "asking"],
     [

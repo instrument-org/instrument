@@ -47,7 +47,7 @@ function useIsUnreadInSidebar(): boolean {
   return isUnreadInGroups({
     groupUp,
     groups: open.map(({ group }) => ({ group, layout: layoutOf(group) })),
-    unread: new Set(chats.filter((chat) => chat.unread).map((chat) => chat.id)),
+    chats,
   });
 }
 

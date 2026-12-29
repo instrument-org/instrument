@@ -18,7 +18,7 @@ import { useAppsBySlug } from "./apps-by-slug";
 import { ChatMarkIcon, isAtWork } from "./chat-mark";
 import { ProjectWords } from "./chat-row";
 import { ChatTime } from "./chat-time";
-import { type Project } from "./chats";
+import { isShownUnread, type Project } from "./chats";
 import { ProjectMark } from "./project-mark";
 import { FadeTitle } from "./fade-title";
 import {
@@ -128,7 +128,7 @@ export function GroupRowLines({
   /** The tab held for the group to go by (`GroupOwn.lead`); none for one that is not open. */
   held?: string | undefined;
   isCloseShown?: boolean;
-  /** Whether the group is up: the tabs in front then wear no unread dot, as in their strips. */
+  /** Whether the group is up: the tabs in front then show only an unread mark the user set, as in their strips. */
   isOnScreen: boolean;
   /** Whether the lead chat's time stands under its mark (`ChatTime`). */
   isTimeShown?: boolean;
@@ -219,9 +219,9 @@ export function GroupRowLines({
     side.tabs.some((tab) => isAtWork(chatOf(chatOfTab(tab)))),
   );
   const stateOf = (chatId: ChatId | undefined, tab: WindowTab) => {
-    const isSeen = isOnScreen && sides.some((side) => side.up.id === tab.id);
+    const isUp = isOnScreen && sides.some((side) => side.up.id === tab.id);
     return {
-      isUnread: chatOf(chatId)?.unread === true && !isSeen,
+      isUnread: isShownUnread(chatOf(chatId), { isUp }),
       isWorking: tab.id === lead.id && isGroupWorking,
     };
   };

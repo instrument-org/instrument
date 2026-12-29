@@ -479,6 +479,18 @@ export function chatTabMark(
   );
 }
 
+/**
+ * Whether a chat's tab or its group's row shows it unread. Up in front, a
+ * reply that lands is being read, so only a mark the user set shows there,
+ * until they leave the chat and come back (`readDelay`).
+ */
+export function isShownUnread(
+  chat: Pick<Chat, "unread" | "unreadByUser"> | undefined,
+  { isUp }: { isUp: boolean },
+): boolean {
+  return chat?.unread === true && (!isUp || chat.unreadByUser);
+}
+
 /** Chats by when the user last messaged them, newest first. */
 export function byLastUserMessage<T extends { lastUserMessageAt: number }>(
   chats: T[],

@@ -1,5 +1,5 @@
 import { type WindowTab } from "@/shared/window/window-tab";
-import { type ChatId } from "@instrument-org/workspace/client";
+import { type Chat, isShownUnread } from "./chats";
 import { useLayoutEffect, useRef } from "react";
 
 import { type ScreenNames } from "./screen-presentation";
@@ -92,18 +92,17 @@ export function useGroupLeadUpkeep(
 }
 
 /**
- * Whether a chat in one of the groups has a reply unseen where its sidebar
- * row would show the dot: any tab of a group, but the tabs up in the group on
- * screen, which are seen.
+ * Whether a chat in one of the groups is unread where its sidebar row would
+ * show the dot (`isShownUnread`).
  */
 export function isUnreadInGroups({
   groupUp,
   groups,
-  unread,
+  chats,
 }: {
   groupUp: string | undefined;
   groups: readonly { group: string; layout: GroupLayout }[];
-  unread: ReadonlySet<ChatId>;
+  chats: readonly Pick<Chat, "id" | "unread" | "unreadByUser">[];
 }): boolean {
   return groups.some(({ group, layout }) =>
     (rowSidesOf(layout) ?? []).some((side) =>
@@ -111,8 +110,10 @@ export function isUnreadInGroups({
         const chat = chatOfTab(tab);
         return (
           chat !== undefined &&
-          unread.has(chat) &&
-          !(group === groupUp && side.up.id === tab.id)
+          isShownUnread(
+            chats.find((each) => each.id === chat),
+            { isUp: group === groupUp && side.up.id === tab.id },
+          )
         );
       }),
     ),

@@ -285,8 +285,18 @@ describe("whether the sidebar has a chat with a reply unseen", () => {
       isUnreadInGroups({
         groupUp,
         groups: layouts(tabs, up),
-        unread: new Set([unseen]),
+        chats: [{ id: unseen, unread: true, unreadByUser: false }],
       }),
     ).toBe(expected);
+  });
+
+  it("is so for the tab up when the user marked its chat unread", () => {
+    expect(
+      isUnreadInGroups({
+        chats: [{ id: unseen, unread: true, unreadByUser: true }],
+        groupUp: "a",
+        groups: layouts([chatTab("a1", "a")], { a: "a1" }),
+      }),
+    ).toBe(true);
   });
 });

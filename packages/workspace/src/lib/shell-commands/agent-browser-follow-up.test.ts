@@ -502,6 +502,20 @@ describe("BrowserFollowUp failures", () => {
   });
 });
 
+describe("BrowserFollowUp news", () => {
+  it("tells a line said again and again once, so it leaves room for the others", () => {
+    const followUp = new BrowserFollowUp();
+    for (let click = 0; click < 12; click++) {
+      followUp.noteNews("A menu stayed closed.\n");
+    }
+    followUp.noteNews("A tab was closed.\n");
+    expect(followUp.takeNews("")).toEqual([
+      "A menu stayed closed.",
+      "A tab was closed.",
+    ]);
+  });
+});
+
 describe("BrowserFollowUp own snapshots", () => {
   const PRINTED = [
     '- combobox "Size" [expanded=false, ref=e1]: Medium',

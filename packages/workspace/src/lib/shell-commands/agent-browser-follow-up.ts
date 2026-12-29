@@ -666,7 +666,10 @@ export class BrowserFollowUp {
    * may not show it.
    */
   noteNews(line: string) {
-    this.#news.push(line.trimEnd());
+    const news = line.trimEnd();
+    if (!this.#news.includes(news)) {
+      this.#news.push(news);
+    }
   }
 
   /** What the last read of the page went ahead without, where it did. */

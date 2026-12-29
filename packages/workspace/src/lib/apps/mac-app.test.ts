@@ -58,7 +58,7 @@ import {
 import { bundledMacApp } from "./bundled-mac-app";
 import { AppManifestSchema } from "./manifest";
 import { setUpFromDirectory } from "./set-up";
-import { loadApp, readAppGuide } from "./store";
+import { loadApp, readAppGuide, writeAppGuide } from "./store";
 import { usePlaces } from "../../test/helpers/use-places";
 
 // These are about where a call goes; the guide before a first call is the
@@ -732,6 +732,28 @@ describe("connecting a Mac app from the directory", () => {
     expect(await setUpFromDirectory({ apps, slug: "apple-notes" })).toEqual(
       set,
     );
+  });
+
+  it("says what this build's tools do in a guide an earlier build wrote", async () => {
+    await chatWith("mac-app-old-guide", "apple-mail");
+    const { slug } = (await loadApp("apple-mail"))._unsafeUnwrap();
+    const current = (await readAppGuide(slug)) ?? "";
+    // The guide version 3.0 wrote, and what a chat added to it since.
+    const earlier = `Mail on this Mac. It can't save a message's attachments.
+
+\`instrument app call apple-mail <tool> '<json>'\` runs a tool, and \`instrument app tool apple-mail <tool>\` shows the JSON it takes.
+
+- list_accounts(): Every account added to Mail.
+
+The first time a chat uses Mail, macOS may ask the person. Exit code 2 means macOS keeps Instrument out of Mail.`;
+    await writeAppGuide(slug, `${earlier}\n\nReceipts are in Archive.`);
+    expect(await readAppGuide(slug)).toBe(
+      `${current.trimEnd()}\n\nReceipts are in Archive.\n`,
+    );
+
+    // One a chat wrote over the app's own is its own whole.
+    await writeAppGuide(slug, "Look in Archive first.");
+    expect(await readAppGuide(slug)).toBe("Look in Archive first.\n");
   });
 
   it("hands the agent a Mac app this computer can't run", async () => {

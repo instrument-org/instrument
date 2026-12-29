@@ -570,7 +570,10 @@ describe("a page open in another tab", () => {
     await userEvent.keyboard("{ArrowDown}{Meta>}");
     await expect.element(row).toMatchTextContent(/Open in New Tab↩$/);
     await userEvent.keyboard("{Enter}{/Meta}");
-    expect(openedPages).toHaveBeenLastCalledWith(URL, { gesture: "newTab" });
+    expect(openedPages).toHaveBeenLastCalledWith(URL, {
+      from: { kind: "pick" },
+      gesture: "newTab",
+    });
 
     await userEvent.fill(field, "pricing interc");
     await userEvent.keyboard("{ArrowDown}{Shift>}");

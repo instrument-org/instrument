@@ -8,6 +8,7 @@ import {
   type CSSProperties,
   type MouseEvent,
   type PointerEvent,
+  type ReactNode,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -33,6 +34,7 @@ import { cn } from "@/client/lib/utils";
 
 import { buttonVariants } from "./button";
 import { Spinner } from "./spinner";
+import { ToastChange } from "./toast-change";
 
 // A toast card's width in layout px; the window narrows it
 // when what it stands in is narrower (`window/window-frame.tsx`).
@@ -66,10 +68,9 @@ function KindMark({
   switch (kind) {
     case "error": {
       return (
-        <WarningCircleIcon
-          className={cn("text-(--toast-error)", className)}
-          weight="fill"
-        />
+        <RingedMark className={cn("text-(--toast-error)", className)}>
+          <WarningCircleIcon className="size-full" weight="fill" />
+        </RingedMark>
       );
     }
     case "info": {
@@ -85,10 +86,9 @@ function KindMark({
     }
     case "success": {
       return (
-        <CheckCircleIcon
-          className={cn("text-(--toast-success)", className)}
-          weight="fill"
-        />
+        <RingedMark className={cn("text-(--toast-success)", className)}>
+          <CheckCircleIcon className="size-full" weight="fill" />
+        </RingedMark>
       );
     }
     case "warning": {
@@ -102,6 +102,33 @@ function KindMark({
   }
 }
 
+/** A round mark over the ring that closes into it as its work ends (`ToastChange`), out of sight the rest of the time. */
+function RingedMark({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className: string;
+}) {
+  return (
+    <span className={cn("relative block", className)}>
+      <svg
+        aria-hidden
+        className="absolute inset-0 size-full opacity-0"
+        data-ring=""
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeWidth="24"
+        viewBox="0 0 256 256"
+      >
+        <circle cx="128" cy="128" pathLength="100" r="92" />
+      </svg>
+      {children}
+    </span>
+  );
+}
+
 // A toast is one of two shapes. A title alone, or with a word or two beside
 // it (`isRow`), is one row as wide as its words. Everything else is a card: at
 // its left a picture of what it is about or its kind's mark, in one 36px slot
@@ -110,8 +137,10 @@ function KindMark({
 // words where a sentence needs the width, except Undo, which is short and
 // always in the same place. A card is as wide as its words where nothing
 // stands at its right.
-
-const HUD_TOAST = "toast-hud flex text-[13px]";
+//
+// The card is a box around its face, which has the words and takes the size
+// they need. Shown again under its id, the card eases to its face's new size
+// while the face stands at it already (`ToastChange`), from the right edge.
 
 const PARTS = {
   action:
@@ -487,8 +516,9 @@ function ToastItem({
   const swipe = useSwipe(toast);
   const isStaying = index >= 0;
   const element = useRef<HTMLLIElement>(null);
+  const face = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const node = element.current;
+    const node = face.current;
     if (node) {
       measure(toast.key, node.offsetHeight);
     }
@@ -585,20 +615,8 @@ function ToastItem({
       aria-atomic
       aria-live="off"
       className={cn(
-        HUD_TOAST,
+        "toast-hud flex items-start justify-end text-[13px]",
         isFullWidth ? "w-(--width)" : "w-fit max-w-(--width)",
-        isRow
-          ? cn(
-              "items-center gap-2.5 py-2 pl-3",
-              mark === undefined && "pl-4",
-              toast.kind === "loading" ? "pr-4" : "pr-2",
-            )
-          : cn(
-              "gap-3 p-2.5",
-              areButtonsUnder ? "items-start py-3" : "items-center",
-              !lead && mark === undefined && "pl-4",
-              toast.kind === "loading" && !hasButtons && "pr-3.5",
-            ),
         toast.classNames?.toast,
       )}
       data-front={index === 0}
@@ -624,7 +642,26 @@ function ToastItem({
       tabIndex={0}
       {...swipe}
     >
-      <>
+      <div
+        className={cn(
+          "flex max-w-[inherit] shrink-0",
+          isFullWidth ? "w-(--width)" : "w-max",
+          isRow
+            ? cn(
+                "items-center gap-2.5 py-2 pl-3",
+                mark === undefined && "pl-4",
+                toast.kind === "loading" ? "pr-4" : "pr-2",
+              )
+            : cn(
+                "gap-3 p-2.5",
+                areButtonsUnder ? "items-start py-3" : "items-center",
+                !lead && mark === undefined && "pl-4",
+                toast.kind === "loading" && !hasButtons && "pr-3.5",
+              ),
+        )}
+        data-face=""
+        ref={face}
+      >
         {toast.kind !== "loading" && (
           <button
             aria-label="Close toast"
@@ -696,7 +733,8 @@ function ToastItem({
           )}
         </div>
         {!areButtonsUnder && buttons}
-      </>
+      </div>
+      <ToastChange card={element} toast={toast} />
     </li>
   );
 }

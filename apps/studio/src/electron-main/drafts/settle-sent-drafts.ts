@@ -1,4 +1,5 @@
 import {
+  claimTook,
   type Draft,
   type DraftOp,
   type DraftsSnapshot,
@@ -38,7 +39,10 @@ function senderOf(draft: Draft): string | undefined {
  * until then the local copy can be missing a message another computer
  * wrote, and a draft it sent would read as never sent. Only a draft still as
  * it was found is changed, so one claimed, edited or read anew since is left
- * to its turn's end or the next settling.
+ * to its turn's end or the next settling. One a gone window was sending
+ * (`only`) has no next settling, so it is changed while that window's claim
+ * stands, whatever else of it changed: the last of its files can land
+ * meanwhile.
  *
  * Where `claimedBefore` is given, a draft last updated at or after it may
  * still be on its way to the workspace, its message in no chat yet, so it is
@@ -125,7 +129,16 @@ export async function settleSends({
     );
     // The store keeps a draft's object until the draft changes.
     const unchanged = new Set(
-      found.filter((draft) => now.includes(draft)).map((draft) => draft.id),
+      found
+        .filter((draft) =>
+          only !== undefined && draft.send?.stage === "sending"
+            ? claimTook(
+                now.find(({ id }) => id === draft.id),
+                { at: draft.updatedAt, chatId: draft.send.chatId },
+              )
+            : now.includes(draft),
+        )
+        .map((draft) => draft.id),
     );
     const mayGiveBack = new Set(
       found.filter(isEarlier).map((draft) => draft.id),

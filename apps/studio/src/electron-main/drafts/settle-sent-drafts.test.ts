@@ -251,6 +251,55 @@ describe("settling sends as the workspace's word is heard again", () => {
     ).toEqual([{ id: "closed", type: "release" }]);
   });
 
+  it.each<[string, Partial<Draft>, DraftOp[]]>([
+    [
+      "gives back a closed window's draft whose last file landed as its chat was read",
+      {
+        attached: [
+          {
+            kind: "file",
+            mediaType: "video/quicktime",
+            name: "a.mov",
+            path: "/a.mov",
+            size: 1,
+          },
+        ],
+      },
+      [{ id: "closed", type: "release" }],
+    ],
+    [
+      "leaves a closed window's draft sent again as its chat was read",
+      { updatedAt: CUTOFF },
+      [],
+    ],
+  ])("%s", async (_, meanwhile, ops) => {
+    const claimed = sending("closed", { at: CUTOFF - 1 });
+    let hear: (snapshot: DraftsSnapshot) => void = () => undefined;
+    const applied: DraftOp[] = [];
+    await settleSends({
+      apply: (each) => {
+        applied.push(...each);
+      },
+      deviceId: HERE,
+      lookedOnce: () => Promise.resolve(),
+      only: ["closed"],
+      settle: (toSettle) => {
+        hear({ acks: {}, drafts: [{ ...claimed, ...meanwhile }] });
+        return Promise.resolve({
+          finished: [],
+          left: [],
+          released: toSettle.map(({ id }) => id),
+        });
+      },
+      watch: (listener) => {
+        hear = listener;
+        listener({ acks: {}, drafts: [claimed] });
+        return () => undefined;
+      },
+    });
+    expect(applied).toEqual(ops);
+  });
+
   it("leaves a draft main is sending again itself", async () => {
     expect(
       await settled([sending("asked", { at: CUTOFF - 1 })], {

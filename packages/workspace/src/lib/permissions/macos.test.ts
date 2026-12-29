@@ -187,6 +187,7 @@ describe.runIf(process.platform === "darwin")("macosRefusalStatus", () => {
       "Library/Group Containers/group.com.apple.VoiceMemos.shared",
       "macos-refused",
     ],
+    ["Library/Messages/Attachments", "macos-refused"],
     ["Library/Containers", "macos-private"],
     [".Trash", "macos-private"],
   ])("%s is %s", (folder, status) => {

@@ -1119,10 +1119,7 @@ async function readHistory<T extends Record<string, unknown>>(
 ): Promise<{ after: string[]; structured: T }> {
   const { backend } = context;
   const reads = backend.messagesHistory;
-  const database = reads.openMessages(
-    backend.messagesDatabase,
-    backend.macosVersion,
-  );
+  const database = reads.openMessages(backend.messagesDatabase);
   try {
     const people = await readPeople(context);
     return {
@@ -1154,10 +1151,7 @@ async function sentInHistory(
   const reads = backend.messagesHistory;
   let database;
   try {
-    database = reads.openMessages(
-      backend.messagesDatabase,
-      backend.macosVersion,
-    );
+    database = reads.openMessages(backend.messagesDatabase);
   } catch {
     return null;
   }
@@ -1250,10 +1244,7 @@ function sendHandle(context: ToolContext, to: string): string {
   const { backend } = context;
   let database;
   try {
-    database = backend.messagesHistory.openMessages(
-      backend.messagesDatabase,
-      backend.macosVersion,
-    );
+    database = backend.messagesHistory.openMessages(backend.messagesDatabase);
   } catch {
     return written;
   }
@@ -1275,7 +1266,7 @@ function sendHandle(context: ToolContext, to: string): string {
 
 export const MESSAGES_APP: MacAppDefinition = {
   about:
-    "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history, so reading it needs the person to let Instrument in once; a refused read says how for this Mac's macOS. When the work needs past messages and a read is refused, letting Instrument in or a fallback (a screenshot, an export, the file picker) is the person's choice, so ask before using one. People are named from Contacts where Instrument is allowed into it; `with` takes a name then, and a phone number or email always. Attachments are files on this Mac, by their full paths.",
+    "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history: the first read puts up a card on which the person chooses the Messages folder, once. People are named from Contacts where Instrument is allowed into it; `with` takes a name then, and a phone number or email always. Attachments are files on this Mac, by their full paths.",
   bundleId: "com.apple.MobileSMS",
   name: "Messages",
   server: "apple-messages",

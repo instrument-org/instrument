@@ -14,13 +14,9 @@ import { withTempDir } from "../../test/helpers/temp-dir";
 import { type RunResult } from "./backend";
 import * as messagesHistory from "./messages-history";
 import * as voiceMemos from "./voice-memos-library";
-import {
-  appleDate,
-  linksIn,
-  messagesAccessRefusal,
-  sentMessageStatus,
-} from "./messages-history";
+import { appleDate, linksIn, sentMessageStatus } from "./messages-history";
 import { handleKey, sameHandle } from "./messages-people";
+import { MACOS_REFUSAL_META } from "./refusal";
 import { MESSAGES_APP } from "./script-apps";
 import { createMacAppServer } from "./server";
 
@@ -178,7 +174,6 @@ async function call(
           ? ok(JSON.stringify({ kind: "contacts", status: contacts }))
           : ok(JSON.stringify(CONTACTS)),
       ),
-    macosVersion: "27.3",
     messagesDatabase: file,
     messagesHistory,
     voiceMemos,
@@ -438,31 +433,16 @@ describe("reaching the history", () => {
     ]);
   });
 
-  it("says what the person does when the file can't be read", async () => {
+  it("names the folder to choose when macOS keeps the history closed", async () => {
+    // A folder at the database's path fails to open past the look for it, as
+    // a file macOS refuses does.
     const result = await call("list_conversations", {}, { file: dir.path });
     expect(result.isError).toBe(true);
-    expect(result.content).toEqual([
-      expect.objectContaining({
-        text: expect.stringContaining("Files & Folders"),
-      }),
-    ]);
-  });
-
-  it.each([
-    ["27.3", "Files & Folders", "Full Disk Access"],
-    ["28.0", "Files & Folders", "Full Disk Access"],
-    ["26.6.2", "Full Disk Access", "Files & Folders"],
-    ["27.0.1", "Full Disk Access", "Files & Folders"],
-  ])("on macOS %s names %s alone", (version, named, left) => {
-    const words = messagesAccessRefusal(version);
-    expect(words).toContain(named);
-    expect(words).not.toContain(left);
-  });
-
-  it("names both ways where the version is unknown", () => {
-    const words = messagesAccessRefusal(undefined);
-    expect(words).toContain("Files & Folders");
-    expect(words).toContain("Full Disk Access");
+    expect(result._meta?.[MACOS_REFUSAL_META]).toEqual({
+      bundleId: "com.apple.MobileSMS",
+      folder: path.dirname(dir.path),
+      reason: "denied",
+    });
   });
 });
 

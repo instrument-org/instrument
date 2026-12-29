@@ -232,7 +232,7 @@ describe("PermissionAsksFoot", () => {
       .getAllByRole("button")
       .map((button) => button.getAttribute("aria-label") ?? button.textContent);
 
-  it("offers only the folder panel for Voice Memos, which System Settings can't open", async () => {
+  it("offers only the folder panel for a folder an Apple app's tools read", async () => {
     showAsks([
       {
         status: "macos-refused",

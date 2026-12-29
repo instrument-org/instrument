@@ -13,7 +13,7 @@ import {
   adminOutcome,
   type AdminOutcome,
   askTargetName,
-  isVoiceMemosFolder,
+  appleAppFolderOf,
   type ChatId,
   placeLine,
   type FileUpload,
@@ -1444,7 +1444,7 @@ function MacFixes({
   return (
     <>
       {/* System Settings has no switch for this folder. */}
-      {isFolder && isVoiceMemosFolder(ask.target) ? null : (
+      {isFolder && appleAppFolderOf(ask.target) !== undefined ? null : (
         <Button
           className="relative"
           data-card-home={isHome && !isFolder ? "" : undefined}

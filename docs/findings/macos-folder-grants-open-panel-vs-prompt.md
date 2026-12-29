@@ -82,13 +82,18 @@ Not checked: macOS 26, where the same look raises a system prompt.
 
 ### Apple's own apps: Messages and Voice Memos
 
-Checked 2026-12-29 as the signed app on clean VMs with synthetic data: reading `~/Library/Messages` and `~/Library/Group Containers/group.com.apple.VoiceMemos.shared`. The first read of either is `EPERM` with no prompt, no notice and no row in Files & Folders.
+Checked 2026-12-29 on clean VMs with synthetic data, reading `~/Library/Messages` and `~/Library/Group Containers/group.com.apple.VoiceMemos.shared`: as the released app, and Messages again from its card in a build signed with a test identity. The first read of either is `EPERM` with no prompt, no notice and no row in Files & Folders.
 
-| | Messages (27.3) | Voice Memos (27.3) | Voice Memos (15.8) |
-| --- | --- | --- | --- |
-| Added by hand under Files & Folders › Instrument (+, the folder, the password) | opens | stays `EPERM`, with its switch on | not tried |
-| Chosen in Instrument's folder panel, nothing added in System Settings | opens | opens, and stays open after the app quits | opens, and stays open after the app quits |
+| | Messages (27.3) | Messages (15.8) | Voice Memos (27.3) | Voice Memos (15.8) |
+| --- | --- | --- | --- | --- |
+| Added by hand under Files & Folders › Instrument (+, the folder, the password) | opens | not tried | stays `EPERM`, with its switch on | not tried |
+| Chosen in Instrument's folder panel, nothing added in System Settings | opens, all but `Attachments` | opens, `Attachments` with it | opens | opens |
+| After a pick, once the app quits | stays open | stays open | stays open | stays open |
+| After a pick, once the Mac restarts | stays open | stays open | not tried | not tried |
 
-A group container takes two answers: `kTCCServiceSystemPolicyPrivateFolders`, which adding it by hand gives, and `kTCCServiceSystemPolicyAppDataDetailed`, which macOS logs as "would require prompt" and refuses. Nothing in System Settings offers the second for an Apple app. The panel pick writes `com.apple.macl` on the folder, which passes both.
+- **Messages' database is three files.** `chat.db`, `chat.db-wal` and `chat.db-shm` open together with the one pick, and a message only in the write-ahead log is read.
+- **On 27.3 `Messages/Attachments` is a folder of its own to macOS**, which checks `kTCCServiceSystemPolicyPrivateFolders` for that path and refuses it after Messages has been picked. A second pick, of `Attachments`, opens it. The Messages tools read only the database, so they don't need it.
+- **A group container takes two answers**: `kTCCServiceSystemPolicyPrivateFolders`, which adding it by hand gives, and `kTCCServiceSystemPolicyAppDataDetailed`, which macOS logs as "would require prompt" and refuses. Nothing in System Settings offers the second for an Apple app. The panel pick writes `com.apple.macl` on the folder, which passes both.
+- **macOS 26.6.2, Voice Memos only**: in a development build started with its own privacy (`boot --own-privacy`), a chat's read was refused, its card went up, and choosing the folder there opened it. The chat then read a transcript Voice Memos had written itself, from an `.m4a`.
 
-Not checked: a restart of the Mac, macOS 26, and a pick of Mail's or Safari's folder.
+Not checked: Messages on macOS 26, a restart with Voice Memos' folder chosen, a transcript Voice Memos wrote into a `.qta`, and a pick of Mail's or Safari's folder.

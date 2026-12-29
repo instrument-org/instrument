@@ -1,9 +1,11 @@
+import path from "node:path";
 import {
   type DatabaseSync,
   type SQLInputValue,
   type SQLOutputValue,
 } from "node:sqlite";
 
+import { MESSAGES_FOLDER } from "../permissions/ask-target";
 import { APPLE_EPOCH, appleSeconds, isoWithOffset } from "./apple-dates";
 import { attributedBodyText } from "./attributed-body";
 import {
@@ -15,13 +17,14 @@ import {
   sameHandle,
 } from "./messages-people";
 import { expandHome, openProtectedDatabase } from "./protected-database";
-import { ToolRefusal } from "./tool";
+import { FolderRefused, ToolRefusal } from "./tool";
 
 /**
  * Reading Messages' own history, `~/Library/Messages/chat.db`, read-only.
  * Messages' scripting can't read conversations, so the database is the one
  * way in, and macOS protects its folder: Instrument reads it only once the
- * person has let it in (`messagesAccessRefusal`).
+ * person has chosen that folder in Instrument's folder panel, which a refused
+ * read puts up a card for (`FolderRefused`).
  *
  * Columns newer macOS added (edits, unsends, inline replies, emoji
  * reactions) are read where the database has them and left empty where it
@@ -29,10 +32,7 @@ import { ToolRefusal } from "./tool";
  */
 
 /** Where Messages keeps its history on this Mac. */
-export const MESSAGES_DATABASE = "~/Library/Messages/chat.db";
-
-/** The first macOS that lets a person add the Messages folder alone to an app. */
-const FOLDER_GRANT_MACOS = [27, 3] as const;
+export const MESSAGES_DATABASE = `~/${MESSAGES_FOLDER}/chat.db`;
 
 /** A reaction or its removal, which is a row about another message rather than a message. */
 const REACTION = "m.associated_message_type BETWEEN 2000 AND 3999";
@@ -82,42 +82,21 @@ function hasRetractedParts(summary: SQLOutputValue | undefined): boolean {
 }
 
 /**
- * What the person does to let Instrument read Messages' history, for the
- * macOS this Mac runs: the folder alone from 27.3, Full Disk Access before,
- * and both where the version is unknown.
+ * Messages' database, open read-only, or `FolderRefused` where macOS keeps
+ * Instrument out of its folder. Read-only still reads what the write-ahead
+ * log holds, so a message that just arrived is there.
  */
-export function messagesAccessRefusal(macos: string | undefined): string {
-  const folder =
-    "In System Settings › Privacy & Security › Files & Folders › Instrument, they press + and pick ~/Library/Messages (⇧⌘G, then ~/Library/Messages), and macOS asks for their password.";
-  const fullDisk =
-    "The only way is Full Disk Access for Instrument, in System Settings › Privacy & Security › Full Disk Access, which opens every file on the Mac to it. That is the person's choice; offer it once, and never reach for it on your own.";
-  const intro =
-    "macOS keeps Instrument out of the Messages folder, so it can't read past messages. Letting it in or trying another way, screenshots and files included, is the person's choice, so ask first.";
-  const [major = 0, minor = 0] = (macos ?? "").split(".").map(Number);
-  if (macos === undefined || Number.isNaN(major)) {
-    return `${intro} On macOS 27.3 or later: ${folder} Before 27.3: ${fullDisk}`;
-  }
-  const [grantMajor, grantMinor] = FOLDER_GRANT_MACOS;
-  const hasFolderGrant =
-    major > grantMajor || (major === grantMajor && minor >= grantMinor);
-  return `${intro} ${hasFolderGrant ? folder : `This Mac runs macOS ${macos}, before 27.3. ${fullDisk}`}`;
-}
-
-/**
- * Messages' database, open read-only, or a refusal saying what the person
- * does to let Instrument in. Read-only still reads what the write-ahead log
- * holds, so a message that just arrived is there.
- */
-export function openMessages(
-  file: string,
-  macos: string | undefined,
-): DatabaseSync {
+export function openMessages(file: string): DatabaseSync {
   return openProtectedDatabase(file, {
     app: "Messages",
     missing:
       "Messages has no history on this Mac: it has never been signed in to iMessage here.",
     name: "Messages' history",
-    refused: () => new ToolRefusal(messagesAccessRefusal(macos)),
+    refused: () =>
+      new FolderRefused(
+        path.dirname(expandHome(file)),
+        "macOS keeps Instrument out of the Messages folder.",
+      ),
     table: "message",
   });
 }

@@ -64,9 +64,8 @@ export function macosKeepsOut(hostPath: string): boolean {
 
 /**
  * Apple's own apps' storage, which macOS keeps from every other app without
- * asking the person. The app offers no way into it but Voice Memos' card
- * (`isVoiceMemosFolder`), though the folder panel opens Messages' folder too
- * (docs/findings/macos-folder-grants-open-panel-vs-prompt.md). Another app's
+ * asking the person. The app offers a way into the folders its tools read
+ * alone (`appleAppFolderOf`), on the card those tools put up. Another app's
  * container is left to its card: macOS may ask about that one.
  */
 const APPLE_STORAGE =

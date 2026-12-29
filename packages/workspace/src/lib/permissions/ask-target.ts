@@ -2,16 +2,34 @@ import { shownName, withoutWww } from "@instrument-org/shared";
 
 import { type PermissionAsk } from "../../schemas/chat-state";
 
-/**
- * Where Voice Memos keeps its recordings, from the home folder. macOS opens
- * it to an app only when the person chooses it in that app's folder panel:
- * it has no switch in System Settings, and adding it there opens nothing.
- */
+export const MESSAGES_FOLDER = "Library/Messages";
+
 export const VOICE_MEMOS_FOLDER =
   "Library/Group Containers/group.com.apple.VoiceMemos.shared";
 
-export function isVoiceMemosFolder(hostPath: string): boolean {
-  return hostPath.endsWith(`/${VOICE_MEMOS_FOLDER}`);
+/**
+ * The folders of Apple's own apps, from the home folder, that the app's
+ * tools read, each with the bundled server that reads it. macOS refuses them
+ * to every app with no prompt, and opens one to an app for good when the
+ * person chooses it in that app's folder panel. System Settings has no
+ * switch for either, and adding Voice Memos' there opens nothing.
+ */
+const APPLE_APP_FOLDERS = [
+  { folder: MESSAGES_FOLDER, name: "Messages", server: "apple-messages" },
+  {
+    folder: VOICE_MEMOS_FOLDER,
+    name: "Voice Memos",
+    server: "apple-voice-memos",
+  },
+] as const;
+
+/** The Apple app whose folder `hostPath` is, or is in, where the app's tools read it. */
+export function appleAppFolderOf(
+  hostPath: string,
+): (typeof APPLE_APP_FOLDERS)[number] | undefined {
+  return APPLE_APP_FOLDERS.find(({ folder }) =>
+    `${hostPath}/`.includes(`/${folder}/`),
+  );
 }
 
 /**
@@ -26,7 +44,8 @@ export function askTargetName(
   if (kind !== "folder") {
     return target;
   }
-  return `“${isVoiceMemosFolder(target) ? "Voice Memos" : shownName(target)}”`;
+  const app = appleAppFolderOf(target);
+  return `“${app !== undefined && target.endsWith(app.folder) ? app.name : shownName(target)}”`;
 }
 
 /** A page's site as a line names it, its host without `www.`; undefined for no address or one with no host. */

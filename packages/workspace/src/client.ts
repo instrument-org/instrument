@@ -72,10 +72,7 @@ export {
   TAKEOVER_WORDS,
   WAIT_CARD_WORDS,
 } from "./lib/screen-words";
-export {
-  askTargetName,
-  isVoiceMemosFolder,
-} from "./lib/permissions/ask-target";
+export { appleAppFolderOf, askTargetName } from "./lib/permissions/ask-target";
 export { placeLine } from "./lib/location-words";
 export type { AppList, AppListItem } from "./lib/apps/app-list";
 export { isLocalNetworkHost, isWebAppAddress } from "./lib/apps/app-address";

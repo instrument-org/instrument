@@ -24,7 +24,7 @@ import {
 import { type MacApp } from "./apps";
 import { macosAccess } from "./macos-access";
 import { ABOVE_REPLY_BOX } from "../screen-words";
-import { isVoiceMemosFolder } from "./ask-target";
+import { appleAppFolderOf } from "./ask-target";
 
 /**
  * How often the window list is read while a look macOS may be asking about
@@ -225,8 +225,8 @@ export function macosRefusedFolders(): string[] {
 
 /**
  * The card a folder macOS refused takes: one the person can open from the
- * card (another app's container and Voice Memos' folder among them), or one
- * of Apple's own (Mail's or Messages' folder, an Apple app's container),
+ * card (another app's container and the folders of `appleAppFolderOf` among
+ * them), or another of Apple's own (Mail's folder, an Apple app's container),
  * whose card offers no way in.
  */
 export function macosRefusalStatus(
@@ -234,7 +234,7 @@ export function macosRefusalStatus(
 ): "macos-private" | "macos-refused" {
   return macosGuardedRoot(hostPath) !== undefined ||
     isOtherAppsContainer(hostPath) ||
-    isVoiceMemosFolder(hostPath)
+    appleAppFolderOf(hostPath) !== undefined
     ? "macos-refused"
     : "macos-private";
 }

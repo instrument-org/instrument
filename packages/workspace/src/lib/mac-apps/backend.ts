@@ -1,5 +1,4 @@
 import { execFile } from "node:child_process";
-import { readFileSync } from "node:fs";
 import os from "node:os";
 
 import * as messagesHistory from "./messages-history";
@@ -23,8 +22,6 @@ export type ScriptLanguage = "AppleScript" | "JavaScript";
 export interface MacAppBackend {
   /** One helper command, or undefined in a build without the helper. */
   helper?: (args: string[], signal?: AbortSignal) => Promise<RunResult>;
-  /** This Mac's macOS version, as `27.3`, where it could be read. */
-  macosVersion?: string;
   /** Messages' history database, which Messages' tools read directly. */
   messagesDatabase: string;
   /**
@@ -136,12 +133,10 @@ export function systemBackend(
   helperPath: string | undefined,
   timeoutMs = RUN_TIMEOUT_MS,
 ): MacAppBackend {
-  const macosVersion = readMacosVersion();
   return {
     ...(helperPath !== undefined && {
       helper: (args, signal) => run(helperPath, args, signal, timeoutMs),
     }),
-    ...(macosVersion !== undefined && { macosVersion }),
     messagesDatabase: messagesHistory.MESSAGES_DATABASE,
     messagesHistory,
     script: (script, values, signal, language) =>
@@ -160,20 +155,4 @@ export function systemBackend(
     voiceMemos: voiceMemosLibrary,
     voiceMemosRecordings: voiceMemosLibrary.VOICE_MEMOS_RECORDINGS,
   };
-}
-
-/** This Mac's macOS version from the system's own record of it, or undefined off a Mac. */
-function readMacosVersion(): string | undefined {
-  try {
-    // oxlint-disable-next-line studio/no-sync-content-read -- a system file on local disk, read once at start
-    const plist = readFileSync(
-      "/System/Library/CoreServices/SystemVersion.plist",
-      "utf8",
-    );
-    return /<key>ProductVersion<\/key>\s*<string>([^<]+)<\/string>/.exec(
-      plist,
-    )?.[1];
-  } catch {
-    return undefined;
-  }
 }

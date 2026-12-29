@@ -457,7 +457,6 @@
             "src/lib/local-records/copier.ts": 3,
             "src/lib/local-records/held-chats.ts": 1,
             "src/lib/launch/workspaces.ts": 5,
-            "src/lib/mac-apps/backend.ts": 1,
             "src/lib/memory/sources.ts": 1,
             "src/lib/move-entry.ts": 3,
             "src/lib/native-sandbox/bwrap.ts": 1,

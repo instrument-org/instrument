@@ -628,13 +628,24 @@ class Round {
     this.#tell(
       `The workspace folder is ${isEmptied ? "emptied" : "moved away"}`,
     );
+    try {
+      fs.renameSync(this.#folderDir, this.#lostDir());
+    } catch (error) {
+      const isRefused =
+        error instanceof Error && "code" in error && error.code === "EPERM";
+      // Windows moves no folder a program has a file open in.
+      if (process.platform !== "win32" || !isRefused) {
+        throw error;
+      }
+      this.#tell("It stays, with a file in it open");
+      return;
+    }
     this.#listedAsLost = new Map(
       this.#computers.map((computer) => [
         computer,
         this.#chats.filter((chat) => computer.has(chat)),
       ]),
     );
-    fs.renameSync(this.#folderDir, this.#lostDir());
     if (isEmptied) {
       fs.mkdirSync(path.join(this.#folderDir, "chats"), { recursive: true });
     }

@@ -479,7 +479,13 @@ export class SimulatedComputer {
     chat: ChatId,
     { isHere = false }: { isHere?: boolean } = {},
   ): Promise<void> {
-    await this.#stopTurn(records, chat);
+    try {
+      await this.#stopTurn(records, chat);
+    } catch (error) {
+      // Judged again by whatever comes into it next, as `backInLists` has it.
+      this.#leaving.delete(chat);
+      throw error;
+    }
     await this.#inTurn(chat, async () => {
       if (!this.#leaving.has(chat)) {
         return;

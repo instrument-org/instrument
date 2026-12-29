@@ -44,7 +44,7 @@ import { type KnownFacts } from "./agent-facts";
 import { type AgentReader } from "./follow-agent";
 import { followHost } from "./follow-host";
 import { noteNotificationUp, putNotificationsBack } from "./kept-notifications";
-import { hostClient } from "./workspace-host-client";
+import { hostClient, hostClientNow } from "./workspace-host-client";
 import { type HostRunEnd } from "./workspace-host-runs";
 import { deleteNotice, saveNotice } from "./mac-native";
 import { AWAY_AFTER_SECONDS, createPhoneNotices } from "./phone-notices";
@@ -635,6 +635,9 @@ export function startAgentCompletionNotifications({
     if (card) {
       offered.add(card.id);
     }
+    // A new chat is often named while its reply is checked, so the title is
+    // read as the notification goes up.
+    const titleNow = (await titleOf(id)) ?? title;
     presentNotification({
       ...(card?.buttons && {
         actions: folderActions({ askId: card.id, id }),
@@ -651,7 +654,7 @@ export function startAgentCompletionNotifications({
       },
       sound: cardToAnswer(asks) || notice.asksInWords ? "ask" : "done",
       ...(notice.subtitle !== undefined && { subtitle: notice.subtitle }),
-      title,
+      title: titleNow,
     });
   }
 
@@ -754,6 +757,15 @@ export function startAgentCompletionNotifications({
       logger
         .scope("agentCompletionNotifications")
         .warn("Failed to read what the reply asks for notification", error);
+      return undefined;
+    }
+  }
+
+  /** The chat's title as it is now, or undefined where no run of the host answers. */
+  async function titleOf(chatId: ChatId): Promise<string | undefined> {
+    try {
+      return await hostClientNow().internal.chats.chatTitle({ chatId });
+    } catch {
       return undefined;
     }
   }

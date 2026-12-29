@@ -1,6 +1,6 @@
 import { MacAppIcon } from "@/client/components/mac-app-icon";
 import { PageFavicon } from "@/client/components/favicon";
-import { rpcClient } from "@/client/rpc/client";
+import { onHostRun, rpcClient } from "@/client/rpc/client";
 import { FolderRow, OUTLINED_ROW_CLASS } from "@/client/components/folder-row";
 import { useICloudFolderName } from "@/client/components/window/computer-volumes";
 import { FileTypeIcon } from "@/client/components/extend/file-system-icons";
@@ -301,13 +301,19 @@ function PermissionAskCard({
   // The look runs on the computer the card belongs to, where the prompt is.
   const looks = asking && ask.here;
   const look = useEffectEvent(() => {
-    if (looks) {
-      retry.mutate({ askId: ask.id, id: chatId });
-    }
+    retry.mutate({ askId: ask.id, id: chatId });
   });
   useEffect(() => {
+    if (!looks) {
+      return;
+    }
     // Once a card starts asking; the look waits as long as the prompt does.
     look();
+    // It ends with the run of the workspace's host it was made in, while the
+    // prompt stays up, so the next run looks again.
+    return onHostRun(() => {
+      look();
+    });
   }, [looks, ask.id]);
   // Another computer's card, which this one can't answer: what it waits on
   // there, in place of the answers.

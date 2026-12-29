@@ -93,7 +93,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 43;
+export const HOST_PROTOCOL_VERSION = 44;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -1225,39 +1225,45 @@ export type InboxMessageOf<Type extends InboxMessage["type"]> = Extract<
  * How main tells each message:
  *
  * - `beforeStart`: what main does with one told before the workspace
- *   started. `drop` it, or have it `wait`, applied at once by a run of the
+ *   started, or between two runs of it. `drop` it, where the next run lacks
+ *   nothing without it. Have it `wait`, applied at once by a run of the
  *   host process main has linked, before its start. So no `wait` message's
  *   handler may need the started workspace: main's answers wait for the
- *   batches before them, and the start waits for main's answers.
+ *   batches before them, and the start waits for main's answers. Or have
+ *   main keep it `untilStarted`, told once a run has started, and again to
+ *   the next where its run ended before it answered, so its handler may
+ *   hear it twice.
  * - `eachRun`: how a run that starts after another ended hears of it.
  *   `first`: it opens each run's first batch, whole. `covered`: the `first`
  *   message carries all it says. `again`: main keeps what it last told and
  *   tells it again in each run's first batch. `once`: only the run linked
- *   when it is told hears it, or the next where it waits for one.
+ *   when it is told hears it, or the next where it waits for one or is
+ *   kept until one has started.
  */
 export interface InboxRule {
-  beforeStart: "drop" | "wait";
+  beforeStart: "drop" | "untilStarted" | "wait";
   eachRun: "again" | "covered" | "first" | "once";
 }
 
 /**
- * Each message's rule (`InboxRule`). Each was a direct call into the
- * workspace, and keeps what that call did before the start:
+ * Each message's rule (`InboxRule`), and why it holds for one told before
+ * the start and for one told between two runs, when pages, sign-ins and
+ * downloads go on in main:
  *
  * | Message                     | Before start | Why                                                                 |
  * | --------------------------- | ------------ | ------------------------------------------------------------------- |
- * | `accountSignedIn`           | drop         | Published to no one: no session waits on a sign-in before the start |
- * | `videoProviderConnected`    | drop         | Published to no one, as `accountSignedIn`                           |
+ * | `accountSignedIn`           | untilStarted | Wakes the chats waiting on a sign-in, which a started run subscribes |
+ * | `videoProviderConnected`    | drop         | The chats a window has it waiting for are in the run's own memory   |
  * | `noteConnection`            | wait         | Kept in the list of drops, which needs no workspace                 |
  * | `setWorkspaceInFront`       | wait         | Kept as whether a window is in front, which the lookers read        |
- * | `lookAgainAtBundledMacApps` | drop         | Nothing to look again at: no Mac app is looked at before the start  |
- * | `notePageDownload`          | drop         | No agent drives a page before the start, so it noted nothing        |
- * | `notePageKept`              | drop         | Main opens no page for an agent before the start                    |
- * | `notePageOpenedTab`         | drop         | No agent drives a page before the start, so it noted nothing        |
- * | `notePageRefusedPicker`     | drop         | No agent drives a page before the start, so it noted nothing        |
- * | `notePersonUsedTab`         | drop         | No agent works in a page before the start, so it noted nothing      |
+ * | `lookAgainAtBundledMacApps` | drop         | A run looks afresh, so it has nothing to look again at              |
+ * | `notePageDownload`          | untilStarted | A page's download goes on between runs, and its session is told     |
+ * | `notePageKept`              | drop         | A blank page closes with the run it was opened for                  |
+ * | `notePageOpenedTab`         | untilStarted | The chat's record of the tabs its agents opened has this one        |
+ * | `notePageRefusedPicker`     | drop         | For the command driving the page, which ended with its run          |
+ * | `notePersonUsedTab`         | untilStarted | Saved with the chat's tabs, so none the person used is closed       |
  * | `programSearchPath`         | wait         | The PATH programs run with, which the start reads                   |
- * | `scheduledChatsResume`      | drop         | No schedule runs before the start, so there is nothing to wake      |
+ * | `scheduledChatsResume`      | drop         | Every run looks at each schedule as it starts                       |
  * | `applyServedAppCatalog`     | wait         | The served directory was used whether the workspace had started     |
  * | `applyServedModelSettings`  | wait         | The served settings were used whether the workspace had started     |
  * | `mainState`                 | wait         | Main's state the host reads, which it has none of until this        |
@@ -1267,18 +1273,18 @@ export interface InboxRule {
  * (`hostSetup.startValues`), so `programSearchPath` is told `once`.
  */
 export const INBOX = {
-  accountSignedIn: { beforeStart: "drop", eachRun: "once" },
+  accountSignedIn: { beforeStart: "untilStarted", eachRun: "once" },
   applyServedAppCatalog: { beforeStart: "wait", eachRun: "again" },
   applyServedModelSettings: { beforeStart: "wait", eachRun: "again" },
   lookAgainAtBundledMacApps: { beforeStart: "drop", eachRun: "once" },
   mainState: { beforeStart: "wait", eachRun: "first" },
   mainStateChanged: { beforeStart: "wait", eachRun: "covered" },
   noteConnection: { beforeStart: "wait", eachRun: "again" },
-  notePageDownload: { beforeStart: "drop", eachRun: "once" },
+  notePageDownload: { beforeStart: "untilStarted", eachRun: "once" },
   notePageKept: { beforeStart: "drop", eachRun: "once" },
-  notePageOpenedTab: { beforeStart: "drop", eachRun: "once" },
+  notePageOpenedTab: { beforeStart: "untilStarted", eachRun: "once" },
   notePageRefusedPicker: { beforeStart: "drop", eachRun: "once" },
-  notePersonUsedTab: { beforeStart: "drop", eachRun: "once" },
+  notePersonUsedTab: { beforeStart: "untilStarted", eachRun: "once" },
   programSearchPath: { beforeStart: "wait", eachRun: "once" },
   scheduledChatsResume: { beforeStart: "drop", eachRun: "once" },
   setWorkspaceInFront: { beforeStart: "wait", eachRun: "again" },

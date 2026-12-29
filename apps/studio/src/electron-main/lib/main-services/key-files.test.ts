@@ -51,6 +51,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   fs.rmSync(state.dir, { force: true, recursive: true });
 });
 
@@ -66,6 +67,30 @@ describe("the key files main seals for the host", () => {
       json: '{"providers":[]}',
       kind: "read",
     });
+  });
+
+  it("saves over a file another program held for a moment", async () => {
+    const keyFiles = await launch();
+    fs.writeFileSync(file(), sealed('{"token":"spent"}'));
+    const rename = vi
+      .spyOn(fs.promises, "rename")
+      .mockRejectedValueOnce(
+        Object.assign(new Error("held"), { code: "EPERM" }),
+      );
+
+    await keyFiles.write("providers", '{"token":"new"}');
+    expect(rename).toHaveBeenCalledTimes(2);
+    expect(fs.readFileSync(file(), "utf8")).toBe(sealed('{"token":"new"}'));
+  });
+
+  it("leaves no sealed copy behind a save that failed", async () => {
+    const keyFiles = await launch();
+    vi.spyOn(fs.promises, "rename").mockRejectedValueOnce(
+      Object.assign(new Error("full"), { code: "ENOSPC" }),
+    );
+
+    await expect(keyFiles.write("providers", "{}")).rejects.toThrow("full");
+    expect(fs.readdirSync(state.dir)).toEqual([]);
   });
 
   it("leaves the file as it is without a keyring", async () => {

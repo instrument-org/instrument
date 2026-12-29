@@ -1,3 +1,10 @@
+import {
+  fingerprintOfError,
+  processContext,
+  serializeError,
+} from "@instrument-org/shared/exceptions";
+import { createFaultGate } from "@instrument-org/shared/fault-gate";
+
 import { runCopier } from "./copier";
 import {
   CopierStartSchema,
@@ -26,8 +33,32 @@ const describe = (error: unknown) =>
 const onError = (error: unknown) => {
   send({ message: describe(error), t: "error" });
 };
-process.on("uncaughtException", onError);
-process.on("unhandledRejection", onError);
+// Main records an error nothing here caught, under its own type and stack;
+// one that repeats is held to the limits the app's other processes have.
+const gate = createFaultGate({
+  warn: (...args) => {
+    send({ message: args.map(describe).join(" "), t: "error" });
+  },
+});
+for (const mechanism of ["uncaughtException", "unhandledRejection"] as const) {
+  process.on(mechanism, (error: unknown) => {
+    gate.handle(error, () => {
+      const admission = gate.admit(fingerprintOfError(error, mechanism));
+      if (admission) {
+        send({
+          message: describe(error),
+          t: "error",
+          uncaught: {
+            error: serializeError(error),
+            heldBack: admission.heldBack,
+            mechanism,
+            process: processContext("records-copier"),
+          },
+        });
+      }
+    });
+  });
+}
 // The main process is gone, or let go of this one.
 process.on("disconnect", () => {
   process.exit(0);

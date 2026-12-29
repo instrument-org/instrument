@@ -83,7 +83,7 @@ vi.mock("@instrument-org/workspace/apps", async (importOriginal) => {
 });
 // The running workspace, which this test has none of: its apps store and
 // what it records of a site's sign-in, as main asks for them.
-vi.mock("@/electron-main/lib/workspace-host-client", () => {
+vi.mock("@/electron-main/lib/workspace-host-client", async (importOriginal) => {
   const internal = {
     appStore: {
       loadApp: ({ slug }: { slug: string }) => {
@@ -100,6 +100,7 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
     apps: { signedInOnSite: mocks.signedInOnSite },
   };
   return {
+    ...(await importOriginal<object>()),
     hostClient: () => {
       if (!mocks.started) {
         throw new Error("The workspace was asked for before it started");

@@ -118,7 +118,7 @@ describe("pdfPictures", () => {
       let answer = { answer: { state: "done" }, kind: "answer" };
       for (const page of [1, 2, 3, 4, 5].slice(job.skip)) {
         if (page === 2) for (;;) {}
-        if (page === 4) { answer = { error: "bad", kind: "error" }; break; }
+        if (page === 4) { answer = { error: new Error("bad"), kind: "error" }; break; }
         say({ height: 1, kind: "drawn", page, png: new Uint8Array(1), width: 1 });
       }
       parentPort.postMessage(answer);`;

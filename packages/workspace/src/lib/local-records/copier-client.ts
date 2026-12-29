@@ -6,6 +6,7 @@ import { type DeviceId } from "../records/device-id";
 import {
   type CopierCall,
   type CopierChannel,
+  type CopierUncaught,
   type CopyStatus,
   type FromCopier,
   type Removed,
@@ -53,6 +54,8 @@ export interface CopierClientOptions {
   onRunsWell?: () => void;
   /** Told what the copier says of its work, for the log. */
   onNote?: (message: string) => void;
+  /** Told of an error nothing in the copier caught; `onError` hears it where this is not given. */
+  onUncaught?: (uncaught: CopierUncaught) => void;
   /** How long after each end the copier is started again, the last repeated. */
   restartDelaysMs?: readonly number[];
 }
@@ -168,6 +171,7 @@ export class CopierClient implements RecordsCopier {
   readonly #onKeepsEnding: (error: Error) => void;
   readonly #onRunsWell: () => void;
   readonly #onNote: (message: string) => void;
+  readonly #onUncaught: ((uncaught: CopierUncaught) => void) | undefined;
   readonly #pending = new Map<
     number,
     { reject: (error: Error) => void; resolve: (value: unknown) => void }
@@ -190,6 +194,7 @@ export class CopierClient implements RecordsCopier {
     this.#onKeepsEnding = options.onKeepsEnding ?? (() => undefined);
     this.#onRunsWell = options.onRunsWell ?? (() => undefined);
     this.#onNote = options.onNote ?? (() => undefined);
+    this.#onUncaught = options.onUncaught;
     this.#restartDelaysMs = options.restartDelaysMs ?? RESTART_DELAYS_MS;
   }
 
@@ -544,7 +549,11 @@ export class CopierClient implements RecordsCopier {
         this.#onNote(message.message);
         break;
       case "error":
-        this.#onError(new Error(`The copier: ${message.message}`));
+        if (message.uncaught && this.#onUncaught) {
+          this.#onUncaught(message.uncaught);
+        } else {
+          this.#onError(new Error(`The copier: ${message.message}`));
+        }
         break;
       case "status":
         this.#status = message.status;

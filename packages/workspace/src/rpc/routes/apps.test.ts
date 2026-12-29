@@ -545,6 +545,33 @@ describe("the keys a person gives an app", () => {
       expect(said).toEqual([{ event: "connected", slug: "keyed" }]);
     });
 
+    it("leaves the test the two minutes a first install may take", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const timeouts = vi
+        .spyOn(AbortSignal, "timeout")
+        .mockImplementation((ms) => {
+          const controller = new AbortController();
+          setTimeout(() => {
+            controller.abort();
+          }, ms);
+          return controller.signal;
+        });
+      onTestFinished(() => {
+        timeouts.mockRestore();
+        vi.useRealTimers();
+      });
+      await seed("keyed", KEYED, { status: "needs-key" });
+      let isCutOff: boolean | undefined;
+      tested.mockImplementationOnce(async ({ signal }) => {
+        await vi.advanceTimersByTimeAsync(120_000);
+        isCutOff = signal?.aborted;
+        return { checks: [], passed: true, slug: "keyed" };
+      });
+
+      await give();
+      expect(isCutOff).toBe(false);
+    });
+
     it.each([
       [
         "for another address than the card showed",

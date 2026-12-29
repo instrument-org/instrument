@@ -5,7 +5,10 @@ import {
 import { getHistoryStore } from "@/electron-main/browser-view/history-store";
 import { REPEAT_WINDOW_MS } from "@/electron-main/browser-view/person-history";
 import { activityExportCsv } from "@/electron-main/lib/activity-csv";
-import { hostClient } from "@/electron-main/lib/workspace-host-client";
+import {
+  againOnNextRun,
+  hostClient,
+} from "@/electron-main/lib/workspace-host-client";
 import { base } from "@/electron-main/rpc/base";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { isListedAction, showOfAction, SHOWS } from "@/shared/history-show";
@@ -51,17 +54,18 @@ const saveCsv = base
       return { status: "canceled" as const };
     }
     try {
-      const log = hostClient().internal.activity;
       const csv = activityExportCsv({
         actions:
           show === "ai"
             ? undefined
             : (
-                await log.readActions({
-                  // The person's whole history.
-                  limit: Number.MAX_SAFE_INTEGER,
-                  since: 0,
-                })
+                await againOnNextRun(() =>
+                  hostClient().internal.activity.readActions({
+                    // The person's whole history.
+                    limit: Number.MAX_SAFE_INTEGER,
+                    since: 0,
+                  }),
+                )
               )
                 .filter(isListedAction)
                 .filter(
@@ -71,7 +75,9 @@ const saveCsv = base
                 .toReversed(),
         requests:
           show === undefined || show === "ai"
-            ? await log.activityCsv({ filter: {} })
+            ? await againOnNextRun(() =>
+                hostClient().internal.activity.activityCsv({ filter: {} }),
+              )
             : undefined,
       });
       await fs.writeFile(result.filePath, csv);
@@ -135,15 +141,17 @@ const summary = base
     }),
   )
   .handler(async ({ input }) => {
-    const log = hostClient().internal.activity;
-    const [actions, requests] = await Promise.all([
-      log.readActions({
-        // The person's whole history.
-        limit: Number.MAX_SAFE_INTEGER,
-        since: input.since ?? 0,
-      }),
-      log.countOwnActivity({ since: input.since }),
-    ]);
+    const [actions, requests] = await againOnNextRun(() => {
+      const log = hostClient().internal.activity;
+      return Promise.all([
+        log.readActions({
+          // The person's whole history.
+          limit: Number.MAX_SAFE_INTEGER,
+          since: input.since ?? 0,
+        }),
+        log.countOwnActivity({ since: input.since }),
+      ]);
+    });
     const listed = actions
       .filter(isListedAction)
       .map((action) => boxOf(kindOf(action)));

@@ -13,6 +13,8 @@ interface FakeWindow {
 
 const state = vi.hoisted(() => ({
   backgroundChanged: [] as (() => void)[],
+  /** Whether the Mac's Dock icon is there. */
+  inDock: true,
   icons: [] as { destroyed: boolean }[],
   keepsRunning: true,
   /** The notifications put up, as the system was handed them. */
@@ -67,7 +69,15 @@ vi.mock("electron", () => {
   };
   return {
     app: {
-      dock: { hide: () => {}, isVisible: () => true, show: async () => {} },
+      dock: {
+        hide: () => {
+          state.inDock = false;
+        },
+        isVisible: () => state.inDock,
+        show: async () => {
+          state.inDock = true;
+        },
+      },
       focus: () => {},
       getName: () => "Instrument",
       isHidden: () => false,
@@ -178,11 +188,42 @@ vi.mock("./tray-view", () => ({
   trayView: () => ({ icon: "idle", sections: [] }),
 }));
 
-const { startTray } = await import("./tray");
+const { settleDock, startTray } = await import("./tray");
+const { noteStarting } = await import("@/electron-main/lib/workspace-run");
 
 beforeEach(() => {
   vi.useFakeTimers();
+  state.inDock = true;
 });
+
+// First, before a test starts the icon: whether it is up is the module's.
+describe.runIf(process.platform === "darwin")(
+  "the Dock icon at a launch whose windows wait hidden",
+  () => {
+    it("goes once the workspace's start has put the menu bar icon up", async () => {
+      state.windows = [fakeWindow(false)];
+      let started = () => {};
+      noteStarting(
+        new Promise<void>((resolve) => {
+          started = resolve;
+        }),
+      );
+      // The launch restores its windows while the workspace starts.
+      const settled = settleDock();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(state.inDock).toBe(true);
+
+      startTray({
+        deviceId: DeviceIdSchema.parse("dev_00000001"),
+        revealChat: () => {},
+      });
+      started();
+      await settled;
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(state.inDock).toBe(false);
+    });
+  },
+);
 
 describe("the menu bar icon", () => {
   it("stays while no window is up as the last scheduled chat goes, and goes once one comes up", async () => {
@@ -193,9 +234,9 @@ describe("the menu bar icon", () => {
       revealChat: () => {},
     });
     await vi.waitFor(() => {
-      expect(state.icons).toHaveLength(1);
+      expect(state.icons.at(-1)?.destroyed).toBe(false);
     });
-    const [icon] = state.icons;
+    const icon = state.icons.at(-1);
 
     state.keepsRunning = false;
     for (const changed of state.backgroundChanged) {

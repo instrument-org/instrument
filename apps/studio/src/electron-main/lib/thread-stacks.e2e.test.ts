@@ -91,7 +91,8 @@ it("names the loop that holds the thread while it still runs", () => {
   };
 
   expect(looping).toBe(true);
+  // A busy computer can take a moment to interrupt the loop, which the line says.
   expect(describeStack({ beats: 0, ...answer })).toMatch(
-    /^stack: .*loopUntilAnswered \(/,
+    /^stack(?: after \d+ms out of reach)?: .*loopUntilAnswered \(/,
   );
 });

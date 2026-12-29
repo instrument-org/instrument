@@ -3,9 +3,13 @@ import {
   type CaptureExceptionFunction,
 } from "@instrument-org/shared";
 import {
+  ExceptionProcessSchema,
+  ForwardedException,
   normalize,
+  processContext,
   SerializedErrorSchema,
 } from "@instrument-org/shared/exceptions";
+import { z } from "zod";
 
 import { isRecord } from "../../is-record";
 import { fromCrossingWireError, toCrossingWireError } from "../wire-error";
@@ -14,15 +18,37 @@ import { type TelemetryService } from "../protocol";
 import { type FromMain } from "./from-main";
 
 /**
- * `context` as it crosses: its `data` copied as the exception's event keeps
- * it (`normalize`), since a value there may be one no message carries.
+ * `context` as it crosses: with this process's name, memory and age, where
+ * it does not say another threw the error, and its `data` copied as the
+ * exception's event keeps it (`normalize`), since a value there may be one
+ * no message carries.
  */
-function contextAsItCrosses(context: CaptureContext): CaptureContext {
-  if (context.data === undefined) {
-    return context;
-  }
-  const data = normalize(context.data);
-  return { ...context, data: isRecord(data) ? data : { data } };
+function contextAsItCrosses(context: CaptureContext = {}): CaptureContext {
+  const data = context.data && normalize(context.data);
+  return {
+    ...context,
+    ...(data !== undefined && { data: isRecord(data) ? data : { data } }),
+    process: context.process ?? processContext("workspace-host"),
+  };
+}
+
+/** A `ForwardedException` as it crosses: its own two fields. */
+const CrossingForwardedSchema = z.object({
+  process: ExceptionProcessSchema,
+  serialized: SerializedErrorSchema,
+});
+
+/**
+ * `error` as it crosses: a `WireError`, or, for one another process already
+ * serialized (the agent's shell), that process's name with what it sent.
+ */
+function errorAsItCrosses(error: unknown): unknown {
+  return error instanceof ForwardedException
+    ? ({
+        process: error.process,
+        serialized: error.serialized,
+      } satisfies z.input<typeof CrossingForwardedSchema>)
+    : toCrossingWireError(error);
 }
 
 /**
@@ -36,13 +62,13 @@ export function telemetryFromMain({
   return {
     captureException: (error, context) => {
       void rows.captureException(
-        toCrossingWireError(error),
-        context && contextAsItCrosses(context),
+        errorAsItCrosses(error),
+        contextAsItCrosses(context),
       );
     },
     reportUnseenError: (error, { context, shown }) => {
-      void rows.reportUnseenError(toCrossingWireError(error), {
-        context: context && contextAsItCrosses(context),
+      void rows.reportUnseenError(errorAsItCrosses(error), {
+        context: contextAsItCrosses(context),
         shown,
       });
     },
@@ -52,7 +78,8 @@ export function telemetryFromMain({
 /**
  * Main's `captureException` for what the host captured: each error rebuilt
  * from the `WireError` it crossed as, its class restored where
- * `CROSSING_ERRORS` has it, and captured by `capture`.
+ * `CROSSING_ERRORS` has it, one the agent's shell sent as the
+ * `ForwardedException` it was, and captured by `capture`.
  */
 export function captureFromHost(
   capture: CaptureExceptionFunction,
@@ -75,6 +102,11 @@ export function reportUnseenFromHost(
 }
 
 function asItWasThrown(error: unknown): unknown {
+  const forwarded = CrossingForwardedSchema.safeParse(error);
+  if (forwarded.success) {
+    const { process, serialized } = forwarded.data;
+    return new ForwardedException(serialized, process);
+  }
   const wire = SerializedErrorSchema.safeParse(error);
   return wire.success ? fromCrossingWireError(wire.data) : error;
 }

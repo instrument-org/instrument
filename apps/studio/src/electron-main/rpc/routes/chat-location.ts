@@ -5,7 +5,10 @@ import {
 } from "@instrument-org/workspace/chats";
 import { osName } from "@instrument-org/workspace/device";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/schemas";
-import { hostClient } from "@/electron-main/lib/workspace-host-client";
+import {
+  againOnNextRun,
+  hostClient,
+} from "@/electron-main/lib/workspace-host-client";
 import { app, clipboard } from "electron";
 import os from "node:os";
 import { z } from "zod";
@@ -20,7 +23,9 @@ const forAgent = base
   .handler(async ({ input }) => {
     await clipboard.writeText(
       chatForAgentText(
-        await hostClient().internal.chats.chatPlaces({ chatId: input.id }),
+        await againOnNextRun(() =>
+          hostClient().internal.chats.chatPlaces({ chatId: input.id }),
+        ),
       ),
     );
   });
@@ -35,19 +40,20 @@ const developerDetails = devOnly
   .input(z.object({ id: ChatIdSchema, sessionId: StoreId.SessionSchema }))
   .handler(async ({ input }) => {
     const { id, sessionId } = input;
-    const host = hostClient();
+    const [places, startedWith] = await againOnNextRun(() => {
+      const { chatInfo, chats } = hostClient().internal;
+      return Promise.all([
+        chats.chatPlaces({ chatId: id }),
+        chatInfo.chatStartedWithApp({ chatId: id }),
+      ]);
+    });
     await clipboard.writeText(
-      chatDeveloperDetailsText(
-        await host.internal.chats.chatPlaces({ chatId: id }),
-        {
-          app: `${app.getVersion()} (${app.isPackaged ? "packaged" : "development"})`,
-          computer: `${await osName()} (${os.arch()}), named ${os.hostname()}`,
-          mainThread: sessionId,
-          startedWith: await host.internal.chatInfo.chatStartedWithApp({
-            chatId: id,
-          }),
-        },
-      ),
+      chatDeveloperDetailsText(places, {
+        app: `${app.getVersion()} (${app.isPackaged ? "packaged" : "development"})`,
+        computer: `${await osName()} (${os.arch()}), named ${os.hostname()}`,
+        mainThread: sessionId,
+        startedWith,
+      }),
     );
   });
 

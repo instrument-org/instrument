@@ -777,11 +777,74 @@ describe("a refusal by a provider the person brought", () => {
   const send = async (
     config: AIGatewayProviderConfig.Type,
     vars: Parameters<typeof gatewayWith>[1] = {},
+    { path = "/chat/completions", ...init }: RequestInit & { path?: string } = {
+      body: "{}",
+    },
   ) =>
     gatewayWith(config, vars).request(
-      `${AI_GATEWAY_API_PATH}${PROVIDERS_PATH}/${config.id}/chat/completions`,
-      { body: "{}", method: "POST" },
+      `${AI_GATEWAY_API_PATH}${PROVIDERS_PATH}/${config.id}${path}`,
+      { method: "POST", ...init },
     );
+
+  it.each<[string, (model: string) => RequestInit & { path?: string }]>([
+    [
+      "its body",
+      (model) => ({ body: JSON.stringify({ model, messages: ["hi"] }) }),
+    ],
+    [
+      "its path",
+      (model) => ({
+        body: "{}",
+        path: `/models/${model}:streamGenerateContent`,
+      }),
+    ],
+    [
+      "a header",
+      (model) => ({ body: "{}", headers: { "ai-language-model-id": model } }),
+    ],
+  ])(
+    "holds only the model refused, named in %s, and sends each body whole",
+    async (_where, asking) => {
+      const upstream = provider({ "retry-after": "30" });
+      const bodies: string[] = [];
+      upstream.mockImplementation(async (input, init) => {
+        bodies.push(await new Request(input, init).text());
+        return Response.json({});
+      });
+      const ask = (model: string) => send(theirs("home"), {}, asking(model));
+
+      expect((await ask("large")).status).toBe(429);
+      const held = ask("large");
+      expect((await ask("small")).status).toBe(200);
+      expect(upstream).toHaveBeenCalledTimes(2);
+
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect((await held).status).toBe(200);
+      expect(bodies).toEqual([asking("small").body, asking("large").body]);
+    },
+  );
+
+  it("holds every model of a ChatGPT account, whose limits are the plan's", async () => {
+    const upstream = provider({ "retry-after": "30" });
+    const account: AIGatewayProviderConfig.Type = {
+      ...theirs("plan"),
+      type: "chatgpt-account",
+    };
+    const ask = (model: string) =>
+      send(
+        account,
+        {},
+        { body: JSON.stringify({ model, input: [] }), path: "/responses" },
+      );
+
+    expect((await ask("large")).status).toBe(429);
+    const held = ask("small");
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(upstream).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    await held;
+    expect(upstream.mock.calls.length).toBeGreaterThan(1);
+  });
 
   it("goes to its caller, and holds that connection's other requests for as long as it asks", async () => {
     const upstream = provider({ "retry-after": "30" });

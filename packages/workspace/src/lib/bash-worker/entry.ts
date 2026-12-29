@@ -7,7 +7,10 @@
  * host's thread.
  */
 import { type CaptureContext } from "@instrument-org/shared";
-import { STACK_FRAME_LIMIT } from "@instrument-org/shared/exceptions";
+import {
+  processContext,
+  STACK_FRAME_LIMIT,
+} from "@instrument-org/shared/exceptions";
 import {
   onMessagePortMessage,
   postMessagePortMessage,
@@ -459,7 +462,11 @@ function utilityProcessChannel(): undefined | WorkerChannel {
 }
 
 function captureException(error: unknown, context?: CaptureContext) {
-  post({ context, error: toWireError(error), type: "capture-exception" });
+  post({
+    context: { ...context, process: processContext("bash-worker") },
+    error: toWireError(error),
+    type: "capture-exception",
+  });
 }
 
 function post(message: FromWorker) {

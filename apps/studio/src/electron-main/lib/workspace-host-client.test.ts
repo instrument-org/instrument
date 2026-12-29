@@ -162,8 +162,8 @@ describe("main's link to each run of the host process", () => {
     });
     // The full state at the run's link has these.
     host.postToHost({ changed: {}, type: "mainStateChanged" });
-    // Published to no one before the start, so not sent at all.
-    host.postToHost({ type: "accountSignedIn" });
+    // Nothing the run lacks without it, so not sent at all.
+    host.postToHost({ type: "scheduledChatsResume" });
     host.postToHost({ path: "/runtime/bin", type: "programSearchPath" });
     await settle();
 
@@ -478,11 +478,11 @@ describe("main's link to each run of the host process", () => {
     expect(host.postedInboxSeq(1)).toBe(1);
 
     // A started run alone takes what a run drops before its start.
-    host.postToHost({ type: "accountSignedIn" });
+    host.postToHost({ type: "scheduledChatsResume" });
     host.postToHost({ front: true, type: "setWorkspaceInFront" });
     await settle();
     host.noteHostStarted(1);
-    host.postToHost({ type: "accountSignedIn" });
+    host.postToHost({ type: "scheduledChatsResume" });
     host.postToHost({ front: false, type: "setWorkspaceInFront" });
     expect(host.postedInboxSeq(1)).toBe(3);
     expect(host.postedInboxSeq(2)).toBe(0);
@@ -491,11 +491,65 @@ describe("main's link to each run of the host process", () => {
       { messages: [{ front: true, type: "setWorkspaceInFront" }], seq: 2 },
       {
         messages: [
-          { type: "accountSignedIn" },
+          { type: "scheduledChatsResume" },
           { front: false, type: "setWorkspaceInFront" },
         ],
         seq: 3,
       },
+    ]);
+  });
+
+  it("keeps what is told between two runs until the next has started", async () => {
+    const host = await freshClient();
+    const first = hostRun(1);
+    void host.bindHostRun(first.bind);
+    host.noteHostStarted(1);
+    first.end();
+    await settle();
+    host.postToHost(ONE_OF_EACH.accountSignedIn);
+    host.postToHost(ONE_OF_EACH.notePersonUsedTab);
+    host.postToHost(ONE_OF_EACH.notePersonUsedTab);
+
+    const second = hostRun(2);
+    void host.bindHostRun(second.bind);
+    host.postToHost(ONE_OF_EACH.notePageOpenedTab);
+    host.postToHost(ONE_OF_EACH.notePageDownload);
+    await settle();
+    // Linked and not started: nothing in the run listens yet.
+    expect(second.batches).toHaveLength(1);
+
+    host.noteHostStarted(2);
+    await settle();
+    expect(second.batches.slice(1)).toEqual([
+      {
+        messages: [
+          ONE_OF_EACH.accountSignedIn,
+          ONE_OF_EACH.notePersonUsedTab,
+          ONE_OF_EACH.notePageOpenedTab,
+          ONE_OF_EACH.notePageDownload,
+        ],
+        seq: 2,
+      },
+    ]);
+  });
+
+  it("tells the next run what one ended without answering", async () => {
+    const host = await freshClient();
+    const first = hostRun(1);
+    void host.bindHostRun(first.bind);
+    host.noteHostStarted(1);
+    await settle();
+    host.postToHost(ONE_OF_EACH.accountSignedIn);
+    host.postToHost(ONE_OF_EACH.scheduledChatsResume);
+    first.end();
+    await settle();
+
+    const second = hostRun(2);
+    void host.bindHostRun(second.bind);
+    host.noteHostStarted(2);
+    await settle();
+    expect(second.batches.slice(1)).toEqual([
+      { messages: [ONE_OF_EACH.accountSignedIn], seq: 2 },
     ]);
   });
 

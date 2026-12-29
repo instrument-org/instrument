@@ -64,8 +64,9 @@ const cutOff = new Map<ChatId, RunUnderWay>();
  * ended with; tells the person of a run that could not start, or that
  * stopped short and is nudged no more; lists the chat of a run that ended
  * waiting on them in the sidebar; and notes whether the workspace has a
- * scheduled chat, which the app runs in the background for
- * (`noteScheduledChats`). Tells the scheduler when the computer wakes.
+ * scheduled chat or a scheduled run under way, which the app runs in the
+ * background for (`noteScheduledChats`). Tells the scheduler when the
+ * computer wakes.
  */
 export function startSchedules({
   deviceId,
@@ -109,10 +110,17 @@ export function startSchedules({
         cutOff.set(run.chatId, run);
       }
     },
-    facts: ({ schedules: { any } }) => {
-      if (any !== "not read" && any !== anyScheduled) {
-        anyScheduled = any;
-        noteScheduledChats(any);
+    facts: ({ schedules: { any, underWay } }) => {
+      // A one-off has no run to come from the moment its only one starts, and
+      // a run the last host process ended with is taken up by this one.
+      const isRunning = underWay.length > 0 || cutOff.size > 0;
+      if (any === "not read" && !isRunning) {
+        return;
+      }
+      const has = isRunning || any === true;
+      if (has !== anyScheduled) {
+        anyScheduled = has;
+        noteScheduledChats(has);
       }
     },
     news: (news) => {

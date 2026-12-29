@@ -196,6 +196,24 @@ describe("main's side of the scheduled runs", () => {
     expect(noted).toEqual([true, false]);
   });
 
+  it("counts a one-off's only run as scheduled until it ends, over a restart of the host too", async () => {
+    noted.length = 0;
+    const reader = start();
+    const running = facts([{ chatId: NEWS, due: EIGHT_AM }], false);
+    reader.facts?.(facts([], true));
+    reader.facts?.(running);
+    reader.ended?.(running, CRASHED);
+    // The next run of the host, before its scheduler has taken the run up.
+    reader.facts?.(facts([], false));
+    opened(reader);
+    await settle();
+    reader.facts?.(running);
+    expect(noted).toEqual([true]);
+
+    reader.facts?.(facts([], false));
+    expect(noted).toEqual([true, false]);
+  });
+
   it("counts none for the quit once its deadline passes while the host does not answer", async () => {
     startSchedules({ deviceId: HERE, revealChat: vi.fn() });
     const deadline = new AbortController();

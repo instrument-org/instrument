@@ -25,8 +25,8 @@ export const AGENT_SETTINGS = {
   },
   notifications: {
     changeable: true,
-    detail: `Whether a desktop notification shows when a task finishes: always, only while ${APP_NAME} is not the window in front (unfocused), or never. The computer's own notification permission for ${APP_NAME} also has to be on.`,
-    title: "Notify when tasks finish",
+    detail: `When this computer shows a desktop notification of a chat: always, every run of a scheduled chat included; while the user is in another app (unfocused), and of a scheduled run with news or a question wherever they are; only of a chat that needs them or a scheduled run with news (needs-you); or never. The computer's own notification permission for ${APP_NAME} also has to be on.`,
+    title: "Notify me",
   },
   "app-icon-alert": {
     changeable: true,

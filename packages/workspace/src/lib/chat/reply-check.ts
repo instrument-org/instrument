@@ -54,7 +54,7 @@ export function lastReplyCheck(chatId: ChatId) {
 /**
  * What the check reads of a session that finished a turn, or none when there
  * is nothing to ask of it: the reply failed or has no words, or answers a
- * scheduled run, which has a check of its own (`scheduledRunVerdict`).
+ * scheduled run, which has a check of its own (`scheduledRunEnd`).
  */
 function replyCheckInput(messages: SessionMessage.WithParts[]):
   | undefined
@@ -94,12 +94,14 @@ function replyCheckInput(messages: SessionMessage.WithParts[]):
 /** The question a check's answer ends on, or none when it says nothing waits. */
 export function questionFrom(answer: string): string | undefined {
   const last = withoutInlineThinking(answer).trim().split("\n").at(-1) ?? "";
-  const question = /^\W*WAITING\W+(.+)$/.exec(last)?.[1];
-  const line = question
-    ? stripMarkdown(question)
-        .trim()
-        .replaceAll(/^["'“”‘’`<]+|["'“”‘’`>]+$/g, "")
-    : "";
+  return questionLine(/^\W*WAITING\W+(.+)$/.exec(last)?.[1] ?? "");
+}
+
+/** What a check says the person is asked, as a row shows it; none where it is too long for one. */
+export function questionLine(words: string): string | undefined {
+  const line = stripMarkdown(words)
+    .trim()
+    .replaceAll(/^["'“”‘’`<]+|["'“”‘’`>]+$/g, "");
   return line !== "" && line.length <= QUESTION_MAX ? line : undefined;
 }
 
@@ -196,13 +198,34 @@ async function checkReply({
   if (question === undefined) {
     return undefined;
   }
+  await saveReplyQuestion({
+    chatId,
+    messageId: message.id,
+    question,
+    sessionId,
+  });
+  return question;
+}
+
+/** Keeps what a reply asks the person on it, which has the chat read as waiting until they open it. */
+export async function saveReplyQuestion({
+  chatId,
+  messageId,
+  question,
+  sessionId,
+}: {
+  chatId: ChatId;
+  messageId: StoreId.Message;
+  question: string;
+  sessionId: StoreId.Session;
+}): Promise<void> {
   const saved = await ChatWrites.savePart(
     {
       data: { question },
       metadata: {
         createdAt: new Date(),
         id: StoreId.newPartId(),
-        messageId: message.id,
+        messageId,
         sessionId,
       },
       type: "data-replyQuestion",
@@ -212,7 +235,6 @@ async function checkReply({
   if (saved.isErr()) {
     throw saved.error;
   }
-  return question;
 }
 
 /**

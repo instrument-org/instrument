@@ -149,13 +149,13 @@ function BrowserSearch() {
 const NOTIFICATION_MODES = [
   { menuLabel: "Always", triggerLabel: "Always", value: "always" },
   {
-    menuLabel: "Only when not focused",
-    triggerLabel: "Not focused",
+    menuLabel: "When you’re using another app",
+    triggerLabel: "Using another app",
     value: "unfocused",
   },
   {
-    menuLabel: "Only when a chat needs you",
-    triggerLabel: "Needs you",
+    menuLabel: "Only when a chat needs you or a scheduled chat has an update",
+    triggerLabel: "Needs you or has an update",
     value: "needs-you",
   },
   { menuLabel: "Never", triggerLabel: "Never", value: "never" },
@@ -332,7 +332,7 @@ function Notifications() {
   const mode = preferences?.agentCompletionNotifications ?? "unfocused";
   const triggerLabel =
     NOTIFICATION_MODES.find((option) => option.value === mode)?.triggerLabel ??
-    "Not focused";
+    "Using another app";
 
   const handleSendTest = async () => {
     const sent = await sendTestNotificationMutation
@@ -391,7 +391,7 @@ function Notifications() {
               }
               title={
                 <Label htmlFor="agent-completion-notifications">
-                  Notify when tasks finish
+                  Notify me
                 </Label>
               }
               {...settingAnchor("notifications")}
@@ -508,7 +508,7 @@ function NotificationsPermission({
   state: "not-asked" | "off" | "quiet";
 }) {
   const detail = {
-    "not-asked": "Get a notification when a task finishes or needs you.",
+    "not-asked": "Get a notification when a chat finishes or needs you.",
     off: "Notifications are off in System Settings.",
     quiet: "Banners are off in System Settings, so nothing shows on screen.",
   }[state];
@@ -520,7 +520,7 @@ function NotificationsPermission({
           <BellSimpleIcon />
         </SettingsRowIcon>
       }
-      title="Notify when tasks finish"
+      title="Notify me"
       {...settingAnchor("notifications")}
     >
       <Button

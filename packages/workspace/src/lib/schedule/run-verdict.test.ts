@@ -2,34 +2,78 @@ import { describe, expect, it } from "vitest";
 
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
-import { lastRunReply, readRunVerdict } from "./run-verdict";
+import {
+  lastRunReply,
+  readRunEnd,
+  runCheckInput,
+  withSureNews,
+} from "./run-verdict";
 
-describe("readRunVerdict", () => {
-  it("reads the reason, then the word on its own line", () => {
-    expect(
-      readRunVerdict(
-        "The reply says it will retry after the rate limit, but nothing is running.\n\nStalled.",
-      ),
-    ).toEqual({
-      reason:
-        "The reply says it will retry after the rate limit, but nothing is running.",
-      verdict: "stalled",
-    });
+describe("readRunEnd", () => {
+  it.each([
+    {
+      answer:
+        "The reply says it will retry, but nothing is running.\n\nStalled.",
+      end: {
+        reason: "The reply says it will retry, but nothing is running.",
+        verdict: "stalled",
+      },
+    },
+    {
+      answer: "The price is what it was.\nquiet",
+      end: {
+        hasNews: false,
+        reason: "The price is what it was.",
+        verdict: "done",
+      },
+    },
+    {
+      answer: "It dropped below $500.\n**News**",
+      end: { hasNews: true, reason: "It dropped below $500.", verdict: "done" },
+    },
+    {
+      answer: "It can't pick a seat.\nwaiting: Which seat, $90 or $140?",
+      end: {
+        question: "Which seat, $90 or $140?",
+        reason: "It can't pick a seat.",
+        verdict: "waiting",
+      },
+    },
+    {
+      answer: "It needs a sign-in.\nwaiting",
+      end: { reason: "It needs a sign-in.", verdict: "waiting" },
+    },
+  ])("reads $answer", ({ answer, end }) => {
+    expect(readRunEnd(answer)).toEqual(end);
   });
 
-  it("reads nothing from an answer whose last line is not a verdict", () => {
-    expect(
-      readRunVerdict("Waiting on the person.\nThe run looks waiting to me."),
-    ).toBeUndefined();
+  it.each([
+    "Waiting on the person.\nThe run looks waiting to me.",
+    "It found nothing.\nQuiet morning, nothing to report",
+  ])("reads nothing from %j, whose last line is not an answer", (answer) => {
+    expect(readRunEnd(answer)).toBeUndefined();
   });
+});
 
-  it("reads working as stalled for a run cut off, whose commands ended with the host process", () => {
-    const answer =
-      "The reply says the export is running and it will report back.\nworking";
-    expect([
-      readRunVerdict(answer)?.verdict,
-      readRunVerdict(answer, { cutOff: true })?.verdict,
-    ]).toEqual(["working", "stalled"]);
+describe("withSureNews", () => {
+  const quiet = { hasNews: false, reason: "Same as before." };
+  it.each([
+    { before: undefined, byPerson: false, hasNews: true },
+    { before: "No change.", byPerson: true, hasNews: true },
+    { before: "No change.", byPerson: false, hasNews: false },
+  ])(
+    "gives a quiet run after $before, started by the person: $byPerson, news: $hasNews",
+    ({ before, byPerson, hasNews }) => {
+      expect(
+        withSureNews({ ...quiet, verdict: "done" }, { before, byPerson })
+          .hasNews,
+      ).toBe(hasNews);
+    },
+  );
+
+  it("gives a run that waits on the person none", () => {
+    const end = { reason: "It asks.", verdict: "waiting" } as const;
+    expect(withSureNews(end, { before: undefined, byPerson: true })).toBe(end);
   });
 });
 
@@ -39,7 +83,13 @@ function message(
   role: "assistant" | "user",
   part:
     | {
-        data: { by: "schedule"; name: string; timeZone: string };
+        data: {
+          by: "person" | "schedule";
+          instructions?: string;
+          name: string;
+          nudge?: number;
+          timeZone: string;
+        };
         type: "data-scheduledRun";
       }
     | { state: "done"; text: string; type: "text" },
@@ -88,5 +138,58 @@ describe("lastRunReply", () => {
     ];
     expect(lastRunReply(yesterday)).toBe("Sent the news.");
     expect(lastRunReply([...yesterday, message("user", run)])).toBeUndefined();
+  });
+});
+
+describe("runCheckInput", () => {
+  const opens = (data: { by?: "person"; nudge?: number } = {}) =>
+    message("user", {
+      data: {
+        by: "schedule",
+        instructions: "Watch the ferry times.",
+        name: "Ferry",
+        timeZone: "America/New_York",
+        ...data,
+      },
+      type: "data-scheduledRun",
+    });
+  const says = (role: "assistant" | "user", text: string) =>
+    message(role, { state: "done", text, type: "text" });
+
+  it("reads the run before across a nudge, and not what a chat with the person said after it", () => {
+    expect(
+      runCheckInput([
+        says("user", "Tell me when the ferry times change."),
+        opens(),
+        says("assistant", "I'll keep going."),
+        opens({ nudge: 1 }),
+        says("assistant", "The last boat is at 9."),
+        says("user", "Thanks! Only weekends matter."),
+        says("assistant", "Got it."),
+        opens(),
+        says("assistant", "Still looking."),
+        opens({ nudge: 1 }),
+        says("assistant", "The last boat is at 9."),
+      ]),
+    ).toEqual({
+      asked: [
+        "Watch the ferry times.",
+        "Tell me when the ferry times change.",
+        "Thanks! Only weekends matter.",
+      ],
+      before: "The last boat is at 9.",
+      byPerson: false,
+    });
+  });
+
+  it("has no run before for a first run, whatever the chat said when it was scheduled", () => {
+    expect(
+      runCheckInput([
+        says("user", "Tell me when the ferry times change."),
+        says("assistant", "I'll look every morning."),
+        opens({ by: "person" }),
+        says("assistant", "The last boat is at 9."),
+      ]),
+    ).toMatchObject({ before: undefined, byPerson: true });
   });
 });

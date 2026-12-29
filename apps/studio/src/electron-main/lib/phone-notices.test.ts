@@ -112,7 +112,11 @@ describe("createPhoneNotices", () => {
   let standings: Map<string, ChatStanding>;
   /** The chats that can't be read. */
   let unreadable: Set<string>;
-  let saved: { name: string; title: string | undefined }[];
+  let saved: {
+    kind: string | undefined;
+    name: string;
+    title: string | undefined;
+  }[];
   let removed: string[];
   let shownElsewhere: string[];
   /** Whether a notice can be given to the computer in use. */
@@ -132,8 +136,8 @@ describe("createPhoneNotices", () => {
       hasPhone: () => hasPhone,
       log: () => undefined,
       remove: (name) => Promise.resolve(removed.push(name)),
-      save: (name, { title }) => {
-        saved.push({ name, title });
+      save: (name, { kind, title }) => {
+        saved.push({ kind, name, title });
         return Promise.resolve(true);
       },
       showElsewhere: ({ title }) => {
@@ -301,6 +305,49 @@ describe("createPhoneNotices", () => {
       await vi.advanceTimersByTimeAsync(MINUTE);
       expect(saved.map(({ title }) => title)).toEqual(["one"]);
     });
+  });
+
+  it("tells of a scheduled run's news at once, as of a chat that needs them", async () => {
+    const phone = create();
+    await phone.offer(news("one"), { fromPhone: false });
+    await phone.offer(news("ferry"), { fromPhone: false, hasNews: true });
+    expect(saved.map(({ kind, title }) => [title, kind])).toEqual([
+      ["one", "done"],
+      ["ferry", "needs-you"],
+    ]);
+  });
+
+  it("gives a scheduled run with no news to a computer in use, and never to the phone", async () => {
+    place = { ...AWAY, inUseElsewhere: true };
+    const phone = create();
+    await phone.offer(news("ferry"), { fromPhone: false, hasNews: false });
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(shownElsewhere).toEqual(["ferry"]);
+    place = AWAY;
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(saved).toEqual([]);
+  });
+
+  it("still tells of a gathered reply when a run after it in the chat has no news", async () => {
+    const phone = create();
+    await phone.offer(news("one"), { fromPhone: false });
+    await phone.offer(news("ferry"), { fromPhone: false });
+    await phone.offer(news("ferry"), { fromPhone: false, hasNews: false });
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(saved.map(({ title }) => title)).toEqual(["one", "ferry"]);
+  });
+
+  it("still tells of a run's question when the run after it has no news", async () => {
+    place = HERE;
+    const phone = create();
+    await phone.offer(news("ferry", "needs-you"), {
+      fromPhone: false,
+      hasNews: true,
+    });
+    await phone.offer(news("ferry"), { fromPhone: false, hasNews: false });
+    place = AWAY;
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(saved.map(({ kind }) => kind)).toEqual(["needs-you"]);
   });
 
   it("tells of a question whose chat can't be read once it can", async () => {

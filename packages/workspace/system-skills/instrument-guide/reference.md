@@ -14,7 +14,7 @@ How Instrument looks, notifications, suggested messages and dictation: its micro
 - **Text size** (`zoom`): Make everything in the app larger or smaller. You can change it.
 - **Search engine** (`search-engine`): Used when you search from the address bar. You can change it.
 - **Suggest searches** (`suggest-searches`): What you type in the address bar is sent to your search engine as you type.
-- **Notify when tasks finish** (`notifications`): Show a desktop notification when a task finishes. You can change it. On it: Send a test notification (`test-notification`).
+- **Notify me** (`notifications`): Show a desktop notification when a chat finishes or needs you. You can change it. On it: Send a test notification (`test-notification`).
 - **Alert when a chat needs you** (`app-icon-alert`): Bounce or flash the app icon when a chat asks you something. You can change it.
 - **Badge the app icon** (`app-icon-badge`): Show how many chats are waiting for your answer on the app icon. You can change it.
 - **Keep running in the menu bar** (`keep-running`): With a chat scheduled, keep Instrument running behind its icon in the menu bar or system tray with every window closed.

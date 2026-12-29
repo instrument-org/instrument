@@ -118,6 +118,9 @@ vi.mock("./kept-notifications", () => ({
 const replies = vi.hoisted(() => ({
   questionOf: (_chatId: string): Promise<string | undefined> =>
     Promise.resolve(undefined),
+  /** What a scheduled run has for the person, once its check answers. */
+  runNews: (): Promise<{ hasNews?: boolean; question?: string }> =>
+    Promise.resolve({ hasNews: true }),
   /** The chat's title as the notification goes up, where it can be read. */
   titleNow: undefined as string | undefined,
 }));
@@ -136,6 +139,7 @@ vi.mock("./workspace-host-client", () => ({
           replyQuestion: ({ chatId }: { chatId: string }) =>
             replies.questionOf(chatId),
         },
+        schedules: { runNews: () => replies.runNews() },
       },
       workspace: {
         chats: { byId: () => read(kept.chat) },
@@ -156,6 +160,12 @@ vi.mock("./workspace-host-client", () => ({
       },
     },
   }),
+}));
+/** Whether the person has the Flights chat in front of them. */
+const screen = vi.hoisted(() => ({ hasChat: false }));
+vi.mock("./chat-in-front", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./chat-in-front")>()),
+  isChatInFront: () => screen.hasChat,
 }));
 vi.mock("@/electron-main/windows/app-in-front", () => ({
   isAppInFront: () => Promise.resolve(electron.inFront),
@@ -551,7 +561,9 @@ describe("what the workspace tells of a chat", () => {
     electron.inFront = false;
     electron.mode = "unfocused";
     replies.questionOf = () => Promise.resolve(undefined);
+    replies.runNews = () => Promise.resolve({ hasNews: true });
     replies.titleNow = undefined;
+    screen.hasChat = false;
   });
 
   /** Tells the reader of a chat settling, and waits for its notification, which the reader does not. */
@@ -582,6 +594,22 @@ describe("what the workspace tells of a chat", () => {
     ]);
   });
 
+  it.each([
+    [{ lastWords: "Two flights fit." }, "Chat finished: Two flights fit."],
+    [
+      { lastWords: undefined, status: "failed" },
+      "A chat needs you: Stopped before it finished",
+    ],
+  ] as const)(
+    "titles a chat with no title it can read",
+    async (change, shown) => {
+      electron.mode =
+        change.lastWords === undefined ? "needs-you" : "unfocused";
+      await tellSettled(startReader(), { ...change, title: undefined });
+      expect(electron.shown).toEqual([shown]);
+    },
+  );
+
   it("says nothing of a chat the person stopped", async () => {
     const onFinished = vi.fn();
     await tellSettled(startReader({ onFinished }), { by: "person" });
@@ -596,6 +624,53 @@ describe("what the workspace tells of a chat", () => {
     expect(electron.shown).toEqual([]);
     await tellSettled(reader, { scheduledRun: true });
     expect(electron.shown).toEqual(["Flights: Two flights fit."]);
+  });
+
+  it.each([
+    { hasNews: true, mode: "needs-you", tells: true },
+    { hasNews: undefined, mode: "needs-you", tells: false },
+    { hasNews: false, mode: "needs-you", tells: false },
+    { hasNews: false, mode: "unfocused", tells: false },
+    { hasNews: undefined, mode: "unfocused", tells: true },
+    { hasNews: false, mode: "always", tells: true },
+  ] as const)(
+    "tells of a scheduled run whose news is $hasNews under $mode: $tells",
+    async ({ hasNews, mode, tells }) => {
+      electron.mode = mode;
+      replies.runNews = () => Promise.resolve({ hasNews });
+      await tellSettled(startReader(), { scheduledRun: true });
+      expect(electron.shown).toEqual(
+        tells ? ["Flights: Two flights fit."] : [],
+      );
+    },
+  );
+
+  it("tells of a scheduled run whose check can't be read, where only news gets through", async () => {
+    electron.mode = "needs-you";
+    replies.runNews = () => Promise.reject(new Error("The host ended"));
+    await tellSettled(startReader(), { scheduledRun: true });
+    expect(electron.shown).toEqual(["Flights: Two flights fit."]);
+  });
+
+  it("leads with what a scheduled run asks", async () => {
+    replies.runNews = () =>
+      Promise.resolve({ hasNews: true, question: "Book the 9 AM one?" });
+    await tellSettled(startReader(), { scheduledRun: true });
+    expect(electron.shown).toHaveLength(1);
+    expect(electron.shown[0]).toMatch(/Flights: Book the 9 AM one\?/);
+  });
+
+  it("says nothing of a chat the person came to while its reply was checked", async () => {
+    replies.runNews = () => {
+      screen.hasChat = true;
+      return Promise.resolve({ hasNews: true });
+    };
+    const reader = startReader();
+    await tellSettled(reader, { scheduledRun: true });
+    expect(electron.shown).toEqual([]);
+    // In front as the run ended, they are still told, as with the app in front.
+    await tellSettled(reader, { scheduledRun: true });
+    expect(electron.shown).toHaveLength(1);
   });
 
   it("leaves the reply to a phone's draft to the phone, but for a card to answer here, once", async () => {
@@ -667,6 +742,7 @@ describe("the phone's notice of a chat the host can't read", () => {
     vi.useFakeTimers();
     kept.asks = [questionAsk()];
     kept.chat = { status: "waiting", unread: true };
+    replies.questionOf = () => Promise.resolve(undefined);
     phone.readsChats = true;
     phone.removed = [];
     phone.saved = [];
@@ -841,6 +917,37 @@ describe("a notice of another computer's chat", () => {
   });
 });
 
+describe("a notice of another computer's scheduled run", () => {
+  it.each([
+    { hasNews: true, mode: "needs-you", tells: true },
+    { hasNews: false, mode: "unfocused", tells: false },
+    { hasNews: false, mode: "always", tells: true },
+  ] as const)(
+    "with news $hasNews shows under this computer's $mode: $tells",
+    async ({ hasNews, mode, tells }) => {
+      electron.shown = [];
+      electron.idleState = "active";
+      electron.mode = mode;
+      startReader();
+      await electron.followed.get(
+        "the notices of the person's other computers",
+      )?.([
+        {
+          at: Date.now(),
+          body: "No rain today.",
+          chat: ChatIdSchema.parse("weather"),
+          device: "dev_0THERC0M",
+          hasNews,
+          kind: "done",
+          scheduled: true,
+          title: "Weather",
+        },
+      ]);
+      expect(electron.shown).toHaveLength(tells ? 1 : 0);
+    },
+  );
+});
+
 describe("a notification the last quit kept", () => {
   const UNREAD = { status: "done", unread: true };
   const READ = { status: "done", unread: false };
@@ -935,6 +1042,20 @@ describe("phoneNotice", () => {
     expect(
       phoneNotice({ asks, body: "Done.", told: new Set(["ask-1"]) }),
     ).toEqual({ body: "Done.", kind: "done" });
+  });
+
+  it("leads with what the reply asks, as a chat that needs them", () => {
+    expect(
+      phoneNotice({
+        asks: [],
+        body: "Two flights fit.",
+        question: "Book the 9 AM one?",
+        told: new Set(),
+      }),
+    ).toEqual({
+      body: "Book the 9 AM one?\nTwo flights fit.",
+      kind: "needs-you",
+    });
   });
 
   it("tells nothing of a turn that said nothing and left no card", () => {

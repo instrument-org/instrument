@@ -42,7 +42,7 @@ export type PhoneNotice = {
 
 /** What a chat's news says of the person having seen it. */
 export type ChatStanding = {
-  /** Whether what a `needs-you` notice tells of still needs the person: its question is open, or its turn was cut off and nothing went on since. */
+  /** Whether what a `needs-you` notice tells of still needs the person: its card is open, or its turn was cut off and nothing went on since. True where the reply asks in its words, which reading it answers for (`unread`). */
   open: boolean;
   unread: boolean;
 };
@@ -132,7 +132,7 @@ function gatheredNotice(notices: readonly PhoneNotice[]) {
 export type NoticeNews = {
   /** A turn a crash of the host process cut off, which no settling of the chat follows. */
   cutOff?: boolean;
-  /** The question a `needs-you` notice asks. */
+  /** The card a `needs-you` notice tells of. */
   question?: string;
 };
 
@@ -140,6 +140,8 @@ type Held = NoticeNews & {
   /** When the chat's news came. */
   at: number;
   fromPhone: boolean;
+  /** Whether a scheduled run has news; absent for any other turn, and a run that stopped short. */
+  hasNews?: boolean;
   notice: PhoneNotice;
   /** Whether a scheduled run is what finished. */
   scheduled: boolean;
@@ -158,7 +160,10 @@ type Held = NoticeNews & {
  *
  * One chat's newer news takes the place of what it had waiting. Finished
  * chats within a minute of one another make one more notice, not one each; a
- * question never waits for others.
+ * question or a scheduled run's news never waits for others. The phone is told
+ * of that news as of a chat that needs them, so it comes through where only
+ * those do, and a run with none is for a computer alone, whose setting says
+ * whether to show it.
  */
 export function createPhoneNotices({
   device,
@@ -184,7 +189,7 @@ export function createPhoneNotices({
   /** Gives a notice to the computer the person is using; answers false where it could not. */
   showElsewhere: (
     notice: PhoneNotice,
-    options: { scheduled: boolean },
+    options: { hasNews?: boolean; scheduled: boolean },
   ) => Promise<boolean>;
   /** None where the chat can't be read, as when the host process ends meanwhile. */
   standingOf: (
@@ -258,6 +263,7 @@ export function createPhoneNotices({
       });
       if (step === "elsewhere" && !one.toldElsewhere) {
         one.toldElsewhere = await showElsewhere(one.notice, {
+          ...(one.hasNews !== undefined && { hasNews: one.hasNews }),
           scheduled: one.scheduled,
         });
         if (one.toldElsewhere) {
@@ -275,6 +281,14 @@ export function createPhoneNotices({
       }
       if (step === "drop") {
         log(`${one.notice.kind} notice dropped, seen or old`);
+        continue;
+      }
+      if (one.hasNews === false) {
+        log("A scheduled run's notice dropped, with no news for the phone");
+        continue;
+      }
+      if (one.hasNews === true) {
+        await send([one], { ...one.notice, kind: "needs-you" });
         continue;
       }
       if (
@@ -354,11 +368,20 @@ export function createPhoneNotices({
       {
         cutOff = false,
         fromPhone,
+        hasNews,
         question,
         scheduled = false,
-      }: NoticeNews & { fromPhone: boolean; scheduled?: boolean },
+      }: NoticeNews & {
+        fromPhone: boolean;
+        hasNews?: boolean;
+        scheduled?: boolean;
+      },
     ): Promise<void> => {
-      if (!hasOtherDevice()) {
+      // A run with no news takes the place of nothing they are still to hear.
+      const isStillToTell =
+        held.has(notice.chat) ||
+        gathering.some((one) => one.notice.chat === notice.chat);
+      if (!hasOtherDevice() || (hasNews === false && isStillToTell)) {
         return Promise.resolve();
       }
       gathering = gathering.filter((one) => one.notice.chat !== notice.chat);
@@ -366,6 +389,7 @@ export function createPhoneNotices({
         at: Date.now(),
         cutOff,
         fromPhone,
+        ...(hasNews === undefined ? {} : { hasNews }),
         notice,
         ...(question === undefined ? {} : { question }),
         scheduled,

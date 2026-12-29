@@ -32,7 +32,7 @@ import {
   loadChatIndex,
   sessionOfChat,
 } from "../record-folders";
-import { scheduledRunVerdict } from "../schedule/run-verdict";
+import { scheduledRunEnd } from "../schedule/run-verdict";
 import { workDir } from "../work-dir";
 import { usePlaces } from "../../test/helpers/use-places";
 import {
@@ -274,12 +274,12 @@ describe("a video asked for", () => {
 
   it("keeps a scheduled run from being nudged until it is made", async () => {
     await ask();
-    expect(await scheduledRunVerdict(services.models, chatId)).toMatchObject({
+    expect(await scheduledRunEnd(services.models, chatId)).toMatchObject({
       verdict: "working",
     });
     check.mockResolvedValue(made);
     await over();
-    expect(await scheduledRunVerdict(services.models, chatId)).toMatchObject({
+    expect(await scheduledRunEnd(services.models, chatId)).toMatchObject({
       verdict: "stalled",
     });
   });

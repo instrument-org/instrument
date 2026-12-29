@@ -16,7 +16,7 @@ const KeptNotificationSchema = z.object({
   body: z.string().optional(),
   chat: z.string(),
   id: z.string(),
-  /** Whether it said the chat needs the person, rather than that it finished. */
+  /** Whether it said the chat needs the person or a scheduled run has news, rather than that a chat finished. */
   needsYou: z.boolean(),
   /** About a scheduled run. */
   run: z.boolean(),

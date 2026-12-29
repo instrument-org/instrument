@@ -11,7 +11,7 @@ import { recordChanges } from "../record-changes";
 import { sessionOfChat } from "../record-folders";
 import { tellApp } from "../agent-news";
 import { lastScheduledRunDue, lastScheduledRunPart } from "./last-run";
-import { scheduledRunVerdict } from "./run-verdict";
+import { scheduledRunEnd } from "./run-verdict";
 import { noteRunUnderWay } from "./runs-under-way";
 import { createScheduler, type RunUnderWay, type Scheduler } from "./scheduler";
 
@@ -129,9 +129,21 @@ function followedScheduler({
         part: { data: part, type: "data-scheduledRun" },
         services,
       }),
-    verdict: async (chatId, isCutOff) =>
-      (await scheduledRunVerdict(services.models, chatId, { cutOff: isCutOff }))
-        ?.verdict,
+    verdict: async (chatId, isCutOff) => {
+      const end = await scheduledRunEnd(services.models, chatId);
+      log(
+        `${chatId}'s run ended ${
+          end === undefined
+            ? "with no verdict"
+            : end.hasNews === false
+              ? "done, nothing new"
+              : end.verdict
+        }`,
+      );
+      // What a cut-off run started ended with that run of the host process,
+      // and nothing is left to report back.
+      return isCutOff && end?.verdict === "working" ? "stalled" : end?.verdict;
+    },
   });
 
   void (async () => {

@@ -35,6 +35,8 @@ const DeviceNoticeSchema = z.object({
   at: z.number(),
   body: z.string(),
   chat: ChatIdSchema,
+  /** Whether a scheduled run that finished has news; absent for any other turn, and from a build that doesn't say. */
+  hasNews: z.boolean().optional(),
   /** Whether a turn ended or the chat waits on the person. */
   kind: z.enum(["done", "needs-you"]),
   /** Whether a scheduled run is what finished. */

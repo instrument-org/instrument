@@ -4,7 +4,7 @@ How a computer tells the person that a chat is done or waits on them when they a
 
 ## The path
 
-1. A chat comes to rest, or one of its tasks puts up a card, and [`agent-completion-notifications.ts`](../../apps/studio/src/electron-main/lib/agent-completion-notifications.ts) picks what the phone is told (`phoneNotice`): the line of a card the chat waits on, or its reply. A card is told of once. A turn the phone started or asked for that a crash of the workspace's host process cut off is told of too, in the words this computer's own notification of one uses (`tellPhoneCutOff`).
+1. A chat comes to rest, or one of its tasks puts up a card, and [`agent-completion-notifications.ts`](../../apps/studio/src/electron-main/lib/agent-completion-notifications.ts) picks what the phone is told (`phoneNotice`): the line of a card the chat waits on, or its reply, under the question the reply asks where it waits on an answer. A card is told of once. A turn the phone started or asked for that a crash of the workspace's host process cut off is told of too, in the words this computer's own notification of one uses (`tellPhoneCutOff`).
 2. [`phone-notices.ts`](../../apps/studio/src/electron-main/lib/phone-notices.ts) decides when, and saves a `Notice` record through the Mac bridge's `saveNotice` ([`cloudkit/notice.m`](../../apps/studio/native/mac-helper/cloudkit/notice.m)) to the person's private CloudKit database, in the container `iCloud.com.oldhabit.instrument`.
 3. The iPhone app has a CloudKit subscription to `Notice` with a visible alert, so Apple's servers push it and iOS shows it. A tap opens the chat. The person chooses in the phone's Settings between every notice, only those that need them (by the record's `kind`), and none; the choice is which subscription exists, so it covers every device on their iCloud account.
 
@@ -27,6 +27,8 @@ Only once another device uses the workspace; until then nothing is held or saved
 - **Cut off by a crash:** told as a chat that needs them (`needs-you`), since its reply waits on the person sending again. Nothing marks such a chat unread, so the notice stands until the chat goes on.
 - **Can't be read:** held, and a sent notice left up, until a look can read the chat, as when the workspace's host process ends in the middle of one ([workspace-host.md](workspace-host.md#restart)).
 - **Old:** a finished chat is news to the phone for twelve minutes, ten in which they may leave the computer that told them and the two it takes to count as away, and is dropped after that: its unread mark says it from then on, and a notification an hour late reads as something that just happened. A question waits until it is answered or read.
+
+A scheduled run says whether it has news (`hasNews`, [scheduled-chats.md](scheduled-chats.md#what-the-person-sees)). News goes to the phone under the kind of a chat that needs them, so it comes through where the phone is told only of those, and is not gathered with others. A run with none never goes to the phone, and takes the place of nothing held; another computer is given it, for its own setting to say.
 
 Finished chats within a minute of one another become one more notice ("3 more chats finished"); a question never waits for others. What is held is in memory alone, so a quit lets it go.
 

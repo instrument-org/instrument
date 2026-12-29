@@ -39,7 +39,7 @@ import { app, type BrowserWindow, Notification, powerMonitor } from "electron";
 import { fork, unique } from "radashi";
 
 import { type KeptNotification } from "../stores/workspace/state";
-import { chatNotifications } from "./chat-in-front";
+import { chatNotifications, isChatInFront } from "./chat-in-front";
 import { type KnownFacts } from "./agent-facts";
 import { type AgentReader } from "./follow-agent";
 import { followHost } from "./follow-host";
@@ -255,17 +255,21 @@ export function settledNotice({
 
 /**
  * What the person's phone, or the computer they are using, is told of a
- * settled chat: the line of a card it waits on that neither was told of, or else its reply. Nothing
- * for a turn that said nothing and left no such card.
+ * settled chat: the line of a card it waits on that neither was told of, or
+ * else its reply, under what the reply asks them where it does. Nothing for a
+ * turn that said nothing and left no such card.
  */
 export function phoneNotice({
   asks,
   body,
+  question,
   told,
 }: {
   asks: readonly Ask[];
   /** The turn's last words. */
   body: string | undefined;
+  /** What the reply waits on the person for, with no card. */
+  question?: string;
   told: ReadonlySet<string>;
 }): { askId?: string; body: string; kind: "done" | "needs-you" } | undefined {
   const ask = cardToAnswer(asks);
@@ -273,7 +277,38 @@ export function phoneNotice({
   if (ask && line !== undefined) {
     return { askId: ask.id, body: line, kind: "needs-you" };
   }
-  return body === undefined ? undefined : { body, kind: "done" };
+  if (body === undefined) {
+    return undefined;
+  }
+  return question === undefined
+    ? { body, kind: "done" }
+    : { body: `${question}\n${body}`, kind: "needs-you" };
+}
+
+/**
+ * Whether the setting has the person told of a chat that finished and needs
+ * nothing of them. A scheduled run says whether it has news: one with none is
+ * told of only under `always`, and one with some even where only chats that
+ * need them are.
+ */
+export function tellsOfFinished(
+  mode: AgentCompletionNotificationMode,
+  hasNews: boolean | undefined,
+): boolean {
+  switch (mode) {
+    case "always": {
+      return true;
+    }
+    case "needs-you": {
+      return hasNews === true;
+    }
+    case "never": {
+      return false;
+    }
+    case "unfocused": {
+      return hasNews !== false;
+    }
+  }
 }
 
 /**
@@ -296,6 +331,11 @@ export function needsYouNotice({
   return status === "failed" || status === "limited"
     ? { body: "Stopped before it finished" }
     : undefined;
+}
+
+/** The title of a notification whose chat's own could not be read. */
+function fallbackTitle(needsPerson: boolean): string {
+  return needsPerson ? "A chat needs you" : "Chat finished";
 }
 
 /**
@@ -354,19 +394,23 @@ async function notifyTurnsCutOff({
  */
 function isNoticeForHere({
   at,
+  hasNews,
   isInUse,
   kind,
   mode,
   startedAt,
 }: {
   at: number;
+  hasNews?: boolean;
   isInUse: boolean;
   kind: OtherComputersNotice["kind"];
   mode: AgentCompletionNotificationMode;
   startedAt: number;
 }): boolean {
   return (
-    isInUse && at >= startedAt && !(mode === "needs-you" && kind === "done")
+    isInUse &&
+    at >= startedAt &&
+    (kind === "needs-you" || tellsOfFinished(mode, hasNews))
   );
 }
 
@@ -398,7 +442,7 @@ export function showAgentCompletionTestNotification() {
     return { supported: false };
   }
   presentNotification({
-    body: "You'll see a notification like this when a task finishes.",
+    body: "You'll see a notification like this when a chat finishes.",
     sound: "done",
     title: "Notifications are on",
   });
@@ -477,7 +521,7 @@ export function startAgentCompletionNotifications({
       }
       return !("unavailable" in answer);
     },
-    showElsewhere: async (notice, { scheduled }) => {
+    showElsewhere: async (notice, { hasNews, scheduled }) => {
       try {
         await writeDeviceNotice({
           device: deviceId,
@@ -485,6 +529,7 @@ export function startAgentCompletionNotifications({
           notice: {
             ...notice,
             at: Date.now(),
+            ...(hasNews === undefined ? {} : { hasNews }),
             ...(scheduled && { scheduled }),
           },
         });
@@ -509,9 +554,11 @@ export function startAgentCompletionNotifications({
           return { open: stands, unread: stands };
         }
         return {
-          open: cardsAtRest(asks).some(
-            (ask) => ask.id === question && cardNotice(ask) !== undefined,
-          ),
+          open:
+            question === undefined ||
+            cardsAtRest(asks).some(
+              (ask) => ask.id === question && cardNotice(ask) !== undefined,
+            ),
           unread: chat?.unread === true,
         };
       } catch (error) {
@@ -553,6 +600,7 @@ export function startAgentCompletionNotifications({
    * the chat settling is when the reply is news, even with a card waiting on
    * the user beside it. A card it waits on is told by its line, whether or
    * not the turn said anything, and a folder card gets Allow and Don’t allow.
+   * A scheduled run is told of once its check has said whether it has news.
    */
   async function showNotification({
     askedByPhone,
@@ -561,7 +609,7 @@ export function startAgentCompletionNotifications({
     lastWords: body,
     scheduledRun: scheduled,
     status,
-    title = "Task complete",
+    title,
     ...settle
   }: Extract<AgentNews, { type: "chatSettled" }> & {
     /** Whether a phone's draft started its turn, which this computer sent. */
@@ -578,8 +626,17 @@ export function startAgentCompletionNotifications({
     }
 
     const asks = cardsAtRest(settle.asks);
+    const wasInFront = isChatInFront(id);
+    const { hasNews, question } = scheduled
+      ? await runNewsOf(id)
+      : { hasNews: undefined, question: await questionOf(id) };
     const forAway = hasOtherDevice
-      ? phoneNotice({ asks, body, told: toldAway })
+      ? phoneNotice({
+          asks,
+          body,
+          ...(question !== undefined && { question }),
+          told: toldAway,
+        })
       : undefined;
     if (forAway) {
       if (forAway.askId !== undefined) {
@@ -590,10 +647,11 @@ export function startAgentCompletionNotifications({
           body: forAway.body,
           chat: id,
           kind: forAway.kind,
-          title,
+          title: title ?? fallbackTitle(forAway.kind === "needs-you"),
         },
         {
           fromPhone: askedByPhone || fromPhone,
+          ...(hasNews !== undefined && { hasNews }),
           scheduled,
           ...(forAway.askId === undefined ? {} : { question: forAway.askId }),
         },
@@ -605,7 +663,10 @@ export function startAgentCompletionNotifications({
     if (fromPhone && cardToAnswer(asks) === undefined) {
       return;
     }
-    const question = await questionOf(id);
+    // They came to the chat while its reply was checked.
+    if (!wasInFront && isChatInFront(id)) {
+      return;
+    }
     const settled = settledNotice({
       asks,
       body,
@@ -613,19 +674,22 @@ export function startAgentCompletionNotifications({
       platform: process.platform,
       ...(question !== undefined && { question }),
     });
-    const onlyNeedsYou =
-      getWorkspacePreferences().get("agentCompletionNotifications") ===
-      "needs-you";
-    if (settled === undefined && !onlyNeedsYou) {
-      return;
-    }
-    const notice = onlyNeedsYou
-      ? needsYouNotice({ notice: settled, status })
-      : settled;
+    const mode = getWorkspacePreferences().get("agentCompletionNotifications");
+    const notice =
+      settled !== undefined && tellsOfFinished(mode, hasNews)
+        ? settled
+        : hasNews === false || mode === "needs-you"
+          ? needsYouNotice({ notice: settled, status })
+          : undefined;
     if (notice === undefined) {
       return;
     }
     const { card } = notice;
+    const needsPerson =
+      cardToAnswer(asks) !== undefined ||
+      notice.asksInWords === true ||
+      status === "failed" ||
+      status === "limited";
 
     const inFront = await isAppInFront();
     if (
@@ -642,7 +706,7 @@ export function startAgentCompletionNotifications({
     }
     // A new chat is often named while its reply is checked, so the title is
     // read as the notification goes up.
-    const titleNow = (await titleOf(id)) ?? title;
+    const titleNow = (await titleOf(id)) ?? title ?? fallbackTitle(needsPerson);
     presentNotification({
       ...(card?.buttons && {
         actions: folderActions({ askId: card.id, id }),
@@ -650,6 +714,7 @@ export function startAgentCompletionNotifications({
       body: notice.body,
       chat: {
         ...(card && { askId: card.id }),
+        ...(hasNews !== undefined && { hasNews }),
         id,
         overApp: inFront,
         run: scheduled,
@@ -671,7 +736,7 @@ export function startAgentCompletionNotifications({
   async function showCardNotification({
     ask,
     chatId: id,
-    title = "Task complete",
+    title = fallbackTitle(true),
   }: Extract<AgentNews, { type: "taskAsked" }>) {
     const askId = ask.id;
     const tellAway = hasOtherDevice && !toldAway.has(askId);
@@ -763,6 +828,20 @@ export function startAgentCompletionNotifications({
         .scope("agentCompletionNotifications")
         .warn("Failed to read what the reply asks for notification", error);
       return undefined;
+    }
+  }
+
+  /** Whether the chat's scheduled run has news and what its reply asks; news where that can't be told. */
+  async function runNewsOf(
+    chatId: ChatId,
+  ): Promise<{ hasNews?: boolean; question?: string }> {
+    try {
+      return await hostClient().internal.schedules.runNews({ chatId });
+    } catch (error) {
+      logger
+        .scope("agentCompletionNotifications")
+        .warn("Failed to read what a scheduled run has for the person", error);
+      return { hasNews: true };
     }
   }
 
@@ -952,6 +1031,7 @@ export function startAgentCompletionNotifications({
     body,
     chat,
     device,
+    hasNews,
     kind,
     scheduled = false,
     title,
@@ -964,6 +1044,7 @@ export function startAgentCompletionNotifications({
     if (
       !isNoticeForHere({
         at,
+        ...(hasNews !== undefined && { hasNews }),
         isInUse:
           powerMonitor.getSystemIdleState(AWAY_AFTER_SECONDS) === "active",
         kind,
@@ -985,7 +1066,12 @@ export function startAgentCompletionNotifications({
     }
     presentNotification({
       body,
-      chat: { id: chat, overApp: inFront, run: scheduled },
+      chat: {
+        ...(hasNews !== undefined && { hasNews }),
+        id: chat,
+        overApp: inFront,
+        run: scheduled,
+      },
       onClick: () => {
         revealChat(chat);
       },
@@ -1132,9 +1218,16 @@ function presentNotification({
   /**
    * The chat it is about, whether the app was in front as it went up, and
    * whether it is about a scheduled run, which takes the place of the chat's
-   * earlier run's (`createChatNotifications`), and the card it tells of.
+   * earlier run's (`createChatNotifications`), whether that run has news, and
+   * the card it tells of.
    */
-  chat?: { askId?: string; id: ChatId; overApp: boolean; run?: boolean };
+  chat?: {
+    askId?: string;
+    hasNews?: boolean;
+    id: ChatId;
+    overApp: boolean;
+    run?: boolean;
+  };
   onClick?: () => void;
   /** Which sound a Mac plays; other systems play their own. */
   sound: keyof typeof NOTIFICATION_SOUNDS;
@@ -1173,7 +1266,7 @@ function presentNotification({
           body,
           chat: chat.id,
           id: notification.id,
-          needsYou: sound === "ask",
+          needsYou: sound === "ask" || chat.hasNews === true,
           run: chat.run === true,
           subtitle,
           title,

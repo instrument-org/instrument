@@ -8,6 +8,8 @@ import { renameChat } from "../../src/lib/chat/chats";
 import { newMessage } from "../../src/lib/new-message";
 import { ChatWrites } from "../../src/lib/chat-writes";
 import { setChatModel } from "../../src/lib/chat-settings";
+import { scheduledRunEnd } from "../../src/lib/schedule/run-verdict";
+import { publisher } from "../../src/rpc/publisher";
 import { type FileUpload } from "../../src/schemas/file-upload";
 import { type LayoutRead } from "../../src/schemas/group-layout";
 import { type SessionMessageDataPart } from "../../src/schemas/session/message-data-part";
@@ -26,6 +28,10 @@ const STAND_IN_WINDOW = 1;
 export interface StartsOnRun {
   /** What the chat did with the message that scheduled it. */
   answered: Omit<SeededTurn, "ask">;
+  /** The run before this one, and how it went. */
+  before?: Omit<SeededTurn, "ask"> & {
+    run: SessionMessageDataPart.ScheduledRunDataPart;
+  };
   /** What the run's turn starts with, as the scheduler hands it over. */
   run: SessionMessageDataPart.ScheduledRunDataPart;
   /** What happened outside the chat between that reply and the run. */
@@ -48,8 +54,9 @@ export interface StartsOnRun {
  * a follow-up or the task's wake.
  *
  * A chat case with `startsOnRun` has the prompt and its reply written as an
- * earlier turn, and starts on a run of its schedule, woken as the scheduler
- * wakes one.
+ * earlier turn, with any run before, and starts on a run of its schedule,
+ * woken as the scheduler wakes one and checked once it settles, as the
+ * scheduler checks one (`lastRunCheck`).
  */
 export async function startRun(
   {
@@ -136,10 +143,20 @@ export async function startRun(
       services,
       sessionId,
       summary: () => "",
-      turns: [{ ask: prompt, ...startsOnRun.answered }],
+      turns: [
+        { ask: prompt, ...startsOnRun.answered },
+        ...(startsOnRun.before
+          ? [{ ...startsOnRun.before, ask: startsOnRun.before.run }]
+          : []),
+      ],
     });
     await renameChat(chatId, name);
     await startsOnRun.since?.();
+    publisher.subscribe("chat.settled", ({ id }) => {
+      if (id === chatId) {
+        void scheduledRunEnd(services.models, chatId).catch(report);
+      }
+    });
     await enqueueWake({
       chatId,
       part: { data: startsOnRun.run, type: "data-scheduledRun" },

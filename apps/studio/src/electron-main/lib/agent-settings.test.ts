@@ -64,7 +64,7 @@ describe("agentSettings", () => {
   it.each([
     ["theme", "Dark", "dark", "Dark"],
     ["zoom", "125", "125%", "125%"],
-    ["notifications", "not focused", "unfocused", "Not focused"],
+    ["notifications", "using another app", "unfocused", "Using another app"],
     ["dictation-language", "french", "fr", "French"],
     ["dictation-language", "auto", "auto", "Auto-detect"],
     ["dictation-microphone", "desk mic", "Desk Mic", "Desk Mic"],

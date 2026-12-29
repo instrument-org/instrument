@@ -90,9 +90,9 @@ const THEMES: Record<string, string> = {
 
 const NOTIFICATION_MODES: Record<string, string> = {
   always: "Always",
-  "needs-you": "Only when a chat needs you",
+  "needs-you": "Only when a chat needs you or a scheduled chat has an update",
   never: "Never",
-  unfocused: "Only when not focused",
+  unfocused: "When you’re using another app",
 };
 
 const RELEASE_CHANNELS: Record<string, string> = {
@@ -224,7 +224,7 @@ const ROUTES = {
     ({ enabled }) => onOff(enabled),
   ),
   "preferences.setAgentCompletionNotifications": setting(
-    "Notify when tasks finish",
+    "Notify me",
     z.object({ mode: z.string() }),
     ({ mode }) => NOTIFICATION_MODES[mode] ?? mode,
   ),

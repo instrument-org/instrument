@@ -6,17 +6,23 @@ import {
 import { generateText } from "ai";
 
 import { aiGatewayFetch } from "../../logic/ai-gateway-fetch";
-import { RUN_CHECK_INSTRUCTIONS } from "../../model-text/request/run-check-instructions";
+import {
+  RUN_CHECK_INSTRUCTIONS,
+  runCheckPrompt,
+} from "../../model-text/request/run-check-instructions";
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
+import { type StoreId } from "../../schemas/store-id";
 import { activityTelemetry, connectionFor } from "../activity/record";
 import { ChatReads } from "../chat-reads";
 import { chatModelURI } from "../chat-settings";
 import { openAsks } from "../chat/open-asks";
+import { questionLine, saveReplyQuestion } from "../chat/reply-check";
 import { lastAssistantTextIn } from "../chat/reply-excerpt";
 import { videosInTheMaking } from "../chat/video-jobs";
 import { SHORT_ANSWER_MAX_OUTPUT_TOKENS } from "../llm-token-limits";
 import { sessionOfChat } from "../record-folders";
+import { isTypedByUser } from "../typed-by-user";
 import { withoutInlineThinking } from "../without-inline-thinking";
 import { report } from "../reporter";
 import { type ModelAccess } from "../model-access/model-access";
@@ -28,46 +34,72 @@ import { type ModelAccess } from "../model-access/model-access";
  */
 export type RunVerdict = "done" | "stalled" | "waiting" | "working";
 
-const VERDICTS: readonly RunVerdict[] = [
-  "done",
-  "working",
-  "waiting",
-  "stalled",
-];
+/** How a scheduled run ended, and what of it the person is told. */
+export interface RunEnd {
+  /** Whether a run that is done has something the person asked to hear of; absent for any other. */
+  hasNews?: boolean;
+  /** What a run waiting on the person asks them, in a few words, where its reply asks it. */
+  question?: string;
+  reason: string;
+  verdict: RunVerdict;
+}
+
+/** The words a check's answer ends on. */
+const ANSWERS = {
+  news: { hasNews: true, verdict: "done" },
+  quiet: { hasNews: false, verdict: "done" },
+  stalled: { verdict: "stalled" },
+  waiting: { verdict: "waiting" },
+  working: { verdict: "working" },
+} satisfies Record<string, Omit<RunEnd, "reason">>;
 
 /** How long the check may take, the run held open until it answers. */
 const CHECK_TIMEOUT_MS = 60_000;
 
-/** How much of the last reply the check reads, its end kept. */
+/** How much of a run's last reply the check reads, its end kept. */
 const REPLY_MAX = 1500;
 
+/** How many of the person's messages the check reads, and how much of each and of the schedule's instructions. */
+const MESSAGES_READ = 4;
+const ASKED_MAX = 600;
+
 /**
- * The verdict a check's answer ends on, with the sentence before it as the
- * reason: none when its last line is not one of the four words. For a run
- * `cutOff` as a run of the workspace's host process ended, `working` is
- * `stalled`: what the run started ended with that process, and nothing is
- * left to report back.
+ * How a check's answer says the run ended, with the sentence before its last
+ * line as the reason: none when that line is not one of the words asked for.
  */
-export function readRunVerdict(
-  text: string,
-  { cutOff = false }: { cutOff?: boolean } = {},
-): undefined | { reason: string; verdict: RunVerdict } {
+export function readRunEnd(text: string): RunEnd | undefined {
   const lines = withoutInlineThinking(text)
     .trim()
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line !== "");
-  const last = lines
-    .at(-1)
-    ?.toLowerCase()
-    .replaceAll(/[^a-z]/g, "");
-  const verdict = VERDICTS.find((each) => each === last);
-  return verdict === undefined
-    ? undefined
-    : {
-        reason: lines.slice(0, -1).join(" "),
-        verdict: cutOff && verdict === "working" ? "stalled" : verdict,
-      };
+  const [, word = "", rest = ""] =
+    /^[^a-z]*(news|quiet|stalled|waiting|working)\b[^a-z0-9]*(.*)$/i.exec(
+      lines.at(-1) ?? "",
+    ) ?? [];
+  const answer = Object.entries(ANSWERS).find(
+    ([name]) => name === word.toLowerCase(),
+  )?.[1];
+  if (answer === undefined || (rest !== "" && answer.verdict !== "waiting")) {
+    return undefined;
+  }
+  const question = questionLine(rest);
+  return {
+    ...answer,
+    ...(question === undefined ? {} : { question }),
+    reason: lines.slice(0, -1).join(" "),
+  };
+}
+
+function isRunOpener(message: SessionMessage.WithParts, nudges = true) {
+  return (
+    message.role === "user" &&
+    message.parts.some(
+      (part) =>
+        part.type === "data-scheduledRun" &&
+        (nudges || part.data.nudge === undefined),
+    )
+  );
 }
 
 /**
@@ -78,28 +110,98 @@ export function readRunVerdict(
 export function lastRunReply(
   messages: SessionMessage.WithParts[],
 ): string | undefined {
-  const start = messages.findLastIndex(
-    (message) =>
-      message.role === "user" &&
-      message.parts.some((part) => part.type === "data-scheduledRun"),
-  );
+  const start = messages.findLastIndex((message) => isRunOpener(message));
   return lastAssistantTextIn(messages.slice(start + 1));
+}
+
+/**
+ * What the check reads of the chat's latest run beside its reply: what was
+ * asked of the schedule, who started the run, and how the run before ended,
+ * before anything the person wrote after it.
+ */
+export function runCheckInput(messages: SessionMessage.WithParts[]): {
+  asked: string[];
+  before: string | undefined;
+  byPerson: boolean;
+} {
+  const start = messages.findLastIndex((message) =>
+    isRunOpener(message, false),
+  );
+  const part = messages[start]?.parts.find(
+    (each) => each.type === "data-scheduledRun",
+  )?.data;
+  const typed = messages
+    .filter((message) => message.role === "user" && isTypedByUser(message))
+    .map((message) =>
+      message.parts
+        .flatMap((each) => (each.type === "text" ? [each.text] : []))
+        .join("\n")
+        .trim(),
+    )
+    .filter((words) => words !== "")
+    .slice(-MESSAGES_READ);
+  const earlier = messages.slice(0, Math.max(0, start));
+  const previous = earlier.findLastIndex((message) =>
+    isRunOpener(message, false),
+  );
+  const since = previous === -1 ? [] : earlier.slice(previous + 1);
+  const typedAt = since.findIndex(
+    (message) => message.role === "user" && isTypedByUser(message),
+  );
+  return {
+    asked: [part?.instructions, ...typed].flatMap((words) =>
+      words === undefined ? [] : [words.slice(0, ASKED_MAX)],
+    ),
+    before: lastAssistantTextIn(
+      typedAt === -1 ? since : since.slice(0, typedAt),
+    ),
+    byPerson: part?.by === "person",
+  };
+}
+
+/**
+ * A run's end with news where the person is sure to want to hear of it,
+ * whatever the check said: a first run that is done has nothing to be the same
+ * as, and one the person started is one they wait on.
+ */
+export function withSureNews(
+  end: RunEnd,
+  {
+    before,
+    byPerson,
+  }: Pick<ReturnType<typeof runCheckInput>, "before" | "byPerson">,
+): RunEnd {
+  return end.verdict === "done" && (before === undefined || byPerson)
+    ? { ...end, hasNews: true }
+    : end;
+}
+
+/** Each chat's last checked run, by the reply it ended on, so everything that asks about it shares one call. */
+const checks = new Map<
+  ChatId,
+  { end: Promise<RunEnd | undefined>; reply: StoreId.Message }
+>();
+
+/** The check of the chat's last checked run, for evals to read; none before one started. */
+export function lastRunCheck(
+  chatId: ChatId,
+): Promise<RunEnd | undefined> | undefined {
+  return checks.get(chatId)?.end;
 }
 
 /**
  * How the chat's scheduled run that just settled ended: waiting, without a
  * call, when it left a card up for the person; working while a video it asked
  * for is being made, which a nudge could pay for twice; stalled when it ended
- * without a reply; otherwise one call to the chat's own model at low effort, which
- * writes its reason before its verdict, read as for a run `cutOff`
- * (`readRunVerdict`). None when the chat has no model, or the answer can't
- * be read.
+ * without a reply; otherwise one call per reply to the chat's own model at low
+ * effort, which writes its reason before its verdict. What a reply asks the
+ * person is saved on it, as `replyQuestion` saves an ordinary one's. None when
+ * the chat has no model, or the answer can't be read.
  */
-export async function scheduledRunVerdict(
+export async function scheduledRunEnd(
   models: ModelAccess,
   chatId: ChatId,
-  { cutOff = false }: { cutOff?: boolean } = {},
-): Promise<undefined | { reason: string; verdict: RunVerdict }> {
+): Promise<RunEnd | undefined> {
   if ((await openAsks(chatId)).length > 0) {
     return { reason: "It left a card up for the person.", verdict: "waiting" };
   }
@@ -107,8 +209,7 @@ export async function scheduledRunVerdict(
     return { reason: "A video is still being made.", verdict: "working" };
   }
   const sessionId = sessionOfChat(chatId);
-  const modelURI = await chatModelURI(models, chatId);
-  if (!sessionId || !modelURI) {
+  if (!sessionId) {
     return undefined;
   }
   const messages = await ChatReads.transcript({ chatId, sessionId });
@@ -116,10 +217,53 @@ export async function scheduledRunVerdict(
     return undefined;
   }
   const said = lastRunReply(messages.value);
-  if (said === undefined) {
+  const reply = messages.value.findLast(({ role }) => role === "assistant")?.id;
+  if (said === undefined || reply === undefined) {
     return { reason: "It ended without a reply.", verdict: "stalled" };
   }
-  const reply = said.length > REPLY_MAX ? `…${said.slice(-REPLY_MAX)}` : said;
+  const checked = checks.get(chatId);
+  if (checked?.reply === reply) {
+    return checked.end;
+  }
+  const end = checkRun({ chatId, messages: messages.value, models, said }).then(
+    async (answered) => {
+      if (answered?.question !== undefined) {
+        await saveReplyQuestion({
+          chatId,
+          messageId: reply,
+          question: answered.question,
+          sessionId,
+        }).catch((error: unknown) => {
+          report(error, { area: "run-check" });
+        });
+      }
+      return answered;
+    },
+  );
+  checks.set(chatId, { end, reply });
+  return end;
+}
+
+/** The end of a reply, as much as the check reads. */
+function endOf(reply: string): string {
+  return reply.length > REPLY_MAX ? `…${reply.slice(-REPLY_MAX)}` : reply;
+}
+
+async function checkRun({
+  chatId,
+  messages,
+  models,
+  said,
+}: {
+  chatId: ChatId;
+  messages: SessionMessage.WithParts[];
+  models: ModelAccess;
+  said: string;
+}): Promise<RunEnd | undefined> {
+  const modelURI = await chatModelURI(models, chatId);
+  if (!modelURI) {
+    return undefined;
+  }
   const configs = models.getAIProviderConfigs();
   const model = await fetchModel({
     captureException: report,
@@ -142,12 +286,17 @@ export async function scheduledRunVerdict(
   if (!aiSDKModel.ok) {
     return undefined;
   }
+  const { asked, before, byPerson } = runCheckInput(messages);
   const result = await generateText({
     abortSignal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
     instructions: RUN_CHECK_INSTRUCTIONS,
     maxOutputTokens: SHORT_ANSWER_MAX_OUTPUT_TOKENS,
     model: aiSDKModel.value,
-    prompt: `Last reply:\n\n${reply}`,
+    prompt: runCheckPrompt({
+      asked,
+      before: before === undefined ? undefined : endOf(before),
+      reply: endOf(said),
+    }),
     providerOptions: providerOptionsForModel(aiSDKModel.value, {
       effort: "low",
       reasoning: model.value.reasoning,
@@ -158,5 +307,6 @@ export async function scheduledRunVerdict(
       purpose: "run-check",
     }),
   });
-  return readRunVerdict(result.text, { cutOff });
+  const end = readRunEnd(result.text);
+  return end && withSureNews(end, { before, byPerson });
 }

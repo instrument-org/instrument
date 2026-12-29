@@ -20,8 +20,8 @@ import { StoreId } from "../../src/schemas/store-id";
 import { type WorkspaceServices } from "../../src/lib/workspace-services";
 
 export interface SeededTurn {
-  /** What the person typed. */
-  ask: string;
+  /** What the person typed, or the run of the chat's schedule that started the turn. */
+  ask: SessionMessageDataPart.ScheduledRunDataPart | string;
   /** The commands the reply ran first, and what each printed. */
   calls?: readonly { command: string; output: string }[];
   /** The reply the chat gave. */
@@ -64,6 +64,32 @@ export function bashCall(
   };
 }
 
+/** The message a run of the chat's schedule starts on. */
+function runMessage(
+  sessionId: StoreId.Session,
+  run: SessionMessageDataPart.ScheduledRunDataPart,
+): SessionMessage.WithParts {
+  const createdAt = new Date();
+  const id = StoreId.newMessageId();
+  return {
+    id,
+    metadata: { createdAt, sessionId },
+    parts: [
+      {
+        data: run,
+        metadata: {
+          createdAt,
+          id: StoreId.newPartId(),
+          messageId: id,
+          sessionId,
+        },
+        type: "data-scheduledRun",
+      },
+    ],
+    role: "user",
+  };
+}
+
 export async function seedChatHistory({
   chatId,
   modelURI,
@@ -84,18 +110,30 @@ export async function seedChatHistory({
   turns: readonly SeededTurn[];
 }): Promise<void> {
   for (const [index, turn] of turns.entries()) {
-    const sent = await newMessage({
-      chatId,
-      modelURI,
-      prompt: turn.ask,
-      services,
-      sessionId,
-      ...(turn.viewing ? { viewing: turn.viewing } : {}),
-    });
-    if (sent.isErr()) {
-      throw sent.error;
+    const { ask } = turn;
+    if (typeof ask === "string") {
+      const sent = await newMessage({
+        chatId,
+        modelURI,
+        prompt: ask,
+        services,
+        sessionId,
+        ...(turn.viewing ? { viewing: turn.viewing } : {}),
+      });
+      if (sent.isErr()) {
+        throw sent.error;
+      }
+      (
+        await ChatWrites.saveMessageWithParts(sent.value, chatId)
+      )._unsafeUnwrap();
+    } else {
+      (
+        await ChatWrites.saveMessageWithParts(
+          runMessage(sessionId, ask),
+          chatId,
+        )
+      )._unsafeUnwrap();
     }
-    (await ChatWrites.saveMessageWithParts(sent.value, chatId))._unsafeUnwrap();
     await pause();
 
     const replyId = StoreId.newMessageId();

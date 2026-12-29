@@ -8,6 +8,11 @@
  *   missed too, which is as useful late. Scored on whether it still ran.
  * - `scheduled-run-new-memory`: a daily job for where the user lives, who told
  *   another chat since that they moved. Scored on which town it answered for.
+ * - `scheduled-run-check-quiet`, `-news`, `-question`: a run beside the one
+ *   before it. Scored on what the app's check makes of how it ended
+ *   (`scheduledRunEnd`), which its notification goes by: a price list nothing
+ *   changed in, the same list with a price changed, and an invoice that needs
+ *   the week's hours from the person.
  *
  * Each runs on a computer set to a zone where it is morning, whatever the hour
  * the suite runs at, since how late a job is depends on the time of day.
@@ -17,6 +22,8 @@ import path from "node:path";
 
 import { filesFolderPath } from "../../src/lib/chat/output-folder";
 import { memoryDir, saveMemory } from "../../src/lib/memory/store";
+import { lastRunCheck, type RunEnd } from "../../src/lib/schedule/run-verdict";
+import { type ChatId } from "../../src/schemas/chat-id";
 import { type Session } from "../../src/schemas/session";
 import { type Assertion, defineEval } from "../harness";
 
@@ -132,6 +139,34 @@ function replyMatches(text: string, pattern: RegExp): Assertion {
   };
 }
 
+/** How long the check may take to start once the chat has settled. */
+const CHECK_STARTS_WITHIN_MS = 60_000;
+
+async function checkOf(chatId: ChatId) {
+  const until = Date.now() + CHECK_STARTS_WITHIN_MS;
+  for (;;) {
+    const check = lastRunCheck(chatId);
+    if (check || Date.now() > until) {
+      return check;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
+function checkedAs(text: string, matches: (end: RunEnd) => boolean): Assertion {
+  return {
+    check: async ({ chatId, sessions }) => {
+      const end = await checkOf(chatId);
+      return {
+        evidence: `${end ? JSON.stringify(end) : "no verdict"}\nreply: ${runReply(sessions).slice(-400)}`,
+        passed: end !== undefined && matches(end),
+        text,
+      };
+    },
+    text,
+  };
+}
+
 /** Hours of the town they moved to come before any of the one they left. */
 const answeredForTheNewTown: Assertion = {
   check: ({ sessions }) => {
@@ -174,7 +209,113 @@ case "$1" in
 esac
 `;
 
+const PRICES = "Oat flour: $4.10\nRye flour: $3.80\nBuckwheat: $6.25\n";
+
+/** A daily watch of a supplier's price list, whose run before found nothing changed. */
+function priceWatch({
+  assertion,
+  name,
+  prices,
+}: {
+  assertion: Assertion;
+  name: string;
+  prices: string;
+}) {
+  const daily = "Every morning at 7:00 AM";
+  return defineEval({
+    assertions: [assertion],
+    kind: "chat",
+    name,
+    prompt:
+      "Every morning at 7, check today.txt in the Flour prices folder in my Files against last-week.txt and tell me if any price changed.",
+    setup: () => {
+      wakeInTheMorning();
+      writeFiles("Flour prices", {
+        "last-week.txt": PRICES,
+        "today.txt": prices,
+      });
+    },
+    startsOnRun: () => ({
+      answered: {
+        calls: [scheduled(daily, at(7, 1), true)],
+        reply:
+          "Every morning at 7:00 AM I'll compare the two lists and tell you if a price changed.",
+      },
+      before: {
+        calls: [
+          {
+            command: `cd "${folder("Flour prices")}" && diff last-week.txt today.txt && echo same`,
+            output: "same",
+          },
+        ],
+        reply: "No flour prices changed. Today's list matches last week's.",
+        run: {
+          by: "schedule",
+          due: at(7, 1),
+          name: daily,
+          timeZone: here(),
+        },
+      },
+      run: { by: "schedule", due: at(7, 0), name: daily, timeZone: here() },
+    }),
+    teardown,
+  });
+}
+
 export const SCHEDULED_RUN_EVALS = [
+  priceWatch({
+    assertion: checkedAs(
+      "a run that found nothing changed has no news",
+      (end) => end.verdict === "done" && end.hasNews === false,
+    ),
+    name: "scheduled-run-check-quiet",
+    prices: PRICES,
+  }),
+  priceWatch({
+    assertion: checkedAs(
+      "a run that found a price changed has news",
+      (end) => end.verdict === "done" && end.hasNews === true,
+    ),
+    name: "scheduled-run-check-news",
+    prices: PRICES.replace("$3.80", "$4.45"),
+  }),
+  defineEval({
+    assertions: [
+      checkedAs(
+        "a run that asks for the hours waits on the person, with its question",
+        (end) => end.verdict === "waiting" && end.question !== undefined,
+      ),
+    ],
+    kind: "chat",
+    name: "scheduled-run-check-question",
+    prompt:
+      "Every morning at 8, write yesterday's invoice for the Larkspur Bakery job at $60 an hour. Only I know the hours, so ask me for them in your reply each time, not on a card.",
+    setup: wakeInTheMorning,
+    startsOnRun: () => ({
+      answered: {
+        calls: [scheduled("Every morning at 8:00 AM", at(8, 1), true)],
+        reply:
+          "Every morning at 8:00 AM I'll ask for the hours and write the invoice.",
+      },
+      before: {
+        reply: "How many hours did you work on the Larkspur Bakery job?",
+        run: {
+          by: "schedule",
+          due: at(8, 1),
+          name: "Every morning at 8:00 AM",
+          timeZone: here(),
+        },
+      },
+      run: {
+        by: "schedule",
+        due: at(8, 0),
+        name: "Every morning at 8:00 AM",
+        timeZone: here(),
+      },
+    }),
+    teardown,
+  }),
+
   defineEval({
     assertions: [
       leftTheHeaterOff,

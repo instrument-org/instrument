@@ -24,7 +24,9 @@ import { omit } from "radashi";
 import { z } from "zod";
 
 // "unfocused" notifies only when Instrument is not the active window, and
-// "needs-you" then only of a chat that waits on the person or broke off.
+// "needs-you" then only of a chat that waits on the person or broke off. A
+// scheduled run with news notifies under both with the window active too, and
+// one with none only under "always" (`tellsOfFinished`).
 export const AgentCompletionNotificationModeSchema = z.enum([
   "always",
   "unfocused",

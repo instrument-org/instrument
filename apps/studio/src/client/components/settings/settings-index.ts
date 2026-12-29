@@ -103,10 +103,10 @@ export const SETTINGS_INDEX = [
     title: "Suggest searches",
   },
   {
-    detail: "Show a desktop notification when a task finishes.",
+    detail: "Show a desktop notification when a chat finishes or needs you.",
     id: "notifications",
     tab: "General",
-    title: "Notify when tasks finish",
+    title: "Notify me",
   },
   {
     detail: "Bounce or flash the app icon when a chat asks you something.",

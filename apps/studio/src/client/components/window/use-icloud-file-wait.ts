@@ -20,15 +20,22 @@ const ICLOUD_RECHECK_MS = 1000;
  * only past the half second a viewer waits before its spinner
  * (`SPINNER_DELAY_MS`), so a quick download never flashes. Try Again asks
  * for the download again and starts the wait over.
+ *
+ * Only a file that was not here when the tab opened it is waited for. macOS
+ * says the same of one not delivered yet and one moved or deleted, so a file
+ * the tab has found here (or `wasHere`) that goes is left to Can't find.
  */
 export function useICloudFileWait({
   hostPath,
   isMissing,
+  wasHere = false,
 }: {
   /** The file the tab shows, while it is one the app may read. */
   hostPath: string | undefined;
   /** Whether the tab found nothing at the file's path when it last asked. */
   isMissing: boolean;
+  /** Whether the caller has itself found it here, as a folder tab has once it listed its folder. */
+  wasHere?: boolean;
 }) {
   const input = hostPath === undefined ? skipToken : { path: hostPath };
   const state = useQuery(
@@ -53,7 +60,21 @@ export function useICloudFileWait({
     askAgain();
   }, [isMissing, download.dataUpdatedAt]);
   const [tries, setTries] = useState(0);
-  const answer = hostPath === undefined ? undefined : (state.data ?? undefined);
+  const [foundHere, setFoundHere] = useState<string>();
+  const isHere =
+    !isMissing &&
+    (state.data === null ||
+      state.data?.state === "downloading" ||
+      state.data?.state === "in-cloud");
+  if (hostPath !== undefined && isHere && foundHere !== hostPath) {
+    setFoundHere(hostPath);
+  }
+  const isGone =
+    isMissing &&
+    (wasHere || foundHere === hostPath) &&
+    (state.data?.state === "waiting" || state.data?.state === "offline");
+  const answer =
+    hostPath === undefined || isGone ? undefined : (state.data ?? undefined);
   // One too large to download unasked is asked for here, by opening it.
   const onItsWay = answer?.state === "in-cloud" ? "downloading" : answer?.state;
   // A file here by name only is said to be downloading only past the delay.

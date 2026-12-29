@@ -1,6 +1,6 @@
 import { renderWithProviders } from "@/tests/render";
-import { screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const ROOT =
   "/Users/mac-user/Library/Mobile Documents/com~apple~CloudDocs/Trips";
@@ -25,16 +25,20 @@ vi.mock("@/client/rpc/client", async () => ({
 
 import { useRootNotFound } from "./use-root-not-found";
 
-function FolderTab() {
+function FolderTab({ listed }: { listed?: object }) {
   return useRootNotFound({
     go: () => undefined,
     hostPathOf: () => ROOT,
-    listings: [{ isError: true }],
+    listings: [{ data: listed, isError: true }],
     root: ROOT,
     rootHostPath: ROOT,
     settled: true,
   });
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("useRootNotFound", () => {
   it("waits for a folder still syncing from iCloud Drive, never saying it can't find it", async () => {
@@ -42,5 +46,19 @@ describe("useRootNotFound", () => {
     expect(await screen.findByText("Waiting for iCloud Drive")).toBeTruthy();
     expect(screen.getByTitle("Trips")).toBeTruthy();
     expect(screen.queryByText(/Can’t find/)).toBeNull();
+  });
+
+  it("can't find a folder it had listed, in place of waiting for it to sync", async () => {
+    vi.useFakeTimers();
+    renderWithProviders(<FolderTab listed={{ entries: [] }} />);
+    // Past main's answer on where the folder stands, which would show the wait.
+    // The first pass finds the folder gone, and the second hears from main.
+    for (let pass = 0; pass < 2; pass += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+    }
+    expect(screen.getByText("Can’t find “Trips”")).toBeTruthy();
+    expect(screen.queryByText("Waiting for iCloud Drive")).toBeNull();
   });
 });

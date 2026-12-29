@@ -1,10 +1,10 @@
-import { siteIconChanged } from "@/client/lib/favicon-url";
+import { askAgainForPageIcon, siteIconChanged } from "@/client/lib/favicon-url";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { act, fireEvent, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders } from "../../tests/render";
-import { Favicon, FaviconFallback } from "./favicon";
+import { Favicon, FaviconFallback, PageFavicon } from "./favicon";
 
 function renderFavicon(url: string) {
   renderWithProviders(
@@ -67,6 +67,45 @@ describe("Favicon", () => {
       `${first.src}&retry=1`,
       `${second.src}&retry=1`,
     ]);
+  });
+});
+
+describe("PageFavicon", () => {
+  const icon = "https://static.example.org/gone.png";
+  /** The page's mark drawn anew, as a tab or a row brought up is. */
+  const drawn = (url: string) => {
+    const { container } = renderWithProviders(
+      <PageFavicon favicon={icon} hasTooltip={false} url={url} />,
+    );
+    return () => container.querySelector("img");
+  };
+
+  it("draws the site's icon at once where the one its page named failed, until the page loads again and it comes", () => {
+    const first = drawn("https://shop.example.org/one");
+    const named = first()?.src;
+    expect(named).toContain("://page-icon/");
+    fireEvent.error(first() as HTMLImageElement);
+    expect(first()?.src).toContain("://site-icon/");
+
+    const second = drawn("https://shop.example.org/two");
+    expect(second()?.src).toContain("://site-icon/");
+
+    const asked: HTMLImageElement[] = [];
+    vi.stubGlobal("Image", function (this: unknown) {
+      const image = document.createElement("img");
+      asked.push(image);
+      return image;
+    });
+    askAgainForPageIcon(icon, "https://shop.example.org/two");
+    vi.unstubAllGlobals();
+    expect(asked.map((image) => image.src)).toEqual([`${named}&again=1`]);
+    expect(second()?.src).toContain("://site-icon/");
+
+    act(() => {
+      asked[0]?.dispatchEvent(new Event("load"));
+    });
+    expect(first()?.src).toBe(`${named}&again=1`);
+    expect(second()?.src).toBe(`${named}&again=1`);
   });
 });
 

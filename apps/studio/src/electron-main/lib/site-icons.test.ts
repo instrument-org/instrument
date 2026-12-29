@@ -329,6 +329,18 @@ describe("pageIconFor", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  it("asks again for one that failed once its page loads again, and keeps what comes", async () => {
+    const iconUrl = "https://static.example.net/late.png";
+    const pageUrl = "https://mail.example.com/inbox";
+    expect(await ask(iconUrl)).toBeUndefined();
+    site.pages[iconUrl] = image("late");
+    expect(await ask(iconUrl)).toBeUndefined();
+    expect(
+      await pageIconFor({ iconUrl, isAgain: true, pageUrl }, deps),
+    ).toBeDefined();
+    expect(await ask(iconUrl)).toBe("late");
+  });
+
   it("refuses an icon off the page's host that is not public https", async () => {
     site.pages["http://static.example.net/a.png"] = image("plain");
     expect(await ask("http://static.example.net/a.png")).toBeUndefined();

@@ -397,6 +397,7 @@ function AfterTurn() {
             <MessageScrollerItem style={{ height: tail }} />
           </MessageScrollerContent>
           <TakeEnd signal="open" />
+          <PressToEnd />
         </MessageScrollerViewport>
       </MessageScroller>
     </MessageScrollerProvider>
@@ -428,6 +429,44 @@ it.each([
   await frames(100);
   expect(below()).toBeCloseTo(landsInView ? 0 : 80, 0);
   later.mockRestore();
+});
+
+let pressToEnd: () => void = noop;
+
+function PressToEnd() {
+  const { scrollToEnd } = useMessageScroller();
+  useLayoutEffect(() => {
+    pressToEnd = () => {
+      scrollToEnd({ behavior: "smooth" });
+    };
+  }, [scrollToEnd]);
+  return null;
+}
+
+it("offers no scroll to the end while a smooth one is on its way there", async () => {
+  await renderInBrowser(<AfterTurn />);
+  endTurn();
+  addTail(20_000);
+  await frames(50);
+  viewport().dispatchEvent(
+    new WheelEvent("wheel", { bubbles: true, deltaY: -40 }),
+  );
+  viewport().scrollTop = 0;
+  await frames(50);
+  expect(viewport().dataset.scrollable).toBe("end");
+
+  const offered: (string | undefined)[] = [];
+  viewport().addEventListener("scroll", () => {
+    offered.push(viewport().dataset.scrollable);
+  });
+  const ended = new Promise((resolve) => {
+    viewport().addEventListener("scrollend", resolve, { once: true });
+  });
+  pressToEnd();
+  await ended;
+  expect(offered.length).toBeGreaterThan(5);
+  expect(offered.filter((edges) => edges?.includes("end"))).toEqual([]);
+  expect(below()).toBeCloseTo(0, 0);
 });
 
 let resize: (size: { height?: number; width?: number }) => void = noop;

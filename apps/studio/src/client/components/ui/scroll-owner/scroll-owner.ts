@@ -118,6 +118,12 @@ export class ScrollOwner {
    */
   private isTakingEnd = false;
   private settleCapUntil = 0;
+  /**
+   * From a smooth scroll to the end starting until it stops, however long that
+   * is. The browser moves the position itself, so every one it passes through
+   * is short of the end.
+   */
+  private isScrollingToEnd = false;
   private lastContentBottom = 0;
   /**
    * The viewport's size as last measured, and whether the end was in view at
@@ -174,6 +180,7 @@ export class ScrollOwner {
       return;
     }
     element.addEventListener("scroll", this.onScroll, { passive: true });
+    element.addEventListener("scrollend", this.onScrollEnd);
     element.addEventListener("wheel", this.onWheel, { passive: true });
     element.addEventListener("touchmove", this.onInput, { passive: true });
     element.addEventListener("keydown", this.onKey);
@@ -321,7 +328,9 @@ export class ScrollOwner {
     this.writeSpacer(0);
     const geometry = this.measure();
     if (geometry) {
-      this.writeScroll(endOf(geometry), options?.behavior);
+      this.isScrollingToEnd =
+        this.writeScroll(endOf(geometry), options?.behavior) &&
+        options?.behavior === "smooth";
     }
     this.publish();
     return true;
@@ -673,6 +682,13 @@ export class ScrollOwner {
     this.publish(geometry);
   };
 
+  private onScrollEnd = () => {
+    if (this.isScrollingToEnd) {
+      this.isScrollingToEnd = false;
+      this.publish();
+    }
+  };
+
   private onInput = () => {
     this.takeOver();
   };
@@ -933,19 +949,21 @@ export class ScrollOwner {
     spacer.style.marginTop = next > 0 ? `${(-gap).toString()}px` : "";
   }
 
+  /** Whether there was anywhere to move to. */
   private writeScroll(top: number, behavior: ScrollBehavior = "instant") {
     const viewport = this.viewport;
     if (!viewport) {
-      return;
+      return false;
     }
     if (Math.abs(viewport.scrollTop - top) <= SAME_POSITION / 2) {
-      return;
+      return false;
     }
     if (behavior === "smooth") {
       viewport.scrollTo({ behavior, top });
     } else {
       viewport.scrollTop = top;
     }
+    return true;
   }
 
   private publish(geometry = this.measure()) {
@@ -964,8 +982,9 @@ export class ScrollOwner {
       "data-following-arrivals",
       this.mode.kind === "follow" && settings.autoScroll,
     );
-    // A slide counts as room left to scroll while it runs.
-    if (this.slide) {
+    // On its way to the end already, by a slide or by the browser's own scroll,
+    // there is nothing to offer a scroll to.
+    if (this.slide || (this.isScrollingToEnd && this.mode.kind === "follow")) {
       next.end = false;
     }
     for (const element of [this.root, this.viewport]) {
@@ -1009,6 +1028,8 @@ export class ScrollOwner {
       return;
     }
     viewport.removeEventListener("scroll", this.onScroll);
+    viewport.removeEventListener("scrollend", this.onScrollEnd);
+    this.isScrollingToEnd = false;
     viewport.removeEventListener("wheel", this.onWheel);
     viewport.removeEventListener("touchmove", this.onInput);
     viewport.removeEventListener("keydown", this.onKey);

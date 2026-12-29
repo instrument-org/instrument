@@ -5,6 +5,7 @@ import path from "node:path";
 import { CHAT_FOLDER_NAMES } from "../constants";
 import {
   canonicalizeThroughMissing,
+  composedPath,
   withoutDataVolume,
   withoutTrailingDots,
 } from "./host-path";
@@ -175,11 +176,11 @@ function foldCase(hostPath: string) {
 
 /**
  * A path as the system opens it: on macOS off the Data volume, which
- * firmlinks join to `/` and `realpath` leaves alone, and on Windows without
- * the dots and spaces that end a name.
+ * firmlinks join to `/` and `realpath` leaves alone, and with its accents
+ * composed, and on Windows without the dots and spaces that end a name.
  */
 function opened(hostPath: string) {
-  return withoutTrailingDots(withoutDataVolume(hostPath));
+  return withoutTrailingDots(withoutDataVolume(composedPath(hostPath)));
 }
 
 function isAtOrUnder(hostPath: string, root: string) {

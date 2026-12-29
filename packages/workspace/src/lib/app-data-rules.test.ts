@@ -34,6 +34,7 @@ import {
   wrapNativeCommand,
 } from "./native-sandbox";
 import { RG_DISK_PATH } from "./ripgrep";
+import { composedPath } from "./host-path";
 import { createDuCommand } from "./shell-commands/du";
 import { execShim } from "./shell-commands/exec-shim";
 import { withAppDataLeftOut } from "./shell-commands/rg";
@@ -71,6 +72,17 @@ const SHAPES = [
     name: "with the workspace in a folder the person picked",
     workspace: path.join("Documents", "Instrument"),
   },
+  // A Mac opens the folder by its name composed, which the app is told, or
+  // decomposed, which the disk stores.
+  ...(process.platform === "darwin"
+    ? [
+        {
+          appFiles: path.join("Library", "Application Support"),
+          name: "with the workspace in a folder whose accents the disk spells another way",
+          workspace: path.join("Documents", "Caf\u00E9"),
+        },
+      ]
+    : []),
 ];
 
 const settings = {
@@ -138,6 +150,7 @@ function homeShaped(appFiles: string, workspaceIn?: string) {
     workspace,
     workspaceMachine,
   };
+  mkdirSync(workspace.normalize("NFD"), { recursive: true });
   for (const file of [
     `${paths.work}/notes.md`,
     `${paths.record}/attachments/a.pdf`,
@@ -1136,7 +1149,8 @@ describe.each(SHAPES)("the app's data $name", (shape) => {
     );
     // Each file the table names under `root` that the walk got wrong: one
     // it walked that the rules close, or one it left out that they open.
-    const walkedWrong = (walked: readonly string[], root: string) => {
+    const walkedWrong = (printed: readonly string[], root: string) => {
+      const walked = printed.map(composedPath);
       const under = files.filter(
         ({ hostPath }) =>
           path.relative(root, hostPath).split(path.sep)[0] !== "..",

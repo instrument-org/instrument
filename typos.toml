@@ -25,6 +25,9 @@ Lokale = "Lokale"
 Adresse = "Adresse"
 # PNG's fifth row filter, named for Alan Paeth, which the picture worker's codec reads.
 paeth = "paeth"
+# "Café" up to its escaped accent (`Caf\u00E9`); "corrected" to "Calf", the tests
+# that compare its two spellings compare two names.
+Caf = "Caf"
 # SQLite declared-type prefix, matched by the numeric-column regex.
 DOUB = "DOUB"
 # File format and extension names, as bare map keys, extension literals, and

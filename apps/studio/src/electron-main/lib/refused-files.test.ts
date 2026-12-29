@@ -158,6 +158,19 @@ describe("isRefusedByName", () => {
     },
   );
 
+  it.runIf(process.platform === "darwin")(
+    "refuses this computer's folder by either spelling of an accent on the way",
+    () => {
+      const accented = userDataViewRule({
+        userDataDir: "/Volumes/Cafe\u0301/user-data",
+        workspaceDir: undefined,
+      });
+      expect(
+        isRefusedByName("/Volumes/Caf\u00E9/user-data/x.json", accented),
+      ).toBe(true);
+    },
+  );
+
   it("refuses a folder named both refused and viewable", () => {
     expect(
       isRefusedByName(

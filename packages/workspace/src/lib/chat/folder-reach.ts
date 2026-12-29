@@ -3,6 +3,7 @@ import os from "node:os";
 import { type ChatGrant } from "../permissions/rules";
 import { MountedFolder } from "../../schemas/mounted-folder";
 import { AbsolutePathSchema } from "../../schemas/paths";
+import { composedPath } from "../host-path";
 import { pathExists } from "../path-exists";
 import { WINDOW_ID } from "../../schemas/window-id";
 import { ChatReads } from "../chat-reads";
@@ -45,7 +46,8 @@ export async function folderReach(
   const isWindow = chatId === WINDOW_ID;
   const folders: MountedFolder.Type[] = [];
   const add = (folder: MountedFolder.Type) => {
-    if (!folders.some((known) => known.path === folder.path)) {
+    const composed = composedPath(folder.path);
+    if (!folders.some((known) => composedPath(known.path) === composed)) {
       folders.push(folder);
     }
   };
@@ -223,7 +225,7 @@ export function reachedProjectFolders(
 ): string[] {
   return folders.flatMap((folder) => {
     const reached = Object.values(reach).find(
-      (entry) => entry.path === folder.path,
+      (entry) => composedPath(entry.path) === composedPath(folder.path),
     );
     return reached ? [shellPath(reached.path)] : [];
   });

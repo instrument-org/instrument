@@ -2,6 +2,7 @@ import { realpathSync, statSync } from "node:fs";
 import nodePath from "node:path";
 
 import { SYSTEM_DRIVE } from "./disk-root";
+import { relativeWithin } from "./path-containment";
 
 /**
  * Whether paths on this machine's disks name the same file whatever their
@@ -45,9 +46,86 @@ export function canonicalizeThroughMissing(
   }
 }
 
-/** A path as two are compared: without case where the disk ignores it. */
-function fold(hostPath: string): string {
-  return CASE_INSENSITIVE ? hostPath.toLowerCase() : hostPath;
+/**
+ * A path with each accented letter as one character (NFC) on macOS, where a
+ * disk finds a file by its name composed or decomposed (NFD, a letter and a
+ * combining accent), whichever it stores. The path as given elsewhere, where
+ * the two are different files.
+ */
+export function composedPath(hostPath: string): string {
+  return process.platform === "darwin" ? hostPath.normalize("NFC") : hostPath;
+}
+
+/**
+ * Whether a disk finds the path by a second spelling, composed or decomposed
+ * ({@link composedPath}).
+ */
+export function hasTwoSpellings(hostPath: string): boolean {
+  return (
+    process.platform === "darwin" &&
+    hostPath.normalize("NFC") !== hostPath.normalize("NFD")
+  );
+}
+
+/**
+ * A path as two are compared: without case where the disk ignores it, and
+ * composed ({@link composedPath}).
+ */
+export function foldPath(hostPath: string): string {
+  const composed = composedPath(hostPath);
+  return CASE_INSENSITIVE ? composed.toLowerCase() : composed;
+}
+
+/**
+ * {@link relativeWithin} for paths in the shell's spelling, with a name
+ * composed or decomposed taken as one where the disk does
+ * ({@link composedPath}). The part returned keeps the spelling `shellPath`
+ * gave it.
+ */
+export function shellPathWithin(
+  root: string,
+  shellPath: string,
+): null | string {
+  const within = relativeWithin(root, shellPath);
+  if (within !== null || process.platform !== "darwin") {
+    return within;
+  }
+  const composed = relativeWithin(composedPath(root), composedPath(shellPath));
+  return composed === null || composed === "/"
+    ? composed
+    : `/${shellPath.split("/").slice(root.split("/").length).join("/")}`;
+}
+
+/**
+ * A path with its names composed or decomposed as the disk stores them on
+ * macOS, and nothing else about it changed: a link stays, and so does its
+ * case. The path as given where nothing is there, and elsewhere.
+ */
+export function storedAccents(hostPath: string): string {
+  if (!hasTwoSpellings(hostPath)) {
+    return hostPath;
+  }
+  let real: string[];
+  try {
+    real = realpathSync.native(hostPath).split("/");
+  } catch {
+    return hostPath;
+  }
+  // From the end, since a link on the way makes the two differ before it.
+  const names = hostPath.split("/");
+  for (let back = 1; back <= names.length; back++) {
+    const stored = real.at(-back);
+    const name = names.at(-back);
+    if (
+      stored === undefined ||
+      name === undefined ||
+      composedPath(stored) !== composedPath(name)
+    ) {
+      break;
+    }
+    names[names.length - back] = stored;
+  }
+  return names.join("/");
 }
 
 /**
@@ -95,14 +173,14 @@ function withLongNames(real: string): string {
 /**
  * The part of `hostPath` under `root` as a root-relative path (`/`
  * for the root itself, `/a/b` below it), or null for a path outside it.
- * Compared without case where the disk ignores it; the part returned keeps
- * the spelling `hostPath` gave it.
+ * Compared as the disk compares names ({@link foldPath}); the part returned
+ * keeps the spelling `hostPath` gave it.
  */
 export function hostPathWithin(root: string, hostPath: string): null | string {
   const resolved = nodePath.resolve(hostPath);
   const relative = nodePath.relative(
-    fold(nodePath.resolve(root)),
-    fold(resolved),
+    foldPath(nodePath.resolve(root)),
+    foldPath(resolved),
   );
   if (relative === "") {
     return "/";
@@ -129,14 +207,14 @@ export function insideAnyOf(
   roots: readonly string[],
 ): (hostPath: string) => boolean {
   const folders = roots.map((root) => {
-    const folder = fold(nodePath.resolve(root));
+    const folder = foldPath(nodePath.resolve(root));
     const prefix = folder.endsWith(nodePath.sep)
       ? folder
       : `${folder}${nodePath.sep}`;
     return { folder, prefix };
   });
   return (hostPath) => {
-    const asked = fold(nodePath.resolve(hostPath));
+    const asked = foldPath(nodePath.resolve(hostPath));
     return folders.some(
       ({ folder, prefix }) => asked === folder || asked.startsWith(prefix),
     );

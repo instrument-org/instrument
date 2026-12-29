@@ -168,6 +168,11 @@
       "diff": "command-directories-3.6.4.diff",
       "ports": [691, 398]
     },
-    { "name": "Windows roots", "diff": "windows-roots-3.6.4.diff" }
+    { "name": "Windows roots", "diff": "windows-roots-3.6.4.diff" },
+    {
+      "name": "accented names",
+      "diff": "accented-names-3.6.4.diff",
+      "ports": [812]
+    }
   ]
 }

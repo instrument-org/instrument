@@ -7,6 +7,7 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { recordChanged } from "../record-changes";
 import {
+  foldPath,
   hostPathWithin,
   namesStream,
   realHostPath,
@@ -638,7 +639,7 @@ export function reachOf(
   const resolved = withoutTrailingDots(
     withoutDataVolume(windowsOpenedPath(path.resolve(hostPath))),
   );
-  const target = fold(resolved);
+  const target = foldPath(resolved);
   let best: undefined | { depth: number; rule: Rule };
   for (const { depth, prefix, root, rule } of compiled(rules)) {
     let held: number | undefined;
@@ -699,7 +700,7 @@ export function reachOf(
 
 /** The rule closing the app's own data that holds `hostPath`, if one does. */
 function appDataHolding(rules: Rules, hostPath: string): Rule | undefined {
-  const target = fold(
+  const target = foldPath(
     withoutTrailingDots(withoutDataVolume(path.resolve(hostPath))),
   );
   return compiled(rules).find(
@@ -710,17 +711,6 @@ function appDataHolding(rules: Rules, hostPath: string): Rule | undefined {
 
 function homeDepth(rules: Rules): number {
   return path.resolve(rules.home).split(path.sep).filter(Boolean).length;
-}
-
-/**
- * Disks that ignore case: the default on macOS and Windows, where
- * `~/documents` opens `~/Documents` and a rule has to hold both.
- */
-const CASE_INSENSITIVE =
-  process.platform === "darwin" || process.platform === "win32";
-
-function fold(value: string): string {
-  return CASE_INSENSITIVE ? value.toLowerCase() : value;
 }
 
 /**
@@ -792,9 +782,9 @@ function compiled(rules: Rules) {
       );
       return [
         ...new Set([
-          fold(spelled),
-          fold(realHostPath(spelled)),
-          fold(windowsOpenedPath(spelled)),
+          foldPath(spelled),
+          foldPath(realHostPath(spelled)),
+          foldPath(windowsOpenedPath(spelled)),
         ]),
       ].map((root) => ({
         depth: root.split(path.sep).filter(Boolean).length,

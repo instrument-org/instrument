@@ -15,8 +15,8 @@ import nodePath from "node:path";
 import { type ChatId } from "../../schemas/chat-id";
 import { DATA_TOOLS_DIR } from "../data-tools";
 import { shellSpelledOutput } from "../filter-shell-output";
+import { shellPathWithin } from "../host-path";
 import { inheritedEnv } from "../native-env";
-import { isAtOrUnder } from "../path-containment";
 import { macosRefusalNote } from "../chat/asks";
 import { reachOf } from "../permissions/rules";
 import { ruleRefusal } from "../permissions/rules-fs";
@@ -1122,8 +1122,8 @@ function pathRefusal(
   resolved: string,
   op: "list" | "read" | "write",
 ): string | undefined {
-  return [layout.chat, ...otherFolders(layout)].some((folder) =>
-    isAtOrUnder(folder.shellRoot, resolved),
+  return [layout.chat, ...otherFolders(layout)].some(
+    (folder) => shellPathWithin(folder.shellRoot, resolved) !== null,
   )
     ? mountedRefusal(layout, resolved, op)
     : outsideFolderRefusal(layout, resolved, op === "list" ? "read" : op);

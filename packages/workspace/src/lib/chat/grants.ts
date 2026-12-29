@@ -6,6 +6,7 @@ import {
 import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { getCurrentDate } from "../get-current-date";
+import { composedPath } from "../host-path";
 
 /**
  * The folders granted in a chat, oldest first.
@@ -111,5 +112,5 @@ async function addGrant(
 
 /** Whether a stored grant is of a folder, by the path it has. */
 function isGrantOf(grant: ChatGrant, folder: string): boolean {
-  return grant.path === folder;
+  return composedPath(grant.path) === composedPath(folder);
 }

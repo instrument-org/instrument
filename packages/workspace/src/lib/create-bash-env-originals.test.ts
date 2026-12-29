@@ -110,6 +110,17 @@ describe("originals the shell's commands keep", () => {
     ).resolves.toBe("second\nthird\n");
   });
 
+  it.runIf(process.platform === "darwin")(
+    "keeps one original for a file written by each spelling of its accents",
+    async () => {
+      beginTurnFileVersions(sessionId, keptReader(chatId));
+      await fs.writeFile(path.join(docs, "cafe\u0301.md"), "first\n");
+      await run(`echo second > '${shellPath(docs)}/caf\u00E9.md'`);
+      await run(`echo third > '${shellPath(docs)}/cafe\u0301.md'`);
+      expect(await kept()).toEqual([["cafe\u0301.md", "first\n"]]);
+    },
+  );
+
   it("says nothing of a file the chat recorded making", async () => {
     beginTurnFileVersions(sessionId, async (file, folder) => ({
       ...(await keptReader(chatId)(file, folder)),

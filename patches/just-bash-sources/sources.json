@@ -177,6 +177,7 @@
     {
       "name": "traps and script file",
       "diff": "traps-and-script-file-3.6.4.diff"
-    }
+    },
+    { "name": "xan gzip", "diff": "xan-gzip-3.6.4.diff" }
   ]
 }

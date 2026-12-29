@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { type ChatId } from "../schemas/chat-id";
@@ -16,7 +17,7 @@ import { workDir } from "./work-dir";
 import { shellPath } from "./workspace-fs-layout";
 import { type WorkspaceServices } from "./workspace-services";
 
-/** `awk`, `jq`, `sqlite3` and `curl` as the real programs, held to the chat's rules. */
+/** `awk`, `jq`, `sqlite3` and `curl` as the real programs, held to the chat's rules. And `xan`, a builtin, over gzip. */
 
 const program = (name: string) => {
   const route = nativeTextRoutes().find((each) => each.name === name);
@@ -212,5 +213,55 @@ describe.skipIf(program("curl") === undefined)("curl", () => {
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toContain("Permission denied");
     await expect(fs.stat(target)).rejects.toThrow("ENOENT");
+  });
+});
+
+// Guards the `xan gzip` part of the local just-bash patch.
+describe("xan", () => {
+  const csv = "name,seats\nzoë,4\nbo,2\n";
+  const write = (name: string, content: Uint8Array) =>
+    fs.writeFile(path.join(tmpDir, "chats", "data-programs", name), content);
+  const inFolder = (command: string) =>
+    run(
+      `cd '${shellPath(path.join(tmpDir, "chats", "data-programs"))}' && ${command}`,
+    );
+
+  // `headers` comes first: it covers loading gunzip from inside a script.
+  it.each([
+    ["xan headers t.csv.gz", "0   name\n1   seats\n"],
+    ["xan select name misnamed.csv", "name\nzoë\nbo\n"],
+    ["cat t.csv.gz | xan count", "2\n"],
+    ["xan cat t.csv.gz misnamed.csv | xan count", "4\n"],
+    ["xan fixlengths t.csv.gz", csv],
+    ["xan from -f json t.json.gz", "a\n1\n"],
+  ])("reads gzip: %s", async (command, stdout) => {
+    await write("t.csv.gz", gzipSync(csv));
+    await write("misnamed.csv", gzipSync(csv));
+    await write("t.json.gz", gzipSync('[{"a":1}]'));
+    expect(await inFolder(command)).toMatchObject({ stderr: "", stdout });
+  });
+
+  it("fails on a truncated file and on one that unpacks past the size limit", async () => {
+    const packed = gzipSync(csv);
+    // Ends where the size field would read as about 1.9 GB.
+    const cut = Buffer.concat([packed.subarray(0, 20), Buffer.of(0x70)]);
+    await write("cut.csv.gz", cut);
+    const megabyte = gzipSync(Buffer.alloc(1024 * 1024, "1\n"));
+    await write(
+      "big.csv.gz",
+      Buffer.concat(Array.from({ length: 257 }, () => megabyte)),
+    );
+
+    expect(await inFolder("xan count cut.csv.gz")).toMatchObject({
+      exitCode: 1,
+      stderr:
+        "xan: cut.csv.gz: cannot unpack gzip data: unexpected end of file\n",
+      stdout: "",
+    });
+    expect(await inFolder("xan count big.csv.gz")).toMatchObject({
+      exitCode: 1,
+      stderr: expect.stringContaining("exceeds limit (268435456 bytes)"),
+      stdout: "",
+    });
   });
 });

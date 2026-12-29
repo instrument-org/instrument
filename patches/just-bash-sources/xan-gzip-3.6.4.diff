@@ -1,0 +1,289 @@
+diff --git a/packages/just-bash/src/commands/gzip/gzip.ts b/packages/just-bash/src/commands/gzip/gzip.ts
+index 8628182171..b69410c4b9 100644
+--- a/packages/just-bash/src/commands/gzip/gzip.ts
++++ b/packages/just-bash/src/commands/gzip/gzip.ts
+@@ -11,6 +11,7 @@ import type { ResourceLease } from "../../execution-scope.js";
+ import { rethrowFatalExecutionError } from "../../fatal-execution-error.js";
+ import { traverseFileTree } from "../../fs/traversal.js";
+ import { ExecutionLimitError } from "../../interpreter/errors.js";
++import { getErrorCode } from "../../interpreter/helpers/errors.js";
+ import type {
+   ExecResult,
+   RuntimeCommand,
+@@ -303,13 +304,6 @@ function gunzipWithLimit(
+     label: "gzip",
+   });
+   budget.acceptInput(inputData.length);
+-  // Fast pre-check from gzip trailer (ISIZE) to fail before inflate when possible.
+-  const advertisedSize = getUncompressedSize(inputData);
+-  if (advertisedSize > maxDecompressedSize) {
+-    throw new Error(
+-      `decompressed data exceeds limit (${maxDecompressedSize} bytes)`,
+-    );
+-  }
+   let outputLease: ResourceLease | undefined;
+   try {
+     const effectiveMaxOutput = Math.min(
+@@ -337,10 +331,33 @@ function gunzipWithLimit(
+     return { data: result, lease: outputLease };
+   } catch (error) {
+     outputLease?.release();
++    // The trailer's size is not checked first: a truncated file ends in
++    // arbitrary bytes there, and would be reported as too large.
++    if (getErrorCode(error) === "ERR_BUFFER_TOO_LARGE") {
++      throw new Error(
++        `decompressed data exceeds limit (${maxDecompressedSize} bytes)`,
++      );
++    }
+     throw error;
+   }
+ }
+ 
++/** Unpack gzip bytes within gunzip's limits, for a command that reads a packed file itself. */
++export function gunzipBytes(
++  data: Uint8Array,
++  ctx: RuntimeCommandContext,
++): Uint8Array {
++  const unpacked = gunzipWithLimit(
++    data,
++    getMaxDecompressedSize(ctx),
++    ctx.limits.maxInputBytes,
++    ctx.signal,
++    ctx,
++  );
++  unpacked.lease?.release();
++  return unpacked.data;
++}
++
+ function gzipWithLimit(
+   inputData: Uint8Array,
+   level: number,
+diff --git a/packages/just-bash/src/commands/xan/csv.ts b/packages/just-bash/src/commands/xan/csv.ts
+index bac90700af..ca7d154826 100644
+--- a/packages/just-bash/src/commands/xan/csv.ts
++++ b/packages/just-bash/src/commands/xan/csv.ts
+@@ -8,9 +8,16 @@ import {
+   checkedAdd,
+   checkedMultiply,
+ } from "../../bounded-builder.js";
+-import { decodeBytesToUtf8, utf8ByteLength } from "../../encoding.js";
++import {
++  type ByteString,
++  decodeBytesToUtf8,
++  latin1FromBytes,
++  utf8ByteLength,
++} from "../../encoding.js";
+ import { rethrowFatalExecutionError } from "../../fatal-execution-error.js";
+ import { ExecutionLimitError } from "../../interpreter/errors.js";
++import { getErrorMessage } from "../../interpreter/helpers/errors.js";
++import { DefenseInDepthBox } from "../../security/defense-in-depth-box.js";
+ import type { ExecResult, RuntimeCommandContext } from "../../types.js";
+ 
+ export interface CsvRow {
+@@ -341,34 +348,74 @@ function formatCsvValues(
+   return output.build();
+ }
+ 
++const textDecoder = new TextDecoder();
++
++type InputText = { input: string; error?: ExecResult };
++
++/**
++ * Text of bytes already read, unpacked first when they are gzip. The magic
++ * bytes decide rather than the name, so stdin and a misnamed file work too.
++ */
++export async function decodeInputText(
++  content: ByteString,
++  ctx: RuntimeCommandContext,
++  site: string,
++): Promise<InputText> {
++  const bytes = latin1FromBytes(content);
++  return bytes.startsWith("\x1f\x8b")
++    ? gunzipText(Buffer.from(bytes, "latin1"), ctx, site)
++    : { input: decodeBytesToUtf8(content) };
++}
++
++async function gunzipText(
++  packed: Uint8Array,
++  ctx: RuntimeCommandContext,
++  site: string,
++): Promise<InputText> {
++  // A module first loaded while a script runs is blocked outside this scope.
++  const { gunzipBytes } = await DefenseInDepthBox.runTrustedAsync(
++    () => import("../gzip/gzip.js"),
++  );
++  try {
++    return { input: textDecoder.decode(gunzipBytes(packed, ctx)) };
++  } catch (error) {
++    rethrowFatalExecutionError(error);
++    const stderr = `${site}: cannot unpack gzip data: ${getErrorMessage(error)}\n`;
++    return { input: "", error: { stdout: "", stderr, exitCode: 1 } };
++  }
++}
++
++/** Text of a file, or of stdin for none or `-`, unpacked when it is gzip. */
++export async function readInputText(
++  file: string | undefined,
++  ctx: RuntimeCommandContext,
++  cmdName: string,
++): Promise<InputText> {
++  if (!file || file === "-") {
++    return decodeInputText(ctx.stdin, ctx, `${cmdName}: stdin`);
++  }
++  let content: Uint8Array;
++  try {
++    const path = ctx.fs.resolvePath(ctx.cwd, file);
++    content = await ctx.fs.readFileBuffer(path);
++  } catch (error) {
++    rethrowFatalExecutionError(error);
++    const stderr = `${cmdName}: ${file}: No such file or directory\n`;
++    return { input: "", error: { stdout: "", stderr, exitCode: 1 } };
++  }
++  return content[0] === 0x1f && content[1] === 0x8b
++    ? gunzipText(content, ctx, `${cmdName}: ${file}`)
++    : { input: textDecoder.decode(content) };
++}
++
+ /** Read CSV input from file or stdin */
+ export async function readCsvInput(
+   args: string[],
+   ctx: RuntimeCommandContext,
+ ): Promise<{ headers: string[]; data: CsvData; error?: ExecResult }> {
+   const file = args.find((a) => !a.startsWith("-"));
+-  let input: string;
+-
+-  // CSV is text; decode bytes so multibyte fields aren't split mid-codepoint.
+-  if (!file || file === "-") {
+-    input = decodeBytesToUtf8(ctx.stdin);
+-  } else {
+-    try {
+-      const path = ctx.fs.resolvePath(ctx.cwd, file);
+-      input = await ctx.fs.readFile(path);
+-    } catch (error) {
+-      rethrowFatalExecutionError(error);
+-      return {
+-        headers: [],
+-        data: [],
+-        error: {
+-          stdout: "",
+-          stderr: `xan: ${file}: No such file or directory\n`,
+-          exitCode: 1,
+-        },
+-      };
+-    }
+-  }
++  const { input, error } = await readInputText(file, ctx, "xan");
++  if (error) return { headers: [], data: [], error };
+ 
+   const { headers, data } = parseCsv(input, {
+     maxStringLength: Math.min(
+diff --git a/packages/just-bash/src/commands/xan/xan-data.ts b/packages/just-bash/src/commands/xan/xan-data.ts
+index 1a3212ccd6..2b62f932ec 100644
+--- a/packages/just-bash/src/commands/xan/xan-data.ts
++++ b/packages/just-bash/src/commands/xan/xan-data.ts
+@@ -4,7 +4,7 @@
+  */
+ 
+ import { BoundedStringBuilder } from "../../bounded-builder.js";
+-import { decodeBytesToUtf8, utf8ByteLength } from "../../encoding.js";
++import { utf8ByteLength } from "../../encoding.js";
+ import { rethrowFatalExecutionError } from "../../fatal-execution-error.js";
+ import { ExecutionLimitError } from "../../interpreter/errors.js";
+ import type { ExecResult, RuntimeCommandContext } from "../../types.js";
+@@ -20,6 +20,7 @@ import {
+   formatCsvRows,
+   parseCsvRows,
+   readCsvInput,
++  readInputText,
+   safeSetRow,
+ } from "./csv.js";
+ 
+@@ -173,23 +174,8 @@ export async function cmdFixlengths(
+ 
+   // Read raw CSV without assuming headers match data
+   const file = fileArgs[0];
+-  let input: string;
+-
+-  if (!file || file === "-") {
+-    input = decodeBytesToUtf8(ctx.stdin);
+-  } else {
+-    try {
+-      const path = ctx.fs.resolvePath(ctx.cwd, file);
+-      input = await ctx.fs.readFile(path);
+-    } catch (error) {
+-      rethrowFatalExecutionError(error);
+-      return {
+-        stdout: "",
+-        stderr: `xan fixlengths: ${file}: No such file or directory\n`,
+-        exitCode: 1,
+-      };
+-    }
+-  }
++  const { input, error } = await readInputText(file, ctx, "xan fixlengths");
++  if (error) return error;
+ 
+   const rows = parseCsvRows(input, {
+     maxStringLength: Math.min(
+@@ -593,23 +579,8 @@ async function cmdFromJson(
+   ctx: RuntimeCommandContext,
+ ): Promise<ExecResult> {
+   const file = fileArgs[0];
+-  let input: string;
+-
+-  if (!file || file === "-") {
+-    input = decodeBytesToUtf8(ctx.stdin);
+-  } else {
+-    try {
+-      const path = ctx.fs.resolvePath(ctx.cwd, file);
+-      input = await ctx.fs.readFile(path);
+-    } catch (error) {
+-      rethrowFatalExecutionError(error);
+-      return {
+-        stdout: "",
+-        stderr: `xan from: ${file}: No such file or directory\n`,
+-        exitCode: 1,
+-      };
+-    }
+-  }
++  const { input, error } = await readInputText(file, ctx, "xan from");
++  if (error) return error;
+ 
+   try {
+     const maxInputBytes = Math.min(
+diff --git a/packages/just-bash/src/commands/xan/xan-simple.ts b/packages/just-bash/src/commands/xan/xan-simple.ts
+index f95c942892..f1c019976f 100644
+--- a/packages/just-bash/src/commands/xan/xan-simple.ts
++++ b/packages/just-bash/src/commands/xan/xan-simple.ts
+@@ -3,7 +3,6 @@
+  */
+ 
+ import { checkedAdd } from "../../bounded-builder.js";
+-import { decodeBytesToUtf8 } from "../../encoding.js";
+ import { rethrowFatalExecutionError } from "../../fatal-execution-error.js";
+ import { ExecutionLimitError } from "../../interpreter/errors.js";
+ import { createUserRegex, type RegexLike } from "../../regex/index.js";
+@@ -15,6 +14,7 @@ import {
+   type CsvRow,
+   createSafeRow,
+   DerivedCsvBudget,
++  decodeInputText,
+   formatCsv,
+   formatCsvWithoutHeaders,
+   parseCsv,
+@@ -176,8 +176,14 @@ export async function cmdCat(
+   const budget = new DerivedCsvBudget(ctx, "xan cat");
+   const knownHeaders = new Set<string>();
+ 
+-  for (const { content } of result.files) {
+-    const { headers, data } = parseCsv(decodeBytesToUtf8(content), {
++  for (const { filename, content } of result.files) {
++    const { input, error } = await decodeInputText(
++      content,
++      ctx,
++      `xan cat: ${filename === "-" ? "stdin" : filename}`,
++    );
++    if (error) return error;
++    const { headers, data } = parseCsv(input, {
+       maxStringLength: Math.min(
+         ctx.limits.maxInputBytes,
+         ctx.limits.maxStringLength,

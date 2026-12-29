@@ -186,6 +186,8 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
   #seam: { connection: C; reason: SeamEnd } | undefined;
   /** Ends the running host, told as ending for the reason given, while one runs. */
   #refuse: ((reason: string, why: string) => void) | undefined;
+  /** Whether the running host's workspace has started: it answered control `start`. */
+  #hasStarted = false;
   readonly #restartDelaysMs: readonly number[];
   #restartTimer: NodeJS.Timeout | undefined;
   /** How many times the computer has gone to sleep so far, which the start's waits allow for. */
@@ -271,6 +273,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
     }
     this.#connection = connection;
     this.#greetedPid = undefined;
+    this.#hasStarted = false;
     const { forkedAt } = connection;
     let hello: (HelloResult & { at: number }) | undefined;
     /** Why the supervisor itself ended the process, which outranks how Chromium saw it end. */
@@ -481,6 +484,7 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
                 );
                 return;
               }
+              this.#hasStarted = true;
               startHeartbeat(pid);
               resolve();
             });
@@ -603,16 +607,17 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
 
   /**
    * The quit has begun: an end from here is told as the quit's, and no run
-   * is started again. A host that answered `hello` is left for the quit's
-   * stages to stop its work and for `stop` to end it. One that has not has
-   * no work to stop, and is ended here, so it doesn't answer mid-teardown
-   * and start its workspace.
+   * is started again. A host whose workspace has started is left for the
+   * quit's stages to stop its work and for `stop` to end it. One still
+   * starting has no agent at work, and is ended here: its start answered
+   * mid-teardown would have main set its scheduled chats going, past the
+   * stage that stops the agents.
    */
   quitting(): void {
     this.#stopped = true;
     clearTimeout(this.#restartTimer);
-    if (this.#greetedPid === undefined) {
-      this.#refuse?.("quit", "had not answered hello as the quit began");
+    if (!this.#hasStarted) {
+      this.#refuse?.("quit", "had not started its workspace as the quit began");
     }
   }
 

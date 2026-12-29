@@ -177,6 +177,15 @@ function lastHost() {
         },
       });
     },
+    /** Answers control `start`, once asked. */
+    answerStart: () => {
+      const asked = port.sent.find(
+        (message) => (message as { method: string }).method === "start",
+      ) as { id: number };
+      port.emit("message", {
+        data: { id: asked.id, jsonrpc: "2.0", result: null },
+      });
+    },
     /** Ends the process as Chromium and Node both say a crash. */
     crash: (reason: string) => {
       appEvents.emit("child-process-gone", undefined, {
@@ -310,8 +319,13 @@ describe("the workspace's host process", () => {
   });
 
   it("tells an end as cutting off the run where the host failed or something outside the app killed it, and not where a development seam or the quit ended it", async () => {
-    const { markHostSeam, onHostEnd, startWorkspaceHost } = await load();
+    const { markHostSeam, onHostEnd, onHostRun, startWorkspaceHost } =
+      await load();
     const heard: string[] = [];
+    let startRun = () => Promise.resolve();
+    onHostRun(({ start }) => {
+      startRun = start;
+    });
     onHostEnd(({ cutOff, reason }) => heard.push(`${reason} ${cutOff ?? "-"}`));
     const supervisor = startWorkspaceHost();
     const crashRun = async (reason = "crashed") => {
@@ -329,6 +343,8 @@ describe("the workspace's host process", () => {
     markHostSeam("crashed-by-seam");
     await crashRun();
     lastHost().answerHello();
+    void startRun();
+    lastHost().answerStart();
     supervisor.quitting();
     await crashRun();
 

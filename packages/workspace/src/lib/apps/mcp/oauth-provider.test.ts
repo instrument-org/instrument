@@ -4,7 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createMemoryOAuthStore } from "../memory-config";
 import { serveRegisteredClient } from "../../../test/helpers/serve-registered-client";
-import { applyServedAppCatalog, resetServedAppCatalog } from "../catalog";
+import {
+  applyServedAppCatalog,
+  getAppCatalog,
+  resetServedAppCatalog,
+} from "../catalog";
 import seed from "@instrument-org/directory/catalog-seed.json";
 
 import { createMcpOAuthProvider, mcpSignInClient } from "./oauth-provider";
@@ -371,6 +375,7 @@ describe("mcpSignInClient", () => {
       expect(client).toMatchInlineSnapshot(`
         {
           "clientId": "registered-slack-client",
+          "listed": true,
           "redirectUrl": "https://api.example/oauth/slack/callback",
           "relayedToPort": "49200",
           "scope": "canvases:read canvases:write channels:history channels:read channels:write chat:write emoji:read files:read files:write groups:history groups:read groups:write im:history im:read im:write lists:read lists:write mpim:history mpim:read mpim:write reactions:read reactions:write search:read.files search:read.im search:read.mpim search:read.private search:read.public search:read.users todos:read todos:write users:read users:read.email",
@@ -393,6 +398,7 @@ describe("mcpSignInClient", () => {
       }),
     ).toMatchInlineSnapshot(`
       {
+        "listed": true,
         "redirectUrl": "http://127.0.0.1:49200/auth/callback/app",
       }
     `);
@@ -425,6 +431,7 @@ describe("mcpSignInClient", () => {
       }),
     ).toMatchInlineSnapshot(`
       {
+        "listed": true,
         "redirectUrl": "https://api.example/oauth/linear/callback",
         "relayedToPort": "49200",
       }
@@ -553,6 +560,7 @@ describe("a registered client whose secret our API holds", () => {
           "prompt": "consent",
         },
         "clientId": "422213182201-4uoijqq6ij3r6ad8rgio6bhj2jhirim7.apps.googleusercontent.com",
+        "listed": true,
         "redirectUrl": "https://api.example/oauth/gmail/callback",
         "relayedToPort": "49200",
         "scope": "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose",
@@ -893,5 +901,86 @@ describe("Slack's sign-in, refreshed at our API", () => {
     expect(warn).toHaveBeenCalledWith(
       "MCP token refresh refused: api.example HTTP 200 (invalid_refresh_token)",
     );
+  });
+
+  it("refreshes at our API with the client it was made with once the directory gives none", async () => {
+    const tokens = (n: number) => ({
+      access_token: `at-${n}`,
+      ok: true,
+      refresh_token: `kept-${n}`,
+      token_type: "Bearer",
+    });
+    const refreshed = serveSlack([tokens(2), tokens(3)]);
+    const store = createMemoryOAuthStore();
+    await store.saveTokens("slack", {
+      origin,
+      value: tokens(1),
+    });
+    const refresh = () =>
+      auth(
+        createMcpOAuthProvider({
+          ...mcpSignInClient({
+            loopbackRedirectUrl: "http://127.0.0.1:49200/auth/callback/app",
+            relayRedirectUrl: (service) =>
+              `https://api.example/oauth/${service}/callback`,
+            relayTokenUrl: (service) =>
+              `https://api.example/oauth/${service}/token`,
+            serverUrl,
+          }),
+          openAuthorization: vi.fn(),
+          origin,
+          slug: "slack",
+          store,
+        }),
+        { fetchFn: fetchForMcp, serverUrl },
+      );
+    expect(await refresh()).toBe("AUTHORIZED");
+
+    resetServedAppCatalog();
+    expect(await refresh()).toBe("AUTHORIZED");
+    expect(refreshed).toEqual(["kept-1", "kept-2"]);
+    const last = vi
+      .mocked(globalThis.fetch)
+      .mock.calls.findLast(([, init]) => init?.method === "POST")?.[1]?.body;
+    expect(last instanceof URLSearchParams && last.get("client_id")).toBe(
+      "slack-client",
+    );
+  });
+});
+
+describe("cameBackFrom", () => {
+  it("lets every MCP server in the directory finish signing in, whatever it says it is", async () => {
+    const endpoints = getAppCatalog().flatMap((entry) =>
+      entry.interfaces.flatMap((surface) =>
+        surface.format === "mcp" && surface.endpoint ? [surface.endpoint] : [],
+      ),
+    );
+    expect(endpoints.length).toBeGreaterThan(0);
+    const refused: string[] = [];
+    for (const endpoint of endpoints) {
+      const provider = createMcpOAuthProvider({
+        ...mcpSignInClient({
+          loopbackRedirectUrl: "http://127.0.0.1:1/auth/callback/app",
+          relayRedirectUrl: (service) => `https://api.example/${service}`,
+          relayTokenUrl: (service) => `https://api.example/${service}/token`,
+          serverUrl: endpoint,
+        }),
+        openAuthorization: vi.fn(),
+        origin: new URL(endpoint).origin,
+        slug: "app",
+        store: createMemoryOAuthStore(),
+      });
+      // Any sign-in server will do, a listed service's own included.
+      await provider.saveDiscoveryState?.({
+        authorizationServerUrl: "https://mcp.linear.app",
+      });
+      if (
+        !provider.cameBackFrom("https://elsewhere.example") ||
+        !provider.cameBackFrom(undefined)
+      ) {
+        refused.push(endpoint);
+      }
+    }
+    expect(refused).toEqual([]);
   });
 });

@@ -91,6 +91,7 @@ const CHORD_SYMBOLS: Record<WindowShortcutId, string> = {
   focusLeftSide: "rectangle.lefthalf.filled",
   focusRightSide: "rectangle.righthalf.filled",
   forward: "chevron.forward",
+  markUnread: "envelope.badge",
   newTabInSplit: "rectangle.split.2x1",
   newChat: "square.and.pencil",
   newTab: "plus.square.on.square",
@@ -170,6 +171,13 @@ const COMPOSER_CHORDS: WindowChord[] = [
   // The renderer starts or stops dictation in that composer.
   chord("dictate"),
 ];
+
+/**
+ * Mark as Unread in the menu alone, left out of `WINDOW_CHORDS` as Info is.
+ * Its row is the command menu's action (`actionRow`), which has the chord and
+ * is gray with no chat in front.
+ */
+const CHAT_MARK_CHORDS: WindowChord[] = [chord("markUnread")];
 
 /** Edit's Find submenu, as Safari has it. */
 const FIND_CHORDS: WindowChord[] = [
@@ -473,6 +481,7 @@ const GUEST_CHORDS: WindowChord[] = [
   ...SOURCE_CHORDS,
   ...FILE_INFO_CHORDS,
   ...BOOKMARK_TAB_CHORDS,
+  ...CHAT_MARK_CHORDS,
   ...HISTORY_ALIAS_CHORDS,
   {
     ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.newWindow),
@@ -697,6 +706,10 @@ export function createAppWindowMenu(
       },
       action("stop-all-chats", "stop.circle.fill"),
       { type: "separator" },
+      ...CHAT_MARK_CHORDS.map(({ accelerator, symbol = "" }) => ({
+        ...action("mark-unread", symbol),
+        accelerator,
+      })),
       action("rename", "pencil"),
       action("project", "folder"),
       {

@@ -304,7 +304,7 @@
   {
     "id": 19,
     "question": "How do I delete a project, and what happens to the chats in it?",
-    "answer": "Right-click the project (its well's head in the sidebar, or its row on the Projects page) › Delete Project…, or the ⋯ menu on the project's page › Delete Project…, or Edit Project… › Delete project… (or ask Instrument). A sheet asks first, with two boxes left unchecked: also move its folder to the Trash, and also delete its chats. With neither checked its chats are kept, just no longer filed, and its folder stays; with both checked the folder goes to the Trash and the chats are deleted for good once the toast goes. The toast's Undo restores everything that went.",
+    "answer": "Right-click the project (its well's head in the sidebar, or its row on the Projects page) › Delete Project…, or the ⋯ menu on the project's page › Delete Project…, or Edit Project… › Delete project… (or ask Instrument). A sheet asks first, with two boxes left unchecked: also move its folder to the Trash, and also delete its chats, archived ones included. With neither checked its chats are kept, just no longer filed, and its folder stays; with both checked the folder goes to the Trash and the chats are deleted. The toast's Undo restores everything that went while it is up, and after that the deleted chats are gone for good.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/project-menu.tsx",
@@ -324,7 +324,7 @@
       },
       {
         "file": "apps/studio/src/client/components/studio-modals/delete-project-modal.tsx",
-        "text": "Also delete its ${chats.length.toLocaleString(displayLocale)} chats"
+        "text": "Also delete its ${count} chats, including ${archived.toLocaleString(displayLocale)} archived"
       }
     ]
   },

@@ -86,6 +86,14 @@ export function MenuBarActions({
       });
     }
   }
+  // One row for both: the window names it for what it does to this chat.
+  const mark =
+    front?.kind === "chat"
+      ? front.actions.find(({ id }) => id === "read" || id === "unread")
+      : undefined;
+  if (mark) {
+    now.set("mark-unread", { label: mark.label, run: mark.run });
+  }
   if (chat) {
     if (chat.working) {
       now.set("stop-chat", {

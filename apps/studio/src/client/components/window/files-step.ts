@@ -138,7 +138,9 @@ export type FilesIntent =
       type: "openFile";
     }
   /** Another file in the tab's place in the step on screen: one the page it shows went to, whose step is the page's own, or a picture stepped to from another of its set. */
-  | { file: string; select?: string | undefined; type: "followFile" };
+  | { file: string; select?: string | undefined; type: "followFile" }
+  /** The file the tab shows, moved or renamed outside the tab: the same file at its new path, shown as it was. */
+  | { file: string; select?: string | undefined; type: "fileMoved" };
 
 /** How a change reaches the tab's history: as a step of its own, in place of the one on screen, or not at all. */
 export type FilesWrite = "none" | "push" | "replace";
@@ -336,6 +338,11 @@ function applied(
           version: undefined,
         },
         "push",
+      ];
+    case "fileMoved":
+      return [
+        { ...selecting(step, intent.select), file: intent.file },
+        "replace",
       ];
     case "followFile":
       return [

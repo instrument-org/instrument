@@ -1,11 +1,31 @@
 import { rpcClient } from "@/client/rpc/client";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { useMutation } from "@tanstack/react-query";
-import { useAtomValue } from "jotai";
+import { useAtomValue, useStore } from "jotai";
 import { useEffect, useRef } from "react";
 
 import { readDelay } from "./read-on-view";
 import { tabCarryViewAtom } from "./tab-carry-view";
+import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
+import { chatOfTab, groupLayoutOf } from "@/shared/window/tab-model";
+
+/**
+ * The chats whose screen went away while the chat stayed up in the window:
+ * its tab moved to the other side of a split, which draws it again there. The
+ * user has not left one, so its next screen is not an arrival.
+ */
+const redrawing = new Set<ChatId>();
+
+/** Whether a chat is the tab up on either side of the tab group on screen. */
+function isChatUp(store: ReturnType<typeof useStore>, chatId: ChatId) {
+  const group = store.get(groupOnScreenAtom);
+  return (
+    group !== undefined &&
+    groupLayoutOf(store.get(windowTabsAtom), group).sides.some((side) =>
+      side.tabs.some((tab) => tab.id === side.up && chatOfTab(tab) === chatId),
+    )
+  );
+}
 
 /**
  * Marks the chat on screen read once it has really been looked at: up in its
@@ -34,6 +54,18 @@ export function useReadOnView({
   // sitting on it. Null until the first look, which counts as an arrival.
   const wasUp = useRef<boolean | null>(null);
   const previousChatId = useRef<null | string>(null);
+  const store = useStore();
+  useEffect(() => {
+    if (redrawing.delete(chatId)) {
+      wasUp.current = true;
+      previousChatId.current = chatId;
+    }
+    return () => {
+      if (wasUp.current === true && isChatUp(store, chatId)) {
+        redrawing.add(chatId);
+      }
+    };
+  }, [chatId, store]);
   useEffect(() => {
     const delay = readDelay({
       chatId,

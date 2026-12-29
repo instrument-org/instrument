@@ -173,7 +173,9 @@ export function useFrontTabActions({
                 askChatHead(tab.id, "archived");
               },
             }
-          : action,
+          : action.id === "read" || action.id === "unread"
+            ? { ...action, chord: WINDOW_SHORTCUTS.markUnread.accelerator }
+            : action,
       ),
       ...chatHeadActions({
         isFiled:

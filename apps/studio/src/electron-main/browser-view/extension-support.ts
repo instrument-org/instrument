@@ -34,6 +34,7 @@ const FEATURES: [feature: string, permissions: string[]][] = [
   ["Tab groups", ["tabGroups"]],
   ["Recording tabs or the screen", ["tabCapture", "desktopCapture"]],
   ["Controlling pages as a developer tool", ["debugger"]],
+  ["Proxy settings", ["proxy"]],
   ["Saving pages", ["pageCapture"]],
   ["Recently closed tabs", ["sessions"]],
   ["Most visited sites", ["topSites"]],
@@ -50,6 +51,16 @@ const FEATURES: [feature: string, permissions: string[]][] = [
   ["Push messages", ["gcm"]],
   ["Printing", ["printerProvider"]],
 ];
+
+const UNSUPPORTED_PERMISSIONS = new Set([
+  ...FEATURES.flatMap(([, permissions]) => permissions),
+  "declarativeNetRequestFeedback",
+]);
+
+/** Whether a permission gives an extension nothing in the in-app browser. */
+export function isUnsupportedPermission(permission: string): boolean {
+  return UNSUPPORTED_PERMISSIONS.has(permission);
+}
 
 const SupportManifestSchema = z.object({
   chrome_settings_overrides: z.unknown().optional(),

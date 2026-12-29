@@ -526,6 +526,7 @@ export function FilesScreen({
   // A missing file stays in its tab, saying so in place of the viewer, as a
   // browser tab stays at a page that failed to load: a tab never closes or
   // steps back on its own because something outside the app moved its file.
+  // Main is asked first whether it knows where the file went.
   // Asked as the file opens and again whenever its watch says it went or
   // came back, so it shows again once it is back. A file the system
   // refuses, or the app's own data the channel forbids, stays the same way,
@@ -543,6 +544,11 @@ export function FilesScreen({
       return;
     }
     setMissing(gone);
+  });
+  // The one thing outside the app that moves a tab: the very file it shows,
+  // moved or renamed, which it goes on showing at its new path.
+  const fileMoved = useEffectEvent((moved: string) => {
+    go({ file: moved, select: selectOf(moved), type: "fileMoved" });
   });
   // A version shown over the file whose copy has gone since, as a chat keeps
   // only so many, leaves the file showing.
@@ -592,7 +598,22 @@ export function FilesScreen({
             : "app";
       setRefused(refusal ? { file, reason: refusal } : null);
       if (response.status === 404) {
-        fileGone(file);
+        void rpcClient.files.movedTo
+          .call({ path: file }, { signal: controller.signal })
+          .catch(() => {
+            // The tab says it can't find the file, which is what is known.
+            return null;
+          })
+          .then((moved) => {
+            if (controller.signal.aborted) {
+              return;
+            }
+            if (moved === null) {
+              fileGone(file);
+            } else {
+              fileMoved(moved);
+            }
+          });
       } else {
         setMissing(undefined);
       }

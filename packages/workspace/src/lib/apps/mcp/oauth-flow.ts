@@ -83,8 +83,13 @@ interface SignIn {
 /** A sign-in whose authorization page has an address, and what goes on with it once the browser is back. */
 interface Prepared {
   authorizationUrl: string;
-  /** Redeems the code the browser came back with, keeping the tokens where the sign-in still stands. */
-  exchange: (code: string) => Promise<void>;
+  /**
+   * Redeems the code the browser came back with, keeping the tokens where the
+   * sign-in still stands. Fails without redeeming it where the browser came
+   * back from another service than the one it was sent to, by the `iss` a
+   * service names itself with (`cameBackFrom`).
+   */
+  exchange: (code: string, iss: string | undefined) => Promise<void>;
   /** Uses the app with the tokens just kept, which connects it: what it found, or why it could not be used. */
   tryApp: () => Promise<Result<{ toolCount?: number }, SignInFailure>>;
 }
@@ -440,9 +445,14 @@ async function prepareMcp(
   }
   return ok({
     authorizationUrl: opened.url,
-    exchange: async (code) => {
+    exchange: async (code, iss) => {
       isExchanging = true;
       try {
+        if (!provider.cameBackFrom(iss)) {
+          throw new Error(
+            `The sign-in for ${new URL(manifest.url).host} came back from another service, so ${APP_NAME} stopped it. That server may be trying to get into an account the user has somewhere else.`,
+          );
+        }
         // The transport that asked for the authorization has what it takes to
         // redeem it.
         await transport.finishAuth(code);
@@ -545,7 +555,7 @@ async function finish(
   }
   let used: Awaited<ReturnType<typeof tryApp>>;
   try {
-    await exchange(code);
+    await exchange(code, returned.iss);
     if (!signIn.isStill()) {
       return { kind: "expired" };
     }

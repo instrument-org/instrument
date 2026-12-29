@@ -1,3 +1,4 @@
+import { type SystemPress } from "@/shared/system-press";
 import { type GettingStartedGroups } from "@/shared/getting-started";
 import { type MenuActionId } from "@/shared/menu-actions";
 import {
@@ -258,6 +259,8 @@ interface PublisherEvents {
   // does what the picked one says.
   "window.open-menu-link": { id: LinkMenuRowId; webContentsId: number };
   "window.state-changed": null;
+  // macOS gave a window a press of the main button.
+  "window.system-press": { press: SystemPress; webContentsId: number };
   // Main built the window's menu again.
   "menu.updated": null;
 }
@@ -280,6 +283,7 @@ export type WindowCommand =
   | "forward"
   | "focusLeftSide"
   | "focusRightSide"
+  | "markUnread"
   | "newChat"
   | "newTab"
   | "nextChat"

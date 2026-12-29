@@ -6,8 +6,9 @@
 // With asks of Launch Services, which come too often to start a process for.
 //
 // Every function but `isDataless`, a single stat answered at once,
-// `isOnActiveSpace` and `setWakeOnlyAreas`, which AppKit answers at once, and `watchKeyValueStore`,
-// which calls back for as long as the app runs, returns a
+// `isOnActiveSpace` and `setWakeOnlyAreas`, which AppKit answers at once, and
+// `watchKeyValueStore` and `watchPresses`, which call back for as long as the
+// app runs, returns a
 // Promise of JSON text, built by `answer`. Adding one
 // is a block in `FUNCTIONS` that calls `done` with a dictionary (or an
 // `error` string); main parses it in mac-native.ts, which is where its type
@@ -23,6 +24,8 @@
 #include <objc/runtime.h>
 #include <stdio.h>
 #include <sys/clonefile.h>
+#include <sys/fsgetpath.h>
+#include <sys/mount.h>
 #include <sys/stat.h>
 #include <sys/xattr.h>
 #include <unistd.h>
@@ -773,6 +776,29 @@ static napi_value caseSensitivity(napi_env env, napi_callback_info info) {
   });
 }
 
+/// Where the file with an id (its inode number) is now, on the disk a folder
+/// is on: a file keeps its id through a rename or a move on its disk.
+static napi_value pathOfFileId(napi_env env, napi_callback_info info) {
+  NSArray *args = stringArguments(env, info, 2);
+  NSString *folder = args.count > 0 && args[0] != NSNull.null ? args[0] : nil;
+  NSString *fileId = args.count > 1 && args[1] != NSNull.null ? args[1] : nil;
+  return answer(env, ^(Done done) {
+    if (folder == nil || fileId == nil) {
+      done(@{@"error" : @"a folder and a file id are required"});
+      return;
+    }
+    struct statfs disk;
+    char path[PATH_MAX];
+    if (statfs(folder.fileSystemRepresentation, &disk) != 0 ||
+        fsgetpath(path, sizeof(path), &disk.f_fsid, strtoull(fileId.UTF8String, NULL, 10)) < 0) {
+      done(@{@"error" : @(strerror(errno))});
+      return;
+    }
+    NSString *found = [NSString stringWithUTF8String:path];
+    done(found != nil ? @{@"path" : found} : @{@"error" : @"the path is not text"});
+  });
+}
+
 /// Whether iCloud keeps a path in step (NSURLIsUbiquitousItemKey), as the
 /// system itself says: Documents is one while iCloud syncs Desktop and
 /// Documents. Asks after the path alone, never what is in it.
@@ -1027,6 +1053,8 @@ static char kWakeOnlyAreas;
 /// Chromium's own answer to `acceptsFirstMouse:`, with Electron's
 /// `acceptFirstMouse` read into it.
 static BOOL (*acceptsFirstMouse)(id, SEL, NSEvent *);
+/// The last click those areas kept, by its event's number.
+static NSInteger wakeOnlyEventNumber = -1;
 
 /// AppKit asks this of the view under a click on a window that is not in
 /// front, before it sends the click anywhere, and a NO leaves it at bringing
@@ -1040,6 +1068,7 @@ static BOOL acceptsFirstMouseOutsideAreas(NSView *self, SEL command, NSEvent *ev
     point.y = NSHeight(window.contentView.frame) - point.y;
     for (NSValue *area in areas) {
       if (NSPointInRect(point, area.rectValue)) {
+        wakeOnlyEventNumber = event.eventNumber;
         return NO;
       }
     }
@@ -1211,6 +1240,83 @@ static napi_value postQuietNotification(napi_env env, napi_callback_info info) {
   });
 }
 
+/// Removes the monitor as the JS environment goes, when the function it
+/// calls goes too.
+static void endPressWatch(napi_env env, void *data, void *hint) {
+  NSArray *monitors = CFBridgingRelease(data);
+  for (id monitor in monitors) {
+    [NSEvent removeMonitor:monitor];
+  }
+}
+
+/// Calls the function it is given with each press of the main button on a
+/// window of the app, as JSON text: when, the window's number, where in it from
+/// its top left in points, the view under it, and whether it only brought the
+/// window forward. The press goes on as it would have. Answers at once whether
+/// it watches.
+static napi_value watchPresses(napi_env env, napi_callback_info info) {
+  napi_value argv[1];
+  size_t argc = 1;
+  napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+  napi_valuetype type = napi_undefined;
+  if (argc > 0) {
+    napi_typeof(env, argv[0], &type);
+  }
+  BOOL watches = type == napi_function;
+  if (watches) {
+    NSMutableArray *monitors = [NSMutableArray array];
+    napi_value name;
+    napi_create_string_utf8(env, "instrument-mac-presses", NAPI_AUTO_LENGTH, &name);
+    napi_threadsafe_function tsfn;
+    napi_create_threadsafe_function(env, argv[0], NULL, name, 0, 1,
+                                    (void *)CFBridgingRetain(monitors), endPressWatch, NULL, tell,
+                                    &tsfn);
+    // The watch alone never keeps the process running.
+    napi_unref_threadsafe_function(env, tsfn);
+    id monitor = [NSEvent
+        addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown
+                                     handler:^NSEvent *(NSEvent *event) {
+                                       NSWindow *window = event.window;
+                                       NSView *content = window.contentView;
+                                       if (content == nil) {
+                                         return event;
+                                       }
+                                       NSPoint point = event.locationInWindow;
+                                       NSView *view = [content.superview ?: content hitTest:point];
+                                       NSInteger number = event.eventNumber;
+                                       NSMutableDictionary *press = [@{
+                                         @"at" : @(floor(NSDate.date.timeIntervalSince1970 * 1000)),
+                                         @"windowNumber" : @(window.windowNumber),
+                                         @"x" : @(point.x),
+                                         @"y" : @(NSHeight(content.frame) - point.y),
+                                         @"view" : view != nil ? NSStringFromClass(view.class)
+                                                               : @"none",
+                                         @"isFront" : window.isKeyWindow ? @YES : @NO,
+                                       } mutableCopy];
+                                       // Told once AppKit has handled the press, which is when
+                                       // it asks `acceptsFirstMouse:`.
+                                       dispatch_async(dispatch_get_main_queue(), ^{
+                                         press[@"isWakeOnly"] =
+                                             number == wakeOnlyEventNumber ? @YES : @NO;
+                                         NSData *data =
+                                             [NSJSONSerialization dataWithJSONObject:press
+                                                                             options:0
+                                                                               error:nil];
+                                         NSString *text =
+                                             [[NSString alloc] initWithData:data
+                                                                   encoding:NSUTF8StringEncoding];
+                                         napi_call_threadsafe_function(
+                                             tsfn, strdup(text.UTF8String), napi_tsfn_nonblocking);
+                                       });
+                                       return event;
+                                     }];
+    [monitors addObject:monitor];
+  }
+  napi_value result;
+  napi_get_boolean(env, watches, &result);
+  return result;
+}
+
 static const struct {
   const char *name;
   napi_callback fn;
@@ -1236,6 +1342,7 @@ static const struct {
     {"renameExclusive", renameExclusive},
     {"cloneFile", cloneFile},
     {"caseSensitivity", caseSensitivity},
+    {"pathOfFileId", pathOfFileId},
     {"isUbiquitousItem", isUbiquitousItem},
     {"trashItem", trashItem},
     {"recycleItem", recycleItem},
@@ -1247,6 +1354,7 @@ static const struct {
     {"saveNotice", saveNotice},
     {"deleteNotice", deleteNotice},
     {"watchKeyValueStore", watchKeyValueStore},
+    {"watchPresses", watchPresses},
 };
 
 NAPI_MODULE_INIT() {

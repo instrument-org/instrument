@@ -434,7 +434,7 @@ const seenWorking = new Map<ChatId, boolean>();
  */
 const lastStopper = new Map<ChatId, Stopper | undefined>();
 
-/** The chats whose own session had a message written since they last settled. */
+/** The chats whose own session this computer wrote a message in since they last settled. */
 const writtenSinceSettle = new Set<ChatId>();
 
 /** The check each chat has under way, so its checks run one at a time. */
@@ -450,9 +450,12 @@ const settleChecks = new Map<ChatId, Promise<void>>();
  * What hears it (the unread mark, the retitle, the completion notification)
  * asks nothing more about whether the chat is at rest.
  *
- * Published only when the chat's own session has something new since it
- * last settled, which a wake to a task that gave up does not leave, and
- * never when the app's quit settled it: neither is news to anyone.
+ * Published only when this computer wrote something in the chat's own
+ * session since it last settled, which a wake to a task that gave up does
+ * not leave, and never when the app's quit settled it: neither is news to
+ * anyone. Nor does a task run here for another computer's chat, whose
+ * messages arrive from there: that computer wakes the chat with what the
+ * task found, and says when the chat is done.
  */
 export function startChatSettle(workspace: Workspace): void {
   publisher.subscribe("session.done", ({ id, notice, sessionId }) => {
@@ -465,7 +468,7 @@ export function startChatSettle(workspace: Workspace): void {
     }
     checkSettled(workspace, id);
   });
-  publisher.subscribe("record.changed", ({ id, kind, message }) => {
+  publisher.subscribe("record.changed", ({ arrived, id, kind, message }) => {
     if (kind === "removed") {
       seenWorking.delete(id);
       lastStopper.delete(id);
@@ -475,6 +478,7 @@ export function startChatSettle(workspace: Workspace): void {
     if (
       kind === "messages" &&
       message &&
+      !arrived &&
       !message.removed &&
       message.sessionId === sessionOfChat(id)
     ) {

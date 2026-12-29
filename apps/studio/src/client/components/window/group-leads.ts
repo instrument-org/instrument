@@ -107,8 +107,8 @@ export function useGroupLeadUpkeep(
 /**
  * What the chats in these groups have for the person, for the button that
  * brings the sidebar back: the strongest thing any of their rows would show
- * (`chatNeedOf`). A reply in a tab up in the group on screen is left out,
- * since it is seen.
+ * (`chatNeedOf`). In a tab up in the group on screen, a reply is left out,
+ * since it is seen, and a mark the user set is not.
  */
 export function needInGroups({
   chats,
@@ -127,7 +127,7 @@ export function needInGroups({
           const id = chatOfTab(tab);
           const chat = id && byId.get(id);
           return chat && group === groupUp && side.up.id === tab.id
-            ? { ...chat, unread: false }
+            ? { ...chat, unread: chat.unread && chat.unreadByUser }
             : chat;
         }),
       ),

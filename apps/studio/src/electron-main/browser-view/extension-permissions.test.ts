@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   accessOf,
+  agreedAccess,
   newAccessLines,
   permissionLines,
 } from "./extension-permissions";
@@ -37,7 +38,6 @@ describe("permissionLines", () => {
         "See and manage the browser’s other extensions",
         "Manage what you download",
         "Show notifications",
-        "Change the browser’s privacy settings",
       ]
     `);
   });
@@ -59,6 +59,23 @@ describe("permissionLines", () => {
       permissionLines({ origins: [], permissions: ["storage", "alarms"] }),
     ).toEqual([]);
     expect(permissionLines({ origins: [], permissions: [] })).toEqual([]);
+  });
+});
+
+describe("a permission that does nothing in this browser", () => {
+  const recorder = {
+    origins: [],
+    permissions: ["tabs", "desktopCapture", "tabCapture"],
+  };
+
+  it("is not promised", () => {
+    expect(permissionLines(recorder)).toEqual([
+      "See the addresses and titles of the pages you open",
+    ]);
+  });
+
+  it("is not kept as agreed to, so it is asked about once it works", () => {
+    expect(agreedAccess(recorder).permissions).toEqual(["tabs"]);
   });
 });
 

@@ -96,6 +96,7 @@ import { readExtensionIcon } from "./extension-icon";
 import { reloadOpenTabsFor } from "./extension-open-tabs";
 import {
   accessOf,
+  agreedAccess,
   coversOrigins,
   joinAccess,
   newAccessLines,
@@ -636,7 +637,7 @@ async function loadInstalled(
     }
     if (!extensionRecord(id)) {
       updateExtensionRecord(id, {
-        required: accessOf(oldest.manifest),
+        required: agreedAccess(accessOf(oldest.manifest)),
         version: oldest.version,
       });
     }
@@ -840,7 +841,7 @@ export function acceptExtensionUpdate(
     updateExtensionRecord(id, {
       required: joinAccess(
         requiredAccess(id),
-        accessOf(awaiting.version.manifest),
+        agreedAccess(accessOf(awaiting.version.manifest)),
       ),
     });
     if (!extensionRecord(id)?.disabled) {
@@ -931,7 +932,7 @@ async function confirmInstall(details: {
         ? "the package asks for more than its store page said"
         : undefined,
     );
-    const access = accessOf(added.manifest);
+    const access = agreedAccess(accessOf(added.manifest));
     await removeOtherVersions(before, [added]);
     const last = extensionRecord(id)?.version ?? null;
     updateExtensionRecord(id, {
@@ -1010,7 +1011,9 @@ async function confirmPermissions(
   if (!record) {
     return false;
   }
-  updateExtensionRecord(id, { optional: joinAccess(record.optional, access) });
+  updateExtensionRecord(id, {
+    optional: joinAccess(record.optional, agreedAccess(access)),
+  });
   return true;
 }
 

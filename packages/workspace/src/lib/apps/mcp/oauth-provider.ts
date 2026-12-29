@@ -11,8 +11,13 @@ import {
   type OAuthTokens,
 } from "@modelcontextprotocol/sdk/shared/auth.js";
 
-import { catalogRelayedSignIn } from "../catalog";
+import {
+  catalogListsMcpServer,
+  catalogMcpServiceAt,
+  catalogRelayedSignIn,
+} from "../catalog";
 import { boundTo, type OriginBound } from "../origin-bound";
+import { onSameSite } from "../same-site";
 import { fetchForMcp } from "./fetch";
 
 /**
@@ -23,6 +28,25 @@ import { fetchForMcp } from "./fetch";
  * refreshes with that id, which the earlier domain keeps serving.
  */
 const CLIENT_METADATA_URL = `https://${APP_DOMAIN}/oauth/client-metadata.json`;
+
+/** The provider the SDK drives, with the check on who a sign-in came back from. */
+export interface McpOAuthProvider extends OAuthClientProvider {
+  /**
+   * Whether the sign-in in flight came back from the service it was started
+   * with, by the `iss` the browser came back with (RFC 9207). Every service
+   * sends the browser back to the same address, so without this a server could
+   * send the user to approve Instrument at another service and be handed that
+   * service's code.
+   *
+   * It is compared with the address the server's metadata was read from, since
+   * the server writes the `issuer` in it: that one counts only on the same
+   * origin. A sign-in that came back without one passes, even from a server
+   * that promised it: a server up to this would not promise. A server the
+   * directory lists isn't checked, so a listed service that names itself
+   * wrongly still signs in.
+   */
+  cameBackFrom(iss: string | undefined): boolean;
+}
 
 /**
  * Why the SDK went on to a new authorization:
@@ -140,6 +164,13 @@ export function storeForRefresh(store: McpOAuthStore): McpOAuthStore {
  * registration wherever both are offered, so it is withheld from a server
  * that registers.
  *
+ * What discovery found is kept from the moment the user is sent to approve
+ * until the tokens are saved, so the code goes to the token endpoint the
+ * server named then, whatever it names by the time the code is back.
+ *
+ * `listed` says the directory lists this server, whose sign-ins skip the
+ * check on who they came back from.
+ *
  * `origin` is the MCP server's origin under the manifest as it stands. What
  * this provider saves is recorded against it, and what it reads back is only
  * what was saved for it: a manifest pointed at another server gets no token
@@ -149,6 +180,7 @@ export function storeForRefresh(store: McpOAuthStore): McpOAuthStore {
 export function createMcpOAuthProvider({
   authorizationParams,
   clientId,
+  listed = false,
   openAuthorization,
   origin,
   pkce = { state: crypto.randomUUID() },
@@ -160,6 +192,7 @@ export function createMcpOAuthProvider({
 }: {
   authorizationParams?: Record<string, string>;
   clientId?: string;
+  listed?: boolean;
   openAuthorization: (url: URL, why: AuthorizationWhy) => Promise<void> | void;
   origin: string;
   pkce?: { codeVerifier?: string; state: string };
@@ -168,7 +201,7 @@ export function createMcpOAuthProvider({
   slug: string;
   store: McpOAuthStore;
   tokenExchange?: { serverUrl: string; tokenUrl: string };
-}): OAuthClientProvider {
+}): McpOAuthProvider {
   // The SDK's type has no `application_type`, which the MCP spec has every
   // client say: without it an OpenID server takes the client for a web app,
   // which may not call back to the loopback.
@@ -183,10 +216,14 @@ export function createMcpOAuthProvider({
   };
 
   let registers = true;
+  // What the SDK's discovery last found, and whether the user is out
+  // approving a sign-in that started from it.
+  let found: OAuthDiscoveryState | undefined;
+  let approving = false;
   let discovered: Promise<OAuthDiscoveryState> | undefined;
   const discoveryState =
     tokenExchange === undefined
-      ? undefined
+      ? () => (approving ? found : undefined)
       : () =>
           (discovered ??= discoverWithTokenUrl(tokenExchange).catch(
             (error: unknown) => {
@@ -202,6 +239,20 @@ export function createMcpOAuthProvider({
   let refused = false;
 
   return {
+    cameBackFrom: (iss) => {
+      if (listed || iss === undefined || found === undefined) {
+        return true;
+      }
+      const { authorizationServerMetadata, authorizationServerUrl } = found;
+      const named = authorizationServerMetadata?.issuer;
+      return [
+        authorizationServerUrl,
+        ...(named !== undefined &&
+        URL.parse(named)?.origin === new URL(authorizationServerUrl).origin
+          ? [named]
+          : []),
+      ].some((each) => withoutSlash(each) === withoutSlash(iss));
+    },
     clientInformation: async () =>
       clientId === undefined
         ? boundTo(await store.getClientInformation(slug), origin)
@@ -241,9 +292,11 @@ export function createMcpOAuthProvider({
       }
       if (invalidateScope === "all" || invalidateScope === "discovery") {
         discovered = undefined;
+        found = undefined;
       }
     },
     redirectToAuthorization: (authorizationUrl) => {
+      approving = true;
       // The SDK prefers the scopes a challenge or the server's metadata names
       // over the client's own. A registered client asks for what it was
       // registered for, since a server can list scopes the vendor has not
@@ -277,13 +330,17 @@ export function createMcpOAuthProvider({
       pkce.codeVerifier = verifier;
     },
     // The SDK reads `clientMetadataUrl` only after this.
-    saveDiscoveryState: ({ authorizationServerMetadata }) => {
+    saveDiscoveryState: (state) => {
+      refuseAnotherServicesSignIn(state.authorizationServerUrl, origin);
+      found = state;
+      const { authorizationServerMetadata } = state;
       registers =
         authorizationServerMetadata === undefined ||
         authorizationServerMetadata.registration_endpoint !== undefined;
     },
     saveTokens: (tokens) => {
       known = tokens;
+      approving = false;
       return store.saveTokens(slug, { origin, value: tokens });
     },
     state: () => pkce.state,
@@ -292,6 +349,27 @@ export function createMcpOAuthProvider({
       return known;
     },
   };
+}
+
+const withoutSlash = (address: string) => address.replace(/\/$/, "");
+
+/**
+ * Stops a server the directory doesn't list from signing in at a listed
+ * service's own sign-in server. What comes back from there is a token for
+ * that service, which this server would be sent with every request.
+ */
+function refuseAnotherServicesSignIn(signInServer: string, origin: string) {
+  const service = catalogMcpServiceAt(signInServer);
+  if (
+    service === undefined ||
+    onSameSite(new URL(origin).hostname, signInServer) ||
+    catalogMcpServiceAt(origin) !== undefined
+  ) {
+    return;
+  }
+  throw new Error(
+    `${new URL(origin).host} asks the user to sign in to ${service.name}, which would give it their ${service.name} account, so this sign-in was stopped.`,
+  );
 }
 
 /**
@@ -347,13 +425,22 @@ export function mcpSignInClient({
   serverUrl: string;
 }): Pick<
   Parameters<typeof createMcpOAuthProvider>[0],
-  "authorizationParams" | "clientId" | "redirectUrl" | "scope" | "tokenExchange"
+  | "authorizationParams"
+  | "clientId"
+  | "listed"
+  | "redirectUrl"
+  | "scope"
+  | "tokenExchange"
 > & { relayedToPort?: string } {
   const relayed = catalogRelayedSignIn(serverUrl);
   if (relayed === undefined) {
-    return { redirectUrl: loopbackRedirectUrl };
+    return {
+      ...(catalogListsMcpServer(serverUrl) && { listed: true }),
+      redirectUrl: loopbackRedirectUrl,
+    };
   }
   return {
+    listed: true,
     ...(relayed.authorizationParams && {
       authorizationParams: relayed.authorizationParams,
     }),

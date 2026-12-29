@@ -52,6 +52,7 @@ import { asksPart } from "@/shared/window/asks-part";
 import { paintChatRow } from "./chat-list-query";
 import { stagedAsksAtom, useStagedAskActions } from "./staged-asks";
 import { projectPageOf } from "@/shared/window/tab-model";
+import { useTurnDownProjectOffer } from "./use-set-chat-project";
 import { type useWindowTabs } from "./window-tabs";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { chatHref, newChatHref } from "@/shared/window/window-href";
@@ -127,6 +128,7 @@ export function useDrafts({
   const releaseDraft = useSetAtom(releaseDraftAtom);
   const setDraftSnapshots = useSetAtom(draftSnapshotsAtom);
   const queryClient = useQueryClient();
+  const turnDownOffer = useTurnDownProjectOffer();
   const stagedAsks = useAtomValue(stagedAsksAtom);
   const { returnTo: returnAsks } = useStagedAskActions();
   const createMessage = useMutation(
@@ -429,6 +431,12 @@ export function useDrafts({
         paintChatRow(queryClient, chatId, { project: ensuring.project }).landed(
           listed,
         );
+      }
+      // The project picked in the box answers the offer of the well the tab
+      // sits in, before the tab shows the chat. With none picked, the offer
+      // is still made.
+      if (ensuring.project !== undefined) {
+        turnDownOffer(chatId, ensuring.project, (tab) => tab.id === sentFrom);
       }
       // The draft is claimed for its chat before anything is written to the
       // chat: from here it is the message on its way rather than a draft to

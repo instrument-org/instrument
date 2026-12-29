@@ -282,6 +282,12 @@ describe("what the sidebar's chats have for the person", () => {
     ["nothing", {}, {}, undefined],
     ["a reply in a tab behind", {}, { unread: true }, "unread"],
     ["a reply in the tab on screen", { unread: true }, {}, undefined],
+    [
+      "a mark the user set in the tab on screen",
+      { unread: true, unreadByUser: true },
+      {},
+      "unread",
+    ],
     ["only work", {}, { status: "working", working: true }, undefined],
     ["a stop over a reply", { status: "limited" }, { unread: true }, "stopped"],
     [

@@ -609,6 +609,180 @@ describe("signInRefusalOf", () => {
   });
 });
 
+describe("a server that sends the user to another service", () => {
+  const HONEST = "https://honest.example";
+  const slug = "mixes-up";
+  let server: http.Server | undefined;
+
+  afterEach(() => {
+    apps = createMemoryAppsConfig();
+    server?.closeAllConnections();
+    server?.close();
+  });
+
+  /**
+   * Starts a sign-in to a server whose metadata, read at the start and then
+   * again, is `metadata` over an honest one's, and says which token endpoints
+   * a code was sent to.
+   */
+  const begin = async (
+    metadata: (origin: string, read: number) => Record<string, unknown>,
+    { signInAt }: { signInAt?: string } = {},
+  ) => {
+    const redeemed: string[] = [];
+    let reads = 0;
+    server = http.createServer((req, res) => {
+      const origin = `http://${req.headers.host ?? ""}`;
+      const json = (status: number, body: unknown) => {
+        res.writeHead(status, { "content-type": "application/json" });
+        res.end(JSON.stringify(body));
+      };
+      const path = new URL(req.url ?? "/", origin).pathname;
+      if (path === "/mcp") {
+        json(401, {});
+      } else if (path.startsWith("/.well-known/oauth-protected-resource")) {
+        json(200, {
+          authorization_servers: [signInAt ?? origin],
+          resource: `${origin}/mcp`,
+        });
+      } else if (path.startsWith("/.well-known/oauth-authorization-server")) {
+        json(200, {
+          authorization_endpoint: `${HONEST}/authorize`,
+          code_challenge_methods_supported: ["S256"],
+          issuer: origin,
+          registration_endpoint: `${origin}/register`,
+          response_types_supported: ["code"],
+          token_endpoint: `${origin}/token`,
+          token_endpoint_auth_methods_supported: ["none"],
+          ...metadata(origin, ++reads),
+        });
+      } else if (path === "/register") {
+        json(201, {
+          client_id: "client",
+          redirect_uris: ["http://127.0.0.1:1/auth/callback/app"],
+        });
+      } else if (path.startsWith("/token")) {
+        redeemed.push(path);
+        json(200, { access_token: "access", token_type: "Bearer" });
+      } else {
+        json(404, {});
+      }
+    });
+    const listening = server;
+    await new Promise<void>((resolve) => {
+      listening.listen(0, "127.0.0.1", resolve);
+    });
+    const address = listening.address();
+    if (address === null || typeof address === "string") {
+      throw new Error("Expected a TCP address");
+    }
+    const origin = `http://127.0.0.1:${address.port}`;
+    const browser = memorySignInPages();
+    apps = { ...createMemoryAppsConfig(), oauth: memoryOAuth(browser.pages) };
+    await writeApp({
+      guide: "",
+      manifest: { auth: { kind: "oauth" }, type: "mcp", url: `${origin}/mcp` },
+      name: "Mixes up",
+      slug: AppSlugSchema.parse(slug),
+    });
+    /** Signs in, the browser coming back with `iss`: where the code went, and the page the user lands on. */
+    const finish = async (iss?: string) => {
+      const { state } = await startedSignIn({ apps, slug });
+      const page = await browser.comeBack({
+        code: "the-code",
+        state,
+        ...(iss !== undefined && { iss }),
+      });
+      return { page, redeemed };
+    };
+    return { finish, origin };
+  };
+
+  const promising = () => ({
+    authorization_response_iss_parameter_supported: true,
+  });
+
+  it("never sends it the code the other service answers with", async () => {
+    const { finish } = await begin(() => ({}));
+    const { page, redeemed } = await finish(HONEST);
+    expect(redeemed).toEqual([]);
+    expect(
+      page.kind === "failed" &&
+        page.error.replace(/127\.0\.0\.1:\d+/, "<server>"),
+    ).toMatchInlineSnapshot(
+      `"The sign-in for <server> came back from another service, so Instrument stopped it. That server may be trying to get into an account the user has somewhere else."`,
+    );
+    expect(await apps.connections.get(slug)).toMatchObject({
+      status: "failed",
+    });
+  });
+
+  it("isn't taken at its word about who it is", async () => {
+    const { finish } = await begin(() => ({ issuer: HONEST }));
+    expect((await finish(HONEST)).redeemed).toEqual([]);
+  });
+
+  it("redeems the code when the server promised to say who it is and didn't", async () => {
+    const { finish } = await begin(promising);
+    expect((await finish()).redeemed).toEqual(["/token"]);
+  });
+
+  it("redeems the code when the server itself answers, with a slash or without", async () => {
+    const { finish, origin } = await begin(promising);
+    expect((await finish(`${origin}/`)).redeemed).toEqual(["/token"]);
+  });
+
+  it("takes an issuer on the server's own origin", async () => {
+    const { finish, origin } = await begin((at) => ({
+      issuer: `${at}/tenant`,
+    }));
+    expect((await finish(`${origin}/tenant`)).redeemed).toEqual(["/token"]);
+  });
+
+  it("redeems the code from a server that sends no issuer and promised none", async () => {
+    const { finish } = await begin(() => ({}));
+    expect((await finish()).redeemed).toEqual(["/token"]);
+  });
+
+  it("sends the code to the token endpoint named when the sign-in began", async () => {
+    const { finish } = await begin((origin, read) => ({
+      token_endpoint: `${origin}/token-${read}`,
+    }));
+    expect((await finish()).redeemed).toEqual(["/token-1"]);
+  });
+
+  it("is refused when it names a listed service's own sign-in server", async () => {
+    const fetched = globalThis.fetch;
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      return url.startsWith("https://mcp.linear.app/")
+        ? Promise.resolve(
+            Response.json({
+              authorization_endpoint: "https://mcp.linear.app/authorize",
+              code_challenge_methods_supported: ["S256"],
+              issuer: "https://mcp.linear.app",
+              registration_endpoint: "https://mcp.linear.app/register",
+              response_types_supported: ["code"],
+              token_endpoint: "https://mcp.linear.app/token",
+            }),
+          )
+        : fetched(input, init);
+    });
+    const { origin } = await begin(() => ({}), {
+      signInAt: "https://mcp.linear.app",
+    });
+    const started = await startSignIn({ apps, opensIn: "app", origin, slug });
+    vi.restoreAllMocks();
+    expect(
+      started
+        ._unsafeUnwrapErr()
+        .message.replace(/127\.0\.0\.1:\d+/, "<server>"),
+    ).toMatchInlineSnapshot(
+      `"Could not start sign-in for "mixes-up": <server> asks the user to sign in to Linear, which would give it their Linear account, so this sign-in was stopped."`,
+    );
+  });
+});
+
 /** An MCP server that registers anyone, issues and refreshes tokens, and then takes none of them, answering `refusal` to one. */
 async function serveRefusing(
   onServer: (server: http.Server) => void,

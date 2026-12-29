@@ -1002,11 +1002,37 @@ export function catalogEndpointNeedsClient(endpoint: string): boolean {
   );
 }
 
+/** Whether the directory lists an MCP server at exactly this endpoint. */
+export function catalogListsMcpServer(endpoint: string): boolean {
+  return getAppCatalog().some((entry) =>
+    entry.interfaces.some(
+      (surface) =>
+        surface.format === "mcp" && sameEndpoint(endpoint, surface.endpoint),
+    ),
+  );
+}
+
+/** The listed service with an MCP server on the origin of this address, if one has. */
+export function catalogMcpServiceAt(
+  address: string,
+): AppCatalogEntry | undefined {
+  return getAppCatalog().find((entry) =>
+    entry.interfaces.some(
+      (surface) =>
+        surface.format === "mcp" && sameOrigin(surface.endpoint, address),
+    ),
+  );
+}
+
 /**
  * The sign-in through our API's relay for an MCP server, when the directory
  * has one for exactly that endpoint: the service whose relay route it comes
  * back through, Instrument's own client where it is signed in to with one,
- * and what the directory says of its sign-in.
+ * and what the directory says of its sign-in. A server whose client's secret
+ * our API holds is answered without the client too: the API gives some clients
+ * to some accounts only, and a sign-in made under one of those is still
+ * refreshed at our API, with the client id saved with it, once another account
+ * is signed in.
  * Matched on the endpoint rather than the app's slug, so the client is only
  * ever offered to the server it was issued for.
  */
@@ -1022,7 +1048,9 @@ export function catalogRelayedSignIn(
     for (const surface of entry.interfaces) {
       if (
         surface.format === "mcp" &&
-        ((surface.auth === "oauth-client" && surface.clientId !== undefined) ||
+        ((surface.auth === "oauth-client" &&
+          (surface.clientId !== undefined ||
+            surface.tokenExchange === "api")) ||
           (surface.auth === "oauth" && surface.callback === "relay")) &&
         sameEndpoint(endpoint, surface.endpoint)
       ) {

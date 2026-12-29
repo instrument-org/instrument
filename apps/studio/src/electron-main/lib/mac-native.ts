@@ -135,6 +135,7 @@ interface MacCalls {
     subtitle: string,
     body: string,
   ];
+  pathOfFileId: [folder: string, fileId: string];
   preventActivation: [windowNumber: number];
   promptOnScreen: [];
   renameExclusive: [from: string, to: string];
@@ -159,6 +160,8 @@ type MacModule = MacAsyncCalls & {
   setWakeOnlyAreas?: (windowNumber: number, sides: number[]) => boolean;
   /** Missing from a module built before it had the call. */
   watchKeyValueStore?: (heard: (json: string) => void) => boolean;
+  /** Missing from a module built before it had the call. */
+  watchPresses?: (heard: (json: string) => void) => boolean;
 };
 
 /** What a function of the module answers when it could not do what it was asked. */
@@ -481,6 +484,27 @@ export async function caseSensitivity(
   return answer === undefined || "error" in answer
     ? undefined
     : answer.caseSensitive;
+}
+
+/**
+ * Where the file with an id (its inode number) is now, on the disk `folder`
+ * is on. Undefined when it has been deleted, off macOS, on a disk that finds
+ * no file by its id, and in a build without the module or without the call.
+ */
+export async function pathOfFileId(
+  folder: string,
+  fileId: string,
+): Promise<string | undefined> {
+  if (!loadModule()?.pathOfFileId) {
+    return undefined;
+  }
+  const answer = await ask(
+    "pathOfFileId",
+    orFailed(z.object({ path: z.string() })),
+    folder,
+    fileId,
+  );
+  return answer === undefined || "error" in answer ? undefined : answer.path;
 }
 
 /**
@@ -1108,6 +1132,30 @@ export async function saveNotice(
       JSON.stringify(fields),
     )) ?? { unavailable: true }
   );
+}
+
+const PressSchema = z.object({
+  at: z.number(),
+  isFront: z.boolean(),
+  /** It only brought the window forward (`macSetWakeOnlyAreas`). */
+  isWakeOnly: z.boolean(),
+  view: z.string(),
+  windowNumber: z.number(),
+  x: z.number(),
+  y: z.number(),
+});
+
+/**
+ * Hears each press of the main button on a window of the app as macOS gives
+ * it to the app, before Chromium sees it, for as long as the app runs. Hears
+ * nothing off macOS and in a build without the module.
+ */
+export function watchPresses(
+  heard: (press: z.output<typeof PressSchema>) => void,
+): void {
+  loadModule()?.watchPresses?.((json) => {
+    heard(PressSchema.parse(JSON.parse(json)));
+  });
 }
 
 const KeyValueStoreNewsSchema = z.object({

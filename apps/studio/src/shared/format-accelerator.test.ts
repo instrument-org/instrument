@@ -128,6 +128,7 @@ describe("formatAcceleratorFor", () => {
         "focusLeftSide: ⌥ ⌘ ←  /  Alt Shift ←  /  Alt Shift ←",
         "focusRightSide: ⌥ ⌘ →  /  Alt Shift →  /  Alt Shift →",
         "forward: ⌘ ]  /  Alt →  /  Alt →",
+        "markUnread: ⇧ ⌘ U  /  Alt Shift U  /  Alt Shift U",
         "newChat: ⌘ N  /  Ctrl N  /  Ctrl N",
         "newTab: ⌘ T  /  Ctrl T  /  Ctrl T",
         "newTabInSplit: ⌥ ⌘ N  /  Alt Shift N  /  Alt Shift N",

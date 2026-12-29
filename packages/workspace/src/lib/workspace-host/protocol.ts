@@ -1325,6 +1325,7 @@ export const HOST_STREAMS = [
   "internal.tray.view",
   "workspace.devices.notices",
   "workspace.devices.running",
+  "workspace.devices.workHere",
 ] as const;
 
 /**

@@ -1,7 +1,13 @@
 import { eventIterator } from "@orpc/server";
 import { z } from "zod";
 
-import { askedWorkOn } from "../../lib/chat/running-on";
+import {
+  askedWorkOn,
+  chatsWorkedInHere,
+  type WorkForElsewhere,
+  workForElsewhere,
+} from "../../lib/chat/running-on";
+import { recordChanges } from "../../lib/record-changes";
 import { runningDevicesFolder } from "../../lib/local-records/held-copies";
 import { DEVICE_FILE_NAME } from "../../lib/records/device-file";
 import {
@@ -17,7 +23,7 @@ import { DEVICE_STATUS_FILE_NAME } from "../../lib/records/device-status-file";
 import { isPhoneInUse } from "../../lib/records/in-use-file";
 import { listWorkspaceDevices } from "../../lib/records/workspace-devices";
 import { watchDevices } from "../../lib/synced-store/watch-devices";
-import { ChatIdSchema } from "../../schemas/chat-id";
+import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { DeviceIdSchema } from "../../schemas/device-id";
 import { StoreId } from "../../schemas/store-id";
 import { base } from "../base";
@@ -187,6 +193,54 @@ const running = base
     );
   });
 
+const WorkForElsewhereSchema = z.object({
+  chatId: ChatIdSchema,
+  from: z.string(),
+  kind: z.enum(["task", "turn"]),
+  sessionId: StoreId.SessionSchema,
+  title: z.string().optional(),
+  waitingFor: z.string().optional(),
+});
+
+/**
+ * What this computer runs for the person's other devices
+ * (`workForElsewhere`), for the card at the sidebar's foot. The chats
+ * worked in lately are read once, and then each chat alone as it changes.
+ */
+const workHere = base
+  .output(eventIterator(WorkForElsewhereSchema.array()))
+  .handler(async function* ({ context, signal }) {
+    const { workspace } = context.services;
+    const work = new Map<ChatId, WorkForElsewhere[]>();
+    const readChat = async (chatId: ChatId) => {
+      const found = await workForElsewhere(workspace, chatId);
+      if (found.length > 0) {
+        work.set(chatId, found);
+      } else {
+        work.delete(chatId);
+      }
+    };
+    // Subscribed before the first read, so nothing that lands during it is missed.
+    const changes = recordChanges(signal, {
+      keep: ({ kind }) => kind !== "messages" && kind !== "state",
+      live: false,
+    });
+    yield* distinct(
+      (async function* () {
+        for (const chatId of await chatsWorkedInHere()) {
+          await readChat(chatId);
+        }
+        yield [...work.values()].flat();
+        for await (const batch of changes) {
+          for (const chatId of new Set(batch.map(({ id }) => id))) {
+            await readChat(chatId);
+          }
+          yield [...work.values()].flat();
+        }
+      })(),
+    );
+  });
+
 /**
  * What the chats of the person's other computers tell them, while it is
  * fresh (`device-notices-file.ts`), for the computer they are using to show.
@@ -233,4 +287,5 @@ export const devices = {
   notices,
   phoneInUse,
   running,
+  workHere,
 };

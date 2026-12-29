@@ -32,6 +32,7 @@ export function NowPlayingCard() {
         <motion.div
           animate={{ height: "auto", opacity: 1 }}
           className="shrink-0 overflow-hidden"
+          data-now-playing=""
           exit={{ height: 0, opacity: 0 }}
           initial={{ height: 0, opacity: 0 }}
           transition={{ duration: isReduced ? 0 : 0.2 }}

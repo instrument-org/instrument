@@ -7,10 +7,19 @@ import { type StoreId } from "../../schemas/store-id";
 import { taskAskOf } from "../../schemas/task-ask";
 import { ChatReads } from "../chat-reads";
 import { chatTitle } from "../chat-info";
-import { chatIds, chatLoggedSince, sessionOfChat } from "../record-folders";
+import {
+  chatIds,
+  chatLoggedSince,
+  resolveChat,
+  sessionOfChat,
+} from "../record-folders";
 import { getCurrentDate } from "../get-current-date";
+import { isWorking } from "./activity";
+import { cardLine, computerName } from "./asks";
+import { openAsksOf } from "./open-asks";
 import { deviceAskStates, workingElsewhere } from "./tasks-elsewhere";
 import { type Workspace } from "../workspace";
+import { workspacePlaces } from "../workspace-places";
 
 /**
  * A task or a chat's turn another computer of the workspace was asked to
@@ -97,8 +106,23 @@ export async function askedWorkOn(
 async function turnRunning(
   chatId: ChatId,
   chatSessionId: StoreId.Session,
-  { device, id, turn }: NonNullable<ReturnType<typeof askOfKind<"turn">>>,
+  ask: TurnAsk,
 ): Promise<boolean> {
+  const standings = await standingsSince(chatId, chatSessionId, ask);
+  return standings?.every((standing) => standing === "atWork") ?? false;
+}
+
+type TurnAsk = NonNullable<ReturnType<typeof askOfKind<"turn">>>;
+
+/**
+ * How the turn a computer took an ask for stands, and each turn of the chat
+ * after it; none when the message it was asked for is not in the chat.
+ */
+async function standingsSince(
+  chatId: ChatId,
+  chatSessionId: StoreId.Session,
+  { device, id, turn }: TurnAsk,
+) {
   const ref = { chatId, sessionId: chatSessionId };
   const ids: StoreId.Message[] = (await ChatReads.messageIds(ref)).unwrapOr([]);
   const asked = ids.indexOf(turn.message);
@@ -108,8 +132,93 @@ async function turnRunning(
   const at = turns.findLastIndex(
     (each) => each.ask === id && each.device === device,
   );
-  return (
-    asked !== -1 &&
-    turns.slice(Math.max(at, 0)).every(({ standing }) => standing === "atWork")
-  );
+  return asked === -1
+    ? undefined
+    : turns.slice(Math.max(at, 0)).map(({ standing }) => standing);
+}
+
+/**
+ * A task, or a chat's turn for a message, this computer runs because another
+ * device of the person's asked it to.
+ */
+export type WorkForElsewhere = {
+  chatId: ChatId;
+  /** The name of the device that asked. */
+  from: string;
+  kind: "task" | "turn";
+  /** The task's session, or the chat's own for a turn. */
+  sessionId: StoreId.Session;
+  /** The task's title, or the chat's for a turn; none where the chat has none yet. */
+  title?: string;
+  /** What it waits on the person for, as the chat list says it; none while it works. */
+  waitingFor?: string;
+};
+
+/**
+ * What a chat has this computer running for another device, at work here or
+ * waiting on the person, in the order it was asked.
+ */
+export async function workForElsewhere(
+  workspace: Workspace,
+  id: ChatId,
+): Promise<WorkForElsewhere[]> {
+  const chatId = resolveChat(id);
+  const chatSessionId = chatId ? sessionOfChat(chatId) : undefined;
+  if (!chatId || chatSessionId === undefined) {
+    return [];
+  }
+  const here = workspacePlaces().deviceId;
+  const work: WorkForElsewhere[] = [];
+  for (const state of await deviceAskStates(chatId, chatSessionId)) {
+    const { ask } = state;
+    if (state.status !== "taken" || ask.device !== here || ask.from === here) {
+      continue;
+    }
+    const task = taskAskOf(state);
+    const turn = askOfKind(ask, "turn");
+    if (!task && !turn) {
+      continue;
+    }
+    if (turn) {
+      const standings = await standingsSince(chatId, chatSessionId, turn);
+      // None yet when it is about to begin; past one, the chat went on to
+      // something other than what was sent.
+      if (!standings || standings.length > 1 || standings[0] === "over") {
+        continue;
+      }
+    }
+    const sessionId = task ? task.id : chatSessionId;
+    const waiting = (await openAsksOf(chatId, sessionId)).find((each) =>
+      each.kind === "pick" || each.kind === "print"
+        ? each.here
+        : each.answerable,
+    );
+    if (!waiting && !isWorking(workspace, chatId, sessionId)) {
+      continue;
+    }
+    const title = task ? task.title : await chatTitle(chatId);
+    work.push({
+      chatId,
+      from: await computerName(ask.from),
+      kind: task ? "task" : "turn",
+      sessionId,
+      ...(title !== undefined && { title }),
+      ...(waiting && { waitingFor: cardLine(waiting) }),
+    });
+  }
+  return work;
+}
+
+/** The chats this computer wrote to lately, where what it took may still be at work. */
+export async function chatsWorkedInHere(
+  now = getCurrentDate(),
+): Promise<ChatId[]> {
+  const here = workspacePlaces().deviceId;
+  const chats: ChatId[] = [];
+  for (const chatId of chatIds()) {
+    if (await chatLoggedSince(chatId, here, now.getTime() - WROTE_WITHIN_MS)) {
+      chats.push(chatId);
+    }
+  }
+  return chats;
 }

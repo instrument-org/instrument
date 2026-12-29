@@ -182,7 +182,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-73 procedures only main may call, and the 242 of the window port below.
+73 procedures only main may call, and the 243 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -285,7 +285,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-242 procedures, served to each window on a port of its own and to main on the host port.
+243 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -415,6 +415,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.devices.notices` | stream |
 | `workspace.devices.phoneInUse` | call |
 | `workspace.devices.running` | stream |
+| `workspace.devices.workHere` | stream |
 | `workspace.dismissals.live.list` | stream |
 | `workspace.dismissals.set` | call |
 | `workspace.grokAccount.cancelSignIn` | call |

@@ -90,6 +90,7 @@ import { NoticeToasts } from "@/client/components/help/notices";
 import { FeedbackButton } from "./feedback-button";
 import { FeedbackQuestionCard } from "./feedback-question-card";
 import { NowPlayingCard } from "./now-playing-card";
+import { WorkForElsewhereCard } from "./work-for-elsewhere-card";
 import { WhatsNewCard } from "./whats-new-card";
 import { projectColor } from "./project-colors";
 import { projectTint } from "./project-tint";
@@ -789,6 +790,7 @@ export function GroupSidebar({
           </ToolbarTooltipProvider>
         </div>
         <WhatsNewCard otherwise={<FeedbackQuestionCard />} />
+        <WorkForElsewhereCard />
         <NowPlayingCard />
         {/* The foot, the account, set off from the groups by its one line. */}
         <div className="flex shrink-0 flex-col border-t border-border/60">

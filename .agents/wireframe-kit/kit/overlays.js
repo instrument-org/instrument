@@ -223,7 +223,7 @@ const commandMenu = ({ q = "", rows, groups = [], top = 96 } = {}) => {
       ["pencil-simple", "Rename", ""],
       ["star", "Add to Bookmarks", ""],
       ["cards-three", "Change Project…", ""],
-      ["archive", "Archive", ""],
+      ["archive", "Archive", "⌃⌘A"],
       "rule",
       [TAB_GROUP_ICON, "New Tab Group", "⌘N"],
       ["plus", "New Tab", "⌘T"],

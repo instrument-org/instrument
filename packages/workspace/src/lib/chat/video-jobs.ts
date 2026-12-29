@@ -351,6 +351,10 @@ async function outcomeOf(
   });
   const { connection } = job.model;
   const standing = await standingOf(job, models);
+  if (!resolveChat(job.chatId)) {
+    // Deleted meanwhile, when what came of it would be kept for nobody.
+    return undefined;
+  }
   /** What came of it once it has gone wrong `pace.tries` times in a row. */
   const wrong = (reason: string) => {
     const times = (wentWrong.get(id) ?? 0) + 1;
@@ -606,6 +610,15 @@ function jobsFile() {
 
 async function keep(id: StoreId.Part, job: Job) {
   await updateJsonRecord(jobsFile(), () => ({ [id]: job }));
+}
+
+/** Forgets the videos in the making of a chat that is gone. */
+export async function forgetVideosOf(chatId: ChatId): Promise<void> {
+  for (const [id, job] of jobs) {
+    if (job.chatId === chatId) {
+      await forget(id);
+    }
+  }
 }
 
 async function forget(id: StoreId.Part) {

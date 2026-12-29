@@ -1,8 +1,33 @@
 import { type CaptureContext } from "@instrument-org/shared";
+import {
+  buildExceptionEvent,
+  ForwardedException,
+  serializeError,
+} from "@instrument-org/shared/exceptions";
 import { describe, expect, it } from "vitest";
 
 import { servicesOverPort } from "../../../test/helpers/services-over-port";
 import { DocumentChangedError } from "../../document-changed-error";
+
+const CONTEXTS = {
+  app: {
+    channel: "latest",
+    flavor: "release",
+    packaged: true,
+    version: "3.2.0",
+  },
+  culture: { locale: "en-US", timeZone: "UTC" },
+  os: { arch: "arm64", platform: "darwin", version: "26.1" },
+  process: { rssMb: 400, uptimeMs: 1000 },
+  runtime: { chrome: "1", electron: "1", node: "1" },
+};
+
+/** What an error says of the host it was thrown in. */
+const HOST_PROCESS = {
+  name: "workspace-host",
+  rssMb: expect.any(Number),
+  uptimeMs: expect.any(Number),
+};
 
 /** An error of a class no registry knows, with a field of its own. */
 class QuotaError extends Error {
@@ -58,7 +83,54 @@ describe("what the host tells main about errors", () => {
       area: "chat",
       chatId: "chat-1",
       data: { reply: "[Function: reply]", tries: 2 },
+      process: HOST_PROCESS,
     });
+  });
+
+  it("captures an error the agent's shell sent as that error, thrown in the shell", async () => {
+    const captured: unknown[] = [];
+    const processes: unknown[] = [];
+    const { telemetry } = servicesOverPort({
+      telemetry: {
+        captureException: (error, context) => {
+          captured.push(error);
+          processes.push(context?.process);
+        },
+      },
+    });
+    const sent = new ForwardedException(
+      serializeError(
+        new TypeError("x is not a function", {
+          cause: new QuotaError("over the day's quota"),
+        }),
+      ),
+      "bash-worker",
+    );
+
+    // The shell says its own memory and age, which the host leaves.
+    const shell = { name: "bash-worker", rssMb: 90, uptimeMs: 5 };
+    telemetry.captureException(sent, { handled: false, process: shell });
+
+    await expect.poll(() => captured.length).toBe(1);
+    expect(processes).toEqual([shell]);
+    const eventOf = (error: unknown) =>
+      buildExceptionEvent(error, {
+        breadcrumbs: [],
+        contexts: CONTEXTS,
+        defaultArea: "workspace",
+        paths: {},
+      });
+    const event = eventOf(captured[0]);
+    expect(event).toMatchObject({
+      exceptions: [
+        { data: { code: "QUOTA" }, type: "QuotaError" },
+        { type: "TypeError", value: "x is not a function" },
+      ],
+      process: "bash-worker",
+    });
+    // The problem it is filed under is the one its own stack names.
+    expect(event.fingerprint).toBe(eventOf(sent).fingerprint);
+    expect(event.exceptions.at(-1)?.rawStack).toBe(sent.serialized.stack);
   });
 
   it("reports an error no one sees in main as it was thrown, with where it happened", async () => {
@@ -86,7 +158,11 @@ describe("what the host tells main about errors", () => {
       message: "History left out",
     });
     expect(about).toEqual({
-      context: { area: "ai-gateway", data: { given: 9, read: 7 } },
+      context: {
+        area: "ai-gateway",
+        data: { given: 9, read: 7 },
+        process: HOST_PROCESS,
+      },
       shown,
     });
   });

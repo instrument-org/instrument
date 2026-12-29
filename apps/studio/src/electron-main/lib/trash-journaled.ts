@@ -1,3 +1,4 @@
+import { createScopedLogger } from "@/electron-main/lib/electron-logger";
 import {
   fileJournal,
   findInTrash,
@@ -15,6 +16,8 @@ import {
 } from "@/electron-main/lib/mac-native";
 import { shell } from "electron";
 
+const log = createScopedLogger("trash");
+
 /**
  * Moves a thing to the Trash, and where it landed when the system says: the
  * Mac's own call answers that, which reading the Trash could not without
@@ -23,7 +26,7 @@ import { shell } from "electron";
  * prompt; where that refuses too, as reported for Dropbox's and Google
  * Drive's folders, Finder moves it, which macOS asks about once. Each says
  * where it landed. Should each one tried fail, the first refusal is what
- * throws.
+ * throws, and the log has why each of the others failed.
  *
  * Without `mayPrompt`, for what no one pressed a button for, Finder is left
  * out, so macOS never asks about it.
@@ -38,10 +41,14 @@ export async function trashAndLocate(
     }
     return recycleItem(at)
       .catch((recycleError: unknown) => {
+        log.warn("NSWorkspace could not recycle it:", recycleError);
         if (!mayPrompt) {
           throw recycleError;
         }
-        return trashWithFinder(at);
+        return trashWithFinder(at).catch((finderError: unknown) => {
+          log.warn("Finder could not delete it:", finderError);
+          throw finderError;
+        });
       })
       .catch((fallbackError: unknown) => {
         throw new Error(error.message, { cause: fallbackError });

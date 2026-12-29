@@ -6,8 +6,11 @@ import { type DeviceId } from "../records/device-id";
 import {
   type CopierCall,
   type CopierChannel,
+  type CopierUncaught,
   type CopyStatus,
   type FromCopier,
+  type Removed,
+  RemovedSchema,
   type ToCopier,
 } from "./copier-protocol";
 import { localRecordsLayout } from "./local-layout";
@@ -51,6 +54,8 @@ export interface CopierClientOptions {
   onRunsWell?: () => void;
   /** Told what the copier says of its work, for the log. */
   onNote?: (message: string) => void;
+  /** Told of an error nothing in the copier caught; `onError` hears it where this is not given. */
+  onUncaught?: (uncaught: CopierUncaught) => void;
   /** How long after each end the copier is started again, the last repeated. */
   restartDelaysMs?: readonly number[];
 }
@@ -75,6 +80,11 @@ export interface RecordsCopier extends DevicesCopy {
   judged(chat: string, stays: boolean): void;
   /** Asks the copier to look at the workspace folder. */
   look(): void;
+  /**
+   * Takes in what the workspace folder has of one chat, as far as it can be
+   * read now. Fails where the copier is not running.
+   */
+  lookAt(chat: string): Promise<void>;
   /** Answers once a copier has looked through the whole workspace folder. */
   lookedOnce(): Promise<void>;
   /** Hears of the files of a chat, any device's, the copier took in or set aside; answers the stop. */
@@ -83,6 +93,8 @@ export interface RecordsCopier extends DevicesCopy {
   onHeldChats(listener: (chats: readonly string[]) => void): () => void;
   /** Hears each status the copier says; answers the stop. */
   onStatus(listener: (status: CopyStatus) => void): () => void;
+  /** Takes a chat with a `removing/` note out of the workspace folder for good. */
+  removeForGood(chat: string): Promise<Removed>;
   /** Answers once the copier has nothing waiting; for tests. */
   settled(): Promise<void>;
 }
@@ -159,6 +171,7 @@ export class CopierClient implements RecordsCopier {
   readonly #onKeepsEnding: (error: Error) => void;
   readonly #onRunsWell: () => void;
   readonly #onNote: (message: string) => void;
+  readonly #onUncaught: ((uncaught: CopierUncaught) => void) | undefined;
   readonly #pending = new Map<
     number,
     { reject: (error: Error) => void; resolve: (value: unknown) => void }
@@ -181,6 +194,7 @@ export class CopierClient implements RecordsCopier {
     this.#onKeepsEnding = options.onKeepsEnding ?? (() => undefined);
     this.#onRunsWell = options.onRunsWell ?? (() => undefined);
     this.#onNote = options.onNote ?? (() => undefined);
+    this.#onUncaught = options.onUncaught;
     this.#restartDelaysMs = options.restartDelaysMs ?? RESTART_DELAYS_MS;
   }
 
@@ -344,6 +358,23 @@ export class CopierClient implements RecordsCopier {
    */
   sendPutBack(chat: string): void {
     this.#send({ chat, t: "putBack" });
+  }
+
+  /**
+   * Takes in what the workspace folder has of one chat, as far as it can be
+   * read now. Fails where the copier is not running.
+   */
+  async lookAt(chat: string): Promise<void> {
+    await this.#call({ chat, op: "lookAt" }, this.#callWaitMs);
+  }
+
+  /** Takes a chat with a `removing/` note out of the workspace folder for good. */
+  async removeForGood(chat: string): Promise<Removed> {
+    const answer = await this.#call(
+      { chat, op: "removeForGood" },
+      this.#callWaitMs,
+    );
+    return RemovedSchema.catch("later").parse(answer);
   }
 
   /** Asks the copier to look at the workspace folder: a window came forward. */
@@ -518,7 +549,11 @@ export class CopierClient implements RecordsCopier {
         this.#onNote(message.message);
         break;
       case "error":
-        this.#onError(new Error(`The copier: ${message.message}`));
+        if (message.uncaught && this.#onUncaught) {
+          this.#onUncaught(message.uncaught);
+        } else {
+          this.#onError(new Error(`The copier: ${message.message}`));
+        }
         break;
       case "status":
         this.#status = message.status;

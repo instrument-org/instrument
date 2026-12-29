@@ -17,6 +17,7 @@ import { ensureChat } from "../chat/chat-records";
 import { chatById, renameChat, setChatProject } from "../chat/chats";
 import { NEW_CHAT_CAP, takeNewChatSlot } from "../chat/message-cap";
 import { newMessage } from "../new-message";
+import { type RemovalServices } from "../remove-chat-folders";
 import { report } from "../reporter";
 import { isTypedByUser } from "../typed-by-user";
 import { newSchedule, scheduleText } from "./chats-schedule";
@@ -135,7 +136,7 @@ export const chatsNew = defineCapability({
 
     const sessionId = StoreId.newSessionId();
     const chatId = await ensureChat(sessionId, name);
-    const title = await finishNewChat(chatId, async () => {
+    const title = await finishNewChat(chatId, ctx.services, async () => {
       await renameChat(chatId, name);
       if (filedUnder !== undefined) {
         await setChatProject(chatId, filedUnder);
@@ -214,14 +215,13 @@ async function schedulesChat(chatId: ChatId, schedule: Schedule) {
 /** Finishes making a chat, or removes the part of it made before `finish` failed. */
 async function finishNewChat<T>(
   chatId: ChatId,
+  services: RemovalServices,
   finish: () => Promise<T>,
 ): Promise<T> {
   try {
     return await finish();
   } catch (error) {
-    await removeUnfinishedChat(chatId).catch((unremoved: unknown) => {
-      report(unremoved);
-    });
+    await removeUnfinishedChat(chatId, services).catch(report);
     throw error;
   }
 }

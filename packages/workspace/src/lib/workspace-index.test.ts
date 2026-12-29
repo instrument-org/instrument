@@ -108,12 +108,35 @@ describe("findMessages", () => {
     expect(find('light" bakers')).toHaveLength(1);
   });
 
-  it("drops a message that changed, one that is gone, and a chat forgotten", () => {
+  it("drops a message that changed, one that is gone, and a chat forgotten", async () => {
     indexMessages(chatId, [{ at: 1, id: "a", text: "The florist wrote back" }]);
     expect(find("harborlight")).toEqual([]);
     expect(find("florist")).toHaveLength(1);
-    forgetMessages(OTHER);
+    await forgetMessages(OTHER);
     expect(find("bakers")).toEqual([]);
+  });
+
+  it("forgets a long chat a few messages at a time, with other work between", async () => {
+    indexMessages(
+      OTHER,
+      Array.from({ length: 95 }, (_, at) => ({
+        at,
+        id: at.toString(),
+        text: `Orchard row ${at.toString()}`,
+      })),
+    );
+    let isForgotten = false;
+    const forgetting = forgetMessages(OTHER).then(() => {
+      isForgotten = true;
+    });
+    let turns = 0;
+    while (!isForgotten) {
+      await new Promise(setImmediate);
+      turns += 1;
+    }
+    await forgetting;
+    expect(turns).toBeGreaterThan(5);
+    expect(find("orchard")).toEqual([]);
   });
 });
 

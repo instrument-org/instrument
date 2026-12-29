@@ -1,39 +1,10 @@
-import { alarms } from "@instrument-org/shared/alarms";
+import {
+  createPayloadAlarms,
+  type PayloadAlarmOptions,
+} from "@instrument-org/shared/rpc-payload-alarms";
 
 import { createScopedLogger } from "@/electron-main/lib/electron-logger";
 
-/**
- * Sizes past which a procedure's traffic to a window is worth a warning. A
- * message's size is its frame's string length, which for the mostly ASCII
- * JSON oRPC sends is its size in bytes.
- */
-const PAYLOAD_LIMITS = {
-  /** One message this large is a procedure sending a whole thing at once. */
-  messageBytes: 1_000_000,
-  /** This much within a minute is a procedure sending the same thing over. */
-  minuteBytes: 10_000_000,
-  /**
-   * More than `largeMessages` messages this large within a minute is a
-   * procedure resending a whole collection on every change, which can stay
-   * under `minuteBytes` while sending the same 400 KB again and again.
-   */
-  largeBytes: 256_000,
-  largeMessages: 10,
-  /**
-   * More streams than this open from one procedure to one window is a
-   * subscription made per row, link or tab rather than once.
-   */
-  procedureStreams: 50,
-  /**
-   * A window's open streams passing this, and then each doubling of it, is
-   * streams that open and never end.
-   */
-  windowStreams: 200,
-};
-
-/** The rolling minute is six ten-second buckets, so a total costs six adds. */
-const BUCKET_MS = 10_000;
-const BUCKETS = 6;
 /**
  * Calls a window can have waiting on an answer before the one idle longest is
  * forgotten, so the cap drops calls that ended without a frame saying so.
@@ -47,14 +18,11 @@ const MAX_CALLS = 1_000;
  * `(unknown)`. A window only gets here well past the stream warnings.
  */
 const MAX_STREAMS = 4_000;
-/** Procedures a window counts apart before the rest share one total. */
-const MAX_PATHS = 500;
 /** How much of a frame is read to find its id, type and path. */
 const HEAD_CHARS = 512;
 
 /** What a frame is counted under when its call is not known. */
 const UNKNOWN = "(unknown)";
-const OTHER = "(other)";
 
 /**
  * The opening of an oRPC message-port frame, which `@orpc/standard-server-peer`
@@ -112,59 +80,19 @@ function sizeOf(data: unknown) {
   return data instanceof ArrayBuffer ? data.byteLength : 0;
 }
 
-/** A procedure's rolling minute: one bucket per ten seconds, by epoch. */
-type Minute = {
-  epoch: number;
-  bytes: number;
-  messages: number;
-  /** Messages over `largeBytes`, and the largest of them. */
-  large: number;
-  largest: number;
-}[];
-
-type MeterOptions = {
-  /** The window the port belongs to, named in each warning. */
-  window: number;
-  warn: (message: string) => void;
-  now?: () => number;
-  /**
-   * The limit on warnings, shared by every window's meter, so each kind of
-   * warning goes out at most once an hour per procedure.
-   */
-  gate?: Pick<typeof alarms, "raise">;
-  limits?: typeof PAYLOAD_LIMITS;
-};
-
 /**
- * Counts what one window's RPC port sends, by procedure, and warns when one
- * message, one rolling minute of a procedure's messages, or how many large
- * messages it sent in that minute is past the limits, and when a procedure or
- * the window has too many streams open.
+ * Counts what one window's RPC port sends, by procedure, reading each frame
+ * for the call it is of, and warns past the limits (`createPayloadAlarms`).
+ * A message's size is its frame's string length, which for the mostly ASCII
+ * JSON oRPC sends is its size in bytes.
  * Observation only: every method swallows its own failures.
  */
-export function createPayloadMeter({
-  window,
-  warn,
-  now = Date.now,
-  gate = alarms,
-  limits = PAYLOAD_LIMITS,
-}: MeterOptions) {
+export function createPayloadMeter(options: PayloadAlarmOptions) {
+  const counts = createPayloadAlarms(options);
   /** Calls waiting on an answer by id, the one idle longest first. */
   const calls = new Map<string, string>();
   /** Open streams by id, the one opened first first. */
   const streams = new Map<string, string>();
-  /** Open streams per procedure, counting those past `MAX_STREAMS`. */
-  const openByPath = new Map<string, number>();
-  let openTotal = 0;
-  let nextWindowLevel = limits.windowStreams;
-  const traffic = new Map<string, Minute>();
-
-  const mostOpen = () =>
-    [...openByPath]
-      .toSorted((a, b) => b[1] - a[1])
-      .slice(0, 3)
-      .map(([path, open]) => `${path} ${open}`)
-      .join(", ");
 
   const openStream = (id: string, path: string) => {
     streams.set(id, path);
@@ -174,28 +102,7 @@ export function createPayloadMeter({
         streams.delete(first.value);
       }
     }
-    const open = (openByPath.get(path) ?? 0) + 1;
-    openByPath.set(path, open);
-    openTotal += 1;
-    const total = openTotal;
-    if (open > limits.procedureStreams) {
-      gate.raise(
-        `rpc:streams:${path}`,
-        () =>
-          `RPC streams: ${path} has ${open} streams open to window ${window} (${total} open in all)`,
-        warn,
-      );
-    }
-    if (total > nextWindowLevel) {
-      const level = nextWindowLevel;
-      nextWindowLevel *= 2;
-      gate.raise(
-        `rpc:window-streams:${window}:${level}`,
-        () =>
-          `RPC streams: window ${window} has ${total} streams open, past ${level} (most: ${mostOpen()})`,
-        warn,
-      );
-    }
+    counts.opened(path);
   };
 
   const endStream = (id: string) => {
@@ -204,64 +111,7 @@ export function createPayloadMeter({
       return;
     }
     streams.delete(id);
-    const open = (openByPath.get(path) ?? 1) - 1;
-    if (open > 0) {
-      openByPath.set(path, open);
-    } else {
-      openByPath.delete(path);
-    }
-    openTotal -= 1;
-  };
-
-  const minuteOf = (named: string) => {
-    const path = traffic.has(named) || traffic.size < MAX_PATHS ? named : OTHER;
-    const known = traffic.get(path);
-    if (known) {
-      return known;
-    }
-    const fresh: Minute = Array.from({ length: BUCKETS }, () => ({
-      epoch: -1,
-      bytes: 0,
-      messages: 0,
-      large: 0,
-      largest: 0,
-    }));
-    traffic.set(path, fresh);
-    return fresh;
-  };
-
-  const count = (path: string, bytes: number, at: number) => {
-    const minute = minuteOf(path);
-    const epoch = Math.floor(at / BUCKET_MS);
-    const bucket = minute[epoch % BUCKETS];
-    if (bucket && bucket.epoch !== epoch) {
-      bucket.epoch = epoch;
-      bucket.bytes = 0;
-      bucket.messages = 0;
-      bucket.large = 0;
-      bucket.largest = 0;
-    }
-    if (bucket) {
-      bucket.bytes += bytes;
-      bucket.messages += 1;
-      if (bytes > limits.largeBytes) {
-        bucket.large += 1;
-        bucket.largest = Math.max(bucket.largest, bytes);
-      }
-    }
-    let total = 0;
-    let messages = 0;
-    let large = 0;
-    let largest = 0;
-    for (const each of minute) {
-      if (each.epoch > epoch - BUCKETS) {
-        total += each.bytes;
-        messages += each.messages;
-        large += each.large;
-        largest = Math.max(largest, each.largest);
-      }
-    }
-    return { total, messages, large, largest };
+    counts.ended(path);
   };
 
   return {
@@ -321,32 +171,7 @@ export function createPayloadMeter({
             }
           }
         }
-        const at = now();
-        const { total, messages, large, largest } = count(path, bytes, at);
-        if (bytes > limits.messageBytes) {
-          gate.raise(
-            `rpc:message:${path}`,
-            () =>
-              `RPC payload: ${path} sent ${megabytes(bytes)} in one message to window ${window} (${messages} ${messages === 1 ? "message" : "messages"}, ${megabytes(total)} in the last minute)`,
-            warn,
-          );
-        }
-        if (total > limits.minuteBytes) {
-          gate.raise(
-            `rpc:minute:${path}`,
-            () =>
-              `RPC payload: ${path} sent ${megabytes(total)} in ${messages} messages to window ${window} within a minute`,
-            warn,
-          );
-        }
-        if (bytes > limits.largeBytes && large > limits.largeMessages) {
-          gate.raise(
-            `rpc:large:${path}`,
-            () =>
-              `RPC payload: ${path} sent ${large} messages over ${kilobytes(limits.largeBytes)} to window ${window} within a minute (largest ${kilobytes(largest)})`,
-            warn,
-          );
-        }
+        counts.sent(path, bytes);
       } catch {
         // Counting never gets in the way of the message, which has gone.
       }
@@ -356,26 +181,15 @@ export function createPayloadMeter({
     openCalls: () => calls.size + streams.size,
 
     /** How many streams are open, for tests. */
-    openStreams: () => openTotal,
+    openStreams: counts.openStreams,
 
     /** Forgets the window's calls and counts once its port closes. */
     closed() {
       calls.clear();
       streams.clear();
-      openByPath.clear();
-      openTotal = 0;
-      nextWindowLevel = limits.windowStreams;
-      traffic.clear();
+      counts.closed();
     },
   };
-}
-
-function megabytes(bytes: number) {
-  return `${(bytes / 1_000_000).toFixed(1)} MB`;
-}
-
-function kilobytes(bytes: number) {
-  return `${Math.round(bytes / 1_000)} KB`;
 }
 
 /** The part of Electron's `MessagePortMain` the meter uses. */
@@ -396,7 +210,7 @@ const log = createScopedLogger("rpc");
 export function meterRPCPayloads(
   port: RPCPort,
   window: number,
-  options: Omit<MeterOptions, "window" | "warn"> & {
+  options: Omit<PayloadAlarmOptions, "window" | "warn"> & {
     warn?: (message: string) => void;
   } = {},
 ) {

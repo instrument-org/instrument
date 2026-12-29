@@ -43,6 +43,8 @@ const {
     ids: [] as string[],
     /** Whether main has no host process at all, as before setup places a workspace. */
     notStarted: false,
+    /** Whether the first run of the host process is still starting. */
+    starting: false,
     stopped: false,
     /** Whether the host process is up and answers nothing. */
     stuck: false,
@@ -85,39 +87,50 @@ vi.mock("./exception-store", () => ({
 /** What every call to the workspace meets while chats are stopped. */
 class ChatsStoppedError extends Error {}
 // The running workspace, as the host client answers for it; while
-// `chats.stopped`, no run answers any call, while `chats.notStarted`, asking
+// `chats.starting`, no run has started to answer, while `chats.stopped`, no run answers any call, while `chats.notStarted`, asking
 // for it throws, and while `chats.stuck`, a call ends only by its signal.
 vi.mock("./workspace-host-client", () => ({
-  startedHost: async () => ({
-    client: {
-      internal:
-        chats.stopped || chats.notStarted || chats.stuck
-          ? silentHost()
-          : {
-              activity: {
-                chatDir: () => {
-                  if (!chats.dir) {
-                    return Promise.reject(new Error("No chat in this test"));
-                  }
-                  return Promise.resolve(chats.dir);
-                },
-                chatIds: () => Promise.resolve(chats.ids),
-                chatSessions: () => Promise.resolve([]),
-                deletedChats: () => Promise.resolve(chats.deleted),
-                readActions: () => Promise.resolve([]),
-              },
-              appConnections: {
-                namedAppAccounts: () => Promise.resolve([...appAccounts]),
-              },
-              chatInfo: {
-                chatModelURI: () => Promise.resolve(undefined),
-                chatStartedWithApp: () => Promise.resolve(undefined),
-              },
-            },
-    },
-  }),
+  hostClientNow: () => {
+    if (chats.starting) {
+      throw new ChatsStoppedError();
+    }
+    return hostClient();
+  },
+  startedHost: () =>
+    chats.starting
+      ? new Promise(() => undefined)
+      : Promise.resolve({ client: hostClient() }),
   isWorkspaceNotStarted: (error: unknown) => error instanceof ChatsStoppedError,
 }));
+
+function hostClient() {
+  return {
+    internal:
+      chats.stopped || chats.notStarted || chats.stuck
+        ? silentHost()
+        : {
+            activity: {
+              chatDir: () => {
+                if (!chats.dir) {
+                  return Promise.reject(new Error("No chat in this test"));
+                }
+                return Promise.resolve(chats.dir);
+              },
+              chatIds: () => Promise.resolve(chats.ids),
+              chatSessions: () => Promise.resolve([]),
+              deletedChats: () => Promise.resolve(chats.deleted),
+              readActions: () => Promise.resolve([]),
+            },
+            appConnections: {
+              namedAppAccounts: () => Promise.resolve([...appAccounts]),
+            },
+            chatInfo: {
+              chatModelURI: () => Promise.resolve(undefined),
+              chatStartedWithApp: () => Promise.resolve(undefined),
+            },
+          },
+  };
+}
 
 /** Every group's every call as no run answers it, or no groups at all while `chats.notStarted`. */
 function silentHost(): unknown {
@@ -253,6 +266,7 @@ describe("problem reports", () => {
     electronApp.isPackaged = true;
     return () => {
       appAccounts.length = 0;
+      chats.starting = false;
       chats.stopped = false;
       signedIn.later = [];
       signedIn.unknownAccount = false;
@@ -305,6 +319,21 @@ describe("problem reports", () => {
       expect(problem?.details).not.toContain("secret");
     },
   );
+
+  it("records how the last session ended while the host is still starting, other chats' ids taken out", async () => {
+    chats.starting = true;
+
+    await ended({
+      crashRecord: crashEvent(
+        THROW,
+        "Could not read 2026-10-21-plan-the-garden",
+      ),
+    });
+
+    const [problem] = reports.listPendingProblems();
+    expect(problem?.title).toBe("Error: Could not read [other chat]");
+    expect(problem?.details).not.toContain("plan-the-garden");
+  });
 
   it("calls a session that never exited with only a crash dump a crash, named by its dump", async () => {
     await ended({ dumps: [MAIN_DUMP] });

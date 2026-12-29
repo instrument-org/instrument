@@ -172,6 +172,16 @@ export function isTabGuest(
 }
 
 /**
+ * Whether a contents is one of the app's own windows. A page's popup is a
+ * `window` to Electron as well, and is a site's.
+ */
+export function isAppWindow(contents: WebContents): boolean {
+  return (
+    contents.getType() === "window" && guests.get(contents.id) === undefined
+  );
+}
+
+/**
  * The page of the app window a tab's guest is in: a `webview`'s embedder,
  * and for a popup shown as a tab, which has none, its tab's window. Null
  * for any other contents, and once that window has gone.

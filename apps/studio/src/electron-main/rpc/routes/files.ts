@@ -114,7 +114,10 @@ import {
   SYSTEM_FOLDER_REASON,
 } from "@/shared/instrument-folders";
 import { StoryboardSchema } from "@/shared/video-storyboard";
-import { hostClient } from "@/electron-main/lib/workspace-host-client";
+import {
+  againOnNextRun,
+  hostClient,
+} from "@/electron-main/lib/workspace-host-client";
 import { eventIterator, ORPCError } from "@orpc/server";
 import { app, clipboard, shell, webContents } from "electron";
 import { isBinaryFile } from "isbinaryfile";
@@ -935,7 +938,9 @@ async function judgedProjectFolder(projectId: string) {
         ? undefined
         : "Instrument suggests new projects’ folders here, so it stays where it is."),
     key: pathKey,
-    projects: await hostClient().internal.chats.listProjects(),
+    projects: await againOnNextRun(() =>
+      hostClient().internal.chats.listProjects(),
+    ),
   });
 }
 
@@ -965,6 +970,11 @@ const trashProjectFolder = base
     if ("refused" in judged) {
       throw errors.PROTECTED({ message: judged.refused });
     }
+    // The project's chats may have been deleted just before, with a turn or a
+    // server of theirs still at work in the folder.
+    await againOnNextRun(() =>
+      hostClient().internal.chats.deletedChatsStopped(),
+    );
     try {
       return {
         journalId: await trashJournaled(judged.folder, { onlyById: true }),

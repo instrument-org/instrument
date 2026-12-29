@@ -1,9 +1,9 @@
-import { type TabId } from "@/shared/tabs";
+import { type TabId, type TabsModel } from "@/shared/tabs";
 import { rpcClient } from "@/client/rpc/client";
 import { reopeningOf } from "@/shared/window/closed-tabs";
 import { useStore } from "jotai";
 import { appTabCommand } from "@/shared/window/app-tab-ops";
-import { appTabsAtom } from "./app-tabs";
+import { appTabsAtom, recentlyClosedAtom } from "./app-tabs";
 import { comesUpOverWorkedIn } from "@/shared/window/beside-chat";
 import {
   groupLayoutOf,
@@ -13,6 +13,7 @@ import {
 import { closedTabsOf } from "@/shared/window/closed-entry";
 import { type useOpenGroups, type useTabGroupActions } from "./tab-groups";
 import { matchScreen } from "@/shared/window/window-href";
+import { noteRestoredTabs } from "./restored-tabs";
 import { type useWindowTabs, newScreenId, windowTabsAtom } from "./window-tabs";
 import { type useWindowCloses } from "./use-window-closes";
 
@@ -88,9 +89,7 @@ export function useReopenClosed({
       isOnScreen,
     }: { byAgent?: boolean; from?: string; isOnScreen?: boolean } = {},
   ) => {
-    const entry = store
-      .get(appTabsAtom)
-      .recentlyClosed.find((each) => each.id === id);
+    const entry = store.get(recentlyClosedAtom).find((each) => each.id === id);
     if (!entry) {
       return;
     }
@@ -98,6 +97,34 @@ export function useReopenClosed({
       appTabsAtom,
       appTabCommand("closedChanged", { added: [], forgotten: [id] }),
     );
+    reopenEntry(entry, {
+      ...(byAgent && {
+        behind: (group: string, tab: string) =>
+          (isOnScreen ?? group === windowTabs.groupOnScreen) &&
+          comesUpOverWorkedIn(
+            groupLayoutOf(store.get(windowTabsAtom), group),
+            tab,
+          ),
+      }),
+      from,
+    });
+  };
+  /**
+   * What a closed entry holds back in the window, as `reopenClosed` says. One
+   * coming back `behind` changes nothing of what is in front, and its tab
+   * comes up on its side unless `behind` says it is to wait there. Answers
+   * the tab group it made, where it came back as one.
+   */
+  const reopenEntry = (
+    entry: TabsModel["recentlyClosed"][number],
+    {
+      behind,
+      from,
+    }: {
+      behind?: (group: string, tab: string) => boolean;
+      from?: string | undefined;
+    } = {},
+  ): string | undefined => {
     // A tab id is never opened twice. A page's guest went with it, and
     // comes back when the page shows, at the address it had, the way a
     // launch brings a tab's page back.
@@ -108,25 +135,20 @@ export function useReopenClosed({
         windowTabs.allTabs.some((each) => each.group === group),
     });
     if (!reopening) {
-      return;
+      return undefined;
     }
-    if (reopening.kind !== "group" && byAgent) {
+    noteRestoredTabs(closedTabsOf(entry));
+    if (reopening.kind !== "group" && behind) {
       if (reopening.kind === "side") {
         windowTabs.reopenSide({ ...reopening.placing, focused: false });
-        return;
+        return undefined;
       }
       const { index, tab } = reopening.placing;
       windowTabs.reopen(tab, index, { select: false });
-      const isOverWorkedIn =
-        (isOnScreen ?? reopening.group === windowTabs.groupOnScreen) &&
-        comesUpOverWorkedIn(
-          groupLayoutOf(store.get(windowTabsAtom), reopening.group),
-          tab.id,
-        );
-      if (!isOverWorkedIn) {
+      if (!behind(reopening.group, tab.id)) {
         windowTabs.raise(tab.id);
       }
-      return;
+      return undefined;
     }
     if (reopening.kind !== "group") {
       if (reopening.kind === "side") {
@@ -135,7 +157,7 @@ export function useReopenClosed({
         windowTabs.reopen(reopening.placing.tab, reopening.placing.index);
       }
       showGroup(reopening.group, { from });
-      return;
+      return undefined;
     }
     const leaving = givesWay(from) ? from : undefined;
     const made = groups.make({
@@ -158,7 +180,7 @@ export function useReopenClosed({
           });
         }
       },
-      ...(byAgent ? { isShownHere: false } : {}),
+      ...(behind ? { isShownHere: false } : {}),
       // A whole group goes back to the project it was in, or the root, and
       // pinned if it was.
       ...(reopening.isWholeGroup
@@ -170,13 +192,14 @@ export function useReopenClosed({
           : { place: reopening.place }
         : { place: { after: leaving }, replace: true }),
     });
-    if (byAgent) {
+    if (behind) {
       // A group made out of sight is listed by no window until placed.
       groups.place(made, reopening.place ?? {});
     }
     if (leaving !== undefined) {
       groups.closeAll([leaving], made);
     }
+    return made;
   };
   /**
    * What this window closed last back, unless a window or another window's
@@ -185,8 +208,8 @@ export function useReopenClosed({
    */
   const reopenTab = () => {
     const [entry] = store
-      .get(appTabsAtom)
-      .recentlyClosed.filter((each) => closedTabsOf(each).length > 0);
+      .get(recentlyClosedAtom)
+      .filter((each) => closedTabsOf(each).length > 0);
     void rpcClient.window.reopenClosed
       .call(entry && { after: entry.closedAt ?? 0 })
       .catch(() => false)
@@ -196,5 +219,5 @@ export function useReopenClosed({
         }
       });
   };
-  return { reopenClosed, reopenTab, showGroup };
+  return { reopenClosed, reopenEntry, reopenTab, showGroup };
 }

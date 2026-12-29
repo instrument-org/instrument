@@ -1,6 +1,13 @@
 import { setClaudeCodeSystemProxy } from "@instrument-org/ai-gateway";
 import { isExpectedNetworkError } from "@instrument-org/shared";
-import { STACK_FRAME_LIMIT } from "@instrument-org/shared/exceptions";
+import {
+  fingerprintOfError,
+  STACK_FRAME_LIMIT,
+} from "@instrument-org/shared/exceptions";
+import {
+  createFaultGate,
+  type FaultGate,
+} from "@instrument-org/shared/fault-gate";
 
 import { registerInstalledApps } from "../apps/step-probes";
 import { installAISDKWarningLogger } from "../log-ai-sdk-warnings";
@@ -70,34 +77,73 @@ interface ProcessEvents {
  * aborted fetch, an actor torn down mid-flight), and each one ending the
  * host would end every chat running in it.
  *
- * Each goes to main through the host's reporter (`report`) once the start
- * has installed it, and to this process's stderr, which main logs, before
- * then or when the reporter throws. A network drop is the
+ * Each goes to main through the host's reporter (`report`), and to this
+ * process's stderr, which main logs, when the reporter throws. One met
+ * before main granted its link, when there is no reporter, goes to stderr
+ * at once and is reported after (`reportErrorsSoFar`). A network drop is the
  * person's connection rather than a bug, so it is only written to stderr, as
- * main only logs it.
+ * main only logs it. The gate main holds its own errors to
+ * (`createFaultGate`) holds these too: a problem that repeats is reported a
+ * few times a minute, and a failed write (a full disk) is logged once.
  */
 export function reportProcessErrors(target: ProcessEvents): void {
+  const gate = createFaultGate({
+    warn: (...args) => {
+      console.warn(...args);
+    },
+  });
   for (const origin of ["uncaughtException", "unhandledRejection"] as const) {
     target.on(origin, (error) => {
-      reportProcessError(error, origin);
+      gate.handle(error, () => {
+        reportProcessError(error, origin, gate);
+      });
     });
+  }
+}
+
+/** How many errors met before the reporter was installed are reported after. */
+const MOST_ERRORS_SO_FAR = 20;
+
+/** The report of each error met before the reporter was installed, oldest first. */
+const errorsSoFar: (() => void)[] = [];
+
+/**
+ * Reports the errors nothing caught that this process met before its
+ * reporter was installed, called once it is.
+ */
+export function reportErrorsSoFar(): void {
+  for (const reportIt of errorsSoFar.splice(0)) {
+    reportIt();
   }
 }
 
 function reportProcessError(
   error: unknown,
   origin: "uncaughtException" | "unhandledRejection",
+  gate: FaultGate,
 ): void {
   // A listener that throws ends the process outright, so nothing here may.
   let network = false;
   try {
     network = isExpectedNetworkError(error);
     if (!network && hasReporter()) {
+      const admission = gate.admit(fingerprintOfError(error, origin));
+      if (!admission) {
+        return;
+      }
       report(error, {
         handled: false,
+        heldBack: admission.heldBack,
         mechanism: origin,
       });
       return;
+    }
+    if (!network && errorsSoFar.length < MOST_ERRORS_SO_FAR) {
+      errorsSoFar.push(() => {
+        gate.handle(error, () => {
+          reportProcessError(error, origin, gate);
+        });
+      });
     }
   } catch {
     // The workspace could not take it, so it goes to stderr.

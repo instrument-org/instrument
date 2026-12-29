@@ -64,7 +64,6 @@ export function ChatHeader({
   className,
   fallbackTitle = "Chat",
   onArchived,
-  onDeleted,
   onNewProject,
   onOpenProject,
   onSetProject,
@@ -79,8 +78,6 @@ export function ChatHeader({
   fallbackTitle?: string;
   /** After the chat is archived from its menu, so the window can put it away. */
   onArchived?: () => void;
-  /** Told once the chat has been deleted, so the window can put it away. */
-  onDeleted: () => void;
   /** Makes a project, named for what was typed in the picker when anything was, and files the chat under it. */
   onNewProject: (name?: string) => void;
   onSetProject: (project: null | string) => void;
@@ -115,7 +112,7 @@ export function ChatHeader({
               chat={chat}
               menu={{ onArchived }}
               onDelete={() => {
-                deleteChat(chat, { onDeleted });
+                deleteChat(chat);
               }}
               onNewProject={onNewProject}
               onOpenProject={onOpenProject}

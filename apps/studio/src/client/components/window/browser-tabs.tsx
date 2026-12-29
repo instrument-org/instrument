@@ -593,6 +593,13 @@ export function BrowserTabs({
         }
       };
       onNavigate({ hasLanded: false, isNewDocument: false });
+      const named = guest.favicons();
+      if (
+        named.length > 0 &&
+        !latest.current.tabs.find((tab) => tab.id === id)?.favicon
+      ) {
+        onFavicon({ favicons: named });
+      }
       const stops = [
         guest.on("did-navigate", () => {
           onNavigate({ isNewDocument: true });

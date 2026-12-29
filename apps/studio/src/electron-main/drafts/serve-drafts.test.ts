@@ -32,6 +32,11 @@ vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
   workspaceWindowDir: () => path.join(workspace.dir, "window"),
 }));
 vi.mock("../lib/electron-logger", () => ({
+  createScopedLogger: () => ({
+    error: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+  }),
   logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
 // The real look, watched for the folder it is given.

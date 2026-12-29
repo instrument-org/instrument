@@ -89,6 +89,7 @@ export function copierServiceOf(copier: () => CopierClient): CopierService {
       copier().look();
       return Promise.resolve();
     },
+    lookAt: (chat) => copier().lookAt(chat),
     lookedOnce: () => copier().lookedOnce(),
     chatFiles: (signal) =>
       Promise.resolve(
@@ -101,6 +102,7 @@ export function copierServiceOf(copier: () => CopierClient): CopierService {
         ),
       ),
     ownReady: (file, waitMs) => copier().ownReady(file, waitMs),
+    removeForGood: (chat) => copier().removeForGood(chat),
     settled: () => copier().settled(),
     statuses: (signal) =>
       Promise.resolve(

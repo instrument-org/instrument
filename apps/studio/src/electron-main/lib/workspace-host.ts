@@ -35,7 +35,11 @@ import {
   type SupervisedEnd,
   HostSupervisor,
 } from "./workspace-host-supervisor";
-import { noteEndByApp, takeEndByApp } from "./process-ends-by-app";
+import {
+  HOST_SERVICE_NAME,
+  noteEndByApp,
+  takeEndByApp,
+} from "./process-ends-by-app";
 import { getLocalWorkspace } from "./workspace-run";
 
 /** The host's own lines: what it writes to stderr. */
@@ -79,6 +83,10 @@ const CUT_OFF: ReadonlySet<string> = new Set([...FAULTS, "killed"]);
  * been measured using.
  */
 export const HOST_HEAP_LIMIT_MB = 2048;
+
+/** What V8 writes to stderr as it ends a process that ran out of heap. */
+// oxlint-disable-next-line studio/no-word-matching -- V8's own fatal error, whose exit code and reason are those of any crash
+const OUT_OF_MEMORY = /heap out of memory|OOM error in V8/;
 
 /** When the supervisor stopped starting the host for the rest of the app's run. */
 let stoppedAt: string | undefined;
@@ -155,7 +163,7 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
   const { id, machineDir } = getLocalWorkspace();
   // Names the process in `app.getAppMetrics()` and `child-process-gone`,
   // which is how its end is told apart from every other process's.
-  const serviceName = `Instrument Workspace ${id}`;
+  const serviceName = `${HOST_SERVICE_NAME} ${id}`;
   const build = bundledBuild() ?? app.getVersion();
   /** Each run told to `onHostRun`, by its number, until its end is told. */
   const told = new Map<number, number>();
@@ -355,9 +363,12 @@ function forkHost({
     },
   );
   const noted = new Set<(note: HostWatchdogNote) => void>();
+  /** Whether V8 said on stderr that the host ran out of memory. */
+  let isOutOfMemory = false;
   if (child.stderr) {
     followHostStderr(child.stderr, {
       log: (line) => {
+        isOutOfMemory ||= OUT_OF_MEMORY.test(line);
         hostLog.warn(line);
       },
       note: (note) => {
@@ -389,7 +400,12 @@ function forkHost({
     takeEndByApp(serviceName);
     app.off("child-process-gone", onGone);
     port.close();
-    const how = gone ?? { exitCode: exitCode ?? null, reason: "exited" };
+    const said = gone ?? { exitCode: exitCode ?? null, reason: "exited" };
+    // Chromium calls V8 ending the process over its heap a crash.
+    const how =
+      isOutOfMemory && said.reason === "crashed"
+        ? { ...said, reason: "oom" }
+        : said;
     for (const listener of ended) {
       listener(how);
     }

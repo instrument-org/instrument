@@ -82,7 +82,7 @@ installProcessWide({ files: {}, preferences: PERSON_ALLOWS });
 
 // A chat is written through its records, so every test has them, in its own
 // temporary chats folder, the way the workspace puts them in place as it
-// opens. `chatDir` is read per write, so a test that points its places at
+// opens. `recordsDir` is read per write, so a test that points its places at
 // another folder is followed there. Nothing is synced: nothing here has to
 // survive a power cut.
 // Imported in a hook rather than at the top of this file: the records reach
@@ -91,14 +91,15 @@ installProcessWide({ files: {}, preferences: PERSON_ALLOWS });
 // leave every snapshot of an id unmocked.
 let testRecords: import("../lib/records/chat-records").ChatRecords | undefined;
 beforeAll(async () => {
-  const [{ ChatRecords, installChatRecords }, { chatDir }] = await Promise.all([
-    import("../lib/records/chat-records"),
-    import("../lib/record-folders"),
-  ]);
+  const [{ ChatRecords, installChatRecords }, { recordsDir }] =
+    await Promise.all([
+      import("../lib/records/chat-records"),
+      import("../lib/record-folders"),
+    ]);
   testRecords = new ChatRecords({
     app: "0.0.0-test",
     device: newDeviceId(),
-    dirOf: chatDir,
+    dirOf: recordsDir,
     fsync: false,
   });
   installChatRecords(testRecords);

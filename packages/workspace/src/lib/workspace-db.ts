@@ -174,13 +174,40 @@ export function versionMatches(
   return false;
 }
 
+/**
+ * Leaves none of the bytes of rows deleted before now in the database's
+ * files. Deleting a row zeroes it (`secure_delete`), and this empties the
+ * write-ahead log, which has the row as it was. Where another process is
+ * reading it does nothing, without waiting, and the next one does.
+ */
+export function forgetDeletedRows(): void {
+  try {
+    const database = workspaceDb();
+    if (!database) {
+      return;
+    }
+    database.exec("PRAGMA busy_timeout = 0");
+    try {
+      database.prepare("PRAGMA wal_checkpoint(TRUNCATE)").all();
+    } finally {
+      database.exec(`PRAGMA busy_timeout = ${BUSY_MS.toString()}`);
+    }
+  } catch (error) {
+    captureOrWarn(error);
+  }
+}
+
+/** How long a write waits for the other process's to end. */
+const BUSY_MS = 2000;
+
 function open(file: string): DatabaseSync {
   const database = new DatabaseSync(file);
   try {
     database.exec(`
       PRAGMA journal_mode = WAL;
       PRAGMA synchronous = NORMAL;
-      PRAGMA busy_timeout = 2000;
+      PRAGMA busy_timeout = ${BUSY_MS.toString()};
+      PRAGMA secure_delete = ON;
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
     `);
   } catch (error) {

@@ -14,6 +14,7 @@ import {
 } from "../constants";
 import { isWorkersAiProviderConfig } from "../lib/fetch-models/parse-workers-ai-base-url";
 import { isOpenCodeProviderConfig } from "../lib/opencode";
+import { askedModel } from "../lib/asked-model";
 import { sendAtPlatformPace, sendAtProviderPace } from "../lib/connection-pace";
 import { leaveWhenBodyEnds } from "../lib/leave-when-body-ends";
 import {
@@ -154,6 +155,7 @@ providerApp.all("/:providerConfigId/*", async (context) => {
       headers,
       sessionId: turnSessionId ?? sessionId,
     });
+    // Held as one, whatever the model: a plan's limits are the account's.
     const answered = await sendAtProviderPace({
       ...waiting,
       configId: config.id,
@@ -170,7 +172,16 @@ providerApp.all("/:providerConfigId/*", async (context) => {
     return streamed ? answered : collapseResponsesStream(answered);
   }
 
+  const isOurs = config.type === OUR_PROVIDER_CONFIG.type;
+  const { body, model } = isOurs
+    ? { body: context.req.raw.body, model: undefined }
+    : await askedModel({
+        body: context.req.raw.body,
+        headers,
+        path: pathResult.data,
+      });
   const send = await requestSends(targetUrl, {
+    body,
     config,
     context,
     headers,
@@ -178,11 +189,14 @@ providerApp.all("/:providerConfigId/*", async (context) => {
     reportEndedEarly,
     sessionId: turnSessionId ?? sessionId,
   });
-  if (config.type !== OUR_PROVIDER_CONFIG.type) {
+  if (!isOurs) {
     return sendAtProviderPace({
       ...waiting,
       configId: config.id,
       isSpent,
+      // A provider limits each model by itself, an xAI account's included. A
+      // request that names no model is held only with its own kind.
+      limitedPart: model ?? pathResult.data.split("/")[1],
       send,
     });
   }
@@ -228,6 +242,7 @@ providerApp.all("/:providerConfigId/*", async (context) => {
 async function requestSends(
   url: URL,
   {
+    body,
     config,
     context,
     headers,
@@ -235,6 +250,7 @@ async function requestSends(
     reportEndedEarly,
     sessionId,
   }: {
+    body: null | ReadableStream<Uint8Array>;
     config: AIGatewayProviderConfig.Type;
     context: Context<AIGatewayEnv>;
     headers: Headers;
@@ -243,7 +259,7 @@ async function requestSends(
     sessionId: null | string;
   },
 ): Promise<() => Promise<Response>> {
-  const { body, method, signal } = context.req.raw;
+  const { method, signal } = context.req.raw;
   // A Responses request is JSON.
   if (method === "POST" && path.endsWith("/responses")) {
     const sends = await responsesSends(url, {

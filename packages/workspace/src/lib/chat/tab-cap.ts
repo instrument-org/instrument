@@ -119,7 +119,7 @@ function pageOf(
 
 /**
  * Closes the tabs the chat's agents opened as the chat is archived, those
- * the person never used, or put in the trash, every one, since the chat is
+ * the person never used, or deleted, every one, since the chat is
  * gone; telling nobody: no session of it works on. `closed` answers how many
  * close once the chat's state no longer lists them, and `done` settles once
  * the window has been asked to close each.

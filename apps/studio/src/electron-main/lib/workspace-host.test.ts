@@ -251,6 +251,25 @@ describe("the workspace's host process", () => {
     supervisor.kill();
   });
 
+  it("tells a crash V8 said was over memory as out of memory, and the next run's crash as itself", async () => {
+    const { startWorkspaceHost } = await load();
+    const supervisor = startWorkspaceHost();
+    for (const wrote of [
+      "[501:1/2.3:ERROR:node_bindings.cc(204)] OOM error in V8: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory\n",
+      "",
+    ]) {
+      const { answerHello, child, crash } = lastHost();
+      answerHello();
+      crash("crashed");
+      child.stderr.end(wrote);
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersToNextTimerAsync();
+    }
+
+    expect(crashes.map(({ reason }) => reason)).toEqual(["oom", "crashed"]);
+    supervisor.kill();
+  });
+
   it("tells the crash diagnostics of the host's ends the app made, and of no end its port's close came before", async () => {
     const { startWorkspaceHost } = await load();
     const { takeEndByApp } = await import("./process-ends-by-app");

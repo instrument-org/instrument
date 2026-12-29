@@ -18,6 +18,7 @@ import {
 } from "../upgrade-leftovers";
 import { isPurgedFile } from "../purged-chats";
 import { keptByNameOnly, placeholderOf } from "../workspace-files";
+import { syncedFileName } from "../synced-store/synced-record";
 import { chatKinds, chatsLayout, finishPutBackAsides } from "./chat-files";
 import {
   type CopierCall,
@@ -25,10 +26,11 @@ import {
   type CopierStart,
   type CopyStatus,
   type FromCopier,
+  type Removed,
   type ToCopier,
 } from "./copier-protocol";
 import { FolderGate, FolderHeldUpError } from "./folder-gate";
-import { DEVICES_KINDS } from "./device-files";
+import { DEVICES_KINDS, kindOfDomain } from "./device-files";
 import { HeldChats } from "./held-chats";
 import { localRecordsLayout } from "./local-layout";
 import {
@@ -209,6 +211,11 @@ export function runCopier(
   const chatLayout = chatsLayout({
     arrivingDir: local.arrivingDir,
     chatsDir: local.chatsDir,
+    // A computer that removes a chat sends its purge first.
+    goneFromFolder: async () => {
+      await devices.takeIn([kindOfDomain("purged")]);
+      await heldChats.read();
+    },
     isHeld: (chat) => heldChats.isHeld(chat),
     staysHere: (chat) => heldChats.staysHere(chat),
     onLookedAt: (chat, behind) => {
@@ -219,6 +226,7 @@ export function runCopier(
     onPlaced: (chat) => {
       arrivingSeen.add(chat);
     },
+    removingDir: local.removingDir,
     trashedDir: local.trashedDir,
   });
   const chats = new RecordsCopy({
@@ -409,6 +417,41 @@ export function runCopier(
     return waiting;
   };
 
+  /** This device's own purges in the devices folder. */
+  const ownPurges = path.posix.join(device, syncedFileName("purged"));
+
+  /**
+   * Takes a chat the host is removing for good out of the workspace folder, then
+   * everything else the copier has of it but the local copy, which the
+   * host removes. What this computer purged is sent before anything goes, so no
+   * other computer finds the chat gone with nothing saying why.
+   */
+  const removeForGood = async (chat: string): Promise<Removed> => {
+    await devices.sendChanged({ atOnce: true });
+    if (!(await devices.isSent(ownPurges))) {
+      return "later";
+    }
+    await chats.finishInterruptedMoves();
+    const removed = await chats.removeForGood(chat);
+    if (removed === "gone") {
+      for (const dir of [
+        local.arrivingDir,
+        local.removedDir,
+        local.trashedFromFolderDir,
+        path.join(local.asidesDir, path.basename(local.chatsDir)),
+        local.trashedDir,
+      ]) {
+        await fs.promises.rm(path.join(dir, chat), {
+          force: true,
+          recursive: true,
+        });
+      }
+      failed.delete(chat);
+      removalsFailed.delete(chat);
+    }
+    return removed;
+  };
+
   const answer = async (call: CopierCall): Promise<unknown> => {
     switch (call.op) {
       case "ownReady":
@@ -430,6 +473,12 @@ export function runCopier(
           call.waitMs,
         );
         return undefined;
+      case "lookAt":
+        await heldChats.read();
+        await chats.takeInGroup(call.chat);
+        return undefined;
+      case "removeForGood":
+        return removeForGood(call.chat);
       case "settled":
         await started;
         // A chat whose removal waited on a download is taken out once it is here.

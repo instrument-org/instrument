@@ -55,6 +55,7 @@ describe("serveWindowPort", () => {
 
   it("aborts the calls a window was making once its port closes", async () => {
     const window = windowPort(7);
+    const before = publisher.size;
     const follows = vi.spyOn(publisher, "subscribe");
     const live = await window.client.workspace.browser.live.inUse();
     await live.next();
@@ -65,9 +66,24 @@ describe("serveWindowPort", () => {
 
     // The window's stream stopped following, as its call's signal aborted.
     await vi.waitFor(() => {
-      expect(publisher.size).toBe(0);
+      expect(publisher.size).toBe(before);
     });
     await ending;
+  });
+
+  it("warns of a procedure with too many streams open to the window", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const window = windowPort(7);
+
+    for (let row = 0; row < 51; row++) {
+      await window.client.workspace.browser.live.inUse();
+    }
+
+    expect(warn.mock.calls).toEqual([
+      [
+        "RPC streams: workspace.browser.live.inUse has 51 streams open to window 7 (51 open in all)",
+      ],
+    ]);
   });
 
   it("sends main a window call's fault, named by its path", async () => {

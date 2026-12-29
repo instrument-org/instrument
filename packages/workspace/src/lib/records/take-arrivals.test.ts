@@ -6,11 +6,21 @@ import { publisher } from "../../rpc/publisher";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
-import { markChat, purgeChat, readWhole } from "../../test/helpers/chat-marks";
+import {
+  keptInMemory,
+  markChat,
+  purgeChat,
+  readWhole,
+} from "../../test/helpers/chat-marks";
+import {
+  deletingServices,
+  stoppingWorkspace,
+} from "../../test/helpers/stopping-workspace";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { archiveChat } from "../chat/chats";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
+import { chatStopped } from "../delete-chat";
 import { initializeChat } from "../initialize-chat";
 import { CopierClient } from "../local-records/copier-client";
 import { channelPair, type ToCopier } from "../local-records/copier-protocol";
@@ -19,6 +29,7 @@ import { localRecordsLayout } from "../local-records/local-layout";
 import {
   chatDir,
   chatIds,
+  chatsFoundDeleted,
   deletedChats,
   forgetChatFolders,
   loadChatIndex,
@@ -32,7 +43,7 @@ import {
   stopRecordArrivals,
 } from "./take-arrivals";
 import { DeviceIdSchema } from "./device-id";
-import { logFileName } from "./file-names";
+import { logFileName, settingsFileName } from "./file-names";
 import { recordLine } from "./record";
 import { DEVICE_B, header, messageRecord, userMessage } from "./test-records";
 import { usePlaces } from "../../test/helpers/use-places";
@@ -89,9 +100,9 @@ function says(session: StoreId.Session) {
   );
 }
 
-function start() {
+function start(services = deletingServices()) {
   const { chatsDir, deviceId } = workspacePlaces();
-  return startRecordArrivals({ chatsDir, device: deviceId });
+  return startRecordArrivals({ chatsDir, device: deviceId, services });
 }
 
 /** Main's client with a copier the test plays: what main tells it, and what it says to main. */
@@ -133,6 +144,8 @@ describe("a delete another computer made", () => {
 
     await markChat(folder, "delete");
     await arrivals.look();
+    expect(where()).toEqual({ deleted: [], listed: [] });
+    await chatStopped(CHAT);
     expect(where()).toEqual(DELETED);
     expect(said.splice(0)).toEqual(["removed"]);
 
@@ -191,12 +204,87 @@ describe("a delete another computer made", () => {
     const arrivals = await start();
     await markChat(folder, "delete");
     await arrivals.look();
+    await chatStopped(CHAT);
 
     await fs.rm(folder, { recursive: true });
     await arrivals.look();
 
     expect(where()).toEqual({ deleted: [], listed: [] });
-    expect(said).toEqual(["removed"]);
+    // Once for the lists, and once for what lists the deleted ones.
+    expect(said).toEqual(["removed", "removed"]);
+  });
+
+  it("takes the chat out of the lists before it stops the chat's work here", async () => {
+    let running = true;
+    const sent: string[] = [];
+    const arrivals = await start(
+      deletingServices({
+        workspace: stoppingWorkspace({ running: () => running, sent }),
+      }),
+    );
+    await markChat(chatDir(CHAT), "delete");
+
+    await arrivals.look();
+    expect(sent).toEqual(["prepareToTrashChat"]);
+    expect(where()).toEqual({ deleted: [], listed: [] });
+    running = false;
+    await chatStopped(CHAT);
+
+    expect(where()).toEqual(DELETED);
+    expect(sent).toEqual(["prepareToTrashChat", "removeChatBeingTrashed"]);
+  });
+
+  it("stops nothing where a message here that it had not read keeps the chat", async () => {
+    const sent: string[] = [];
+    const folder = chatDir(CHAT);
+    const arrivals = await start(
+      deletingServices({ workspace: stoppingWorkspace({ sent }) }),
+    );
+    const { own } = await readWhole(folder);
+    await markChat(folder, "delete");
+    await says(own.id);
+
+    await arrivals.look();
+
+    expect(where()).toEqual(LISTED);
+    expect(sent).toEqual([]);
+  });
+
+  it("is archived for older builds at the next launch where the app went before that line was written", async () => {
+    const folder = chatDir(CHAT);
+    const { own } = await readWhole(folder);
+    await chatRecords().deleted(CHAT, own.id);
+    const settings = path.join(folder, settingsFileName(chatRecords().device));
+    const whole = await fs.readFile(settings, "utf8");
+    const archived = whole.trimEnd().split("\n").at(-1) ?? "";
+    expect(JSON.parse(archived)).toMatchObject({
+      field: "archived",
+      value: true,
+    });
+    await fs.writeFile(settings, whole.slice(0, -archived.length - 1));
+    await chatRecords().close(CHAT);
+    const { kept, rows } = keptInMemory();
+    await loadChatIndex(undefined, { kept });
+    expect(chatsFoundDeleted()).toEqual([CHAT]);
+
+    await start();
+
+    await vi.waitFor(async () => {
+      const lines = (await fs.readFile(settings, "utf8")).trimEnd().split("\n");
+      expect(JSON.parse(lines.at(-1) ?? "")).toMatchObject({
+        at: JSON.parse(archived).at,
+        field: "archived",
+        value: true,
+      });
+    });
+    expect(where()).toEqual(DELETED);
+
+    await vi.waitFor(() => {
+      expect(rows.size).toBe(1);
+    });
+    await loadChatIndex(undefined, { kept });
+    expect(where()).toEqual(DELETED);
+    expect(chatsFoundDeleted()).toEqual([]);
   });
 
   it("is taken in where it, or a put back, came after the index was read and before arrivals were noticed", async () => {
@@ -243,9 +331,9 @@ describe("a delete another computer made", () => {
 
       await markChat(folder, "delete");
       await arrivals.look();
+      await chatStopped(CHAT);
 
       expect(where()).toEqual(LISTED);
-      expect(said).not.toContain("removed");
     },
   );
 
@@ -285,7 +373,7 @@ describe("a purge another computer made", () => {
     { hadRead: "all of it here", stays: false },
     { hadRead: "all but a message here", stays: true },
   ])(
-    "has the copier told whether its copy stays, where the purge had read $hadRead",
+    "has the copier told its copy stays, or takes it away, where the purge had read $hadRead",
     async ({ stays }) => {
       const { copier, told } = playedCopier();
       await start();
@@ -294,13 +382,19 @@ describe("a purge another computer made", () => {
         await says((await readWhole(chatDir(CHAT))).own.id);
       }
 
-      copier.send({ chats: ["2026-12-02-not-here-4m8x", CHAT], t: "held" });
+      copier.send({ chats: [CHAT, "2026-12-02-not-here-4m8x"], t: "held" });
 
+      // A removal starts with one more look at the workspace folder.
       await vi.waitFor(() => {
-        expect(told).toContainEqual({ chat: CHAT, stays, t: "judged" });
+        expect(told).toContainEqual(
+          stays
+            ? { chat: CHAT, stays, t: "judged" }
+            : expect.objectContaining({ call: { chat: CHAT, op: "lookAt" } }),
+        );
       });
-      // Of one with no copy here, nothing can be said.
-      expect(told.filter(({ t }) => t === "judged")).toHaveLength(1);
+      expect(told.filter(({ t }) => t === "judged")).toHaveLength(
+        stays ? 1 : 0,
+      );
       expect(where()).toEqual(stays ? LISTED : DELETED);
     },
   );

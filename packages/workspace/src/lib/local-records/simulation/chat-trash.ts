@@ -5,8 +5,8 @@ import {
   finishPutBackAsides,
   mergePutBackAside,
   putBackAsideDir,
-} from "./chat-files";
-import { type CopierClient } from "./copier-client";
+} from "../chat-files";
+import { type CopierClient } from "../copier-client";
 
 /**
  * How a chat's records leave the local copy for the system Trash and come

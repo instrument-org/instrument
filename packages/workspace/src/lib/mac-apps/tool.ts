@@ -124,7 +124,13 @@ export function defineTool<In extends z.ZodRawShape, Out extends z.ZodRawShape>(
       const structured: Record<string, unknown> = { ...answer.structured };
       const found = limited && structured[limited.list];
       if (limited && limit !== undefined && Array.isArray(found)) {
-        const shown = found.slice(0, limit);
+        const each =
+          limited.each &&
+          (parsed.data as Record<string, unknown>)[limited.each];
+        const shown = found.slice(
+          0,
+          Array.isArray(each) ? limit * each.length : limit,
+        );
         structured[limited.list] = shown;
         const { missed, more = found.length > limit, total } = answer;
         const said = [
@@ -172,8 +178,16 @@ interface ToolSpec<In extends z.ZodRawShape, Out extends z.ZodRawShape> {
   files?: (keyof In & string)[];
   folders?: (keyof In & string)[];
   input: In;
-  /** For a tool that takes a `limit`: the list in its answer that it cuts, and the limit where none is given. */
-  limited?: { default?: number; list: keyof Out & string };
+  /**
+   * For a tool that takes a `limit`: the list in its answer that it cuts, the
+   * limit where none is given, and in `each` an argument that may be a list,
+   * where the limit is for each of its items.
+   */
+  limited?: {
+    default?: number;
+    each?: keyof In & string;
+    list: keyof Out & string;
+  };
   name: string;
   output: Out;
   readOnly: boolean;

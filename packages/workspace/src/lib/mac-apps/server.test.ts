@@ -892,7 +892,7 @@ describe("the scripted apps' values", () => {
       "search_messages",
       { account: "iCloud", query: "shipping confirmation" },
       MAIL_SCRIPTS.search,
-      ["shipping confirmation", "iCloud", "", "21"],
+      ["iCloud", "", "21", "1", "shipping confirmation"],
     ],
     [
       "apple-mail",
@@ -1079,13 +1079,14 @@ describe("the scripted apps' values", () => {
     expect(scripts).toEqual([]);
   });
 
-  /** A backend whose list and search print `messages`, and Mail's Message-IDs by number. */
+  /** A backend whose search prints `messages`, each with the numbers of the phrases it has, and Mail's Message-IDs by number. */
   function mailWith(
     messages: {
       account?: string;
       date: string;
       mailbox?: string;
       number: string;
+      phrases?: string;
     }[],
     messageIds: Record<string, string>,
   ) {
@@ -1103,17 +1104,25 @@ describe("the scripted apps' values", () => {
         return Promise.resolve(
           ok(
             messages
-              .map(({ account = "Gmail", date, mailbox = "INBOX", number }) =>
-                [
-                  number,
-                  account,
-                  mailbox,
+              .map(
+                ({
+                  account = "Gmail",
                   date,
-                  "Sam <sam@example.com>",
-                  "Invoice",
-                  "false",
-                  "true",
-                ].join(US),
+                  mailbox = "INBOX",
+                  number,
+                  phrases = "1",
+                }) =>
+                  [
+                    number,
+                    account,
+                    mailbox,
+                    date,
+                    "Sam <sam@example.com>",
+                    "Invoice",
+                    "false",
+                    "true",
+                    phrases,
+                  ].join(US),
               )
               .join(RS),
           ),
@@ -1169,6 +1178,33 @@ describe("the scripted apps' values", () => {
     expect(result.structuredContent).toMatchObject({
       messages: [{ id: "1" }],
       more: "Showing the first 1 messages; there are more. Pass a larger limit, or narrow the call, for the rest.",
+    });
+  });
+
+  it("gives each phrase of a list its own limit, and names the ones with more", async () => {
+    const { backend } = mailWith(
+      [
+        { date: "2026-10-05T09:00:00", number: "5", phrases: "1" },
+        { date: "2026-10-04T09:00:00", number: "4", phrases: "1" },
+        { date: "2026-10-03T09:00:00", number: "3", phrases: "1,2" },
+        { date: "2026-10-02T09:00:00", number: "2", phrases: "1" },
+        { date: "2026-10-01T09:00:00", number: "1", phrases: "2" },
+      ],
+      {},
+    );
+    const client = await connect("apple-mail", backend);
+    const result = await client.callTool({
+      arguments: { limit: 2, query: ["invoice", "sam"] },
+      name: "search_messages",
+    });
+    expect(result.structuredContent).toMatchObject({
+      messages: [
+        { id: "5", matched: ["invoice"] },
+        { id: "4", matched: ["invoice"] },
+        { id: "3", matched: ["invoice", "sam"] },
+        { id: "1", matched: ["sam"] },
+      ],
+      more: 'There are more for "invoice". Pass a larger limit, or narrow the call, for the rest.',
     });
   });
 
@@ -1316,7 +1352,7 @@ describe("the scripted apps' values", () => {
         "Invoice",
         "true",
         "false",
-        "",
+        "1",
       ].join(US),
       "Work › Archive",
       "messages",

@@ -56,6 +56,9 @@ const standIn = vi.hoisted(() => ({
 }));
 
 vi.mock(import("./process-setup"), () => ({
+  reportErrorsSoFar: () => {
+    standIn.happened.push("errors so far reported");
+  },
   setUpHostProcess: () => {
     standIn.happened.push("process set up");
     return Promise.resolve();
@@ -345,7 +348,17 @@ describe("the host's boot", () => {
     const main = makeMain();
     const { host } = await bootHost(main, 1);
 
-    expect(standIn.happened).toEqual(["process set up"]);
+    expect(standIn.happened).toEqual([
+      "errors so far reported",
+      "process set up",
+    ]);
+    // An error met before the start reaches main as any later one does.
+    const { report } = await import("../reporter");
+    report(new Error("lost while starting"));
+    await expect.poll(() => main.captured).toHaveLength(1);
+    expect(main.captured[0]?.error).toMatchObject({
+      message: "lost while starting",
+    });
 
     await expect(
       host.internal.control.bootMigrations.projectFoldersAdopted({
@@ -364,12 +377,17 @@ describe("the host's boot", () => {
     const started = start();
     await expect
       .poll(() => standIn.happened)
-      .toEqual(["process set up", "start values answered"]);
+      .toEqual([
+        "errors so far reported",
+        "process set up",
+        "start values answered",
+      ]);
     await settle();
     await sendMainState();
     await started;
 
     expect(standIn.happened).toEqual([
+      "errors so far reported",
       "process set up",
       "start values answered",
       "main state sent",

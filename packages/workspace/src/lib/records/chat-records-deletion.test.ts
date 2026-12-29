@@ -87,6 +87,28 @@ async function messageFromElsewhere(n: number) {
   );
 }
 
+/** What an older build wrote at the end of this device's log, set aside as a copy of it. */
+async function setAside(messages: readonly number[]) {
+  const file = path.join(
+    records.dirOf(CHAT),
+    logFileName(chatSession, DEVICE_A),
+  );
+  const log = await fs.readFile(file, "utf8");
+  const next = log.trim().split("\n").length;
+  const lines = messages.map((n, index) =>
+    recordLine(
+      messageRecord(
+        next + index,
+        userMessage(chatSession, messageId(n), at(n)),
+      ),
+    ),
+  );
+  await fs.writeFile(
+    file.replace(".jsonl", "-aside-a1b2.jsonl"),
+    log + lines.join(""),
+  );
+}
+
 /** Holds the next log this device opens until `release`; `opening` resolves once it is being opened. */
 function holdNextLog() {
   const opening = withResolvers<void>();
@@ -164,6 +186,38 @@ describe("ChatRecords.deleted", () => {
 
     expect((await own()).messages).toHaveLength(3);
     expect(isDeleted(await own())).toBe(true);
+  });
+
+  it("had read what an older build wrote past the end of its log", async () => {
+    await setAside([2, 3, 4]);
+    await records.service.catchUp(CHAT);
+    await records.service.deleted(CHAT, chatSession);
+
+    expect((await own()).messages).toHaveLength(4);
+    expect(isDeleted(await own())).toBe(true);
+  });
+
+  it("does not hide what this computer says after another deletes the chat with such lines read", async () => {
+    await setAside([2, 3, 4]);
+    await records.service.catchUp(CHAT);
+    await fs.writeFile(
+      path.join(records.dirOf(CHAT), logFileName(chatSession, DEVICE_B)),
+      recordLine(header(0, { device: DEVICE_B, id: chatSession })) +
+        recordLine({
+          archived: { at: at(5), wrote: true },
+          at: at(5),
+          read: { [DEVICE_A]: 4 },
+          seq: 1,
+          t: "delete",
+        }),
+    );
+    expect(isDeleted(await own())).toBe(true);
+    await records.service.appendMessage(
+      CHAT,
+      userMessage(chatSession, messageId(6), at(6)),
+    );
+
+    expect(isDeleted(await own())).toBe(false);
   });
 
   it("had not read a message that comes in before its line is written", async () => {
@@ -268,6 +322,24 @@ describe("ChatRecords.putBack", () => {
     await records.service.putBack(CHAT, chatSession);
     await records.service.deleted(CHAT, chatSession);
 
+    expect(isDeleted(await own())).toBe(true);
+  });
+});
+
+describe("ChatRecords.finishDelete", () => {
+  it("writes the line the delete names where it never was, and once", async () => {
+    await records.service.deleted(CHAT, chatSession);
+    const settings = path.join(records.dirOf(CHAT), settingsFileName(DEVICE_A));
+    await records.service.close(CHAT);
+    await fs.rm(settings);
+    now = at(200);
+
+    await records.service.finishDelete(CHAT, chatSession);
+    await records.service.finishDelete(CHAT, chatSession);
+
+    expect(await written("set")).toMatchObject([
+      { at: at(100).toISOString(), field: "archived", value: true },
+    ]);
     expect(isDeleted(await own())).toBe(true);
   });
 });

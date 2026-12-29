@@ -39,9 +39,9 @@ export function refetchQueriesCutOffByHost(queryClient: QueryClient): void {
   }
 }
 
-/** Calls `listener` as each run of the host is reached, the first included. */
-export function onHostRun(listener: () => void): void {
-  hostLink?.onPort(listener);
+/** Calls `listener` as each run of the host is reached, the first included; returns what stops that. */
+export function onHostRun(listener: () => void): () => void {
+  return hostLink?.onPort(listener) ?? (() => undefined);
 }
 
 /** Whether a run of the host answers this page now; always outside Electron. */

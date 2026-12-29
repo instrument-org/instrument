@@ -15,6 +15,7 @@ import {
   type KeyFileRead,
   type ModelsService,
 } from "@instrument-org/workspace/workspace-host-protocol";
+import { renameWhenAllowed } from "@instrument-org/workspace/drafts";
 import { copyUnreadable } from "@instrument-org/workspace/launch";
 
 /** The key files the host keeps, each by the name its store gives it in the keys folder. */
@@ -65,7 +66,9 @@ async function readKeyFile(name: KeyFileName): Promise<KeyFileRead> {
  * Seals `json` and writes it whole in place of the file. Without a
  * keyring the file is left as it is, so a file sealed on a launch that had
  * one is still whole on the next. A file this launch can't unseal is kept
- * beside it first (`copyUnreadable`), and stays where it can't be.
+ * beside it first (`copyUnreadable`), and stays where it can't be. One
+ * another program holds open, as a virus scanner does for a moment on Windows,
+ * is tried for again until it lets go (`renameWhenAllowed`).
  */
 async function writeKeyFile(
   name: KeyFileName,
@@ -93,8 +96,13 @@ async function writeKeyFile(
   }
   await fs.mkdir(path.dirname(file), { recursive: true });
   const temporary = `${file}.${process.pid.toString()}.tmp`;
-  await fs.writeFile(temporary, sealed, { flush: true, mode: 0o600 });
-  await fs.rename(temporary, file);
+  try {
+    await fs.writeFile(temporary, sealed, { flush: true, mode: 0o600 });
+    await renameWhenAllowed(temporary, file);
+  } catch (error) {
+    await fs.rm(temporary, { force: true });
+    throw error;
+  }
   return { saved: true };
 }
 

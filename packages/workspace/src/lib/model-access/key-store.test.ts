@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { type KeyFileRead } from "../../types";
 import { type ModelAccess } from "./model-access";
+import { writesSettled } from "../writes-under-way";
 import { keyStore } from "./key-store";
 
 type KeyFiles = NonNullable<ModelAccess["keyFiles"]>;
@@ -91,6 +92,49 @@ it("says a change wasn't saved, and saves the next", async () => {
     "grok-account",
     JSON.stringify({ accounts: {}, tokens: ["three"] }),
   );
+});
+
+it("writes a change whose write failed again by itself, until it lands", async () => {
+  vi.useFakeTimers();
+  try {
+    const write = vi
+      .fn<KeyFiles["write"]>()
+      .mockRejectedValueOnce(new Error("EPERM"))
+      .mockRejectedValueOnce(new Error("EPERM"))
+      .mockResolvedValue({ saved: true });
+    const { load, store } = storeOver({ write });
+    await load();
+    await expect(store.set("tokens", ["refreshed"])).rejects.toThrow(
+      "Couldn’t save",
+    );
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(write).toHaveBeenCalledTimes(3);
+    expect(write).toHaveBeenLastCalledWith(
+      "grok-account",
+      JSON.stringify({ accounts: {}, tokens: ["refreshed"] }),
+    );
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("has the quit write a change whose write failed", async () => {
+  const write = vi
+    .fn<KeyFiles["write"]>()
+    .mockRejectedValueOnce(new Error("EPERM"))
+    .mockResolvedValue({ saved: true });
+  const { load, store } = storeOver({ write });
+  await load();
+  await expect(store.set("tokens", ["refreshed"])).rejects.toThrow(
+    "Couldn’t save",
+  );
+
+  await writesSettled();
+  expect(write).toHaveBeenCalledTimes(2);
+  // It landed, so nothing is left to write.
+  await writesSettled();
+  expect(write).toHaveBeenCalledTimes(2);
 });
 
 it("saves over a file that can't be unsealed", async () => {

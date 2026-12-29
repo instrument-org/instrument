@@ -21,6 +21,7 @@ const world = vi.hoisted(() => ({
 vi.mock(import("../record-folders"), async (importOriginal) => ({
   ...(await importOriginal()),
   chatDir: () => ChatDirSchema.parse(path.resolve(path.sep, "chat-reach")),
+  recordsDir: () => ChatDirSchema.parse(path.resolve(path.sep, "chat-reach")),
   sessionOfChat: () => StoreId.newSessionId(),
 }));
 vi.mock(import("../chat-reads"), () => ({

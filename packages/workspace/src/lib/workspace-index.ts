@@ -1,12 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import { type StatementSync } from "node:sqlite";
+import { setImmediate } from "node:timers/promises";
 import superjson from "superjson";
 
 import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { type StoreId } from "../schemas/store-id";
 import { cacheByChatGeneration } from "./chat-generation";
-import { chatDir, type KeptDeletions } from "./record-folders";
+import {
+  type KeptDeletions,
+  recordsDir,
+  sessionOfChat,
+} from "./record-folders";
 import { writingChatRecords } from "./records/chat-records";
 import { parseRecordFileName } from "./records/file-names";
 import { captureOrWarn, versionMatches, workspaceTables } from "./workspace-db";
@@ -18,7 +23,7 @@ import { captureOrWarn, versionMatches, workspaceTables } from "./workspace-db";
  * built under another version is thrown away and rebuilt from the records as it
  * is read: the index is derived, so it is never migrated. Its tables are in `workspace.db`, beside tables it never touches.
  */
-const INDEX_VERSION = 45;
+const INDEX_VERSION = 46;
 
 /**
  * What the index keeps, one row per session: each a value derived from that
@@ -55,6 +60,8 @@ const TABLES = [
  * What was said in each chat, a row per message with words, and the
  * full-text index over it (`chat_messages_words`), which the triggers keep in
  * step. Filled as a chat's digest is derived, so the two share a version.
+ * A message that goes leaves none of its words in the index (`secure-delete`),
+ * which otherwise has them until its segments are next merged.
  */
 const MESSAGES_TABLE = "chat_messages";
 const MESSAGES_SETUP = `
@@ -191,7 +198,12 @@ function expectedVersion(): string {
 const indexTables = workspaceTables((database) => {
   database.exec("BEGIN");
   try {
-    if (!versionMatches(database, "workspace-index", expectedVersion())) {
+    const isMade = versionMatches(
+      database,
+      "workspace-index",
+      expectedVersion(),
+    );
+    if (!isMade) {
       for (const table of [...TABLES, ...RETIRED_TABLES]) {
         database.exec(`DROP TABLE IF EXISTS ${table}`);
       }
@@ -205,6 +217,11 @@ const indexTables = workspaceTables((database) => {
       );
     }
     database.exec(MESSAGES_SETUP);
+    if (!isMade) {
+      database.exec(
+        `INSERT INTO ${MESSAGES_TABLE}_words (${MESSAGES_TABLE}_words, rank) VALUES ('secure-delete', 1)`,
+      );
+    }
     database.exec("COMMIT");
   } catch (error) {
     if (database.isTransaction) {
@@ -214,6 +231,9 @@ const indexTables = workspaceTables((database) => {
   }
   return {
     database,
+    forget: TABLES.map((table) =>
+      database.prepare(`DELETE FROM ${table} WHERE id = ?`),
+    ),
     read: new Map<string, StatementSync>(
       TABLES.map((table) => [
         table,
@@ -334,9 +354,29 @@ export function indexMessages(
   });
 }
 
-/** Takes a chat's messages out of what the index searches, once the chat is gone. */
-export function forgetMessages(chatId: ChatId): void {
-  indexMessages(chatId, []);
+/** How many messages are taken out at a time, which holds this process up for some tens of milliseconds. */
+const FORGET_AT_ONCE = 10;
+
+/**
+ * Takes a chat's messages out of what the index searches, once the index of
+ * chats has forgotten the chat. Wiping a long chat's words takes a second or
+ * more, so it goes a few messages at a time with the rest of the app's work
+ * between, and stops where the chat has come back meanwhile, whose next
+ * digest puts back what is missing.
+ */
+export async function forgetMessages(chatId: ChatId): Promise<void> {
+  const some = () =>
+    guarded(
+      () =>
+        indexTables()
+          ?.database.prepare(
+            `DELETE FROM ${MESSAGES_TABLE} WHERE row IN (SELECT row FROM ${MESSAGES_TABLE} WHERE chat = ? LIMIT ${FORGET_AT_ONCE.toString()})`,
+          )
+          .run(chatId).changes,
+    );
+  while (sessionOfChat(chatId) === undefined && some()) {
+    await setImmediate();
+  }
 }
 
 /** A chat something was said in, with the newest message that says it. */
@@ -430,6 +470,17 @@ function excerptPieces(marked: string): MessageMatch["excerpt"] {
     .filter(({ text }) => text !== "");
 }
 
+/** Forgets what the index kept of sessions whose chat is gone. */
+export function forgetIndexed(sessions: readonly StoreId.Session[]): void {
+  guarded(() => {
+    for (const statement of indexTables()?.forget ?? []) {
+      for (const session of sessions) {
+        statement.run(session);
+      }
+    }
+  });
+}
+
 /** Whether a failure to read or write the index has been reported this process. */
 let reported = false;
 
@@ -462,7 +513,7 @@ const WRITING = Symbol("writing");
 async function stampOf(
   chatId: ChatId,
 ): Promise<string | typeof WRITING | undefined> {
-  return stampHeld(chatId) ?? (await filesStamp(chatDir(chatId)));
+  return stampHeld(chatId) ?? (await filesStamp(recordsDir(chatId)));
 }
 
 /** The stamp of the chat as held in memory, or null for a chat not held. */

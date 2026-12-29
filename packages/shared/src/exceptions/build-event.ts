@@ -72,8 +72,10 @@ export function buildExceptionEvent(
       message: scrub.text(crumb.message),
     })),
     context: eventContext(context, scrub.text),
-    contexts,
-    count: 1,
+    contexts: context.process
+      ? { ...contexts, process: context.process }
+      : contexts,
+    count: 1 + (context.heldBack ?? 0),
     ...(context.data && {
       data: toRecord(scrub.deep(normalize(context.data))),
     }),
@@ -88,6 +90,24 @@ export function buildExceptionEvent(
     process: forwarded?.process ?? process,
     timestamp: now,
   };
+}
+
+/**
+ * What makes two captures of `error` one problem, for a process that has to
+ * know without building the event. Paths stay as they are, so it is for
+ * telling errors in this process apart, and is not the event's own
+ * `fingerprint`.
+ */
+export function fingerprintOfError(error: unknown, mechanism: string): string {
+  const asItIs = (text: string) => text;
+  return fingerprintOf(
+    linkExceptions(
+      serializeError(error),
+      mechanism,
+      {},
+      { deep: (value) => value, path: asItIs, text: asItIs },
+    ),
+  );
 }
 
 /** `breadcrumbs` with the ones `context` brought from another process put among them by time. */

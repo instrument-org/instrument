@@ -6,7 +6,10 @@ import {
   removeTrashedNote,
   writeTrashedNote,
 } from "../local-records/copier-client";
-import { type CopyStatus } from "../local-records/copier-protocol";
+import {
+  type CopyStatus,
+  type Removed,
+} from "../local-records/copier-protocol";
 import { installRecordsCopier } from "../local-records/held-copies";
 import { localRecordsLayout } from "../local-records/local-layout";
 import { type CopiedKind, type TakenIn } from "../local-records/records-copy";
@@ -106,6 +109,10 @@ class CopierFromMain implements RecordsCopier {
     this.#send("look", this.#copier.look());
   }
 
+  lookAt(chat: string): Promise<void> {
+    return this.#copier.lookAt(chat);
+  }
+
   lookedOnce(): Promise<void> {
     return this.#copier.lookedOnce();
   }
@@ -147,6 +154,10 @@ class CopierFromMain implements RecordsCopier {
 
   ownReady(file: string, waitMs: number): Promise<void> {
     return this.#copier.ownReady(file, waitMs);
+  }
+
+  removeForGood(chat: string): Promise<Removed> {
+    return this.#copier.removeForGood(chat);
   }
 
   settled(): Promise<void> {

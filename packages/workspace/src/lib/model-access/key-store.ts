@@ -1,11 +1,16 @@
 import { KEYS_NOT_SAVABLE } from "@instrument-org/shared";
+import { noop } from "radashi";
 import { type z } from "zod";
 
 import { type KeyFileName } from "../../types";
-import { underWayUntilSettled } from "../writes-under-way";
+import { owedAtQuit, underWayUntilSettled } from "../writes-under-way";
 import { type ModelAccess } from "./model-access";
 
 type KeyFiles = NonNullable<ModelAccess["keyFiles"]>;
+
+/** How soon a write that failed is tried again, twice as long after each. */
+const FIRST_RETRY_MS = 1000;
+const LAST_RETRY_MS = 30_000;
 
 /** Why nothing is kept in a key file that couldn't be read, as the person reads it. */
 export const KEYS_NOT_READ =
@@ -60,7 +65,8 @@ export interface KeyStore<Shape extends object> {
    * Settles once the change is on disk, and fails where it isn't, saying why
    * in words a person can read. `get` answers it from the moment it is made,
    * saved or not, but for one made over a file that couldn't be read, which
-   * is dropped: it was made of what the file doesn't say.
+   * is dropped: it was made of what the file doesn't say. Where the write
+   * failed, what `get` answers is written again later, and at the quit.
    */
   set<Key extends keyof Shape>(key: Key, value: Shape[Key]): Promise<void>;
 }
@@ -111,6 +117,8 @@ export function keyStore<Shape extends object>({
   let unread: Record<string, Record<string, unknown>> = {};
   let value = fallback();
   let writes: Promise<unknown> = Promise.resolve();
+  /** The next try of a write that failed: when, and how to give it up. */
+  let nextTry: { cancel: () => void; delay: number } | undefined;
   const entrySchemas = Object.entries<z.ZodType>(entries);
   const listeners: (() => void)[] = [];
   const changed = () => {
@@ -178,7 +186,40 @@ export function keyStore<Shape extends object>({
     (reading ??= readFile().finally(() => {
       reading = undefined;
     }));
-  /** Writes the file whole from memory, after the writes asked before it. */
+  /**
+   * Writes the file whole from memory again later, and at the quit at the
+   * latest: a token the service just replaced is refused once the app opens
+   * again, and the file may not change by itself for days.
+   */
+  const saveAgainLater = () => {
+    const delay = Math.min(
+      (nextTry?.delay ?? FIRST_RETRY_MS / 2) * 2,
+      LAST_RETRY_MS,
+    );
+    nextTry?.cancel();
+    // Fails as it did before, which has been logged, and is tried again.
+    const again = () => {
+      void save().catch(noop);
+    };
+    const timer = setTimeout(again, delay);
+    timer.unref();
+    const takeBack = owedAtQuit(again);
+    nextTry = {
+      cancel: () => {
+        clearTimeout(timer);
+        takeBack();
+      },
+      delay,
+    };
+  };
+  const saveIsSettled = () => {
+    nextTry?.cancel();
+    nextTry = undefined;
+  };
+  /**
+   * Writes the file whole from memory, after the writes asked before it. One
+   * that fails is made again later (`saveAgainLater`).
+   */
   const save = async () => {
     if (!files) {
       return;
@@ -197,8 +238,16 @@ export function keyStore<Shape extends object>({
     try {
       ({ saved } = await written);
     } catch (error) {
-      log.error(`Couldn't save the key file ${file}`, error);
+      if (!nextTry) {
+        log.error(`Couldn't save the key file ${file}`, error);
+      }
+      if (into === files) {
+        saveAgainLater();
+      }
       throw new KeyFileError(KEYS_NOT_WRITTEN, { cause: error });
+    }
+    if (into === files) {
+      saveIsSettled();
     }
     if (!saved) {
       throw new KeyFileError(KEYS_NOT_SAVABLE);
@@ -233,6 +282,7 @@ export function keyStore<Shape extends object>({
     },
     isRead: () => !readFailed,
     load: async (keyFiles) => {
+      saveIsSettled();
       files = keyFiles;
       readFailed = false;
       isSealedAway = false;

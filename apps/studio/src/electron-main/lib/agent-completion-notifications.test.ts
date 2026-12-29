@@ -113,6 +113,8 @@ vi.mock("./kept-notifications", () => ({
 const replies = vi.hoisted(() => ({
   questionOf: (_chatId: string): Promise<string | undefined> =>
     Promise.resolve(undefined),
+  /** The chat's title as the notification goes up, where it can be read. */
+  titleNow: undefined as string | undefined,
 }));
 vi.mock("./workspace-host-client", () => ({
   hostClient: () => {
@@ -139,6 +141,16 @@ vi.mock("./workspace-host-client", () => ({
       },
     };
   },
+  hostClientNow: () => ({
+    internal: {
+      chats: {
+        chatTitle: () =>
+          replies.titleNow === undefined
+            ? Promise.reject(new Error("The run of the host ended"))
+            : Promise.resolve(replies.titleNow),
+      },
+    },
+  }),
 }));
 vi.mock("@/electron-main/windows/app-in-front", () => ({
   isAppInFront: () => Promise.resolve(electron.inFront),
@@ -534,6 +546,7 @@ describe("what the workspace tells of a chat", () => {
     electron.inFront = false;
     electron.mode = "unfocused";
     replies.questionOf = () => Promise.resolve(undefined);
+    replies.titleNow = undefined;
   });
 
   /** Tells the reader of a chat settling, and waits for its notification, which the reader does not. */
@@ -545,12 +558,23 @@ describe("what the workspace tells of a chat", () => {
     await setImmediate();
   }
 
-  it("notifies of a settled chat from the news and what its reply asks, reading nothing more of it", async () => {
+  it("notifies of a settled chat from the news and what its reply asks, reading nothing more of it but its title", async () => {
     const onFinished = vi.fn();
     await tellSettled(startReader({ onFinished }));
     expect(electron.shown).toEqual(["Flights: Two flights fit."]);
     expect(onFinished).toHaveBeenCalledOnce();
     expect(electron.asked).toBe(0);
+  });
+
+  it("shows the title a chat was given while its reply was checked", async () => {
+    replies.questionOf = () => {
+      replies.titleNow = "Flights to Lisbon in May";
+      return Promise.resolve(undefined);
+    };
+    await tellSettled(startReader(), { title: "find me a cheap" });
+    expect(electron.shown).toEqual([
+      "Flights to Lisbon in May: Two flights fit.",
+    ]);
   });
 
   it("says nothing of a chat the person stopped", async () => {

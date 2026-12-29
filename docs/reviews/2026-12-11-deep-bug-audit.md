@@ -203,7 +203,7 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 - Status: fixed for `mergeFile`; `putBackChat` still moves a chat's files under a `ChatRecords` that has it open
 - Impact: high (permanent silent loss of chat settings/log records on Put Back and remote-removal conflict merges, plus stale in-memory fold)
 - Fix size: medium
-- Where: [records-copy.ts:2833-2852](/packages/workspace/src/lib/local-records/records-copy.ts#L2833-L2852), [trash-chat.ts:215-267](/packages/workspace/src/lib/trash-chat.ts#L215-L267)
+- Where: [records-copy.ts:2833-2852](/packages/workspace/src/lib/local-records/records-copy.ts#L2833-L2852), trash-chat.ts:215-267
 - What: `mergeFile` appends missing lines from diverged files directly onto `to` instead of creating a `-aside-<time>.jsonl` conflict copy for `diverged: "set-aside"` kinds. Appended lower-`seq` lines are permanently skipped by `readLines` (`record.seq <= lastSeq`). In addition, `putBackChat` renames and merges files on disk without calling `writingChatRecords()?.refuse(id)` first.
 - Fix: place non-prefix diverged `set-aside` files as sibling conflict copies in `mergeFile` (matching `#diverged`), and wrap `putBackChat` in `writingChatRecords()?.refuse(id)`.
 - Verification: the `mergeFile` half reproduced by a test, through a chat another device trashed and put back.

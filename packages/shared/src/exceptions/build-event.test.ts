@@ -392,8 +392,42 @@ describe("formatExceptionEvent", () => {
   });
 });
 
-describe("breadcrumbs from another process", () => {
-  it("puts the ones a capture brings among the builder's own by time, and none of them in the context", () => {
+describe("an error a repeat limit held back copies of", () => {
+  it("counts them", () => {
+    const event = buildExceptionEvent(new Error("failed"), {
+      breadcrumbs: [],
+      context: { heldBack: 35 },
+      contexts: CONTEXTS,
+      defaultArea: "workspace",
+      paths: {},
+    });
+    expect(event.count).toBe(36);
+  });
+});
+
+describe("an error captured for another process", () => {
+  it("carries that process's name, memory and age, and reads as thrown there", () => {
+    const process = { name: "workspace-host", rssMb: 1900, uptimeMs: 4_000 };
+    const event = buildExceptionEvent(new Error("failed"), {
+      breadcrumbs: [],
+      context: { process },
+      contexts: CONTEXTS,
+      defaultArea: "workspace",
+      now: Date.UTC(2026, 9, 19, 12),
+      paths: { appRoot: APP, home: HOME },
+    });
+
+    // Its other contexts are the app's, whichever process threw.
+    expect(event.contexts).toEqual({ ...CONTEXTS, process });
+    // A value an older build and the reports service know.
+    expect(event.process).toBe("main");
+    expect(formatExceptionEvent(event)).toContain(
+      "[workspace, generic, handled, error, workspace-host]",
+    );
+    expect(ExceptionEventSchema.parse(event)).toEqual(event);
+  });
+
+  it("puts the breadcrumbs a capture brings among the builder's own by time, and none of them in the context", () => {
     const crumb = (message: string, minute: number) => ({
       category: message.startsWith("host") ? "host.rpc" : "rpc",
       level: "info",

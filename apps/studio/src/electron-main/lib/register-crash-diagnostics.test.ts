@@ -1,8 +1,10 @@
+import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { guests } from "@/electron-main/browser-view/guest-registry";
 import { type CaptureContext } from "@instrument-org/shared";
 import {
   buildExceptionEvent,
@@ -13,6 +15,7 @@ import { describeGpuDrawing } from "./gpu-drawing";
 import { type MinidumpFacts } from "./minidump";
 import { noteEndByApp } from "./process-ends-by-app";
 import {
+  endedSessionRecorded,
   noteSystemEndingSession,
   registerCrashDiagnostics,
 } from "./register-crash-diagnostics";
@@ -232,6 +235,30 @@ describe("registerCrashDiagnostics", () => {
     expect(recordExceptionEvent).toHaveBeenCalledOnce();
   });
 
+  it("treats a page's popup as a site's page, not a window of the app's", async () => {
+    const { app, emit } = createFakeApp();
+    registerCrashDiagnostics(app);
+    const collectJavaScriptCallStack = vi.fn(() => Promise.resolve(""));
+    const popup = Object.assign(new EventEmitter(), {
+      ...createFakeWebContents("window"),
+      id: 41,
+      mainFrame: { collectJavaScriptCallStack },
+    });
+    emit("web-contents-created", {}, popup);
+    // The fields a record reads; a real `WebContents` needs Electron.
+    guests.track(popup as unknown as Electron.WebContents, "popup");
+
+    popup.emit("unresponsive");
+    await Promise.resolve();
+    expect(collectJavaScriptCallStack).not.toHaveBeenCalled();
+    expect(recordExceptionEvent).not.toHaveBeenCalled();
+
+    emit("render-process-gone", {}, popup, { exitCode: 5, reason: "crashed" });
+    expect(log.error).toHaveBeenCalledWith(
+      "render-process-gone type=window id=41 reason=crashed exitCode=5",
+    );
+  });
+
   it("says so when a renderer that already went away crashed", () => {
     const { app, emit } = createFakeApp();
     registerCrashDiagnostics(app);
@@ -369,6 +396,37 @@ describe("registerCrashDiagnostics", () => {
     emit("child-process-gone", {}, killed);
     expect(log.error).toHaveBeenCalledWith(
       "child-process-gone type=Utility name=Instrument Workspace default reason=killed exitCode=9",
+    );
+  });
+
+  it("leaves the workspace's id, made of the person's name for it, out of the event of its host's crash", () => {
+    const { app, emit } = createFakeApp();
+    registerCrashDiagnostics(app);
+
+    emit(
+      "child-process-gone",
+      {},
+      {
+        exitCode: 11,
+        name: "Instrument Workspace garden-plans",
+        reason: "crashed",
+        serviceName: "node.mojom.NodeService",
+        type: "Utility",
+      },
+    );
+
+    expect(buildMainExceptionEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: "The Instrument Workspace Utility process ended: crashed",
+      }),
+      expect.objectContaining({
+        data: {
+          exitCode: 11,
+          name: "Instrument Workspace",
+          reason: "crashed",
+          type: "Utility",
+        },
+      }),
     );
   });
 
@@ -1170,5 +1228,31 @@ describe("registerCrashDiagnostics", () => {
         unclean: true,
       }),
     );
+  });
+
+  it("says the last session is recorded only once its problem is among the waiting ones", async () => {
+    let record = () => {};
+    recordEndedSession.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          record = resolve;
+        }),
+    );
+    const { app, ready } = createFakeApp();
+    registerCrashDiagnostics(app);
+    const settled = vi.fn();
+    void endedSessionRecorded().then(settled);
+
+    ready();
+    await vi.waitFor(
+      () => {
+        expect(recordEndedSession).toHaveBeenCalled();
+      },
+      { interval: 1 },
+    );
+    await new Promise(setImmediate);
+    expect(settled).not.toHaveBeenCalled();
+    record();
+    await endedSessionRecorded();
   });
 });

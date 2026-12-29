@@ -10,6 +10,7 @@ import { openAsks } from "../../chat/open-asks";
 import { listProjects } from "../../chat/projects";
 import { replyQuestion } from "../../chat/reply-check";
 import { chatTitle } from "../../chat-info";
+import { deletedChatsStopped } from "../../delete-chat";
 import { draftMessagesIn } from "../../drafts/send";
 import { draftsUnderWayIn } from "../../drafts/under-way";
 import { sessionOfChat } from "../../record-folders";
@@ -70,6 +71,8 @@ export const chats = {
   chatTitle: base
     .input(type<{ chatId: ChatId }>())
     .handler(({ input }) => chatTitle(input.chatId)),
+  /** Answers once the work of every chat deleted so far has stopped (`deletedChatsStopped`). */
+  deletedChatsStopped: base.handler(() => deletedChatsStopped()),
   /**
    * The messages in the chat that name the draft they came from, by draft
    * id, and the drafts with a send under way into it (`sendingDraft`), whose

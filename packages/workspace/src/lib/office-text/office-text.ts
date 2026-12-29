@@ -78,7 +78,7 @@ async function runJob(
     workerData: job,
   });
   if (last.kind === "error") {
-    throw new Error(last.error);
+    throw last.error;
   }
   return last.answer;
 }

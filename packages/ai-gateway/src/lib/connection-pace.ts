@@ -39,19 +39,20 @@ const LONGEST_ROOM_WAIT_MS = 20_000;
 /** The shortest wait before asking our platform again, whatever it names. */
 const SHORTEST_WAIT_MS = 1000;
 
-/** The longest a provider's refusal holds the connection's other requests, and they wait. */
+/** The longest a provider's refusal holds the other requests under its limit, and they wait. */
 const LONGEST_PROVIDER_HOLD_MS = 60_000;
 
-/** This process's pace to each connection, by its config's id. */
+/** This process's pace under each limit: a connection's, or one part of it (`limitedPart`). */
 const paces = new Map<string, ServicePace>();
 
-function paceOf(configId: string): ServicePace {
-  let pace = paces.get(configId);
+function paceOf(configId: string, limitedPart = ""): ServicePace {
+  const limit = JSON.stringify([configId, limitedPart]);
+  let pace = paces.get(limit);
   if (!pace) {
     pace = createServicePace({
       learnsRoom: configId === OUR_PROVIDER_CONFIG.id,
     });
-    paces.set(configId, pace);
+    paces.set(limit, pace);
   }
   return pace;
 }
@@ -144,23 +145,30 @@ function platformBusy(headers: Headers, body: string): PaceRefusal | undefined {
 /**
  * Sends a request to a provider the person brought. Any number run at once.
  * A refusal that names a wait of a minute or less holds the connection's
- * other requests for that long, a minute at most for each; the refusal itself
- * goes to the caller, whose own retry honors the same header. One that names
- * no wait or a longer one, or that says the plan or balance is spent
- * (`isSpent`), holds nothing.
+ * other requests under the same limit for that long, a minute at most for
+ * each. `limitedPart` says which those are, such as the model where the
+ * provider limits each by itself; with none, the limit is the whole
+ * connection's. The refusal itself goes to the caller, whose own retry honors
+ * the same header. One that names no wait or a longer one, or that says the
+ * plan or balance is spent (`isSpent`), holds nothing.
  */
 export async function sendAtProviderPace({
   configId,
   isSpent,
+  limitedPart,
   send,
   signal,
   ...request
 }: WaitingRequest & {
   configId: string;
   isSpent: (response: { body: string; status: number }) => boolean;
+  limitedPart?: string;
   send: () => Promise<Response>;
 }): Promise<Response> {
-  const place = await providerPlace(paceOf(configId), { ...request, signal });
+  const place = await providerPlace(paceOf(configId, limitedPart), {
+    ...request,
+    signal,
+  });
   try {
     const response = await send();
     if (response.status !== 429) {
@@ -184,7 +192,7 @@ export async function sendAtProviderPace({
 }
 
 /**
- * A place once the connection's hold is over, or after a minute of holds in a
+ * A place once the hold is over, or after a minute of holds in a
  * row, when the request goes to hear the provider's answer for itself.
  */
 async function providerPlace(

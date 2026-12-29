@@ -61,6 +61,7 @@ import { workspacePlaces } from "../workspace-places";
 import { type ChatActivity } from "./activity";
 import { appUseInChats } from "./app-use";
 import {
+  chatDigest,
   archiveChat,
   type Chat,
   listChats,
@@ -101,6 +102,7 @@ import {
 } from "../records/blobs";
 import { workspaceLayout } from "../workspace-layout";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { deletingServices } from "../../test/helpers/stopping-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { NO_MODELS } from "../../test/helpers/no-models";
@@ -2488,6 +2490,7 @@ describe("liveChatRows", () => {
     const arrivals = await startRecordArrivals({
       chatsDir: places.chatsDir,
       device: places.deviceId,
+      services: deletingServices(),
     });
     const removed: string[] = [];
     const unsubscribe = publisher.subscribe("record.changed", (change) => {
@@ -2924,6 +2927,26 @@ describe("liveChatRows", () => {
           chatIds: new Set([chat!.id]),
           limit: 5,
         }),
+      ).toEqual([]);
+
+      // One that goes while its digest is being read is not put back.
+      const goingSession = await session(chatId, "Errands");
+      const going = await chatFor(goingSession);
+      await agentSays(going, goingSession, "The parcel is here.", {
+        minute: 3,
+      });
+      const turns = ChatReads.turns.bind(ChatReads);
+      const read = vi.spyOn(ChatReads, "turns").mockImplementation((of) =>
+        turns(of).map(async (answer) => {
+          await chatGone(going);
+          return answer;
+        }),
+      );
+      await chatDigest(workspace, going, goingSession);
+      expect(read).toHaveBeenCalled();
+      read.mockRestore();
+      expect(
+        findMessages("parcel", { chatIds: new Set([going]), limit: 5 }),
       ).toEqual([]);
     } finally {
       closeWorkspaceDb();

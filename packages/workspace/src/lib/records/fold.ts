@@ -196,7 +196,8 @@ interface Written<T> {
 interface SessionState {
   /** When each `archived` line a delete wrote was made, in ms. */
   archivedByDeletes: Set<number>;
-  deletes: MadeOver[];
+  /** By log, what its deletes had read. */
+  deletes: Map<string, MadeOver>;
   /** The first record of each message with the role `user`, by the message's id. */
   firstRecords: Map<string, Newest<{ seq: number; stem: string }>>;
   headers: Map<string, Newest<SessionHeader>>;
@@ -870,16 +871,24 @@ export class ChatFold {
         );
         break;
       }
-      case "delete":
-        session.deletes.push({
-          archivedAt: record.archived.at,
-          at: record.at,
-          read: readByDelete(record, stem),
-        });
+      case "delete": {
+        const earlier = session.deletes.get(stem);
+        session.deletes.set(
+          stem,
+          madeOverAll([
+            ...(earlier ? [earlier] : []),
+            {
+              archivedAt: record.archived.at,
+              at: record.at,
+              read: readByDelete(record, stem),
+            },
+          ]),
+        );
         if (record.archived.wrote) {
           session.archivedByDeletes.add(record.archived.at.getTime());
         }
         break;
+      }
       case "putBack":
         this.#keepListed(header.id, stem, record.seq);
         break;
@@ -952,7 +961,7 @@ export class ChatFold {
       deviceAsks: new Map(),
       archivedByDeletes: new Set(),
       cardEdits: new Map(),
-      deletes: [],
+      deletes: new Map(),
       edits: new Map(),
       firstRecords: new Map(),
       headers: new Map(),
@@ -1293,8 +1302,8 @@ function deletionFacts(
     }
   }
   return {
-    ...(session.deletes.length > 0 && {
-      deletes: madeOverAll(session.deletes),
+    ...(session.deletes.size > 0 && {
+      deletes: Object.fromEntries(session.deletes),
     }),
     keeps: Object.fromEntries(keeps),
     ...(archived?.value === false && { unarchivedAt: archived.at }),

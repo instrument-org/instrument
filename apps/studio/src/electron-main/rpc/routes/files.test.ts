@@ -1,3 +1,4 @@
+import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
 import { call, os, ORPCError } from "@orpc/server";
 import fs from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -12,8 +13,11 @@ import { COPIED_VERSION_PREFIX } from "@/shared/copied-versions";
 import { type InitialRPCContext } from "../context";
 import { files, finishPlacingLeftovers } from "./files";
 
-// The workspace's projects, which a test sets.
+// The workspace's projects, which a test sets, what the next read of them
+// fails with where set, and its wait for the deleted chats' work.
 const listed = vi.hoisted(() => ({
+  deletedChatsStopped: vi.fn(() => Promise.resolve()),
+  endsUnder: undefined as Error | undefined,
   projects: [] as {
     created: Date;
     folder?: string;
@@ -159,14 +163,29 @@ vi.mock("@instrument-org/workspace/permissions", async (importOriginal) => {
       }),
   };
 });
-vi.mock("@/electron-main/lib/workspace-host-client", () => ({
-  hostClient: () => ({
-    internal: {
-      activity: { recordAction: () => Promise.resolve() },
-      chats: { listProjects: () => Promise.resolve(listed.projects) },
-    },
+vi.mock(
+  import("@/electron-main/lib/workspace-host-client"),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    hostClient: () =>
+      ({
+        internal: {
+          activity: { recordAction: () => Promise.resolve() },
+          chats: {
+            deletedChatsStopped: listed.deletedChatsStopped,
+            listProjects: () => {
+              const { endsUnder } = listed;
+              listed.endsUnder = undefined;
+              return endsUnder
+                ? Promise.reject(endsUnder)
+                : Promise.resolve(listed.projects);
+            },
+          },
+        },
+        // A test double: these routes ask the host for nothing else.
+      }) as never,
   }),
-}));
+);
 
 // The app's runtime folder, as a Windows install has it.
 vi.mock("@/electron-main/lib/runtime-dir", () => ({
@@ -1142,6 +1161,9 @@ it("moves a project's folder to the Trash only where Delete Project may, judged 
     call(files.projectFolderToTrash, { projectId }, options);
 
   expect(await toTrash("garden")).toEqual({ folder: garden });
+  // The host's run ending under the read has it made again in the next.
+  listed.endsUnder = new LinkClosedError();
+  expect(await toTrash("garden")).toEqual({ folder: garden });
   for (const refused of ["shared", "home", "workspace", "gone", "elsewhere"]) {
     expect(await toTrash(refused)).toBeNull();
     await expect(
@@ -1150,7 +1172,29 @@ it("moves a project's folder to the Trash only where Delete Project may, judged 
   }
   expect(trashed).toEqual([]);
 
-  await call(files.trashProjectFolder, { projectId: "garden" }, options);
+  // Not while a chat just deleted with the project may be at work in it, asked
+  // again of the next run where the host's ends under the wait.
+  let stopped = () => {};
+  listed.deletedChatsStopped
+    .mockClear()
+    .mockRejectedValueOnce(new LinkClosedError())
+    .mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        stopped = resolve;
+      }),
+    );
+  const trashing = call(
+    files.trashProjectFolder,
+    { projectId: "garden" },
+    options,
+  );
+  await vi.waitFor(() => {
+    expect(listed.deletedChatsStopped).toHaveBeenCalledTimes(2);
+  });
+  await new Promise(setImmediate);
+  expect(trashed).toEqual([]);
+  stopped();
+  await trashing;
   expect(trashed).toEqual([garden]);
   expect(await fs.stat(garden).catch(() => null)).toBeNull();
   expect(await fs.stat(shared).then((stats) => stats.isDirectory())).toBe(true);

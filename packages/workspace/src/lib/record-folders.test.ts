@@ -9,7 +9,7 @@ import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { WINDOW_ID } from "../schemas/window-id";
-import { markChat, purgeChat } from "../test/helpers/chat-marks";
+import { keptInMemory, markChat, purgeChat } from "../test/helpers/chat-marks";
 import { TypedError } from "./errors";
 import { chatSessions, chatTitle, getChatInfos } from "./chat-info";
 import { ChatWrites } from "./chat-writes";
@@ -33,13 +33,14 @@ import {
   chatSessionIn,
   chatIdTaken,
   chatOfSession,
+  chatsFoundDeleted,
   chatsToJudgeAgain,
   deletedChats,
   forgetChat,
   forgetChatFolders,
   isChatDeleted,
   judgeChatAgain,
-  type KeptDeletions,
+  keepFoundDeleted,
   loadChatIndex,
   placeChat,
   readPurgesAgain,
@@ -48,6 +49,7 @@ import {
 } from "./record-folders";
 import { workDir } from "./work-dir";
 import { workspacePlaces } from "./workspace-places";
+import { deletingServices } from "../test/helpers/stopping-workspace";
 import { usePlaces } from "../test/helpers/use-places";
 import { NO_MODELS } from "../test/helpers/no-models";
 
@@ -383,6 +385,7 @@ describe("the index read before its first use", () => {
     const arrivals = await startRecordArrivals({
       chatsDir: places.chatsDir,
       device: places.deviceId,
+      services: deletingServices(),
     });
     try {
       await arrivals.look([]);
@@ -512,17 +515,16 @@ describe("a deleted chat", () => {
 
   it("is judged from its files again only once they or its purges change", async () => {
     const { dir, kept } = await oneOfTwoDeleted();
-    const rows = new Map<string, { deletedAt: null | number; stamp: string }>();
-    const keeps = {
-      keep: (judged: Parameters<KeptDeletions["keep"]>[0]) => {
-        for (const { session, ...row } of judged) {
-          rows.set(session, row);
-        }
-      },
-      read: (session: StoreId.Session) => rows.get(session),
-    };
+    const { kept: keeps, rows } = keptInMemory();
     await loadChatIndex(undefined, { kept: keeps });
     expect(deletedChats()).toEqual([DELETED]);
+
+    // One found deleted is found so again until its delete is finished.
+    await loadChatIndex(undefined, { kept: keeps });
+    expect(chatsFoundDeleted()).toEqual([DELETED]);
+    keepFoundDeleted();
+    await loadChatIndex(undefined, { kept: keeps });
+    expect(chatsFoundDeleted()).toEqual([]);
 
     // The kept answers turned round, so an answer read from them shows.
     for (const [session, row] of rows) {

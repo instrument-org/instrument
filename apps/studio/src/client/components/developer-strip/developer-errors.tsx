@@ -21,6 +21,7 @@ import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import {
+  eventProcess,
   type ExceptionEvent,
   formatExceptionEvent,
 } from "@instrument-org/shared/exceptions";
@@ -234,7 +235,7 @@ export function ErrorsPanel({
                   {capturedOf(event)?.value}
                 </span>
                 <span className="mt-1 block truncate font-mono text-[11px] text-muted-foreground">
-                  {event.process} · {whereOf(event)}
+                  {eventProcess(event)} · {whereOf(event)}
                 </span>
               </span>
               <span className="shrink-0 text-right text-xs text-muted-foreground">
@@ -310,7 +311,7 @@ function ErrorDetail({ event, now }: { event: ExceptionEvent; now: number }) {
         }
       >
         <span className="font-mono text-[11px]">
-          {captured?.type} · {event.process}
+          {captured?.type} · {eventProcess(event)}
         </span>
       </StripHeading>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto scroll-fade-y p-3">
@@ -319,7 +320,7 @@ function ErrorDetail({ event, now }: { event: ExceptionEvent; now: number }) {
             {captured?.value}
           </div>
           <div className="mt-1 text-xs text-muted-foreground">
-            {event.handled ? "Caught" : "Uncaught"} in {event.process},{" "}
+            {event.handled ? "Caught" : "Uncaught"} in {eventProcess(event)},{" "}
             {timesLabel(event.count)}, last{" "}
             {formatRelativeTime(new Date(event.lastAt), now)}.
           </div>

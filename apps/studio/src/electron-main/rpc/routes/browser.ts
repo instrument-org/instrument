@@ -78,7 +78,6 @@ import { rememberPageIcon as keepPageIcon } from "@/electron-main/lib/site-icons
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
 import { openTabGuest } from "@/electron-main/stores/workspace/tab-guests";
 import { base } from "@/electron-main/rpc/base";
-import { printPage } from "@/electron-main/lib/print-file";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
   type AdBlockingReport,
@@ -1128,6 +1127,17 @@ const popup = {
         getBrowserViewManager().placePopup(input.targetId, input.bounds);
       }
     }),
+  /** Moves the keyboard into the popup's page, or from it back to the window's. */
+  moveKeyboard: base
+    .input(popupInput.extend({ intoPage: z.boolean() }))
+    .handler(({ context, input }) => {
+      if (isForHost(context.webContentsId, input.targetId)) {
+        getBrowserViewManager().movePopupKeyboard(
+          input.targetId,
+          input.intoPage,
+        );
+      }
+    }),
   /**
    * The agent's overlay over a popup (`popup-agent-overlay.ts`), laid over
    * it while the window listens here, yielding a press of its X.
@@ -1192,7 +1202,6 @@ const popup = {
           "clearHistory",
           "devTools",
           "forward",
-          "print",
           "reload",
           "reloadIgnoringCache",
           "stop",
@@ -1220,12 +1229,6 @@ const popup = {
         }
         case "forward": {
           history.goForward();
-          return;
-        }
-        case "print": {
-          printPage(popupContents).catch((error: unknown) => {
-            log.warn("Couldn’t print the popup", error);
-          });
           return;
         }
         case "reload": {

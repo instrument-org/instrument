@@ -222,6 +222,9 @@ describe("watchFolder", () => {
     system.dropsEvents = true;
     const watch = listen({ depth: 0, recheckMs: 50 });
     await watch.firstRead();
+    // Opening the watch reads the folder once more, and a change made before
+    // that read is found by it.
+    await settled();
 
     await write("tidy/scripts/run.sh", "echo\n");
     await settled();

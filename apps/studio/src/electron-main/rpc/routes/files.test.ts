@@ -1,3 +1,4 @@
+import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
 import { call, os, ORPCError } from "@orpc/server";
 import fs from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -12,8 +13,10 @@ import { COPIED_VERSION_PREFIX } from "@/shared/copied-versions";
 import { type InitialRPCContext } from "../context";
 import { files, finishPlacingLeftovers } from "./files";
 
-// The workspace's projects, which a test sets.
+// The workspace's projects, which a test sets, and what the next read of them
+// fails with where set.
 const listed = vi.hoisted(() => ({
+  endsUnder: undefined as Error | undefined,
   projects: [] as {
     created: Date;
     folder?: string;
@@ -159,14 +162,28 @@ vi.mock("@instrument-org/workspace/permissions", async (importOriginal) => {
       }),
   };
 });
-vi.mock("@/electron-main/lib/workspace-host-client", () => ({
-  hostClient: () => ({
-    internal: {
-      activity: { recordAction: () => Promise.resolve() },
-      chats: { listProjects: () => Promise.resolve(listed.projects) },
-    },
+vi.mock(
+  import("@/electron-main/lib/workspace-host-client"),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    hostClient: () =>
+      ({
+        internal: {
+          activity: { recordAction: () => Promise.resolve() },
+          chats: {
+            listProjects: () => {
+              const { endsUnder } = listed;
+              listed.endsUnder = undefined;
+              return endsUnder
+                ? Promise.reject(endsUnder)
+                : Promise.resolve(listed.projects);
+            },
+          },
+        },
+        // A test double: these routes ask the host for nothing else.
+      }) as never,
   }),
-}));
+);
 
 // The app's runtime folder, as a Windows install has it.
 vi.mock("@/electron-main/lib/runtime-dir", () => ({
@@ -1141,6 +1158,9 @@ it("moves a project's folder to the Trash only where Delete Project may, judged 
   const toTrash = (projectId: string) =>
     call(files.projectFolderToTrash, { projectId }, options);
 
+  expect(await toTrash("garden")).toEqual({ folder: garden });
+  // The host's run ending under the read has it made again in the next.
+  listed.endsUnder = new LinkClosedError();
   expect(await toTrash("garden")).toEqual({ folder: garden });
   for (const refused of ["shared", "home", "workspace", "gone", "elsewhere"]) {
     expect(await toTrash(refused)).toBeNull();

@@ -35,7 +35,10 @@ import { directoryIconFor } from "@/electron-main/lib/directory-icons";
 import { allIconLooks, measureIconLooks } from "@/electron-main/lib/icon-looks";
 import { IconLooksSchema } from "@/shared/icon-look";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
-import { hostClient } from "@/electron-main/lib/workspace-host-client";
+import {
+  againOnNextRun,
+  hostClient,
+} from "@/electron-main/lib/workspace-host-client";
 import { base } from "@/electron-main/rpc/base";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
 import {
@@ -459,8 +462,9 @@ const markWebSignedIn = base
     }),
   )
   .handler(async ({ errors, input }) => {
-    const { apps: hostApps, appStore } = hostClient().internal;
-    const loaded = await appStore.loadApp({ slug: input.slug });
+    const loaded = await againOnNextRun(() =>
+      hostClient().internal.appStore.loadApp({ slug: input.slug }),
+    );
     if (loaded.app === undefined) {
       throw errors.NOT_FOUND({ message: loaded.error.message });
     }
@@ -477,7 +481,7 @@ const markWebSignedIn = base
             ),
           )
         : [];
-    await hostApps.signedInOnSite({ ...input, cookieSites });
+    await hostClient().internal.apps.signedInOnSite({ ...input, cookieSites });
   });
 
 /**
@@ -522,9 +526,9 @@ const execFileAsync = promisify(execFile);
 const takeStep = base
   .input(z.object({ index: z.number(), slug: AppSlugSchema }))
   .handler(async ({ context, errors, input }) => {
-    const loaded = await hostClient().internal.appStore.loadApp({
-      slug: input.slug,
-    });
+    const loaded = await againOnNextRun(() =>
+      hostClient().internal.appStore.loadApp({ slug: input.slug }),
+    );
     if (loaded.app === undefined) {
       throw errors.NOT_FOUND({ message: loaded.error.message });
     }

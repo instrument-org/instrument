@@ -40,7 +40,10 @@ import {
 import { publisher } from "@/electron-main/rpc/publisher";
 import { isOnlyAppWindow } from "@/electron-main/windows/app-window";
 import { getAppZoom } from "@/electron-main/stores/workspace/window-state";
-import { hostClient } from "@/electron-main/lib/workspace-host-client";
+import {
+  againOnNextRun,
+  hostClient,
+} from "@/electron-main/lib/workspace-host-client";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { macStartWindowDrag } from "@/electron-main/lib/mac-native";
 import { hasKeyboard } from "@/electron-main/windows/on-screen";
@@ -632,7 +635,9 @@ const saveTextFile = base
 const chatWorkFolderPath = base
   .input(z.object({ id: ChatIdSchema }))
   .handler(async ({ input }) => {
-    const dir = await hostClient().internal.chats.workDir({ chatId: input.id });
+    const dir = await againOnNextRun(() =>
+      hostClient().internal.chats.workDir({ chatId: input.id }),
+    );
     await fs.mkdir(dir, { recursive: true });
     return dir;
   });

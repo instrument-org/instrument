@@ -11,7 +11,6 @@ import {
   relativeHostPath,
 } from "@/shared/window/host-path";
 import {
-  applyBookmarkOps,
   BOOKMARKS_CHANNEL,
   type BookmarkOp,
   type BookmarkOpBatch,
@@ -35,13 +34,10 @@ import {
   mainStoreFolders,
 } from "@/electron-main/lib/main-place";
 import { movedTo, type PathMove } from "@instrument-org/workspace/launch";
-import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
-import { waitingBatches } from "@/electron-main/lib/waiting-batches";
 import { whenStartSettled } from "@/electron-main/lib/workspace-run";
 import { BrowserWindow, ipcMain } from "electron";
 import fs from "node:fs";
 import os from "node:os";
-import path from "node:path";
 import { isEqual } from "radashi";
 
 import { logger } from "../lib/electron-logger";
@@ -64,22 +60,6 @@ let syncedStore: null | SyncedStore = null;
 /** The read of the workspace's bookmarks under way, which a change waits for. */
 let opening: Promise<void> | undefined;
 let isReading = false;
-
-/** The windows' batches sent before the bookmarks were open, kept until applied. */
-const WAITING = waitingBatches<BookmarkOp>(() =>
-  path.join(
-    workspaceMachineDir(),
-    WORKSPACE_MACHINE_ENTRIES.waitingOps,
-    "bookmarks",
-  ),
-);
-
-/**
- * Whether the kept batches are being read to apply, after which a batch is
- * no longer kept: one written to the file after the read would be deleted
- * with it unapplied. It waits for the read of the bookmarks instead.
- */
-let isTakingWaiting = false;
 
 /** Main's own readers of every change (`watchBookmarks`). */
 const mainListeners = new Set<Parameters<typeof watchBookmarks>[0]>();
@@ -170,24 +150,13 @@ export function serveBookmarks(): void {
       throw new Error("Not a batch of bookmark changes");
     }
     // A window opens before the bookmarks are read, and while the
-    // workspace starts, before they are opened: one changed that soon is
-    // kept in the machine folder and applied once they are, since a quit
-    // during the launch's upgrades ends the app with them never opened.
-    const isHeld = store === null && !isTakingWaiting && WAITING.hold(batch);
+    // workspace starts, before they are opened.
     await whenStartSettled();
     await opening;
     if (!store) {
-      // A held batch stays kept for the next launch that opens them, as
-      // after a quit during the upgrades; refusing it would have the
-      // window drop a change that launch then brings back.
-      if (isHeld) {
-        return;
-      }
       throw new Error("The bookmarks were changed before the workspace opened");
     }
-    if (!isHeld) {
-      await store.apply(batch);
-    }
+    await store.apply(batch);
   });
 }
 
@@ -241,27 +210,10 @@ async function open(device: DeviceId): Promise<void> {
     },
     store: synced,
   });
-  isTakingWaiting = true;
-  const waiting = await readWaiting(opened).catch((error: unknown) => {
-    logger.error("Bookmarks: could not read the kept changes", error);
-  });
   store = opened;
   syncedStore = synced;
   // A window that loaded before the workspace opened read none.
   tellWindows(opened.snapshot());
-  if (waiting !== undefined) {
-    // Queued before any batch sent from now on, which the store applies after.
-    // As one change: a bookmark then has all of its ops or none, where one
-    // left with some would read as changed since the rest came.
-    await opened.apply(...waiting.batches).then(
-      () => {
-        WAITING.remove(waiting.files);
-      },
-      (error: unknown) => {
-        logger.error("Bookmarks: could not apply the kept changes", error);
-      },
-    );
-  }
   // A computer whose folder moved says so in its `device.json`, which can
   // arrive after the bookmarks it wrote where the folder went.
   watchDevices({
@@ -275,65 +227,6 @@ async function open(device: DeviceId): Promise<void> {
     platform: process.platform,
   });
   void followNotedMoves();
-}
-
-/**
- * The batches windows sent before the bookmarks were open, this launch's and
- * those an earlier launch quit before applying, in the order they came, to
- * apply and then delete. Each is applied as the window sent it, so its acks
- * reach a window of this launch that is waiting on one. An op on a bookmark
- * or folder changed since the batch came, on another device or by a build
- * that reads no such file, is passed over, as the newer change wins, and so
- * is a folder's removal where anything in it changed since, which also makes
- * a batch applied twice change nothing the second time.
- */
-async function readWaiting(
-  opened: ReturnType<typeof createBookmarkStore>,
-): Promise<{ batches: BookmarkOpBatch[]; files: string[] }> {
-  const { files, held } = await WAITING.read();
-  const found = opened.snapshot();
-  return {
-    batches: held.map(({ at, batch }) => ({
-      ...batch,
-      ops: batch.ops.filter((op) =>
-        [bookmarkOpTarget(op), ...goneWith(op, found)].every(
-          (id) => (opened.changedAt(id) ?? 0) <= at,
-        ),
-      ),
-    })),
-    files,
-  };
-}
-
-/** What of `bookmarks` a removal takes away, a folder's with everything in it; nothing for any other op. */
-function goneWith(op: BookmarkOp, bookmarks: Bookmarks): string[] {
-  if (op.type !== "remove") {
-    return [];
-  }
-  const left = applyBookmarkOps(bookmarks, [op]);
-  const kept = new Set(
-    [...left.bookmarks, ...left.folders].map(({ id }) => id),
-  );
-  return [...bookmarks.bookmarks, ...bookmarks.folders].flatMap(({ id }) =>
-    kept.has(id) ? [] : [id],
-  );
-}
-
-function bookmarkOpTarget(op: BookmarkOp): string {
-  switch (op.type) {
-    case "add": {
-      return op.bookmark.id;
-    }
-    case "addFolder": {
-      return op.folder.id;
-    }
-    case "move":
-    case "remove":
-    case "rename":
-    case "setUrl": {
-      return op.id;
-    }
-  }
 }
 
 /** The write of the bookmarks where moved folders went, one after another. */

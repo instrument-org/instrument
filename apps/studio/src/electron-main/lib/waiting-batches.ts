@@ -4,11 +4,11 @@ import fs from "node:fs";
 import path from "node:path";
 
 /**
- * The batches a window sent one of main's stores (the drafts, the
- * bookmarks) before the store was open, kept in the workspace's machine
- * folder until they are applied. The store opens only after the launch's
- * upgrades, and a quit approved while they run ends the app with the start
- * never settled, so a batch waiting in memory alone would go with it. Each
+ * The batches a window sent a store of main's (the drafts) before the store
+ * was open, kept in the workspace's machine folder until they are applied.
+ * The store opens only after the launch's upgrades, and a quit approved
+ * while they run ends the app with the start never settled, so a batch
+ * waiting in memory alone would go with it. Each
  * launch appends to a file of its own, a line per batch with when main
  * received it, so a line cut off by the process ending loses that batch
  * alone; the next launch to open the store applies every launch's file in

@@ -126,12 +126,11 @@ export function createBookmarkStore({
 
   return {
     /**
-     * Applies a window's batch, or several in order as one change, and writes
-     * what it changed, answering once it is on disk; every window then hears
-     * the bookmarks with the batches acked.
+     * Applies a window's batch and writes what it changed, answering once it
+     * is on disk; every window then hears the bookmarks with the batch acked.
      */
-    apply: (...batches: BookmarkOpBatch[]): Promise<void> =>
-      inTurn(() => applyNow(batches)),
+    apply: (batch: BookmarkOpBatch): Promise<void> =>
+      inTurn(() => applyNow(batch)),
     /**
      * Applies the batch `make` works out from the bookmarks as they are once
      * every change before it is written, so none of those is written over
@@ -143,7 +142,7 @@ export function createBookmarkStore({
       inTurn(async () => {
         const batch = make(read());
         if (batch) {
-          await applyNow([batch]);
+          await applyNow(batch);
         }
       }),
     /** When a bookmark or folder last changed, on any device, in ms; undefined for one never kept. */
@@ -164,15 +163,9 @@ export function createBookmarkStore({
     return applied;
   }
 
-  async function applyNow(batches: readonly BookmarkOpBatch[]): Promise<void> {
-    if (batches.length === 0) {
-      return;
-    }
+  async function applyNow(batch: BookmarkOpBatch): Promise<void> {
     const before = read();
-    const after = applyBookmarkOps(
-      before,
-      batches.flatMap(({ ops }) => ops),
-    );
+    const after = applyBookmarkOps(before, batch.ops);
     const ops = [
       ...changesBetween(store, "bookmark", before.bookmarks, after.bookmarks),
       ...changesBetween(store, "folder", before.folders, after.folders),
@@ -182,9 +175,7 @@ export function createBookmarkStore({
       await store.apply(ops);
     } finally {
       applying -= 1;
-      for (const batch of batches) {
-        ackBatch(acks, batch);
-      }
+      ackBatch(acks, batch);
       onChange(snapshot());
     }
   }

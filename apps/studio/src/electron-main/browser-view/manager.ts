@@ -3033,7 +3033,8 @@ function createBrowserViewManager(): BrowserViewManager {
    * the one place anything agents left on a page is undone: as it leaves,
    * however it does, and as a command or hold of its that was still under
    * way then is answered (one naming no attachment is put back as it is).
-   * What an agent still attached has set too stays (`takeWhatIsLeft`).
+   * What an agent still attached has set too stays (`takeWhatIsLeft`), and a
+   * frame that has gone took what was left on it along.
    * Nothing here is waited for, so a page that answers nothing keeps no agent
    * from attaching, and nothing wakes a page asleep.
    */
@@ -3059,7 +3060,11 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       tellGuestsChanged();
     }
-    const left = takeWhatIsLeft(agents, attachment);
+    const attachedFrames = new Set(entry.frameSessions.values());
+    const left = takeWhatIsLeft(agents, attachment).filter(
+      ({ frameSession }) =>
+        frameSession === undefined || attachedFrames.has(frameSession),
+    );
     for (const { frameSession, method, params } of left) {
       void sendToGuest(targetId, method, params, frameSession, {
         asleep: true,

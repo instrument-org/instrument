@@ -2134,8 +2134,9 @@ describe("getBrowserViewManager", () => {
       host: EventEmitter,
       targetId: BrowserTargetId,
       guestId: number,
+      options?: { withDebugger?: boolean },
     ) => {
-      const attached = attachGuest(host, targetId, guestId);
+      const attached = attachGuest(host, targetId, guestId, options);
       guests.track(attached.guest as unknown as WebContents, "webview");
       Object.assign(attached.guest, {
         isAudioMuted: () => true,
@@ -2240,7 +2241,9 @@ describe("getBrowserViewManager", () => {
         void manager.browser
           .createTarget(targetId, partition, { webContentsId: hostId })
           .catch(() => undefined);
-        const page = quietGuest(host, targetId, hostId * 10);
+        const page = quietGuest(host, targetId, hostId * 10, {
+          withDebugger: true,
+        });
         const crash = new AbortController();
         const linked = manager.browserOverLink(crash.signal);
         // The manager's own link always has its capture rows.
@@ -2274,6 +2277,24 @@ describe("getBrowserViewManager", () => {
           capture,
           crash: () => {
             crash.abort();
+          },
+          /** Has the guest's debugger attach a frame of the page under `sessionId`, or tell that it went. */
+          frame: (change: "attached" | "detached", sessionId: string) => {
+            if (!(page.debugger instanceof EventEmitter)) {
+              throw new TypeError("the guest's debugger tells no events");
+            }
+            page.debugger.emit(
+              "message",
+              {},
+              change === "attached"
+                ? "Target.attachedToTarget"
+                : "Target.detachedFromTarget",
+              {
+                sessionId,
+                targetInfo: { targetId: `${sessionId}-id`, type: "iframe" },
+              },
+              "",
+            );
           },
           linked,
           manager,
@@ -2316,6 +2337,7 @@ describe("getBrowserViewManager", () => {
         await agent.send("Target.setAutoAttach", {
           autoAttach: true,
         });
+        page.frame("attached", "frame-session");
         await agent.send(
           "Runtime.addBinding",
           { name: "toAgent" },
@@ -2372,6 +2394,22 @@ describe("getBrowserViewManager", () => {
         await agent.send("Fetch.enable", {});
         await vi.advanceTimersByTimeAsync(0);
         expect(putBack(now)).toEqual([["Fetch.disable", undefined]]);
+      });
+
+      it("is sent nothing for a frame that went before its agent left", async () => {
+        const page = linkedPage();
+        const agent = await page.attach();
+        for (const session of ["gone-session", "frame-session"]) {
+          page.frame("attached", session);
+          await agent.send("Fetch.enable", {}, session);
+        }
+        page.frame("detached", "gone-session");
+        page.sendCommand.mockClear();
+
+        agent.leaves();
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(putBack(page)).toEqual([["Fetch.disable", "frame-session"]]);
       });
 
       it("stays asleep as what its agent left is put back, and wakes for a command", async () => {

@@ -265,6 +265,39 @@ it.each([
   },
 );
 
+it("says which draft a window was sending as it closes, one it sent before the drafts were open too", async () => {
+  workspace.dir = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "serve-drafts-")),
+  );
+  const run = await launch(Promise.resolve());
+  const closing = windowContents(1);
+  const held = run.apply(
+    {
+      client: "window",
+      ops: [
+        {
+          draft: { createdAt: 1, id: "a", updatedAt: 1, words: "a" },
+          type: "create",
+        },
+        {
+          at: 2,
+          chatId: ChatIdSchema.parse("2026-12-20-trip"),
+          id: "a",
+          type: "claim",
+          words: "a",
+        },
+      ],
+      seq: 1,
+    },
+    closing,
+  );
+  run.open();
+  await held;
+
+  closing.emit("destroyed");
+  expect(run.onClaimsLeft.mock.calls).toEqual([[["a"]]]);
+});
+
 describe("a window's changes sent while a launch's upgrades run, and the app quits", () => {
   it("are applied by the next launch once its drafts are open", async () => {
     workspace.dir = fs.realpathSync(

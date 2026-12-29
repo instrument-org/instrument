@@ -585,6 +585,7 @@ export function serveDrafts() {
     }
     if (STORE === null && WAITING.hold(batch)) {
       await waitingApplied;
+      noteClaims(sender, batch.ops);
       return;
     }
     await whenOpsApply();

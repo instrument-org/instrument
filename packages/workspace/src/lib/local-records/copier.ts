@@ -33,6 +33,7 @@ import { FolderGate, FolderHeldUpError } from "./folder-gate";
 import { DEVICES_KINDS, kindOfDomain } from "./device-files";
 import { HeldChats } from "./held-chats";
 import { localRecordsLayout } from "./local-layout";
+import { isArrivingWords } from "../records/arriving-words";
 import {
   type CopiedKind,
   type CopyWrite,
@@ -603,11 +604,15 @@ export function runCopier(
         },
         { makes },
       ),
-      watchGroups(local.chatsDir, (groups) => {
-        for (const chat of rowsRead ? groups : []) {
-          void chats.sendGroup(chat).catch(() => undefined);
-        }
-      }),
+      watchGroups(
+        local.chatsDir,
+        (groups) => {
+          for (const chat of rowsRead ? groups : []) {
+            void chats.sendGroup(chat).catch(() => undefined);
+          }
+        },
+        { passesOver: isArrivingWords },
+      ),
       // Every write of this device's files in the local copy, a synced
       // store's, the activity log's or a whole file's, is sent from here:
       // no writer has to say it wrote.

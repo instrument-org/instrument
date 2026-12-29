@@ -115,6 +115,21 @@ function bashCall(
   });
 }
 
+/** The words of the reply under way as they stream in. */
+function arrivingWords(text: string): SessionMessagePart.TextPart {
+  return {
+    metadata: {
+      createdAt: at(4),
+      id: partId(4),
+      messageId: messageId(2),
+      sessionId: chatSession,
+    },
+    state: "streaming",
+    text,
+    type: "text",
+  };
+}
+
 /** A chat with its session started and an assistant reply under way. */
 async function replyUnderWay(service = records.service) {
   await service.startSession(CHAT, { createdAt: at(0), id: chatSession });
@@ -481,6 +496,59 @@ describe("ChatRecords", () => {
     await next.dispose();
 
     expect(await foldedFromDisk()).toEqual(again.chat);
+  });
+
+  it("writes the words a reply had reached as a process of this device died", async () => {
+    const file = path.join(records.dirOf(CHAT), "arriving.json");
+    await replyUnderWay();
+    const live = records.service.live(CHAT, chatSession);
+    live.setPart(arrivingWords("One two "));
+    await vi.waitFor(() => fs.access(file), { timeout: 5000 });
+
+    // The process that dies says no more, and the next opens the chat.
+    const next = new ChatRecords({
+      app: "0.0.0-test",
+      device: DEVICE_A,
+      dirOf: records.dirOf,
+      fsync: false,
+    });
+    onTestFinished(() => next.dispose());
+    const reply = (await next.read(CHAT)).chat.sessions[0]?.messages[1];
+    expect(reply?.role === "assistant" && reply.metadata.finishReason).toBe(
+      "aborted",
+    );
+    expect(reply?.parts).toMatchObject([{ state: "done", text: "One two" }]);
+    await vi.waitFor(() => expect(fs.access(file)).rejects.toThrow());
+    expect(
+      (await foldedFromDisk()).sessions[0]?.messages[1]?.parts,
+    ).toMatchObject([{ state: "done", text: "One two" }]);
+  });
+
+  it("takes the arriving words off the disk once the reply has them whole", async () => {
+    const file = path.join(records.dirOf(CHAT), "arriving.json");
+    await replyUnderWay();
+    const live = records.service.live(CHAT, chatSession);
+    live.setPart(arrivingWords("One"));
+    await vi.waitFor(() => fs.access(file), { timeout: 5000 });
+    await live.settle(
+      textPart(chatSession, messageId(2), partId(4), "One two", at(4)),
+    );
+    // As one left by a process that died before taking it off.
+    const left = await fs.readFile(file, "utf8");
+    await vi.waitFor(() => expect(fs.access(file)).rejects.toThrow(), {
+      timeout: 5000,
+    });
+    await fs.writeFile(file, left);
+    const next = new ChatRecords({
+      app: "0.0.0-test",
+      device: DEVICE_A,
+      dirOf: records.dirOf,
+      fsync: false,
+    });
+    onTestFinished(() => next.dispose());
+    expect(
+      (await next.read(CHAT)).chat.sessions[0]?.messages[1]?.parts,
+    ).toMatchObject([{ text: "One two" }]);
   });
 
   it("says chats restarted on what a run since this launch left in flight", async () => {

@@ -31,6 +31,11 @@ import { recordChanged, recordMessageChanged } from "../record-changes";
 import { recordsDir } from "../record-folders";
 import { workspacePlaces } from "../workspace-places";
 import { isArriving } from "./arriving";
+import {
+  ArrivingWords,
+  readArrivingWords,
+  removeArrivingWords,
+} from "./arriving-words";
 import { blobPath, readBlobPromptly, writeBlob } from "./blobs";
 import { type DeviceId } from "./device-id";
 import { writingChatRecords } from "./installed-records";
@@ -333,6 +338,8 @@ interface LiveThrottle {
 export class ChatRecords {
   readonly device: DeviceId;
   readonly #app: string;
+  /** The words each chat's replies have still arriving, on disk (`arriving-words.ts`). */
+  #arriving = new Map<ChatId, ArrivingWords>();
   #chats = new Map<ChatId, ChatEntry>();
   readonly #dirOf: (chatId: ChatId) => string;
   #disposed = false;
@@ -468,6 +475,9 @@ export class ChatRecords {
    * folds the chat again from its folder.
    */
   async close(chatId: ChatId): Promise<void> {
+    const arriving = this.#arriving.get(chatId);
+    this.#arriving.delete(chatId);
+    const arrivingStopped = arriving?.stop();
     this.#live.delete(chatId);
     this.#stopThrottles(chatId);
     const entry = this.#chats.get(chatId);
@@ -477,6 +487,7 @@ export class ChatRecords {
       await settled(chat);
       await this.#commitAll(chat);
     }
+    await arrivingStopped;
   }
 
   /**
@@ -498,9 +509,12 @@ export class ChatRecords {
     for (const chatId of this.#live.keys()) {
       this.#stopThrottles(chatId);
     }
+    const arriving = [...this.#arriving.values()].map((words) => words.stop());
+    this.#arriving.clear();
     this.#live.clear();
     const entries = [...this.#chats.values()];
     this.#chats.clear();
+    await Promise.all(arriving);
     await Promise.all(
       entries.map(async (entry) => {
         const chat = await onceFolded(entry);
@@ -1236,6 +1250,7 @@ export class ChatRecords {
         for (const id of ended) {
           this.#liveChanged(chatId, sessionId, id);
         }
+        this.#arriving.get(chatId)?.changed();
         // Whatever arrived and never settled is written as the turn left it,
         // so a reply cut off mid-word is still a reply the person can read.
         const cutOff = held.flatMap((part) => {
@@ -1274,6 +1289,7 @@ export class ChatRecords {
         }
         turn().parts.set(part.metadata.id, part);
         this.#liveChanged(chatId, sessionId, part.metadata.messageId);
+        this.#wordsArriving(chatId).changed();
       },
       settle: (part) =>
         this.#with(chatId, (chat) => {
@@ -1284,6 +1300,7 @@ export class ChatRecords {
           if (state && !state.message && state.parts.size === 0) {
             drop();
           }
+          this.#arriving.get(chatId)?.changed();
           return written;
         }),
     };
@@ -1853,6 +1870,7 @@ export class ChatRecords {
   async #load(chatId: ChatId, entry: ChatEntry): Promise<OpenChat> {
     const dir = this.#dirOf(chatId);
     const fold = await this.#foldFiles(dir);
+    const words = this.#swept.has(chatId) ? [] : await readArrivingWords(dir);
     const chat: OpenChat = {
       catchingUp: new Map(),
       chains: new Map(),
@@ -1870,7 +1888,7 @@ export class ChatRecords {
     entry.open = chat;
     if (!this.#swept.has(chatId)) {
       this.#swept.add(chatId);
-      this.#sweep(chat);
+      this.#sweep(chat, words);
     }
     this.#trim();
     return chat;
@@ -1879,7 +1897,8 @@ export class ChatRecords {
   /**
    * Settles what a process of this device's that is gone left in flight in
    * each session: the calls in its newest reply that never finished, as
-   * interrupted, the reply itself, as cut off, by the app closing or, for a
+   * interrupted, the words it still had arriving (`words`), done where they
+   * stopped, the reply itself, as cut off, by the app closing or, for a
    * reply since this launch (`launchedAt`), by chats restarting, and the
    * turn, as ended by that. A turn that left neither (`unmarkedCutOff`) is
    * given an empty reply cut off the same way, so whatever reads the
@@ -1893,14 +1912,16 @@ export class ChatRecords {
    * its line and its words': it goes from the session, so its draft, which
    * still has them, reads as not sent.
    */
-  #sweep(chat: OpenChat): void {
+  #sweep(chat: OpenChat, words: SessionMessagePart.Type[]): void {
     const now = this.#now();
     const cutOff: StoreId.Session[] = [];
     const settling: Promise<void>[] = [];
     // Each write makes the chat's folder where there is none, so a path that
     // is missing means the folder was moved out meanwhile, as another device's
     // delete of the chat does (`records-copy.ts`), and nothing is left to settle.
+    let isAllWritten = true;
     const onUnwritten = (error: unknown) => {
+      isAllWritten = false;
       if (!isMissing(error)) {
         this.#onError(error);
       }
@@ -1988,6 +2009,16 @@ export class ChatRecords {
       }
       if (message.metadata.finishedAt === undefined) {
         wasCutOff = true;
+        for (const arrived of words) {
+          const part =
+            arrived.metadata.messageId === message.id &&
+            !parts.some(({ metadata }) => metadata.id === arrived.metadata.id)
+              ? asCutOff(arrived, now)
+              : undefined;
+          if (part) {
+            settling.push(this.#part(chat, part, false).catch(onUnwritten));
+          }
+        }
         settling.push(
           this.#message(
             chat,
@@ -2061,6 +2092,11 @@ export class ChatRecords {
       // With that turn ended, a message that waited behind it reads as one
       // whose own turn never began.
       settleUnmarked(id);
+    }
+    if (words.length > 0) {
+      void Promise.all(settling)
+        .then(() => (isAllWritten ? removeArrivingWords(chat.dir) : undefined))
+        .catch(this.#onError);
     }
     if (cutOff.length > 0) {
       void Promise.all(settling).then(() => {
@@ -2150,6 +2186,20 @@ export class ChatRecords {
         },
       ]),
     );
+  }
+
+  #wordsArriving(chatId: ChatId): ArrivingWords {
+    const existing = this.#arriving.get(chatId);
+    if (existing) {
+      return existing;
+    }
+    const arriving = new ArrivingWords(this.#dirOf(chatId), () =>
+      [...(this.#live.get(chatId)?.values() ?? [])].flatMap(({ parts }) =>
+        [...parts.values()].filter(isWords),
+      ),
+    );
+    this.#arriving.set(chatId, arriving);
+    return arriving;
   }
 
   /** Says a turn in memory changed, at most once per `LIVE_PUBLISH_MS` per session. */
@@ -2336,6 +2386,11 @@ function startOf(session: FoldedSession): SessionStart {
     ...(session.handle !== undefined && { handle: session.handle }),
     ...(session.startedAs !== undefined && { startedAs: session.startedAs }),
   };
+}
+
+/** Whether a part is words the person reads as they arrive: a reply's, or its thinking. */
+function isWords(part: SessionMessagePart.Type): boolean {
+  return part.type === "text" || part.type === "reasoning";
 }
 
 /**

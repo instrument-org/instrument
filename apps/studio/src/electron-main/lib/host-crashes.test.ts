@@ -943,7 +943,7 @@ class Round {
         const undo = offer;
         if (undo !== undefined && this.#random.chance(0.7)) {
           this.#mark(chat.deleted, false, `undo the delete of ${at}`, () =>
-            window_.chats.undoDelete({ offer: undo }),
+            window_.chats.undoDelete({ chats: [chat.id], offer: undo }),
           );
         }
       },

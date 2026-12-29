@@ -54,9 +54,10 @@ const records = new Map<number, SoundRecord>();
  * Sets a new guest's sound and follows it. It starts muted: an agent drives a
  * page, often while nobody is looking, and its CDP clicks count as the user
  * gesture a page needs to start sound, so a page plays aloud only once a
- * person uses it, opens it from the window or goes back to its tab, or an
- * agent unmutes it on purpose. A tab the person muted is still muted by them,
- * and one that moved from another window sounds as it did there.
+ * person uses it, opens it from the window or goes back to its tab, a window
+ * comes up with its tab, or an agent unmutes it on purpose. A tab the person
+ * muted is still muted by them, and one that moved from another window sounds
+ * as it did there.
  */
 export function startSound(contents: WebContents, targetId: BrowserTargetId) {
   const isMutedByPerson = getMutedTabsStore().get("targets").includes(targetId);
@@ -97,7 +98,8 @@ export function startSound(contents: WebContents, targetId: BrowserTargetId) {
 
 /**
  * The person went back to a tab whose guest is gone, after a restart, a crash
- * or a discard: the guest that comes up for it may play sound from its start.
+ * or a discard, or a window came up with the tab at launch: the guest that
+ * comes up for it may play sound from its start.
  */
 export function hearOnReturn(targetId: BrowserTargetId) {
   returnedAt.set(targetId, Date.now());

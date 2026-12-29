@@ -1286,14 +1286,27 @@ const allowPageSound = base
   });
 
 /**
- * Lets the page of a tab the person went back to play sound as it comes up.
+ * Lets the page of a tab the person went back to, or that a window came up
+ * with, play sound as it comes up. A page some window already has is moving to
+ * a new one rather than restored, and keeps the sound it had (`carrySound`).
  * A window drawing a tab just opened asks for its guest too, and that one's
  * sound is the open's to say (`TabGuestOpen`), so it is left alone.
  */
 const hearPageOnReturn = base
-  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .input(
+    z.object({
+      reason: z.enum(["restore", "return"]),
+      targetId: BrowserTargetIdSchema,
+    }),
+  )
   .handler(({ context, input }) => {
+    const isMoving =
+      input.reason === "restore" &&
+      getAppWindows().some(({ webContents }) =>
+        isForHost(webContents.id, input.targetId),
+      );
     if (
+      !isMoving &&
       !isForHost(context.webContentsId, input.targetId) &&
       !isGuestOnTheWay(input.targetId)
     ) {

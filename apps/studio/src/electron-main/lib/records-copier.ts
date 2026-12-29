@@ -4,6 +4,7 @@ import {
   spawnCopier,
 } from "@instrument-org/workspace/local-records";
 import { APP_NAME } from "@instrument-org/shared";
+import { ForwardedException } from "@instrument-org/shared/exceptions";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { app } from "electron";
 import ms from "ms";
@@ -11,7 +12,7 @@ import path from "node:path";
 
 import { threadPoolEnv } from "@/electron-main/thread-pool";
 import { logger } from "./electron-logger";
-import { captureServerException } from "./capture-server-exception";
+import { captureFor, captureServerException } from "./capture-server-exception";
 import { workspaceMachineDir } from "./get-workspace-folder";
 import { recordsCopierLauncherPath } from "./mac-native";
 import { clearProblemsUntil } from "./problem-reports";
@@ -78,6 +79,12 @@ export function startRecordsCopier({
     },
     onNote: (message) => {
       logger.info(`Records copier: ${message}`);
+    },
+    onUncaught: ({ error, ...context }) => {
+      captureFor("workspace")(new ForwardedException(error, "main"), {
+        ...context,
+        handled: false,
+      });
     },
   });
   logSyncMilestones(client);

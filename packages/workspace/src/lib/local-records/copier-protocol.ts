@@ -1,3 +1,7 @@
+import {
+  EventContextsSchema,
+  SerializedErrorSchema,
+} from "@instrument-org/shared/exceptions";
 import { z } from "zod";
 
 /**
@@ -87,6 +91,16 @@ const CopyStatusSchema = z.object({
 });
 export type CopyStatus = z.output<typeof CopyStatusSchema>;
 
+/** An error nothing in the copier caught, as main records it. */
+const UncaughtSchema = z.object({
+  error: SerializedErrorSchema,
+  /** How many more of it went unsent since the last one sent. */
+  heldBack: z.number(),
+  mechanism: z.enum(["uncaughtException", "unhandledRejection"]),
+  process: EventContextsSchema.shape.process,
+});
+export type CopierUncaught = z.output<typeof UncaughtSchema>;
+
 export const FromCopierSchema = z.discriminatedUnion("t", [
   /** The answer to a call: its value, or why it failed. */
   z.object({
@@ -107,8 +121,12 @@ export const FromCopierSchema = z.discriminatedUnion("t", [
   z.object({ status: CopyStatusSchema, t: z.literal("status") }),
   /** What the copier has to say of its work, for main's log. */
   z.object({ message: z.string(), t: z.literal("note") }),
-  /** A failure the copier met, for main's log. */
-  z.object({ message: z.string(), t: z.literal("error") }),
+  /** A failure the copier met, for main's log; `uncaught` for one nothing in it caught, which main records. */
+  z.object({
+    message: z.string(),
+    t: z.literal("error"),
+    uncaught: UncaughtSchema.optional(),
+  }),
 ]);
 export type FromCopier = z.output<typeof FromCopierSchema>;
 

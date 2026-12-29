@@ -98,7 +98,7 @@ export const EventContextsSchema = z.object({
   process: z.object({
     /**
      * Which process, where it is not main or a window: `workspace-host`,
-     * `bash-worker`. Apart from the event's own `process`, whose values
+     * `bash-worker`, `records-copier`. Apart from the event's own `process`, whose values
      * every build and the reports service read as a closed list.
      */
     name: z.string().optional(),

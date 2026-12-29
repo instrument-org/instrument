@@ -148,6 +148,8 @@ type MacModule = MacAsyncCalls & {
   setWakeOnlyAreas?: (windowNumber: number, sides: number[]) => boolean;
   /** Missing from a module built before it had the call. */
   watchKeyValueStore?: (heard: (json: string) => void) => boolean;
+  /** Missing from a module built before it had the call. */
+  watchPresses?: (heard: (json: string) => void) => boolean;
 };
 
 /** What a function of the module answers when it could not do what it was asked. */
@@ -1038,6 +1040,30 @@ export async function saveNotice(
       JSON.stringify(fields),
     )) ?? { unavailable: true }
   );
+}
+
+const PressSchema = z.object({
+  at: z.number(),
+  isFront: z.boolean(),
+  /** It only brought the window forward (`macSetWakeOnlyAreas`). */
+  isWakeOnly: z.boolean(),
+  view: z.string(),
+  windowNumber: z.number(),
+  x: z.number(),
+  y: z.number(),
+});
+
+/**
+ * Hears each press of the main button on a window of the app as macOS gives
+ * it to the app, before Chromium sees it, for as long as the app runs. Hears
+ * nothing off macOS and in a build without the module.
+ */
+export function watchPresses(
+  heard: (press: z.output<typeof PressSchema>) => void,
+): void {
+  loadModule()?.watchPresses?.((json) => {
+    heard(PressSchema.parse(JSON.parse(json)));
+  });
 }
 
 const KeyValueStoreNewsSchema = z.object({

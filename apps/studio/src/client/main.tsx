@@ -21,6 +21,7 @@ import { reportClosedRPCPort } from "./lib/report-closed-rpc-port";
 import { watchLayoutShifts } from "./lib/layout-shifts";
 import { watchScrollFades } from "./lib/scroll-fades";
 import { watchSlowChatOpens } from "./lib/slow-chat-opens";
+import { watchMissedPresses } from "./lib/missed-presses";
 import { watchSlowFrames } from "./lib/slow-frames";
 import { initDebugRpcBridge } from "./lib/debug-rpc-bridge";
 import { initStudioDrive } from "./lib/studio-drive";
@@ -82,6 +83,7 @@ function start() {
     // The window's tabs, for driving scripts.
     initStudioDrive();
     watchLayoutShifts();
+    watchMissedPresses(new AbortController().signal);
     const frames = watchSlowFrames();
     const store = getDefaultStore();
     watchSlowChatOpens({

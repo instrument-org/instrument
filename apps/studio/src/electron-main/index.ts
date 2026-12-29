@@ -170,6 +170,7 @@ import { startNetworkStatus } from "./lib/network-status";
 import { platformApiQueryClient } from "./platform-api/client";
 import { initializeRPC } from "./rpc/initialize";
 import { freezeMainOnSignal, startFreezeWatchdog } from "./lib/freeze-watchdog";
+import { startSystemPresses } from "./lib/system-presses";
 import { noteLoadAfterStall } from "./lib/load-note";
 import {
   noteAppInFront,
@@ -610,6 +611,7 @@ async function bootstrapPrimaryInstance() {
   registerFileDragHandler();
 
   const freezeWatchdog = startFreezeWatchdog();
+  startSystemPresses();
   watchMainThreadStalls({
     onStall: noteLoadAfterStall,
     onTick: freezeWatchdog.beat,

@@ -1,3 +1,4 @@
+import { type SystemPress } from "@/shared/system-press";
 import { type GettingStartedGroups } from "@/shared/getting-started";
 import { type MediaModelReset } from "@/shared/media-model";
 import { type MenuActionId } from "@/shared/menu-actions";
@@ -263,6 +264,8 @@ interface PublisherEvents {
   // does what the picked one says.
   "window.open-menu-link": { id: LinkMenuRowId; webContentsId: number };
   "window.state-changed": null;
+  // macOS gave a window a press of the main button.
+  "window.system-press": { press: SystemPress; webContentsId: number };
   // Main built the window's menu again.
   "menu.updated": null;
 }

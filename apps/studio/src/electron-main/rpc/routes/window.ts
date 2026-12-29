@@ -58,6 +58,7 @@ import {
 import { RECENT_CHATS_KEY } from "@/shared/kept-state";
 import { SlowChatOpenSchema } from "@/shared/slow-chat-open";
 import { SlowFramesSchema } from "@/shared/slow-frames";
+import { PressesOffBySchema, SystemPressSchema } from "@/shared/system-press";
 import { LayoutShiftsSchema } from "@/shared/layout-shifts";
 import { SlowInteractionsSchema } from "@/shared/slow-interactions";
 import {
@@ -153,6 +154,17 @@ const events = {
     )) {
       if (webContentsId === context.webContentsId) {
         yield { id };
+      }
+    }
+  }),
+  /** Each press macOS gave this window, for it to say which it never heard. */
+  systemPress: base.handler(async function* ({ context, signal }) {
+    for await (const { press, webContentsId } of publisher.subscribe(
+      "window.system-press",
+      { signal },
+    )) {
+      if (webContentsId === context.webContentsId) {
+        yield press;
       }
     }
   }),
@@ -378,6 +390,27 @@ const noteSlowInteractions = base
 const noteLayoutShifts = base.input(LayoutShiftsSchema).handler(({ input }) => {
   logLayoutShifts(input);
 });
+
+/**
+ * A press on the asking window that did nothing (`missed-presses.ts`).
+ * See docs/follow-ups/presses-that-do-nothing.md.
+ */
+const pressLog = createScopedLogger("presses");
+const noteMissedPress = base
+  .input(
+    z.object({
+      offBy: PressesOffBySchema,
+      /** The control under it, by role or tag and the app's own marks, never its words. */
+      on: z.string().max(80).optional(),
+      press: SystemPressSchema,
+      wasHeard: z.boolean(),
+    }),
+  )
+  .handler(({ input: { offBy, on, press, wasHeard } }) => {
+    pressLog.warn(
+      `press did nothing heard=${String(wasHeard)} offBy=${offBy} at=${Math.round(press.x)},${Math.round(press.y)} view=${press.view} front=${String(press.isFront)}${on ? ` on=${on}` : ""}`,
+    );
+  });
 
 /** This window's answer to a `listChat` command: the chat is in a tab group. */
 const phoneChatListed = base
@@ -614,6 +647,7 @@ export const window = {
   noteDrawn,
   noteLayoutShifts,
   noteMenuActions,
+  noteMissedPress,
   noteWakeOnlyAreas,
   noteSlowChatOpen,
   noteSlowFrames,

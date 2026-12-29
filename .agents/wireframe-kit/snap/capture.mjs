@@ -342,7 +342,7 @@ export const STATES = {
   },
   apps: {
     about: "The Apps page.",
-    themes: ["light"],
+    themes: ["light", "dark"],
     run: async (h) => h.go("/apps", 1400),
   },
   feedback: {

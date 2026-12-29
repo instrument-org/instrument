@@ -7,7 +7,10 @@ import { expect, it } from "vitest";
 
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { runWindowCommand } from "./use-window-commands";
+import { groupLayoutOf } from "@/shared/window/tab-model";
 import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
+
+const CHAT = "/chats/2026-12-04-garden";
 
 /** The group up, by its key. */
 function up() {
@@ -99,4 +102,71 @@ it("opens a built-in page as a tab of the group up, and only Settings and Help a
   await settled();
   expect(up()).toBe(projects);
   expect(hrefsIn(projects)).toEqual(["/projects"]);
+});
+
+/** Each side's screen tabs in the group up, its up tab starred and the side with the keyboard marked. */
+function sidesUp() {
+  const layout = groupLayoutOf(
+    getDefaultStore().get(windowTabsAtom),
+    up() ?? "",
+  );
+  return layout.sides.map(
+    (side, index) =>
+      `${index === layout.focused ? "⌨ " : ""}${side.tabs
+        .map(
+          (tab) =>
+            `${tab.kind === "screen" ? tab.href : tab.kind}${tab.id === side.up ? "*" : ""}`,
+        )
+        .join(" ")}`,
+  );
+}
+
+it("opens a built-in page on the side of a split with the keyboard, though the other side has it", async () => {
+  await renderAppWindow();
+  window.__studioDrive?.goto("/bookmarks");
+  await settled();
+  runWindowCommand("newTabInSplit");
+  await settled();
+  openBuiltInPage("/apps");
+  await settled();
+  const right = sidesUp()[1];
+  expect(right).toContain("⌨");
+  expect(right).toContain("/apps*");
+
+  runWindowCommand("focusLeftSide");
+  await settled();
+  openBuiltInPage("/apps");
+  await settled();
+  expect(sidesUp()).toEqual(["⌨ /bookmarks /apps*", right?.replace("⌨ ", "")]);
+
+  // Asked for again there, the one on this side comes forward.
+  window.__studioDrive?.goto("/bookmarks");
+  await settled();
+  openBuiltInPage("/extensions");
+  await settled();
+  openBuiltInPage("/bookmarks");
+  await settled();
+  expect(sidesUp()[0]).toBe("⌨ /bookmarks* /extensions /apps");
+});
+
+it("opens a built-in page beside a chat alone", async () => {
+  await renderAppWindow();
+  window.__studioDrive?.goto(CHAT);
+  await settled();
+  openBuiltInPage("/activity");
+  await settled();
+  expect(sidesUp()).toEqual([`${CHAT}*`, "⌨ /activity*"]);
+});
+
+it("brings a built-in page behind a chat alone up beside the chat", async () => {
+  await renderAppWindow();
+  window.__studioDrive?.goto("/activity");
+  await settled();
+  window.__studioDrive?.goto(CHAT, { newTab: true });
+  await settled();
+  expect(sidesUp()).toEqual([`⌨ /activity ${CHAT}*`]);
+
+  openBuiltInPage("/activity");
+  await settled();
+  expect(sidesUp()).toEqual([`${CHAT}*`, "⌨ /activity*"]);
 });

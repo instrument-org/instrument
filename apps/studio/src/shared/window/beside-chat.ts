@@ -144,23 +144,25 @@ export function panelPickBeside(
 }
 
 /**
- * Whether a pick (`OpenFrom` `pick`) over a tab goes across from it rather
- * than in its place: over a chat's tab, anything but a chat, so the chat
- * stays on screen; over a new chat written in (`isWrittenNewTab`), anything,
- * so what was written stays in view.
+ * Whether a pick (`OpenFrom` `pick`) over a tab leaves it as it is rather
+ * than going in its place: over a chat's or a task's tab, anything but a
+ * chat; over a new chat written in (`isWrittenNewTab`), anything. It opens
+ * across from a tab alone, and in a split as a new tab on that tab's side.
  */
-export function pickGoesAcross(tab: WindowTab, opens: ClickOpens): boolean {
-  return isWrittenNewTab(tab) || (isChatTab(tab) && opens !== "chat");
+export function pickKeepsTab(tab: WindowTab, opens: ClickOpens): boolean {
+  return (
+    isWrittenNewTab(tab) || (pageTypeOf(tab) === "chat" && opens !== "chat")
+  );
 }
 
 /**
  * Whether a plain pick in ⌘K of a chat open in no tab group opens it as a
  * tab group of its own rather than over the tab up (`tab`), so what was up
  * stays where it was: over anything but a new tab. A blank new tab gives
- * its place, and a new chat written in keeps it across (`pickGoesAcross`).
+ * its place, and a new chat written in keeps it (`pickKeepsTab`).
  */
 export function chatPickMakesGroup(tab: undefined | WindowTab): boolean {
-  return tab !== undefined && !isHomeTab(tab) && !pickGoesAcross(tab, "chat");
+  return tab !== undefined && !isHomeTab(tab) && !pickKeepsTab(tab, "chat");
 }
 
 /**
@@ -336,6 +338,8 @@ function onlyHomeTab(tabs: readonly WindowTab[]): WindowTab | undefined {
  *
  * A folder on the right side opens what it names on its own side instead,
  * right after it, so what is on the left (a chat, most often) stays in view.
+ * So does a page that lists things to open, on either side, while a chat it
+ * did not open (`replaces`) is up across from it.
  */
 function personPlacementOf(
   layout: GroupLayout,
@@ -346,22 +350,31 @@ function personPlacementOf(
   }: Pick<BesideAsk, "chatTab" | "replaces"> & { gesture: ChatGesture },
   opening: WindowTab,
 ): BesidePlacement {
-  const asking = layout.sides[1]?.tabs.find((tab) => tab.id === chatTab);
-  if (asking !== undefined && pageTypeOf(asking) === "folder") {
+  const own = sideIndexOf(layout, chatTab) ?? 0;
+  const asking = layout.sides[own]?.tabs.find((tab) => tab.id === chatTab);
+  const across = acrossFrom(layout, chatTab);
+  const upAcross = across.tabs.find((tab) => tab.id === across.up);
+  const type = asking === undefined ? undefined : pageTypeOf(asking);
+  if (
+    (type === "folder" && own === 1) ||
+    (type === "list" &&
+      upAcross !== undefined &&
+      upAcross.id !== replaces &&
+      pageTypeOf(upAcross) === "chat")
+  ) {
     const same =
       gesture === "click"
-        ? layout.sides[1]?.tabs.find((tab) => tabsShowSame(tab, opening))
+        ? layout.sides[own]?.tabs.find((tab) => tabsShowSame(tab, opening))
         : undefined;
     return same === undefined
       ? {
           after: chatTab,
           front: gesture !== "background",
           kind: "insert",
-          side: 1,
+          side: own,
         }
       : { kind: "show", tab: same.id };
   }
-  const across = acrossFrom(layout, chatTab);
   if (gesture === "background") {
     return layout.sides.length === 1
       ? { after: chatTab, front: false, kind: "insert", side: 0 }

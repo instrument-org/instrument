@@ -1,6 +1,6 @@
 import { BROWSER_HREF, type WindowTab } from "./window-tab";
 import { fileHref, folderHref } from "@/shared/computer-href";
-import { ChatIdSchema } from "@instrument-org/workspace/client";
+import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -15,13 +15,14 @@ import {
   pageTypeOf,
   chatPickMakesGroup,
   panelPickBeside,
-  pickGoesAcross,
+  pickKeepsTab,
   previousOpenedIn,
   sideAcrossFromChat,
   sideAcrossFromChatUp,
 } from "./beside-chat";
 import { backToOpenerOf, groupLayoutOf, type WindowTabs } from "./tab-model";
 import { chatHref, newChatHref } from "./window-href";
+import { taskHref } from "@/client/components/window/tab-location";
 
 const CHAT = ChatIdSchema.parse("2026-11-14-renewals");
 const G = "group:one";
@@ -694,6 +695,29 @@ describe("a file opened from a folder", () => {
   });
 });
 
+describe("something opened from History beside a chat", () => {
+  const history = screenAt("/activity");
+  const fromHistory: BesideAsk = { chatTab: history.id, gesture: "click" };
+  const tabsBySide = (state: WindowTabs) =>
+    groupLayoutOf(state, G).sides.map((side) =>
+      side.tabs.map((tab) => `${tab.id}${tab.id === side.up ? "*" : ""}`),
+    );
+  const besideChat = windowOf([chatTab, onRight(history)], history.id, "chat");
+
+  it("opens on History's side, leaving the chat in view", () => {
+    const { state } = openBesideChat(besideChat, page("doc"), fromHistory);
+    expect(tabsBySide(state)).toEqual([["chat*"], [history.id, "doc*"]]);
+  });
+
+  it("takes the place of the chat History opened there itself", () => {
+    const { state } = openBesideChat(besideChat, page("doc"), {
+      ...fromHistory,
+      replaces: "chat",
+    });
+    expect(tabsBySide(state)).toEqual([["doc*"], [`${history.id}*`]]);
+  });
+});
+
 const OTHER_CHAT = ChatIdSchema.parse("2026-11-15-pricing");
 const NOTES = "/Users/mac-user/notes.md";
 
@@ -1039,8 +1063,8 @@ describe("a side panel pick", () => {
 
 describe("a pick over a tab", () => {
   it.each<[string, WindowTab, "chat" | "web", boolean]>([
-    ["of a site over a chat goes across", chatTab, "web", true],
-    ["of a chat over a chat stays in place", chatTab, "chat", false],
+    ["of a site over a chat keeps the chat", chatTab, "web", true],
+    ["of a chat over a chat takes its place", chatTab, "chat", false],
     [
       "of a site over a blank new tab stays in place",
       newTab("n"),
@@ -1048,13 +1072,19 @@ describe("a pick over a tab", () => {
       false,
     ],
     [
-      "of a chat over a new tab written in goes across",
+      "of a chat over a new tab written in keeps what was written",
       newTab("n", undefined, "draft-1"),
       "chat",
       true,
     ],
-  ])("%s", (_label, tab, opens, isAcross) => {
-    expect(pickGoesAcross(tab, opens)).toBe(isAcross);
+    [
+      "of a site over a task keeps the task",
+      screenAt(taskHref(StoreId.newSessionId(), CHAT)),
+      "web",
+      true,
+    ],
+  ])("%s", (_label, tab, opens, keeps) => {
+    expect(pickKeepsTab(tab, opens)).toBe(keeps);
   });
 });
 

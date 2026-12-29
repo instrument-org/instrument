@@ -1631,7 +1631,7 @@ function AppSetUp({
   // waiting on macOS's go-ahead) offers nothing to press.
   const isConnecting = isConnectPressed || isConnectingHere;
   const { openScreen } = useWindow();
-  // One of the Mac's own apps, not set up yet: Connect asks macOS.
+  // One of the Mac's own apps, not set up yet.
   const isMacApp =
     entry?.family === "apple" &&
     entry.interfaces.some((way) => way.format === "mac-app");
@@ -1648,6 +1648,10 @@ function AppSetUp({
   const waitingIn = useAtomValue(signInsWaitingAtom).get(slug)?.where;
   const isWeb = app?.type === "web";
   const isBundled = app?.type === "mcp-local" && app.bundled;
+  // Not Messages or Voice Memos: their first read asks for their folder.
+  const asksMacos = isBundled
+    ? app.asksMacos
+    : app === undefined && isMacApp && entry.asksMacos === true;
   const isFailed = app?.status === "failed";
   const failure = isFailed
     ? app.connection?.ended === "refused"
@@ -1782,7 +1786,7 @@ function AppSetUp({
     : isFailed
       ? keyRefused
         ? `${name} didn’t accept the ${several ? `${keyName}s` : keyName}`
-        : isBundled
+        : asksMacos
           ? macAppPermission(name).need
           : `${name} didn’t connect`
       : asksForKey
@@ -1828,10 +1832,12 @@ function AppSetUp({
       )
     ) : failure === "refused" ? (
       `${name} won’t let Instrument connect directly, but it can look for another way.`
-    ) : isFailed && isBundled ? (
+    ) : isFailed && asksMacos ? (
       `${macAppPermission(name).turnOn}, then try again.`
-    ) : isFailed ? (
+    ) : isFailed && !isBundled ? (
       "Try again, or let Instrument look for another way."
+    ) : isFailed ? (
+      "Try connecting it again."
     ) : app?.status === "stale" ? (
       "Try again to connect it as it is now."
     ) : elsewhere !== undefined ? (
@@ -1842,7 +1848,7 @@ function AppSetUp({
     ) : app?.status === "needs-sign-in" &&
       app.connection?.connectedAt !== undefined ? (
       `You’ve been signed out of ${name}.`
-    ) : isBundled || (app === undefined && isMacApp) ? (
+    ) : asksMacos ? (
       macAppAccessLine(name)
     ) : (
       gets
@@ -1990,16 +1996,20 @@ function AppSetUp({
             runs
           ) : isBundled && isFailed ? (
             <div className="flex items-center gap-1.5">
-              <Button
-                onClick={() => {
-                  openPrivacySettings.mutate({ pane: privacyPaneForApp(name) });
-                }}
-                size="sm"
-                variant="outline"
-              >
-                {/* oxlint-disable-next-line studio/no-os-words -- a Mac app's page shows only on a Mac */}
-                Open System Settings
-              </Button>
+              {asksMacos ? (
+                <Button
+                  onClick={() => {
+                    openPrivacySettings.mutate({
+                      pane: privacyPaneForApp(name),
+                    });
+                  }}
+                  size="sm"
+                  variant="outline"
+                >
+                  {/* oxlint-disable-next-line studio/no-os-words -- a Mac app's page shows only on a Mac */}
+                  Open System Settings
+                </Button>
+              ) : null}
               <ConnectControls
                 kind="run"
                 label="Try again"

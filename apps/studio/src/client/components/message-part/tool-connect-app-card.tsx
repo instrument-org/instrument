@@ -578,7 +578,7 @@ function rowLine(
       const app = appOf(row.slug);
       return connection?.keyRefused
         ? `${row.name} didn’t accept ${(app?.keys.length ?? 0) > 1 ? "these keys" : "this key"}.`
-        : app?.type === "mcp-local" && app.bundled
+        : app?.type === "mcp-local" && app.asksMacos
           ? `${macAppPermission(row.name).turnOn}, then connect again.`
           : `${row.name} didn’t connect.`;
     }
@@ -766,7 +766,7 @@ function ConnectRow({
     actionable && kind === "run" && runs !== undefined
       ? app?.type === "mcp-local" && app.bundled
         ? // macOS asks once, so a failed row's own line says where to turn it on.
-          status === "failed"
+          status === "failed" || !app.asksMacos
           ? undefined
           : macAppAccessLine(row.name)
         : [

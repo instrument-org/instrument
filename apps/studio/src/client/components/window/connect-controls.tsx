@@ -72,7 +72,7 @@ const SITE_BOX_BUTTONS =
 /**
  * What allowing an app's server on this computer does, as the card asking
  * for the go-ahead says it: `runs` names the server, and one inside the
- * app itself (`inApp`) has nothing to install.
+ * app itself or inside Instrument (`inApp`) has nothing to install.
  */
 export function localServerLine({
   inApp,

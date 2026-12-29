@@ -788,23 +788,33 @@ describe("Music", () => {
     expect(scripts).toEqual([]);
   });
 
-  // Playback controls Music under Automation, a permission apart from the
-  // library's, so the refusal names it.
-  it("names Automation when macOS refuses playback", async () => {
-    const { backend } = recording({
-      exitCode: 1,
-      stderr:
-        "execution error: Not authorized to send Apple events to Music. (-1743)",
-      stdout: "",
-    });
-    const client = await connect("apple-music", backend);
-    const result = await client.callTool({ arguments: {}, name: "pause" });
-    expect(macosRefusalIn(result._meta)).toEqual({
-      automation: true,
-      bundleId: "com.apple.Music",
-      reason: "denied",
-    });
-  });
+  // Playback controls Music, and sending controls Messages, under
+  // Automation, a permission apart from the data's, so the refusal names it.
+  it.each([
+    ["apple-music", "com.apple.Music", "pause", {}],
+    [
+      "apple-messages",
+      "com.apple.MobileSMS",
+      "send_message",
+      { text: "On my way", to: "+16155550100" },
+    ],
+  ])(
+    "names Automation when macOS refuses %s",
+    async (server, bundleId, name, args) => {
+      const { backend } = recording({
+        exitCode: 1,
+        stderr: "execution error: Not authorized to send Apple events. (-1743)",
+        stdout: "",
+      });
+      const client = await connect(server, backend);
+      const result = await client.callTool({ arguments: args, name });
+      expect(macosRefusalIn(result._meta)).toEqual({
+        automation: true,
+        bundleId,
+        reason: "denied",
+      });
+    },
+  );
 });
 
 describe("a stopped call", () => {

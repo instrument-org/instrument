@@ -11,7 +11,7 @@
       "format": "mac-app",
       "name": "Messages",
       "bundleId": "com.apple.MobileSMS",
-      "limits": "Sending works once the person connects Messages. Past messages are read from Messages' own history, which macOS keeps from every other app until the person chooses the Messages folder on a card in the chat, once, which the first read puts up."
+      "limits": "macOS asks the person whether Instrument may control Messages before the first message is sent; reading doesn't need that. Past messages are read from Messages' own history, which macOS keeps from every other app until the person chooses the Messages folder on a card in the chat, once, which the first read puts up."
     }
   ],
   "macBundleIds": ["com.apple.MobileSMS"],

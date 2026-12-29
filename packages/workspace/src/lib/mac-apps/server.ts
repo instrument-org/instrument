@@ -51,10 +51,12 @@ export function createMacAppServer(
             return {
               _meta: {
                 [MACOS_REFUSAL_META]: {
-                  // Only where the app's data has a setting of its own is
-                  // Automation a second permission to name.
+                  // Only where macOS guards the app's data apart from
+                  // controlling it is Automation a second permission to name.
                   ...(error.automation &&
-                    app.through === "helper" && { automation: true }),
+                    (app.through === "helper" || tool.automation === true) && {
+                      automation: true,
+                    }),
                   bundleId: app.bundleId,
                   reason: error.reason,
                 },

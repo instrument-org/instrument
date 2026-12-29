@@ -33,7 +33,11 @@ import { chatDir, sessionOfChat } from "../record-folders";
 import { workDir } from "../work-dir";
 import { withRaisedAsks } from "../shell-commands/raised-asks";
 import { createMemoryAppsConfig } from "./memory-config";
-import { connectionAsMacosSays, lookAgainAtBundledMacApps } from "./mac-app";
+import {
+  askMacosForBundledApp,
+  connectionAsMacosSays,
+  lookAgainAtBundledMacApps,
+} from "./mac-app";
 import { AppManifestSchema } from "./manifest";
 import { setUpFromDirectory } from "./set-up";
 import { loadApp, readAppGuide } from "./store";
@@ -466,6 +470,36 @@ describe("a call to a Mac app", () => {
     noteMacAppAnswer(PHOTOS, "allowed", { automation: true });
   }, 30_000);
 
+  // Sending controls Messages, which macOS alone is asked about then.
+  it("raises Automation's card before a message is sent", async () => {
+    const asked: unknown[] = [];
+    const chat = await chatWith("mac-app-messages-send", "apple-messages", {
+      macAppAccess: (_app, options) => {
+        asked.push(options);
+        return Promise.resolve("denied");
+      },
+    });
+    const { result } = await chat.exec(
+      `instrument app call apple-messages send_message '{"to": "+16155550100", "text": "On my way"}'`,
+    );
+    expect(result.exitCode).toBe(2);
+    expect(asked).toEqual([{ automation: true, request: false }]);
+    expect(standIn.calls()).toEqual([]);
+    expect(await openPermissionAsks(chat.chatId)).toMatchObject([
+      {
+        automation: true,
+        kind: "app",
+        status: "macos-refused",
+        target: "Messages",
+      },
+    ]);
+    noteMacAppAnswer(
+      { bundleId: "com.apple.MobileSMS", name: "Messages" },
+      "allowed",
+      { automation: true },
+    );
+  }, 30_000);
+
   // Music's playback only controls Music, so macOS is asked about
   // Automation alone, never about the library the reads need.
   it.each([
@@ -704,6 +738,20 @@ describe("a Mac app's connection as macOS says", () => {
       type: "mcp-local",
     });
     expect(await connectionAsMacosSays(fromNpm, connected)).toBe(connected);
+  });
+
+  // Someone who said no to controlling Messages can still read it.
+  it("leaves Messages connected, and asks macOS nothing to connect it", async () => {
+    await macosSays("denied");
+    const messages = AppManifestSchema.parse({
+      auth: { kind: "none" },
+      package: "apple-messages",
+      runtime: "bundled",
+      type: "mcp-local",
+    });
+    expect(await connectionAsMacosSays(messages, connected)).toBe(connected);
+    expect(await askMacosForBundledApp(messages)).toBe("unknown");
+    expect(await askMacosForBundledApp(reminders)).toBe("denied");
   });
 
   it("has every list of apps read again only when macOS's answer moved", async () => {

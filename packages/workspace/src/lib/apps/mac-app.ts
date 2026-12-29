@@ -11,6 +11,7 @@ import {
   macosAppFolderCard,
   noteMacAppAnswer,
 } from "../permissions/macos";
+import { reachedByPermission } from "../permissions/macos-permission-apps";
 import { workspacePlaces } from "../workspace-places";
 import { bundledMacApp, macosRefusalError } from "./bundled-mac-app";
 import type { AppConnection } from "./connection";
@@ -198,6 +199,16 @@ export async function connectionAsMacosSays(
       return connection;
     }
   }
+}
+
+/**
+ * Whether connecting the Mac app the manifest runs the bundled server of has
+ * macOS ask the person. Not for one whose data is in a folder (Messages,
+ * Voice Memos), which the first read asks for, nor for any other app.
+ */
+export function connectingAsksMacos(manifest: AppManifest): boolean {
+  const app = bundledMacApp(manifest);
+  return app !== undefined && reachedByPermission(app);
 }
 
 /** Every app's connection by slug, each as `connectionAsMacosSays` reads it. */

@@ -1054,6 +1054,7 @@ describe("a Mac app waiting on macOS", () => {
   it("is still to connect, with nothing to sign in to", async () => {
     const { onToApps, wrap } = setUp([
       {
+        asksMacos: true,
         authKind: "none",
         bundled: true,
         connection: {
@@ -1082,6 +1083,7 @@ describe("a Mac app waiting on macOS", () => {
   it("names the permission macOS refused and where to turn it on", async () => {
     const { onToApps, wrap } = setUp([
       {
+        asksMacos: true,
         authKind: "none",
         bundled: true,
         connection: {
@@ -1112,6 +1114,48 @@ describe("a Mac app waiting on macOS", () => {
       ),
     ).toBeTruthy();
   });
+
+  // Reading Messages needs no permission to control it.
+  it.each([
+    [
+      "needs-approval",
+      "Connect Messages",
+      "Instrument can then work in Messages for you.",
+    ],
+    ["failed", "Messages didn’t connect", "Try connecting it again."],
+  ] as const)(
+    "says nothing of macOS for Messages: %s",
+    async (status, title, line) => {
+      const { onToApps, wrap } = setUp([
+        {
+          asksMacos: false,
+          authKind: "none",
+          bundled: true,
+          connection: { status, updatedAt: 1 },
+          endpoint: "apple-messages",
+          hasCredential: false,
+          keys: [],
+          name: "Messages",
+          service: "apple-messages",
+          slug: "apple-messages",
+          status,
+          type: "mcp-local",
+        },
+      ]);
+      renderWithProviders(
+        wrap(
+          <AppFront
+            onToApps={onToApps}
+            reportsScreen={false}
+            slug="apple-messages"
+          />,
+        ),
+      );
+      expect(await screen.findByText(title)).toBeTruthy();
+      expect(screen.getByText(line)).toBeTruthy();
+      expect(screen.queryByText("Open System Settings")).toBeNull();
+    },
+  );
 });
 
 describe("a service added as a Chrome extension", () => {

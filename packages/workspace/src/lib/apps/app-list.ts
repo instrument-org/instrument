@@ -43,7 +43,7 @@ import {
 } from "./elsewhere";
 import { findAppIcon, pictureVersion } from "./icon";
 import { appIconUrl } from "./icon-address";
-import { connectionsAsMacosSays } from "./mac-app";
+import { connectingAsksMacos, connectionsAsMacosSays } from "./mac-app";
 import { type AppManifest } from "./manifest";
 import { describeLocalLaunch } from "./mcp/local-server";
 import { type AppOffer, appOffers } from "./offers";
@@ -169,6 +169,8 @@ const AppConnectionItemSchema = z.discriminatedUnion("type", [
     type: z.literal("mcp"),
   }),
   AppListItemBaseSchema.extend({
+    /** Whether connecting it has macOS ask the person, so a failure is macOS refusing. */
+    asksMacos: z.boolean(),
     authKind: z.enum(["env", "keys", "none"]),
     /** One of the Mac's own apps, on the server the app ships for it: nothing to install. */
     bundled: z.boolean(),
@@ -471,6 +473,7 @@ export async function readAppList(apps: WorkspaceAppsConfig): Promise<AppList> {
         case "mcp-local": {
           return {
             ...listed,
+            asksMacos: connectingAsksMacos(manifest),
             authKind: manifest.auth.kind,
             bundled: manifest.runtime === "bundled",
             endpoint: manifest.package,

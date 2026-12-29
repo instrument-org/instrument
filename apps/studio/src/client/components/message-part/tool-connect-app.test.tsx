@@ -558,6 +558,7 @@ describe("the card for one of the Mac's own apps", () => {
       mocks.apps.mockResolvedValue({
         apps: [
           {
+            asksMacos: true,
             authKind: "none",
             bundled: true,
             connection: { status, updatedAt: 1 },

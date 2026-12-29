@@ -21,6 +21,7 @@ import {
   isWebAppAddress,
 } from "@instrument-org/workspace/apps";
 import { cloudServiceFolders } from "@instrument-org/workspace/files";
+import { reachedByPermission } from "@instrument-org/workspace/permissions";
 import { liveRead } from "@instrument-org/workspace/rpc";
 import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { execFile } from "node:child_process";
@@ -377,6 +378,7 @@ async function withIcon(entry: ReturnType<typeof getAppCatalog>[number]) {
   const way = catalogWayIn(entry);
   const keyWay = directoryKeyWay(entry);
   const localServer = catalogEntryLocalServer(entry);
+  const macWay = entry.interfaces.find(({ format }) => format === "mac-app");
   return {
     ...entry,
     // The Chrome extension its page adds, for a service reached only
@@ -387,6 +389,11 @@ async function withIcon(entry: ReturnType<typeof getAppCatalog>[number]) {
     // Reached only through an app on this computer, so its maker's site is
     // not its to open.
     ...(isDesktopAppOnly(entry) && { desktopAppOnly: true }),
+    // Whether connecting its Mac app has macOS ask the person.
+    ...(macWay?.bundleId !== undefined &&
+      reachedByPermission({ bundleId: macWay.bundleId, name: entry.name }) && {
+        asksMacos: true,
+      }),
     // Whether setup and the Apps page suggest it on this computer; the
     // entry stays for an app already set up from it.
     offeredHere: isOfferedOn(entry),

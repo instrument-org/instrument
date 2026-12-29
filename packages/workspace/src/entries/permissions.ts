@@ -8,6 +8,7 @@ export {
 export { type SandboxOff } from "../lib/native-sandbox";
 export { appBundleId } from "../lib/permissions/apps";
 export { askTargetName, siteOf } from "../lib/permissions/ask-target";
+export { reachedByPermission } from "../lib/permissions/macos-permission-apps";
 export { isInPasswordsPlace } from "../lib/permissions/places";
 export {
   allowThroughProtection,

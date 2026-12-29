@@ -126,7 +126,7 @@ import {
   type RefObject,
 } from "react";
 import { toast } from "@/client/lib/toast";
-import { wordsSpot } from "@/client/lib/carry";
+import { sentSpots } from "@/client/lib/carry";
 import { useArrivalFromNewTab } from "./use-arrival-from-new-tab";
 
 import { useChatNote } from "../billing/chat-note";
@@ -154,7 +154,12 @@ import {
 } from "../transcript/turn-elsewhere";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
 import { ModelPicker } from "../model-picker";
-import { PromptInput, type PromptInputRef } from "../prompt-input";
+import {
+  type AttachedItem,
+  PromptInput,
+  type PromptInputRef,
+} from "../prompt-input";
+import { SendingFilesContext } from "../sent-file-chips";
 import { RepliesWaiting } from "../replies-waiting";
 import { UnsentAskNote } from "../unsent-ask-note";
 import {
@@ -223,6 +228,7 @@ import { chatHref, newChatHref } from "@/shared/window/window-href";
 import {
   type PendingPrompt,
   pendingPrompt,
+  type SentFiles,
   settledPrompts,
   withSentSwitch,
 } from "./pending-prompts";
@@ -664,6 +670,9 @@ export function ChatConversation({
     unsettledHere.length === 0
       ? messages
       : [...messages, ...unsettledHere.map((entry) => entry.message)];
+  const sendingFiles: SentFiles = new Map(
+    unsettledHere.flatMap(({ files }) => [...files]),
+  );
   // What a send reads as it is made, current as of the last render.
   const atSend = useRef({
     isAgentAlive,
@@ -697,34 +706,40 @@ export function ChatConversation({
    * handlers that send keep their identity while a reply streams in.
    */
   const [showPending] = useState(
-    () => (prompt: string, modelURI: AIGatewayModelURI.Type) => {
-      const now = atSend.current;
-      // A message on another model runs as a turn of its own, stopping the one
-      // going on. With another message still waiting, the turn that one starts
-      // records the switch, so the line is left to it.
-      const isFirstWaiting =
-        now.unsettled.length === 0 &&
-        (!now.isAgentAlive || now.messages.at(-1)?.role === "assistant");
-      const model = isFirstWaiting
-        ? reachModel(now.modelsData, modelURI).model
-        : undefined;
-      const entry = pendingPrompt({
-        change:
-          model &&
-          modelChangeSincePreviousTurn({ messages: now.messages, model }),
-        messages: now.messages,
-        prompt,
-        sessionId: now.selectedSessionId,
-      });
-      if (entry) {
-        setPending((current) => [...current, entry]);
-        setSentSwitch(entry);
-      }
-      return () => {
-        setPending((current) => current.filter((other) => other !== entry));
-        setSentSwitch((current) => (current === entry ? undefined : current));
-      };
-    },
+    () =>
+      (
+        prompt: string,
+        modelURI: AIGatewayModelURI.Type,
+        items?: readonly AttachedItem[],
+      ) => {
+        const now = atSend.current;
+        // A message on another model runs as a turn of its own, stopping the one
+        // going on. With another message still waiting, the turn that one starts
+        // records the switch, so the line is left to it.
+        const isFirstWaiting =
+          now.unsettled.length === 0 &&
+          (!now.isAgentAlive || now.messages.at(-1)?.role === "assistant");
+        const model = isFirstWaiting
+          ? reachModel(now.modelsData, modelURI).model
+          : undefined;
+        const entry = pendingPrompt({
+          change:
+            model &&
+            modelChangeSincePreviousTurn({ messages: now.messages, model }),
+          ...(items && { items }),
+          messages: now.messages,
+          prompt,
+          sessionId: now.selectedSessionId,
+        });
+        if (entry) {
+          setPending((current) => [...current, entry]);
+          setSentSwitch(entry);
+        }
+        return () => {
+          setPending((current) => current.filter((other) => other !== entry));
+          setSentSwitch((current) => (current === entry ? undefined : current));
+        };
+      },
   );
   const isSentStored = sentPrompt !== undefined && messages.length > 0;
   const shownSentPrompt = messages.length === 0 ? sentPrompt : arrivingWords;
@@ -2099,7 +2114,7 @@ export function ChatConversation({
             });
           }
         };
-        const wordsFrom = wordsSpot(composerRef.current);
+        const sentFrom = sentSpots(composerRef.current);
         promptInputRef.current?.clear();
         setShownVersion(undefined);
         // Submitting is a request to watch what happens next. The message's turn
@@ -2111,7 +2126,7 @@ export function ChatConversation({
         // nothing of it to draw yet nor any reply to follow.
         if (!sendsWhenDone) {
           setIsFollowingSubmit(true);
-          slideToSentRef.current(wordsFrom);
+          slideToSentRef.current(sentFrom);
         }
         const marked = asks?.read();
         const links = outgoing === undefined ? [] : (replyLinks?.links ?? []);
@@ -2119,7 +2134,7 @@ export function ChatConversation({
         // moment, and the send is only stored once that is in.
         const dropPending = sendsWhenDone
           ? () => undefined
-          : showPending(prompt, modelURI);
+          : showPending(prompt, modelURI, draft?.items);
         const layout = layoutContext();
         const sentEdits = goingAlong.map(({ key }) => key);
         setEditsOnTheWay((now) => [...now, ...sentEdits]);
@@ -2355,113 +2370,123 @@ export function ChatConversation({
                     <NoMessages />
                   ) : (
                     <>
-                      <NextStepsContext value={nextStepsShown}>
-                        <StoppedContext value={stopped}>
-                          <FoldsOpenedByFind value={foldsOpenedByFind}>
-                            <MessageEditingContext value={messageEditing}>
-                              <MessageCardSendsContext value={messageCardSends}>
-                                <TranscriptStream
-                                  chatEnd={
-                                    isLookingBack ? undefined : { isWaiting }
-                                  }
-                                  chatId={chatId}
-                                  elsewhere={
-                                    turnElsewhere && !isLookingBack
-                                      ? {
-                                          line: (
-                                            <TurnElsewhereLine
-                                              asleep={isElsewhereAsleep}
-                                              menu={
-                                                computerMove && (
-                                                  <ComputerMenu
-                                                    choice={computerChoice}
-                                                    move={computerMove}
-                                                    on={computerMove.from}
-                                                    onReturnFocus={focusBox}
-                                                  />
-                                                )
-                                              }
-                                              name={elsewhereName}
-                                              onStartNow={
-                                                isStartingNow
-                                                  ? undefined
-                                                  : () => {
-                                                      startMovedTurn({
-                                                        id: chatId,
-                                                      });
-                                                    }
-                                              }
-                                              turn={turnElsewhere}
-                                            />
-                                          ),
-                                          ...(turnElsewhere.status ===
-                                            "waiting" &&
-                                            turnElsewhere.movedFrom ===
-                                              undefined && {
-                                              waiting: turnElsewhere.message,
-                                            }),
-                                        }
-                                      : undefined
-                                  }
-                                  hasOlder={
-                                    messagesQuery.data?.hasOlder ?? false
-                                  }
-                                  isAccountNoted={
-                                    note?.isAboutInstrument === true
-                                  }
-                                  isLoadingOlder={messagesQuery.isLoadingOlder}
-                                  isRunning={isTranscriptRunning}
-                                  turnKeys={turnKeys}
-                                  keptOpen={keptTranscript.open}
-                                  messages={transcriptMessages}
-                                  olderTurns={messagesQuery.data?.olderTurns}
-                                  onBranch={handleBranch}
-                                  // An archived chat has no reply box, so no picker.
-                                  onChooseModel={
-                                    isArchived ? undefined : chooseModel
-                                  }
-                                  onLoadOlder={messagesQuery.loadOlder}
-                                  slideToSentRef={slideToSentRef}
-                                  personFiles={messagesQuery.data?.personFiles}
-                                  sessionId={selectedSessionId}
-                                  onContinue={
-                                    isLookingBack ? undefined : handleContinue
-                                  }
-                                  onModelChange={(modelURI) => {
-                                    setSelectedModelURI(modelURI);
-                                    saveDefaultModel({ modelURI });
-                                    handleRunAgain(modelURI);
-                                  }}
-                                  onRetry={handleRetry}
-                                  onRunAgain={
-                                    isLookingBack
-                                      ? undefined
-                                      : (options) => {
-                                          handleRunAgain(undefined, options);
-                                        }
-                                  }
-                                  onSendQueued={
-                                    draftKey.scope === "chat" && !isLookingBack
-                                      ? sendQueued
-                                      : undefined
-                                  }
-                                  onUndoSend={
-                                    draftKey.scope === "chat" && !isLookingBack
-                                      ? undoSend
-                                      : undefined
-                                  }
-                                  {...(!isLookingBack && {
-                                    whenDone: {
-                                      actions: whenDoneActions,
-                                      messages: whenDone,
-                                    },
-                                  })}
-                                />
-                              </MessageCardSendsContext>
-                            </MessageEditingContext>
-                          </FoldsOpenedByFind>
-                        </StoppedContext>
-                      </NextStepsContext>
+                      <SendingFilesContext value={sendingFiles}>
+                        <NextStepsContext value={nextStepsShown}>
+                          <StoppedContext value={stopped}>
+                            <FoldsOpenedByFind value={foldsOpenedByFind}>
+                              <MessageEditingContext value={messageEditing}>
+                                <MessageCardSendsContext
+                                  value={messageCardSends}
+                                >
+                                  <TranscriptStream
+                                    chatEnd={
+                                      isLookingBack ? undefined : { isWaiting }
+                                    }
+                                    chatId={chatId}
+                                    elsewhere={
+                                      turnElsewhere && !isLookingBack
+                                        ? {
+                                            line: (
+                                              <TurnElsewhereLine
+                                                asleep={isElsewhereAsleep}
+                                                menu={
+                                                  computerMove && (
+                                                    <ComputerMenu
+                                                      choice={computerChoice}
+                                                      move={computerMove}
+                                                      on={computerMove.from}
+                                                      onReturnFocus={focusBox}
+                                                    />
+                                                  )
+                                                }
+                                                name={elsewhereName}
+                                                onStartNow={
+                                                  isStartingNow
+                                                    ? undefined
+                                                    : () => {
+                                                        startMovedTurn({
+                                                          id: chatId,
+                                                        });
+                                                      }
+                                                }
+                                                turn={turnElsewhere}
+                                              />
+                                            ),
+                                            ...(turnElsewhere.status ===
+                                              "waiting" &&
+                                              turnElsewhere.movedFrom ===
+                                                undefined && {
+                                                waiting: turnElsewhere.message,
+                                              }),
+                                          }
+                                        : undefined
+                                    }
+                                    hasOlder={
+                                      messagesQuery.data?.hasOlder ?? false
+                                    }
+                                    isAccountNoted={
+                                      note?.isAboutInstrument === true
+                                    }
+                                    isLoadingOlder={
+                                      messagesQuery.isLoadingOlder
+                                    }
+                                    isRunning={isTranscriptRunning}
+                                    turnKeys={turnKeys}
+                                    keptOpen={keptTranscript.open}
+                                    messages={transcriptMessages}
+                                    olderTurns={messagesQuery.data?.olderTurns}
+                                    onBranch={handleBranch}
+                                    // An archived chat has no reply box, so no picker.
+                                    onChooseModel={
+                                      isArchived ? undefined : chooseModel
+                                    }
+                                    onLoadOlder={messagesQuery.loadOlder}
+                                    slideToSentRef={slideToSentRef}
+                                    personFiles={
+                                      messagesQuery.data?.personFiles
+                                    }
+                                    sessionId={selectedSessionId}
+                                    onContinue={
+                                      isLookingBack ? undefined : handleContinue
+                                    }
+                                    onModelChange={(modelURI) => {
+                                      setSelectedModelURI(modelURI);
+                                      saveDefaultModel({ modelURI });
+                                      handleRunAgain(modelURI);
+                                    }}
+                                    onRetry={handleRetry}
+                                    onRunAgain={
+                                      isLookingBack
+                                        ? undefined
+                                        : (options) => {
+                                            handleRunAgain(undefined, options);
+                                          }
+                                    }
+                                    onSendQueued={
+                                      draftKey.scope === "chat" &&
+                                      !isLookingBack
+                                        ? sendQueued
+                                        : undefined
+                                    }
+                                    onUndoSend={
+                                      draftKey.scope === "chat" &&
+                                      !isLookingBack
+                                        ? undoSend
+                                        : undefined
+                                    }
+                                    {...(!isLookingBack && {
+                                      whenDone: {
+                                        actions: whenDoneActions,
+                                        messages: whenDone,
+                                      },
+                                    })}
+                                  />
+                                </MessageCardSendsContext>
+                              </MessageEditingContext>
+                            </FoldsOpenedByFind>
+                          </StoppedContext>
+                        </NextStepsContext>
+                      </SendingFilesContext>
                       {!isChatAlive && !isAgentAlive && !isLookingBack && (
                         <LeftOpenLine chatId={chatId} />
                       )}

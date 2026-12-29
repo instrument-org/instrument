@@ -1,4 +1,7 @@
+import { type AttachedItem } from "@/client/components/prompt-input";
 import {
+  AbsolutePathSchema,
+  RelativePathSchema,
   type SessionMessage,
   type SessionMessageDataPart,
   StoreId,
@@ -13,19 +16,30 @@ type Shown = SessionMessage.WithParts | TranscriptMessage;
  * the live list is a round trip the user should not watch.
  */
 export interface PendingPrompt {
+  /** How the box showed each file sent with it, by the path its message names the file at. */
+  files: SentFiles;
   message: SessionMessage.User & TranscriptMessage;
   /** The session's messages at the moment of sending, none of which can be this one's stored copy. */
   seen: ReadonlySet<StoreId.Message>;
 }
 
+/** What a file's chip in the box shows, which the message's own goes on with. */
+export type SentFiles = ReadonlyMap<
+  string,
+  { hostPath?: string; url?: string }
+>;
+
 export function pendingPrompt({
   change,
+  items = [],
   messages,
   prompt,
   sessionId,
 }: {
   /** The switch of model its turn will record, drawn with it from the press. */
   change?: SessionMessageDataPart.ModelChangeDataPart;
+  /** The files and folders in the box. */
+  items?: readonly AttachedItem[];
   messages: readonly Shown[];
   prompt: string;
   sessionId: StoreId.Session;
@@ -37,7 +51,32 @@ export function pendingPrompt({
   }
   const createdAt = new Date();
   const id = StoreId.newMessageId();
+  const files = items.flatMap((item) =>
+    item.type === "file"
+      ? [
+          {
+            hostPath: "path" in item ? item.path : undefined,
+            item,
+            // One with no place of its own is copied into the chat's as it is
+            // stored, under a name not known yet.
+            path:
+              "path" in item
+                ? AbsolutePathSchema.parse(item.path)
+                : RelativePathSchema.parse(`attachments/${item.id}`),
+          },
+        ]
+      : [],
+  );
+  const folders = items.flatMap((item) =>
+    item.type === "folder" ? [{ path: item.path }] : [],
+  );
   return {
+    files: new Map(
+      files.map(({ hostPath, item, path }) => [
+        path,
+        { ...(hostPath && { hostPath }), ...(item.url && { url: item.url }) },
+      ]),
+    ),
     message: {
       id,
       metadata: { createdAt, sessionId },
@@ -52,6 +91,29 @@ export function pendingPrompt({
           text,
           type: "text",
         },
+        ...(items.length > 0
+          ? [
+              {
+                data: {
+                  files: files.map(({ item, path }) => ({
+                    filename: item.name,
+                    filePath: path,
+                    mimeType: item.mimeType,
+                    modifiedAt: 0,
+                    size: item.size,
+                  })),
+                  ...(folders.length > 0 && { folders }),
+                },
+                metadata: {
+                  createdAt,
+                  id: StoreId.newPartId(),
+                  messageId: id,
+                  sessionId,
+                },
+                type: "data-attachments" as const,
+              },
+            ]
+          : []),
         ...(change ? [switchPart(change, { createdAt, id, sessionId })] : []),
       ],
       role: "user",

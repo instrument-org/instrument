@@ -12,6 +12,11 @@ interface Spot {
   top: number;
 }
 
+/** Where a message's words, and each file or folder sent with them by its name, stood in the box. */
+export interface SentFrom extends Spot {
+  chips?: ReadonlyMap<string, Spot>;
+}
+
 /**
  * Moves an element to where it stands from where the thing it was stood, so
  * the two read as one: the words in the box and the message they become, the
@@ -42,6 +47,44 @@ export function wordsSpot(root: HTMLElement | null): Spot | undefined {
   );
   const rect = words?.getBoundingClientRect();
   return rect && { left: rect.left, top: rect.top };
+}
+
+/** The chips of the files and folders under `root`, by the names they show. */
+function chipsIn(root: Element | null | undefined) {
+  return [
+    ...(root?.querySelectorAll<HTMLElement>("[data-chip-name]") ?? []),
+  ].map((chip) => ({ chip, name: chip.dataset.chipName ?? "" }));
+}
+
+/** Where what the reply box under `root` holds stands: its words, and the files over them. */
+export function sentSpots(root: HTMLElement | null): SentFrom | undefined {
+  const words = wordsSpot(root);
+  const box = root?.querySelector('[data-slot="composer-attachments"]');
+  return (
+    words && {
+      ...words,
+      chips: new Map(
+        chipsIn(box).map(({ chip, name }) => {
+          const { left, top } = chip.getBoundingClientRect();
+          return [name, { left, top }];
+        }),
+      ),
+    }
+  );
+}
+
+/** Carries each file over the message under `root` from where it stood in the box. */
+export function carryChips(
+  root: HTMLElement,
+  from: ReadonlyMap<string, Spot>,
+): void {
+  const over = root.querySelector('[data-slot="sent-with-message"]');
+  for (const { chip, name } of chipsIn(over)) {
+    const spot = from.get(name);
+    if (spot) {
+      carry(chip, spot);
+    }
+  }
 }
 
 /**

@@ -108,6 +108,7 @@ export function ComposerFrame({
   actionsInto,
   attachments,
   children,
+  emptied = 0,
   folds = false,
   maxHeight,
   overlay,
@@ -129,6 +130,12 @@ export function ComposerFrame({
   attachments?: React.ReactNode;
   /** The editor. Fills the row it is given and scrolls past it. */
   children: React.ReactNode;
+  /**
+   * How many times the box has been emptied whole, as a send does. The row of
+   * files goes at once with the words then, so the box is its own height in
+   * the frame they leave it.
+   */
+  emptied?: number;
   /**
    * Whether the box is only its editor's line while it has neither the
    * keyboard nor a menu of its own open: the button row comes back with
@@ -202,7 +209,7 @@ export function ComposerFrame({
           the transcript above the box and run its scroll pinning on every
           frame, all on the main thread. `initial={false}`: a draft restored
           with files already had them. */}
-      <AnimatePresence initial={false}>
+      <AnimatePresence initial={false} key={emptied}>
         {attachments && (
           // The negative margin carries the clip out past the chips, so the
           // remove buttons that sit outside them survive both it and the

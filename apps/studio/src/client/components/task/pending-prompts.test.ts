@@ -52,6 +52,49 @@ function stored(
 }
 
 describe("pendingPrompt", () => {
+  it("has the box's files and folders, each file as the box shows it", () => {
+    const entry = pendingPrompt({
+      items: [
+        {
+          id: "1",
+          mimeType: "image/png",
+          name: "boxes.png",
+          path: "/w/boxes.png",
+          size: 12,
+          type: "file",
+          url: "blob:boxes",
+        },
+        { id: "2", path: "/w/orders", type: "folder" },
+        {
+          id: "3",
+          mimeType: "image/png",
+          name: "Pasted.png",
+          size: 3,
+          source: { file: new Blob() },
+          type: "file",
+          url: "blob:pasted",
+        },
+      ],
+      messages: [],
+      prompt: "Are these right?",
+      sessionId,
+    });
+    expect(entry?.message.parts[1]).toMatchObject({
+      data: {
+        files: [
+          { filePath: "/w/boxes.png", filename: "boxes.png" },
+          { filePath: "attachments/3", filename: "Pasted.png" },
+        ],
+        folders: [{ path: "/w/orders" }],
+      },
+      type: "data-attachments",
+    });
+    expect([...(entry?.files ?? [])]).toEqual([
+      ["/w/boxes.png", { hostPath: "/w/boxes.png", url: "blob:boxes" }],
+      ["attachments/3", { url: "blob:pasted" }],
+    ]);
+  });
+
   it("draws the words as they will be stored", () => {
     expect(send([], "  hello there \n").message.parts[0]).toMatchObject({
       text: "hello there",

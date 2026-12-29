@@ -23,7 +23,7 @@ type Arming = ReturnType<typeof useMessageScroller>["armSlide"];
 
 let send: (options?: {
   armed: boolean;
-  wordsFrom?: Parameters<Arming>[0];
+  sentFrom?: Parameters<Arming>[0];
 }) => void = noop;
 let grow: (by?: number) => void = noop;
 
@@ -40,9 +40,9 @@ const armRef: RefObject<Arming> = { current: noop };
 function Harness() {
   const [sent, setSent] = useState(2);
   const [reply, setReply] = useState(40);
-  send = ({ armed, wordsFrom } = { armed: true }) => {
+  send = ({ armed, sentFrom } = { armed: true }) => {
     if (armed) {
-      armRef.current(wordsFrom);
+      armRef.current(sentFrom);
     }
     setSent((count) => count + 1);
   };
@@ -649,8 +649,8 @@ it("brings a row wholly out of view back by the least move, and leaves one partl
 it("brings the message sent straight from where its words stood in the box", async () => {
   await renderInBrowser(<Harness />);
   await frames(100);
-  const wordsFrom = { left: 30, top: 380 };
-  send({ armed: true, wordsFrom });
+  const sentFrom = { left: 30, top: 380 };
+  send({ armed: true, sentFrom });
   await vi.waitFor(() => {
     expect(isSliding()).toBe(true);
   });
@@ -667,8 +667,8 @@ it("brings the message sent straight from where its words stood in the box", asy
     return { left: rect?.left ?? 0, top: rect?.top ?? 0 };
   };
   const start = at(0);
-  expect(start.left).toBeCloseTo(wordsFrom.left, 0);
-  expect(start.top).toBeCloseTo(wordsFrom.top, 0);
+  expect(start.left).toBeCloseTo(sentFrom.left, 0);
+  expect(start.top).toBeCloseTo(sentFrom.top, 0);
   const middle = at(120);
   // The label under it waits for it to land.
   const label = [...document.querySelectorAll("[data-message-label]")].at(-1);

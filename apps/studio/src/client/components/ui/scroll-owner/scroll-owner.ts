@@ -1,4 +1,10 @@
-import { CARRY_EASING, CARRY_MS, carryWords } from "@/client/lib/carry";
+import {
+  CARRY_EASING,
+  CARRY_MS,
+  carryChips,
+  carryWords,
+  type SentFrom,
+} from "@/client/lib/carry";
 
 import { scrollTopOf } from "./layout-top";
 import {
@@ -121,7 +127,7 @@ export class ScrollOwner {
     null;
   private slideArmed = false;
   /** Where the words of the message on its way stood in the box, to carry it from. */
-  private wordsFrom: { left: number; top: number } | undefined;
+  private sentFrom: SentFrom | undefined;
   private slideArmedTimer = 0;
   private slide: Animation | null = null;
   private scrollable: Scrollable = { end: false, start: false };
@@ -389,11 +395,11 @@ export class ScrollOwner {
 
   /**
    * Animates the move to the next message the person sends, called before it
-   * is drawn. `wordsFrom` is where its words stand in the box, which the
-   * message then comes from.
+   * is drawn. `sentFrom` is where its words and files stand in the box, which
+   * the message then comes from.
    */
-  armSlide = (wordsFrom?: { left: number; top: number }) => {
-    this.wordsFrom = wordsFrom;
+  armSlide = (sentFrom?: SentFrom) => {
+    this.sentFrom = sentFrom;
     this.returning = null;
     this.slideArmed = !window.matchMedia("(prefers-reduced-motion: reduce)")
       .matches;
@@ -746,10 +752,10 @@ export class ScrollOwner {
       this.slideArmed = false;
       window.clearTimeout(this.slideArmedTimer);
       this.startSlide(viewport.scrollTop - before);
-      if (this.wordsFrom) {
-        // Read with the slide begun, on whose curve it moves too, so the two
-        // add up to a straight line from the box.
-        carryWords(element, this.wordsFrom);
+      // Read with the slide begun, on whose curve it moves too, so the two
+      // add up to a straight line from the box.
+      if (this.sentFrom && carryWords(element, this.sentFrom)) {
+        carryChips(element, this.sentFrom.chips ?? new Map());
       }
     }
   }

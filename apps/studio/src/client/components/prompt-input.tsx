@@ -484,6 +484,7 @@ export const PromptInput = ({
   const features = useAtomValue(featuresAtom);
   const isActiveTab = useIsActiveTab();
   const [attachedItems, setAttachedItems] = useState<AttachedItem[]>([]);
+  const [emptied, setEmptied] = useState(0);
   // Told only of changes: the empty box it starts as is not news, and would
   // read as everything taken out before a host's restore lands.
   const onItemsChangeEvent = useEffectEvent((items: AttachedItem[]) => {
@@ -1377,6 +1378,7 @@ export const PromptInput = ({
     clear: () => {
       promptEditorRef.current?.clear();
       setAttachedItems([]);
+      setEmptied((count) => count + 1);
     },
     completeAhead: (rest) =>
       promptEditorRef.current?.completeAhead(rest) ?? false,
@@ -1924,6 +1926,7 @@ export const PromptInput = ({
               </AnimatePresence>
             )
           }
+          emptied={emptied}
           folds={folds && hasNothing}
           maxHeight={maxHeight}
           overlay={overlay}

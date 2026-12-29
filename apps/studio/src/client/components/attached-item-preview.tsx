@@ -131,6 +131,7 @@ export function AttachedItemPreview({
         isSelected && COMPOSER_CHIP_SELECTED_CLASSNAME,
         className,
       )}
+      data-chip-name={label}
       data-slot="attached-chip"
     >
       <OutsideHintTooltip

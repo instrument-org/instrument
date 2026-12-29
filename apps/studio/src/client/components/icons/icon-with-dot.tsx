@@ -1,5 +1,6 @@
 import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { cn } from "@/client/lib/utils";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 /** What an icon's dot is colored for: a question or a warning, something that stopped or broke, or something new. */
 export type DotTone = "asking" | "stopped" | "unread";
@@ -27,8 +28,8 @@ const DOT_ORIGIN = {
   transformOrigin: `${(DOT.x * 100) / 256}% ${(DOT.y * 100) / 256}%`,
 };
 
-/** What masks out a clear ring around the dot, for a mark that can't be drawn short of it. */
-export const DOT_CLEARING = { 14: clearingAt(14), 16: clearingAt(16) };
+/** What masks out a clear ring around the dot, for a spinner in the icon's place. */
+const DOT_CLEARING = { 14: clearingAt(14), 16: clearingAt(16) };
 
 function clearingAt(size: number): string {
   const px = (units: number) => ((units * size) / 256).toFixed(2);
@@ -44,7 +45,8 @@ function clearingAt(size: number): string {
  * ease one into the other, and an icon is one path, so a see-through ink
  * doesn't darken where its lines meet. Shortening a line with dashes instead
  * lands off by up to a pixel at these sizes, where curves are measured
- * coarsely.
+ * coarsely. `ring` is the open drawing with everything but its circle folded
+ * away, which is how an icon looks as a spinner becomes it.
  */
 const SHAPES = {
   // The far end shrinks away under the dot, which stands in for it.
@@ -55,6 +57,7 @@ const SHAPES = {
   },
   chat: {
     open: "M223.6,136.9A96,96,0,0,1,79.93,211.11L42.54,223.58a8,8,0,0,1-10.12-10.12L44.9,176.1A96,96,0,0,1,123.8,32.1",
+    ring: "M223.6,136.9A96,96,0,0,1,79.93,211.11L79.93,211.11a96,96,0,0,1-35.03-35.01L44.9,176.1A96,96,0,0,1,123.8,32.1",
     whole:
       "M197.5,61.8A96,96,0,0,1,79.93,211.11L42.54,223.58a8,8,0,0,1-10.12-10.12L44.9,176.1A96,96,0,0,1,197.5,61.8",
   },
@@ -66,11 +69,13 @@ const SHAPES = {
   },
   paused: {
     open: "M223.6,136.9A96,96,0,0,1,128,224A96,96,0,0,1,32,128A96,96,0,0,1,123.8,32.1M94,103v64M142,103v64",
+    ring: "M223.6,136.9A96,96,0,0,1,128,224A96,96,0,0,1,32,128A96,96,0,0,1,123.8,32.1M128,128v0M128,128v0",
     whole:
       "M197.5,61.8A96,96,0,0,1,128,224A96,96,0,0,1,32,128A96,96,0,0,1,197.5,61.8M104,96v64M152,96v64",
   },
   scheduled: {
     open: "M223.6,136.9A96,96,0,0,1,128,224A96,96,0,0,1,32,128A96,96,0,0,1,123.8,32.1M128,84v44h44",
+    ring: "M223.6,136.9A96,96,0,0,1,128,224A96,96,0,0,1,32,128A96,96,0,0,1,123.8,32.1M128,128v0h0",
     whole:
       "M197.5,61.8A96,96,0,0,1,128,224A96,96,0,0,1,32,128A96,96,0,0,1,197.5,61.8M128,72v56h56",
   },
@@ -79,24 +84,31 @@ const SHAPES = {
     whole:
       "M224,56V200a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V56a8,8,0,0,1,8-8H216a8,8,0,0,1,8,8M88,48v160",
   },
-} satisfies Record<string, { open: string; whole: string }>;
+} satisfies Record<string, { open: string; ring?: string; whole: string }>;
 
 export type DottedShape = keyof typeof SHAPES;
+
+/** Closes a spinner's arc into the icon it stood in for, as it goes. */
+const SETTLE = { duration: 320, easing: "cubic-bezier(0.2, 0, 0, 1)" };
 
 /**
  * An icon with a dot at its top right that says one thing by its color, the
  * icon's lines drawn to end short of it. The dot springs in as it arrives and
- * the outline opens for it, and both go back as it leaves. `className` is for
- * the icon alone, to fade it and leave the dot at full strength. The dot
- * reaches 1px past the icon's box, so what holds it must not clip it.
+ * the outline opens for it, and both go back as it leaves. While there is a
+ * `busyMark`, a spinner as wide as the icon's circle, that stands in the
+ * icon's place, and once it goes its ring closes into the icon. `className`
+ * is for the icon alone, to fade it and leave the dot at full strength. The
+ * dot reaches 1px past the icon's box, so what holds it must not clip it.
  */
 export function IconWithDot({
+  busyMark,
   className,
   dot,
   hasHalo = false,
   shape,
   size,
 }: {
+  busyMark?: ReactNode;
   className?: string;
   dot: DotTone | undefined;
   /** Whether a faint ring spreads from the dot as it arrives. */
@@ -105,6 +117,37 @@ export function IconWithDot({
   /** The icon's size, in px. */
   size: 14 | 16;
 }) {
+  const drawing: { open: string; ring?: string; whole: string } = SHAPES[shape];
+  const lines = dot ? drawing.open : drawing.whole;
+  const pathRef = useRef<SVGPathElement>(null);
+  const isBusy = busyMark !== undefined;
+  const wasBusy = useRef(isBusy);
+  useLayoutEffect(() => {
+    const hasSettled = wasBusy.current && !isBusy;
+    wasBusy.current = isBusy;
+    if (
+      !hasSettled ||
+      drawing.ring === undefined ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+    pathRef.current?.animate(
+      [
+        {
+          d: `path("${drawing.ring}")`,
+          offset: 0,
+          strokeDasharray: "0.7 1",
+          transform: "rotate(-150deg)",
+        },
+        // No `d`, so it lands on whichever drawing the icon has by then: a
+        // reply read the moment it ends has a dot for only a frame or two.
+        { offset: 1, strokeDasharray: "1 1", transform: "rotate(0deg)" },
+      ],
+      SETTLE,
+    );
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- plays as the spinner goes, never for a later change of the icon
+  }, [isBusy]);
   return (
     <span
       className={cn(
@@ -112,22 +155,35 @@ export function IconWithDot({
         size === 16 ? "size-4" : "size-3.5",
       )}
     >
-      <svg
-        aria-hidden
-        className={cn("size-full", className)}
-        data-icon-shape={shape}
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="24"
-        viewBox="0 0 256 256"
-      >
-        <path
-          className="transition-[d] duration-300 ease-out motion-reduce:transition-none"
-          d={dot ? SHAPES[shape].open : SHAPES[shape].whole}
-        />
-      </svg>
+      {isBusy ? (
+        // A spinner turns, so its ring can't end short of the dot as an
+        // icon's lines do, and is cut away around it.
+        <span
+          className="grid size-full place-items-center"
+          style={dot && { maskImage: DOT_CLEARING[size] }}
+        >
+          {busyMark}
+        </span>
+      ) : (
+        <svg
+          aria-hidden
+          className={cn("size-full overflow-visible", className)}
+          data-icon-shape={shape}
+          fill="none"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth="24"
+          viewBox="0 0 256 256"
+        >
+          <path
+            className="origin-center transition-[d] duration-300 ease-out motion-reduce:transition-none"
+            d={lines}
+            pathLength={1}
+            ref={pathRef}
+          />
+        </svg>
+      )}
       <IconDot dot={dot} hasHalo={hasHalo} />
     </span>
   );

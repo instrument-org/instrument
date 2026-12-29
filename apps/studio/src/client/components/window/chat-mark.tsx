@@ -1,8 +1,4 @@
-import {
-  DOT_CLEARING,
-  IconDot,
-  IconWithDot,
-} from "@/client/components/icons/icon-with-dot";
+import { IconWithDot } from "@/client/components/icons/icon-with-dot";
 import { Spinner } from "@/client/components/ui/spinner";
 import { type Chat } from "@/client/components/window/chats";
 import { chatNeedOf } from "@/shared/chat-need";
@@ -21,8 +17,9 @@ export function isAtWork(chat: Pick<Chat, "status"> | undefined): boolean {
  * person (`chatNeedOf`): amber while it waits on them, red once it stopped
  * short, green for something not yet seen. Whether it is also unread is the
  * title's to say, in bold. Work is the one state that takes the icon's place
- * (`WorkingMark`), since it clears by itself. A question outranks work, and
- * work a stop. A chat the list has not read yet is a plain bubble.
+ * (`WorkingMark`), since it clears by itself, and its ring closes into the
+ * icon as the work ends. A question outranks work, and work a stop. A chat
+ * the list has not read yet is a plain bubble.
  *
  * `className` is for the type icon alone, to fade it and leave the dot at
  * full strength.
@@ -39,35 +36,14 @@ export function ChatMark({
   /** The icon's size, in px. */
   size?: 14 | 16;
 }) {
-  const dot = chatNeedOf([chat]);
-  if (!isAtWork(chat)) {
-    return (
-      <IconWithDot
-        className={className}
-        dot={dot}
-        shape={chatTypeOf(chat)}
-        size={size}
-      />
-    );
-  }
   return (
-    <span
-      className={
-        size === 16
-          ? "relative grid size-4 shrink-0 place-items-center"
-          : "relative grid size-3.5 shrink-0 place-items-center"
-      }
-    >
-      {/* The spinner turns, so its ring can't end short of the dot as an
-        icon's lines do, and is cut away around it. */}
-      <span
-        className="grid size-full place-items-center"
-        style={dot && { maskImage: DOT_CLEARING[size] }}
-      >
-        <WorkingMark />
-      </span>
-      <IconDot dot={dot} />
-    </span>
+    <IconWithDot
+      busyMark={isAtWork(chat) ? <WorkingMark /> : undefined}
+      className={className}
+      dot={chatNeedOf([chat])}
+      shape={chatTypeOf(chat)}
+      size={size}
+    />
   );
 }
 

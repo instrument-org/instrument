@@ -115,6 +115,60 @@ describe("a chat's mark", () => {
     expect(clear).toBeLessThan(40);
   });
 
+  it.each<[string, Partial<Chat>]>([
+    ["chat", {}],
+    ["scheduled", { schedule: DAILY }],
+    ["paused", { schedule: { ...DAILY, paused: true } }],
+  ])(
+    "closes the spinner's ring into the %s icon, with or without its dot by then",
+    async (_shape, chat) => {
+      const mark = (state: Pick<Chat, "status" | "unread" | "working">) => (
+        <ChatMark chat={{ ...chat, ...state }} />
+      );
+      const { container, rerender } = await renderInBrowser(
+        mark({ status: "working", unread: false, working: true }),
+      );
+      await rerender(mark({ status: "idle", unread: true, working: false }));
+      const path = container.querySelector("[data-icon-shape] path");
+      const closing = path
+        ?.getAnimations()
+        .find((each) => !(each instanceof CSSTransition));
+      if (!path || !closing) {
+        throw new Error("nothing closes");
+      }
+      const drawnAt = (time: number) => {
+        closing.currentTime = time;
+        return getComputedStyle(path).getPropertyValue("d");
+      };
+      closing.pause();
+      const drawings = [0, 100, 200].map(drawnAt);
+      // Eased between, where drawings that don't match would swap.
+      expect(new Set(drawings).size).toBe(3);
+      // Read as it ended, so its dot goes while the ring still closes.
+      await rerender(mark({ status: "idle", unread: false, working: false }));
+      for (const each of path.getAnimations()) {
+        if (each !== closing) {
+          each.finish();
+        }
+      }
+      const { container: still } = await renderInBrowser(
+        mark({ status: "idle", unread: false, working: false }),
+      );
+      const whole = still.querySelector("[data-icon-shape] path");
+      if (!whole) {
+        throw new Error("no icon");
+      }
+      const points = (drawing: string) =>
+        (drawing.match(/-?[\d.]+/g) ?? []).map(Number);
+      const landing = points(drawnAt(319.99));
+      const rest = points(getComputedStyle(whole).getPropertyValue("d"));
+      expect(landing).toHaveLength(rest.length);
+      for (const [index, point] of landing.entries()) {
+        expect(point).toBeCloseTo(rest[index] ?? Number.NaN, 0);
+      }
+    },
+  );
+
   it("is the size asked for in a row that sizes its icons", async () => {
     const { container } = await renderInBrowser(
       <div className="[&_svg:not([class*='size-'])]:size-4">

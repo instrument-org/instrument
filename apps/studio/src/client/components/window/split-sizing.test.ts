@@ -114,6 +114,17 @@ describe("which side of a split is sized as a chat", () => {
     });
     expect(back.groups?.[G]).toEqual({ chatSide: 0, share: 0.5 });
   });
+
+  it("drops the person's width as another page opens where a side closed", () => {
+    const made = openOther(tabsOf([chat("a")]), page("b"));
+    const sized = run(made, "withGroupOwn", G, {
+      share: 0.3,
+      sideWidth: { at: 0, width: 400 },
+    });
+    const closed = run(sized, "closeSide", G, 1);
+    const next = openOther(closed, page("c"));
+    expect(next.groups?.[G]).toEqual({ chatSide: 0 });
+  });
 });
 
 describe("a split's size as it is kept", () => {

@@ -598,5 +598,6 @@ export function applyTabCommand(
     ...args: readonly unknown[]
   ) => Outcome<unknown>;
   const { state: after, value } = change(state, context, ...command.args);
-  return { state: withChatSides(state, after), value };
+  const isReopen = command.op === "reopenSide" || command.op === "reopenTab";
+  return { state: withChatSides(state, after, { isReopen }), value };
 }

@@ -428,9 +428,7 @@ function GroupSides({
               ? chatSideOfTwo(made, beside)
               : chatSideOfTwo(beside, made),
           room: row,
-          // A split closed before leaves the group the share it had.
-          share: own?.share,
-          sideWidth: own?.sideWidth,
+          share: undefined,
         }),
         row,
       );

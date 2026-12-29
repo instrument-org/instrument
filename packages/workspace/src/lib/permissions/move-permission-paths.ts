@@ -1,12 +1,11 @@
-import path from "node:path";
-
 import { ChatIdSchema } from "../../schemas/chat-id";
-import { hostPathWithin, realHostPath } from "../host-path";
 import { updateJsonRecord } from "../json-record-file";
 import { recordChanged } from "../record-changes";
 import {
-  movedTo,
+  forgetMovesAhead,
+  pathAfterMoves,
   type PathMove,
+  permissionPathAfter,
   permissionsAfterMove,
   readMovesAhead,
 } from "../rewrite-stored-paths";
@@ -23,22 +22,9 @@ import { permissionsFile, permissionsFileIn } from "./permissions-file";
 export async function movePermissionPaths(
   moves: readonly PathMove[],
 ): Promise<void> {
-  const chats = await writePermissionPaths(permissionsFile(), (hostPath) => {
-    let at = hostPath;
-    for (const { from, to } of moves) {
-      // By where both really are too: a rule named through a link
-      // (`/tmp/a` for `/private/tmp/a`) holds the same folder.
-      const within =
-        hostPathWithin(from, at) ??
-        hostPathWithin(realHostPath(from), realHostPath(at));
-      if (within !== null) {
-        // The folder itself with no slash after it, as a rule or grant is
-        // looked up by its exact path.
-        at = path.join(to, within === "/" ? "." : `.${within}`);
-      }
-    }
-    return at;
-  });
+  const chats = await writePermissionPaths(permissionsFile(), (hostPath) =>
+    pathAfterMoves(hostPath, moves),
+  );
   for (const id of chats) {
     const chat = ChatIdSchema.safeParse(id);
     if (chat.success) {
@@ -50,18 +36,24 @@ export async function movePermissionPaths(
 /**
  * The moves main noted (`noteMovesAhead`) and no run of the host has answered
  * for, written into Settings › Permissions as a run starts, before a chat can
- * read what a rule left on its old name would open. The note stays for the
- * next launch, whose `rewriteStoredPaths` writes every other store too.
+ * read what a rule left on its old name would open. Once written they are
+ * taken off the note, as main does for a move the host answered, so a rule
+ * given since to a folder with an old name stays on that folder.
  */
 export async function followMovesAhead(machineDir: string): Promise<void> {
   const problems: string[] = [];
   const moves = readMovesAhead(machineDir, problems);
   if (moves.length > 0) {
     await writePermissionPaths(permissionsFileIn(machineDir), (hostPath) =>
-      movedTo(hostPath, moves),
-    ).catch((error: unknown) => {
-      problems.push(`left the permissions as they are (${String(error)})`);
-    });
+      permissionPathAfter(hostPath, moves),
+    ).then(
+      () => {
+        problems.push(...forgetMovesAhead(machineDir, moves));
+      },
+      (error: unknown) => {
+        problems.push(`left the permissions as they are (${String(error)})`);
+      },
+    );
   }
   for (const problem of problems) {
     console.error(`Moves noted ahead: ${problem}`);

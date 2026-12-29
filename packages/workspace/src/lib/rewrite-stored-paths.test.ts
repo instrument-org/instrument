@@ -339,6 +339,30 @@ it("notes moves ahead over a list a power cut left damaged", () => {
   expect(readMovesAhead(machine.path, [])).toEqual([move()]);
 });
 
+it("writes a folder rule where a noted rename went, with a folder made at the old name since, and leaves one whose noted move was never made", () => {
+  const [taxes, garden] = [at("Taxes"), at("Garden")];
+  fs.mkdirSync(at("Old taxes"), { recursive: true });
+  fs.mkdirSync(taxes);
+  fs.mkdirSync(garden);
+  const rule = (folder: string) => ({ level: "never", path: folder });
+  write(
+    permissionsFile(),
+    JSON.stringify({ folders: [rule(taxes), rule(garden)] }),
+  );
+  noteMovesAhead(machine.path, [
+    { from: taxes, to: at("Old taxes") },
+    { from: garden, to: at("Yard") },
+  ]);
+
+  rewriteStoredPaths({
+    machineDir: machine.path,
+    moves: [],
+    rootDir: workspace.path,
+  });
+
+  expect(permissions().folders).toEqual([rule(at("Old taxes")), rule(garden)]);
+});
+
 describe("the stores the app registers", () => {
   function register(name: string, store: StoredPathRewrite) {
     onTestFinished(registerStoredPaths(name, store));

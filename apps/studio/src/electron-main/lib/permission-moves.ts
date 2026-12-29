@@ -29,7 +29,8 @@ export const PERMISSIONS_WAIT_MS = ms("5 seconds");
  *
  * The moves are noted on this computer first, and taken off once the host has
  * answered. Where it never does, its next run follows the note as it starts
- * (`followMovesAhead`), and so does the next launch (`rewriteStoredPaths`).
+ * and takes them off (`followMovesAhead`), or else the next launch does
+ * (`rewriteStoredPaths`).
  */
 export async function followInPermissions(
   moves: readonly PathMove[],

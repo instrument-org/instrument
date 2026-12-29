@@ -11,7 +11,7 @@ import {
   projectFoldersFileIn,
   rewriteProjectFolderPathsSync,
 } from "./chat/project-folders-file";
-import { hostPathWithin } from "./host-path";
+import { hostPathWithin, realHostPath } from "./host-path";
 import {
   type JsonRecord,
   readJsonRecordSync,
@@ -122,7 +122,7 @@ export function rewriteStoredPaths({
   if (all.length === 0) {
     return done;
   }
-  rewriteAll({ done, machineDir, moves: all, rootDir });
+  rewriteAll({ ahead, done, machineDir, moves: all, rootDir });
   if (ahead.length > 0) {
     takeOffMovesAhead(machineDir, ahead, done);
   }
@@ -130,7 +130,8 @@ export function rewriteStoredPaths({
 }
 
 /**
- * Says moves a step is about to make, before it makes them, on this
+ * Says moves a step is about to make, before it makes them, or the person
+ * just made in Files, in the order they were last made, on this
  * computer's list (`storedPathMoves`) that the next `rewriteStoredPaths`
  * writes and takes them off. A list a power cut left damaged is set aside
  * and started again. Answers what went wrong, where the list could
@@ -151,10 +152,10 @@ export function noteMovesAhead(
       const noted = movesIn(held);
       return {
         moves: [
-          ...noted,
-          ...moves
-            .filter((move) => !noted.some((each) => sameMove(each, move)))
-            .map(({ from, to }) => ({ from, to })),
+          ...noted.filter(
+            (each) => !moves.some((move) => sameMove(each, move)),
+          ),
+          ...moves.map(({ from, to }) => ({ from, to })),
         ],
       };
     });
@@ -233,20 +234,26 @@ function sameMove(a: PathMove, b: PathMove): boolean {
   return a.from === b.from && a.to === b.to;
 }
 
-/** Every store's paths where `moves` took them. */
+/** Every store's paths where `moves` took them, `ahead` the ones of those said ahead. */
 function rewriteAll({
+  ahead,
   done,
   machineDir,
   moves,
   rootDir,
 }: {
+  ahead: readonly PathMove[];
   done: string[];
   machineDir: string;
   moves: readonly PathMove[];
   rootDir: string;
 }) {
   const where = (hostPath: string) => movedTo(hostPath, moves);
-  rewritePermissions({ done, machineDir, where });
+  rewritePermissions({
+    done,
+    machineDir,
+    where: (hostPath) => permissionPathAfter(hostPath, ahead, moves),
+  });
   rewriteProjectFolders({ done, machineDir, where });
   rewriteMovedOutputs({ done, machineDir, where });
   for (const entry of readDraftsSync(rootDir)) {
@@ -533,6 +540,45 @@ function rewriteDraftContext({
   done.push(
     `wrote ${rewritten.toString()} path(s) where they went in ${entry.file}`,
   );
+}
+
+/**
+ * Where a path is after `moves` that were all made, one after another: each
+ * that holds it is followed, whatever is at its old place now.
+ */
+export function pathAfterMoves(
+  hostPath: string,
+  moves: readonly PathMove[],
+): string {
+  let at = hostPath;
+  for (const { from, to } of moves) {
+    // By where both really are too: a rule named through a link
+    // (`/tmp/a` for `/private/tmp/a`) holds the same folder.
+    const within =
+      hostPathWithin(from, at) ??
+      hostPathWithin(realHostPath(from), realHostPath(at));
+    if (within !== null) {
+      // The folder itself with no slash after it, as a rule or grant is
+      // looked up by its exact path.
+      at = path.join(to, within === "/" ? "." : `.${within}`);
+    }
+  }
+  return at;
+}
+
+/**
+ * Where a path in the permissions is after the moves said `ahead`, so a rule
+ * stays on the folder the person set it on whatever has its old name since.
+ * A move said ahead may not have been made: one that leads nowhere is
+ * followed as `movedTo` follows `moves`, by what is there.
+ */
+export function permissionPathAfter(
+  hostPath: string,
+  ahead: readonly PathMove[],
+  moves: readonly PathMove[] = ahead,
+): string {
+  const at = pathAfterMoves(hostPath, ahead);
+  return at !== hostPath && fs.existsSync(at) ? at : movedTo(hostPath, moves);
 }
 
 /**

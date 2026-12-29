@@ -103,9 +103,42 @@ describe("permissions after a move", () => {
     await followMovesAhead(at("machine"));
 
     expect(await reads(at("Old taxes", "a.txt"))).toBe("never");
-    // For the next launch, which writes the other stores too.
     expect(
       fs.existsSync(at("machine", WORKSPACE_MACHINE_ENTRIES.storedPathMoves)),
-    ).toBe(true);
+    ).toBe(false);
+  });
+
+  it("follow noted renames in the order they were last made, with a folder made at each old name since", async () => {
+    const [taxes, old, older] = [at("Taxes"), at("Old"), at("Older")];
+    fs.mkdirSync(older);
+    await rule(taxes, "never");
+    for (const [from, to] of [
+      [taxes, old],
+      [old, taxes],
+      [taxes, old],
+      [old, older],
+    ] as const) {
+      noteMovesAhead(at("machine"), [{ from, to }]);
+    }
+    fs.mkdirSync(taxes);
+
+    await followMovesAhead(at("machine"));
+
+    expect(await reads(at("Older", "a.txt"))).toBe("never");
+    expect(await reads(at("Taxes", "a.txt"))).not.toBe("never");
+  });
+
+  it("leave a rule given to a folder made at the old name to that folder when the next run starts", async () => {
+    fs.mkdirSync(at("Old taxes"));
+    await rule(at("Taxes"), "never");
+    noteMovesAhead(at("machine"), [{ from: at("Taxes"), to: at("Old taxes") }]);
+    await followMovesAhead(at("machine"));
+
+    fs.mkdirSync(at("Taxes"));
+    await rule(at("Taxes"), "never");
+    await followMovesAhead(at("machine"));
+
+    expect(await reads(at("Taxes", "a.txt"))).toBe("never");
+    expect(await reads(at("Old taxes", "a.txt"))).toBe("never");
   });
 });

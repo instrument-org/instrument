@@ -19,6 +19,7 @@ import {
 import { chatListRereads, type RereadCause } from "./chat-list-rereads";
 import { listChatIds } from "./chat-records";
 import { type Chat, knownAppSlugs, listedChats } from "./chats";
+import { isReplyUnderCheck } from "./reply-under-check";
 import { limitEndsAt, takeLiftedChats } from "./usage-limit-lifts";
 import { type Workspace } from "../workspace";
 
@@ -365,14 +366,23 @@ async function readChatList(
     );
     return done;
   };
-  /** Takes a chat's row as read, into what changed. */
+  /**
+   * Takes a chat's row as read, into what changed. A chat turning unread
+   * under a check of its reply does so in the list once the check ends.
+   */
   const take = (
     id: ChatId,
-    row: Chat | undefined,
+    asRead: Chat | undefined,
     changed: { removed: ChatId[]; upserts: Chat[] },
   ) => {
     read.add(id);
     const was = rows.get(id);
+    const isHeld =
+      asRead?.unread === true &&
+      !asRead.unreadByUser &&
+      was?.unread === false &&
+      isReplyUnderCheck(id);
+    const row = isHeld ? { ...asRead, unread: false } : asRead;
     if (row) {
       rows.set(id, row);
       if (!was || !isEqual(was, row)) {

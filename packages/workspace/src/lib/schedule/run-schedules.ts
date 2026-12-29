@@ -18,6 +18,7 @@ import {
   lastScheduledRunPart,
   scheduledRunAtClose,
 } from "./last-run";
+import { whileReplyChecked } from "../chat/reply-under-check";
 import { scheduledRunEnd } from "./run-verdict";
 import { noteRunUnderWay } from "./runs-under-way";
 import {
@@ -156,7 +157,9 @@ function followedScheduler({
         services,
       }),
     verdict: async (chatId, isCutOff) => {
-      const end = await scheduledRunEnd(services.models, chatId);
+      const end = await whileReplyChecked(chatId, () =>
+        scheduledRunEnd(services.models, chatId),
+      );
       log(
         `${chatId}'s run ended ${
           end === undefined

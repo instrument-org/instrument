@@ -1,30 +1,17 @@
 import { cn } from "@/client/lib/utils";
-import { type CSSProperties } from "react";
+import { useState } from "react";
 
 /**
- * Each icon's two drawings. A pair has the same commands in the same order,
- * so the browser can ease one into the other (`d` is a CSS property). The
- * lines and outlines are Phosphor's bold ones (MIT), split where the other
- * drawing needs another point; the muted speaker has an X for Phosphor's
- * slash, so its waves have somewhere to go. The star's and the pin's fill
- * grows from their middles, which is the hole in the outline closing.
+ * Icons that ease one drawing into the other. A pair has the same commands in
+ * the same order, so the browser can (`d` is a CSS property). The lines and
+ * outlines are Phosphor's bold ones (MIT), split where the other drawing
+ * needs another point. The star's fill grows from its middle, which is the
+ * hole in the outline closing.
  */
 const DRAWINGS = {
   checked: {
     off: "M40,128L128,128L216,128",
     on: "M40,144L96,200L224,72",
-  },
-  copied: {
-    off: "M168,168L216,168L216,40L88,40L88,88M40,88L168,88L168,216L40,216L40,88",
-    on: "M96,200L96,200L224,72L224,72L224,72M40,144L96,200L96,200L40,144L40,144",
-  },
-  muted: {
-    off: "M80,168H32a8,8,0,0,1-8-8V96a8,8,0,0,1,8-8H80l72-56V224L80,168V88M192,106.85C202.6,118.95,202.6,137.05,192,149.15M221.67,80C246.1,107.3,246.1,148.7,221.67,176",
-    on: "M80,168H32a8,8,0,0,1-8-8V96a8,8,0,0,1,8-8H80l72-56V224L80,168V88M192,104C208,120,224,136,240,152M240,104C224,120,208,136,192,152",
-  },
-  pinned: {
-    off: "M238.15,78.54L177.46,17.86A20,20,0,0,0,149.16,17.86L97.2,70C84.77,66.67,60.52,64.28,35.46,84.5A20,20,0,0,0,33.86,114.23L79.32,159.7L39.52,199.5A12,12,0,0,0,56.52,216.5L96.32,176.69L141.79,222.15A20,20,0,0,0,155.91,228C156.37,228,156.84,228,157.31,227.95A20,20,0,0,0,171.87,220C176.56,213.77,182.87,203.87,186.31,192S189.76,169.12,186.47,158.6L238.17,106.73A20,20,0,0,0,238.15,78.54ZM163.89,147.33A12,12,0,0,0,161.66,161.17C165.09,168.03,168.56,182.17,155.38,201.82L54.08,100.53C75.17,85.94,93.61,93.89,95.08,94.53A11.67,11.67,0,0,0,108.89,92.24L163.32,37.63L218.32,92.63Z",
-    on: "M238.15,78.54L177.46,17.86A20,20,0,0,0,149.16,17.86L97.2,70C84.77,66.67,60.52,64.28,35.46,84.5A20,20,0,0,0,33.86,114.23L79.32,159.7L39.52,199.5A12,12,0,0,0,56.52,216.5L96.32,176.69L141.79,222.15A20,20,0,0,0,155.91,228C156.37,228,156.84,228,157.31,227.95A20,20,0,0,0,171.87,220C176.56,213.77,182.87,203.87,186.31,192S189.76,169.12,186.47,158.6L238.17,106.73A20,20,0,0,0,238.15,78.54ZM136.48,120A0.12,0.12,0,0,0,136.45,120.14C136.49,120.21,136.52,120.35,136.39,120.55L135.38,119.53C135.59,119.39,135.77,119.47,135.79,119.47A0.12,0.12,0,0,0,135.93,119.45L136.47,118.9L137.02,119.45Z",
   },
   playing: {
     off: "M64,39.9C64,28,76,20,88.3,26.4L146,61.7C146,61.7,146,61.7,146,61.7L146,194.3C146,194.3,146,194.3,146,194.3L88.3,229.6C76,236,64,228,64,216.1ZM142,59.2C142,59.2,142,59.2,142,59.2L232.4,114.5C237.2,117.4,240,122.6,240,128L240,128C240,133.4,237.2,138.6,232.4,141.5L142,196.8C142,196.8,142,196.8,142,196.8Z",
@@ -40,6 +27,31 @@ const DRAWINGS = {
   },
 } satisfies Record<string, { off: string; on: string }>;
 
+/**
+ * Icons whose two drawings have too little in common to ease between, so the
+ * parts of one leave as the other's arrive (`globals.css` has the timing).
+ * Also Phosphor's bold ones, but for the muted speaker's X, which is a slash
+ * there.
+ */
+const COPY = {
+  check: "M40,144L96,200L224,72",
+  sheets:
+    "M168,168L216,168L216,40L88,40L88,88M40,88L168,88L168,216L40,216L40,88",
+};
+
+const PIN = {
+  hole: "M163.89,147.33A12,12,0,0,0,161.66,161.17C165.09,168.03,168.56,182.17,155.38,201.82L54.08,100.53C75.17,85.94,93.61,93.89,95.08,94.53A11.67,11.67,0,0,0,108.89,92.24L163.32,37.63L218.32,92.63Z",
+  whole:
+    "M238.15,78.54L177.46,17.86A20,20,0,0,0,149.16,17.86L97.2,70C84.77,66.67,60.52,64.28,35.46,84.5A20,20,0,0,0,33.86,114.23L79.32,159.7L39.52,199.5A12,12,0,0,0,56.52,216.5L96.32,176.69L141.79,222.15A20,20,0,0,0,155.91,228C156.37,228,156.84,228,157.31,227.95A20,20,0,0,0,171.87,220C176.56,213.77,182.87,203.87,186.31,192S189.76,169.12,186.47,158.6L238.17,106.73A20,20,0,0,0,238.15,78.54Z",
+};
+
+const SPEAKER = {
+  horn: "M80,168H32a8,8,0,0,1-8-8V96a8,8,0,0,1,8-8H80l72-56V224L80,168V88",
+  waves:
+    "M192,106.85C202.6,118.95,202.6,137.05,192,149.15M221.67,80C246.1,107.3,246.1,148.7,221.67,176",
+  x: "M192,104L240,152M240,104L192,152",
+};
+
 type IconProps = { className?: string; size?: number };
 
 const EASE = "duration-300 ease-out motion-reduce:transition-none";
@@ -49,12 +61,12 @@ function LineIcon({
   children,
   className,
   size,
-  style,
   ...label
 }: IconProps & {
   "aria-label"?: string;
   children: React.ReactNode;
-  style?: CSSProperties;
+  "data-copied"?: "";
+  "data-muted"?: "";
 }) {
   return (
     <svg
@@ -67,7 +79,6 @@ function LineIcon({
       strokeLinecap="round"
       strokeLinejoin="round"
       strokeWidth="24"
-      style={style}
       viewBox="0 0 256 256"
       width={size ?? "1em"}
       {...label}
@@ -82,14 +93,12 @@ function FilledIcon({
   className,
   drawing,
   isOn,
-  onAnimationEnd,
   size,
   ...label
 }: IconProps & {
   "aria-label"?: string;
   drawing: { off: string; on: string };
   isOn: boolean;
-  onAnimationEnd?: () => void;
 }) {
   return (
     <svg
@@ -97,7 +106,6 @@ function FilledIcon({
       className={className}
       fill="currentColor"
       height={size ?? "1em"}
-      onAnimationEnd={onAnimationEnd}
       role={label["aria-label"] === undefined ? undefined : "img"}
       viewBox="0 0 256 256"
       width={size ?? "1em"}
@@ -137,35 +145,19 @@ export function DrawnCheckIcon({
   );
 }
 
-/** Copy, whose two sheets fold into a check once it has copied. */
-export function CopyCheckIcon({
-  isCopied,
-  ...rest
-}: IconProps & { isCopied: boolean }) {
-  return (
-    <LineIcon {...rest}>
-      <path
-        className={cn("transition-[d]", EASE)}
-        d={isCopied ? DRAWINGS.copied.on : DRAWINGS.copied.off}
-      />
-    </LineIcon>
-  );
-}
-
 /**
- * Copy where CSS says it has copied, so saying so costs no render: a
- * `data-copied` on what holds it (`.markdown-table-row-copy`).
+ * Copy, whose sheets fade as a check is drawn once it has copied. Without
+ * `isCopied`, a `data-copied` on what holds it says so, which costs no render
+ * (`.markdown-table-row-copy`).
  */
-export function CopyCheckIconByAttribute(props: IconProps) {
+export function CopyCheckIcon({
+  isCopied = false,
+  ...rest
+}: IconProps & { isCopied?: boolean }) {
   return (
-    <LineIcon
-      {...props}
-      style={
-        // A custom property, which React's style type leaves out.
-        { "--copied-d": `path("${DRAWINGS.copied.on}")` } as CSSProperties
-      }
-    >
-      <path className={cn("transition-[d]", EASE)} d={DRAWINGS.copied.off} />
+    <LineIcon {...rest} data-copied={isCopied ? "" : undefined}>
+      <path className="copy-sheets" d={COPY.sheets} />
+      <path className="copy-check" d={COPY.check} pathLength={1} />
     </LineIcon>
   );
 }
@@ -189,17 +181,16 @@ export function SendStopIcon({
   );
 }
 
-/** A speaker, whose waves cross into an X while it is muted. */
+/** A speaker, whose waves slide back into it as an X grows while it is muted. */
 export function SpeakerMuteIcon({
   isMuted,
   ...rest
 }: IconProps & { "aria-label"?: string; isMuted: boolean }) {
   return (
-    <LineIcon {...rest}>
-      <path
-        className={cn("transition-[d]", EASE)}
-        d={isMuted ? DRAWINGS.muted.on : DRAWINGS.muted.off}
-      />
+    <LineIcon {...rest} data-muted={isMuted ? "" : undefined}>
+      <path d={SPEAKER.horn} />
+      <path className="speaker-waves" d={SPEAKER.waves} />
+      <path className="speaker-x" d={SPEAKER.x} />
     </LineIcon>
   );
 }
@@ -220,14 +211,58 @@ export function StarFillIcon({
   return <FilledIcon {...rest} drawing={DRAWINGS.starred} isOn={isFilled} />;
 }
 
-/** A pin, filled while what it is for is pinned. */
+/**
+ * A pin, filled while what it is for is pinned. It lifts, pushes in and fills
+ * as it lands, and is pulled out as it is unpinned. One that only shows while
+ * pinned can't see the change itself, so what holds it passes the `motion`.
+ */
 export function PinFillIcon({
+  className,
   isFilled,
-  ...rest
+  motion,
+  size,
+  ...label
 }: IconProps & {
   "aria-label"?: string;
   isFilled: boolean;
-  onAnimationEnd?: () => void;
+  motion?: PinMotion;
 }) {
-  return <FilledIcon {...rest} drawing={DRAWINGS.pinned} isOn={isFilled} />;
+  const own = usePinMotion(isFilled);
+  const { className: moving, onEnd } = motion ?? own;
+  return (
+    <svg
+      aria-hidden={label["aria-label"] === undefined || undefined}
+      className={cn(className, moving)}
+      data-pinned={isFilled ? "" : undefined}
+      fill="currentColor"
+      height={size ?? "1em"}
+      onAnimationEnd={onEnd}
+      role={label["aria-label"] === undefined ? undefined : "img"}
+      viewBox="0 0 256 256"
+      width={size ?? "1em"}
+      {...label}
+    >
+      <path className="pin-outline" d={PIN.whole + PIN.hole} />
+      <path className="pin-hole" d={PIN.hole} />
+      <path className="pin-whole" d={PIN.whole} />
+    </svg>
+  );
+}
+
+type PinMotion = ReturnType<typeof usePinMotion>;
+
+/** How a pin moves as it is pinned or unpinned: once, and still as it first shows. */
+export function usePinMotion(isPinned: boolean) {
+  const [was, setWas] = useState(isPinned);
+  const [moving, setMoving] = useState<"pin-in" | "pin-out">();
+  if (isPinned !== was) {
+    setWas(isPinned);
+    setMoving(isPinned ? "pin-in" : "pin-out");
+  }
+  return {
+    className: moving,
+    onEnd: () => {
+      setMoving(undefined);
+    },
+  };
 }

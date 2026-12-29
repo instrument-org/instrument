@@ -2318,53 +2318,154 @@ code[data-stream-frame=""] {
   }
 }
 
-/* A tab group's pin as the group is pinned: it drops in tilted and presses
- * home with a small give; see `usePinMotion`. */
-.pin-in {
-  animation: pin-in 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
+/* The parts of the icons that change by one drawing leaving as another arrives
+ * (`two-state-icons.tsx`). At rest only one drawing shows, so a see-through
+ * ink isn't laid down twice. Lengths are the icons' own units, 256 to a side. */
+.copy-check,
+.pin-hole,
+.speaker-x,
+[data-copied] .copy-sheets,
+[data-muted] > .speaker-waves {
+  opacity: 0;
+}
+
+[data-copied] .copy-check,
+[data-pinned] > .pin-hole,
+[data-muted] > .speaker-x {
+  opacity: 1;
+}
+
+/* Filled in, the outline and its hole give way to the whole pin, which has no
+ * seam between them. */
+.pin-whole,
+[data-pinned] > :is(.pin-hole, .pin-outline) {
+  visibility: hidden;
+}
+
+[data-pinned] > .pin-whole {
+  visibility: visible;
+}
+
+.copy-check {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+[data-copied] .copy-check {
+  stroke-dashoffset: 0;
+}
+
+[data-muted] > .speaker-waves {
+  translate: -34px 0;
+}
+
+.speaker-x {
+  scale: 0.3;
+  transform-origin: 216px 128px;
+}
+
+[data-muted] > .speaker-x {
+  scale: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .copy-sheets {
+    transition: opacity 160ms linear 60ms;
+  }
+
+  [data-copied] .copy-sheets {
+    transition: opacity 110ms linear;
+  }
+
+  /* Drawn in one stroke, and fading whole as it goes. */
+  .copy-check {
+    transition:
+      opacity 120ms linear,
+      stroke-dashoffset 0s 120ms;
+  }
+
+  [data-copied] .copy-check {
+    transition:
+      opacity 0s 50ms,
+      stroke-dashoffset 210ms cubic-bezier(0.3, 0, 0.2, 1) 50ms;
+  }
+
+  .speaker-waves {
+    transition:
+      opacity 140ms linear 60ms,
+      translate 220ms cubic-bezier(0.2, 0, 0.2, 1) 60ms;
+  }
+
+  [data-muted] > .speaker-waves {
+    transition:
+      opacity 130ms linear 20ms,
+      translate 170ms cubic-bezier(0.4, 0, 1, 1);
+  }
+
+  .speaker-x {
+    transition:
+      opacity 90ms linear,
+      scale 110ms ease-in;
+  }
+
+  [data-muted] > .speaker-x {
+    transition:
+      opacity 80ms linear 120ms,
+      scale 220ms cubic-bezier(0.3, 1.5, 0.5, 1) 120ms;
+  }
+
+  .pin-hole {
+    transition: opacity 110ms linear;
+  }
+
+  [data-pinned] > .pin-hole {
+    transition:
+      opacity 110ms linear 130ms,
+      visibility 0s 240ms;
+  }
+
+  [data-pinned] > :is(.pin-outline, .pin-whole) {
+    transition: visibility 0s 240ms;
+  }
+
+  .pin-in {
+    animation: pin-in 380ms;
+  }
+
+  .pin-out {
+    animation: pin-out 320ms;
   }
 }
 
+/* Along the pin's own needle, which points down and to the left. */
 @keyframes pin-in {
   0% {
-    rotate: -40deg;
-    scale: 1.2;
-    translate: 0 -3px;
-  }
-  55% {
-    rotate: 6deg;
-    scale: 0.9;
-    translate: 0 1px;
-  }
-  100% {
-    rotate: 0deg;
-    scale: 1;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
     translate: 0 0;
   }
-}
-
-/* A tab group's pin as the group is unpinned: it tips back as it lifts out,
- * then rights itself. */
-.pin-out {
-  animation: pin-out 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
+  34% {
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6);
+    translate: 10% -10%;
+  }
+  62% {
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+    translate: -3.5% 3.5%;
+  }
+  100% {
+    translate: 0 0;
   }
 }
 
 @keyframes pin-out {
   0% {
-    rotate: 0deg;
+    animation-timing-function: cubic-bezier(0.2, 0, 0.2, 1);
     translate: 0 0;
   }
   40% {
-    rotate: -35deg;
-    translate: 0 -3px;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    translate: 8.5% -8.5%;
   }
   100% {
-    rotate: 0deg;
     translate: 0 0;
   }
 }
@@ -2874,14 +2975,6 @@ code[data-stream-frame=""] {
   transform: translate(-100%, 2px);
   opacity: 0;
   pointer-events: none;
-}
-
-/* Reporting a copy without a render (`CopyCheckIconByAttribute`). The control is a
-   single element moved between rows, so the state is cleared the moment it
-   lands on a different one -- a check carried over from the row above would
-   report a copy that never happened. */
-.markdown-table-row-copy[data-copied] path {
-  d: var(--copied-d);
 }
 
 .markdown-table-row-copy[data-visible] {

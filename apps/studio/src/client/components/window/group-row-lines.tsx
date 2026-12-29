@@ -12,7 +12,7 @@ import {
   parseBrowserTargetId,
 } from "@instrument-org/workspace/client";
 import { fork } from "radashi";
-import { type ReactNode, useState } from "react";
+import { type ReactNode } from "react";
 
 import { useAppsBySlug } from "./apps-by-slug";
 import { chatNeedOf } from "@/shared/chat-need";
@@ -33,6 +33,7 @@ import { BusyPageMark, isAnyBusy, useBusyPages } from "./page-busy-mark";
 import {
   PinFillIcon,
   SpeakerMuteIcon,
+  usePinMotion,
 } from "@/client/components/icons/two-state-icons";
 import { leadTabOf, type RowSides } from "./group-leads";
 import { RowActionBar } from "./row-action-bar";
@@ -104,7 +105,7 @@ interface MarkRun {
  * pointer, the X keeping the line's end; a pinned row has no X and wears a
  * filled pin at the line's end, at rest and under the pointer alike, and
  * the filled pin is the one that unpins.
- * A pin that changes presses in or lifts out (`pin-in`, `pin-out`) wherever
+ * A pin that changes presses in or pulls out (`usePinMotion`) wherever
  * it shows.
  */
 export function GroupRowLines({
@@ -332,9 +333,8 @@ export function GroupRowLines({
                     {
                       icon: (
                         <PinFillIcon
-                          className={pinMotion.className}
                           isFilled={pin.isPinned}
-                          onAnimationEnd={pinMotion.onEnd}
+                          motion={pinMotion}
                         />
                       ),
                       id: "pin",
@@ -376,9 +376,9 @@ export function GroupRowLines({
                     <span className="-my-0.5 grid size-6 place-items-center text-foreground/45">
                       <PinFillIcon
                         aria-label="Pinned"
-                        className={cn("size-4", pinMotion.className)}
+                        className="size-4"
                         isFilled
-                        onAnimationEnd={pinMotion.onEnd}
+                        motion={pinMotion}
                       />
                     </span>
                   )}
@@ -472,25 +472,6 @@ export function leadsWithName(
     only !== undefined &&
     draftOfTab(only) !== undefined
   );
-}
-
-/**
- * How a row's pin moves as it is pinned or unpinned: pressed in or lifted
- * out once, and still as the row first draws.
- */
-function usePinMotion(isPinned: boolean) {
-  const [was, setWas] = useState(isPinned);
-  const [moving, setMoving] = useState<"pin-in" | "pin-out">();
-  if (isPinned !== was) {
-    setWas(isPinned);
-    setMoving(isPinned ? "pin-in" : "pin-out");
-  }
-  return {
-    className: moving,
-    onEnd: () => {
-      setMoving(undefined);
-    },
-  };
 }
 
 /** A row's second line in words, fading out at its end when it runs long, as the title does. */

@@ -1,7 +1,7 @@
 import { logger } from "@/client/lib/logger";
 import { TOOLBAR_HEIGHT } from "@/shared/constants";
 import { ArrowsOutSimpleIcon } from "@phosphor-icons/react/ArrowsOutSimple";
-import { CopyCheckIconByAttribute } from "@/client/components/icons/two-state-icons";
+import { CopyCheckIcon } from "@/client/components/icons/two-state-icons";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { useSetAtom } from "jotai";
 import {
@@ -601,7 +601,7 @@ export const MarkdownTable = ({
                 aria-label="Copy row"
                 className="markdown-table-control"
               >
-                <CopyCheckIconByAttribute size={12} />
+                <CopyCheckIcon size={12} />
               </DropdownMenuTrigger>
             </TooltipTrigger>
             <TooltipContent>Copy row</TooltipContent>

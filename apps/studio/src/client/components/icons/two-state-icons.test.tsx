@@ -4,11 +4,9 @@ import { expect, it } from "vitest";
 
 import { IconWithDot } from "./icon-with-dot";
 import {
-  CopyCheckIcon,
   PinFillIcon,
   PlayPauseIcon,
   SendStopIcon,
-  SpeakerMuteIcon,
   StarFillIcon,
 } from "./two-state-icons";
 
@@ -23,11 +21,8 @@ function commandsOf(icon: ReactElement) {
 // The browser eases between two drawings only when their commands match, and
 // otherwise swaps them without a word.
 it.each<[string, (isOn: boolean) => ReactElement]>([
-  ["copy", (isOn) => <CopyCheckIcon isCopied={isOn} />],
-  ["pin", (isOn) => <PinFillIcon isFilled={isOn} />],
   ["play", (isOn) => <PlayPauseIcon isPlaying={isOn} />],
   ["send", (isOn) => <SendStopIcon isStop={isOn} />],
-  ["speaker", (isOn) => <SpeakerMuteIcon isMuted={isOn} />],
   ["star", (isOn) => <StarFillIcon isFilled={isOn} />],
   ...(
     ["branch", "chat", "help", "paused", "scheduled", "sidebar"] as const
@@ -42,4 +37,14 @@ it.each<[string, (isOn: boolean) => ReactElement]>([
   const on = commandsOf(icon(true));
   expect(on.d).not.toBe(off.d);
   expect(on.commands).toBe(off.commands);
+});
+
+it("moves a pin as it is pinned or unpinned, and not as it first shows", () => {
+  const { container, rerender } = render(<PinFillIcon isFilled />);
+  const pin = container.querySelector("svg");
+  expect(pin?.classList).not.toContain("pin-in");
+  rerender(<PinFillIcon isFilled={false} />);
+  expect(pin?.classList).toContain("pin-out");
+  rerender(<PinFillIcon isFilled />);
+  expect(pin?.classList).toContain("pin-in");
 });

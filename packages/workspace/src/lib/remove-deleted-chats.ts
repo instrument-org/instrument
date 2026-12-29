@@ -22,12 +22,15 @@ import {
   chatsDir,
   deletedChat,
   deletedChats,
+  isChatDeleted,
+  isChatLeaving,
   isLeftOut,
   judgeChatAgain,
   purgesOfChat,
   readPurgesAgain,
   resolveChat,
 } from "./record-folders";
+import { writingChatRecords } from "./records/chat-records";
 import { isPurged } from "./records/deletion";
 import {
   finishWorkFolders,
@@ -37,7 +40,7 @@ import {
   type RemovalServices,
 } from "./remove-chat-folders";
 import { report } from "./reporter";
-import { isUndoOffered } from "./undo-offers";
+import { isOffer, isUndoOffered, offerUndo } from "./undo-offers";
 import { forgetDeletedRows } from "./workspace-db";
 import { workspacePlaces } from "./workspace-places";
 
@@ -49,7 +52,10 @@ import { workspacePlaces } from "./workspace-places";
  * of it is said to the person, for whom the chat is gone; a failure is logged.
  *
  * - The computer a chat was deleted on removes it once its Undo has gone
- *   (`undo-offers.ts`), and at a launch at once.
+ *   (`undo-offers.ts`), and at a launch at once. A run of the workspace's
+ *   process that follows another in the same launch gives the windows
+ *   `OFFERED_AGAIN_MS` first to say which Undos they still show
+ *   (`offerAgain`).
  * - Any other computer removes its own copy as soon as the first one's
  *   `purged` entry arrives, and removes the chat itself a day after it first
  *   saw it deleted, by its own clock, for a computer that never comes back.
@@ -57,6 +63,8 @@ import { workspacePlaces } from "./workspace-places";
 
 /** How long after another computer deleted a chat this one removes it, where that one has not. */
 const ELSEWHERE_MS = ms("1 day");
+/** How long a new run leaves a chat deleted since the app launched, for a window that still shows its Undo to say so. */
+const OFFERED_AGAIN_MS = ms("30 seconds");
 /** The waits before a removal that could not be finished is tried again; past them, it is with each sweep. */
 const RETRY_MS = [ms("5 seconds"), ms("30 seconds"), ms("2 minutes")];
 const SWEEP_EVERY_MS = ms("10 minutes");
@@ -77,6 +85,8 @@ const saidStuck = new Set<string>();
 /** One removal at a time, so a project's worth of chats never holds up the disk. */
 let working: Promise<void> = Promise.resolve();
 let sweeping: NodeJS.Timeout | undefined;
+/** Set while windows may still say which Undos they show (`OFFERED_AGAIN_MS`). */
+let hearingWindows: NodeJS.Timeout | undefined;
 
 /** Removes a deleted chat for good, now and until it is done: its Undo is gone. */
 export function removeForGood(name: string, services: RemovalServices): void {
@@ -126,9 +136,52 @@ export function removeForGood(name: string, services: RemovalServices): void {
   });
 }
 
+/**
+ * Offers the Undo of a delete, by the id a window shows it by, where the run
+ * of this process that held it has ended, for those of its chats still
+ * deleted here and not being removed.
+ */
+export function offerAgain(
+  offer: string,
+  chats: readonly ChatId[],
+  services: RemovalServices,
+): void {
+  if (isOffer(offer)) {
+    return;
+  }
+  const still = chats.filter(
+    (id) => (isChatDeleted(id) || isChatLeaving(id)) && !owed.has(id),
+  );
+  if (still.length > 0) {
+    offerUndoOf(still, services, offer);
+  }
+}
+
+/** Offers to undo the delete of `chats`, which are removed for good once it is over, and answers the offer's id. */
+export function offerUndoOf(
+  chats: readonly ChatId[],
+  services: RemovalServices,
+  offer?: string,
+): string {
+  return offerUndo(
+    chats,
+    (over) => {
+      for (const id of over) {
+        removeForGood(id, services);
+      }
+    },
+    offer,
+  );
+}
+
 /** Finishes what an earlier launch left to remove, then looks again every few minutes. */
 export async function startRemovals(services: RemovalServices): Promise<void> {
   stopRemovals();
+  hearingWindows = setTimeout(() => {
+    hearingWindows = undefined;
+    sweep(services).catch(report);
+  }, OFFERED_AGAIN_MS);
+  hearingWindows.unref();
   sweeping = setInterval(() => {
     sweep(services).catch(report);
   }, SWEEP_EVERY_MS);
@@ -139,6 +192,8 @@ export async function startRemovals(services: RemovalServices): Promise<void> {
 export function stopRemovals(): void {
   clearInterval(sweeping);
   sweeping = undefined;
+  clearTimeout(hearingWindows);
+  hearingWindows = undefined;
   for (const { timer } of owed.values()) {
     clearTimeout(timer);
   }
@@ -157,11 +212,12 @@ async function sweep(services: RemovalServices): Promise<void> {
   }
   await finishWorkFolders((name) => resolveChat(name) !== undefined, services);
   for (const id of deletedChats()) {
-    const session = deletedChat(id)?.session;
+    const deleted = deletedChat(id);
     if (
-      session !== undefined &&
+      deleted !== undefined &&
       !isUndoOffered(id) &&
-      (await isDue(id, path.join(chatsDir(), id), session))
+      !mayBeOffered(deleted.at) &&
+      (await isDue(id, path.join(chatsDir(), id), deleted.session))
     ) {
       removeForGood(id, services);
     }
@@ -200,11 +256,25 @@ async function removeSetAside(services: RemovalServices): Promise<void> {
       continue;
     }
     const deletes = await deletesThatStand(id, dir, session);
-    if (deletes && (await isDue(id, dir, session))) {
+    if (
+      deletes &&
+      !mayBeOffered(deletes.at?.getTime() ?? 0) &&
+      (await isDue(id, dir, session))
+    ) {
       await recordPurge(id, deletes);
       removeForGood(id, services);
     }
   }
+}
+
+/** Whether a window may still show the Undo of a delete made at `at`, in ms, and has yet to say so. */
+function mayBeOffered(at: number): boolean {
+  const launchedAt = writingChatRecords()?.launchedAt;
+  return (
+    hearingWindows !== undefined &&
+    launchedAt !== undefined &&
+    at >= launchedAt.getTime()
+  );
 }
 
 /** Whether a deleted chat, with its records in `dir`, is this computer's to remove now. */

@@ -1,6 +1,7 @@
 import { deletedChatsAtom } from "@/client/atoms/deleted-chats";
 import { DeleteChatModal } from "@/client/components/studio-modals/delete-chat-modal";
 import { lineText, type Toast, toastList } from "@/client/lib/toast-list";
+import { LinkClosedError } from "@/client/rpc/host-link";
 import { renderWithProviders } from "@/tests/render";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
@@ -40,6 +41,7 @@ const { deleteIds, held, onlyCopies, running, showInFolder, undoDelete } =
     undoDelete:
       vi.fn<
         (input: {
+          chats: string[];
           offer: string;
         }) => Promise<{ failed: string[]; listed: null }>
       >(),
@@ -179,7 +181,10 @@ describe("deleting a chat", () => {
     answer.resolve(went);
 
     await vi.waitFor(() => {
-      expect(undoDelete).toHaveBeenCalledWith({ offer: "offer" });
+      expect(undoDelete).toHaveBeenCalledWith({
+        chats: [CHAT.id],
+        offer: "offer",
+      });
       expect(isGone()).toBe(false);
     });
   });
@@ -235,6 +240,20 @@ describe("deleting a chat", () => {
     await vi.waitFor(() => {
       expect(isGone()).toBe(false);
     });
+  });
+
+  it("asks the workspace's next run, saying nothing, where the one it reached ended under a delete or its Undo", async () => {
+    deleteIds.mockRejectedValueOnce(new LinkClosedError());
+    undoDelete.mockRejectedValueOnce(new LinkClosedError());
+    await deleteChat(new QueryClient(), CHAT);
+    expect(says()).toEqual(["Deleted the chat"]);
+    expect(isGone()).toBe(true);
+
+    press(up()[0]);
+    await vi.waitFor(() => {
+      expect(isGone()).toBe(false);
+    });
+    expect(says()).toEqual([]);
   });
 
   it("does nothing for a chat already deleted", async () => {

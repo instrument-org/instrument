@@ -91,8 +91,8 @@ export function WhenDoneCluster({
     setEditing(undefined);
   };
   return (
-    <div className="flex flex-col" data-slot="when-done">
-      {messages.map((message) =>
+    <div className="flex flex-col gap-1" data-slot="when-done">
+      {messages.map((message, index) =>
         open === message.id ? (
           <EditWhenDone
             id={message.id}
@@ -112,6 +112,7 @@ export function WhenDoneCluster({
         ) : (
           <WhenDoneBubble
             actions={actions}
+            isOverMessage={index < messages.length - 1}
             key={message.id}
             message={message}
             onEdit={() => {
@@ -120,7 +121,7 @@ export function WhenDoneCluster({
           />
         ),
       )}
-      <p className="flex items-center justify-end gap-1.5 pt-1.5 pr-1 text-xs text-faint-foreground select-none">
+      <p className="flex items-center justify-end gap-1.5 pt-1 pr-1 text-xs text-faint-foreground select-none">
         <ClockIcon className="size-3.5" />
         Sends when done
       </p>
@@ -130,16 +131,19 @@ export function WhenDoneCluster({
 
 function WhenDoneBubble({
   actions,
+  isOverMessage,
   message,
   onEdit,
 }: {
   actions: WhenDoneActions;
+  /** Another one waiting stands right under it, so its last corner is round. */
+  isOverMessage: boolean;
   message: WhenDoneMessage;
   onEdit: () => void;
 }) {
   const [isMenuOpen, setMenuOpen] = useState(false);
   return (
-    <div className="group/bubble-row flex w-full items-end justify-end gap-1 pb-0.5">
+    <div className="group/bubble-row flex w-full items-end justify-end gap-1">
       <div
         className={cn(
           "flex shrink-0 items-center pb-2 opacity-0 group-hover/bubble-row:opacity-100 focus-within:opacity-100",
@@ -219,7 +223,8 @@ function WhenDoneBubble({
       </div>
       <div
         className={cn(
-          "max-w-[80%] rounded-2xl rounded-br-md border-[1.5px] border-dashed bg-background px-[12.5px] py-[6.5px] text-[15px] leading-5.5 text-brand-500 dark:text-brand-300",
+          "max-w-[80%] rounded-2xl border-[1.5px] border-dashed bg-background px-[12.5px] py-[6.5px] text-[15px] leading-5.5 text-brand-500 dark:text-brand-300",
+          !isOverMessage && "rounded-br-md",
           OUTLINE,
         )}
         // The bubble's own menu, as its ⋯ opens it, unless words in it are

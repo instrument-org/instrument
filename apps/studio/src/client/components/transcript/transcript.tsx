@@ -70,6 +70,7 @@ import {
   useTasks,
   useVideoIdsInTheMaking,
 } from "./transcript-data";
+import { stackedTurns } from "./message-stack";
 import { firstKindOf, TurnView } from "./turn-view";
 import {
   type WhenDoneActions,
@@ -267,6 +268,11 @@ export function Transcript({
       ? firstKindOf(next)
       : undefined;
   };
+  const stacked = stackedTurns(turns, separators);
+  const isStackedOver = (turn: Turn): boolean => {
+    const next = turns[turns.indexOf(turn) + 1];
+    return next !== undefined && stacked.has(next.id);
+  };
   const drawTurn = (turn: Turn) => (
     <CardFileVersionsContext key={turn.id} value={versions.get(turn.id)}>
       <MessageEditSourcesContext value={editSources.get(turn.id)}>
@@ -287,7 +293,8 @@ export function Transcript({
                   : "all"
             }
             isLast={turn === last}
-
+            isStacked={stacked.has(turn.id)}
+            isStackedOver={isStackedOver(turn)}
             carriesOn={replies.carriedOn.has(turn.id)}
             replyEnd={
               turn === last && isTaskRunning

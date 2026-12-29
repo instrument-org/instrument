@@ -107,9 +107,9 @@ const whenDone = (messages = ["Add Help Scout too."], { hover = -1 } = {}) =>
   `<div data-row="message" class="flex flex-col">${messages
     .map(
       (m, i) =>
-        `<div class="flex w-full items-end justify-end gap-1 pb-0.5"><span class="flex shrink-0 items-center pb-2 ${i === hover ? "" : "opacity-0"}">${footTool("pencil-simple")}${footTool("x")}${footTool("dots-three")}</span><div class="max-w-[80%] rounded-2xl rounded-br-md border-[1.5px] border-dashed border-[light-dark(oklch(from_var(--color-brand-500)_0.75_0.07_h),oklch(from_var(--color-brand-500)_0.45_0.07_h))] bg-background px-[12.5px] py-[6.5px] text-[15px] leading-5.5 text-[light-dark(var(--color-brand-500),#6ca89c)]">${m}</div></div>`,
+        `<div class="flex w-full items-end justify-end gap-1 pb-1"><span class="flex shrink-0 items-center pb-2 ${i === hover ? "" : "opacity-0"}">${footTool("pencil-simple")}${footTool("x")}${footTool("dots-three")}</span><div class="max-w-[80%] rounded-2xl ${i < messages.length - 1 ? "" : "rounded-br-md"} border-[1.5px] border-dashed border-[light-dark(oklch(from_var(--color-brand-500)_0.75_0.07_h),oklch(from_var(--color-brand-500)_0.45_0.07_h))] bg-background px-[12.5px] py-[6.5px] text-[15px] leading-5.5 text-[light-dark(var(--color-brand-500),#6ca89c)]">${m}</div></div>`,
     )
-    .join("")}<p class="flex items-center justify-end gap-1.5 pt-1.5 pr-1 text-xs ${FAINT_INK}"><i class="ph ph-clock text-[14px]"></i>Sends when done</p></div>`;
+    .join("")}<p class="flex items-center justify-end gap-1.5 pt-1 pr-1 text-xs ${FAINT_INK}"><i class="ph ph-clock text-[14px]"></i>Sends when done</p></div>`;
 
 /** A page, file or folder that went with a sent message, over its bubble (attached-item-preview.tsx in turn-view's sent row): the bubble's 36px height, 14px words and 16px corners. `t` is a tab. Several files sent together are one chip, `{ files: ["comparison", "prices"] }`: an icon for each kind among them, up to three, and "2 items" (context-chip.tsx). Pass several chips to `sentChips`. */
 const sentChip = (t) => {

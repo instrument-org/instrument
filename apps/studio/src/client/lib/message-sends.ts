@@ -99,14 +99,21 @@ export function createMessageInOrderOptions(
   };
 }
 
-/** Whether the session has a message from the draft; not where it can't be read. */
+/**
+ * Whether the session has a message from the draft; not where it can't be
+ * read. Asked again of the next run where the one asked ends before it says.
+ */
 async function isSentFromDraft(
   input: Parameters<typeof rpcClient.workspace.message.sentFromDraft.call>[0],
 ): Promise<boolean> {
-  try {
-    return await rpcClient.workspace.message.sentFromDraft.call(input);
-  } catch {
-    return false;
+  for (;;) {
+    try {
+      return await rpcClient.workspace.message.sentFromDraft.call(input);
+    } catch (error) {
+      if (!(error instanceof LinkClosedError)) {
+        return false;
+      }
+    }
   }
 }
 

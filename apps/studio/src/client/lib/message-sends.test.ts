@@ -123,6 +123,14 @@ describe("createMessageOptions", () => {
       });
     });
 
+    it("asks the run after where the next one ends before it says", async () => {
+      sentFromDraft
+        .mockRejectedValueOnce(new LinkClosedError())
+        .mockResolvedValueOnce(true);
+      const { sending, sessionId } = send("draft-1");
+      await expect(sending).resolves.toEqual({ sessionId });
+    });
+
     it.each([
       ["finds no message from it", () => Promise.resolve(false)],
       ["can't read the chat", () => Promise.reject(new Error("unreadable"))],

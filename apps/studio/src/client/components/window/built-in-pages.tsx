@@ -34,6 +34,47 @@ export function bringForwardShowing(
     tab.kind === "screen" && showsSame(tab.href, href);
   const up = windowTabs.active;
   const found = up && shows(up) ? up : windowTabs.tabs.find(shows);
+  walkToPart(windowTabs, found, href);
+  return true;
+}
+
+/**
+ * Brings up the tab showing a built-in page on the side with the keyboard,
+ * as `bringForwardShowing` does, passing over one on the other side of a
+ * split. In a group of one side, one behind a chat comes up beside the chat
+ * (`show`, the window's `showTab`). False when no tab there shows it.
+ */
+function bringForwardOnSide(
+  windowTabs: WindowTabsHandle,
+  href: string,
+  show: ((id: string) => boolean) | undefined,
+): boolean {
+  const group = windowTabs.groupOnScreen;
+  if (group === undefined) {
+    return false;
+  }
+  const { focused, sides } = windowTabs.layoutOf(group);
+  const side = sides[focused];
+  const showing = side?.tabs.filter(
+    (tab) => tab.kind === "screen" && showsSame(tab.href, href),
+  );
+  const found = showing?.find((tab) => tab.id === side?.up) ?? showing?.[0];
+  if (found === undefined) {
+    return false;
+  }
+  if (sides.length === 2 || show?.(found.id) !== true) {
+    windowTabs.select(found.id);
+  }
+  walkToPart(windowTabs, found, href);
+  return true;
+}
+
+/** Walks a tab brought forward to the part of a built-in page an address asks for, where it is not there. */
+function walkToPart(
+  windowTabs: WindowTabsHandle,
+  found: undefined | WindowTabsHandle["tabs"][number],
+  href: string,
+) {
   if (
     found?.kind === "screen" &&
     (screenOfHref(href) !== undefined || matchScreen(href).kind === "debug") &&
@@ -41,7 +82,6 @@ export function bringForwardShowing(
   ) {
     windowTabs.visitHref(found.id, href);
   }
-  return true;
 }
 
 /** The window's way to open a page as a group of its own (`setBuiltInPageGroupOpener`). */
@@ -77,9 +117,11 @@ function opensAsGroup(href: string): boolean {
  * (`openBuiltInPage`, `openSettings`), the one place that decides where each
  * lands. The tab of the group up already showing the page comes forward, at
  * the part asked for. Otherwise Settings, Help and the Projects page come
- * up as a tab group of their own (`opensAsGroup`, `setBuiltInPageGroupOpener`), and
- * every other page opens as a browser opens its own pages: in place of a
- * blank New Tab up, else as a new tab right after the tab up. The Projects
+ * up as a tab group of their own (`opensAsGroup`, `setBuiltInPageGroupOpener`).
+ * Every other page stays on the side with the keyboard: only a tab there
+ * comes forward (`bringForwardOnSide`), and else it opens as a browser opens
+ * its own pages, in place of a blank New Tab up or as a new tab right after
+ * the tab up, beside a chat alone (`pickKeepsTab`). The Projects
  * page never comes forward as a tab of another group. Settings with no part
  * named opens at General, in a tab already showing it too.
  */
@@ -97,15 +139,22 @@ export function BuiltInPageOpener() {
     // The Projects page comes up only in the group the sidebar's Projects
     // row stands for, never as a tab of another.
     const isProjects = matchScreen(href).kind === "projects";
-    if (!appWindow || (!isProjects && bringForwardShowing(windowTabs, href))) {
+    const isGroup = opensAsGroup(href);
+    if (
+      !appWindow ||
+      (!isProjects &&
+        (isGroup
+          ? bringForwardShowing(windowTabs, href)
+          : bringForwardOnSide(windowTabs, href, appWindow.showTab)))
+    ) {
       return;
     }
-    if (openAsGroup && opensAsGroup(href)) {
+    if (openAsGroup && isGroup) {
       openAsGroup(href);
     } else {
       appWindow.openScreen(
         href === "/settings" ? SCREENS.settings.href : href,
-        { gesture: "browserPage" },
+        { from: { kind: "pick" }, gesture: "browserPage" },
       );
     }
   });

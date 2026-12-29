@@ -67,6 +67,7 @@ import {
   STOP_FAILSAFE_MS,
 } from "../lib/chat/stop-failsafe";
 import { recordingWorkspace } from "../test/helpers/recording-workspace";
+import { stopAndSendQueued } from "../lib/chat/when-done-sends";
 
 vi.mock(import("ulid"));
 vi.mock(import("../lib/get-current-date"));
@@ -1659,6 +1660,37 @@ describe("sessionMachine", () => {
         `);
       },
     );
+
+    // Stop and send on a queued message: the step it waits on stops, and it
+    // runs next. Pressed again once the agent has it, it stops nothing.
+    it("stops the step a queued message waits on and answers it next", async () => {
+      const result = await startTurn([writeFileChunks, finishChunks]);
+      const steer = userMessage("Make it about a submarine captain instead.");
+      result.actor.send({
+        model: createMockAIGatewayModel(),
+        type: "addMessage",
+        value: steer,
+      });
+      const press = () =>
+        stopAndSendQueued({
+          chatId: result.chatId,
+          messageId: steer.id,
+          workspace: recordingWorkspace({
+            state: {
+              sessionRefsByChatId: new Map([[result.chatId, [result.actor]]]),
+            },
+          }),
+        });
+      expect(press()).toBe(true);
+
+      const shorthand = sessionToShorthand(await runTestMachine(result));
+      expect(shorthand).toContain("interrupted by a newer message");
+      expect(shorthand.indexOf("submarine captain")).toBeLessThan(
+        shorthand.indexOf("I'm done."),
+      );
+      expect(await writtenEnds(result.chatId)).toEqual(["stopped", "finished"]);
+      expect(press()).toBe(false);
+    });
 
     // Undo Send: a message taken back before the next step is never heard,
     // and never runs as a turn of its own once this one ends.

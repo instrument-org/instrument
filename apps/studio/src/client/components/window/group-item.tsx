@@ -611,7 +611,7 @@ export function GroupItem({
         address={addressOfTab(up)}
         location={location}
         // The chat stays: what the field names is picked over it, which
-        // goes across from it (`pickAskOf`), and a chat in its place.
+        // leaves it open (`pickAskOf`), and a chat takes its place.
         onSite={(url) => {
           appWindow.openPage(url, pickAskOf("here", up.id));
         }}

@@ -12,19 +12,22 @@ import {
 /**
  * The history a task continues from after its context window was reset.
  *
- * A rollover keeps what the user said and discards what the model said, and
- * of every user message but the newest it keeps only the words and what was
- * sent with them, not the notes the app attached (`typedOnly`). The
- * user's words are the part that cannot be reconstructed: a constraint given
- * forty turns ago is still binding, and a summary of it is a paraphrase we
- * chose to trust. Assistant turns are dropped instead, which costs the model's
- * own discovered state and buys two things worth more at this point. The
- * transcript stops growing, and a history with no tool calls in it cannot
- * orphan a tool result, so the pairing that every provider rejects is
- * impossible here rather than defended against. The one exception is the
- * boundary's own step when it ended on results (`carriedStep`), carried
- * whole: a tool part holds its call and its result together, so carrying the
- * part never splits the pair.
+ * A rollover keeps what the user and the model said to each other and
+ * discards the model's work, and of every user message but the newest it keeps
+ * only the words and what was sent with them, not the notes the app attached
+ * (`typedOnly`). The user's words are the part that cannot be reconstructed: a
+ * constraint given forty turns ago is still binding, and a summary of it is a
+ * paraphrase we chose to trust. The model's newest replies stand between them
+ * (`carriedReply`), up to a budget, because the user answers what they read:
+ * "do the second one" means nothing without the reply it points at.
+ *
+ * The steps between are dropped, which costs the model's own discovered state
+ * and buys two things worth more at this point. The transcript stops growing,
+ * and a history with no tool calls in it cannot orphan a tool result, so the
+ * pairing that every provider rejects is impossible here rather than defended
+ * against. The one exception is the boundary's own step when it ended on
+ * results (`carriedStep`), carried whole: a tool part holds its call and its
+ * result together, so carrying the part never splits the pair.
  *
  * Applied as a view over messages that all remain on disk. Nothing is deleted,
  * so a boundary can be read, shown, or undone later.
@@ -46,10 +49,33 @@ import {
  */
 const RETAINED_USER_TEXT_CHARACTERS = 40_000;
 
+/** The most characters of the model's own replies carried across a rollover. */
+const RETAINED_REPLY_CHARACTERS = 20_000;
+
+/**
+ * The share of a window its carried replies may take, at four characters a
+ * token, so a small one is not reset into a history that half fills it.
+ */
+const RETAINED_REPLY_WINDOW_SHARE = 0.1;
+
+/**
+ * Characters of the model's replies a rollover carries under a window, decided
+ * as its boundary is drawn and kept on its mark. None where the window is
+ * unknown: the only sign of its size is that it refused a request.
+ */
+export function carriedReplyCharacters(usable: number | undefined): number {
+  return usable === undefined
+    ? 0
+    : Math.min(
+        RETAINED_REPLY_CHARACTERS,
+        Math.floor(usable * 4 * RETAINED_REPLY_WINDOW_SHARE),
+      );
+}
+
 /**
  * Model turns that must have accumulated before a reset is worth doing.
  *
- * A rollover only reclaims assistant turns, so when there are barely any to
+ * A rollover mostly reclaims assistant turns, so when there are barely any to
  * reclaim it costs a rebuilt prefix and returns nothing. Without this floor a
  * task whose irreducible parts already fill the window resets on every single
  * step: each reset deletes the work the model just did, the model does it
@@ -65,9 +91,16 @@ const MIN_ASSISTANT_TURNS_TO_RECLAIM = 4;
 
 export function applyContextRollover({
   messages,
+  replyCharacters,
   rolledOverAfterMessageId,
 }: {
   messages: readonly SessionMessage.WithParts[];
+  /**
+   * What `carriedReplyCharacters` allows a boundary being drawn, before it has
+   * a mark. A drawn one's is read from its mark, so a window stays as it was
+   * first sent whatever a later build would carry.
+   */
+  replyCharacters?: number;
   rolledOverAfterMessageId: StoreId.Message | undefined;
 }): SessionMessage.WithParts[] {
   if (rolledOverAfterMessageId === undefined) {
@@ -87,24 +120,67 @@ export function applyContextRollover({
   }
 
   const withinWindow = messages.slice(boundary + 1);
-  const retained = retainNewestUserMessages(messages.slice(0, boundary + 1));
+  const beforeCut = messages.slice(0, boundary + 1);
+  const retained = retainNewestUserMessages(beforeCut);
   const stepIndex = carriedStepIndex(messages, boundary);
-  const carried =
+  const step =
     stepIndex === undefined ? undefined : carriedStep(messages[stepIndex]);
-  if (stepIndex === undefined || carried === undefined) {
-    return [...retained, ...withinWindow];
-  }
+  const replies = retainNewestReplies({
+    budget: replyCharacters ?? markedReplyCharacters(messages[boundary]) ?? 0,
+    // A reply with no user message before it answers something no longer
+    // there, and some providers refuse a request that opens on one.
+    messages: beforeCut.filter(
+      (message) => retained[0] !== undefined && message.id > retained[0].id,
+    ),
+  });
 
-  // The person's messages sent after the step come after it, as they were.
-  const after = new Set(
-    messages.slice(stepIndex + 1, boundary + 1).map((message) => message.id),
+  // Each where it stood in the conversation. The step comes last, so it is
+  // sent whole in place of its words alone.
+  const kept = new Map(
+    [...retained, ...replies, ...(step ? [step] : [])].map((message) => [
+      message.id,
+      message,
+    ]),
   );
   return [
-    ...retained.filter((message) => !after.has(message.id)),
-    carried,
-    ...retained.filter((message) => after.has(message.id)),
+    ...beforeCut.flatMap((message) => kept.get(message.id) ?? []),
     ...withinWindow,
   ];
+}
+
+/**
+ * The messages sent whole: those after the boundary in force, or all of them
+ * when there is none or it names a message this session no longer has.
+ */
+export function messagesSinceRollover({
+  messages,
+  rolledOverAfterMessageId,
+}: {
+  messages: readonly SessionMessage.WithParts[];
+  rolledOverAfterMessageId: StoreId.Message | undefined;
+}): SessionMessage.WithParts[] {
+  return messages.slice(
+    messages.findIndex((message) => message.id === rolledOverAfterMessageId) +
+      1,
+  );
+}
+
+/**
+ * How many parts of the messages a request may send, to tell whether a
+ * rollover drops anything: a carried reply is a message still, with its steps
+ * gone. A reply that failed before it said or called something has none.
+ */
+export function sentPartCount(
+  messages: readonly SessionMessage.WithParts[],
+): number {
+  return messages.reduce(
+    (total, message) =>
+      total +
+      (message.role === "assistant"
+        ? message.parts.filter(isSentReplyPart).length
+        : message.parts.length),
+    0,
+  );
 }
 
 /**
@@ -193,6 +269,55 @@ export function carriedStep(
 }
 
 /**
+ * What a model turn said to the user, as a rollover carries it: the words it
+ * sent with `send_to_user`, and those it ended on, after its last call. Lines
+ * written between steps are part of the work and go with it. Undefined when it
+ * said nothing of the kind.
+ *
+ * Its words alone, without what the provider signed or numbered them with,
+ * which stands for a reply no longer whole. Without `sentBy` too: a request
+ * leaves out words so marked because the call that sent them has them, and
+ * that call is gone. And without the usage and error the turn ended on, which
+ * describe a request nothing is sending any more.
+ */
+function carriedReply(
+  message: SessionMessage.AssistantWithParts,
+): SessionMessage.AssistantWithParts | undefined {
+  const lastCall = message.parts.findLastIndex(isToolPart);
+  const { error, usage: _usage, ...metadata } = message.metadata;
+  // A reply cut off by a failure was tried again and said whole after it. One
+  // the user stopped stands, as `dropTrailingFailedMessages` reads it.
+  const endedWell =
+    error === undefined ||
+    (error.kind === "aborted" && error.reason !== "timeout");
+  const parts = message.parts.flatMap((part, index) => {
+    if (
+      part.type !== "text" ||
+      part.text.trim() === "" ||
+      (part.metadata.sentBy === undefined && !(endedWell && index > lastCall))
+    ) {
+      return [];
+    }
+    const { sentBy: _sentBy, ...partMetadata } = part.metadata;
+    const { providerMetadata: _providerMetadata, ...words } = part;
+    return [{ ...words, metadata: partMetadata }];
+  });
+  return parts.length === 0 ? undefined : { ...message, metadata, parts };
+}
+
+/** What the mark on a boundary's message says it carries of the replies. */
+function markedReplyCharacters(
+  boundary: SessionMessage.WithParts | undefined,
+): number | undefined {
+  const mark = boundary?.parts.findLast(
+    (part) => part.type === "data-contextRollover",
+  );
+  return mark?.type === "data-contextRollover"
+    ? mark.data.carriedReplyCharacters
+    : undefined;
+}
+
+/**
  * Whether the session's rollover boundary holds for a model, decided once.
  *
  * A rollover is a decision taken under a constraint, and the constraint can go
@@ -261,15 +386,15 @@ export function contextRolloverBoundaryInForce({
 /**
  * Whether resetting the window now would actually free anything.
  *
- * Answered against the messages already inside the current window, so it reads
- * as "how much has built up since the last reset" rather than over the whole
- * task.
+ * Answered against the messages since the boundary in force
+ * (`messagesSinceRollover`), so it reads as "how much has built up since the
+ * last reset": what that reset carried is what the next would carry again.
  */
 export function contextRolloverWouldReclaim(
-  messagesInWindow: readonly SessionMessage.WithParts[],
+  messagesSince: readonly SessionMessage.WithParts[],
 ): boolean {
   let assistantTurns = 0;
-  for (const message of messagesInWindow) {
+  for (const message of messagesSince) {
     if (message.role === "assistant" && sendsSomething(message)) {
       assistantTurns += 1;
       if (assistantTurns >= MIN_ASSISTANT_TURNS_TO_RECLAIM) {
@@ -286,22 +411,22 @@ export function contextRolloverWouldReclaim(
  * before it did (refused for size, an API error) sends nothing, so cutting
  * it reclaims nothing.
  */
-export function sendsSomething(message: SessionMessage.WithParts): boolean {
-  return (
-    message.role !== "assistant" ||
-    message.parts.some(
-      (part) => part.type !== "step-start" && !part.type.startsWith("data-"),
-    )
-  );
+function sendsSomething(message: SessionMessage.WithParts): boolean {
+  return message.role !== "assistant" || message.parts.some(isSentReplyPart);
+}
+
+function isSentReplyPart({ type }: SessionMessagePart.Type): boolean {
+  return type !== "step-start" && !type.startsWith("data-");
 }
 
 /**
- * A message's parts with its text cut down to a character budget.
+ * A message's parts with its text cut down to a character budget, `whose`
+ * naming its writer in the line that stands where the cut is.
  *
  * Both ends of the text survive and the middle goes. Which end of a long user
- * turn carries the ask is not knowable here: "here is the log, find the error"
- * and "find the error in the log below" put it at opposite ends of the same
- * message. Keeping one end would decide that for the user and lose the
+ * message carries the ask is not knowable here: "here is the log, find the
+ * error" and "find the error in the log below" put it at opposite ends of the
+ * same message. Keeping one end would decide that for the user and lose the
  * instruction outright half the time, while the payload those instructions
  * wrap around is the part that is bulky and the part the model can ask about.
  *
@@ -312,8 +437,9 @@ export function sendsSomething(message: SessionMessage.WithParts): boolean {
 function cutTextToBudget(
   message: SessionMessage.WithParts,
   budget: number,
+  whose: "the user's" | "your",
 ): SessionMessagePart.Type[] {
-  const total = userTextLength(message);
+  const total = textLength(message);
   const headBudget = Math.ceil(budget / 2);
   const tailStart = total - (budget - headBudget);
 
@@ -348,12 +474,12 @@ function cutTextToBudget(
 
     return omitted <= 0
       ? part
-      : { ...part, text: `${head}${omissionMarker(omitted)}${tail}` };
+      : { ...part, text: `${head}${omissionMarker(omitted, whose)}${tail}` };
   });
 }
 
 /**
- * The line standing where a cut user message's middle used to be.
+ * The line standing where a cut message's middle used to be.
  *
  * It disclaims itself, because both directions of confusion cost something. A
  * note read as the user speaking becomes an instruction the model follows, and
@@ -361,8 +487,11 @@ function cutTextToBudget(
  * whose text this is not settles both, and the count tells the model how much
  * of the message it is answering without.
  */
-function omissionMarker(characters: number): string {
-  return `\n\n[context rollover omitted ${characters} characters here; this bracketed line is not the user's text]\n\n`;
+function omissionMarker(
+  characters: number,
+  whose: "the user's" | "your",
+): string {
+  return `\n\n[context rollover omitted ${characters} characters here; this bracketed line is not ${whose} text]\n\n`;
 }
 
 /**
@@ -391,7 +520,7 @@ function retainNewestUserMessages(
       continue;
     }
 
-    const size = userTextLength(message);
+    const size = textLength(message);
     if (size > budget) {
       // Nothing retained yet means this is the newest, which is kept whole or
       // cut but never dropped. An older one that no longer fits ends the walk.
@@ -399,7 +528,10 @@ function retainNewestUserMessages(
         break;
       }
 
-      retained.unshift({ ...message, parts: cutTextToBudget(message, budget) });
+      retained.unshift({
+        ...message,
+        parts: cutTextToBudget(message, budget, "the user's"),
+      });
       budget = 0;
       continue;
     }
@@ -408,6 +540,42 @@ function retainNewestUserMessages(
     retained.unshift(retained.length === 0 ? message : typedOnly(message));
   }
 
+  return retained;
+}
+
+/**
+ * The model's replies from the reset portion (`carriedReply`), oldest first,
+ * newest kept first, as the user's messages are: one that no longer fits ends
+ * the walk, unless it is the newest, which is cut to the budget.
+ */
+function retainNewestReplies({
+  budget,
+  messages,
+}: {
+  budget: number;
+  messages: readonly SessionMessage.WithParts[];
+}): SessionMessage.WithParts[] {
+  const retained: SessionMessage.WithParts[] = [];
+  let left = budget;
+  for (const message of messages.toReversed()) {
+    const reply =
+      message.role === "assistant" ? carriedReply(message) : undefined;
+    if (reply === undefined) {
+      continue;
+    }
+    const size = textLength(reply);
+    if (size > left) {
+      if (retained.length === 0 && left > 0) {
+        retained.unshift({
+          ...reply,
+          parts: cutTextToBudget(reply, left, "your"),
+        });
+      }
+      break;
+    }
+    left -= size;
+    retained.unshift(reply);
+  }
   return retained;
 }
 
@@ -454,7 +622,7 @@ function typedOnly(
     : { ...message, parts };
 }
 
-function userTextLength(message: SessionMessage.WithParts): number {
+function textLength(message: SessionMessage.WithParts): number {
   let total = 0;
   for (const part of message.parts) {
     if (part.type === "text") {

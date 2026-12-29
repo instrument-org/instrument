@@ -6,6 +6,7 @@ import {
   ChatBoxLine,
 } from "@/client/components/chat-box";
 import { Button } from "@/client/components/ui/button";
+import { AccountIcon } from "@/client/components/window/account-mark";
 import { AppIcon } from "@/client/components/window/app-icon";
 import {
   findApp,
@@ -136,13 +137,15 @@ export function KeyAddressRow({
     </Button>
   ) : null;
   const mark = (
-    <AppIcon
-      className="size-4.5"
-      icon={drawn?.icon}
-      name={row.name}
-      site={drawn?.site ?? row.site}
-      size="sm"
-    />
+    <AccountIcon face={drawn?.face}>
+      <AppIcon
+        className="size-4.5"
+        icon={drawn?.icon}
+        name={row.name}
+        site={drawn?.site ?? row.site}
+        size="sm"
+      />
+    </AccountIcon>
   );
   if (box) {
     return (

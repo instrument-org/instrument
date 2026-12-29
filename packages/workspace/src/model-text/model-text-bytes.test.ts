@@ -477,14 +477,24 @@ describe.skipIf(WINDOWS)("the rollover notice", () => {
         undefined,
         notesPath,
         { summary: "A summary." },
-        true,
+        { replies: false, step: true },
+      ),
+      summarizedRepliesKept: contextRolloverNotice(
+        undefined,
+        notesPath,
+        { summary: "A summary." },
+        { replies: true, step: false },
       ),
       noNotesStepCarried: contextRolloverNotice(
         undefined,
         notesPath,
         undefined,
-        true,
+        { replies: false, step: true },
       ),
+      noNotesBothKept: contextRolloverNotice(undefined, notesPath, undefined, {
+        replies: true,
+        step: true,
+      }),
       withNotes: contextRolloverNotice("Notes.", notesPath),
     }).toMatchSnapshot();
   });

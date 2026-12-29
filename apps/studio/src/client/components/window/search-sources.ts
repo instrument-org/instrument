@@ -104,7 +104,9 @@ export function useSearchSources({
   const { data: pagesWithWords = [] } = useQuery({
     ...rpcClient.history.find.queryOptions({
       input:
-        enabled && typedWords.length > 0 ? { words: typedWords } : skipToken,
+        enabled && typedWords.length > 0
+          ? { words: typedWords.slice(0, 8) }
+          : skipToken,
     }),
     placeholderData: keepPreviousData,
   });

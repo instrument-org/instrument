@@ -16,6 +16,7 @@ import { noop } from "radashi";
 import type { BrowserEntry } from "./entry";
 
 import { sendingAgentKeys, sendingAgentMouse } from "./agent-input";
+import { keepMenuClosed, noteRefusedPicker } from "./agent-pickers";
 import {
   hideAgentPointer,
   showAgentCommand,
@@ -434,22 +435,34 @@ async function forwardToDebugger({
   // moved is refused. That is the last thing asked of the page before the
   // press, so the page has the least time to move between the two: the
   // agent's pointer, which asks the page to draw the press, is shown first.
-  let press: null | { at: number; context: string } = null;
+  let press: null | { at: number; context: string; menuKept: boolean } = null;
   // Whether the agent's pointer has already been shown this command.
   let pointerShown = false;
   if (method === "Input.dispatchMouseEvent" && isPress(params)) {
-    const context = await describePress(
-      entry,
-      params,
-      frameSession,
-      describeHost,
-    );
+    const point = byAgent ? pointOf(params) : undefined;
+    const [context, menuKept] = await Promise.all([
+      describePress(entry, params, frameSession, describeHost),
+      point !== undefined &&
+        keepMenuClosedUnderPress(entry, point, frameSession),
+    ]);
     if (byAgent) {
       await showAgentCommand(entry, method, params, frameSession);
       pointerShown = true;
     }
     await refusePressOnMovedElement(entry, params, frameSession);
-    press = { at: Date.now(), context };
+    press = { at: Date.now(), context, menuKept };
+  }
+
+  // A tap reaches the page as a press too, once its touch ends.
+  const touched =
+    byAgent && method === "Input.dispatchTouchEvent"
+      ? touchPointOf(params)
+      : undefined;
+  if (
+    touched &&
+    (await keepMenuClosedUnderPress(entry, touched, frameSession))
+  ) {
+    noteRefusedPicker(entry, "menu");
   }
 
   // The session the command goes out on: a frame's own when typing is aimed
@@ -597,6 +610,9 @@ async function forwardToDebugger({
       log.info(
         `agent press targetId=${targetId} ${press.context} ack=${Date.now() - press.at}ms`,
       );
+      if (press.menuKept) {
+        noteRefusedPicker(entry, "menu");
+      }
     }
     // agent-browser presses the point it read from an element's content
     // quads, after waiting in the page for the element to hold still and
@@ -759,6 +775,18 @@ function pointOf(params: unknown): Point | undefined {
   }
   const { x, y } = params;
   return typeof x === "number" && typeof y === "number" ? { x, y } : undefined;
+}
+
+/** Where a touch command puts a finger down, when it does. */
+function touchPointOf(params: unknown): Point | undefined {
+  return typeof params === "object" &&
+    params !== null &&
+    "type" in params &&
+    params.type === "touchStart" &&
+    "touchPoints" in params &&
+    Array.isArray(params.touchPoints)
+    ? pointOf(params.touchPoints[0])
+    : undefined;
 }
 
 function isPress(params: unknown): boolean {
@@ -1049,6 +1077,28 @@ async function describePress(
     describeHost(entry.targetId).catch(() => "host=unknown"),
   ]);
   return [`at=${x},${y}`, what, host].filter(Boolean).join(" ");
+}
+
+/**
+ * Keeps a dropdown's menu closed for the press about to be sent, and answers
+ * whether there is one under it. A page that cannot say is pressed anyway.
+ */
+async function keepMenuClosedUnderPress(
+  entry: BrowserEntry,
+  point: Point,
+  frameSession: string | undefined,
+): Promise<boolean> {
+  const wc = entry.webContents;
+  if (!wc) {
+    return false;
+  }
+  return withinGuestProbeTimeout(
+    keepMenuClosed(
+      (method, sent) => sendToDebugger(wc, method, sent, frameSession),
+      point,
+    ).catch(() => false),
+    () => false,
+  );
 }
 
 /**

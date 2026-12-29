@@ -22,7 +22,8 @@ export function pickPlaceOf(keys: HeldKeys): PickPlace {
 export const PICK_PLACE_LABELS = {
   newTab: "Open in New Tab",
   newWindow: "Open in New Window",
-} as const satisfies Record<Exclude<PickPlace, "here">, string>;
+  openTab: "Switch to Tab",
+} as const satisfies Record<"openTab" | Exclude<PickPlace, "here">, string>;
 
 /**
  * Where a pick made now would go by the keys held (`pickPlaceOf`), read

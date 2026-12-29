@@ -100,6 +100,41 @@ export function editWhenDone({
 }
 
 /**
+ * Stop and send on a queued message: the step in flight stops, and
+ * everything the session has waiting goes to the agent as its next turn.
+ * Says whether it did: not once the agent has the message, or is writing it
+ * into its turn or starting one on it, which a stop would only cut off.
+ */
+export function stopAndSendQueued({
+  chatId,
+  messageId,
+  workspace,
+}: {
+  chatId: ChatId;
+  messageId: StoreId.Message;
+  workspace: Workspace;
+}): boolean {
+  const isIt = (message: { id: StoreId.Message }) => message.id === messageId;
+  const sessionRef = liveSessions(workspace, chatId).find((ref) =>
+    ref.getSnapshot().context.queuedMessages.some(isIt),
+  );
+  const session = sessionRef?.getSnapshot();
+  if (sessionRef === undefined || !session?.matches("Agent")) {
+    return false;
+  }
+  const agent = session.context.agentRef?.getSnapshot();
+  if (
+    agent?.status === "active" &&
+    agent.matches("SavingSteeringMessages") &&
+    agent.context.steeringMessages.some(isIt)
+  ) {
+    return false;
+  }
+  sessionRef.send({ reason: "superseded", type: "stop" });
+  return true;
+}
+
+/**
  * Stop and Send on a message waiting for the turn to end: the step in
  * flight stops, and everything waiting goes to the agent together as its
  * next turn, as a newer message superseding the reply would.

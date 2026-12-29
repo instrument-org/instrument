@@ -47,8 +47,8 @@ export function usePaneTop(): null | PaneTop {
 }
 
 /**
- * A row that is its pane's top: the window moves by it, as by a strip,
- * and its controls still take a press.
+ * A row at its pane's top, or the one right under the pane's strip: the
+ * window moves by it, as by a strip, and its controls still take a press.
  */
 export const PANE_TOP_ROW =
   "[-webkit-app-region:drag] [&_a]:[-webkit-app-region:no-drag] [&_button]:[-webkit-app-region:no-drag] [&_input]:[-webkit-app-region:no-drag] [&_[contenteditable]]:[-webkit-app-region:no-drag] [&_[role=button]]:[-webkit-app-region:no-drag] [&_[draggable=true]]:[-webkit-app-region:no-drag]";

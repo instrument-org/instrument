@@ -11,3 +11,15 @@ export function isPersonPresent() {
     navigator.userActivation.hasBeenActive
   );
 }
+
+/**
+ * Why a page made again for a tab on screen may play sound from its start:
+ * the person went back to the tab, or the window came up with it, as a
+ * browser plays the tab it restores. Null while they are in another app.
+ */
+export function heardAgainFor(): "restore" | "return" | null {
+  if (isPersonPresent()) {
+    return "return";
+  }
+  return navigator.userActivation.hasBeenActive ? null : "restore";
+}

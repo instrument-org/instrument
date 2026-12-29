@@ -102,6 +102,13 @@ describe("an account's words and mark", () => {
     });
   });
 
+  it("leaves one of several unmarked until its account is known", () => {
+    expect(words(app("gmail-3", undefined, {}), [second])).toEqual({
+      mark: undefined,
+      title: "Gmail",
+    });
+  });
+
   it("reads the service's plain name as all of several accounts, and as the one there is", () => {
     const several = { name: "Gmail", service: "gmail", shared: true };
     const drawn = { ...several, site: undefined };

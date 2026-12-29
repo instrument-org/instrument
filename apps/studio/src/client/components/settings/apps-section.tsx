@@ -157,7 +157,7 @@ function AppRow({ app }: { app: App }) {
     (app.status === "failed" ||
       (app.status === "needs-sign-in" && Boolean(app.connection?.error)));
   return (
-    <AppContextMenu app={app} name={app.name} opens={page.destinations}>
+    <AppContextMenu app={app} name={name} opens={page.destinations}>
       <SettingsRow
         className="relative hover:bg-foreground/3"
         description={

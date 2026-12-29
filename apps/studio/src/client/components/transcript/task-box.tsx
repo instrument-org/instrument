@@ -254,7 +254,6 @@ function countOf(tasks: readonly BoxedTask[]): string | undefined {
       ["waiting", "waiting for you"],
       ["failed", "couldn’t finish"],
       ["stopped", "stopped"],
-      ["continued", "continued below"],
     ] as const
   ).flatMap(([standing, words]) => {
     const some = count(standing);
@@ -265,8 +264,8 @@ function countOf(tasks: readonly BoxedTask[]): string | undefined {
 
 /** The mark of a box with none working: the one among its tasks' that most wants a look. */
 function standingOf(tasks: readonly BoxedTask[]): TaskStanding | undefined {
-  return (["failed", "waiting", "stopped", "continued", "done"] as const).find(
-    (standing) => tasks.some((task) => task.standing === standing),
+  return (["failed", "waiting", "stopped", "done"] as const).find((standing) =>
+    tasks.some((task) => task.standing === standing),
   );
 }
 

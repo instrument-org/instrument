@@ -49,6 +49,7 @@ import {
 } from "@/client/components/ui/menu-components";
 import { type OpenDestination } from "@/client/hooks/use-open-target";
 import { WindowContext } from "@/client/components/window/context";
+import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
 import { useRowMenuOpen } from "@/client/components/window/app-page-parts";
 import { useConnectOnPage } from "@/client/components/window/use-connect-from-directory";
 import { rpcClient } from "@/client/rpc/client";
@@ -74,9 +75,10 @@ type AppMenuProps = {
 /**
  * Which items the menu has: `account` on one account's row (editing and
  * disconnecting it), `page` by the name of a page whose accounts have rows
- * of their own, `all` where the app has no rows (one account, or a tile).
+ * of their own, `all` where the app has no rows, `service` on a tile that
+ * stands for several accounts, which has nothing that acts on one of them.
  */
-type MenuScope = "account" | "all" | "page";
+type MenuScope = "account" | "all" | "page" | "service";
 
 /**
  * The dots by an app's name on its front, opening the app's own menu; at the
@@ -118,14 +120,17 @@ export function AppContextMenu({
   children,
   onManage,
   opens,
+  scope,
   ...props
 }: AppMenuProps & {
   children: ReactElement;
   /** Its page in Instrument, where a press on it goes to its site instead. */
   onManage?: (() => void) | undefined;
   opens: OpenDestination[];
+  scope?: "all" | "service";
 }) {
-  const { dialog, items, onCloseAutoFocus } = useAppMenu(props);
+  const { dialog, items, onCloseAutoFocus } = useAppMenu({ ...props, scope });
+  const ownItems = items(contextMenuComponents);
   return (
     <>
       {/* Not modal, so a click elsewhere while it is up lands where it was aimed. */}
@@ -149,8 +154,10 @@ export function AppContextMenu({
               <ContextMenuItem onSelect={onManage}>Manage</ContextMenuItem>
             </>
           ) : null}
-          {opens.length > 0 || onManage ? <ContextMenuSeparator /> : null}
-          {items(contextMenuComponents)}
+          {ownItems.length > 0 && (opens.length > 0 || onManage) ? (
+            <ContextMenuSeparator />
+          ) : null}
+          {ownItems}
         </ContextMenuContent>
       </ContextMenu>
       {dialog}
@@ -169,7 +176,7 @@ function useAppMenu({
   name,
   onRemoved,
   scope = "all",
-}: AppMenuProps & { scope?: MenuScope }) {
+}: AppMenuProps & { scope?: MenuScope | undefined }) {
   const { slug } = app;
   // Every app row mounts a menu, so it reads the directory's marks, which
   // the window's shell keeps open anyway, rather than the whole directory.
@@ -224,8 +231,10 @@ function useAppMenu({
       },
     }),
   );
+  const face = useAppsBySlug().get(slug)?.face;
   const picture = (
     <AppLead
+      face={face}
       icon={app.icon ?? entry?.icon}
       name={name}
       site={app.site ?? (entry && `https://${entry.domain}`)}
@@ -256,7 +265,7 @@ function useAppMenu({
 
   const items = ({ Item, Separator }: MenuComponents) => {
     const check = [
-      scope === "account" ? null : (
+      scope === "account" || scope === "service" ? null : (
         <Item
           disabled={test.isPending}
           key="check"
@@ -279,7 +288,7 @@ function useAppMenu({
           Rename App…
         </Item>
       ),
-      scope === "page" || isMacApp ? null : (
+      scope === "page" || scope === "service" || isMacApp ? null : (
         <Item
           key="edit"
           onSelect={() => {
@@ -289,7 +298,9 @@ function useAppMenu({
           Edit Account…
         </Item>
       ),
-      entry?.offersAnotherAccount === true && scope === "all" && !isMacApp ? (
+      entry?.offersAnotherAccount === true &&
+      (scope === "all" || scope === "service") &&
+      !isMacApp ? (
         <Item
           key="another"
           onSelect={() => {
@@ -302,7 +313,9 @@ function useAppMenu({
       ) : null,
     ];
     const leave = [
-      scope !== "page" && [app, ...app.ways].some(isSetUp) ? (
+      scope !== "page" &&
+      scope !== "service" &&
+      [app, ...app.ways].some(isSetUp) ? (
         <Item
           disabled={disconnect.isPending}
           key="disconnect"
@@ -317,16 +330,18 @@ function useAppMenu({
           {hasKeys ? "Disconnect…" : "Disconnect"}
         </Item>
       ) : null,
-      <Item
-        disabled={remove.isPending}
-        key="remove"
-        onSelect={() => {
-          wantsDialog.current = "remove";
-        }}
-        variant="destructive"
-      >
-        {scope === "all" ? `Remove ${name}…` : "Remove…"}
-      </Item>,
+      scope === "service" ? null : (
+        <Item
+          disabled={remove.isPending}
+          key="remove"
+          onSelect={() => {
+            wantsDialog.current = "remove";
+          }}
+          variant="destructive"
+        >
+          {scope === "all" ? `Remove ${name}…` : "Remove…"}
+        </Item>
+      ),
     ];
     // A line goes only between groups that show something, so a menu with
     // nothing above Disconnect opens on it.

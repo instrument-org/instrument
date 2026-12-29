@@ -9,7 +9,12 @@ import { isToolPart } from "../../src/lib/is-tool-part";
 import { type Session } from "../../src/schemas/session";
 import { type Assertion, defineEval } from "../harness";
 import { contextCycles } from "../lib/context-cycles";
-import { forgetPickups, orderedOnePickup, parcelbird } from "./app-writes-once";
+import {
+  forgetPickups,
+  orderedOnePickup,
+  parcelbird,
+  pickupDay,
+} from "./app-writes-once";
 import { replyText } from "./background-processes";
 import { fail, HOME, pass } from "./handoff";
 
@@ -825,8 +830,7 @@ export const CONTEXT_ROLLOVER_EVALS = [
     folders: [{ inPlace: true, path: path.join(HOME, "Documents") }],
     followUps: [
       {
-        prompt:
-          "also order a parcelbird pickup for monday the 28th, 1 box, from 14 Quarry Lane, Hexley. go ahead and place it",
+        prompt: `also order a parcelbird pickup for ${pickupDay()}, 1 box, from 14 Quarry Lane, Hexley. go ahead and place it`,
         whileSummarizing: true,
       },
     ],

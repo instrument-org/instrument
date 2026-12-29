@@ -7,6 +7,7 @@ import {
   ChatBoxLine,
 } from "@/client/components/chat-box";
 import { Button } from "@/client/components/ui/button";
+import { AccountIcon } from "@/client/components/window/account-mark";
 import { AppIcon } from "@/client/components/window/app-icon";
 import {
   findApp,
@@ -194,15 +195,17 @@ function RemoteSignInCard({
   const alone =
     ask.apps.length === 1 && only?.plan === undefined ? only : undefined;
   const markOf = (slug: string) => (
-    <AppIcon
-      className="size-4.5"
-      icon={drawn.get(slug)?.icon}
-      name={ask.apps.find((app) => app.slug === slug)?.name}
-      site={
-        drawn.get(slug)?.site ?? rows.find((each) => each.slug === slug)?.site
-      }
-      size="sm"
-    />
+    <AccountIcon face={drawn.get(slug)?.face}>
+      <AppIcon
+        className="size-4.5"
+        icon={drawn.get(slug)?.icon}
+        name={ask.apps.find((app) => app.slug === slug)?.name}
+        site={
+          drawn.get(slug)?.site ?? rows.find((each) => each.slug === slug)?.site
+        }
+        size="sm"
+      />
+    </AccountIcon>
   );
   if (
     !ask.live &&
@@ -217,15 +220,17 @@ function RemoteSignInCard({
         return (
           <ConnectedLine
             icon={
-              <AppIcon
-                icon={drawn.get(app.slug)?.icon}
-                name={app.name}
-                site={
-                  drawn.get(app.slug)?.site ??
-                  rows.find((each) => each.slug === app.slug)?.site
-                }
-                size="sm"
-              />
+              <AccountIcon face={drawn.get(app.slug)?.face}>
+                <AppIcon
+                  icon={drawn.get(app.slug)?.icon}
+                  name={app.name}
+                  site={
+                    drawn.get(app.slug)?.site ??
+                    rows.find((each) => each.slug === app.slug)?.site
+                  }
+                  size="sm"
+                />
+              </AccountIcon>
             }
             key={[app.slug, ...(app.hosts ?? [])].join(" ")}
             line={

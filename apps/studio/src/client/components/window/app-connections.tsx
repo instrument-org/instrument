@@ -39,7 +39,10 @@ import {
   firstConnectNeed,
   waitingLine,
 } from "@/client/components/window/apps-home";
-import { firstSignInDestination } from "@/client/components/window/apps-by-slug";
+import {
+  firstSignInDestination,
+  useAppsBySlug,
+} from "@/client/components/window/apps-by-slug";
 import { ConnectControls } from "@/client/components/window/connect-controls";
 import { useWindow } from "@/client/components/window/context";
 import {
@@ -412,6 +415,10 @@ function ConnectionMenu({
       toast.error(`Couldn’t remove ${name}`, { cause: error, line: title });
     },
   });
+  const face = useAppsBySlug().get(app.slug)?.face;
+  const picture = (
+    <AppLead face={face} icon={app.icon} name={name} site={app.site} />
+  );
   const isKey = isKeyed(connection);
   const keys = connection.hasCredential
     ? Math.max(connection.keys.length, 1)
@@ -452,9 +459,7 @@ function ConnectionMenu({
         open={isConfirmingDisconnect}
       >
         <AlertDialogContent>
-          <AlertDialogHeader
-            lead={<AppLead icon={app.icon} name={name} site={app.site} />}
-          >
+          <AlertDialogHeader lead={picture}>
             <AlertDialogTitle>
               {`Disconnect the ${name} ${keyTitle(connection, { isInSentence: true })}?`}
             </AlertDialogTitle>
@@ -480,9 +485,7 @@ function ConnectionMenu({
         open={isConfirmingRemove}
       >
         <AlertDialogContent>
-          <AlertDialogHeader
-            lead={<AppLead icon={app.icon} name={name} site={app.site} />}
-          >
+          <AlertDialogHeader lead={picture}>
             <AlertDialogTitle>
               {isKey
                 ? `Remove the ${name} ${keyTitle(connection, { isInSentence: true })}?`

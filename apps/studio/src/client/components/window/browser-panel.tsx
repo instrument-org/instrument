@@ -106,7 +106,7 @@ import {
 } from "@/client/components/window/page-error-layout";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
-import { isPersonPresent } from "@/client/lib/person-present";
+import { heardAgainFor } from "@/client/lib/person-present";
 import { safe } from "@orpc/client";
 import {
   BROWSER_ZOOM_MAX,
@@ -368,9 +368,13 @@ export function BrowserPanel({
     ...rpcClient.browser.open.mutationOptions(),
     // Said ahead of the open, so the page is heard from its first sound.
     onMutate: ({ targetId: opened }) => {
-      if (isPersonPresent()) {
+      const reason = heardAgainFor();
+      if (reason) {
         void safe(
-          rpcClient.browser.hearPageOnReturn.call({ targetId: opened }),
+          rpcClient.browser.hearPageOnReturn.call({
+            reason,
+            targetId: opened,
+          }),
         );
       }
     },

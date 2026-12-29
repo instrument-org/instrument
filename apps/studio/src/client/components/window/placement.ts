@@ -40,6 +40,8 @@ export interface AskedPlace {
   group: string;
   isBeside: boolean;
   isFromList?: true;
+  /** A pick's, which opens a new tab after that tab even where another tab of the group shows the same thing. */
+  opensAnew?: true;
   replaces?: string;
 }
 
@@ -126,7 +128,7 @@ export function placementOf(
     if (groupOnScreen === undefined) {
       return { kind: "new-group" };
     }
-    return asked.from?.kind === "pick" ||
+    return (asked.from?.kind === "pick" && gestureOf(asked) === "click") ||
       (up?.givesPlace === true && gestureOf(asked) === "click")
       ? { kind: "navigate-up" }
       : { behind, kind: "new-tab" };

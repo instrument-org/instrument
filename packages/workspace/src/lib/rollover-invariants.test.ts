@@ -81,6 +81,7 @@ type ToolKind =
   | "image"
   | "pending"
   | "screenshot"
+  | "sent"
   | "text";
 
 type SummarizeKind = "absent" | "none" | "ok" | "throws";
@@ -128,6 +129,7 @@ function generate(seed: number): Op[] {
             "screenshot",
             "error",
             "pending",
+            "sent",
           ]),
         ),
       };
@@ -215,6 +217,8 @@ const INVARIANTS = [
   "rollover-shrinks",
   /** System messages come first. */
   "system-first",
+  /** What was sent to the person mid-turn is in a request once at most. */
+  "sent-words-once",
   /** Every call has one result after it, before the next model turn. */
   "tool-pairing",
 ] as const;
@@ -228,6 +232,9 @@ const KNOWN_BROKEN = new Set<Invariant>([]);
 
 /** The marker a user message `n` opens with, found wherever its text is sent. */
 const userMarker = (n: number) => `<<U${n.toString()}>>`;
+
+/** What `send_to_user` call `n` said. */
+const sentText = (n: number) => `<<S${n.toString()}>> here it is`;
 
 function userText(n: number, chars: number): string {
   const head = `${userMarker(n)} please `;
@@ -576,6 +583,16 @@ class Driver {
           type: "tool-bash",
         });
       }
+      case "sent": {
+        return SessionMessagePart.coerce({
+          input: { message: sentText(this.next) },
+          metadata,
+          output: { sent: true },
+          state: "output-available",
+          toolCallId,
+          type: "tool-send_to_user",
+        });
+      }
       case "error": {
         return SessionMessagePart.coerce({
           errorText: "File not found",
@@ -667,7 +684,20 @@ class Driver {
               },
             ]
           : []),
-        ...tools.map((kind) => this.toolPart(kind, id)),
+        ...tools.flatMap((kind) => {
+          const call = this.toolPart(kind, id);
+          return kind === "sent"
+            ? [
+                call,
+                {
+                  metadata: { ...this.meta(id), sentBy: call.metadata.id },
+                  state: "done" as const,
+                  text: sentText(this.next),
+                  type: "text" as const,
+                },
+              ]
+            : [call];
+        }),
       ],
       role: "assistant",
     });
@@ -1000,6 +1030,17 @@ class Driver {
         "system-first",
         "a system message after the conversation began",
       );
+    }
+
+    // The call's input and the text part saved from it are the same words.
+    const request = JSON.stringify(messages);
+    for (const part of history.flatMap((message) => message.parts)) {
+      if (part.type === "text" && part.metadata.sentBy !== undefined) {
+        const times = request.split(part.text).length - 1;
+        if (times > 1) {
+          this.fail(op, "sent-words-once", `${part.text} ${times.toString()}x`);
+        }
+      }
     }
 
     const empty = messages.flatMap((message, index) =>

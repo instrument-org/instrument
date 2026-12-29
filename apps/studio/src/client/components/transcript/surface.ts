@@ -16,11 +16,6 @@ export interface TaskCardFacts {
    * nothing.
    */
   gone?: boolean;
-  /**
-   * Its stretch ended at a message the chat sent while its step was still
-   * running, so it stopped there without finishing.
-   */
-  handedOn?: boolean;
   /** How long its card's stretch of the task took, once that has ended. */
   ranMs?: number;
   /** The sites that stretch reached. */

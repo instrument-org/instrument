@@ -1134,6 +1134,19 @@ export async function answerAsksHere(
       (each): each is SessionMessage.UserWithParts =>
         each.role === "user" && each.metadata.turnAsk === ask,
     );
+    // A message that joined a turn already running has notes and no turn of
+    // its own. A reply after the notes is that turn's, which read it.
+    const { messages } = history.value;
+    if (
+      !begun &&
+      notes &&
+      messages
+        .slice(messages.indexOf(notes) + 1)
+        .some(({ role }) => role === "assistant")
+    ) {
+      turnsRunHere.add(ask);
+      return;
+    }
     const message = await arrivedMessage(chatId, chatSessionId, turn.message);
     if (!message) {
       return;

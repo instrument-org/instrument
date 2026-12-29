@@ -1,3 +1,4 @@
+import { LegibleIcon } from "@/client/components/legible-icon";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { GenericAppIcon } from "@/client/components/icons/generic-app-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
@@ -1001,7 +1002,7 @@ export function SiteIcon({
   }
 
   return (
-    <img
+    <LegibleIcon
       alt=""
       // A reply is rendered as prose, and prose gives every image a margin of
       // over an em on each side. On a picture between two paragraphs that is

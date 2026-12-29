@@ -6,7 +6,6 @@ import {
 import { MenuScrollArea } from "@/client/components/ui/menu-scroll-area";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
-import { chatAddressOf } from "@instrument-org/shared";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { StopIcon } from "@phosphor-icons/react/Stop";
 import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
@@ -34,6 +33,7 @@ import {
 import { useScheduleInBox } from "./schedule-in-box";
 import { type ChatHeadAsk, listChatHead } from "./chat-head-requests";
 import { useDropToFit } from "../../hooks/use-drop-to-fit";
+import { useWindowDragPress } from "@/client/hooks/use-window-drag-press";
 import { ChatCrumb, HEAD_DROPS } from "./chat-crumb";
 import { chatTypeOf } from "./chat-glyph";
 import { ChatMark } from "./chat-mark";
@@ -45,7 +45,6 @@ import {
 } from "./chat-title";
 import { type Chat, type Project } from "./chats";
 import { useDeleteChat } from "./delete-chat";
-import { useContentDrag } from "./drag/content-drag";
 import { useGroupTab } from "./group-tab";
 import { type RowAction } from "./row-shell";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
@@ -102,7 +101,7 @@ export function ChatHeader({
         className={cn(
           "group/head @container/head flex h-10 w-full min-w-0 shrink-0 items-center gap-x-2 bg-background pr-1.5",
           top?.lead ? "pl-0" : "pl-4",
-          top && PANE_TOP_ROW,
+          PANE_TOP_ROW,
           className,
         )}
         ref={head}
@@ -171,8 +170,8 @@ function HeadMark({ chat }: { chat: Chat }) {
  * What a chat is under and its title, as the chat's head draws them: the
  * project opens its page and is changed from the caret after it
  * (`ChatCrumb`), a press on the
- * title puts a field in its place and a drag carries it out as the chat's
- * address, and the caret after it opens the chat's menu.
+ * title puts a field in its place and a drag of it moves the window, and the
+ * caret after it opens the chat's menu.
  */
 function ChatHeading({
   chat,
@@ -206,13 +205,7 @@ function ChatHeading({
   const chatRename = useChatRename(chat);
   const titleArrival = useTitleArrival(chat);
   const tabId = useGroupTab()?.id;
-  // Dragged, the title is the chat's address, held like any link, and a drop
-  // in this window moves its tab, as the address field's does; a press let go
-  // near where it started is still the click that renames it.
-  const titleDrag = useContentDrag(
-    { kind: "link", title: chat.title, url: chatAddressOf(chat.id) },
-    { isOff: chatRename.isEditing, tab: tabId },
-  );
+  const windowDrag = useWindowDragPress();
   // The title's width as renaming begins, which the field opens at.
   const [titleButton, setTitleButton] = useState<HTMLButtonElement | null>(
     null,
@@ -314,10 +307,15 @@ function ChatHeading({
             }}
           >
             <ChatTitleButton
-              {...titleDrag}
               arrival={titleArrival}
               className={titleClassName}
-              onClick={rename.start}
+              onClick={(event) => {
+                if (!windowDrag.endedInDrag(event)) {
+                  rename.start();
+                }
+              }}
+              onPointerDown={windowDrag.onPointerDown}
+              onPointerMove={windowDrag.onPointerMove}
               ref={setTitleButton}
               title={chat.title}
             />

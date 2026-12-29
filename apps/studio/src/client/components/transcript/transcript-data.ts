@@ -170,7 +170,7 @@ export function useBoxFacts(
 }
 
 /** The tasks the transcript's chat started, once read. */
-function useTasks(): readonly ChildTask[] | undefined {
+export function useTasks(): readonly ChildTask[] | undefined {
   const records = use(TranscriptRecordsContext);
   const live = useChatTasks(useLiveChat());
   return records ? records.tasks : live.data;

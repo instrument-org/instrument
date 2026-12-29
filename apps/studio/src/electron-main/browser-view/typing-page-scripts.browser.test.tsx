@@ -9,9 +9,9 @@ import { ARM_SOURCE, FOCUSED_FRAME_OWNER } from "./typing-page-scripts";
 // oxlint-disable-next-line no-eval -- the scripts are source text by design
 const run = (source: string): unknown => (0, eval)(source);
 
-const arm = (mode: "key" | "text", last = "") =>
+const arm = (mode: "key" | "text", last = "", arrowsOpenMenus = false) =>
   run(
-    `(${ARM_SOURCE})(${JSON.stringify(mode)}, ${JSON.stringify(last)}, 50, 1000)`,
+    `(${ARM_SOURCE})(${JSON.stringify(mode)}, ${JSON.stringify(last)}, 50, 1000, "", ${String(arrowsOpenMenus)})`,
   );
 
 type Typing = {
@@ -345,5 +345,41 @@ describe("an editing command the key runs", () => {
 
     await expect(typing().handled()).resolves.toBe("timeout");
     expect([field.selectionStart, field.selectionEnd]).toEqual([3, 3]);
+  });
+});
+
+describe("the keys that open a control's popup", () => {
+  const dropdown = `<select><option>New Jersey</option><option>New York</option></select>`;
+
+  it.each([
+    ["ArrowDown on a dropdown", dropdown, "{ArrowDown}", "keydown", "menu"],
+    ["F4 on a dropdown", dropdown, "{F4}", "keydown", "menu"],
+    ["a space on a dropdown", dropdown, " ", "keypress", "menu"],
+    ["F4 on a date", `<input type="date">`, "{F4}", "keydown", "keydown"],
+    ["a space on a date", `<input type="date">`, " ", "keypress", "keydown"],
+  ])("open nothing for %s", async (_, html, key, last, how) => {
+    document.body.innerHTML = html;
+    const control = focus("select, input");
+    arm("key", last, true);
+    const handled = typing().handled();
+
+    await userEvent.keyboard(key);
+
+    expect(await handled).toBe(how);
+    expect(control.matches(":open")).toBe(false);
+  });
+
+  it("still pick an option by its name, spaces included", async () => {
+    document.body.innerHTML = dropdown;
+    const select = focus("select") as HTMLSelectElement;
+
+    for (const key of "New Y") {
+      arm("key", "keypress", true);
+      const handled = typing().handled();
+      await userEvent.keyboard(key);
+      expect(await handled).toBe("keypress");
+    }
+
+    expect(select.value).toBe("New York");
   });
 });

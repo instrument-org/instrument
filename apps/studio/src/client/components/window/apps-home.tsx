@@ -1264,6 +1264,7 @@ function OwnCell({ onOpen, tile }: { onOpen: () => void; tile: OwnTile }) {
       name={app.name}
       onManage={press.manage}
       opens={press.destinations}
+      scope={own?.shared === true ? "service" : "all"}
     >
       {cell}
     </AppContextMenu>

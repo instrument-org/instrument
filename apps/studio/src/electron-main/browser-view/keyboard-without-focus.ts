@@ -6,6 +6,7 @@ import { CdpCommandTimeoutError } from "@instrument-org/workspace/browser";
 import type { BrowserEntry } from "./entry";
 
 import { sendingAgentKeys } from "./agent-input";
+import { noteRefusedPicker } from "./agent-pickers";
 import { log } from "./log";
 import { macEditingCommand } from "./mac-editing-commands";
 import { ARM_SOURCE, FOCUSED_FRAME_OWNER } from "./typing-page-scripts";
@@ -395,6 +396,9 @@ async function sendKey(
     KEY_HANDLED_TIMEOUT_MS + PROBE_TIMEOUT_MS,
     armed.frame,
   );
+  if (how === "menu") {
+    noteRefusedPicker(entry, "menu");
+  }
   if (how === "timeout" || how === undefined) {
     // A named key (Enter, Tab) but never a typed character, which can be
     // part of a password.
@@ -457,7 +461,7 @@ async function arm(
 ): Promise<NotTyped | true> {
   const answer = await inTypingWorld(
     wc,
-    `(${ARM_SOURCE})(${JSON.stringify(mode)}, ${JSON.stringify(last ?? "")}, ${KEYPRESS_GRACE_MS}, ${KEY_HANDLED_TIMEOUT_MS}, ${JSON.stringify(command ?? "")})`,
+    `(${ARM_SOURCE})(${JSON.stringify(mode)}, ${JSON.stringify(last ?? "")}, ${KEYPRESS_GRACE_MS}, ${KEY_HANDLED_TIMEOUT_MS}, ${JSON.stringify(command ?? "")}, ${String(process.platform === "darwin")})`,
     ARM_TIMEOUT_MS,
     frame,
   );

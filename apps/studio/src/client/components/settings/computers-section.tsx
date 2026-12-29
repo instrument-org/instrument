@@ -10,7 +10,9 @@ import {
   SettingsSection,
 } from "@/client/components/settings/settings-layout";
 import { Button } from "@/client/components/ui/button";
+import { AccountIcon } from "@/client/components/window/account-mark";
 import { AppIcon } from "@/client/components/window/app-icon";
+import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
 import { ConnectControls } from "@/client/components/window/connect-controls";
 import { useOpenGestures } from "@/client/hooks/use-open-target";
 import { useMinuteClock } from "@/client/components/window/use-minute-clock";
@@ -507,6 +509,8 @@ function AppThereRow({ app, there }: { app: App; there: SignInThere }) {
     { href: `${APPS_HREF}/${app.slug}`, kind: "screen" },
     { isLink: true },
   );
+  const drawn = useAppsBySlug().get(app.slug);
+  const name = drawn?.title ?? app.name;
   const isConnectedThere = there.status === "connected";
   const isConnectedHere = app.connectedHere;
   const offersConnect = isConnectedThere && there.current && !isConnectedHere;
@@ -521,22 +525,24 @@ function AppThereRow({ app, there }: { app: App; there: SignInThere }) {
           : standingWords(there)
       }
       lead={
-        <AppIcon
-          className="size-8"
-          icon={app.icon}
-          name={app.name}
-          plate
-          site={app.site}
-        />
+        <AccountIcon face={drawn?.face} size={16}>
+          <AppIcon
+            className="size-8"
+            icon={app.icon}
+            name={app.name}
+            plate
+            site={app.site}
+          />
+        </AccountIcon>
       }
-      title={app.name}
+      title={name}
     >
       {offersConnect ? (
         signsIn ? (
           <ConnectControls
             kind={app.type === "web" ? "web" : "sign-in"}
             label="Connect here"
-            name={app.name}
+            name={name}
             primary={false}
             slug={app.slug}
           />

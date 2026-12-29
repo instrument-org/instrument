@@ -21,6 +21,9 @@
 const bareGlyph = (icon, { cls = "", dim = false } = {}) =>
   `<span class="grid size-7 shrink-0 place-items-center rounded-md ${dim ? "text-foreground/25" : "text-foreground/60"} ${cls}"><i class="ph ph-${icon} text-[16px]"></i></span>`;
 
+/** The four dots before a split side's × (group-view.tsx SideGripper), which drag the side and open its menu. */
+const sideGripper = `<span class="grid size-7 shrink-0 place-items-center rounded-md text-foreground/60"><svg class="size-4" fill="currentColor" viewBox="0 0 16 16"><circle cx="5.5" cy="5.5" r="1.25"></circle><circle cx="10.5" cy="5.5" r="1.25"></circle><circle cx="5.5" cy="10.5" r="1.25"></circle><circle cx="10.5" cy="10.5" r="1.25"></circle></svg></span>`;
+
 /** Ad blocking's shield (ad-blocking-shield.tsx), in color as an extension's mark is: teal with a check while it blocks, gray and struck through while off. */
 const shieldMark = (on = true, cls = "size-4.5") =>
   `<svg class="shrink-0 overflow-visible drop-shadow-[0_0.5px_0.5px_rgb(0_0_0/0.4)] ${cls}" viewBox="0 0 32 32"><defs><linearGradient id="kit-shield-${on ? "on" : "off"}" x1="0" x2="0" y1="0" y2="1">${on ? `<stop offset="0" stop-color="#45b3a1"/><stop offset=".5" stop-color="#0e7869"/><stop offset="1" stop-color="#0a4a42"/>` : `<stop offset="0" stop-color="#a3a3a3"/><stop offset=".5" stop-color="#737373"/><stop offset="1" stop-color="#525252"/>`}</linearGradient></defs><path d="M14.86 2.82a2.3 2.3 0 0 1 2.28 0c3.03 1.74 6.2 2.72 9.52 3.02A1.9 1.9 0 0 1 28.4 7.73V15c0 6.6-4.36 11.72-11.5 14.56a2.4 2.4 0 0 1-1.8 0C7.96 26.72 3.6 21.6 3.6 15V7.73c0-.98.75-1.8 1.74-1.89 3.32-.3 6.49-1.28 9.52-3.02Z" fill="url(#kit-shield-${on ? "on" : "off"})"/><path d="${on ? "M10.7 15.9l3.7 3.7 7-7.3" : "M11 10.5l10 10"}" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8"/></svg>`;

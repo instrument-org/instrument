@@ -400,12 +400,13 @@ export function WindowShell({
   useForgetDismissedChips();
   // What the window's arrows and chords walk: the tab up's history.
   const windowSteps = useWindowSteps({ closeTab: askToCloseTab });
-  const { reopenClosed, reopenEntry, reopenTab, showGroup } = useReopenClosed({
-    closingAsWritten,
-    groupList,
-    groups,
-    windowTabs,
-  });
+  const { givesWay, reopenClosed, reopenEntry, reopenTab, showGroup } =
+    useReopenClosed({
+      closingAsWritten,
+      groupList,
+      groups,
+      windowTabs,
+    });
   useDeletedChatTabs({
     chatTitles,
     groupList,
@@ -538,6 +539,7 @@ export function WindowShell({
     defaultModelChoice,
     defaultModelURI,
     discardDraft,
+    givesWay,
     groups,
     place,
     reopenClosed,
@@ -698,7 +700,7 @@ export function WindowShell({
                   })}
                 </div>
                 {/* A pick goes where the person is, in place of the tab up, or
-                beside it when that is a chat (`pickAskOf`), and a screen
+                leaving a chat there open (`pickAskOf`), and a screen
                 asked for as a tab group of its own opens as one. */}
                 <CommandMenu
                   closeGroups={askToCloseGroups}
@@ -714,7 +716,12 @@ export function WindowShell({
                     );
                   }}
                   showTab={(tab) => {
+                    const from = windowTabs.groupOnScreen;
+                    const isLeft = from !== tab.group && givesWay(from);
                     ways.showTab?.(tab.id);
+                    if (isLeft && tab.group !== undefined) {
+                      groups.closeAll([from], tab.group);
+                    }
                   }}
                 />
                 <MenuBarActions

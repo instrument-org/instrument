@@ -117,6 +117,7 @@ import { webSearchLabel, webSearchUrl } from "@/shared/resolve-url-or-search";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { typedAddress } from "@/client/lib/typed-address";
+import { afterNextPaint } from "@/client/lib/tab-view-state";
 import { cn } from "@/client/lib/utils";
 import {
   bareAddress,
@@ -201,6 +202,9 @@ import { showChatsInPanel } from "@/client/components/window/chats-ask";
 import { fileUrlOf } from "@/shared/file-url";
 import { type PickPlace } from "@/client/components/window/open-ask";
 import { useOpenPageTab } from "@/client/components/window/open-page-tab";
+import { useOwnApps } from "@/client/components/window/use-own-apps";
+import { appsOfPage } from "@/shared/app-visits";
+import { sameAddress } from "@/shared/bookmark-address";
 import {
   pickPlaceOf,
   useHeldPickPlace,
@@ -336,6 +340,8 @@ type Item = {
    * place.
    */
   switchTo?: () => void;
+  /** Whether a plain pick goes to a tab already open rather than opening one, which the row's end says: an app whose website a tab is on. */
+  switches?: true;
   type: "item";
 };
 
@@ -479,6 +485,36 @@ export function useCommandMenuRows({
     };
   };
 
+  const ownApps = useOwnApps();
+  /**
+   * The tab of this window, other than the one in front, on an app's website:
+   * one at the address its row opens, else any on the site. None where other
+   * apps share the site (two accounts of a service), since nothing about a
+   * page says which it is.
+   */
+  const tabOnSiteOf = (slug: string, website: string) => {
+    const onSite = allTabs.filter((tab) => {
+      if (
+        tab.kind !== "page" ||
+        tab.url === undefined ||
+        tab.group === undefined ||
+        tab.id === frontTab?.id
+      ) {
+        return false;
+      }
+      const apps = appsOfPage(tab.url, ownApps);
+      return apps.length === 1 && apps[0]?.slug === slug;
+    });
+    return (
+      onSite.find(
+        (tab) =>
+          tab.kind === "page" &&
+          tab.url !== undefined &&
+          sameAddress(tab.url, website),
+      ) ?? onSite[0]
+    );
+  };
+
   const preferences = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
   );
@@ -510,6 +546,10 @@ export function useCommandMenuRows({
 
   // What the tab up on the side with the keyboard offers, under what it is.
   const { frontTab, titleOfTab } = sources;
+  // The tab group a pick is made in, which closes behind the pick when it is
+  // only a blank new tab.
+  const pickedFrom =
+    frontTab?.group === undefined ? {} : { from: frontTab.group };
   const front = useFrontTabActions({
     chats,
     tab: frontTab,
@@ -991,6 +1031,15 @@ export function useCommandMenuRows({
   // A path still being looked for, once the look has gone on long enough
   // to say so.
   const [looking, setLooking] = useState<string>();
+  // The path Return was pressed on, until it opens. Other words, or the menu
+  // closing, call it off.
+  const pathPressed = useRef<string>(undefined);
+  useEffect(
+    () => () => {
+      pathPressed.current = undefined;
+    },
+    [active, typed],
+  );
   const missed =
     typedPath !== undefined && missedAt?.typed === typedPath.typed
       ? missedAt.outcome
@@ -1004,15 +1053,20 @@ export function useCommandMenuRows({
     if (!typedPath) {
       return;
     }
-    if (looking === typedPath.typed) {
+    if (pathPressed.current === typedPath.typed) {
       return;
     }
+    pathPressed.current = typedPath.typed;
     const located = await locateTypedPath(typedPath, {
       onSlow: () => {
         setLooking(typedPath.typed);
       },
     });
     setLooking(undefined);
+    if (pathPressed.current !== typedPath.typed) {
+      return;
+    }
+    pathPressed.current = undefined;
     if (
       located.kind === "failed" ||
       (located.kind === "missing" && typedPath.alsoSearch)
@@ -1037,7 +1091,7 @@ export function useCommandMenuRows({
     label: "Start a chat",
     ranges: null,
     run: () => {
-      shell.startChatWith(words);
+      shell.startChatWith(words, pickedFrom);
     },
     type: "item",
   };
@@ -1235,7 +1289,7 @@ export function useCommandMenuRows({
                   label: titleOfTab(entry.tab),
                   ranges,
                   run: () => {
-                    shell.reopenClosed(entry.id);
+                    shell.reopenClosed(entry.id, pickedFrom);
                   },
                   type: "item",
                 }),
@@ -1633,6 +1687,8 @@ export function useCommandMenuRows({
     website: string | undefined,
     ranges: null | number[],
   ): Item {
+    const openTab =
+      website === undefined ? undefined : tabOnSiteOf(slug, website);
     return {
       detail: website === undefined ? "App" : whereOfAddress(website),
       icon: (
@@ -1644,16 +1700,19 @@ export function useCommandMenuRows({
       label: app.name,
       navigates: true,
       ranges,
-      // Its website where it has one, its page in Instrument otherwise.
-      run: (place) => {
+      // Its website where it has one, in the tab already on it for a plain
+      // pick, and its page in Instrument otherwise.
+      run: (place = "here") => {
         if (website === undefined) {
           openScreen(`${APPS_HREF}/${slug}`, place);
+        } else if (openTab !== undefined && place === "here") {
+          showTab(openTab);
         } else {
           openPage(website, place);
         }
       },
       type: "item",
-      ...(website === undefined ? {} : switchToOf(website)),
+      ...(openTab === undefined ? {} : { switches: true }),
     };
   }
 
@@ -1867,7 +1926,7 @@ export function useCommandMenuRows({
       label: project.name,
       ranges,
       run: () => {
-        shell.openProject(project.id);
+        shell.openProject(project.id, pickedFrom);
       },
       type: "item",
     };
@@ -1972,20 +2031,19 @@ function runItem(
   if (item === undefined) {
     return;
   }
-  const switchToTab =
-    isSwitch && place === "here" && item.switchTo !== undefined;
+  const isPressed = isSwitch && place === "here" && item.switchTo !== undefined;
   rpcClient.window.noteCommandMenuPick
     .call({
       by,
       otherGroup: item.groupRow !== undefined && !item.isHere,
       place,
       row: (item.id.split(":", 1)[0] ?? item.id).slice(0, 64),
-      switchToTab,
+      switchToTab: isPressed || (place === "here" && item.switches === true),
     })
     .catch(() => {
       // The log line is all it is for.
     });
-  if (switchToTab) {
+  if (isPressed) {
     item.switchTo?.();
     return;
   }
@@ -2080,6 +2138,12 @@ function useSelection({
   const runPicked = (place: PickPlace) => {
     runItem(pickedItem, place, { by: "key", isSwitch: isSwitchKeyed });
   };
+  // Other words, or the menu closing, call off a Return still waiting.
+  useEffect(() => {
+    if (!active || returnFor.current?.words !== typed) {
+      returnFor.current = undefined;
+    }
+  }, [active, typed]);
   const runWaiting = useEffectEvent(() => {
     if (returnFor.current?.words === words) {
       const { place } = returnFor.current;
@@ -2466,10 +2530,13 @@ function CommandMenuBody({
   const { isBang, rows, selection, words } = useCommandMenuRows({
     active: open,
     closeGroups,
-    // A row's action, run once the menu is out of the way.
+    // A row's action, run once the menu has started to fade, which drawing
+    // what the row opens would otherwise hold up.
     done: (run) => (place) => {
       close();
-      run(place);
+      void afterNextPaint().then(() => {
+        run(place);
+      });
     },
     openPage: (url, place = "here") => {
       openPage(url, place);
@@ -2485,8 +2552,8 @@ function CommandMenuBody({
     (row) => row.type === "item" && row.id === selection.id,
   );
 
-  return (
-    <div className="flex size-full flex-col overflow-hidden bg-popover text-popover-foreground">
+  const shown = (
+    <>
       {allTabs ? (
         <AllTabsMenu
           back={() => {
@@ -2537,8 +2604,40 @@ function CommandMenuBody({
           />
         </>
       )}
+    </>
+  );
+  return (
+    <div
+      className="flex size-full flex-col overflow-hidden bg-popover text-popover-foreground"
+      // The field has the keyboard until the menu is gone.
+      onKeyDownCapture={(event) => {
+        if (!open && event.key === "Enter") {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
+    >
+      <StillWhileClosing open={open}>{shown}</StillWhileClosing>
     </div>
   );
+}
+
+/**
+ * What the menu showed as it closed, kept while it fades out: its rows answer
+ * to the tab in front, which a pick has changed by then.
+ */
+function StillWhileClosing({
+  children,
+  open,
+}: {
+  children: ReactNode;
+  open: boolean;
+}) {
+  const [last, setLast] = useState(children);
+  if (open && last !== children) {
+    setLast(children);
+  }
+  return open ? children : last;
 }
 
 /**
@@ -2709,6 +2808,8 @@ function ResultRows({
                       )}
                       {isPicked && held !== "here" && row.navigates ? (
                         <PickPlaceLabel place={held} />
+                      ) : row.switches ? (
+                        <PickPlaceLabel place="openTab" />
                       ) : row.switchTo ? (
                         <SwitchToTabButton
                           isKeyed={isPicked && selection.isSwitchKeyed}

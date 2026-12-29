@@ -125,6 +125,11 @@ const SHIFTED_CHARACTERS = new Set([
   ...Object.values(PUNCTUATION),
 ]);
 
+/** The other character a key makes with Shift held, where it makes one: `]` makes `}`. */
+export function shiftedCharacter(key: string): string | undefined {
+  return /^\d$/.test(key) ? DIGIT_SHIFTED[Number(key)] : PUNCTUATION[key];
+}
+
 export function matchesAccelerator(
   input: KeyInput,
   accelerator: string,

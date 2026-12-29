@@ -3,7 +3,6 @@ import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { cn } from "@/client/lib/utils";
 import { type MouseEvent } from "react";
 
-import { type PickPlace } from "./open-ask";
 import { PICK_PLACE_LABELS } from "./pick-keys";
 
 /**
@@ -50,11 +49,11 @@ export function SwitchToTabButton({
   );
 }
 
-/** What the lit row ends with while a held key sends its pick somewhere other than in place (`PICK_PLACE_LABELS`). */
+/** What a row ends with where its pick goes somewhere other than in place (`PICK_PLACE_LABELS`): the lit row while a key is held, or one a tab is already open for. */
 export function PickPlaceLabel({
   place,
 }: {
-  place: Exclude<PickPlace, "here">;
+  place: keyof typeof PICK_PLACE_LABELS;
 }) {
   return (
     <span className="shrink-0 text-xs text-muted-foreground">

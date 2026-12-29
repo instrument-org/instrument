@@ -82,14 +82,14 @@ const turnMeta = ({
 /**
  * What the person sent (user-message.tsx): 15px words in a bubble at the right in the
  * brand's pale tint, its corner nearest the reply squared off. `hover` shows the row's
- * buttons beside it (Edit message, or Undo send while queued, then Copy message), 22px
+ * buttons beside it (Edit message and Copy message, or Undo send and Stop and send while queued), 22px
  * each. `queued` is a message sent with Return while the agent works, a steer the agent
  * takes at its next step (turn-view.tsx): the bubble faded until then, and "Queued"
  * under the last one waiting (`label`). A message sent to go once the agent is done is
  * `whenDone`.
  */
 const you = (text, { queued = false, label = queued, hover = false } = {}) => {
-  const tools = `<span class="flex shrink-0 items-center pb-2 ${hover ? "" : "opacity-0"}">${queued ? footTool("arrow-u-up-left") : footTool("pencil-simple")}${footTool("copy")}</span>`;
+  const tools = `<span class="flex shrink-0 items-center pb-2 ${hover ? "" : "opacity-0"}">${queued ? footTool("arrow-u-up-left") + footTool("arrow-up") : footTool("pencil-simple") + footTool("copy")}</span>`;
   return `<div data-row="message" class="flex flex-col gap-1"><div class="flex w-full items-end justify-end gap-1">${tools}<div class="max-w-[80%] rounded-2xl rounded-br-md bg-[light-dark(oklch(from_var(--color-brand-500)_0.85_0.05_h),oklch(from_var(--color-brand-500)_0.36_0.06_h))] px-3.5 py-2 text-[15px] leading-5.5 text-foreground ${queued ? "opacity-60" : ""}">${text}</div></div>${label ? `<p class="pr-1 text-right text-xs text-muted-foreground">Queued</p>` : ""}</div>`;
 };
 
@@ -552,8 +552,8 @@ const browserButton = `<span class="mr-0.5 flex @max-xl/head:hidden h-7 shrink-0
  * turns into a caret under the pointer and changes the project (`crumbHover` draws that,
  * both halves lit), the title with its caret (the chat's menu), the two held to 384px
  * so a long title truncates, then at the right
- * `right` (a proposal's own controls), Browser (`browser`, none on a side of a split group), New Tab's +, and then ×
- * when `close` (a side of a split group) or else Show Side Panel, which `panel` (the
+ * `right` (a proposal's own controls), Browser (`browser`, none on a side of a split group), New Tab's +, and then the
+ * gripper and × when `close` (a side of a split group) or else Show Side Panel, which `panel` (the
  * panel shown) hides. `branched` puts the branch mark before the title of a chat
  * branched from another's reply.
  */
@@ -566,7 +566,7 @@ const chatHead = (title = PRICING_TITLE, { project = "Pricing", right = "", brow
     ${toggle ? `<span class="flex shrink-0 items-center pr-1">${sidebarToggle}</span>` : `<span class="w-2.5"></span>`}
     <div class="flex h-8 min-w-0 flex-1 items-center">${crumb}<span class="flex h-8 max-w-96 min-w-0 items-center text-sm font-medium">${branched ? `<i class="ph ph-git-branch mr-1 shrink-0 text-[14px] text-muted-foreground"></i>` : ""}<span class="min-w-0 truncate pr-0.5">${title}</span><span class="grid h-8 shrink-0 place-items-center px-1"><i class="ph ph-caret-down text-[12px] text-muted-foreground"></i></span></span></div>
     <div class="flex shrink-0 items-center gap-1">${right}${browser && !close ? browserButton : ""}</div>
-    <div class="flex shrink-0 items-center gap-0.5">${headGlyph("plus")}${close ? headGlyph("x") : panel ? "" : panelToggle}</div>
+    <div class="flex shrink-0 items-center gap-0.5">${headGlyph("plus")}${close ? sideGripper + headGlyph("x") : panel ? "" : panelToggle}</div>
   </div>`;
 };
 
@@ -584,7 +584,7 @@ const taskHead = (title = "Competitor pricing pages", { chat = PRICING_TITLE, pr
     ${toggle ? `<span class="flex shrink-0 items-center pr-2">${sidebarToggle}</span>` : `<span class="w-2.5"></span>`}
     <div class="flex h-8 min-w-0 flex-1 items-center text-sm">${crumb}<span class="-ml-1.5 max-w-56 min-w-0 shrink truncate px-1.5 text-muted-foreground">${chat}</span><span class="w-5 shrink-0 text-center text-foreground/30">/</span><span class="flex min-w-0 items-center gap-1.5"><i class="ph ph-check-square shrink-0 text-[14px] text-muted-foreground"></i><span class="min-w-0 truncate font-medium">${title}</span></span></div>
     <div class="flex shrink-0 items-center gap-1">${close ? "" : browserButton}</div>
-    <div class="flex shrink-0 items-center gap-0.5">${headGlyph("plus")}${close ? headGlyph("x") : panel ? "" : panelToggle}</div>
+    <div class="flex shrink-0 items-center gap-0.5">${headGlyph("plus")}${close ? sideGripper + headGlyph("x") : panel ? "" : panelToggle}</div>
   </div>`;
 };
 
@@ -681,11 +681,11 @@ const setUpAppsLine = ({ apps = ["slack", "notion"], words = "Set up Slack and N
  * serif, and the composer, 648 wide, with the Project chip. A picked project (`project`
  * its name) shows on that chip alone, in its tint with its × (new-chat-project-button.tsx).
  * Under the empty box, the line offering the apps left to set up (`setUp`, on while
- * nothing is typed); `close` ends the row on the × of a side in a split; `list` hangs newTabList() there while `text` is typed.
+ * nothing is typed); `close` ends the row on the gripper and × of a side in a split; `list` hangs newTabList() there while `text` is typed.
  */
 const newTabSide = ({ text = "", project = true, model = "Auto", modelEl = "", toggle = true, close = false, foot = "", list = "", setUp = !text && !list } = {}) => `
   <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-    <div class="flex h-10 shrink-0 items-center gap-0.5 pr-2 pl-1.5">${toggle ? `<span class="pr-2">${sidebarToggle}</span>` : ""}${headGlyph("arrow-left", { dim: true })}${headGlyph("arrow-right", { dim: true })}${headGlyph("arrow-clockwise", { dim: true })}<span class="flex-1"></span>${headGlyph("plus")}${close ? headGlyph("x") : ""}</div>
+    <div class="flex h-10 shrink-0 items-center gap-0.5 pr-2 pl-1.5">${toggle ? `<span class="pr-2">${sidebarToggle}</span>` : ""}${headGlyph("arrow-left", { dim: true })}${headGlyph("arrow-right", { dim: true })}${headGlyph("arrow-clockwise", { dim: true })}<span class="flex-1"></span>${headGlyph("plus")}${close ? sideGripper + headGlyph("x") : ""}</div>
     <div class="@container flex min-h-0 flex-1 flex-col items-center">
       <div class="flex min-h-fit flex-1 flex-col items-center justify-end gap-y-5 pb-12">
         <span class="grid size-18 place-items-center p-2.5 text-[light-dark(rgb(232_227_218/0.34),rgb(86_69_56/0.34))]">${brandInk("instrumentglyph", "size-full")}</span>

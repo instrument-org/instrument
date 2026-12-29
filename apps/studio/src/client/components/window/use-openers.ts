@@ -43,7 +43,7 @@ import {
   clickPlaceOf,
   isAcross,
   pageTypeOf,
-  pickGoesAcross,
+  pickKeepsTab,
   sideAcrossFromChat,
 } from "@/shared/window/beside-chat";
 import { bringForwardShowing } from "./built-in-pages";
@@ -180,8 +180,9 @@ export function useOpeners({
    * from (`chatTab`), whatever the gesture, which `openBesideChat` reads.
    * One asked beside a group's tab (`besideTab`) opens beside that tab. A
    * pick over a chat's tab (`pick`) that is no chat, or any pick over a new
-   * chat written in, goes across from it, in place of the tab up there
-   * (`replaces`, `pickGoesAcross`); any other pick stays in place. A
+   * chat written in (`pickKeepsTab`), goes across from it where its group has
+   * one side, and in a split is a new tab right after it, so the other side
+   * is left as it is; any other pick stays in place. A
    * plain click in any other tab (`tab`, `isPlainClick`) is placed by what that
    * tab shows; a list's (`replaceAcross`) takes the place of what its last
    * one opened across while that is up there (`replaces`, `listOpened`).
@@ -201,15 +202,15 @@ export function useOpeners({
         from.tab === undefined
           ? active
           : windowTabs.allTabs.find((tab) => tab.id === from.tab);
-      if (picked?.group === undefined || !pickGoesAcross(picked, opens)) {
+      if (picked?.group === undefined || !pickKeepsTab(picked, opens)) {
         return undefined;
       }
-      const across = windowTabs.besideOf(picked.id);
       return {
         after: picked.id,
         group: picked.group,
-        isBeside: true,
-        ...(across === undefined ? {} : { replaces: across.id }),
+        ...(isSplit(windowTabs.layoutOf(picked.group))
+          ? { isBeside: false, opensAnew: true }
+          : { isBeside: true }),
       };
     }
     if (chat === undefined) {
@@ -370,14 +371,18 @@ export function useOpeners({
   const pageOpener = (url: string, asked: OpenAsk): Opener => {
     const options = inGroup(asked);
     return {
-      after: (place, up) =>
-        browser?.openOrFocus(url, {
+      after: (place, up) => {
+        const at = {
           after: place.after,
           behind: !up,
-          from: { reason: "link", tab: place.after },
+          from: { reason: "link" as const, tab: place.after },
           group: place.group,
           show: up,
-        }),
+        };
+        return place.opensAnew
+          ? browser?.open(url, at)
+          : browser?.openOrFocus(url, at);
+      },
       beside: (ask) => browser?.openBeside(url, ask),
       menu: (picked) => browser?.open(url, { ...picked, show: true }),
       navigateUp: () => {
@@ -447,13 +452,17 @@ export function useOpeners({
   };
   /** How an address of the app's own is put at each place `placementOf` names, through the window's tabs. */
   const screenOpener = (href: string, asked: OpenAsk): Opener => ({
-    after: (place, up) =>
-      windowTabs.openOrFocusScreen(href, {
+    after: (place, up) => {
+      const at = {
         after: place.after,
-        from: { reason: "link", tab: place.after },
+        from: { reason: "link" as const, tab: place.after },
         group: place.group,
         select: up,
-      }),
+      };
+      return place.opensAnew
+        ? windowTabs.openScreen(href, at)
+        : windowTabs.openOrFocusScreen(href, at);
+    },
     beside: (ask) => windowTabs.openScreenBeside(href, ask),
     focus: () => {
       windowTabs.openOrFocusScreen(href, {

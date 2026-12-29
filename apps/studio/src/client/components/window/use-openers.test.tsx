@@ -1397,9 +1397,9 @@ describe("a list's plain clicks", () => {
 
 // A pick in ⌘K, the address field or a new tab's box goes where the person
 // is, as a bookmark's click does in a browser: in place of the tab up, a
-// copy open elsewhere or not. Over a chat, anything but a chat goes across
-// from it so the chat stays on screen, in place of what is up there; a chat
-// takes the chat's place. A held key asks for a new tab or a new window.
+// copy open elsewhere or not. Over a chat, anything but a chat opens beside
+// it, or in a split as a new tab on its side; a chat takes the chat's place.
+// A held key asks for a new tab or a new window.
 describe("a pick", () => {
   const PICKED_CHAT = ChatIdSchema.parse("2026-12-04-pick");
   const OTHER_CHAT = ChatIdSchema.parse("2026-12-04-other");
@@ -1464,9 +1464,14 @@ describe("a pick", () => {
     `);
   });
 
-  it("opens beside a chat alone, and in place of the other side's tab up in a split", () => {
+  it("opens beside a chat alone, and in a split as a new tab on the chat's side, on ⌘Return too", () => {
     expect({
       alone: pickFrom({ isSplit: false, up: chatUp }, FOLDER),
+      aloneNewTab: pickFrom(
+        { isSplit: false, up: chatUp },
+        FOLDER,
+        pickAskOf("newTab"),
+      ),
       split: pickFrom({ up: chatUp }, FOLDER),
     }).toMatchInlineSnapshot(`
       {
@@ -1474,9 +1479,13 @@ describe("a pick", () => {
           "/chats/2026-12-04-pick* tab_left",
           "/files?path=&root=~* (keyboard)",
         ],
-        "split": [
+        "aloneNewTab": [
           "/chats/2026-12-04-pick* tab_left",
-          "/files?path=&root=~* tab_right_behind (keyboard)",
+          "/files?path=&root=~* (keyboard)",
+        ],
+        "split": [
+          "/chats/2026-12-04-pick /files?path=&root=~* tab_left (keyboard)",
+          "tab_right_up* tab_right_behind",
         ],
       }
     `);
@@ -1491,7 +1500,7 @@ describe("a pick", () => {
     `);
   });
 
-  it("goes in place of the side without the keyboard when both sides are chats", () => {
+  it("leaves both chats of a split open, on the side with the keyboard", () => {
     const { result } = windowOnTwoSides({ up: chatUp });
     act(() => {
       result.current.windowTabs.openIn(
@@ -1512,8 +1521,27 @@ describe("a pick", () => {
     });
     expect(sidesOf(result)).toMatchInlineSnapshot(`
       [
-        "/chats/2026-12-04-pick* tab_left",
-        "tab_right_up /files?path=&root=~* tab_right_behind (keyboard)",
+        "/chats/2026-12-04-pick /files?path=&root=~* tab_left (keyboard)",
+        "tab_right_up /chats/2026-12-04-other* tab_right_behind",
+      ]
+    `);
+  });
+
+  it("opens a new tab on the chat's side of a split though the other side shows the same thing", () => {
+    const { result } = windowOnTwoSides({ up: chatUp });
+    act(() => {
+      result.current.windowTabs.openIn(
+        { group: GROUP, href: FOLDER, id: "tab_folder", kind: "screen" },
+        { after: RIGHT_UP, group: GROUP, side: 1 },
+      );
+    });
+    act(() => {
+      result.current.openers.openScreen(FOLDER, pickAskOf("here"));
+    });
+    expect(sidesOf(result)).toMatchInlineSnapshot(`
+      [
+        "/chats/2026-12-04-pick /files?path=&root=~* tab_left (keyboard)",
+        "tab_right_up* /files?path=&root=~ tab_right_behind",
       ]
     `);
   });

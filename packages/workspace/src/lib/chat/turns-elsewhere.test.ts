@@ -577,6 +577,38 @@ describe("a turn asked of this computer", () => {
     expect(ran).toEqual([]);
   });
 
+  it.each([
+    ["is not run again at launch once the turn it joined read it", true],
+    ["runs at launch when the turn it joined ended before reading it", false],
+  ])("%s", async (_, read) => {
+    const chat = await chatWithMessage();
+    const first = await askedHere(chat);
+    await taken(chat, first);
+    const after = await notesFor(chat.chatId, chat.sessionId, first);
+    const began = await ChatWrites.turnBegan(chat.chatId, chat.sessionId, {
+      after,
+    });
+    if (began.isErr()) throw began.error;
+    await replied(chat);
+    const messageId = await chatWithMessageIn(chat);
+    const second = await askedHere({ ...chat, messageId });
+    await taken(chat, second);
+    const notes = await notesFor(chat.chatId, chat.sessionId, second);
+    if (read) await replied(chat, "stop");
+    const ended = await ChatWrites.turnEnded(
+      chat.chatId,
+      chat.sessionId,
+      read ? "finished" : "stopped",
+    );
+    if (ended.isErr()) throw ended.error;
+    const { actions, ran, startedFrom } = actionsFor();
+
+    await answerAsksHere(workspace, chat.chatId, actions);
+
+    expect(ran).toEqual(read ? [] : [messageId]);
+    expect(startedFrom).toEqual(read ? [] : [notes]);
+  });
+
   it("is not started again once the chat has gone on here since it was cut off", async () => {
     const chat = await chatWithMessage();
     const id = await askedHere(chat);

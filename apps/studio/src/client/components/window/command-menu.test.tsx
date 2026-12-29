@@ -13,6 +13,7 @@ import { type WindowTab } from "@/shared/window/window-tab";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useCommandMenuRows } from "./command-menu";
+import { seedWindowTabsAtom } from "./window-tabs";
 
 // Nothing is at any path the menu looks for.
 vi.mock("@/client/lib/locate-typed-path", async (importOriginal) => ({
@@ -28,13 +29,19 @@ vi.mock("@/client/hooks/use-developer-mode", async (importOriginal) => ({
   useDeveloperMode: () => true,
 }));
 
-// What a query answers, by its path; every other query stays pending.
+// What a query answers, by its path, or a function of its input that does;
+// every other query stays pending.
 const answers = new Map<string, unknown>();
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
     {},
     {
-      query: (route) => answers.get(route),
+      query: (route, input) => {
+        const answer = answers.get(route);
+        return typeof answer === "function"
+          ? (answer(input) as unknown)
+          : answer;
+      },
     },
   ),
 }));
@@ -246,6 +253,24 @@ describe("a path the command menu found nothing at", () => {
   });
 });
 
+describe("a path the command menu is still looking for", () => {
+  it.each([
+    ["opens once found", "/Users/nowhere/x.md", 1],
+    ["is called off by other words", "/Users/nowhere/y.md", 0],
+  ])("%s", async (_what, next, opens) => {
+    const openScreen = vi.fn<(href: string) => void>();
+    const { rerender } = renderWithProviders(
+      <MenuRows openScreen={openScreen} words="/Users/nowhere/x.md" />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "/Users/nowhere/x.md" }),
+    );
+    rerender(<MenuRows openScreen={openScreen} words={next} />);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(openScreen).toHaveBeenCalledTimes(opens);
+  });
+});
+
 // Folders are the Files sidebar's, found by name; a page bookmarked is
 // listed once, as a bookmark, however often it was visited.
 describe("folders and bookmarks in the command menu", () => {
@@ -348,6 +373,103 @@ describe("rows that would read the same", () => {
   });
 });
 
+describe("an app whose website a tab is on", () => {
+  const APP = {
+    connectedHere: true,
+    connections: [],
+    home: "https://mail.example.com/",
+    icon: undefined,
+    look: { color: "#007fc3", isChosen: false },
+    name: "Postbox",
+    slug: "postbox",
+    status: "connected",
+    type: "web",
+  };
+  const onPage = (id: string, url: string): WindowTab => ({
+    group: "mail",
+    id,
+    kind: "page",
+    openedAt: 0,
+    url,
+  });
+  const openPage = vi.fn();
+  const showTab = vi.fn();
+  function AppRow() {
+    const { rows } = useCommandMenuRows({
+      active: true,
+      closeGroups: () => undefined,
+      done: (run) => run,
+      openPage,
+      openScreen: () => undefined,
+      showTab,
+      words: "postbox",
+    });
+    const row = rows.find(
+      (each) => each.type === "item" && each.id === "app:postbox",
+    );
+    return row?.type === "item" ? (
+      <>
+        <button
+          onClick={() => {
+            row.run();
+          }}
+          type="button"
+        >
+          {row.switches ? "goes to its tab" : "opens it"}
+        </button>
+        <button
+          onClick={() => {
+            row.run("newTab");
+          }}
+          type="button"
+        >
+          new tab
+        </button>
+      </>
+    ) : null;
+  }
+  function renderRow(apps: object[], tabs: WindowTab[]) {
+    openPage.mockClear();
+    showTab.mockClear();
+    answers.set("apps.live.list", {
+      apps,
+      commandLines: [],
+      invalid: [],
+      toSetUp: [],
+    });
+    getDefaultStore().set(seedWindowTabsAtom, { activeByGroup: {}, tabs });
+    renderWithDefaultStore(<AppRow />);
+  }
+  afterEach(() => {
+    getDefaultStore().set(seedWindowTabsAtom, { activeByGroup: {}, tabs: [] });
+  });
+
+  it("goes to that tab wherever on the site it is, and opens another in a new tab", async () => {
+    const inbox = onPage("inbox", "https://mail.example.com/u/2/letter");
+    renderRow([APP], [onPage("other", "https://example.org/"), inbox]);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "goes to its tab" }),
+    );
+    expect(showTab).toHaveBeenCalledWith(inbox);
+    expect(openPage).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "new tab" }));
+    expect(openPage).toHaveBeenCalledWith(APP.home, "newTab");
+  });
+
+  it("opens the site where a second account of the service shares it", async () => {
+    renderRow(
+      [APP, { ...APP, name: "Postbox work", slug: "postbox-work" }],
+      [onPage("inbox", "https://mail.example.com/u/2")],
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "opens it" }));
+    expect(showTab).not.toHaveBeenCalled();
+    expect(openPage).toHaveBeenCalledWith(APP.home, "here");
+  });
+});
+
 it("lists a part of Settings once when it is bookmarked too", async () => {
   renderWithProviders(<MenuRows words="memory" />);
 
@@ -432,6 +554,28 @@ describe("a page visited before the recent ones", () => {
           "Start a chat",
         ]
       `);
+    answers.delete("history.find");
+  });
+
+  it("is found by a title longer than the eight words history takes", async () => {
+    const title = "How to Fold a Paper Crane in Ten Easy Steps";
+    answers.set("history.find", ({ words }: { words: string[] }) => {
+      if (words.length > 8) {
+        throw new Error("Input validation failed");
+      }
+      return [
+        {
+          at: 1,
+          title,
+          typedCount: 0,
+          url: "https://cranes.example.com/",
+          visitCount: 1,
+        },
+      ];
+    });
+    renderWithProviders(<MenuRows words={title.toLowerCase()} />);
+
+    expect(await screen.findByRole("button", { name: title })).toBeTruthy();
     answers.delete("history.find");
   });
 });

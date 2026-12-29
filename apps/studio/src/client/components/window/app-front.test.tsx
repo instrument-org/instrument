@@ -5,6 +5,9 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { chatHref } from "@/shared/window/window-href";
+import { ChatIdSchema } from "@instrument-org/workspace/client";
+
 import { AppFront } from "./app-front";
 import { WindowContext, type WindowContextValue } from "./context";
 import { type GroupTab, GroupTabContext } from "./group-tab";
@@ -188,6 +191,7 @@ describe("a service with several accounts", () => {
     expect(await screen.findByText("sam@acme.co")).toBeTruthy();
     expect(screen.getByText("sam.lee@gmail.com")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open Gmail" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More for Gmail" })).toBeNull();
     const opens = screen.getAllByRole("button", { name: "Open" });
     expect(opens).toHaveLength(2);
 
@@ -359,6 +363,38 @@ describe("adding an account", () => {
     expect(store.get(signInsDueAtom).has("gmail-3")).toBe(false);
     // One account so far: the head still opens it.
     expect(screen.getByRole("button", { name: "Open Gmail" })).toBeTruthy();
+  });
+
+  it("starts its sign-in right after the page where a chat is up across from it", async () => {
+    const { onToApps, openPage, wrap } = setUp([gmail, added]);
+    const { store } = renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+    act(() => {
+      store.set(seedWindowTabsAtom, {
+        activeByGroup: { g: PAGE_TAB },
+        besideByGroup: { g: "tab-chat" },
+        groups: {},
+        tabs: [
+          { group: "g", href: "/apps/gmail", id: PAGE_TAB, kind: "screen" },
+          {
+            group: "g",
+            href: chatHref(ChatIdSchema.parse("2026-10-01-roofer")),
+            id: "tab-chat",
+            kind: "screen",
+            side: 1,
+          },
+        ],
+      });
+      store.set(signInsDueAtom, new Map([["gmail-3", "external"]]));
+    });
+
+    await waitFor(() => {
+      expect(openPage).toHaveBeenCalledWith(added.signIn, {
+        from: { kind: "tab", tab: PAGE_TAB },
+        gesture: "newTab",
+      });
+    });
   });
 
   it("takes the new account away on Cancel, leaving the page", async () => {

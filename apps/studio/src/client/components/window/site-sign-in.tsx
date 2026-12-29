@@ -1,4 +1,5 @@
 import { type AppListItem as App } from "@instrument-org/workspace/client";
+import { openEditAccount } from "@/client/atoms/edit-account-modal";
 import { Button } from "@/client/components/ui/button";
 import { InstrumentGlyph } from "@/client/components/wordmark";
 import { toast } from "@/client/lib/toast";
@@ -13,15 +14,20 @@ import { BAR_MOTION } from "@/client/lib/motion";
 import { usePageHeldThroughFold } from "@/client/lib/page-height-hold";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { isChatTab } from "@/shared/window/tab-model";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { useContext, useEffect, useEffectEvent } from "react";
 
+import { useAppsBySlug, wantsMark } from "./apps-by-slug";
 import { WindowContext } from "./context";
 import { PageStrip } from "./page-strip";
+import { EDIT_ACCOUNT_LABEL } from "./use-sign-in-landing";
 import { useWindowTabs } from "./window-tabs";
 
 /** How long the bar over a sign-in page says the app connected before it goes. */
 const CONNECTED_FOR_MS = 4000;
+/** As long where the bar has a button to reach for, as a toast with one stays. */
+const CONNECTED_WITH_ACTION_MS = 8000;
 
 type SiteSignIn = NonNullable<WindowTab["signIn"]> & { tab: string };
 
@@ -94,7 +100,7 @@ export function useSiteSignIn({
   askedIn: ChatId | undefined;
   /**
    * A group's tab the sign-in page opens beside, on the other side of its
-   * group, and never in a tab already on the site: one signed in as another
+   * group unless a chat is up there, and never in a tab already on the site: one signed in as another
    * account of the service is no place to add one.
    */
   beside?: string | undefined;
@@ -181,10 +187,16 @@ export function useSiteSignIn({
         return;
       }
       if (beside !== undefined) {
+        // Across from the page, unless a chat is up there: then right after
+        // the page, so the chat stays in view.
+        const across = windowTabs.besideOf(beside);
         opened(
-          appWindow?.openPage(signInPage, {
-            from: { kind: "besideTab", tab: beside },
-          }),
+          appWindow?.openPage(
+            signInPage,
+            across !== undefined && isChatTab(across)
+              ? { from: { kind: "tab", tab: beside }, gesture: "newTab" }
+              : { from: { kind: "besideTab", tab: beside } },
+          ),
           { loadsSignIn: true },
         );
         return;
@@ -248,6 +260,7 @@ function openedAtOf(tab: WindowTab): number {
 export function useSiteSignInsEnd() {
   const signIns = useSiteSignIns();
   const windowTabs = useWindowTabs();
+  const appsBySlug = useAppsBySlug();
   const apps = useQuery(
     rpcClient.workspace.apps.live.list.experimental_liveOptions(),
   );
@@ -287,17 +300,23 @@ export function useSiteSignInsEnd() {
       drop(over.split("\n"));
     }
   }, [over]);
+  const connectedForMs = [...signIns].some(
+    ([slug, { chatId }]) =>
+      chatId === undefined && wantsMark(appsBySlug.get(slug)),
+  )
+    ? CONNECTED_WITH_ACTION_MS
+    : CONNECTED_FOR_MS;
   useEffect(() => {
     if (connected === "") {
       return;
     }
     const timeout = window.setTimeout(() => {
       drop(connected.split("\n"));
-    }, CONNECTED_FOR_MS);
+    }, connectedForMs);
     return () => {
       window.clearTimeout(timeout);
     };
-  }, [connected]);
+  }, [connected, connectedForMs]);
 }
 
 /**
@@ -312,6 +331,7 @@ export function SiteSignInBar({ tabId }: { tabId: string }) {
   const [slug, started] =
     [...useSiteSignIns()].find(([, entry]) => entry.tab === tabId) ?? [];
   const app = useApp(slug);
+  const drawn = useAppsBySlug().get(slug ?? "");
   const name = app?.name ?? "";
   const mark = useMarkSignedIn(name);
   const { mutate: start } = useMutation(
@@ -331,6 +351,20 @@ export function SiteSignInBar({ tabId }: { tabId: string }) {
   const bar =
     slug === undefined || app === undefined ? null : isSignedIn ? (
       <PageStrip
+        actions={
+          // One a chat asked for is the agent's to give a picture.
+          started?.chatId === undefined && wantsMark(drawn) ? (
+            <Button
+              onClick={() => {
+                openEditAccount(slug);
+              }}
+              size="xs"
+              variant="outline"
+            >
+              {EDIT_ACCOUNT_LABEL}
+            </Button>
+          ) : undefined
+        }
         icon={
           <CheckIcon
             className="size-4 shrink-0 text-brand-600 dark:text-brand-400"

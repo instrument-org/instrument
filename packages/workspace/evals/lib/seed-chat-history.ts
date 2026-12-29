@@ -9,6 +9,7 @@
  */
 import { type AIGatewayModelURI } from "@instrument-org/ai-gateway";
 
+import { carriedReplyCharacters } from "../../src/lib/apply-context-rollover";
 import { ChatReads } from "../../src/lib/chat-reads";
 import { ChatWrites } from "../../src/lib/chat-writes";
 import { newMessage } from "../../src/lib/new-message";
@@ -29,6 +30,9 @@ export interface SeededTurn {
   /** What the window showed as the message was sent. */
   viewing?: SessionMessageDataPart.ViewContextDataPart;
 }
+
+/** The window a seeded rollover is drawn under: Haiku 5.5's. */
+const SEEDED_WINDOW_TOKENS = 200_000;
 
 /** Spacing between seeded messages, so their ids and times keep their order. */
 const MESSAGE_SPACING_MS = 10;
@@ -203,6 +207,7 @@ export async function drawRollover({
     await ChatWrites.savePart(
       {
         data: {
+          carriedReplyCharacters: carriedReplyCharacters(SEEDED_WINDOW_TOKENS),
           droppedMessages: history.length - users,
           retainedUserMessages: users,
           summary,

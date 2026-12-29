@@ -219,5 +219,5 @@ export function useReopenClosed({
         }
       });
   };
-  return { reopenClosed, reopenEntry, reopenTab, showGroup };
+  return { givesWay, reopenClosed, reopenEntry, reopenTab, showGroup };
 }

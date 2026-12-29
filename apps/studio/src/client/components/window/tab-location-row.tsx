@@ -248,7 +248,7 @@ export function TabLocationRow({
         // pane's top.
         top?.lead ? "pl-0" : "pl-1.5",
         "pr-1.5",
-        top && PANE_TOP_ROW,
+        PANE_TOP_ROW,
         className,
       )}
       data-tab-location=""

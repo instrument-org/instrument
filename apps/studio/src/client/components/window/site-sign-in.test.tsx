@@ -21,7 +21,7 @@ const WINDOW_TAB = TabIdSchema.parse("window");
 
 const { mocks } = vi.hoisted(() => ({
   mocks: {
-    apps: vi.fn<() => Promise<unknown>>(),
+    apps: vi.fn<() => Promise<{ apps: object[] }>>(),
     markWebSignedIn: vi.fn<(input: object) => Promise<unknown>>(),
     startWebSignIn: vi.fn<(input: object) => Promise<unknown>>(),
   },
@@ -45,7 +45,11 @@ vi.mock("@/client/rpc/client", async () => ({
         live: {
           list: {
             experimental_liveOptions: () => ({
-              queryFn: mocks.apps,
+              queryFn: async () => {
+                const { listedApp } = await import("@/tests/listed-app");
+                const { apps } = await mocks.apps();
+                return { apps: apps.map(listedApp) };
+              },
               queryKey: ["apps"],
             }),
           },
@@ -87,7 +91,7 @@ function Bars() {
 }
 
 /** The window with the site's page open in a tab marked as Notes' sign-in, and another tab. */
-function Tabs() {
+function Tabs({ chatId = CHAT }: { chatId?: null | typeof CHAT }) {
   const seed = useSetAtom(seedWindowTabsAtom);
   useEffect(() => {
     seed({
@@ -99,12 +103,16 @@ function Tabs() {
           id: "tab-1",
           kind: "page",
           openedAt: 1,
-          signIn: { chatId: CHAT, from: 1, slug: "notes" },
+          signIn: {
+            from: 1,
+            slug: "notes",
+            ...(chatId !== null && { chatId }),
+          },
         },
         { group: "g", id: "tab-2", kind: "page", openedAt: 2 },
       ],
     });
-  }, [seed]);
+  }, [chatId, seed]);
   return <Bars />;
 }
 
@@ -170,6 +178,28 @@ describe("the bar over a sign-in page", () => {
     expect(store.get(windowTabsAtom).tabs).toHaveLength(2);
     vi.useRealTimers();
   });
+
+  it.each([
+    { asked: "outside a chat", chatId: null, offered: true },
+    { asked: "in a chat", chatId: CHAT, offered: false },
+  ])(
+    "offers to edit one of several accounts, connected $asked: $offered",
+    async ({ chatId, offered }) => {
+      const [app] = notes("connected", 2).apps;
+      mocks.apps.mockResolvedValue({
+        apps: [
+          { ...app, service: "notes" },
+          { ...app, service: "notes", slug: "notes-2" },
+        ],
+      });
+      renderWithProviders(<Tabs chatId={chatId} />);
+
+      expect(await screen.findByText("Notes is connected.")).toBeTruthy();
+      expect(
+        screen.queryByRole("button", { name: "Edit account" }) !== null,
+      ).toBe(offered);
+    },
+  );
 
   it("goes at once when the app is skipped after its site opened", async () => {
     mocks.apps.mockResolvedValue(notes("declined", 2));

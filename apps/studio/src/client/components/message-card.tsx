@@ -7,7 +7,6 @@ import { Button } from "@/client/components/ui/button";
 import { ButtonGroup } from "@/client/components/ui/button-group";
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -52,6 +51,8 @@ import { CheckIcon } from "@phosphor-icons/react/Check";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/EnvelopeSimple";
+import { EyeIcon } from "@phosphor-icons/react/Eye";
+import { EyeSlashIcon } from "@phosphor-icons/react/EyeSlash";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { ExportIcon } from "@phosphor-icons/react/Export";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
@@ -387,8 +388,9 @@ const OPEN_SENT: Record<MessageKind, string> = {
  * carries it.
  *
  * A message that is a new version of earlier text (`edit`) tints its new
- * words while the card is pointed at, or always where nothing points, each
- * saying what it replaced; its ⋯ keeps the tint on and copies the original.
+ * words, each saying what it replaced while pointed at; its ⋯ hides the tint
+ * and copies the original, and is gone while the card shows the person's edit,
+ * whose own menu takes its place.
  * A card that a later card in the chat replaces (`RevisedMessagesContext`)
  * folds to one line, Earlier version, until it is opened, so only the newest
  * version offers Send; a card already sent, or being sent, stays whole.
@@ -408,7 +410,7 @@ export function MessageCard({
   isStreaming?: boolean;
   message: MessageDraft;
 }) {
-  const [showsChanges, setShowsChanges] = useState(false);
+  const [showsChanges, setShowsChanges] = useState(true);
   const [showsOriginal, setShowsOriginal] = useState(false);
   const [isOpened, setIsOpened] = useState(false);
   const revisedMessages = useContext(RevisedMessagesContext);
@@ -565,8 +567,10 @@ export function MessageCard({
     isEditing &&
     message.kind === "email" &&
     (draft.cc === undefined || draft.bcc === undefined);
-  const showsRevision = edit !== undefined && settled && !isEditing;
   const showsEdited = editable && isEdited && !isEditing;
+  // One menu at a time: the person's edit has its own, with its own original.
+  const showsRevision =
+    edit !== undefined && settled && !isEditing && !showsEdited;
   const headLabel =
     message.kind === "prompt"
       ? undefined
@@ -616,7 +620,7 @@ export function MessageCard({
         isEditing &&
           "border-brand-500/50 outline-3 outline-brand-500/15 [outline-style:solid]",
       )}
-      data-changes={stretches && showsChanges ? "shown" : undefined}
+      data-changes={stretches && !showsChanges ? "hidden" : undefined}
       isWide
     >
       <ChatBoxHead
@@ -826,6 +830,16 @@ export function MessageCard({
         ) : shown !== message ? (
           <ChatBoxActions>
             <CopyWholeButton getMessage={() => shown} label="Copy original" />
+            <Button
+              onClick={() => {
+                setShowsOriginal(false);
+              }}
+              size="compact"
+              variant="secondary"
+            >
+              <EyeIcon />
+              Show edited
+            </Button>
           </ChatBoxActions>
         ) : message.kind === "prompt" ? (
           <PromptActions
@@ -894,8 +908,9 @@ function trimmedRecipients(words: MessageWords): MessageWords {
 }
 
 /**
- * A rewritten message's ⋯: Show Changes keeps its new words tinted, which
- * only the agent's own version has, and Copy Original takes the earlier text.
+ * A rewritten message's ⋯: Hide Changes takes the tint off its new words and
+ * Show Changes puts it back, where the agent's own version has any marked, and
+ * Copy Original takes the earlier text.
  */
 function RevisionMenu({
   canShowChanges,
@@ -921,13 +936,20 @@ function RevisionMenu({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" side="bottom">
-        <DropdownMenuCheckboxItem
-          checked={showsChanges && canShowChanges}
-          disabled={!canShowChanges}
-          onCheckedChange={onShowChanges}
-        >
-          Show Changes
-        </DropdownMenuCheckboxItem>
+        {canShowChanges && (
+          <DropdownMenuItem
+            onSelect={() => {
+              onShowChanges(!showsChanges);
+            }}
+          >
+            {showsChanges ? (
+              <EyeSlashIcon className="size-4" />
+            ) : (
+              <EyeIcon className="size-4" />
+            )}
+            {showsChanges ? "Hide Changes" : "Show Changes"}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           onSelect={() => {
             void navigator.clipboard.writeText(wholeOf(getOriginal()));
@@ -942,9 +964,10 @@ function RevisionMenu({
 }
 
 /**
- * The person's edit's ⋯, beside the word Edited in the card's head: Show
- * Original puts the agent's words in its place until unchecked, Copy Original
- * takes them, and Revert to Original drops the edit.
+ * The person's edit's menu, under the word Edited in the card's head: Show
+ * Original puts the agent's words in its place, and the head then says
+ * Original, until Show Edited is picked here or pressed under the body; Copy
+ * Original takes them, and Revert to Original drops the edit.
  */
 function EditedMenu({
   getOriginal,
@@ -962,20 +985,25 @@ function EditedMenu({
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <button
-          className="flex items-center gap-0.5 rounded-md px-1.5 py-1 hover:bg-foreground/6 hover:text-foreground data-[state=open]:bg-foreground/6 data-[state=open]:text-foreground [&_svg]:size-3"
+          className={cn(
+            "flex items-center gap-0.5 rounded-md px-1.5 py-1 hover:bg-foreground/6 hover:text-foreground data-[state=open]:bg-foreground/6 data-[state=open]:text-foreground [&_svg]:size-3",
+            showsOriginal && "bg-foreground/6 text-foreground",
+          )}
           type="button"
         >
-          Edited
+          {showsOriginal ? "Original" : "Edited"}
           <CaretDownIcon />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" side="bottom">
-        <DropdownMenuCheckboxItem
-          checked={showsOriginal}
-          onCheckedChange={onShowOriginal}
+        <DropdownMenuItem
+          onSelect={() => {
+            onShowOriginal(!showsOriginal);
+          }}
         >
-          Show Original
-        </DropdownMenuCheckboxItem>
+          <EyeIcon className="size-4" />
+          {showsOriginal ? "Show Edited" : "Show Original"}
+        </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={() => {
             void navigator.clipboard.writeText(wholeOf(getOriginal()));
@@ -1155,7 +1183,10 @@ function EditedBody({ stretches }: { stretches: readonly EditStretch[] }) {
           </span>
         </TooltipTrigger>
         <TooltipContent>
-          <span className="block font-medium text-muted-foreground">Was</span>
+          <span className="block font-medium text-muted-foreground">
+            {/* copy: neil */}
+            Previously
+          </span>
           <span className="line-clamp-6 whitespace-pre-wrap">
             {stretch.was}
           </span>

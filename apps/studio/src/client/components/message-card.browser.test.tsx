@@ -488,7 +488,7 @@ describe("an email card in a chat's own reply", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Edited" }));
     await userEvent.click(
-      screen.getByRole("menuitemcheckbox", { name: "Show Original" }),
+      screen.getByRole("menuitem", { name: "Show Original" }),
     );
     await expect
       .element(screen.getByText("Dishwasher still broken"))
@@ -499,6 +499,17 @@ describe("an email card in a chat's own reply", () => {
     expect(
       screen.getByRole("button", { exact: true, name: "Send" }).all(),
     ).toEqual([]);
+
+    // The head names what shows, and the way back is under the body.
+    await expect
+      .element(screen.getByRole("button", { name: "Original" }))
+      .toBeVisible();
+    expect(screen.getByRole("button", { name: "Edited" }).all()).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "Show edited" }));
+    await expect
+      .element(screen.getByRole("button", { exact: true, name: "Send" }))
+      .toBeVisible();
+    expect(screen.getByText("Dishwasher still broken").all()).toEqual([]);
 
     await userEvent.click(screen.getByRole("button", { name: "Edited" }));
     await userEvent.click(
@@ -511,6 +522,40 @@ describe("an email card in a chat's own reply", () => {
       .element(screen.getByText("Dishwasher still broken"))
       .toBeVisible();
     expect(screen.getByRole("button", { name: "Edited" }).all()).toEqual([]);
+  });
+
+  test("an edit of a revised message leaves only the Edited menu", async () => {
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={sends()}>
+          <MessageEditSourcesContext
+            value={[
+              {
+                from: "person",
+                text: "Can you tighten this?\n\nHi Marcy,\n\nI wanted to let you know that the dishwasher has been out for two weeks now. Would it be possible for someone to come by this week?\n\nThanks so much,\nCasey",
+              },
+            ]}
+          >
+            <AssistantMessage part={textPart(EMAIL)} chatId={chatId} />
+          </MessageEditSourcesContext>
+        </MessageCardSendsContext>
+      </div>,
+    );
+
+    await expect
+      .element(screen.getByRole("button", { name: "More" }))
+      .toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await userEvent.fill(
+      screen.getByRole("textbox", { name: "Body" }),
+      "Hi Marcy,\n\nCould someone come by Thursday?\n\nCasey",
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^Done/ }));
+
+    await expect
+      .element(screen.getByRole("button", { name: "Edited" }))
+      .toBeVisible();
+    expect(screen.getByRole("button", { name: "More" }).all()).toEqual([]);
   });
 
   test("Edit leaves the body's words where they were", async () => {
@@ -844,7 +889,7 @@ describe("a message that is a new version of earlier text", () => {
     text: `Can you tighten this paragraph?\n\n${WORDY}`,
   };
 
-  test("tints new words while pointed at or shown, and copies the original", async () => {
+  test("tints new words until Hide Changes, and copies the original", async () => {
     const screen = await renderReply(
       "I am writing to express my strong interest in the Marketing Coordinator role on your website. I would be a great fit for this role because I have spent four years working in marketing at a small nonprofit organization.",
       [pasted],
@@ -860,20 +905,25 @@ describe("a message that is a new version of earlier text", () => {
       ]
     `);
     const tint = () => getComputedStyle(edits[0] as Element).backgroundColor;
-    expect(tint()).toBe("rgba(0, 0, 0, 0)");
-
+    // With the pointer off the card.
     await userEvent.hover(screen.getByText("Here it is."));
-    await userEvent.hover(edits[0] as HTMLElement);
     expect(tint()).not.toBe("rgba(0, 0, 0, 0)");
+
+    await userEvent.hover(edits[0] as HTMLElement);
     await expect
       .element(screen.getByRole("tooltip"))
-      .toMatchTextContent(/^Was\s*position that I saw posted$/);
+      .toMatchTextContent(/^Previously\s*position that I saw posted$/);
 
     await userEvent.click(screen.getByRole("button", { name: "More" }));
     await userEvent.click(
-      screen.getByRole("menuitemcheckbox", { name: "Show Changes" }),
+      screen.getByRole("menuitem", { name: "Hide Changes" }),
     );
-    await userEvent.hover(screen.getByText("Here it is."));
+    await expect.poll(tint).toBe("rgba(0, 0, 0, 0)");
+
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Show Changes" }),
+    );
     await expect.poll(tint).not.toBe("rgba(0, 0, 0, 0)");
 
     const writeText = vi
@@ -928,8 +978,9 @@ describe("a message that is a new version of earlier text", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "More" }));
     await expect
-      .element(screen.getByRole("menuitemcheckbox", { name: "Show Changes" }))
-      .toBeDisabled();
+      .element(screen.getByRole("menuitem", { name: "Copy Original" }))
+      .toBeVisible();
+    expect(screen.getByRole("menuitem", { name: /Changes/ }).all()).toEqual([]);
     expect(screen.container.querySelector(".message-edit")).toBeNull();
   });
 });

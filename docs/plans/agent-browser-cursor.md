@@ -24,7 +24,7 @@ A host overlay above the `<webview>` was the earlier plan. It kept the page from
 
 ## How it moves
 
-- A move takes 140 to 380 ms, growing with the distance as a hand's does. A hop shorter than 320 px goes straight and upright; a longer glide bows to one side, alternating, leans into its travel and overshoots a few pixels before it settles.
+- A move takes 70 to 190 ms, growing with the distance as a hand's does. A hop shorter than 320 px goes straight and upright; a longer glide bows to one side, alternating, leans into its travel and overshoots a few pixels before it settles.
 - In a tab a slot shows, main holds each `Input.dispatchMouseEvent` move until the pointer has arrived, at most 450 ms, so the page sees the move, and the press after it, as the pointer lands. Nothing else waits on it, and it never fails a command.
 - A press squeezes the dart and pulses a ring; the release lets it bounce back. Typing glides it to the focused field, where the agent's caret takes its place until the next move, press or scroll; where no caret can be read it stays and taps per key. A wheel glides it to the scroll point and nudges it the way the page went. The tag names only a shortcut or a named key ("⌘A", "Return"), for a moment.
 - The tag sits in the dart's notch and moves to the other side of the tip near the page's right or bottom edge.

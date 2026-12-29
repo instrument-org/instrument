@@ -939,7 +939,7 @@ const POINTER_SOURCE = String.raw`function (config) {
         resolve();
         return;
       }
-      const dur = clamp(80 + 70 * Math.log2(far / 24 + 1), 140, 380);
+      const dur = clamp(40 + 35 * Math.log2(far / 24 + 1), 70, 190);
       s.side = -s.side;
       const nx = -dy / d;
       const ny = dx / d;

@@ -1,14 +1,21 @@
 import { captureException } from "@/client/lib/capture-exception";
 import { IDLE_LOAD, type LoadState, nextLoad } from "@/client/lib/load-stage";
+import { PAGE_ON_SCREEN } from "@/client/lib/keyboard-place";
+import { POPUP_PAGE } from "@/client/lib/page-element";
+import {
+  forgetPageKeyboard,
+  passKeyboardTo,
+  releaseGuestFocus,
+} from "@/client/lib/page-keyboard";
 import { inPage, pageZoom } from "@/client/lib/page-zoom";
+import {
+  followPopupKeyboard,
+  hearPopupKeyboard,
+} from "@/client/lib/popup-keyboard";
 import { afterNextPaint } from "@/client/lib/tab-view-state";
 import { noteWakeOnlyArea, partInside } from "@/client/lib/wake-only-areas";
 import { mainClient } from "@/client/rpc/main-client";
-import {
-  type BrowserGuestTarget,
-  type PopupEvent,
-  type PopupState,
-} from "@/shared/browser";
+import { type BrowserGuestTarget, type PopupState } from "@/shared/browser";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { sleep } from "radashi";
 
@@ -18,7 +25,9 @@ import type { GuestEventMap, GuestHandle } from "./guest-handle";
  * The tabs whose page is a page's popup. A popup's page is Chromium's own,
  * kept in a view main places over the window (`adoptPopup` in manager.ts),
  * so there is no `<webview>` here: the pool hands these targets to this one,
- * which tells main where the tab's slot is and drives the page through it.
+ * which tells main where the tab's slot is and drives the page through it. An
+ * element stands for the page in the window's document (`isPageElement`), under
+ * the view, for all that asks which page has the keyboard or is on screen.
  *
  * A native view draws over everything the window draws and takes every
  * press over it, so while a menu, a dialog or anything else of the window's
@@ -46,11 +55,13 @@ interface Claim {
 
 interface Popup {
   claims: Map<symbol, Claim>;
-  // Where the picture stands while the view is hidden under the window's own layers.
+  // The picture that stands in the element while the view is hidden under the window's own layers.
   cover: HTMLDivElement;
   // Whether the picture shows in the view's place: the window's own layers
   // cover the slot, or the slot takes no presses.
   covered: boolean;
+  // Stands for the page in the window's document.
+  element: HTMLDivElement;
   handle: GuestHandle;
   listeners: Map<keyof GuestEventMap, Set<(event: never) => void>>;
   load: LoadState;
@@ -58,6 +69,7 @@ interface Popup {
   placed: Bounds | null;
   shown: boolean;
   state: PopupState;
+  stopKeyboard: () => void;
   targetId: BrowserTargetId;
 }
 
@@ -82,9 +94,14 @@ export function getPopup(targetId: BrowserTargetId): GuestHandle | null {
   return popups.get(targetId)?.handle ?? null;
 }
 
-/** The element the popup's picture stands in, for an overlay drawing the page to count as its own. */
+/** The element that stands for the popup's page in the window. */
 export function getPopupElement(targetId: BrowserTargetId): HTMLElement | null {
-  return popups.get(targetId)?.cover ?? null;
+  return popups.get(targetId)?.element ?? null;
+}
+
+/** Every popup with its element. */
+export function popupElements(): [BrowserTargetId, HTMLElement][] {
+  return [...popups].map(([targetId, popup]) => [targetId, popup.element]);
 }
 
 /** Whether a slot shows the popup. */
@@ -109,7 +126,9 @@ export function reconcilePopups(
   }
   for (const [targetId, popup] of popups) {
     if (!wanted.has(targetId)) {
-      popup.cover.remove();
+      forgetPageKeyboard(targetId);
+      popup.stopKeyboard();
+      popup.element.remove();
       popups.delete(targetId);
       changed();
     }
@@ -133,21 +152,41 @@ async function adopt(targetId: BrowserTargetId, changed: () => void) {
     backgroundPosition: "top left",
     backgroundRepeat: "no-repeat",
     backgroundSize: "100% auto",
+    bottom: "0",
     display: "none",
+    left: "0",
+    position: "absolute",
+    right: "0",
+    top: "0",
+  } satisfies Partial<CSSStyleDeclaration>);
+  const element = document.createElement("div");
+  element.setAttribute(POPUP_PAGE, targetId);
+  // Never display: none, which would take the keyboard from it as its tab
+  // moves from one slot to another.
+  Object.assign(element.style, {
+    outline: "none",
     pointerEvents: "none",
     position: "fixed",
   } satisfies Partial<CSSStyleDeclaration>);
-  document.body.append(cover);
+  element.tabIndex = -1;
+  element.append(cover);
+  document.body.append(element);
   const popup: Popup = {
     claims: new Map(),
     cover,
     covered: false,
+    element,
     handle: popupHandle(targetId, () => popups.get(targetId)),
     listeners: new Map(),
     load: state.loading ? { loading: true, stage: "waiting" } : IDLE_LOAD,
     placed: null,
     shown: false,
     state,
+    stopKeyboard: followPopupKeyboard({
+      element,
+      isShown: () => isPopupShown(targetId),
+      targetId,
+    }),
     targetId,
   };
   popups.set(targetId, popup);
@@ -169,6 +208,10 @@ export function claimPopupSlot(
     since: popup.claims.get(owner)?.since ?? nextClaimOrder++,
   });
   place(popup);
+  // After the commit that put it here, once the view it replaced is gone.
+  queueMicrotask(() => {
+    passKeyboardTo(targetId);
+  });
 }
 
 /** Withdraws a slot's claim; see `setPaintHost`. */
@@ -231,7 +274,7 @@ function tellMain(popup: Popup, bounds: Bounds | null) {
   popup.placed = bounds;
   noteWakeOnlyArea(popup.targetId, bounds);
   // Where the view stands, for a run reading what main was told.
-  popup.cover.dataset.placed = bounds
+  popup.element.dataset.placed = bounds
     ? `${bounds.x},${bounds.y},${bounds.width}x${bounds.height}`
     : "";
   toMain(
@@ -247,6 +290,12 @@ function reportShown(popup: Popup, shown: boolean) {
     return;
   }
   popup.shown = shown;
+  popup.element.toggleAttribute(PAGE_ON_SCREEN, shown);
+  // In the window's Tab order only while a person can see it.
+  popup.element.tabIndex = shown ? 0 : -1;
+  if (!shown) {
+    releaseGuestFocus(popup.targetId);
+  }
   toMain(
     mainClient.browser.syncGuestShown.call({
       shown,
@@ -266,15 +315,14 @@ function place(popup: Popup) {
     tellMain(popup, null);
     return;
   }
-  Object.assign(popup.cover.style, {
+  Object.assign(popup.element.style, {
     height: inPage(bounds.height),
     left: inPage(bounds.x),
     top: inPage(bounds.y),
     width: inPage(bounds.width),
     zIndex: String(claim?.layer ?? 0),
   } satisfies Partial<CSSStyleDeclaration>);
-  const covered = claim?.takesPointer === false || isCovered(bounds);
-  if (!covered) {
+  if (claim?.takesPointer !== false && !isCovered(bounds)) {
     popup.covered = false;
     popup.cover.style.display = "none";
     tellMain(popup, bounds);
@@ -324,9 +372,13 @@ function toMain(call: Promise<unknown>) {
   call.catch(captureException);
 }
 
-function emit(popup: Popup, event: PopupEvent) {
-  for (const listener of popup.listeners.get(event.name) ?? []) {
-    (listener as (detail: PopupEvent["detail"]) => void)(event.detail);
+function emit<K extends keyof GuestEventMap>(
+  popup: Popup,
+  name: K,
+  detail: GuestEventMap[K],
+) {
+  for (const listener of popup.listeners.get(name) ?? []) {
+    (listener as (detail: GuestEventMap[K]) => void)(detail);
   }
 }
 
@@ -476,7 +528,9 @@ export function initPopupPool(): () => void {
             continue;
           }
           popup.state = state;
-          if (event) {
+          if (event?.name === "focus" || event?.name === "blur") {
+            hearPopupKeyboard(popup.element, event);
+          } else if (event) {
             if (event.name === "did-start-navigation") {
               popup.load = nextLoad(popup.load, {
                 isInPlace: event.detail.isInPlace,
@@ -496,7 +550,7 @@ export function initPopupPool(): () => void {
               // draws when it is pictured, so the first can be a frame old.
               void takePicture(popup).then(() => takePicture(popup));
             }
-            emit(popup, event);
+            emit(popup, event.name, event.detail);
           }
         }
       } catch (error) {

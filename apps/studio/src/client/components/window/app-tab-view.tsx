@@ -1,3 +1,4 @@
+import { isPageElement } from "@/client/lib/page-element";
 import {
   ActiveTabProvider,
   TabIdProvider,
@@ -50,7 +51,7 @@ export function AppTabView({
     // showed holds the keyboard until its slot lets it go and the pool hands
     // the keyboard back, which is after this commit: the keyboard is read
     // once that has settled.
-    if (document.activeElement?.tagName !== "WEBVIEW") {
+    if (!isPageElement(document.activeElement)) {
       restore();
       return;
     }

@@ -356,7 +356,7 @@
             "src/client/hooks/use-connect.ts": 6,
             "src/client/hooks/use-dictation.ts": 1,
             "src/client/hooks/use-recent-files.ts": 1,
-            "src/client/lib/browser-pool.ts": 5,
+            "src/client/lib/browser-pool.ts": 3,
             "src/client/lib/network-status-forwarding.ts": 1,
             "src/client/lib/page-keyboard.ts": 2
           }

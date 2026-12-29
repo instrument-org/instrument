@@ -1,3 +1,4 @@
+import { isPageElement } from "@/client/lib/page-element";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import {
   isWindowHeld,
@@ -28,7 +29,7 @@ function isUndoKeyFree() {
   return (
     (!isTypingInto(held) ||
       (held !== null && ownUndos.get(held)?.() === false)) &&
-    held?.tagName !== "WEBVIEW" &&
+    !isPageElement(held) &&
     held?.closest('[role="dialog"]') == null &&
     document.querySelector("[data-radix-focus-guard]") === null &&
     !isWindowHeld()

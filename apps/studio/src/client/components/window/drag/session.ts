@@ -1,3 +1,4 @@
+import { isPageElement } from "@/client/lib/page-element";
 import { holdKeyboardFromPages } from "@/client/lib/page-keyboard";
 import { holdPointerFromPages } from "@/client/lib/page-pointer";
 import { focusScreenHome } from "@/client/lib/keyboard-home";
@@ -634,8 +635,8 @@ export function pressToHold(
 /** The element a page is drawn in by a frame of its own: a guest's `<webview>`, or an iframe. */
 function isPageFrame(element: Element | null): element is HTMLElement {
   return (
-    element instanceof HTMLElement &&
-    (element.tagName === "WEBVIEW" || element.tagName === "IFRAME")
+    isPageElement(element) ||
+    (element instanceof HTMLElement && element.tagName === "IFRAME")
   );
 }
 

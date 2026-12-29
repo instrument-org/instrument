@@ -302,6 +302,12 @@ export type PopupEvent =
       name: "did-fail-load";
     }
   | { detail: { favicons: string[] }; name: "page-favicon-updated" }
+  | {
+      /** Whether the window asked for it (`popup.moveKeyboard`). */
+      detail: { asked: boolean };
+      name: "focus";
+    }
+  | { detail: object; name: "blur" }
   | { detail: { httpResponseCode: number; url: string }; name: "did-navigate" }
   | {
       detail: { isInPlace: boolean; isMainFrame: boolean; url: string };

@@ -1,11 +1,7 @@
 import { captureException } from "@/client/lib/capture-exception";
 import { toast } from "@/client/lib/toast";
 import { keepListening } from "@/client/lib/keep-listening";
-import {
-  focusPage,
-  isPersonInPage,
-  returnKeyboardFromAgent,
-} from "@/client/lib/keyboard-home";
+import { focusPage, returnKeyboardFromAgent } from "@/client/lib/keyboard-home";
 import { onKeyboardLentToPage } from "@/client/lib/keyboard-loan";
 import {
   dialogInFront,
@@ -17,9 +13,10 @@ import {
   callOffKeyboardSends,
   forgetPageKeyboard,
   handKeyboardBackFromParked,
-  keepKeyboardOnItsSide,
   onHostBlur,
+  pageLostKeyboard,
   pagePressed,
+  pageTookKeyboard,
   passKeyboardTo,
   recordHostFocus,
   releaseGuestFocus,
@@ -179,6 +176,7 @@ import {
   initPopupPool,
   isPopupShown,
   isPopupTarget,
+  popupElements,
   reconcilePopups,
   withdrawPopupSlot,
 } from "./popup-pool";
@@ -301,16 +299,30 @@ function noteGuestState({ state, targetId, webContentsId }: GuestStateMessage) {
 // The slot currently showing each guest.
 const paintOwners = new Map<BrowserTargetId, symbol>();
 
+// A popup's page is held by a pool of its own, and is ready from the start.
 setPagePool({
   // A spare is never shown or focused until a tab takes it.
-  count: () => [...pool.values()].filter((pooled) => !pooled.spare).length,
-  guestOf: (targetId) => pool.get(targetId)?.webview,
-  guests: () =>
-    [...pool].map(([targetId, pooled]) => [targetId, pooled.webview]),
-  isShownInSlot: (targetId) => paintOwners.has(targetId),
+  count: () =>
+    [...pool.values()].filter((pooled) => !pooled.spare).length +
+    popupElements().length,
+  guestOf: (targetId) =>
+    pool.get(targetId)?.webview ?? getPopupElement(targetId) ?? undefined,
+  guests: () => [
+    ...[...pool].map(([targetId, pooled]): [BrowserTargetId, HTMLElement] => [
+      targetId,
+      pooled.webview,
+    ]),
+    ...popupElements(),
+  ],
+  isShownInSlot: (targetId) =>
+    paintOwners.has(targetId) || isPopupShown(targetId),
   readyGuestOf: (targetId) => {
     const pooled = pool.get(targetId);
-    return pooled?.handle ? pooled.webview : undefined;
+    return pooled
+      ? pooled.handle
+        ? pooled.webview
+        : undefined
+      : (getPopupElement(targetId) ?? undefined);
   },
 });
 
@@ -1346,15 +1358,10 @@ function ensureWebview(
   // unreliable for `<webview>` guests, but focus/blur on the element itself
   // tracks the host document's activeElement correctly.
   webview.addEventListener("focus", () => {
-    void mainClient.browser.syncFocus.call({
-      byPerson: isPersonInPage(webview),
-      focused: true,
-      targetId,
-    });
-    keepKeyboardOnItsSide(targetId);
+    pageTookKeyboard(targetId, webview);
   });
   webview.addEventListener("blur", () => {
-    void mainClient.browser.syncFocus.call({ focused: false, targetId });
+    pageLostKeyboard(targetId);
   });
   // A key the page had no use for, for whoever walks what it is shown
   // beside; and whether something of the page's is open over it.

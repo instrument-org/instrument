@@ -1128,6 +1128,17 @@ const popup = {
         getBrowserViewManager().placePopup(input.targetId, input.bounds);
       }
     }),
+  /** Moves the keyboard into the popup's page, or from it back to the window's. */
+  moveKeyboard: base
+    .input(popupInput.extend({ intoPage: z.boolean() }))
+    .handler(({ context, input }) => {
+      if (isForHost(context.webContentsId, input.targetId)) {
+        getBrowserViewManager().movePopupKeyboard(
+          input.targetId,
+          input.intoPage,
+        );
+      }
+    }),
   /**
    * The agent's overlay over a popup (`popup-agent-overlay.ts`), laid over
    * it while the window listens here, yielding a press of its X.

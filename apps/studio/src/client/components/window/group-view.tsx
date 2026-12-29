@@ -1,3 +1,4 @@
+import { isPageElement } from "@/client/lib/page-element";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
 import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
 import {
@@ -1436,7 +1437,7 @@ const SideCard = memo(function SideCard({
     if (!card || !(now instanceof HTMLElement)) {
       return false;
     }
-    if (now.tagName === "WEBVIEW") {
+    if (isPageElement(now)) {
       const target = pageHoldingKeyboard();
       if (target === null) {
         return false;

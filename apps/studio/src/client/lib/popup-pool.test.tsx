@@ -38,7 +38,11 @@ vi.mock("@/client/rpc/main-client", () => ({
               new ReadableStream({
                 start: (stream) => {
                   page.tell = (event) => {
-                    stream.enqueue({ event, state, targetId });
+                    stream.enqueue({
+                      event,
+                      state,
+                      targetId,
+                    });
                   };
                 },
               }),
@@ -70,7 +74,9 @@ async function showPopup() {
     layer: 0,
     takesPointer: true,
   });
-  const cover = getPopupElement(targetId);
+  const cover = getPopupElement(targetId)?.querySelector<HTMLElement>(
+    "[data-popup-picture]",
+  );
   if (!cover) {
     throw new Error("The popup was not adopted.");
   }

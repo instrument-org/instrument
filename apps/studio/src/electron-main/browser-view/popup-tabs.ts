@@ -1,4 +1,9 @@
-import type { WebContents, WebContentsView } from "electron";
+import {
+  type BrowserWindow,
+  type WebContents,
+  type WebContentsView,
+  webContents,
+} from "electron";
 
 import { noop } from "radashi";
 
@@ -90,6 +95,59 @@ export function forwardPopupEvents(
   page.on("found-in-page", (_event, result) => {
     send({ detail: { result }, name: "found-in-page" });
   });
+  page.on("focus", () => {
+    send({ detail: { asked: isAskedFor }, name: "focus" });
+  });
+  page.on("blur", () => {
+    send({ detail: {}, name: "blur" });
+  });
+}
+
+/** Whether the keyboard a popup's page is taking is one given to it here. */
+let isAskedFor = false;
+
+/** Puts the keyboard in a popup's page. Its `focus` event fires within. */
+function focusPopup(page: WebContents) {
+  isAskedFor = true;
+  try {
+    page.focus();
+  } finally {
+    isAskedFor = false;
+  }
+}
+
+/**
+ * Moves the keyboard into a popup's page, or from it back to its window's
+ * own page. Only while the window is the one in front: focusing either
+ * brings the window to the front.
+ */
+export function movePopupKeyboard(
+  page: WebContents,
+  window: BrowserWindow,
+  intoPage: boolean,
+): void {
+  if (!window.isFocused()) {
+    return;
+  }
+  if (intoPage) {
+    focusPopup(page);
+  } else if (page.isFocused()) {
+    window.webContents.focus();
+  }
+}
+
+/**
+ * The keyboard a hidden or closed view had is on nothing, and no key reaches
+ * the window: its own page takes it, unless something else has.
+ */
+export function takeKeyboardFromNothing(window: BrowserWindow): void {
+  if (
+    !window.isDestroyed() &&
+    window.isFocused() &&
+    webContents.getFocusedWebContents() === null
+  ) {
+    window.webContents.focus();
+  }
 }
 
 /**

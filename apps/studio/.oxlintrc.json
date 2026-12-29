@@ -62,6 +62,21 @@
       }
     },
     {
+      // The main process and the shared code write notices, errors and dialogs
+      // a person reads too.
+      "files": ["src/electron-main/**", "src/shared/**"],
+      "rules": {
+        "studio/settled-terms": "error"
+      }
+    },
+    {
+      // Its lines say "the agent" from before the rule covered this folder.
+      "files": ["src/shared/sandbox-off.ts"],
+      "rules": {
+        "studio/settled-terms": "off"
+      }
+    },
+    {
       // Files that list a menu's rows as data.
       "files": [
         "src/client/components/window/command-menu-commands.tsx",

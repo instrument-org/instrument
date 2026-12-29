@@ -3324,7 +3324,7 @@ const AVOIDED_PHRASES: readonly { say: string; wrong: RegExp }[] = [
 
 /** Names of the props and fields that hold words a person reads. */
 const READ_KEYS =
-  /^(?:alt|aria-label|body|caption|cause|confirmLabel|description|detail|heading|label|line|message|placeholder|sub|subtitle|text|title|tooltip)$/;
+  /^(?:alt|aria-label|body|caption|cause|confirmLabel|description|detail|heading|label|line|message|notice|placeholder|settings|sub|subtitle|text|title|tooltip)$/;
 
 /** Whether `node` is written where a person reads it: in JSX, in a prop or field that holds words, or in a toast. */
 function isRead(node: ESTree.Node): boolean {

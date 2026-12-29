@@ -1195,6 +1195,7 @@ new RuleTester({
     "toast.error('Couldn’t start the background task');",
     "const line = <p>Includes our models.</p>;",
     "const line = <Button>Put Back</Button>;",
+    "const copy = { notice: 'The agent can’t run programs.' };",
     "toast.error('Couldn’t put the chat back');",
     "toast.error('Couldn’t put the working files back');",
   ]

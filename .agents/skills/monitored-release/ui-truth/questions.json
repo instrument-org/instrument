@@ -1052,7 +1052,7 @@
   {
     "id": 63,
     "question": "Can I make Instrument start when I turn on my computer?",
-    "answer": "Yes: Settings › General › Open at login. It is for scheduled chats, and turns off when the last one goes. The user turns it on; Instrument can't.",
+    "answer": "Yes: Settings › General › Open at login, which works with or without a chat scheduled: no window comes up while one is, and the windows do otherwise. It turns off when the last scheduled chat goes. The user turns it on; Instrument can't.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/settings/general-section.tsx",

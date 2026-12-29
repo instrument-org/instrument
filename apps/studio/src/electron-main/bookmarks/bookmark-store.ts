@@ -130,13 +130,22 @@ export function createBookmarkStore({
      * what it changed, answering once it is on disk; every window then hears
      * the bookmarks with the batches acked.
      */
-    apply: (...batches: BookmarkOpBatch[]): Promise<void> => {
-      // One change at a time: each is applied to what the one before wrote,
-      // so two sent together never both build on the same read.
-      const applied = queue.then(() => applyNow(batches));
-      queue = applied.catch(() => undefined);
-      return applied;
-    },
+    apply: (...batches: BookmarkOpBatch[]): Promise<void> =>
+      inTurn(() => applyNow(batches)),
+    /**
+     * Applies the batch `make` works out from the bookmarks as they are once
+     * every change before it is written, so none of those is written over
+     * from an older read. Nothing is written where it answers none.
+     */
+    applyMade: (
+      make: (now: Bookmarks) => BookmarkOpBatch | undefined,
+    ): Promise<void> =>
+      inTurn(async () => {
+        const batch = make(read());
+        if (batch) {
+          await applyNow([batch]);
+        }
+      }),
     /** When a bookmark or folder last changed, on any device, in ms; undefined for one never kept. */
     changedAt: (id: string): number | undefined =>
       (
@@ -146,6 +155,14 @@ export function createBookmarkStore({
     close: stop,
     snapshot,
   };
+
+  // One change at a time: each is applied to what the one before wrote, so
+  // two sent together never both build on the same read.
+  function inTurn(change: () => Promise<void>): Promise<void> {
+    const applied = queue.then(change);
+    queue = applied.catch(() => undefined);
+    return applied;
+  }
 
   async function applyNow(batches: readonly BookmarkOpBatch[]): Promise<void> {
     if (batches.length === 0) {

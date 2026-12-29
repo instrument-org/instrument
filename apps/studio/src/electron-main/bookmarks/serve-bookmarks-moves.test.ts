@@ -38,6 +38,37 @@ vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
   workspaceMachineDir: () => path.join(main.folder, "machine"),
 }));
 
+/** Holds this computer's writes of bookmarks back while it is set, and counts its looks for the others' changes. */
+const disk = vi.hoisted(() => ({
+  held: undefined as Promise<void> | undefined,
+  looks: 0,
+}));
+vi.mock("@instrument-org/workspace/synced-stores", async (importOriginal) => {
+  const real =
+    await importOriginal<
+      typeof import("@instrument-org/workspace/synced-stores")
+    >();
+  return {
+    ...real,
+    openSyncedStore: async (
+      options: Parameters<typeof real.openSyncedStore>[0],
+    ) => {
+      const store = await real.openSyncedStore(options);
+      return {
+        ...store,
+        apply: async (ops: Parameters<typeof store.apply>[0]) => {
+          await disk.held;
+          await store.apply(ops);
+        },
+        caughtUp: async () => {
+          await store.caughtUp();
+          disk.looks += 1;
+        },
+      };
+    },
+  };
+});
+
 const HERE = newDeviceId();
 const THERE = newDeviceId();
 /** Where the other computer has the same Instrument folder. */
@@ -218,6 +249,37 @@ it("leaves a bookmark on its own file when the old name goes to another before i
       fileAddressOf(at(name)),
     ),
   );
+});
+
+it("leaves an address the person gave a bookmark while an earlier change was being written", async () => {
+  const from = path.join(main.folder, "draft.md");
+  const to = path.join(main.folder, "final.md");
+  fs.writeFileSync(from, "draft");
+  await applyBookmarkOpsFromMain([add("edited", fileAddressOf(from))]);
+  let land: () => void = () => undefined;
+  disk.held = new Promise((resolve) => {
+    land = resolve;
+  });
+  const writing = [
+    applyBookmarkOpsFromMain([{ id: "edited", title: "a", type: "rename" }]),
+    applyBookmarkOpsFromMain([
+      { id: "edited", type: "setUrl", url: "https://edited.example/" },
+    ]),
+  ];
+  const looks = disk.looks;
+  fs.renameSync(from, to);
+  const moving = moveBookmarks({ from, to });
+  await vi.waitFor(() => {
+    expect(disk.looks).toBe(looks + 1);
+  });
+  // The move has read what it can by now.
+  await new Promise((resolve) => setImmediate(resolve));
+  disk.held = undefined;
+  land();
+  await Promise.all([...writing, moving]);
+
+  expect(bookmarkedUrls()).toContain("https://edited.example/");
+  expect(bookmarkedUrls()).not.toContain(fileAddressOf(to));
 });
 
 it("gives a bookmark the new spelling of a name that changed only in case", async () => {

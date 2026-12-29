@@ -374,20 +374,20 @@ async function followMovesNow(): Promise<void> {
   // wrote it would take back what was changed there.
   await syncedStore.caughtUp();
   const { changedAt } = store;
-  const { bookmarks } = store.snapshot();
-  const ops = bookmarks.flatMap(({ id, url }): BookmarkOp[] => {
-    const moved = addressAfterMove(url, (hostPath) =>
-      pathAfterNoted(hostPath, noted, changedAt(id)),
+  let waiting = -1;
+  await store.applyMade(({ bookmarks }) => {
+    const ops = bookmarks.flatMap(({ id, url }): BookmarkOp[] => {
+      const moved = addressAfterMove(url, (hostPath) =>
+        pathAfterNoted(hostPath, noted, changedAt(id)),
+      );
+      return moved === url ? [] : [{ id, type: "setUrl", url: moved }];
+    });
+    // Asked of the places the addresses above were read through.
+    waiting = noted.findIndex((each) =>
+      bookmarks.some(({ url }) => isPlaceUnknown(url, each)),
     );
-    return moved === url ? [] : [{ id, type: "setUrl", url: moved }];
+    return ops.length > 0 ? batchFromMain(ops) : undefined;
   });
-  // Asked of the places the addresses above were read through.
-  const waiting = noted.findIndex((each) =>
-    bookmarks.some(({ url }) => isPlaceUnknown(url, each)),
-  );
-  if (ops.length > 0) {
-    await applyInMain(store, ops);
-  }
   forgetBookmarkMoves(machineDir, waiting === -1 ? noted.length : waiting);
 }
 
@@ -509,8 +509,12 @@ async function applyInMain(
   opened: NonNullable<typeof store>,
   ops: BookmarkOp[],
 ): Promise<void> {
+  await opened.apply(batchFromMain(ops));
+}
+
+function batchFromMain(ops: BookmarkOp[]): BookmarkOpBatch {
   mainSeq += 1;
-  await opened.apply({ client: "main", ops, seq: mainSeq });
+  return { client: "main", ops, seq: mainSeq };
 }
 
 /** Every bookmarked address as this computer opens it; none until the workspace's bookmarks are read. */

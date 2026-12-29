@@ -643,7 +643,7 @@ async function openClaudeSignIn(
     return {
       error: current.canInstall
         ? undefined
-        : "Claude Code isn't available for this computer.",
+        : "Claude Code isn’t available for this computer.",
     };
   }
   const installed = current.executablePath;
@@ -671,7 +671,7 @@ async function openClaudeSignIn(
     log.warn("Couldn't start Claude sign-in", error);
     return {
       error:
-        "Claude Code couldn't start its sign-in. Try again, or restart Instrument if it keeps happening.",
+        "Claude Code couldn’t start its sign-in. Try again, or restart Instrument if it keeps happening.",
     };
   }
 }
@@ -719,8 +719,8 @@ export async function signInToClaude({
       error:
         error ??
         (status.install?.state === "failed"
-          ? `Claude Code didn't install: ${status.install.failed}`
-          : "Claude Code didn't install."),
+          ? `Claude Code didn’t install: ${status.install.failed}`
+          : "Claude Code didn’t install."),
       status,
     };
   }
@@ -770,7 +770,7 @@ export async function submitClaudeSignInCode(
     ).catch(() => undefined);
     return {
       error:
-        "Claude didn't accept that code. Copy the sign-in link again for a new one, then paste the code it gives you.",
+        "Claude didn’t accept that code. Copy the sign-in link again for a new one, then paste the code it gives you.",
     };
   }
 }

@@ -908,8 +908,8 @@ function WaitingForCapacityLine() {
         <Spinner className="size-3.5" delay={0} />
       </ChatLineIcon>
       <span className="brand-shiny-text">
-        Waiting for one of your other tasks to finish
-        <ShimmerSweep text="Waiting for one of your other tasks to finish" />
+        Waiting for another chat or task to finish
+        <ShimmerSweep text="Waiting for another chat or task to finish" />
       </span>
     </div>
   );

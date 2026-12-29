@@ -180,7 +180,7 @@ export function NotificationRow({
             )
           }
           icon={<BellSimpleIcon />}
-          line={line ?? "Finished tasks and questions"}
+          line={line ?? "Finished chats and questions"}
           title="Allow notifications?"
         />
       );
@@ -209,7 +209,7 @@ export function NotificationRow({
             </span>
           }
           icon={<BellSimpleIcon />}
-          line="Finished tasks and questions"
+          line="Finished chats and questions"
           title="Notifications"
         />
       );

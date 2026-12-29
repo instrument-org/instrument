@@ -79,7 +79,7 @@ Then, for the words themselves:
 - **Your Instrument folder**, in full every time. Never "your folder" or "a folder you own" where the Instrument folder is meant.
 - **Instrument** does things in a chat. Never "the agent".
 - **Restore**, **restored**: bringing back something deleted, removed or changed, where the button isn't **Undo**. Never "put back", except when naming Finder's own command.
-- **Chat**, **task**, **project**, **tab group**, **default model**, **history** ("Save history", "History is turned off."). Never "prompt", "main model" or "background task".
+- **Chat**, **task**, **project**, **tab group**, **default model**, **history** ("Save history", "History is turned off."). Never "prompt", "main model" or "background task". A person starts a chat, and only a chat starts a task: "Try again, or start a new chat", "when a chat finishes".
 
 When a person corrects a name, add it here in the same change. One that is wrong wherever a person reads it goes in `SETTLED_TERMS` (`apps/studio/oxlint-rules.ts`) too, which lint refuses.
 

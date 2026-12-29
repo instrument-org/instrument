@@ -65,7 +65,7 @@ const SupportManifestSchema = z.object({
 });
 
 const AD_BLOCKER_LINE =
-  "Ad blocking extensions can't block anything in Instrument yet. Instrument has ad blocking built in.";
+  "Ad blocking extensions can’t block anything in Instrument yet. Instrument has ad blocking built in.";
 
 /**
  * The extensions, by store id, whose main job is known not to work in the
@@ -102,7 +102,7 @@ export function knownNotToWork(
   platform: NodeJS.Platform = process.platform,
 ): null | string {
   if (extensionId === ICLOUD_PASSWORDS_ID && platform === "darwin") {
-    return "The Passwords app connects only to browsers Apple lists, so iCloud Passwords can't fill passwords in Instrument.";
+    return "The Passwords app connects only to browsers Apple lists, so iCloud Passwords can’t fill passwords in Instrument.";
   }
   return KNOWN_NOT_TO_WORK[extensionId] ?? null;
 }

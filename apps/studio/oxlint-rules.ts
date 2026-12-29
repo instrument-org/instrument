@@ -3286,6 +3286,10 @@ const SETTLED_TERMS: readonly { say: string; wrong: RegExp }[] = [
   { say: "default model", wrong: /\bmain model\b/iu },
   { say: "task", wrong: /\bbackground tasks?\b/iu },
   {
+    say: "chat, which is what a person starts",
+    wrong: /\b(?:your|a new|(?:your|an)?other) tasks?\b/iu,
+  },
+  {
     say: "restore or restored",
     wrong: /\bput(?:\s+(?:it|that|them|the(?:\s+\w+){1,3}))?\s+back\b/iu,
   },

@@ -207,9 +207,7 @@ describe("PermissionAsksFoot", () => {
     ).toBeDefined();
     // An ask with no reason says why in general terms.
     expect(
-      screen.getByText(
-        "Instrument needs access to “Desktop” to finish your task.",
-      ),
+      screen.getByText("Instrument needs access to “Desktop” to continue."),
     ).toBeDefined();
     // The test window has no Files view, so the folder's own button names
     // the Finder.

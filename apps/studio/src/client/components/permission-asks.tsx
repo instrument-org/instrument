@@ -462,7 +462,7 @@ function PermissionAskCard({
                 ? // oxlint-disable-next-line studio/no-os-words -- macOS alone refuses this way
                   `Turn on ${name} under Instrument in System Settings › Privacy & Security › Automation.`
                 : isFolder
-                  ? `Instrument needs access to ${name} to finish your task.`
+                  ? `Instrument needs access to ${name} to continue.`
                   : `${macAppPermission(name).turnOn}.`)}
           </ChatBoxLine>
         ) : null}

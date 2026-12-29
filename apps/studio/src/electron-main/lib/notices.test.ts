@@ -696,7 +696,7 @@ describe("notices", () => {
             /^Instrument couldn’t find your chats in “Instrument”, so it started fresh there\. If you deleted its \.instrument folder by mistake, quit Instrument, restore the folder from the .+, and open Instrument again\.$/,
           ),
           severity: "important",
-          title: "Your chats weren’t in your folder",
+          title: "Your chats weren’t in your Instrument folder",
         },
       ]);
     });

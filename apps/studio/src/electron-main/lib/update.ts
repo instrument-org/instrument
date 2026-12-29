@@ -512,7 +512,7 @@ function getInstallNotice() {
   if (!installedFromDeb()) {
     return;
   }
-  return `${APP_NAME} will close and ask you to authenticate, then reopen once the update is installed.`;
+  return `${APP_NAME} will close, and your computer will ask for your password. ${APP_NAME} reopens when the update is installed.`;
 }
 
 /**

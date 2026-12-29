@@ -599,7 +599,7 @@ function limitWords(
               ? "Your free trial’s usage ran out."
               : "Your plan’s usage ran out.",
       }),
-      title: `Images are paused ${until}.`,
+      title: `Image generation is paused ${until}.`,
     };
   }
   return {
@@ -645,7 +645,7 @@ export function nextStepFor(
  */
 export function stopLineText(refusal: BillingRefusal) {
   if (refusal.code === "concurrency-limit") {
-    return "Stopped: too many of your tasks were running at once.";
+    return "Stopped: too many chats and tasks were running at once.";
   }
   if (
     refusal.code !== "subscription-required" &&

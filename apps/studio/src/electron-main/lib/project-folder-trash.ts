@@ -32,7 +32,7 @@ export async function judgeProjectFolder(
 ): Promise<{ folder: string } | { refused: string }> {
   const project = facts.projects.find((each) => each.id === projectId);
   if (project === undefined) {
-    return { refused: "That project isn’t there any more." };
+    return { refused: "That project isn’t there anymore." };
   }
   const { folder } = project;
   if (folder === undefined || !(await facts.isFolder(folder))) {

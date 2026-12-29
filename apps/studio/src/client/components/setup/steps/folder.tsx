@@ -225,7 +225,7 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
     hold();
     dispatch({ how: how.type, type: "moving" });
     const settled = await toastingFailure(
-      `${APP_NAME} couldn’t set up your folder`,
+      `Couldn’t set up your ${APP_NAME} folder`,
       async () => {
         const placed = await rpcClient.workspaces.place.call({
           create: how.type === "move" && how.create,
@@ -271,7 +271,7 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
       window.setTimeout(resolve, RESTART_NOTICE_MS);
     });
     const settled = await toastingFailure(
-      `${APP_NAME} couldn’t move your folder`,
+      `Couldn’t move your ${APP_NAME} folder`,
       async () => {
         if (how.type === "open") {
           const opened = await rpcClient.workspaces.open.call({ path });
@@ -283,7 +283,7 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
             return true;
           }
           if (opened.outcome === "canceled") {
-            toast.info("Your folder wasn’t opened", {
+            toast.info(`Your ${APP_NAME} folder wasn’t opened`, {
               description: `${APP_NAME} stayed open so your chats can finish.`,
             });
             return false;
@@ -304,7 +304,7 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
           return true;
         }
         if (moved.kind === "canceled") {
-          toast.info("Your folder wasn’t moved", {
+          toast.info(`Your ${APP_NAME} folder wasn’t moved`, {
             description: `${APP_NAME} stayed open so your chats can finish.`,
           });
         }
@@ -376,8 +376,8 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
         label: "Keep it where it is for now",
         onClick: onContinue,
       }}
-      line={`Quit and reopen ${APP_NAME}, then try again. Or keep your folder where it is for now, and move it later in Settings.`}
-      title={`${APP_NAME} is still updating your folder from an earlier version.`}
+      line={`Quit and reopen ${APP_NAME}, then try again. Or keep your ${APP_NAME} folder where it is for now, and move it later in Settings.`}
+      title={`${APP_NAME} is still updating your ${APP_NAME} folder from an earlier version.`}
     />
   );
   return (
@@ -441,8 +441,8 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
             lostPast === "new" && picked === null
               ? `${APP_NAME} will start fresh in this new location. Your old chats will stay in your old folder.`
               : offersICloud
-                ? `This is where ${APP_NAME} keeps your chats, projects and the files it makes.`
-                : `This is where ${APP_NAME} keeps your chats, projects and the files it makes. Most people put it in their Documents folder.`
+                ? `This is where ${APP_NAME} stores your chats, projects and the files it makes.`
+                : `This is where ${APP_NAME} stores your chats, projects and the files it makes. Most people put it in their Documents folder.`
           }
           title={
             lostPast === "new" && picked === null
@@ -669,7 +669,7 @@ function WelcomeWithRehearsal({
               <SetupPage
                 footer={<SetupFooter onBack={noop} onContinue={noop} />}
                 hero={<PackedFolder />}
-                subtitle={`This is where ${APP_NAME} keeps your chats, projects and the files it makes.`}
+                subtitle={`This is where ${APP_NAME} stores your chats, projects and the files it makes.`}
                 title="Where do you want to place your Instrument folder?"
               >
                 {inDocuments !== undefined && (
@@ -745,10 +745,10 @@ function MovingPage({
       }
       title={
         how === "open"
-          ? "Opening your folder"
+          ? `Opening your ${APP_NAME} folder`
           : hasChats
             ? `Setting up the new ${APP_NAME}`
-            : "Setting up your folder"
+            : `Setting up your ${APP_NAME} folder`
       }
     />
   );

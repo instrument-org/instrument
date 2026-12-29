@@ -40,7 +40,7 @@ it.each([
     ],
   },
   {
-    expected: { refused: "That project isn’t there any more." },
+    expected: { refused: "That project isn’t there anymore." },
     name: "no such project",
     projects: [{ folder: "/work/travel", id: "travel" }],
   },

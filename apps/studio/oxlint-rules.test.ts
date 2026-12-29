@@ -1194,6 +1194,7 @@ new RuleTester({
     "const row = { title: `Couldn’t log in to ${site}` };",
     "toast.error('Couldn’t start the background task');",
     "const line = <p>Includes our models.</p>;",
+    "const row = { description: 'Try again, or start a new task.' };",
     "const line = <p>Use {APP_NAME}’s models today.</p>;",
     "const row = { title: `Use ${APP_NAME}’s models` };",
     "const FEATURE_WORDS = { models: `${APP_NAME}’s models` };",

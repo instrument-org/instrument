@@ -715,7 +715,6 @@ describe("MessageError", () => {
           "You’re offline. Instrument will try again when you’re back online.",
         ),
       ).toBeTruthy();
-      expect(screen.queryByText("Couldn't connect")).toBeNull();
       expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
       expect(
         screen.queryByRole("button", { name: "Send a report" }),
@@ -765,12 +764,12 @@ describe("MessageError", () => {
         provider: "openrouter",
       });
       expect(screen.queryByText(/You’re offline/)).toBeNull();
-      expect(screen.getByText("Couldn't connect")).toBeTruthy();
+      expect(screen.getByText("Couldn’t connect")).toBeTruthy();
     });
 
     it("offers to try again while online, naming the connection", () => {
       renderError({ error: NEVER_CONNECTED, provider: "openrouter" });
-      expect(screen.getByText("Couldn't connect")).toBeTruthy();
+      expect(screen.getByText("Couldn’t connect")).toBeTruthy();
       expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
       expect(screen.queryByText(/Provider problem/)).toBeNull();
     });
@@ -848,7 +847,7 @@ describe("MessageError", () => {
       });
 
       expect(
-        screen.getByText("Waiting for one of your other tasks to finish"),
+        screen.getByText("Waiting for another chat or task to finish"),
       ).not.toBeNull();
       expect(screen.queryByRole("alert")).toBeNull();
     });

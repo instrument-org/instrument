@@ -361,8 +361,8 @@ function usePlan({
               Sign out of {signingOut?.label}?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Chats on this account’s models will need another model. Signing in
-              again brings it back.
+              Chats on this account’s models will need another model until you
+              sign in again.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

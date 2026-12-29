@@ -609,9 +609,7 @@ it("drops a move to the Trash it can never put back once it has said why", async
 
   await expect(call(files.undo, undefined, options)).rejects.toMatchObject({
     data: { paths: [trashed] },
-    message: expect.stringContaining(
-      "Instrument couldn't find “notes.txt” in the",
-    ),
+    message: expect.stringContaining("Instrument couldn’t find “notes.txt”."),
   });
   expect(await call(files.undo, undefined, options)).toMatchObject({
     kind: "new-folder",

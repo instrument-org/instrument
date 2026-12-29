@@ -92,7 +92,7 @@ export function LostFolderPage({
         setStillFailing(true);
       }
     } catch (error) {
-      toast.error(`${APP_NAME} couldn’t open your folder`, { cause: error });
+      toast.error(`Couldn’t open your ${APP_NAME} folder`, { cause: error });
     }
     setReaching(false);
   };
@@ -124,7 +124,7 @@ export function LostFolderPage({
     }
     const timer = setInterval(() => {
       askWhileSyncing().catch((error: unknown) => {
-        toast.error(`${APP_NAME} couldn’t open your folder`, { cause: error });
+        toast.error(`Couldn’t open your ${APP_NAME} folder`, { cause: error });
       });
     }, SYNCING_RECHECK_MS);
     return () => {
@@ -227,7 +227,7 @@ export function LostFolderPage({
           />
         }
         hero={<PackedFolder />}
-        subtitle={`${APP_NAME} can’t keep your folder there anymore. Choose a new place for it.`}
+        subtitle={`${APP_NAME} can’t keep your ${APP_NAME} folder there anymore. Choose a new place for it.`}
         title="Your Instrument folder can’t stay there"
       >
         <div className="mt-8 flex w-140 max-w-full flex-col">
@@ -298,7 +298,7 @@ export function LostFolderPage({
       title={
         reason === "cloud"
           ? "Finding your Instrument folder"
-          : `${APP_NAME} couldn’t read your folder`
+          : `Couldn’t read your ${APP_NAME} folder`
       }
     >
       <div className="mt-8 flex w-140 max-w-full flex-col">

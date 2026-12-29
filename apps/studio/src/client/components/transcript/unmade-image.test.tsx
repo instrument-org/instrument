@@ -211,13 +211,17 @@ describe("an image the account was refused", () => {
 
   it("says when images come back, with the way past it", async () => {
     renderChat([...refused, ...talk]);
-    expect(await screen.findByText(/^Images are paused until /)).toBeDefined();
+    expect(
+      await screen.findByText(/^Image generation is paused until /),
+    ).toBeDefined();
     expect(button("Start free trial")).not.toBeNull();
   });
 
   it("leaves the way past it to a note over the reply box that has one", async () => {
     renderChat(refused, { isAccountNoted: true });
-    expect(await screen.findByText(/^Images are paused until /)).toBeDefined();
+    expect(
+      await screen.findByText(/^Image generation is paused until /),
+    ).toBeDefined();
     expect(button("Start free trial")).toBeNull();
   });
 

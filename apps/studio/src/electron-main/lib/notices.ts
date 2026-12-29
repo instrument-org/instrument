@@ -626,7 +626,7 @@ function startedOverNotice({
     kind: "announcement",
     publishedAt: new Date(at).toISOString(),
     severity: "important",
-    title: "Your chats weren’t in your folder",
+    title: `Your chats weren’t in your ${APP_NAME} folder`,
   };
 }
 

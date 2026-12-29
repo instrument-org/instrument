@@ -131,12 +131,12 @@ export function NotificationsStep({
           <NotificationPreview />
         </div>
       }
-      subtitle="Get a heads-up when a task is done or needs you."
+      subtitle="Get a notification when a chat finishes or needs you."
       title={`Allow ${APP_NAME} to notify you`}
     >
       <div className="mt-8">
         <NotificationRow
-          line="For completed tasks and questions"
+          line="For finished chats and questions"
           onAllow={
             state === "ask"
               ? () => {

@@ -60,12 +60,35 @@ const TIME_FORMAT = new Intl.DateTimeFormat(displayLocale, {
   hour: "numeric",
   minute: "2-digit",
 });
+// The region's own short forms, `10/24/26` and `10/24/26, 11:11 AM`.
+const NUMERIC_DAY_FORMAT = new Intl.DateTimeFormat(displayLocale, {
+  dateStyle: "short",
+});
+const NUMERIC_DAY_AND_TIME_FORMAT = new Intl.DateTimeFormat(displayLocale, {
+  dateStyle: "short",
+  timeStyle: "short",
+});
 /** A time as the Information table says it: `Oct 24, 2026 at 11:11 AM`. */
 export function formatTimestamp(value: string | undefined) {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   return `${DAY_FORMAT.format(date)} at ${TIME_FORMAT.format(date)}`;
+}
+/**
+ * A time written the three ways the Finder's preview writes one as its pane
+ * narrows, fullest first: `Oct 24, 2026 at 11:11 AM`, `10/24/26, 11:11 AM`,
+ * `10/24/26`. For a place that draws the fullest its width has room for.
+ */
+export function timestampForms(value: string | undefined) {
+  const full = formatTimestamp(value);
+  if (!value || !full) return null;
+  const date = new Date(value);
+  return [
+    full,
+    NUMERIC_DAY_AND_TIME_FORMAT.format(date),
+    NUMERIC_DAY_FORMAT.format(date),
+  ];
 }
 function calendarDayKey(date: Date) {
   return date.getFullYear() * 10_000 + date.getMonth() * 100 + date.getDate();
@@ -92,10 +115,22 @@ export function formatListDate(value: string | undefined) {
  * or the one day when they share it. Null when none of them says.
  */
 export function formatDateSpan(values: Array<string | undefined>) {
+  return dateSpanForms(values)?.[0] ?? null;
+}
+/**
+ * That span, then the same in numbers, `9/10/26 – 9/22/26`, which is the
+ * shorter of the two when the span crosses a month or a year.
+ */
+export function dateSpanForms(values: Array<string | undefined>) {
   const times = values.flatMap((value) => {
     const time = value ? new Date(value).getTime() : Number.NaN;
     return Number.isNaN(time) ? [] : [time];
   });
   if (times.length === 0) return null;
-  return DAY_FORMAT.formatRange(Math.min(...times), Math.max(...times));
+  const first = Math.min(...times);
+  const last = Math.max(...times);
+  return [
+    DAY_FORMAT.formatRange(first, last),
+    NUMERIC_DAY_FORMAT.formatRange(first, last),
+  ];
 }

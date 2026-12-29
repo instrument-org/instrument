@@ -60,7 +60,7 @@ describe("rowGaps", () => {
       ],
       gapBetween,
     );
-    expect(gaps).toEqual([0, 14, 8, 14, 18]);
+    expect(gaps).toEqual([0, 14, 14, 14, 18]);
   });
 });
 

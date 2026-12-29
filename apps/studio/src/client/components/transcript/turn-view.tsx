@@ -1171,8 +1171,9 @@ export function ThinkingRow({
 
 /**
  * A finished turn's work as one line, opening onto its rows. The line is as
- * tall as its words, so it stands as close over the answer as a heading, with
- * the usual height to press: the wrapper takes the rest back.
+ * tall as its words, so the room over it and under it is counted from them,
+ * the same on both sides after words (`gapBetween`), with the usual height
+ * to press: the wrapper takes the rest back.
  */
 function WorkedRow({
   chatId,
@@ -1260,7 +1261,7 @@ function OpenedWork({ chatId, turn }: { chatId: ChatId; turn: Turn }) {
     openedGapBetween,
   );
   return (
-    <div className="mt-1 mb-3.5 ml-px flex flex-col border-l border-border pl-3.75">
+    <div className="mt-1 mb-2 ml-px flex flex-col border-l border-border pl-3.75">
       {rows.map(({ expected, row }, index) => (
         <DrawnRow
           data-transcript-row={row.id}

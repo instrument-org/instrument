@@ -97,10 +97,13 @@ const DRAGGABLE_SELECTS = "select-auto";
  * ({@link ChipButton}) rather than a button: a button is always one box and
  * never breaks.
  *
- * Its padding and border are drawn around the text without adding to the
- * line, which is what keeps a paragraph that mentions a file as tight as the
- * one under it; a table cell, whose line box is exactly twenty pixels, is
- * where that binds hardest. The right side is a little wider than the left,
+ * Its border is drawn around the text without adding to the line, which is
+ * what keeps a paragraph that mentions a file as tight as the one under it.
+ * It has no padding above or below: the box is as tall as the font's own
+ * ascent and descent plus the border, 20px on a reply's 22.5px line, so chips
+ * on neighboring lines stand apart. Any padding there makes them touch, and
+ * a table cell, whose line is exactly twenty pixels, is where that binds
+ * hardest. The right side is a little wider than the left,
  * where the label ends rather than an icon, and no wider, so a comma or a
  * closing parenthesis after the chip sits against it.
  *
@@ -110,7 +113,7 @@ const DRAGGABLE_SELECTS = "select-auto";
  */
 export const INLINE_CHIP_CLASS_NAME = [
   DRAGGABLE_SELECTS,
-  "inline rounded-md border border-border bg-muted/50 py-px pr-1 pl-[3px] box-decoration-clone leading-4 font-medium text-foreground no-underline! hover:bg-muted",
+  "inline rounded-md border border-border bg-muted/50 pr-1 pl-[3px] box-decoration-clone leading-4 font-medium text-foreground no-underline! hover:bg-muted",
   // On a sent message's tinted bubble a gray fill muddies the tint, so the
   // chip lifts off it in white instead.
   "in-data-[slot=user-message-content]:border-black/8 in-data-[slot=user-message-content]:bg-white/60 in-data-[slot=user-message-content]:hover:bg-white/80 dark:in-data-[slot=user-message-content]:border-white/10 dark:in-data-[slot=user-message-content]:bg-white/10 dark:in-data-[slot=user-message-content]:hover:bg-white/15",

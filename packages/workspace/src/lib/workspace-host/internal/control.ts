@@ -9,7 +9,7 @@ import {
   killAllBackgroundProcesses,
   listRunningBackgroundProcesses,
 } from "../../background-processes";
-import { stopBashWorker } from "../../bash-worker/client";
+import { stopBashWorker, warmBashWorker } from "../../bash-worker/client";
 import { adoptProjectFolders } from "../../chat/adopt-project-folders";
 import { stopAgentsForQuit } from "../../chat/stop-for-quit";
 import { projectFoldersAdopted } from "../../chat/project-folders-file";
@@ -91,6 +91,9 @@ const start = {
       },
     });
     yield* heard;
+  }),
+  warmShell: base.handler(() => {
+    warmBashWorker();
   }),
 };
 

@@ -77,7 +77,7 @@ async function launch() {
   return { asked, noteChatListRead, quit, startBackgroundWork, startRun };
 }
 
-it("prepares the skills and links soffice on the next run where the first ended under them", async () => {
+it("prepares the skills and links soffice on the next run where the first ended under them, and warms the shell of each", async () => {
   const { asked, noteChatListRead, startBackgroundWork, startRun } =
     await launch();
   noteChatListRead();
@@ -89,6 +89,7 @@ it("prepares the skills and links soffice on the next run where the first ended 
     "run 1: linkOfficeIfInstalled",
     "run 1: prepareBundledSkills",
     "run 1: startRecordArrivals",
+    "run 1: warmShell",
   ]);
 
   end();
@@ -101,6 +102,7 @@ it("prepares the skills and links soffice on the next run where the first ended 
     "run 2: prepareBundledSkills",
     "run 2: removeUnusedSkillEnvironments",
     "run 2: startRecordArrivals",
+    "run 2: warmShell",
   ]);
   expect(warned).not.toHaveBeenCalled();
 });

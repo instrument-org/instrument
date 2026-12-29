@@ -314,10 +314,10 @@ export function setBashWorkerFactory(next: BashWorkerFactory): void {
 
 /**
  * Starts the worker ahead of the first command when it is enabled, so its
- * module load happens while the app boots rather than in front of a tool call.
+ * module load happens in the background rather than in front of a tool call.
  */
 export function warmBashWorker(): void {
-  if (bashWorkerEnabled()) {
+  if (bashWorkerEnabled() && !stopped) {
     getInstance();
   }
 }

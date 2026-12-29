@@ -6,7 +6,12 @@ import { installPythonBaseInEachRun } from "./install-python-base";
 import { whenChatListRead } from "./launch-list-read";
 import { whenNoQuitUnderWay } from "./quit";
 import { removeFormerRuntime } from "./runtime-dir";
-import { againOnNextRun, hostClient } from "./workspace-host-client";
+import {
+  againOnNextRun,
+  hostClient,
+  isWorkspaceNotStarted,
+} from "./workspace-host-client";
+import { onHostStarted } from "./workspace-host-runs";
 
 /** Whether a run of the host has started the workspace's background work (`startBackgroundWork`). */
 let backgroundStarted = false;
@@ -17,7 +22,8 @@ let backgroundStarted = false;
  * its host process after the first starts again what that run holds in its
  * memory alone (the look at another device's records) or may have left
  * half done (the Python packages, and the skills and the `soffice` link
- * where the run ended under them); what the first run wrote stays. All but the look at another device's records
+ * where the run ended under them), and warms its shell process; what the
+ * first run wrote stays. All but the look at another device's records
  * waits for the launch's first chat list (`whenChatListRead`), so none of
  * it takes the disk or the processor from the window coming up.
  */
@@ -71,6 +77,16 @@ export function startBackgroundWork(started: Promise<boolean>): void {
         }),
       () => undefined,
     );
+    // Each run's shell process, ahead of its first command.
+    const warmShell = () => {
+      start.warmShell().catch((error: unknown) => {
+        if (!isWorkspaceNotStarted(error)) {
+          logger.warn("Could not start the shell process", error);
+        }
+      });
+    };
+    warmShell();
+    onHostStarted(warmShell);
     installPythonBaseInEachRun();
     // The `soffice` a script finds on its PATH, where LibreOffice is
     // installed, since a launch may have made the `bin/` links anew.

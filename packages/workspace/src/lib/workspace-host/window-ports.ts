@@ -24,8 +24,7 @@ const windowRouter = { workspace: workspaceRouter };
  * Records an error a window's call failed with as main records one it
  * serves (`rpc/initialize.ts`): what the report policy calls a fault, sent
  * to main through the host's reporter (`report`), and never an abort the
- * window asked for. One thrown before the start installs the reporter is
- * only passed on.
+ * window asked for. Where no reporter is installed, it is only passed on.
  */
 const captureWindowCallErrors: ServedCallInterceptor = async ({
   next,

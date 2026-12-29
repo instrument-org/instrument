@@ -77,9 +77,10 @@ interface ProcessEvents {
  * aborted fetch, an actor torn down mid-flight), and each one ending the
  * host would end every chat running in it.
  *
- * Each goes to main through the host's reporter (`report`) once the start
- * has installed it, and to this process's stderr, which main logs, before
- * then or when the reporter throws. A network drop is the
+ * Each goes to main through the host's reporter (`report`), and to this
+ * process's stderr, which main logs, when the reporter throws. One met
+ * before main granted its link, when there is no reporter, goes to stderr
+ * at once and is reported after (`reportErrorsSoFar`). A network drop is the
  * person's connection rather than a bug, so it is only written to stderr, as
  * main only logs it. The gate main holds its own errors to
  * (`createFaultGate`) holds these too: a problem that repeats is reported a
@@ -97,6 +98,22 @@ export function reportProcessErrors(target: ProcessEvents): void {
         reportProcessError(error, origin, gate);
       });
     });
+  }
+}
+
+/** How many errors met before the reporter was installed are reported after. */
+const MOST_ERRORS_SO_FAR = 20;
+
+/** The report of each error met before the reporter was installed, oldest first. */
+const errorsSoFar: (() => void)[] = [];
+
+/**
+ * Reports the errors nothing caught that this process met before its
+ * reporter was installed, called once it is.
+ */
+export function reportErrorsSoFar(): void {
+  for (const reportIt of errorsSoFar.splice(0)) {
+    reportIt();
   }
 }
 
@@ -120,6 +137,13 @@ function reportProcessError(
         mechanism: origin,
       });
       return;
+    }
+    if (!network && errorsSoFar.length < MOST_ERRORS_SO_FAR) {
+      errorsSoFar.push(() => {
+        gate.handle(error, () => {
+          reportProcessError(error, origin, gate);
+        });
+      });
     }
   } catch {
     // The workspace could not take it, so it goes to stderr.

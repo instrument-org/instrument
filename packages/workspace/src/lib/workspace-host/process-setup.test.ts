@@ -31,9 +31,14 @@ import { mainServicesOf, standInMain } from "../../test/helpers/stand-in-main";
 import { mainClientOver, mainLinkOver } from "./main-contract";
 import { serveMain } from "./main-contract/serve-main";
 import { notServedYet, notServedYetGroup } from "./not-served-yet";
-import { reportProcessErrors, setUpHostProcess } from "./process-setup";
+import {
+  reportErrorsSoFar,
+  reportProcessErrors,
+  setUpHostProcess,
+} from "./process-setup";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 import { type MainServices } from "./protocol";
+import * as reporter from "../reporter";
 import { spyOnReports } from "../../test/helpers/report-spy";
 
 /** The proxy variables a developer's environment may carry, which would keep Claude Code's from being set. */
@@ -268,6 +273,34 @@ describe("reportProcessErrors", () => {
       expect.objectContaining({ message: "Chat 40 could not be read" }),
       { handled: false, heldBack: 35, mechanism: "unhandledRejection" },
     );
+  });
+
+  it("keeps what is thrown before a reporter is installed and reports each once after", () => {
+    const stderr = vi
+      .spyOn(process.stderr, "write")
+      .mockImplementation(() => true);
+    onTestFinished(() => {
+      stderr.mockRestore();
+    });
+    // A process before its reporter is installed.
+    vi.spyOn(reporter, "hasReporter").mockReturnValue(false);
+    const captureException = spyOnReports();
+    const target = new EventEmitter();
+    reportProcessErrors(target);
+    const early = new Error("thrown while starting");
+    target.emit("uncaughtException", early);
+    expect(captureException).not.toHaveBeenCalled();
+    expect(stderr).toHaveBeenCalledWith(
+      expect.stringContaining("thrown while starting"),
+    );
+
+    vi.mocked(reporter.hasReporter).mockRestore();
+    reportErrorsSoFar();
+    reportErrorsSoFar();
+
+    expect(captureException.mock.calls).toEqual([
+      [early, { handled: false, heldBack: 0, mechanism: "uncaughtException" }],
+    ]);
   });
 
   it("says once that writes fail on a full disk, and reports none of them", () => {

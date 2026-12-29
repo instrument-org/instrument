@@ -32,7 +32,7 @@ import {
 import { storedModelRoutesFromMain } from "./main-contract/models";
 import { telemetryFromMain } from "./main-contract/telemetry";
 import { mainState } from "./main-state";
-import { setUpHostProcess } from "./process-setup";
+import { reportErrorsSoFar, setUpHostProcess } from "./process-setup";
 import { type HostPortGrant } from "./protocol";
 import { reportTreesToMain } from "./report-trees";
 import { acceptShellPort, setShellsFromMain } from "./shell-from-main";
@@ -66,9 +66,10 @@ let processSetUp: Promise<void> | undefined;
 /**
  * Takes a port main granted this host besides its control port, by the
  * name it was granted under: `main`, the host's calls to main, through
- * which the host's logs and process trees go to main from then on, the
- * agent's shell runs in processes main starts, and the process begins
- * setting itself up; `host`, main's calls to the workspace, served at once,
+ * which the host's logs, process trees and errors go to main from then on
+ * (the reporter, `report`, tells main each error with the host's last calls
+ * as its breadcrumbs), the agent's shell runs in processes main starts, and
+ * the process begins setting itself up; `host`, main's calls to the workspace, served at once,
  * where a call that needs the running workspace answers
  * `WorkspaceNotStartedError` until it has started; a shell's; or a window's.
  */
@@ -89,6 +90,11 @@ export function acceptGrant(
       const main = mainClientOver(mainLink);
       setMainClient(main);
       forwardHostLogs(main);
+      const { captureException, reportUnseenError } = telemetryFromMain({
+        client: main,
+      });
+      installReporter(withCallBreadcrumbs(captureException), reportUnseenError);
+      reportErrorsSoFar();
       reportTreesToMain(main);
       setShellsFromMain(main);
       processSetUp = setUpHostProcess(main);
@@ -154,10 +160,8 @@ function whenSentWhole<T extends object>(
 /**
  * Starts the workspace in this process, on control `start`: the process
  * set up, then, with main's start values and once main's state has arrived
- * whole (`MAIN_STATE_WAIT_MS`), the records copier over main, the reporter
- * (`report`), which tells main each error with the host's last calls as
- * its breadcrumbs, the places its start values give (`installPlaces`), and
- * the workspace's actor on the services the host builds of main's and the
+ * whole (`MAIN_STATE_WAIT_MS`), the records copier over main, the places
+ * its start values give (`installPlaces`), and the workspace's actor on the services the host builds of main's and the
  * model caches it keeps in the computer's folder (`servicesFromMain`), once
  * it has read them, the key files and the routes, then the agent's shell
  * ahead of its first command. Calls on the ports this host serves reach
@@ -176,10 +180,6 @@ export async function startInHost(): Promise<void> {
   const { setupAsks, values } = await main.hostSetup.startValues();
   await whenSentWhole(mainState, MAIN_STATE_WAIT_MS);
   installCopierFromMain(main, values);
-  const { captureException, reportUnseenError } = telemetryFromMain({
-    client: main,
-  });
-  installReporter(withCallBreadcrumbs(captureException), reportUnseenError);
   await setAsideDamagedRecords(values);
   // The chats are read in the local records the copier copies.
   installPlaces(workspacePlacesOf(values, { isCopied: true }));

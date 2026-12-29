@@ -290,18 +290,26 @@ export function createPhoneNotices({
       }
       await send([one], one.notice);
     }
-    if (gathering.length > 0 && Date.now() - lastDoneAt >= GATHER_MS) {
+    // While they have the app open on a phone or an iPad these wait too,
+    // looked at each time, since they may read one there and close it.
+    if (
+      gathering.length > 0 &&
+      (place.phoneInUse || Date.now() - lastDoneAt >= GATHER_MS)
+    ) {
       const chats: Held[] = [];
-      const unreadable = new Set<Held>();
+      const waiting = new Set<Held>();
       for (const one of gathering) {
         const seen = await isSeen(one, one.at, place);
-        if (seen === undefined) {
-          unreadable.add(one);
-        } else if (!seen) {
+        if (seen || Date.now() - one.at > DONE_IS_NEWS_MS) {
+          continue;
+        }
+        if (seen === undefined || place.phoneInUse) {
+          waiting.add(one);
+        } else {
           chats.push(one);
         }
       }
-      gathering = gathering.filter((one) => unreadable.has(one));
+      gathering = gathering.filter((one) => waiting.has(one));
       const [first] = chats;
       if (first) {
         lastDoneAt = Date.now();

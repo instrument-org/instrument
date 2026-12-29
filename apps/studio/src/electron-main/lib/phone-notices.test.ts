@@ -274,6 +274,35 @@ describe("createPhoneNotices", () => {
     ]);
   });
 
+  describe("chats gathered as they open the app on an iPad", () => {
+    const gathered = async () => {
+      const phone = create();
+      for (const chat of ["one", "two", "three"]) {
+        await phone.offer(news(chat), { fromPhone: false });
+      }
+      place = { ...AWAY, phoneInUse: true };
+      await vi.advanceTimersByTimeAsync(2 * MINUTE);
+      expect(saved.map(({ title }) => title)).toEqual(["one"]);
+    };
+
+    it("wait until they close it, without the one read there", async () => {
+      await gathered();
+      standings.set("two", { open: false, unread: false });
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      place = AWAY;
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      expect(saved.map(({ title }) => title)).toEqual(["one", "three"]);
+    });
+
+    it("are let go once they are old", async () => {
+      await gathered();
+      await vi.advanceTimersByTimeAsync(12 * MINUTE);
+      place = AWAY;
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      expect(saved.map(({ title }) => title)).toEqual(["one"]);
+    });
+  });
+
   it("tells of a question whose chat can't be read once it can", async () => {
     unreadable.add("folder");
     await create().offer(news("folder", "needs-you"), {

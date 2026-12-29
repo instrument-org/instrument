@@ -1,4 +1,7 @@
-import { matchesAccelerator } from "@/electron-main/menus/match-accelerator";
+import {
+  matchesAccelerator,
+  shiftedCharacter,
+} from "@/electron-main/menus/match-accelerator";
 import { type Input } from "electron";
 
 /** The parts of a native menu item a chord is matched against. */
@@ -19,12 +22,21 @@ export interface MenuItemLike {
  * read through an Electron method its typings leave out: `unread` when a role
  * item without a chord of its own lacks that method, since every Copy and
  * Undo would then read as answered by nothing.
+ *
+ * With Command held a Mac reports the character a key makes without Shift, so
+ * ⇧⌘] arrives as `]` where its item's chord is compared as `}`. Such a press is
+ * matched as both.
  */
 export function menuAnswerFor(
   menu: { items: MenuItemLike[] } | null,
   input: Pick<Input, "alt" | "code" | "control" | "key" | "meta" | "shift">,
   { isMac }: { isMac: boolean },
 ): "disabled" | "enabled" | "none" | "unread" {
+  const shifted =
+    isMac && input.meta && input.shift
+      ? shiftedCharacter(input.key)
+      : undefined;
+  const presses = shifted ? [input, { ...input, key: shifted }] : [input];
   let answer: "disabled" | "none" = "none";
   const found = { isUnread: false };
   const walk = (items: MenuItemLike[], isShown: boolean): boolean =>
@@ -38,7 +50,12 @@ export function menuAnswerFor(
       }
       const accelerator =
         item.accelerator ?? item.getDefaultRoleAccelerator?.() ?? undefined;
-      if (accelerator && matchesAccelerator(input, accelerator, { isMac })) {
+      if (
+        accelerator &&
+        presses.some((press) =>
+          matchesAccelerator(press, accelerator, { isMac }),
+        )
+      ) {
         if (item.enabled && isShown && item.visible) {
           return true;
         }

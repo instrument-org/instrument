@@ -62,6 +62,17 @@ describe("menuAnswerFor", () => {
     ).toBe(answer);
   });
 
+  // With Command held a Mac reports the key's plain character, Shift or not.
+  it("finds the item for ⇧⌘], which a Mac reports as ]", () => {
+    expect(
+      menuAnswerFor(
+        { items: [item({ accelerator: "CmdOrCtrl+Shift+]" })] },
+        { ...press("]"), code: "BracketRight", shift: true },
+        { isMac: true },
+      ),
+    ).toBe("enabled");
+  });
+
   it("is unread when a role item's chord can't be read", () => {
     const copy = {
       ...item({ role: "copy" }),

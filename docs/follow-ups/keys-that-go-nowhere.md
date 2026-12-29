@@ -27,6 +27,7 @@ The main log of a person's installed build that has run for a few weeks, and the
 - **`held=page`:** a key reached the window while its document still named a page as focused. The page's blur never came; look at what the guest did around `page keyboard left`.
 - **`held=body` after a press on the window's own words (`lastPress=div`, `p`, `span`):** a person let go of the keyboard on purpose, and an arrow or space there may scroll what they pressed. Noise; if it is most lines, tell it apart by the press.
 - **The same `shortcut did nothing` chord, `menu=none`, from several people:** a chord people expect from other apps. Decide whether the app should answer it.
+- **`chord=Shift+Meta+]` or `Shift+Meta+[`, `menu=none`, in a log from 3.1.20 or earlier:** false. The menu answered them, and the log compared `]` with the `}` the chord asks for.
 - **`menu=disabled` on one chord, often:** people press it where the item is dimmed; look at whether it should work there.
 - **`shortcut did nothing` on Control letters on a Mac, alone:** noise from people's own habits; take Control on a Mac out of the line if it is most of them.
 - **Few lines, all noise, by the date:** close as not recurring and take the line out.

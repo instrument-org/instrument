@@ -1,3 +1,4 @@
+import { DrawnCheckIcon } from "@/client/components/icons/two-state-icons";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { rpcClient } from "@/client/rpc/client";
 import {
@@ -14,7 +15,6 @@ import {
 import { ArrowsOutSimpleIcon } from "@phosphor-icons/react/ArrowsOutSimple";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
-import { CheckIcon } from "@phosphor-icons/react/Check";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { QuestionIcon } from "@phosphor-icons/react/Question";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -1433,7 +1433,7 @@ function PickMark({ isPicked }: { isPicked: boolean }) {
           : "bg-foreground/5 inset-ring inset-ring-foreground/25",
       )}
     >
-      {isPicked ? <CheckIcon className="size-2.5" weight="bold" /> : null}
+      <DrawnCheckIcon className="size-2.5" isShown={isPicked} />
     </span>
   );
 }

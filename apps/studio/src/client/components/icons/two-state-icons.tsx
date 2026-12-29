@@ -10,6 +10,10 @@ import { type CSSProperties } from "react";
  * grows from their middles, which is the hole in the outline closing.
  */
 const DRAWINGS = {
+  checked: {
+    off: "M40,128L128,128L216,128",
+    on: "M40,144L96,200L224,72",
+  },
   copied: {
     off: "M168,168L216,168L216,40L88,40L88,88M40,88L168,88L168,216L40,216L40,88",
     on: "M96,200L96,200L224,72L224,72L224,72M40,144L96,200L96,200L40,144L40,144",
@@ -104,6 +108,32 @@ function FilledIcon({
         d={isOn ? drawing.on : drawing.off}
       />
     </svg>
+  );
+}
+
+/**
+ * A checkbox's check, drawn in one stroke as it is checked and gone at once
+ * as it is not. A dash, for a box over some that are checked, bends into it.
+ * One checked from the start is whole from its first frame.
+ */
+export function DrawnCheckIcon({
+  isDash = false,
+  isShown,
+  ...rest
+}: IconProps & { isDash?: boolean; isShown: boolean }) {
+  return (
+    <LineIcon {...rest}>
+      <path
+        className={cn(
+          "[stroke-dasharray:1]",
+          isShown
+            ? "transition-[d,stroke-dashoffset] duration-200 ease-out [stroke-dashoffset:0] motion-reduce:transition-none"
+            : "opacity-0 [stroke-dashoffset:1]",
+        )}
+        d={isDash ? DRAWINGS.checked.off : DRAWINGS.checked.on}
+        pathLength={1}
+      />
+    </LineIcon>
   );
 }
 

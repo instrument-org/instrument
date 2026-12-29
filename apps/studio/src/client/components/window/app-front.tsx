@@ -1670,9 +1670,9 @@ function AppSetUp({
   // What the service calls its key, such as "token".
   const keyName =
     (app?.type === "web" ? undefined : app?.keyHelp?.keyName) ?? "key";
-  // Never connected on this computer: what it takes is asked for at once,
-  // with nothing to try again.
-  const isUntested = app?.status === "untested";
+  // Never connected on this computer, or skipped on a chat's card: what it
+  // takes is asked for at once, with nothing to try again.
+  const isUntested = app?.status === "untested" || app?.status === "declined";
   const firstNeed = isUntested ? firstConnectNeed(app) : undefined;
   // A test that failed with a key stored may be the key, which nobody but the
   // person can replace, so it can be pasted again as well as tried again.

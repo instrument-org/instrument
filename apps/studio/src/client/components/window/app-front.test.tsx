@@ -1203,6 +1203,43 @@ describe("a Mac app waiting on macOS", () => {
       expect(screen.queryByText("Open System Settings")).toBeNull();
     },
   );
+
+  it("connects one skipped on a chat's card when Connect is pressed", async () => {
+    const { onToApps, wrap } = setUp([
+      {
+        asksForFolder: true,
+        asksMacos: false,
+        authKind: "none",
+        bundled: true,
+        connection: { status: "declined", updatedAt: 1 },
+        credentialOrigin: "mcp-local:apple-messages",
+        endpoint: "apple-messages",
+        hasCredential: false,
+        keys: [],
+        name: "Messages",
+        service: "apple-messages",
+        slug: "apple-messages",
+        status: "declined",
+        type: "mcp-local",
+      },
+    ]);
+    renderWithProviders(
+      wrap(
+        <AppFront
+          onToApps={onToApps}
+          reportsScreen={false}
+          slug="apple-messages"
+        />,
+      ),
+    );
+    served.mutations = [];
+    fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
+    await waitFor(() => {
+      expect(served.mutations.map(([route]) => route)).toEqual([
+        "workspace.apps.allow",
+      ]);
+    });
+  });
 });
 
 describe("a service added as a Chrome extension", () => {

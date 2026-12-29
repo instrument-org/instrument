@@ -12,6 +12,7 @@ import { AppFront } from "./app-front";
 import { WindowContext, type WindowContextValue } from "./context";
 import { type GroupTab, GroupTabContext } from "./group-tab";
 import { connectsDueAtom, signInsDueAtom } from "./use-connect-from-directory";
+import { signInsWaitingAtom } from "./use-sign-in-landing";
 import { seedWindowTabsAtom } from "./window-tabs";
 
 const served = vi.hoisted(() => ({
@@ -37,7 +38,9 @@ vi.mock("@/client/rpc/client", async () => ({
       },
       mutate: (route, input) => {
         served.mutations.push([route, input]);
-        return null;
+        return route === "apps.addConnection"
+          ? { signsIn: true, slug: "gmail-2.tools" }
+          : null;
       },
       query: (route) => {
         switch (route) {
@@ -232,19 +235,80 @@ describe("a service with several accounts", () => {
 
     expect(await screen.findByText("Unnamed account")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Open" })).toHaveLength(2);
-    expect(screen.queryByText(/^Connected December/)).toBeNull();
+    const lineOfUnnamed = () =>
+      screen.getAllByRole("button", { name: "Add name" })[0]?.parentElement
+        ?.textContent;
+    expect(lineOfUnnamed()).toBe("Connected · Add name");
 
     setApps(queryClient, [
       gmail,
       second,
       unnamed("gmail-3", day("2020-12-29")),
     ]);
-    expect(await screen.findByText(/^Connected December 12/)).toBeTruthy();
-    expect(screen.getByText(/^Connected December 29/)).toBeTruthy();
+    expect(await screen.findByText(/^Connected December 29/)).toBeTruthy();
+    expect(lineOfUnnamed()).toMatch(/^Connected December 12.* · Add name$/);
 
     const [add] = screen.getAllByRole("button", { name: "Add name" });
     fireEvent.click(add as HTMLElement);
     expect(await screen.findByText("Edit account")).toBeTruthy();
+  });
+
+  it.each([
+    [
+      "signed out",
+      {
+        connection: { status: "needs-sign-in", updatedAt: 2 },
+        status: "needs-sign-in",
+      },
+      "Signed out",
+      "Sign in again",
+    ],
+    [
+      "disconnected",
+      { connection: undefined, status: "untested" },
+      "Needs a sign-in",
+      "Sign in",
+    ],
+  ])(
+    "offers a sign-in in place of Open on an account that is %s",
+    async (_, now, line, button) => {
+      const { onToApps, wrap } = setUp([gmail, { ...personal, ...now }]);
+      renderWithProviders(
+        wrap(
+          <AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />,
+        ),
+      );
+
+      expect(await screen.findByText(line)).toBeTruthy();
+      expect(screen.getByRole("button", { name: button })).toBeTruthy();
+      // The one account that works.
+      expect(screen.getAllByRole("button", { name: "Open" })).toHaveLength(1);
+    },
+  );
+
+  it("asks which account a direct connection is for", async () => {
+    const offers = [{ id: "tools", kind: "sign-in" }];
+    const { onToApps, wrap } = setUp([
+      { ...gmail, offers },
+      { ...personal, offers },
+    ]);
+    renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+
+    fireEvent.keyDown(
+      await screen.findByRole("button", { name: /^Add direct connection/ }),
+      { key: "Enter" },
+    );
+    expect(served.mutations).toEqual([]);
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: /sam\.lee@gmail\.com$/ }),
+    );
+    await waitFor(() => {
+      expect(served.mutations).toEqual([
+        ["apps.addConnection", { id: "tools", slug: "gmail-2" }],
+      ]);
+    });
   });
 
   it("opens an account's menu on a right-click of its row", async () => {
@@ -423,6 +487,38 @@ describe("adding an account", () => {
         gesture: "newTab",
       });
     });
+  });
+
+  it("has one Cancel while a sign-in in the person's browser waits, and leaves the others' lines alone", async () => {
+    const { onToApps, wrap } = setUp([
+      gmail,
+      {
+        ...personal,
+        account: undefined,
+        connection: { connectedAt: 1, status: "connected", updatedAt: 1 },
+      },
+      { ...added, authKind: "oauth", status: "needs-sign-in", type: "mcp" },
+    ]);
+    const { store } = renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+    expect(await screen.findByText("New account")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Cancel" })).toHaveLength(1);
+    act(() => {
+      store.set(
+        signInsWaitingAtom,
+        new Map([
+          ["gmail-3", { from: undefined, inChat: false, where: "external" }],
+        ]),
+      );
+    });
+    expect(await screen.findByText(/^Finish signing in with/)).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Cancel" })).toHaveLength(1);
+    // One account with no name, so no day is needed to tell it from another.
+    expect(
+      screen.getByRole("button", { name: "Add name" }).parentElement
+        ?.textContent,
+    ).toBe("Connected · Add name");
   });
 
   it("takes the new account away on Cancel, leaving the page", async () => {

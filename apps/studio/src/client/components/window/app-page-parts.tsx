@@ -11,6 +11,7 @@ import { ArrowBendDownRightIcon } from "@phosphor-icons/react/ArrowBendDownRight
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import {
+  type ComponentProps,
   type ComponentType,
   createContext,
   type ReactNode,
@@ -141,7 +142,9 @@ export function AccountRow({
         )}
       </div>
       {end ? (
-        <div className="flex shrink-0 items-center gap-1.5">
+        // A menu's dots are in the middle of a wider button, whose edge goes
+        // past the row's so the dots line up with the buttons above and below.
+        <div className="flex shrink-0 items-center gap-1.5 has-data-row-menu:-mr-2">
           <RowMenuOpen value={{ open: isMenuOpen, setOpen: setMenuOpen }}>
             {end}
           </RowMenuOpen>
@@ -151,7 +154,11 @@ export function AccountRow({
   );
 }
 
-/** One way in to an account, under the account's name, its icon in line with the name. */
+/**
+ * One way in to an account, its icon in a column as wide as an account's mark
+ * so its words line up with theirs. In a dialog (`WAY_ROWS_IN_DIALOG`) the
+ * dialog's own padding is the edge, and the column is the icon's width.
+ */
 export function WayRow({
   children,
   end,
@@ -169,9 +176,11 @@ export function WayRow({
   title: string;
 }) {
   return (
-    <>
-      <div className="flex items-center gap-3 px-5 py-2">
-        <Icon className="size-4 shrink-0 text-muted-foreground" />
+    <div>
+      <div className="flex items-center gap-3 px-(--way-inset,1.25rem) py-2">
+        <span className="grid w-(--way-icon,1.75rem) shrink-0 place-items-center text-muted-foreground">
+          <Icon className="size-4" />
+        </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm">{title}</p>
           <div
@@ -186,30 +195,52 @@ export function WayRow({
           </div>
         </div>
         {end ? (
-          <div className="flex shrink-0 items-center gap-1.5">{end}</div>
+          <div className="flex shrink-0 items-center gap-1.5 has-data-row-menu:-mr-2">
+            {end}
+          </div>
         ) : null}
       </div>
-      {children ? <div className="pt-1 pr-5 pb-3 pl-12">{children}</div> : null}
-    </>
+      {children ? (
+        <div className="pt-1 pr-(--way-inset,1.25rem) pb-3 pl-[calc(var(--way-inset,1.25rem)+var(--way-icon,1.75rem)+0.75rem)]">
+          {children}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
-export function AddAccountRow({
-  disabled,
-  onAdd,
-}: {
-  disabled: boolean;
-  onAdd: () => void;
+/** Sets {@link WayRow}'s edge and icon column for rows inside a dialog. */
+export const WAY_ROWS_IN_DIALOG = "[--way-icon:1rem] [--way-inset:0px]";
+
+/** What can be added to an app, at the foot of its accounts' card. */
+export function AddRows({ children }: { children: ReactNode }) {
+  return <div className="overflow-hidden rounded-b-2xl py-1">{children}</div>;
+}
+
+/** One thing to add, its plus in the column of the accounts' marks. */
+export function AddRow({
+  children,
+  hint,
+  ...props
+}: ComponentProps<"button"> & {
+  /** What adding it gets, at the row's end. */
+  hint?: string | undefined;
 }) {
   return (
     <button
-      className="flex h-12 w-full items-center gap-2 rounded-b-2xl px-5 text-sm text-muted-foreground hover:bg-accent/50 hover:text-foreground disabled:opacity-50"
-      disabled={disabled}
-      onClick={onAdd}
+      className="flex h-10 w-full items-center gap-3 px-5 text-left text-sm text-muted-foreground not-disabled:hover:bg-accent/50 not-disabled:hover:text-foreground disabled:opacity-50 data-[state=open]:bg-accent/50 data-[state=open]:text-foreground"
       type="button"
+      {...props}
     >
-      <PlusIcon className="size-4" />
-      Add another account
+      <span className="grid w-7 shrink-0 place-items-center">
+        <PlusIcon className="size-4" />
+      </span>
+      <span className="shrink-0">{children}</span>
+      {hint === undefined ? null : (
+        <span className="ml-auto min-w-0 truncate text-[13px] text-muted-foreground">
+          {hint}
+        </span>
+      )}
     </button>
   );
 }

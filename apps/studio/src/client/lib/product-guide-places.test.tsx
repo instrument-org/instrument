@@ -1365,7 +1365,14 @@ const SECTIONS: {
       [
         "⋯ on an account's row",
         () => {
-          show(<AppMenuButton app={APP} name="<app>" scope="account" />);
+          show(
+            <AppMenuButton
+              app={APP}
+              name="<app>"
+              onConnections={() => undefined}
+              scope="account"
+            />,
+          );
           return menuOf(/^More for/);
         },
       ],

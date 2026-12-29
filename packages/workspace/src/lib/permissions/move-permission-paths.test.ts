@@ -7,7 +7,12 @@ import { withTempDir } from "../../test/helpers/temp-dir";
 import { usePlaces } from "../../test/helpers/use-places";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { withFolderLevel } from "../chat/drive-asks";
-import { noteMovesAhead } from "../rewrite-stored-paths";
+import {
+  readProjectFolders,
+  setProjectFolders,
+} from "../chat/project-folders-file";
+import { movedOutputOf } from "../moved-outputs";
+import { noteMovesAhead, readMovesAhead } from "../rewrite-stored-paths";
 import { followMovesAhead, movePermissionPaths } from "./move-permission-paths";
 import { type Level } from "./places";
 import {
@@ -106,6 +111,47 @@ describe("permissions after a move", () => {
     expect(
       fs.existsSync(at("machine", WORKSPACE_MACHINE_ENTRIES.storedPathMoves)),
     ).toBe(false);
+  });
+
+  it("are followed by the projects' folders and the handed-over files before a noted move is taken off", async () => {
+    fs.mkdirSync(at("Yard"));
+    fs.writeFileSync(at("Yard", "plan.pdf"), "");
+    await setProjectFolders("prj_garden", [at("Garden")]);
+    fs.writeFileSync(
+      at("machine", WORKSPACE_MACHINE_ENTRIES.movedOutputs),
+      JSON.stringify({
+        chat: { "output/plan.pdf": at("Garden", "plan.pdf") },
+      }),
+    );
+    noteMovesAhead(at("machine"), [{ from: at("Garden"), to: at("Yard") }]);
+
+    await followMovesAhead(at("machine"));
+
+    expect((await readProjectFolders()).get("prj_garden")).toEqual([
+      at("Yard"),
+    ]);
+    expect(
+      movedOutputOf({
+        chatId: "chat",
+        machineDir: at("machine"),
+        relative: "output/plan.pdf",
+      }),
+    ).toBe(at("Yard", "plan.pdf"));
+    expect(readMovesAhead(at("machine"), [])).toEqual([]);
+  });
+
+  it("keep a noted move for the next run where the projects' folders could not be written", async () => {
+    const move = { from: at("Taxes"), to: at("Old taxes") };
+    fs.mkdirSync(move.to);
+    fs.writeFileSync(
+      at("machine", WORKSPACE_MACHINE_ENTRIES.projectFolders),
+      "{",
+    );
+    noteMovesAhead(at("machine"), [move]);
+
+    await followMovesAhead(at("machine"));
+
+    expect(readMovesAhead(at("machine"), [])).toEqual([move]);
   });
 
   it("follow noted renames in the order they were last made, with a folder made at each old name since", async () => {

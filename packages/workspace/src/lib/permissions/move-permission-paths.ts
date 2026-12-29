@@ -1,5 +1,7 @@
 import { ChatIdSchema } from "../../schemas/chat-id";
+import { rewriteProjectFolderPathsSync } from "../chat/project-folders-file";
 import { updateJsonRecord } from "../json-record-file";
+import { rewriteMovedOutputsSync } from "../moved-outputs";
 import { recordChanged } from "../record-changes";
 import {
   forgetMovesAhead,
@@ -35,25 +37,26 @@ export async function movePermissionPaths(
 
 /**
  * The moves main noted (`noteMovesAhead`) and no run of the host has answered
- * for, written into Settings › Permissions as a run starts, before a chat can
- * read what a rule left on its old name would open. Once written they are
- * taken off the note, as main does for a move the host answered, so a rule
- * given since to a folder with an old name stays on that folder.
+ * for, written as a run starts into every file of the host's that names a
+ * path: Settings › Permissions first, before a chat can read what a rule left
+ * on its old name would open, then the projects' folders and the handed-over
+ * files. Main's own stores followed each move as Files made it (`followMove`).
+ * Once all are written the moves are taken off the note, so a rule given
+ * since to a folder with an old name stays on that folder.
  */
 export async function followMovesAhead(machineDir: string): Promise<void> {
   const problems: string[] = [];
   const moves = readMovesAhead(machineDir, problems);
   if (moves.length > 0) {
-    await writePermissionPaths(permissionsFileIn(machineDir), (hostPath) =>
-      permissionPathAfter(hostPath, moves),
-    ).then(
-      () => {
-        problems.push(...forgetMovesAhead(machineDir, moves));
-      },
-      (error: unknown) => {
-        problems.push(`left the permissions as they are (${String(error)})`);
-      },
-    );
+    const where = (hostPath: string) => permissionPathAfter(hostPath, moves);
+    try {
+      await writePermissionPaths(permissionsFileIn(machineDir), where);
+      rewriteProjectFolderPathsSync(machineDir, where);
+      rewriteMovedOutputsSync(machineDir, where);
+      problems.push(...forgetMovesAhead(machineDir, moves));
+    } catch (error) {
+      problems.push(`left for the next run (${String(error)})`);
+    }
   }
   for (const problem of problems) {
     console.error(`Moves noted ahead: ${problem}`);

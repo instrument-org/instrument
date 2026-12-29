@@ -41,6 +41,22 @@ describe("PermissionsSection", () => {
     },
   );
 
+  it("shows Reset permissions for a link that opens without asking alone", async () => {
+    const { queryClient } = renderWithProviders(<PermissionsSection />);
+    queryClient.setQueryData(
+      rpcClient.workspace.permissions.get.queryKey(),
+      NO_PLACES,
+    );
+    queryClient.setQueryData(
+      // Spread out of the type that asks for every preference.
+      [...rpcClient.preferences.live.get.experimental_liveKey()],
+      { alwaysOpenAppLinkSchemes: ["slack:"] },
+    );
+    expect(
+      await screen.findByRole("button", { name: "Reset permissions…" }),
+    ).toBeTruthy();
+  });
+
   it.each([
     // A backslash is a character a name can hold on a Mac or Linux.
     [

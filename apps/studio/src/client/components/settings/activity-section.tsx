@@ -187,14 +187,18 @@ export function ActivitySection() {
         onStop={async (clear) => {
           await setKeep.mutateAsync({ enabled: false });
           if (clear) {
-            await Promise.all([
-              rpcClient.activity.clear.call({
-                changes: true,
-                opened: true,
-                requests: true,
-              }),
-              rpcClient.history.clear.call({ closedTabs: true }),
-            ]);
+            try {
+              await Promise.all([
+                rpcClient.activity.clear.call({
+                  changes: true,
+                  opened: true,
+                  requests: true,
+                }),
+                rpcClient.history.clear.call({ closedTabs: true }),
+              ]);
+            } catch (error) {
+              toast.error("Couldn’t clear your history", { cause: error });
+            }
             startOver();
           }
         }}

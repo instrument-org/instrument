@@ -35,6 +35,7 @@ export const RPC_ERROR_CODES = {
   CANNOT_TRASH: "fault",
   CANNOT_UNDO: "expected",
   CANNOT_WRITE: "fault",
+  CHAT_WORKING: "expected",
   CONFLICT: "expected",
   ERROR_OPENING_FILE: "expected",
   // The system's extractor refusing a zip: damaged, a disk that is full, a

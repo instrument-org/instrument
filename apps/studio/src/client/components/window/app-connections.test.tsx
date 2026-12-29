@@ -453,22 +453,36 @@ describe("an app with several connections", () => {
     open({ ...signedOut, ways: [key] });
     await openMenu("More for Asana", "account");
     fireEvent.click(
-      await screen.findByRole("menuitem", { name: "Disconnect" }),
+      await screen.findByRole("menuitem", { name: "Disconnect…" }),
     );
+    expect(
+      await screen.findByText(
+        "The saved key will be deleted. You’ll need it to connect Asana again.",
+      ),
+    ).toBeTruthy();
+    expect(sent("apps.disconnect")).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
     await vi.waitFor(() => {
       expect(sent("apps.disconnect")).toEqual([{ slug: "asana" }]);
     });
   });
 
   it.each([
-    ["Direct connection", "asana.tools"],
-    ["Personal access token", "asana.api"],
-  ])("ends the one its row's menu is for: %s", async (title, slug) => {
+    ["Direct connection", "asana.tools", false],
+    ["Personal access token", "asana.api", true],
+  ])("ends the one its row's menu is for: %s", async (title, slug, asks) => {
     open({ ...asana, ways: [key] });
     await openMenu(`More for ${title}`);
     fireEvent.click(
-      await screen.findByRole("menuitem", { name: "Disconnect" }),
+      await screen.findByRole("menuitem", {
+        name: asks ? "Disconnect…" : "Disconnect",
+      }),
     );
+    if (asks) {
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Disconnect" }),
+      );
+    }
     await vi.waitFor(() => {
       expect(sent("apps.disconnect")).toEqual([{ slug }]);
     });

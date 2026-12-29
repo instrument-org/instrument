@@ -379,8 +379,11 @@ const ROUTES = {
   ),
   "utils.forgetAlwaysOpenAppLinks": setting(
     "Open links without asking",
-    z.object({ scheme: z.string() }),
-    ({ scheme }) => `Ask first for ${scheme} links`,
+    z.object({ scheme: z.string().optional() }),
+    ({ scheme }) =>
+      scheme === undefined
+        ? "Ask first for all links"
+        : `Ask first for ${scheme} links`,
   ),
 } satisfies Record<RecordedSetter, Mapper> & Record<string, Mapper>;
 

@@ -389,6 +389,7 @@ function ConnectionMenu({
   title: string;
 }) {
   const [isConfirmingRemove, setIsConfirmingRemove] = useState(false);
+  const [isConfirmingDisconnect, setIsConfirmingDisconnect] = useState(false);
   // The app's own connection goes by its id here, since the app's slug alone
   // means every connection it has.
   const slug = isFurther
@@ -412,6 +413,9 @@ function ConnectionMenu({
     }),
   );
   const isKey = isKeyed(connection);
+  const keys = connection.hasCredential
+    ? Math.max(connection.keys.length, 1)
+    : 0;
   return (
     <>
       <span className="text-muted-foreground">
@@ -420,10 +424,14 @@ function ConnectionMenu({
             <DropdownMenuItem
               disabled={disconnect.isPending}
               onSelect={() => {
-                disconnect.mutate({ slug });
+                if (keys > 0) {
+                  setIsConfirmingDisconnect(true);
+                } else {
+                  disconnect.mutate({ slug });
+                }
               }}
             >
-              Disconnect
+              {keys > 0 ? "Disconnect…" : "Disconnect"}
             </DropdownMenuItem>
           ) : null}
           {isFurther ? (
@@ -439,6 +447,34 @@ function ConnectionMenu({
           ) : null}
         </RowMenu>
       </span>
+      <AlertDialog
+        onOpenChange={setIsConfirmingDisconnect}
+        open={isConfirmingDisconnect}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader
+            lead={<AppLead icon={app.icon} name={name} site={app.site} />}
+          >
+            <AlertDialogTitle>
+              {`Disconnect the ${name} ${keyTitle(connection, { isInSentence: true })}?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {removalWords({ hasSignIn: false, keys })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                disconnect.mutate({ slug });
+              }}
+              variant="destructive"
+            >
+              Disconnect
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog
         onOpenChange={setIsConfirmingRemove}
         open={isConfirmingRemove}
@@ -457,9 +493,7 @@ function ConnectionMenu({
                 hasSignIn:
                   !connection.hasCredential &&
                   connection.status === "connected",
-                keys: connection.hasCredential
-                  ? Math.max(connection.keys.length, 1)
-                  : 0,
+                keys,
               })}
             </AlertDialogDescription>
           </AlertDialogHeader>

@@ -11,6 +11,7 @@ import {
   listInvalidChatFolders,
   trashInvalidChatFolder,
 } from "../../lib/invalid-chat-folders";
+import { TypedError } from "../../lib/errors";
 import { officeStorage, removeOffice } from "../../lib/office/install";
 import { chatsDir } from "../../lib/record-folders";
 import {
@@ -99,6 +100,7 @@ const listWorkingFilesRoute = base
  * `putBack` takes, or null when it can't come back from there.
  */
 const trashWorkingFilesRoute = base
+  .errors({ CHAT_WORKING: {} })
   .input(z.object({ chatId: ChatIdSchema }))
   .output(z.object({ putBack: z.string().nullable() }))
   .handler(async ({ context, errors, input }) => {
@@ -108,6 +110,12 @@ const trashWorkingFilesRoute = base
       workspaceRef: context.workspaceRef,
     });
     if (result.isErr()) {
+      if (result.error instanceof TypedError.Conflict) {
+        throw errors.CHAT_WORKING({
+          cause: result.error,
+          message: result.error.message,
+        });
+      }
       throw toORPCError(result.error, errors);
     }
     return result.value;

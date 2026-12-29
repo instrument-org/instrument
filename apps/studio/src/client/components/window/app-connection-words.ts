@@ -47,21 +47,29 @@ export function connectionsToCheck(
     .map((each) => ({ slug: each.slug, title: connectionTitle(each) }));
 }
 
-/** What Remove deletes with an app, from what is saved here, and what adding it again takes. */
-export function removalLine(app: App, name: string): string {
-  const connections = [app, ...app.ways];
-  const keys = connections.reduce(
+/** How many keys an app has saved, over every connection of it. */
+export function savedKeys(app: App): number {
+  return [app, ...app.ways].reduce(
     (count, each) =>
       count + each.keys.filter((key) => isKeyed(each) && key.isSaved).length,
     0,
   );
+}
+
+/** What Remove or Disconnect deletes with an app, from what is saved here, and what adding or connecting it again takes. */
+export function removalLine(
+  app: App,
+  name: string,
+  verb: "add" | "connect" = "add",
+): string {
+  const connections = [app, ...app.ways];
   const hasSignIn = connections.some(
     (each) =>
       each.status === "connected" &&
       (each.type === "web" ||
         (each.type !== "cli" && each.authKind === "oauth")),
   );
-  return removalWords({ hasSignIn, keys, name });
+  return removalWords({ hasSignIn, keys: savedKeys(app), name, verb });
 }
 
 /** The line under a question about removing something with `keys` keys and perhaps a sign-in saved. `name` is the app, left out for one connection of several. */
@@ -69,14 +77,16 @@ export function removalWords({
   hasSignIn,
   keys,
   name,
+  verb = "add",
 }: {
   hasSignIn: boolean;
   keys: number;
   name?: string;
+  verb?: "add" | "connect";
 }): string {
   const key = keys > 1 ? "keys" : "key";
-  const again = name === undefined ? "connect again" : `add ${name} again`;
-  const anyTime = `You can add ${name ?? "it"} again any time.`;
+  const again = name === undefined ? "connect again" : `${verb} ${name} again`;
+  const anyTime = `You can ${verb} ${name ?? "it"} again any time.`;
   if (keys === 0) {
     return hasSignIn
       ? `The saved sign-in will be deleted. ${anyTime}`

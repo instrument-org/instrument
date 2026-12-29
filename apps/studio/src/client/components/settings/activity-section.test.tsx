@@ -1,4 +1,5 @@
 import { clearBrowsingDataModalAtom } from "@/client/atoms/clear-browsing-data-modal";
+import { toast } from "@/client/lib/toast";
 import { renderWithProviders } from "@/tests/render";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { getDefaultStore } from "jotai";
@@ -83,6 +84,29 @@ describe("ActivitySection", () => {
       expect(clearPages).toHaveBeenCalledWith({ closedTabs: true });
     });
     expect(setKeep).toHaveBeenCalledWith({ enabled: false });
+  });
+
+  it("says the clearing failed, where history is off all the same", async () => {
+    const error = vi.spyOn(toast, "error");
+    calls.set("activity.clear", () => Promise.reject(new Error("disk")));
+    renderWithProviders(<ActivitySection />);
+    const toggle = await screen.findByRole("switch", { name: "Save history" });
+    await waitFor(() => {
+      expect(toggle.getAttribute("aria-checked")).toBe("true");
+    });
+    fireEvent.click(toggle);
+    fireEvent.click(
+      await screen.findByRole("checkbox", {
+        name: "Also clear the history you have",
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    await waitFor(() => {
+      expect(screen.queryByText("Stop saving history?")).toBeNull();
+    });
+    expect(error.mock.calls.map(([title]) => title)).toEqual([
+      "Couldn’t clear your history",
+    ]);
   });
 
   it("says the history is off and turns it back on", async () => {

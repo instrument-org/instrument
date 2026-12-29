@@ -16,7 +16,11 @@ export function SiteMark({ domain, hosts, url }: SiteInRow) {
         <span className="flex">
           <Favicon
             className="size-3.5"
-            fallback={<FaviconFallback className="size-3.5" label="" />}
+            fallback={
+              <span aria-hidden className="flex">
+                <FaviconFallback className="size-3.5" label="" />
+              </span>
+            }
             hasTooltip={false}
             url={`https://${domain}`}
           />

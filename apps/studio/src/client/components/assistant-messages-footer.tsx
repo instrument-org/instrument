@@ -316,7 +316,10 @@ export function AssistantMessagesFooter({
                       >
                         Sources
                         {sourceIcons.length > 0 && (
-                          <span className="flex shrink-0 items-center gap-1">
+                          <span
+                            aria-hidden
+                            className="flex shrink-0 items-center gap-1"
+                          >
                             {sourceIcons.map((site) => (
                               <SiteMark key={site.url} {...site} />
                             ))}

@@ -66,15 +66,17 @@ export function useSignInLanding(
       if (status === "connected") {
         settled.add(slug);
         const shown = appsBySlug.get(slug);
-        toast.success(`Connected ${shown?.name ?? slug}`, {
+        const name = shown?.title ?? shown?.name ?? slug;
+        toast.success(`Connected ${name}`, {
           description:
             way !== undefined
               ? "Instrument can work in it without opening a tab."
               : "You can use it in your chats.",
           lead: (
             <AppLead
+              face={shown?.face}
               icon={shown?.icon}
-              name={shown?.name ?? slug}
+              name={name}
               site={shown?.site}
             />
           ),

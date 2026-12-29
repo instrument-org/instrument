@@ -130,6 +130,8 @@ export function useAppsBySlug(): AppsBySlug {
 /**
  * How an app's account shows beside its service's others: named and marked
  * where there are several here, or where the person did either themselves.
+ * One whose account is not known yet has no mark: its letter would be the
+ * service's own.
  */
 export function accountWords(
   app: Pick<App, "account" | "look" | "name" | "service" | "slug">,
@@ -142,7 +144,7 @@ export function accountWords(
   const account = accountName(app);
   return {
     ...(!isPlain(look) &&
-      (shared || look.isChosen) && {
+      ((shared && account !== undefined) || look.isChosen) && {
         face: { label: account ?? name, look },
       }),
     shared,

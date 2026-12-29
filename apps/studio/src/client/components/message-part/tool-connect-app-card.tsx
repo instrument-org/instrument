@@ -8,6 +8,7 @@ import {
 } from "@/client/components/chat-box";
 import { ChatLine } from "@/client/components/chat-line";
 import { Button } from "@/client/components/ui/button";
+import { AccountIcon } from "@/client/components/window/account-mark";
 import { AppIcon } from "@/client/components/window/app-icon";
 import {
   findApp,
@@ -261,12 +262,14 @@ export function ConnectAppCard({
     return rows.map((row, index) => {
       const status = statuses[index];
       const icon = (
-        <AppIcon
-          icon={drawn.get(row.slug)?.icon}
-          name={row.name}
-          site={drawn.get(row.slug)?.site ?? row.site}
-          size="sm"
-        />
+        <AccountIcon face={drawn.get(row.slug)?.face}>
+          <AppIcon
+            icon={drawn.get(row.slug)?.icon}
+            name={row.name}
+            site={drawn.get(row.slug)?.site ?? row.site}
+            size="sm"
+          />
+        </AccountIcon>
       );
       return status === "connected" || status === "stale" ? (
         <ConnectedLine
@@ -770,13 +773,15 @@ function ConnectRow({
     <StepsLine isInBox={isInBox} slug={row.slug} />
   ) : null;
   const mark = (
-    <AppIcon
-      className="size-4.5"
-      icon={drawn?.icon}
-      name={row.name}
-      site={drawn?.site ?? row.site}
-      size="sm"
-    />
+    <AccountIcon face={drawn?.face}>
+      <AppIcon
+        className="size-4.5"
+        icon={drawn?.icon}
+        name={row.name}
+        site={drawn?.site ?? row.site}
+        size="sm"
+      />
+    </AccountIcon>
   );
   const keyForm = showsKey ? (
     // Numbered steps start at the card's own edge, each number under the app's

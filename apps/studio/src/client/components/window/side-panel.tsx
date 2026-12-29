@@ -1348,13 +1348,15 @@ function AllApps({
             {...appClicks(app, open, openScreen)}
             type="button"
           >
-            <AppIcon
-              className="size-4 shrink-0"
-              icon={app.icon}
-              name={app.name}
-              site={app.site}
-              size="sm"
-            />
+            <AccountIcon face={app.face}>
+              <AppIcon
+                className="size-4 shrink-0"
+                icon={app.icon}
+                name={app.name}
+                site={app.site}
+                size="sm"
+              />
+            </AccountIcon>
             <span className="min-w-0 truncate">{app.name}</span>
           </button>
         </AppMenu>

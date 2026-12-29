@@ -6,6 +6,10 @@ import {
   FileTypeIcon,
 } from "@/client/components/extend/file-system-icons";
 import { LeadGroundContext } from "@/client/components/lead-ground";
+import {
+  type AccountFace,
+  AccountIcon,
+} from "@/client/components/window/account-mark";
 import { AppIcon } from "@/client/components/window/app-icon";
 import {
   ProjectMark,
@@ -333,26 +337,30 @@ export function ProjectLead({ project }: { project: ProjectMarkSpec }) {
   );
 }
 
-/** An app or a site, by its icon. */
+/** An app or a site, by its icon, with its account's mark given a `face`. */
 export function AppLead({
+  face,
   icon,
   name,
   site,
 }: {
+  face?: AccountFace | undefined;
   icon?: string | undefined;
   name: string;
   site?: string | undefined;
 }) {
   const ground = use(LeadGroundContext);
   return (
-    <AppIcon
-      ground={ground}
-      icon={icon}
-      name={name}
-      plate
-      site={site}
-      size={ground === "dialog" ? "lg" : "md"}
-    />
+    <AccountIcon face={face} size={ground === "dialog" ? 20 : 16}>
+      <AppIcon
+        ground={ground}
+        icon={icon}
+        name={name}
+        plate
+        site={site}
+        size={ground === "dialog" ? "lg" : "md"}
+      />
+    </AccountIcon>
   );
 }
 

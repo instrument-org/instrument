@@ -48,6 +48,7 @@ import {
 } from "@/client/components/ui/menu-components";
 import { type OpenDestination } from "@/client/hooks/use-open-target";
 import { WindowContext } from "@/client/components/window/context";
+import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
 import { useRowMenuOpen } from "@/client/components/window/app-page-parts";
 import { useConnectOnPage } from "@/client/components/window/use-connect-from-directory";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
@@ -224,8 +225,10 @@ function useAppMenu({
       },
     }),
   );
+  const face = useAppsBySlug().get(slug)?.face;
   const picture = (
     <AppLead
+      face={face}
       icon={app.icon ?? entry?.icon}
       name={name}
       site={app.site ?? (entry && `https://${entry.domain}`)}

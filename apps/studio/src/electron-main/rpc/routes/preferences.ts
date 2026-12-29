@@ -342,7 +342,7 @@ const setPlatformApiServer = devOnly
       offersAnyPlatformApiServer(APP_FLAVOR);
     if (!offered) {
       throw errors.UNAUTHORIZED({
-        message: "This build talks to production or staging only",
+        message: "This build connects to production or staging only",
       });
     }
     const choose = () => {

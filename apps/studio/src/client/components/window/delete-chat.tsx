@@ -22,38 +22,27 @@ import { type Chat } from "./chats";
 /** A chat as deleting it takes one: which it is, and the title a toast names it by. */
 export type ChatToDelete = Pick<Chat, "id" | "title">;
 
-/** What a question before a delete says of the work folders that go with it. */
-export const WORKING_FILES_GO = {
-  many: "Their working files will be deleted too.",
-  one: "Its working files will be deleted too.",
-};
-
 /** How long a press of Delete waits on a chat's tasks being counted before it goes without. */
 const COUNT_WAIT_MS = 100;
-/** How long it waits on hearing whether the chat's work folder is worth asking about, before it asks nothing. */
-const WORK_FOLDER_WAIT_MS = 50;
 
 /**
  * Deletes a chat with every task it started: its row and its tabs go and a
  * toast says so, all at the press. The toast's Undo is the way back, for as
  * long as it is up; after it the chat is removed for good, with its work
- * folder. It asks first (`DeleteChatModal`) of a chat at work, since the
- * delete stops its turn and what it left running for good, and of one whose
- * work folder has a file the person was handed that is nowhere else.
+ * folder. It asks first (`DeleteChatModal`) only of a chat at work, since the
+ * delete stops its turn and what it left running for good.
  */
 export function useDeleteChat() {
   const queryClient = useQueryClient();
   const ask = useSetAtom(deleteChatModalAtom);
   return (chat: Chat) => {
-    void Promise.all([isAtWork(chat), workFolderToMention(chat.id)]).then(
-      ([atWork, workFolder]) => {
-        if (atWork || workFolder !== undefined) {
-          ask({ chat, isAtWork: atWork, workFolder });
-        } else {
-          void deleteChat(queryClient, chat);
-        }
-      },
-    );
+    void isAtWork(chat).then((atWork) => {
+      if (atWork) {
+        ask({ chat });
+      } else {
+        void deleteChat(queryClient, chat);
+      }
+    });
   };
 }
 
@@ -66,22 +55,6 @@ async function isAtWork(chat: Chat) {
     .call({ id: chat.id })
     .catch(() => []);
   return running.length > 0;
-}
-
-/** The chat's work folder where the person was handed a file from it that is nowhere else; none too where that takes long to say. */
-function workFolderToMention(id: ChatId) {
-  return Promise.race([
-    rpcClient.workspace.chats.workFoldersWithOnlyCopies
-      .call({ ids: [id] })
-      .then(
-        ([folder]) => folder,
-        () => {
-          // Not worth holding up the delete to say.
-          return undefined;
-        },
-      ),
-    sleep(WORK_FOLDER_WAIT_MS).then(() => undefined),
-  ]);
 }
 
 /** Whether the chat's turn or one of its tasks' is running, as the chat list has it. */

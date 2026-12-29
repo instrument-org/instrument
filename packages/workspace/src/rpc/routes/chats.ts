@@ -88,7 +88,6 @@ import {
   offerUndoOf,
   removeForGood,
 } from "../../lib/remove-deleted-chats";
-import { workFoldersWithOnlyCopies } from "../../lib/only-copies";
 import { takeUndoOffer, undoOfferStands } from "../../lib/undo-offers";
 import {
   FileVersionHistorySchema,
@@ -103,7 +102,6 @@ import { StoreId } from "../../schemas/store-id";
 import { ChecklistTickSchema } from "../../schemas/checklist-tick";
 import { MessageCardEditSchema } from "../../schemas/message-card-edit";
 import { ChatIdSchema, type ChatId } from "../../schemas/chat-id";
-import { AbsolutePathSchema } from "../../schemas/paths";
 import { type ListedAt } from "../../lib/chat/chat-list-events";
 import { chatRoutes } from "./chat";
 import { message } from "./message";
@@ -1014,15 +1012,6 @@ const chatOfSessionRoute = base
   .handler(({ input }) => ({ id: chatOfSession(input.sessionId) ?? null }));
 
 /**
- * The work folders, among these chats', with a file handed to the person that
- * is nowhere else, for Delete to ask before they go with the chats.
- */
-const workFoldersWithOnlyCopiesRoute = base
-  .input(z.object({ ids: ChatIdSchema.array().min(1) }))
-  .output(AbsolutePathSchema.array())
-  .handler(({ input }) => workFoldersWithOnlyCopies(input.ids));
-
-/**
  * Deletes chats, each with every task it started: they are out of every list
  * as this answers, and their work stops after it. Answers which were deleted
  * and which could not be, with one Undo for all of them, and where the live
@@ -1612,5 +1601,4 @@ export const chats = {
   undoDelete: undoDeleteRoute,
   undoReplyFiles: undoReplyFilesRoute,
   unread: unreadChatRoute,
-  workFoldersWithOnlyCopies: workFoldersWithOnlyCopiesRoute,
 };

@@ -53,7 +53,7 @@ export function RateReply({
           rpcClient.workspace.chats.rateReply
             .call({ id: chatId, messageId, rating: answer })
             .catch((error: unknown) => {
-              toast.error("Couldn’t keep the rating", { cause: error });
+              toast.error("Couldn’t save your rating", { cause: error });
             });
         },
         surface: "reply-rating",

@@ -130,7 +130,7 @@ it("names what goes with the project on its button, and turns it red once anythi
     name: `Also move “Travel” to the ${osConventions().trash}`,
   });
   const chats = sheet.getByRole("checkbox", {
-    name: "Also delete its 2 chats",
+    name: "Also delete its 3 chats, including 1 archived",
   });
   await expect.element(folder).not.toBeChecked();
   await expect.element(chats).not.toBeChecked();
@@ -191,7 +191,7 @@ it("says a chat going with the project is at work, and leads its button with Sto
   const sheet = await sheetFor(TRAVEL);
   travelChats({ tokyoWorking: true });
   const chats = sheet.getByRole("checkbox", {
-    name: "Also delete its 2 chats",
+    name: "Also delete its 3 chats, including 1 archived",
   });
   await expect.element(confirmButton()).toHaveAccessibleName("Delete Project");
   await expect
@@ -230,38 +230,14 @@ it("says a chat going with the project is at work, and leads its button with Sto
     .toHaveAccessibleName("Stop and Delete Project, Folder and Chats");
 });
 
-it("says the chats' working files go too, where the person was handed one of them", async () => {
-  const sheet = await sheetFor(TRAVEL);
-  travelChats({ tokyoWorking: true });
-  sharedQueryClient.setQueryData(
-    rpcClient.workspace.chats.workFoldersWithOnlyCopies.queryKey({
-      input: {
-        ids: ["lisbon", "tokyo"].map((id) =>
-          ChatIdSchema.parse(`2026-12-03-${id}`),
-        ),
-      },
-    }),
-    // `as`: a path as main sends one.
-    [
-      "/work/tokyo",
-    ] as RPCOutput["workspace"]["chats"]["workFoldersWithOnlyCopies"],
-  );
-  const line = sheet.getByText(
-    "1 is still working. Their working files will be deleted too.",
-  );
-  await expect.element(line).not.toBeInTheDocument();
-  await userEvent.click(
-    sheet.getByRole("checkbox", { name: "Also delete its 2 chats" }),
-  );
-  await expect.element(line).toBeVisible();
-});
-
 it("hands the chats at work to the delete with the rest, which stops them as it trashes them", async () => {
   deleteNow.mockClear();
   const sheet = await sheetFor(TRAVEL);
   travelChats({ tokyoWorking: true });
   await userEvent.click(
-    sheet.getByRole("checkbox", { name: "Also delete its 2 chats" }),
+    sheet.getByRole("checkbox", {
+      name: "Also delete its 3 chats, including 1 archived",
+    }),
   );
   await userEvent.click(confirmButton());
   await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
@@ -271,6 +247,7 @@ it("hands the chats at work to the delete with the rest, which stops them as it 
       chats: [
         { id: "2026-12-03-lisbon", title: "lisbon" },
         { id: "2026-12-03-tokyo", title: "tokyo" },
+        { id: "2026-12-03-oslo", title: "oslo" },
       ],
       folderName: undefined,
     },

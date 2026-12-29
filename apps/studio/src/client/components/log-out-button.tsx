@@ -32,8 +32,8 @@ export function LogOutButton(
         <AlertDialogHeader lead={<InstrumentLead />}>
           <AlertDialogTitle>Sign out of {APP_NAME}?</AlertDialogTitle>
           <AlertDialogDescription>
-            Chats on {APP_NAME}’s AI models will need another model until you
-            sign in again.
+            You’ll need to sign in again to use {APP_NAME}’s AI models, web
+            search, dictation and image generation.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

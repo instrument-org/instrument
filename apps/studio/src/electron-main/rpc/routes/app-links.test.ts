@@ -113,4 +113,12 @@ describe("forgetAlwaysOpenAppLinks", () => {
       opened: true,
     });
   });
+
+  it("asks again for every scheme when given none", async () => {
+    mocks.preferences.set("alwaysOpenAppLinkSchemes", ["slack:", "vscode:"]);
+
+    await call(forgetAlwaysOpenAppLinks, {}, options);
+
+    expect(mocks.preferences.get("alwaysOpenAppLinkSchemes")).toEqual([]);
+  });
 });

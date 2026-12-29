@@ -1,3 +1,4 @@
+import { ORPCError } from "@orpc/client";
 import { displayLocale } from "@/client/lib/display-locale";
 import type { ToastLine } from "@/client/lib/toast-list";
 import { aboutChat, moreWords } from "@/client/components/toast-leads";
@@ -100,7 +101,8 @@ export function WorkingFilesSection() {
   return (
     <SettingsSection
       count={data ? formatByteSize(total) : undefined}
-      description="Files chats make while working, stored only on this computer. Removing them doesn’t change your chats or your Instrument folder."
+      // copy: jeremy
+      description="Chats save screenshots, notes and other files while they work. You can remove them to free up space without deleting your chats."
       title="Working files"
     >
       <div className="flex flex-col gap-3" onKeyDown={boxes.onKeyDown}>
@@ -304,6 +306,7 @@ async function moveToTrash(
   const moved: { chatId: ChatId; putBack: null | string; title: string }[] = [];
   const stuck: { title: string }[] = [];
   let failure: unknown;
+  let areAllWorking = true;
   for (const each of chats) {
     try {
       const answer = await rpcClient.workspace.storage.workingFiles.trash.call({
@@ -316,6 +319,8 @@ async function moveToTrash(
       });
     } catch (error) {
       failure = error;
+      areAllWorking &&=
+        error instanceof ORPCError && error.code === "CHAT_WORKING";
       stuck.push(each);
     }
   }
@@ -329,6 +334,12 @@ async function moveToTrash(
   if (failure !== undefined) {
     toast.error(`Couldn’t move the working files to the ${trash}`, {
       cause: failure,
+      ...(areAllWorking && {
+        description:
+          stuck.length === 1
+            ? "This chat is working. Try again when it’s done."
+            : "These chats are working. Try again when they’re done.",
+      }),
       line: titlesLine(stuck),
     });
   }

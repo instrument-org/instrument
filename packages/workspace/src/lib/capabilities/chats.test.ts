@@ -70,6 +70,7 @@ import { type ChatMessageSent } from "../../schemas/chat-message-sent";
 import { withChatMessagesSent } from "../shell-commands/chat-messages-sent";
 import { withTurnContext } from "../turn-context";
 import { shellPath } from "../shell-path";
+import { readDismissals } from "../dismissals";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
 import { type TabHost } from "../tab-host";
 import { workspacePlaces } from "../workspace-places";
@@ -1317,6 +1318,46 @@ describe("instrument chats project", () => {
       "
     `);
     fs.rmSync(taxDocs, { force: true, recursive: true });
+  });
+
+  it("turns down the offer to move a chat to its tab group's well as it files it elsewhere", async () => {
+    const travel = await createProject({ name: "Travel" });
+    await createProject({ name: "Work" });
+    await one("instrument chats project travel lisbon porto");
+    const group = (id: string, of: string, project?: string) => ({
+      focused: 0,
+      group: { id },
+      ...(project === undefined ? {} : { project }),
+      sides: [
+        {
+          tabs: [
+            {
+              address: chatAddressOf(of),
+              id: `tab_${of}`,
+              isUp: true,
+              kind: "chat" as const,
+              title: of,
+            },
+          ],
+        },
+      ],
+      title: of,
+    });
+    tabHost.tabs = tabsAnswering(() => ({
+      windows: [
+        {
+          groups: [
+            group("grp_well", "lisbon", travel.id),
+            group("grp_loose", "porto"),
+          ],
+        },
+      ],
+    }));
+    await one("instrument chats project work lisbon porto");
+    expect(await readDismissals()).toMatchObject({
+      "project-offer/lisbon": { about: travel.id },
+    });
+    expect((await readDismissals())["project-offer/porto"]).toBeUndefined();
   });
 
   it("refuses a project the workspace does not have, with the list", async () => {

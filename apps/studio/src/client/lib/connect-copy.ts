@@ -402,7 +402,7 @@ function outOfUsageLine(
 
 function readyLine(provider: ConnectProvider, modelName: string | undefined) {
   if (provider === "instrument") {
-    return `New chats can use ${APP_NAME}’s models.`;
+    return `New chats can use ${APP_NAME}’s AI models.`;
   }
   return modelName
     ? `New chats use ${modelName} from your subscription.`

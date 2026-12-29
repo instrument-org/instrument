@@ -95,7 +95,7 @@ describe("browsing data", () => {
       ).map(allTimeNote),
     ).toMatchInlineSnapshot(`
       [
-        "Cookies, site data, and cached files are cleared from all time, whatever range you pick.",
+        "Cookies, site data and cached files are cleared from all time, whatever range you pick.",
         "Cookies and site data are cleared from all time, whatever range you pick.",
         "Cached files are cleared from all time, whatever range you pick.",
         null,

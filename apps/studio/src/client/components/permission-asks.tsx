@@ -468,7 +468,7 @@ function PermissionAskCard({
                 ? // oxlint-disable-next-line studio/no-os-words -- macOS alone refuses this way
                   `Turn on ${name} under Instrument in System Settings › Privacy & Security › Automation.`
                 : isFolder
-                  ? `Instrument needs access to ${name} to finish your task.`
+                  ? `Instrument needs access to ${name} to continue.`
                   : `${macAppPermission(name).turnOn}.`)}
           </ChatBoxLine>
         ) : null}
@@ -540,7 +540,7 @@ function PermissionAskCard({
         {holds ? <AskWarning>{holds}</AskWarning> : null}
         {ask.failed && !ask.answered ? (
           <AskWarning title={ask.failed.message}>
-            {`Error applying your answer on ${ask.computer}. Please try again.`}
+            {`Couldn’t apply your answer on ${ask.computer}. Please try again.`}
           </AskWarning>
         ) : null}
         {ask.away && !ask.answered ? (

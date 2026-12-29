@@ -71,7 +71,7 @@ function SideErrorFallback({ error, reset }: ErrorComponentProps) {
                 <ReportErrorButton error={error} surface="route-error" />
               </div>
             }
-            description="Something didn’t work as expected. Try again, or send a report if it keeps happening."
+            description="Try again, or send a report if it keeps happening."
           >
             <ErrorDetails error={error} />
           </ErrorCardShell>

@@ -33,6 +33,7 @@ import {
   isKeyed,
   isSetUp,
   keyTitle,
+  removalWords,
 } from "@/client/components/window/app-connection-words";
 import {
   firstConnectNeed,
@@ -60,7 +61,6 @@ import { removeApp } from "@/client/lib/remove-app";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { hostsInWords } from "@instrument-org/shared/key-address-copy";
-import { APP_NAME } from "@instrument-org/shared";
 import { ownWayId } from "@instrument-org/workspace/client";
 import { KeyIcon } from "@phosphor-icons/react/Key";
 import { PlugIcon } from "@phosphor-icons/react/Plug";
@@ -390,6 +390,7 @@ function ConnectionMenu({
   title: string;
 }) {
   const [isConfirmingRemove, setIsConfirmingRemove] = useState(false);
+  const [isConfirmingDisconnect, setIsConfirmingDisconnect] = useState(false);
   // The app's own connection goes by its id here, since the app's slug alone
   // means every connection it has.
   const slug = isFurther
@@ -412,6 +413,9 @@ function ConnectionMenu({
     },
   });
   const isKey = isKeyed(connection);
+  const keys = connection.hasCredential
+    ? Math.max(connection.keys.length, 1)
+    : 0;
   return (
     <>
       <span className="text-muted-foreground">
@@ -420,10 +424,14 @@ function ConnectionMenu({
             <DropdownMenuItem
               disabled={disconnect.isPending}
               onSelect={() => {
-                disconnect.mutate({ slug });
+                if (keys > 0) {
+                  setIsConfirmingDisconnect(true);
+                } else {
+                  disconnect.mutate({ slug });
+                }
               }}
             >
-              Disconnect
+              {keys > 0 ? "Disconnect…" : "Disconnect"}
             </DropdownMenuItem>
           ) : null}
           {isFurther ? (
@@ -440,6 +448,34 @@ function ConnectionMenu({
         </RowMenu>
       </span>
       <AlertDialog
+        onOpenChange={setIsConfirmingDisconnect}
+        open={isConfirmingDisconnect}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader
+            lead={<AppLead icon={app.icon} name={name} site={app.site} />}
+          >
+            <AlertDialogTitle>
+              {`Disconnect the ${name} ${keyTitle(connection, { isInSentence: true })}?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {removalWords({ hasSignIn: false, keys })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                disconnect.mutate({ slug });
+              }}
+              variant="destructive"
+            >
+              Disconnect
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog
         onOpenChange={setIsConfirmingRemove}
         open={isConfirmingRemove}
       >
@@ -453,11 +489,12 @@ function ConnectionMenu({
                 : `Remove the direct connection to ${name}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {connection.hasCredential
-                ? `${APP_NAME} forgets ${connection.keys.length > 1 ? "these keys" : "this key"}. You can add it again any time.`
-                : connection.status === "connected"
-                  ? `${APP_NAME} forgets its sign-in. You can add it again any time.`
-                  : "You can add it again any time."}
+              {removalWords({
+                hasSignIn:
+                  !connection.hasCredential &&
+                  connection.status === "connected",
+                keys,
+              })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

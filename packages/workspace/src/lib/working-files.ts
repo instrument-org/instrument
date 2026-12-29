@@ -1,5 +1,5 @@
 import { errAsync, ResultAsync } from "neverthrow";
-import { renameSync, rmdirSync } from "node:fs";
+import { lstatSync, readdirSync, renameSync, rmdirSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { parallel } from "radashi";
@@ -10,6 +10,7 @@ import { type AbsolutePath, AbsolutePathSchema } from "../schemas/paths";
 import { absolutePathJoin } from "./absolute-path-join";
 import { listChatBackgroundProcesses } from "./background-processes";
 import { listedChats } from "./chat/chats";
+import { VERSIONS_FOLDERS } from "./chat/versions-folder";
 import { TypedError } from "./errors";
 import { pathExists } from "./path-exists";
 import { resolveChat } from "./record-folders";
@@ -35,7 +36,7 @@ const TRASHING_DIR = ".trashing";
 /** The chats whose work folder is on its way to the Trash or back, which a listing leaves where they are. */
 const moving = new Set<string>();
 
-/** One chat's work folder on this computer: its chat, and the bytes of the files in it. */
+/** One chat's work folder on this computer: its chat, and the bytes of the files in it but its versions. */
 export interface WorkingFiles {
   bytes: number;
   chatId: ChatId;
@@ -97,8 +98,8 @@ export async function listWorkingFiles(
 }
 
 /**
- * Moves a chat's work folder to the Trash, leaving the chat; its next
- * command makes the folder again, empty. Refused while anything of the
+ * Moves a chat's work folder to the Trash, leaving the chat and the versions
+ * it kept of files it changed, which the chat restores them from. Refused while anything of the
  * chat's is at work, as `reapWorkDir` is. Answers the Trash's id for
  * `putBackWorkingFiles`, or null when it can't come back from there.
  *
@@ -135,6 +136,10 @@ export function trashWorkingFiles({
     aside = asideOf(chatId);
     ownWorkFolder(path.dirname(aside), { make: true });
     renameSync(work, aside);
+    if (VERSIONS_FOLDERS.some((name) => isThere(path.join(aside, name)))) {
+      ownWorkFolder(work, { make: true });
+      moveVersions(aside, work);
+    }
   } catch (error) {
     return errAsync(
       new TypedError.FileSystem(
@@ -158,9 +163,11 @@ export function trashWorkingFiles({
         return { putBack };
       } catch (error) {
         // Back where it was, unless a command made the folder again meanwhile.
-        if (!(await pathExists(work))) {
-          await fs.rename(aside, work).catch(() => undefined);
+        try {
+          bringBack(aside, work);
           removeHolder(aside);
+        } catch {
+          // Left aside, which the next listing moves to the Trash.
         }
         throw error;
       } finally {
@@ -177,8 +184,8 @@ export function trashWorkingFiles({
 
 /**
  * Puts back a work folder `trashWorkingFiles` moved, by the id it answered.
- * A folder the chat made again meanwhile is let go if it is empty; one with
- * files in it keeps its place, the one put back goes to the Trash again,
+ * A folder the chat made again meanwhile is let go if it has nothing but
+ * versions, which join the rest; one with other files in it keeps its place, the one put back goes to the Trash again,
  * and this throws with why. Refused while the chat is at work, whose shell
  * may be in the folder it made again, and the files stay in the Trash.
  */
@@ -209,12 +216,7 @@ export async function putBackWorkingFiles({
     await trash.putBack(putBack);
     const work = workDir(chatId);
     try {
-      rmdirSync(work);
-    } catch {
-      // Not there, which is what the rename wants, or not empty.
-    }
-    try {
-      renameSync(aside, work);
+      bringBack(aside, work);
     } catch (error) {
       await toTrash(trash, aside).catch(() => null);
       throw new Error("This chat has made new files since.", { cause: error });
@@ -223,6 +225,43 @@ export async function putBackWorkingFiles({
     removeHolder(aside);
     moving.delete(chatId);
   }
+}
+
+/** Whether anything is at `file`, a link included. */
+function isThere(file: string): boolean {
+  return lstatSync(file, { throwIfNoEntry: false }) !== undefined;
+}
+
+/** Moves the versions a chat kept from one folder to another that has none, by renames. */
+function moveVersions(from: string, to: string) {
+  for (const name of VERSIONS_FOLDERS) {
+    if (isThere(path.join(from, name))) {
+      renameSync(path.join(from, name), path.join(to, name));
+    }
+  }
+}
+
+/**
+ * Makes the folder set aside the chat's work folder again, with the versions
+ * that stayed. Throws, changing nothing, where the work folder has anything
+ * else in it. Synchronous, so no command of the chat's starts partway.
+ */
+function bringBack(aside: string, work: string) {
+  if (isThere(work)) {
+    // oxlint-disable-next-line studio/no-sync-content-read -- a work folder is on local disk, and nothing may start in it partway
+    const stayed = readdirSync(work);
+    if (
+      stayed.some(
+        (name) =>
+          !VERSIONS_FOLDERS.includes(name) || isThere(path.join(aside, name)),
+      )
+    ) {
+      throw new Error("The chat has made new files.");
+    }
+    moveVersions(work, aside);
+    rmdirSync(work);
+  }
+  renameSync(aside, work);
 }
 
 /** Whether a session of the chat, its tasks' included, or a command it left running is at work. */
@@ -292,7 +331,8 @@ function asideOf(chatId: ChatId): AbsolutePath {
 }
 
 /**
- * The bytes of the files under `dir`. The walk goes only into real folders,
+ * The bytes of the files under `dir`, a work folder, but the chat's versions.
+ * The walk goes only into real folders,
  * never through a link, since a link can lead anywhere on the computer
  * (Documents, the whole disk). It lists one folder at a time rather than
  * with `recursive`, which follows links to folders in some Node versions,
@@ -318,6 +358,9 @@ async function folderBytes(dir: string): Promise<number> {
     const files: string[] = [];
     for (const entry of entries) {
       const entryPath = path.join(folder, entry.name);
+      if (folder === dir && VERSIONS_FOLDERS.includes(entry.name)) {
+        continue;
+      }
       if (entry.isDirectory()) {
         folders.push(entryPath);
       } else if (entry.isFile()) {

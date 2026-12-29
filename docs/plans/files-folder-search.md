@@ -109,7 +109,7 @@ Checked with a signed preview on a fresh clone of the macOS test VM: `pricing-*`
 | Search "pricing" | the 2 in `Projects`, "2 items" | none |
 | Search "invoice" | "Nothing here matches", then Desktop, Documents and Downloads named, a Search button each | none |
 | Search Downloads, allowed | `invoice-0412.pdf` from Downloads, "1 item" | Downloads', at the press |
-| Search "receipt", Search Desktop, refused | "macOS keeps Instrument out of Desktop." with Open System Settings | Desktop's, at the press |
+| Search "receipt", Search Desktop, refused | "Instrument doesn’t have permission to search Desktop." with Open System Settings | Desktop's, at the press |
 | Search Documents, allowed | Documents leaves the list | Documents', at the press |
 | App restarted, search "pricing" | 5: Projects, Documents (nested one included) and Downloads, walked directly, in 0.4 s | none |
 | Search Desktop again | the refused state | none |

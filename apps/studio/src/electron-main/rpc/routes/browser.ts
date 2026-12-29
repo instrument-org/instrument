@@ -105,7 +105,7 @@ function currentTargets(webContentsId: number): BrowserGuestTarget[] {
 const open = base
   .errors({
     BROWSER_OPEN_FAILED: {
-      message: "Failed to open the browser",
+      message: "Couldn’t open the browser",
     },
   })
   .input(

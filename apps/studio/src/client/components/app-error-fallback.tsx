@@ -74,7 +74,7 @@ export function AppErrorCard({
           </Button>
         </div>
       }
-      description="The app hit an unexpected error. Reload to recover, or send a report if it keeps happening."
+      description="Reload the app, or send a report if it keeps happening."
     >
       <ErrorDetails error={error} />
     </ErrorCardShell>

@@ -202,6 +202,34 @@ describe("trashWorkingFiles", () => {
     expect(await listedIds(trash)).toContain(chatId);
   });
 
+  it("leaves the versions a chat kept, and joins the files to them on the way back", async () => {
+    const trash = undoableTrash();
+    const chatId = await chatWith("Edits", {
+      "Versions/menu.md": "earlier",
+      "draft.md": "draft",
+    });
+    const versions = path.join(workDir(chatId), "Versions/menu.md");
+
+    const putBack = (
+      await trashWorkingFiles({ chatId, trash, workspace })
+    )._unsafeUnwrap().putBack;
+    expect(fs.readdirSync(workDir(chatId))).toEqual(["Versions"]);
+    expect(fs.readFileSync(versions, "utf8")).toBe("earlier");
+    expect(await listedIds(trash)).not.toContain(chatId);
+
+    await putBackWorkingFiles({
+      chatId,
+      putBack: putBack ?? "",
+      trash,
+      workspace,
+    });
+    expect(fs.readdirSync(workDir(chatId)).toSorted()).toEqual([
+      "Versions",
+      "draft.md",
+    ]);
+    expect(fs.readFileSync(versions, "utf8")).toBe("earlier");
+  });
+
   it("refuses while the chat is working and leaves its files", async () => {
     const chatId = await chatWith("Busy", { "draft.md": "x" });
     running.add(chatId);

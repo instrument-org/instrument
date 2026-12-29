@@ -218,12 +218,21 @@ export function PermissionsSection() {
     ),
   );
 
-  const reset = useMutation(
-    rpcClient.workspace.permissions.reset.mutationOptions({
-      onError,
-      onSuccess: refresh,
-    }),
+  const { data: preferences } = useQuery(
+    rpcClient.preferences.live.get.experimental_liveOptions(),
   );
+  const hasAlwaysOpenLinks =
+    (preferences?.alwaysOpenAppLinkSchemes ?? []).length > 0;
+  const reset = useMutation({
+    mutationFn: async () => {
+      if (hasAlwaysOpenLinks) {
+        await rpcClient.utils.forgetAlwaysOpenAppLinks.call({});
+      }
+      return rpcClient.workspace.permissions.reset.call();
+    },
+    onError,
+    onSuccess: refresh,
+  });
 
   if (!view) {
     return null;
@@ -298,14 +307,14 @@ export function PermissionsSection() {
         <AlertDialogHeader>
           <AlertDialogTitle>Reset permissions?</AlertDialogTitle>
           <AlertDialogDescription>
-            {`Every folder and app goes back to how it was when you installed ${APP_NAME}, and chats will ask again before using anything you allowed in them.`}
+            {`All permissions go back to how they were when you installed ${APP_NAME}, and chats will ask again before using anything you allowed.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
             onClick={() => {
-              reset.mutate(undefined);
+              reset.mutate();
             }}
             variant="destructive"
           >
@@ -548,7 +557,7 @@ export function PermissionsSection() {
           output={placeById.get("output")?.paths[0]}
           places={view.alwaysOpen}
         />
-        {view.untouched ? null : (
+        {view.untouched && !hasAlwaysOpenLinks ? null : (
           <Button
             // Its words, not its box, line up with the column's left edge.
             className="-ml-3 self-start"

@@ -396,7 +396,7 @@ function SeePlansPage({
         />
       }
       hero={<BrandMark className="size-16" />}
-      subtitle={`You’re signed in. Choose a plan on the website to use ${APP_NAME}’s models.`}
+      subtitle={`You’re signed in. Choose a plan on the website to use ${APP_NAME}’s AI models.`}
       title="Choose a plan"
     >
       <div className="mt-8">

@@ -18,7 +18,7 @@ Paths below are under `packages/workspace/src/` unless they say otherwise.
 | How long Undo works | While the toast is up. | The same, and main decides: it removes nothing until the toast has gone. |
 | The conversation after that | In the Trash of the computer it was deleted on, until that is emptied. | Gone from this computer and from the workspace folder. |
 | Files in the person's folders, whoever made or edited them | Stay. | Stay, and Delete says nothing of them. |
-| The work folder | In the Trash. | Deleted for good with the chat. Delete asks first where a reply handed the person a file that is in it and nowhere else. |
+| The work folder | In the Trash. | Deleted for good with the chat, with nothing asked. |
 | What led to the chat | A bookmark opens a dead page, and Reopen Closed Tab brings back a dead tab. | Bookmarks go with the chat, Reopen Closed Tab passes over it, and a tab brought back on a chat that is gone closes itself. |
 | Another computer | Finds the folder gone, moves its copy to `removed/` for 30 days, and leaves the work folder and permissions for good. | Removes its own copy, the work folder and permissions as soon as it hears. |
 | The app quits or crashes on the way | Depends on which rename it was between. | The next launch finishes it. |
@@ -41,17 +41,13 @@ After step 5 begins nothing asks and nothing is shown. A removal that cannot be 
 
 ### What it asks
 
-Delete is one press, but for two things that Undo or a second look can't make up for:
+Delete is one press, but for the one thing Undo can't bring back:
 
 | The chat | Title | Line | Buttons |
 | --- | --- | --- | --- |
-| Is at work | Stop and delete the chat? | Deleting “<title>” stops what it’s working on. | Cancel, Stop and Delete |
-| Handed over a file that is only in its work folder | Delete “<title>”? | Its working files will be deleted too. | Show Working Files, Cancel, Delete Chat |
-| Both | Stop and delete “<title>”? | It’s still working. Its working files will be deleted too. | Show Working Files, Cancel, Stop and Delete Chat |
+| Is at work | Stop and delete “<title>”? | It’s still working. Undo restores the chat, but the work won’t start again. | Cancel, Stop and Delete Chat |
 
-Show Working Files opens the folder in Files and deletes nothing. Delete Project says the line under its chats box where any of the chats has such files.
-
-`chats.workFoldersWithOnlyCopies` (`lib/only-copies.ts`) answers which work folders have such a file: one a reply's files fence listed, still there, not a kept version in `Versions/`, and with no file of the same name and size handed over from outside the folder. It only decides whether to ask, never what is deleted, so it may be wrong either way, and the window deletes with no question where the answer takes more than 50 ms.
+It says nothing of the work folder. What is in it is nearly always the agent's own working files, and a question about them stopped a person over something they don't need. Delete Project's chats box takes the project's archived chats with the rest and says how many there are.
 
 Delete does not offer the files a chat made in the person's own folders. A program the agent ran can make a file with nothing recorded, and one the chat only edited looks much the same, so the app cannot say which are the chat's.
 

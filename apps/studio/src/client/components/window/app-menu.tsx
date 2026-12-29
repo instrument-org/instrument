@@ -8,7 +8,8 @@ import { AppLead } from "@/client/components/toast-leads";
 import {
   connectionsToCheck,
   isSetUp,
-  savedWithApp,
+  removalLine,
+  savedKeys,
 } from "@/client/components/window/app-connection-words";
 import { useAppTest } from "@/client/components/window/use-app-test";
 import {
@@ -53,7 +54,6 @@ import { useConnectOnPage } from "@/client/components/window/use-connect-from-di
 import { rpcClient } from "@/client/rpc/client";
 import { removeApp } from "@/client/lib/remove-app";
 import { toast } from "@/client/lib/toast";
-import { APP_NAME } from "@instrument-org/shared";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
@@ -161,8 +161,8 @@ export function AppContextMenu({
 /**
  * An app's own menu, authored once for both menu packages: `items` renders
  * the rows under either, and `dialog` is the dialogs they open (renaming the
- * app, editing the account, and the question before Remove, which takes the app's sign-in
- * for good), mounted beside the menu so they outlive the menu closing.
+ * app, editing the account, and the questions before Remove and before a
+ * Disconnect that deletes a key), mounted beside the menu so they outlive the menu closing.
  */
 function useAppMenu({
   app,
@@ -184,10 +184,13 @@ function useAppMenu({
   const [isEditing, setIsEditing] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
   const [isConfirmingRemove, setConfirmingRemove] = useState(false);
+  const [isConfirmingDisconnect, setConfirmingDisconnect] = useState(false);
   // Asked for in the menu, opened once the menu has let go of the
   // keyboard: a closing menu keeps it while it fades out, so the dialog's
   // field opened any sooner lost it at once.
-  const wantsDialog = useRef<"edit" | "remove" | "rename" | null>(null);
+  const wantsDialog = useRef<
+    "disconnect" | "edit" | "remove" | "rename" | null
+  >(null);
   const onCloseAutoFocus = (event: Event) => {
     const wanted = wantsDialog.current;
     if (wanted !== null) {
@@ -197,14 +200,16 @@ function useAppMenu({
         setIsEditing(true);
       } else if (wanted === "rename") {
         setIsRenaming(true);
+      } else if (wanted === "disconnect") {
+        setConfirmingDisconnect(true);
       } else {
         setConfirmingRemove(true);
       }
     }
   };
 
-  const saved = savedWithApp(app);
   const connections = connectionsToCheck(app);
+  const hasKeys = savedKeys(app) > 0;
   // One of the Mac's own apps, of which a Mac has one, reaching every
   // account added to it: there is no account of its own to name or add.
   const isMacApp = app.type === "mcp-local" && app.bundled;
@@ -302,10 +307,14 @@ function useAppMenu({
           disabled={disconnect.isPending}
           key="disconnect"
           onSelect={() => {
-            disconnect.mutate({ slug });
+            if (hasKeys) {
+              wantsDialog.current = "disconnect";
+            } else {
+              disconnect.mutate({ slug });
+            }
           }}
         >
-          Disconnect
+          {hasKeys ? "Disconnect…" : "Disconnect"}
         </Item>
       ) : null,
       <Item
@@ -352,14 +361,36 @@ function useAppMenu({
         }}
         open={isRenaming}
       />
+      <AlertDialog
+        onOpenChange={setConfirmingDisconnect}
+        open={isConfirmingDisconnect}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader lead={picture}>
+            <AlertDialogTitle>{`Disconnect ${name}?`}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {removalLine(app, name, "connect")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                disconnect.mutate({ slug });
+              }}
+              variant="destructive"
+            >
+              Disconnect
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog onOpenChange={setConfirmingRemove} open={isConfirmingRemove}>
         <AlertDialogContent>
           <AlertDialogHeader lead={picture}>
             <AlertDialogTitle>{`Remove ${name}?`}</AlertDialogTitle>
             <AlertDialogDescription>
-              {saved === undefined
-                ? "You can add it again any time."
-                : `${APP_NAME} forgets ${saved}. You can add it again any time.`}
+              {removalLine(app, name)}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

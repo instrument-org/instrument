@@ -688,7 +688,7 @@ describe("notices", () => {
       body: "Instrument can’t use Windows’ sandbox on this computer, so programs like Python scripts can reach any file you can.",
       kind: "security",
       severity: "critical",
-      title: "Programs the agent runs can reach all your files",
+      title: "Programs Instrument runs can reach all your files",
     });
     notices.dismissNotice(warning?.id ?? "");
     expect(await notices.listNotices()).toEqual([]);
@@ -704,7 +704,7 @@ describe("notices", () => {
     expect(await notices.listNotices()).toMatchObject([
       {
         severity: "info",
-        title: "Programs the agent runs can reach all your files",
+        title: "Programs Instrument runs can reach all your files",
       },
     ]);
   });
@@ -743,10 +743,10 @@ describe("notices", () => {
       expect(await notices.listNotices()).toMatchObject([
         {
           body: expect.stringMatching(
-            /^Instrument couldn’t find your chats in “Instrument”, so it started fresh there\. If you deleted its \.instrument folder by mistake, quit Instrument, put the folder back from the .+, and open Instrument again\.$/,
+            /^Instrument couldn’t find your chats in “Instrument”, so it started fresh there\. If you deleted its \.instrument folder by mistake, quit Instrument, restore the folder from the .+, and open Instrument again\.$/,
           ),
           severity: "important",
-          title: "Your chats weren’t in your folder",
+          title: "Your chats weren’t in your Instrument folder",
         },
       ]);
     });

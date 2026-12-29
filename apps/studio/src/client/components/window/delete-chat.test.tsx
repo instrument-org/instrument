@@ -29,24 +29,13 @@ interface Deleted {
   offer?: string;
 }
 
-const {
-  cutOff,
-  deleteIds,
-  held,
-  onlyCopies,
-  running,
-  showInFolder,
-  undoDelete,
-} = vi.hoisted(() => ({
+const { cutOff, deleteIds, held, running, undoDelete } = vi.hoisted(() => ({
   /** How many of the next holds of an offer the workspace's run ends under before it answers. */
   cutOff: { holds: 0 },
   deleteIds: vi.fn<(input: { ids: string[] }) => Promise<Deleted>>(),
   /** Each offer the window holds open, with what ends it on main's side. */
   held: new Map<string, { end: () => void }>(),
-  /** The work folders with a file the person was handed that is nowhere else. */
-  onlyCopies: vi.fn<() => Promise<string[]>>(),
   running: vi.fn<() => Promise<unknown[]>>(),
-  showInFolder: vi.fn<(folder: string) => void>(),
   undoDelete:
     vi.fn<
       (input: {
@@ -56,10 +45,6 @@ const {
     >(),
 }));
 
-vi.mock("@/client/lib/show-in-files", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/client/lib/show-in-files")>()),
-  showInFolder,
-}));
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
@@ -103,7 +88,6 @@ vi.mock("@/client/rpc/client", async () => ({
         },
         tasks: { call: () => Promise.resolve([{}]) },
         undoDelete: { call: undoDelete },
-        workFoldersWithOnlyCopies: { call: onlyCopies },
       },
     },
   }),
@@ -149,7 +133,6 @@ beforeEach(() => {
   held.clear();
   cutOff.holds = 0;
   getDefaultStore().set(deletedChatsAtom, new Map());
-  onlyCopies.mockResolvedValue([]);
   running.mockResolvedValue([]);
   deleteIds.mockResolvedValue(went);
   undoDelete.mockResolvedValue({ failed: [], listed: null });
@@ -302,47 +285,18 @@ describe("deleting a chat", () => {
       renderWithProviders(<DeleteButton chat={chat} />);
       fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 
-      await screen.findByText("Stop and delete the chat?");
+      await screen.findByText(/^Stop and delete “Quiet dishwashers/u);
       expect(deleteIds).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole("button", { name: "Stop and Delete" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Stop and Delete Chat" }),
+      );
       await waitFor(() => {
         expect(deleteIds).toHaveBeenCalledWith({ ids: [CHAT.id] });
       });
     },
   );
 
-  it.each([
-    { chat: CHAT, button: "Delete Chat" },
-    { chat: { ...CHAT, working: true }, button: "Stop and Delete Chat" },
-  ])(
-    "says the working files go too where the person was handed one of them, and shows them: $button",
-    async ({ button, chat }) => {
-      onlyCopies.mockResolvedValue(["/work/dishwashers"]);
-      renderWithProviders(<DeleteButton chat={chat} />);
-      const choose = (name: string) => {
-        fireEvent.click(screen.getByRole("button", { name }));
-      };
-      choose("Delete");
-      await screen.findByText(/Its working files will be deleted too\./u);
-
-      choose("Show Working Files");
-      expect(showInFolder).toHaveBeenCalledWith("/work/dishwashers", {
-        kind: "folder",
-      });
-      expect(screen.queryByRole("alertdialog")).toBeNull();
-      expect(deleteIds).not.toHaveBeenCalled();
-
-      choose("Delete");
-      await screen.findByRole("alertdialog");
-      choose(button);
-      await waitFor(() => {
-        expect(deleteIds).toHaveBeenCalledWith({ ids: [CHAT.id] });
-      });
-    },
-  );
-
-  it("deletes an idle chat without asking, and without waiting to hear of its working files", async () => {
-    onlyCopies.mockReturnValue(new Promise(() => undefined));
+  it("deletes an idle chat without asking", async () => {
     renderWithProviders(<DeleteButton chat={CHAT} />);
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 

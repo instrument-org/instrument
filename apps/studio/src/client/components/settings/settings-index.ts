@@ -247,7 +247,7 @@ export const SETTINGS_INDEX = [
     title: "Payment method and invoices",
   },
   {
-    detail: "Your card, invoices, and subscription, in Stripe",
+    detail: "Your card, invoices and subscription, in Stripe",
     id: "manage-billing",
     mark: "plan",
     tab: "Account",
@@ -360,8 +360,7 @@ export const SETTINGS_INDEX = [
     title: "New skill",
   },
   {
-    detail:
-      "Where your chats, projects, and memories are kept, and moving them",
+    detail: "Where your chats, projects and memories are kept, and moving them",
     id: "instrument-folder",
     tab: "Storage",
     title: "Instrument folder",
@@ -375,13 +374,13 @@ export const SETTINGS_INDEX = [
   },
   {
     detail:
-      "Files chats make while working, stored only on this computer, by chat, and moving them to the Trash",
+      "The screenshots, notes and other files chats saved while working, by chat, and moving them to the Trash",
     id: "working-files",
     tab: "Storage",
     title: "Working files",
   },
   {
-    detail: "Switch between, make, and delete workspaces.",
+    detail: "Switch between, make and delete workspaces.",
     developerOnly: true,
     id: "workspaces",
     tab: "Storage",
@@ -419,13 +418,14 @@ export const SETTINGS_INDEX = [
     title: "Share recent activity with chats",
   },
   {
-    detail: `The history of what you did in ${APP_NAME} and when, with the AI your chats used, which you can search, export, or clear.`,
+    detail: `The history of what you did in ${APP_NAME} and when, with the AI your chats used, which you can search, export or clear.`,
     id: "activity-history",
     tab: "Activity",
     title: "Show history",
   },
   {
-    detail: `Delete the files and chats you opened, the changes you made, or your AI usage in ${APP_NAME}, from a time range.`,
+    detail:
+      "Clear the record of files and chats you opened, changes you made and AI usage, or the websites you visited, their cookies and cached files, from a time range.",
     id: "clear-activity",
     tab: "Activity",
     title: "Clear history",
@@ -511,7 +511,7 @@ export const SETTINGS_PAGES: Record<
   }
 > = {
   General: {
-    detail: `How ${APP_NAME} looks, notifications, suggested messages, and dictation: its microphone, language and sounds.`,
+    detail: `How ${APP_NAME} looks, notifications, suggested messages and dictation: its microphone, language and sounds.`,
   },
   Account: {
     detail: `Who you’re signed in to ${APP_NAME} as, your plan and its usage limits, and billing.`,
@@ -523,7 +523,7 @@ export const SETTINGS_PAGES: Record<
     detail: `The services ${APP_NAME} works in for you, and connecting another.`,
   },
   Memory: {
-    detail: `What ${APP_NAME} remembers about you, one file per memory, which you can search, open, forget, or add to from another AI.`,
+    detail: `What ${APP_NAME} remembers about you, one file per memory, which you can search, open, delete or add to from another AI.`,
   },
   Skills: {
     detail: `The skills ${APP_NAME} can use, and making a new one.`,
@@ -545,14 +545,14 @@ export const SETTINGS_PAGES: Record<
       "the Other Computers flag is on in developer mode and a second computer uses the Instrument folder",
   },
   About: {
-    detail: `Which version of ${APP_NAME} you have, updates, what it sends when something goes wrong, the diagnostic log, the count of active users, the source, and third-party licenses.`,
+    detail: `Which version of ${APP_NAME} you have, updates, what it sends when something goes wrong, the diagnostic log, the count of active users, the source and third-party licenses.`,
   },
   Labs: {
     detail: "Experimental features anyone can turn on before they’re released.",
     shownWhen: "a feature is in Labs",
   },
   Developer: {
-    detail: "The API server, the release channel, and feature flags.",
+    detail: "The API server, the release channel and feature flags.",
     developerOnly: true,
     shownWhen: "the app runs on Linux",
   },

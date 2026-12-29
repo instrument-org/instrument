@@ -457,7 +457,7 @@ export function ActivityPage({
   const turnOn = useMutation(
     rpcClient.preferences.setKeepHistory.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn’t turn the history back on", { cause: error });
+        toast.error("Couldn’t turn on history", { cause: error });
       },
     }),
   );

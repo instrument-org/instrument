@@ -119,7 +119,7 @@ export function allTimeNote({
   }
   const what =
     cache && siteData
-      ? "Cookies, site data, and cached files are"
+      ? "Cookies, site data and cached files are"
       : siteData
         ? "Cookies and site data are"
         : "Cached files are";

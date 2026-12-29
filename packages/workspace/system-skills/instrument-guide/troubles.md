@@ -27,9 +27,9 @@ What shows over the reply box when the chat's model can't be used. A problem kee
 For a subscription, Sign in opens its sign-in in the browser, and its row in Settings › Providers signs in again too; for Instrument, it opens Instrument's own sign-in. A chat on Instrument's models while signed out usually shows the Reply box notice instead.
 
 - Subscription signed out: **Signed out of <provider>** Sign in again to keep using your <provider> subscription, or switch to another model. [Details, Change model, Try again, Sign in]
-- Instrument account signed out, on a reply to Instrument's models that failed: **Provider rejected the request** The provider would not accept the request. Check the model's provider settings, or switch to another model. [Change model, Try again, Sign in]
-- Own key refused: **Provider rejected the request** The provider would not accept the request. Check the model's provider settings, or switch to another model. [Details, Change model, Try again, Replace key]
-- No key: **No API key** No usable API key was found for this model. Check the model's provider settings. <the provider's words> [Details, Change model, Try again, [Edit AI providers](instrument://settings/providers)]
+- Instrument account signed out, on a reply to Instrument's models that failed: **Provider rejected the request** The provider would not accept the request. Check the model’s provider settings, or switch to another model. [Change model, Try again, Sign in]
+- Own key refused: **Provider rejected the request** The provider would not accept the request. Check the model’s provider settings, or switch to another model. [Details, Change model, Try again, Replace key]
+- No key: **No API key** No usable API key was found for this model. Check the model’s provider settings. <the provider's words> [Details, Change model, Try again, [Edit AI providers](instrument://settings/providers)]
 
 ## Usage limits
 
@@ -61,9 +61,9 @@ Instrument's own plan, on Instrument's models only. Change model takes the place
 - Access taken away: “Stopped: Instrument isn’t available on this account.” Over the reply box: **Instrument isn’t available on this account.** [Contact support, Add a provider]
 - No trials now: “Stopped: free trials aren’t available right now.” Over the reply box: **Free trials aren’t available right now.** [Add a provider, Choose a plan]
 - Plan's usage limit: “Stopped: usage limit reached.” Over the reply box: **You’ve reached your plan’s limit for now.** It resets at 3:40 PM. [Add a provider, Upgrade]
-- Too many tasks at once: “Stopped: too many of your tasks were running at once.”
+- Too many tasks at once: “Stopped: too many chats and tasks were running at once.”
 - Limit reached, in a chat: on a free account, **You’ve reached your free account’s limit for now.** It resets at 3:40 PM. / on a trial, **You’ve reached your free trial’s limit for now.** It resets at 3:40 PM. / on a plan, **You’ve reached your plan’s limit for now.** It resets at 3:40 PM.
-- Limit reached, making an image: on a free account, **Images are paused until 3:40 PM.** Your free Instrument usage ran out. / on a trial, **Images are paused until 3:40 PM.** Your free trial’s usage ran out. / on a plan, **Images are paused until 3:40 PM.** Your plan’s usage ran out.
+- Limit reached, making an image: on a free account, **Image generation is paused until 3:40 PM.** Your free Instrument usage ran out. / on a trial, **Image generation is paused until 3:40 PM.** Your free trial’s usage ran out. / on a plan, **Image generation is paused until 3:40 PM.** Your plan’s usage ran out.
 - Limit reached, searching the web: on a free account, **You’ve reached your free Instrument web search limit.** It resets at 3:40 PM. / on a trial, **You’ve reached your free trial’s web search limit.** It resets at 3:40 PM. / on a plan, **You’ve reached your plan’s web search limit.** It resets at 3:40 PM.
 - An image, signed out of Instrument with nothing connected that makes images: **Get access to image generation with a free Instrument account.** It works in any chat, whatever AI you use. [Continue with Google]
 - Access back, over the reply box: **Instrument is available again.** [Continue]
@@ -76,20 +76,20 @@ Instrument's own plan, on Instrument's models only. Change model takes the place
 
 On Instrument's models, as shown here, a card offers Send a report; on any other provider's, a subscription's included, it has Details with the provider's own words instead, and an unclassified error shows those words under the card's.
 
-- `content-policy`: **Blocked by the provider's content rules** The model's provider stopped this reply under its content rules. Rewording your message, or switching to another model, can get past it. [Send a report, Try again, Change model]
-- `context-overflow`: **Too long for this model** This chat is longer than the model accepts. Start a new chat or switch models. For a model running on this computer, raising its context length also works. [Send a report, Change model, Try again]
+- `content-policy`: **Blocked by the provider’s content rules** The model’s provider stopped this reply under its content rules. Rewording your message, or switching to another model, can get past it. [Send a report, Try again, Change model]
+- `context-overflow`: **Too long for this model** This chat is longer than the model accepts. Start a new chat or switch models. For a local model, you can also raise its context length. [Send a report, Change model, Try again]
 - `rate-limit`: **Model is busy** The model is busy right now. Trying again in a moment usually clears it. [Send a report, Change model, Try again]
 - `transient`: **Provider problem** The model provider had a temporary problem. Try again. [Send a report, Change model, Try again]
-- `unknown`: **Something went wrong** Try again, or start a new task. [Send a report, Change model, Try again]
-- `unsendable-content`: **Content the model refused** The model wouldn't accept something in this chat, like an attached file. Starting a new chat leaves it behind. [Send a report, Change model, Try again]
-- Model went quiet: **Model stopped responding** The model stopped sending anything, so this reply didn't finish. You can try again. [Send a report, Change model, Try again]
+- `unknown`: **Something went wrong** Try again, or start a new chat. [Send a report, Change model, Try again]
+- `unsendable-content`: **Content the model refused** The model wouldn’t accept something in this chat, like an attached file. Starting a new chat leaves it behind. [Send a report, Change model, Try again]
+- Model went quiet: **Model stopped responding** The model stopped sending anything, so this reply didn’t finish. You can try again. [Send a report, Change model, Try again]
 - Stream ended early: **Reply was cut off** The model stopped partway through its reply. Try again. [Send a report, Change model, Try again]
-- Empty reply: **Empty reply** The model sent back an empty reply. Try again. [Send a report, Change model, Try again]
+- Empty reply: **Empty reply** The model’s reply was empty. Try again. [Send a report, Change model, Try again]
 - Repeating: **Model got stuck repeating itself** The model got stuck saying the same thing over and over, so Instrument stopped it. Try again, or switch to another model. [Send a report, Change model, Try again]
 - Repeating a step: **Model got stuck repeating itself** The model got stuck repeating the same step, so Instrument stopped it. Try again, or switch to another model. [Send a report, Change model, Try again]
 - Thinking with no reply: **Model got stuck thinking** The model kept thinking without replying, so Instrument stopped it. Try again, or switch to another model. [Send a report, Change model, Try again]
 - Bad tool call: **Invalid model request** The model asked for a tool that does not exist. Try again. [Send a report, Change model, Try again]
-- Disk full: **Disk is full** Your disk is full, so Instrument can't save its work. Free up some space, then try again. [Send a report, Try again]
+- Disk full: **Disk is full** Your disk is full, so Instrument can’t save its work. Free up some space, then try again. [Send a report, Try again]
 - Model no longer offered: **<model> isn’t available** Instrument doesn’t offer <model> anymore. [Send a report, Switch to Auto]
 - Model not on the plan: **<model> isn’t available** Your plan doesn’t include <model>. [Send a report, Switch to Auto]
 - Usage check down: **Usage check unavailable** Instrument couldn’t check your usage just now. Try again in a moment. [Send a report, Change model, Try again]
@@ -103,9 +103,9 @@ On Instrument's models, as shown here, a card offers Send a report; on any other
 ## Offline
 
 - Computer offline: an icon beside Search at the top of the sidebar, named “Offline”, opens **You’re offline** Instrument can’t reach AI providers until your computer is back online. Your local files and folders still work.
-- Instrument's servers not answering: an icon beside Search at the top of the sidebar, named “Can’t reach Instrument”, opens **Can’t reach Instrument models** Chats on Instrument models, web search, and dictation aren’t available right now.
+- Instrument's servers not answering: an icon beside Search at the top of the sidebar, named “Can’t reach Instrument”, opens **Can’t reach Instrument** Instrument’s AI models, web search, dictation and image generation aren’t available right now.
 - A reply that failed while offline: **Couldn’t connect** You’re offline. Instrument will try again when you’re back online. [Try now]
-- The same while online: **Couldn't connect** Instrument couldn't reach the model. Check your connection, then try again. [Send a report, Change model, Try again]
+- The same while online: **Couldn’t connect** Instrument couldn’t reach the model. Check your connection, then try again. [Send a report, Change model, Try again]
 
 ## Pages
 

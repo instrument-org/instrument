@@ -77,19 +77,19 @@ describe("describeMessageError", () => {
     expect(described).toMatchInlineSnapshot(`
       {
         "a full disk": {
-          "detail": "Your disk is full, so Instrument can't save its work. Free up some space, then try again.",
+          "detail": "Your disk is full, so Instrument can’t save its work. Free up some space, then try again.",
           "summary": "Disk is full",
         },
         "a missing API key": {
-          "detail": "No usable API key was found for this model. Check the model's provider settings.",
+          "detail": "No usable API key was found for this model. Check the model’s provider settings.",
           "summary": "No API key",
         },
         "a payload over the context window": {
-          "detail": "This chat is longer than the model accepts. Start a new chat or switch models. For a model running on this computer, raising its context length also works.",
+          "detail": "This chat is longer than the model accepts. Start a new chat or switch models. For a local model, you can also raise its context length.",
           "summary": "Too long for this model",
         },
         "a rejection nothing could name": {
-          "detail": "Try again, or start a new task.",
+          "detail": "Try again, or start a new chat.",
           "summary": "Something went wrong",
         },
         "a reply that fell into a loop": {
@@ -101,8 +101,8 @@ describe("describeMessageError", () => {
           "summary": "Model got stuck thinking",
         },
         "a reply the provider's content rules blocked": {
-          "detail": "The model's provider stopped this reply under its content rules. Rewording your message, or switching to another model, can get past it.",
-          "summary": "Blocked by the provider's content rules",
+          "detail": "The model’s provider stopped this reply under its content rules. Rewording your message, or switching to another model, can get past it.",
+          "summary": "Blocked by the provider’s content rules",
         },
         "a throttle reported inside a 200 stream": {
           "detail": "The model is busy right now. Trying again in a moment usually clears it.",
@@ -117,7 +117,7 @@ describe("describeMessageError", () => {
           "summary": "Model got stuck repeating itself",
         },
         "content the provider refused": {
-          "detail": "The model wouldn't accept something in this chat, like an attached file. Starting a new chat leaves it behind.",
+          "detail": "The model wouldn’t accept something in this chat, like an attached file. Starting a new chat leaves it behind.",
           "summary": "Content the model refused",
         },
       }
@@ -167,7 +167,7 @@ describe("describeMessageError", () => {
       statusCode: 500,
       url: "https://example.com/v1/chat/completions",
     } as const;
-    expect(describeMessageError(relayed).summary).toBe("Couldn't connect");
+    expect(describeMessageError(relayed).summary).toBe("Couldn’t connect");
     expect(
       describeMessageError({
         classification: "transient",
@@ -217,7 +217,7 @@ describe("describeMessageError", () => {
       }),
     ).toMatchInlineSnapshot(`
       {
-        "detail": "The model sent back an empty reply. Try again.",
+        "detail": "The model’s reply was empty. Try again.",
         "summary": "Empty reply",
       }
     `);

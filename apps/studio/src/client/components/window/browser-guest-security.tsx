@@ -306,7 +306,7 @@ export function CertificateErrorNotice({
       <p>
         Someone might be pretending to be{" "}
         <span className="font-medium text-foreground">{host}</span> to steal
-        what you send it, like passwords, messages, or card numbers.
+        what you send it, like passwords, messages or card numbers.
       </p>
       <p className="text-foreground">{certificateProblemOf(error)}</p>
     </PageErrorLayout>

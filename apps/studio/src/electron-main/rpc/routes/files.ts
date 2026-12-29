@@ -9,6 +9,7 @@ import {
   undoneActions,
   UndoRefusedError,
 } from "@/electron-main/lib/file-journal";
+import { logger } from "@/electron-main/lib/electron-logger";
 import { recordPersonAction } from "@/electron-main/lib/actions";
 import { followMove } from "@/electron-main/lib/follow-move";
 import { followInPermissions } from "@/electron-main/lib/permission-moves";
@@ -240,7 +241,7 @@ function takenAwayByUndo(entry: JournalEntry): string[] {
 
 const NAME_ERRORS = {
   NAME_IN_USE: { message: "Something with that name is already there" },
-  NAME_INVALID: { message: "That name cannot be used" },
+  NAME_INVALID: { message: "That name can’t be used" },
 } as const;
 
 /**
@@ -1116,6 +1117,8 @@ const undo = base
           captureServerException(error);
         } else if (error.permanent) {
           fileJournal.remove(entry.id);
+        } else if (error.cause !== undefined) {
+          logger.warn("Undo stopped partway", error.cause);
         }
         throw errors.CANNOT_UNDO({
           data,

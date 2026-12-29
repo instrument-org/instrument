@@ -182,7 +182,7 @@ export async function restoreFileVersion({
     // A link swapped in since would aim the restore, and the copy of what it
     // replaces, at a file the version was never of.
     throw new RestoreRefusal(
-      "That file is now a link, so it can't be restored.",
+      "That file is now a link, so it can’t be restored.",
     );
   }
   // Written back as the app, outside every sandbox: a link put in a folder

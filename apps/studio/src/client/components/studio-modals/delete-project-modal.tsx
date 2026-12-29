@@ -14,10 +14,7 @@ import {
 } from "@/client/components/ui/alert-dialog";
 import { Checkbox } from "@/client/components/ui/checkbox";
 import { chatListOptions } from "@/client/components/window/chat-list-query";
-import {
-  isTurnRunning,
-  WORKING_FILES_GO,
-} from "@/client/components/window/delete-chat";
+import { isTurnRunning } from "@/client/components/window/delete-chat";
 import { projectReadAs } from "@/client/components/window/project-wells";
 import {
   type ProjectToDelete,
@@ -81,6 +78,21 @@ function workingLine(working: number, chats: number) {
     : `${working.toString()} are still working.`;
 }
 
+/** The chats box's words, counting the archived ones, which the project's page leaves out. */
+function alsoChatsLabel(chats: number, archived: number) {
+  if (chats === 1) {
+    return archived === 1
+      ? "Also delete its archived chat"
+      : "Also delete its chat";
+  }
+  const count = chats.toLocaleString(displayLocale);
+  return archived === chats
+    ? `Also delete its ${count} archived chats`
+    : archived > 0
+      ? `Also delete its ${count} chats, including ${archived.toLocaleString(displayLocale)} archived`
+      : `Also delete its ${count} chats`;
+}
+
 function DeleteProjectSheet({
   onClose,
   project,
@@ -101,7 +113,6 @@ function DeleteProjectSheet({
   ).data;
   const chats = (useQuery(chatListOptions()).data ?? []).filter(
     (chat) =>
-      !chat.archived &&
       chat.project !== undefined &&
       projectReadAs(chat.project, projects ?? []) === project.id,
   );
@@ -118,19 +129,7 @@ function DeleteProjectSheet({
     (chat, index) =>
       isTurnRunning(chat) || (running[index]?.data?.length ?? 0) > 0,
   ).length;
-  const hasOnlyCopies =
-    (useQuery(
-      rpcClient.workspace.chats.workFoldersWithOnlyCopies.queryOptions({
-        enabled: chats.length > 0,
-        input: { ids: chats.map(({ id }) => id) },
-      }),
-    ).data?.length ?? 0) > 0;
-  const chatsLines = [
-    ...(working > 0 ? [workingLine(working, chats.length)] : []),
-    ...(hasOnlyCopies
-      ? [chats.length === 1 ? WORKING_FILES_GO.one : WORKING_FILES_GO.many]
-      : []),
-  ];
+  const archived = chats.filter((chat) => chat.archived).length;
   const folderName = folder === undefined ? undefined : shownName(folder);
   const isFolderGoing = folderName !== undefined && isFolderChecked;
   const isChatsGoing = chats.length > 0 && isChatsChecked;
@@ -168,17 +167,13 @@ function DeleteProjectSheet({
               <AlsoBox
                 checked={isChatsChecked}
                 detail={
-                  isChatsChecked && chatsLines.length > 0 ? (
+                  isChatsChecked && working > 0 ? (
                     <span className="text-xs text-muted-foreground">
-                      {chatsLines.join(" ")}
+                      {workingLine(working, chats.length)}
                     </span>
                   ) : undefined
                 }
-                label={
-                  chats.length === 1
-                    ? "Also delete its chat"
-                    : `Also delete its ${chats.length.toLocaleString(displayLocale)} chats`
-                }
+                label={alsoChatsLabel(chats.length, archived)}
                 onCheckedChange={setChatsChecked}
               />
             )}

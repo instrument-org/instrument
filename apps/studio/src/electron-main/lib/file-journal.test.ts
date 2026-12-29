@@ -189,7 +189,7 @@ describe("undoing a drop or paste", () => {
         { rename: renameFailing((to) => to === at("from/b.txt")), trash },
       ),
     ).rejects.toMatchObject({
-      message: "Undo stopped partway, so nothing changed: EBUSY",
+      message: "Undo couldn’t finish, so nothing changed.",
       permanent: false,
     });
     expect(await fs.readdir(at("into"))).toEqual(["a.txt", "b.txt"]);
@@ -231,7 +231,7 @@ describe("undoing a drop or paste", () => {
         },
       ),
     ).rejects.toThrow(
-      /Undo stopped partway, and “\.instrument-undone-.*-copy\.txt” couldn’t be restored: EIO/,
+      /Undo couldn’t finish, and “\.instrument-undone-.*-copy\.txt” couldn’t be restored\./,
     );
     expect(trash).not.toHaveBeenCalled();
     // The stuck copy stays recorded for the next launch; the one never set aside does not.
@@ -307,15 +307,15 @@ describe("undoing a move to the Trash", () => {
   it.each([
     [
       "darwin",
-      "Instrument couldn't find “notes.txt” in the Trash. You can put it back from there in Finder.",
+      "Instrument couldn’t find “notes.txt”. Look for it in the Trash.",
     ],
     [
       "win32",
-      "Instrument couldn't find “notes.txt” in the Recycle Bin. You can put it back from there in File Explorer.",
+      "Instrument couldn’t find “notes.txt”. Look for it in the Recycle Bin.",
     ],
     [
       "linux",
-      "Instrument couldn't find “notes.txt” in the Trash. You can put it back from there in your file manager.",
+      "Instrument couldn’t find “notes.txt”. Look for it in the Trash.",
     ],
   ] as const)(
     "on %s says where to look when the Trash could not be read",

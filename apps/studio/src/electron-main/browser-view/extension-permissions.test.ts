@@ -33,11 +33,11 @@ describe("permissionLines", () => {
       [
         "Read and change what you see on every site",
         "See the addresses and titles of the pages you open",
-        "Talk to its own app on this computer",
-        "See and manage the browser's other extensions",
+        "Connect to its own app on this computer",
+        "See and manage the browser’s other extensions",
         "Manage what you download",
         "Show notifications",
-        "Change the browser's privacy settings",
+        "Change the browser’s privacy settings",
       ]
     `);
   });

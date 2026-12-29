@@ -408,7 +408,7 @@ export function useAppWindowCommands({
                 );
               },
             },
-            description: "If you got this link from us, please let us know.",
+            description: `If this link came from the ${APP_NAME} team, please report it.`,
           });
           return;
         }

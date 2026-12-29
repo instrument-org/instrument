@@ -36,7 +36,7 @@ export function describeMessageError(
   if (error.kind === "aborted" && error.reason === "timeout") {
     return {
       detail:
-        "The model stopped sending anything, so this reply didn't finish. You can try again.",
+        "The model stopped sending anything, so this reply didn’t finish. You can try again.",
       summary: "Model stopped responding",
     };
   }
@@ -53,7 +53,7 @@ export function describeMessageError(
 
   if (error.message === EMPTY_RESPONSE_MESSAGE) {
     return {
-      detail: "The model sent back an empty reply. Try again.",
+      detail: "The model’s reply was empty. Try again.",
       summary: "Empty reply",
     };
   }
@@ -65,14 +65,14 @@ export function describeMessageError(
     case "auth": {
       return {
         detail:
-          "The provider would not accept the request. Check the model's provider settings, or switch to another model.",
+          "The provider would not accept the request. Check the model’s provider settings, or switch to another model.",
         summary: "Provider rejected the request",
       };
     }
     case "context-overflow": {
       return {
         detail:
-          "This chat is longer than the model accepts. Start a new chat or switch models. For a model running on this computer, raising its context length also works.",
+          "This chat is longer than the model accepts. Start a new chat or switch models. For a local model, you can also raise its context length.",
         summary: "Too long for this model",
       };
     }
@@ -88,8 +88,8 @@ export function describeMessageError(
       // gateway relays this as a 500, which is why the status can't tell.
       if (isConnectFailureMessage(error.message)) {
         return {
-          detail: `${APP_NAME} couldn't reach the model. Check your connection, then try again.`,
-          summary: "Couldn't connect",
+          detail: `${APP_NAME} couldn’t reach the model. Check your connection, then try again.`,
+          summary: "Couldn’t connect",
         };
       }
       return {
@@ -100,14 +100,14 @@ export function describeMessageError(
     case "content-policy": {
       return {
         detail:
-          "The model's provider stopped this reply under its content rules. Rewording your message, or switching to another model, can get past it.",
-        summary: "Blocked by the provider's content rules",
+          "The model’s provider stopped this reply under its content rules. Rewording your message, or switching to another model, can get past it.",
+        summary: "Blocked by the provider’s content rules",
       };
     }
     case "unsendable-content": {
       return {
         detail:
-          "The model wouldn't accept something in this chat, like an attached file. Starting a new chat leaves it behind.",
+          "The model wouldn’t accept something in this chat, like an attached file. Starting a new chat leaves it behind.",
         summary: "Content the model refused",
       };
     }
@@ -133,14 +133,14 @@ export function describeMessageError(
     case "api-key": {
       return {
         detail:
-          "No usable API key was found for this model. Check the model's provider settings.",
+          "No usable API key was found for this model. Check the model’s provider settings.",
         summary: "No API key",
       };
     }
     case "disk-full": {
       return {
         detail:
-          "Your disk is full, so Instrument can't save its work. Free up some space, then try again.",
+          "Your disk is full, so Instrument can’t save its work. Free up some space, then try again.",
         summary: "Disk is full",
       };
     }
@@ -174,7 +174,7 @@ export function describeMessageError(
     }
     default: {
       return {
-        detail: "Try again, or start a new task.",
+        detail: "Try again, or start a new chat.",
         summary: "Something went wrong",
       };
     }

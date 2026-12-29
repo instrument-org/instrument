@@ -75,6 +75,7 @@ export const FOLDER_WARNING_COPY: Partial<Record<FolderWarning, string>> = {
   "apps-data":
     "This is inside a folder where apps keep their own settings and data. Chats could change them.",
   "sign-ins":
+    // oxlint-disable-next-line studio/settled-terms -- logging in to the computer
     "This is inside a folder where other apps keep sign-ins or settings that run when you log in. Chats could change them.",
   temporary:
     "This is inside a temporary folder, which your computer empties on its own. Your chats could be deleted.",

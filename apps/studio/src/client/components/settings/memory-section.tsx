@@ -697,7 +697,7 @@ function Memories({
   const forgetMutation = useMutation(
     rpcClient.workspace.memory.forget.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn’t forget those memories", { cause: error });
+        toast.error("Couldn’t delete the memories", { cause: error });
       },
       onSuccess: ({ forgotten, putBack }) => {
         // Gone already, by another window or computer.

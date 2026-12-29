@@ -57,15 +57,17 @@ export const openAppLink = base
     return { opened: true };
   });
 
-/** Asks again before opening links of `scheme` (`slack:`), from Settings. */
+/** Asks again before opening links of `scheme` (`slack:`), or of every one with none named, from Settings. */
 export const forgetAlwaysOpenAppLinks = base
-  .input(z.object({ scheme: z.string().min(1) }))
+  .input(z.object({ scheme: z.string().min(1).optional() }))
   .handler(({ input }) => {
     const preferences = getWorkspacePreferences();
     preferences.set(
       "alwaysOpenAppLinkSchemes",
       preferences
         .get("alwaysOpenAppLinkSchemes")
-        .filter((scheme) => scheme !== input.scheme),
+        .filter(
+          (scheme) => input.scheme !== undefined && scheme !== input.scheme,
+        ),
     );
   });

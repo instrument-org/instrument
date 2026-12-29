@@ -449,7 +449,7 @@ function VersionModeRow({
       className={cn(
         "@container/versionrow flex h-10 shrink-0 items-center gap-1.5 border-b border-border bg-background pr-1.5",
         top?.lead ? "pl-0" : "pl-1.5",
-        top && PANE_TOP_ROW,
+        PANE_TOP_ROW,
         className,
       )}
       // Read by the location row before it, which steps aside for it.

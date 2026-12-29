@@ -18,7 +18,7 @@ export const MAC_USAGE_DESCRIPTIONS = {
   NSCalendarsFullAccessUsageDescription: `${APP_NAME} reads and adds to your calendars when you ask it to, like checking tomorrow or adding a meeting.`,
   NSCalendarsUsageDescription: `${APP_NAME} reads and adds to your calendars when you ask it to, like checking tomorrow or adding a meeting.`,
   NSAppleMusicUsageDescription: `${APP_NAME} reads your music library when you ask it to, like your most played songs or a playlist.`,
-  NSPhotoLibraryUsageDescription: `${APP_NAME} finds and copies your photos when you ask it to, like the pictures from a trip.`,
+  NSPhotoLibraryUsageDescription: `${APP_NAME} finds, copies and deletes your photos when you ask it to, like the blurry ones from a trip.`,
   NSRemindersFullAccessUsageDescription: `${APP_NAME} reads and adds to your reminders when you ask it to, like what is due today or a new reminder.`,
   NSRemindersUsageDescription: `${APP_NAME} reads and adds to your reminders when you ask it to, like what is due today or a new reminder.`,
   // Asked the first time a task controls each app, named in the ask.

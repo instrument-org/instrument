@@ -8,9 +8,11 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
 import { useRef, useState } from "react";
 
+import { noteLeft } from "../lib/carry";
 import { cn } from "../lib/utils";
 import { ComposerDock, DOCKED_CARD_ENTRY } from "./composer-dock";
 import {
+  answeredKey,
   type ChooseOutput,
   forgetQuestionCardDraftsAtom,
   QuestionCard,
@@ -114,6 +116,10 @@ export function QuestionDock({
 }: {
   dock: ReturnType<typeof useQuestionDock>;
 }) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  // The card whose place its answered one in the chat has come from, so the
+  // two are never both on show.
+  const [taken, setTaken] = useState<string>();
   return (
     <ComposerDock first={docked[0]} isAnswered={isAnswered}>
       {(card) => {
@@ -126,12 +132,25 @@ export function QuestionDock({
             {waiting > 0 ? (
               <div className="absolute inset-x-3 bottom-1 h-6 chat-box" />
             ) : null}
-            <div className={DOCKED_CARD_ENTRY}>
+            <div
+              className={cn(
+                DOCKED_CARD_ENTRY,
+                card.id === taken && "invisible transition-none",
+              )}
+              ref={cardRef}
+            >
               <QuestionCard
                 askId={card.id}
                 isWide
                 key={card.id}
                 onAnswer={(answered) => {
+                  noteLeft(
+                    answeredKey(card.id),
+                    { card: cardRef.current?.getBoundingClientRect() },
+                    () => {
+                      setTaken(card.id);
+                    },
+                  );
                   send(card.id, answered);
                 }}
                 onShown={(at) => {

@@ -34,6 +34,7 @@ import { z } from "zod";
 import { toast } from "@/client/lib/toast";
 import { keptByIdAtom, useKeptById, withKept } from "@/client/lib/kept-by-id";
 
+import { carry, takeLeft } from "../../lib/carry";
 import { cn } from "../../lib/utils";
 import {
   ChatBox,
@@ -395,6 +396,7 @@ export function QuestionCard({
     return (
       <AnsweredCard
         answer={output ?? sending}
+        askId={askId}
         ended={status === "ended"}
         inReply={inReply && (output ?? sending) === undefined}
         isWide={isWide}
@@ -1123,6 +1125,9 @@ function revealTypedRow(list: HTMLElement) {
   }
 }
 
+/** What a question card answered over the reply box is known by on its way to its place in the chat. */
+export const answeredKey = (askId: string) => `answered:${askId}`;
+
 /**
  * A question that is no longer open, kept whole where it was asked and drawn
  * as the card the person answered: each question's own words, then every
@@ -1133,10 +1138,12 @@ function revealTypedRow(list: HTMLElement) {
  * with Show more. The rest
  * are bare gray numbers with nothing to press. A question skipped, or left
  * when the card ended, says so beside it; a card answered by a reply in the
- * chat says so once, under its questions.
+ * chat says so once, under its questions. One answered over the reply box
+ * comes up from there.
  */
 function AnsweredCard({
   answer,
+  askId,
   ended,
   inReply,
   isWide,
@@ -1144,14 +1151,24 @@ function AnsweredCard({
   withdrawn,
 }: {
   answer: ChooseOutput | undefined;
+  askId: string | undefined;
   ended: boolean;
   inReply: boolean;
   isWide: boolean;
   questions: ChooseQuestion[];
   withdrawn: boolean;
 }) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const from =
+      askId === undefined ? undefined : takeLeft(answeredKey(askId))?.card;
+    if (from && cardRef.current) {
+      carry(cardRef.current, from);
+    }
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once, as the answered card comes up
+  }, []);
   return (
-    <ChatBox className="flex flex-col gap-3" isWide={isWide}>
+    <ChatBox className="flex flex-col gap-3" isWide={isWide} ref={cardRef}>
       {questions.map((question, index) => {
         const reply = answer?.replies[index];
         const picked = reply && "picked" in reply ? reply.picked : [];

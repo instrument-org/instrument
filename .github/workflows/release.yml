@@ -529,12 +529,16 @@ jobs:
             echo "$skip was held back from some copies, so they stay on the release before it."
             for feed in latest.yml latest-linux.yml latest-linux-arm64.yml mac/latest-mac.yml velopack/releases.latest.json; do
               [ -e "artifacts/$feed" ] || continue
-              if ! aws s3 cp "s3://instrument-releases/feeds/before-$skip/$feed" "s3://instrument-releases/feeds/before-$version/$feed" \
-                --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}" --no-progress --copy-props metadata-directive; then
+              # Down and up again: R2 refuses the tagging header the CLI puts on
+              # a copy of a file this small within the bucket.
+              if ! aws s3 cp "s3://instrument-releases/feeds/before-$skip/$feed" "held-back/$feed" \
+                --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}" --no-progress; then
                 echo "::error::No $feed was kept before $skip, so this release would offer $skip to the copies it holds back. Run \`rollout everyone $skip\` in the internal repo if $skip may reach every copy, then run the job again."
                 exit 1
               fi
             done
+            aws s3 cp held-back/ "s3://instrument-releases/feeds/before-$version/" \
+              --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}" --no-progress --recursive
             printf '%s' "$skip" | aws s3 cp - "s3://instrument-releases/rollout/held-back-before-$version" \
               --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}"
           fi

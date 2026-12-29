@@ -10,9 +10,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installWindowStubs } from "../../tests/window-stubs";
 import { commandByHand, PermissionAsksFoot } from "./permission-asks";
 
-const { answer, asks } = vi.hoisted(() => ({
+const { answer, asks, hostRuns, retry } = vi.hoisted(() => ({
   answer: vi.fn(),
   asks: [] as Record<string, unknown>[],
+  /** Who hears of each run of the host. */
+  hostRuns: new Set<() => void>(),
+  retry: vi.fn((_input: unknown) => Promise.resolve()),
 }));
 
 /** The calls the card makes, with the answer recorded rather than sent. */
@@ -21,6 +24,10 @@ vi.mock("@/client/rpc/client", async () => {
     mutationOptions: (options: object) => ({ ...options, mutationFn }),
   });
   return {
+    onHostRun: (listener: () => void) => {
+      hostRuns.add(listener);
+      return () => hostRuns.delete(listener);
+    },
     rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       workspace: {
         // The card names a folder in an app's iCloud container by its app.
@@ -49,7 +56,7 @@ vi.mock("@/client/rpc/client", async () => {
           }),
           declineAll: mutation(() => Promise.resolve()),
           dismiss: mutation(() => Promise.resolve()),
-          retry: mutation(() => Promise.resolve()),
+          retry: mutation(retry),
         },
       },
     }),
@@ -59,7 +66,8 @@ vi.mock("@/client/rpc/client", async () => {
 const chatId = ChatIdSchema.parse("test-chat");
 const command = "systemsetup -settimezone America/New_York";
 
-function showAdminCard({ here = true } = {}) {
+/** An admin card, or one with `change`. */
+function showCard(change: Record<string, unknown> = {}) {
   asks.length = 0;
   asks.push({
     answerable: true,
@@ -67,11 +75,12 @@ function showAdminCard({ here = true } = {}) {
     askers: [{ at: new Date(0), sessionId: StoreId.newSessionId() }],
     computer: "Studio Mac",
     device: DeviceIdSchema.parse("dev_MAC00000"),
-    here,
+    here: true,
     id: "ask-0",
     kind: "admin",
     status: "open",
     target: command,
+    ...change,
   });
   renderWithProviders(<PermissionAsksFoot chatId={chatId} />);
 }
@@ -86,9 +95,30 @@ beforeEach(() => {
 
 afterEach(installWindowStubs);
 
+describe("a card waiting on the Mac's own prompt", () => {
+  it("looks again in each run of the host, since the look ended with the last", async () => {
+    showCard({
+      kind: "folder",
+      status: "macos-asking",
+      target: "/Users/mac-user/Documents",
+    });
+    await vi.waitFor(() => {
+      expect(retry).toHaveBeenCalledTimes(1);
+    });
+
+    for (const listener of hostRuns) {
+      listener();
+    }
+    await vi.waitFor(() => {
+      expect(retry).toHaveBeenCalledTimes(2);
+    });
+    expect(retry.mock.lastCall?.[0]).toEqual({ askId: "ask-0", id: chatId });
+  });
+});
+
 describe("an admin card's other answers", () => {
   it("answers Try without administrator, from any computer", async () => {
-    showAdminCard({ here: false });
+    showCard({ here: false });
     fireEvent.click(
       await screen.findByRole("button", { name: "Try without administrator" }),
     );
@@ -102,7 +132,7 @@ describe("an admin card's other answers", () => {
   });
 
   it("answers Done once the person ran it by hand, and Back answers nothing", async () => {
-    showAdminCard();
+    showCard();
     fireEvent.click(
       await screen.findByRole("button", { name: "I’ll run it myself" }),
     );
@@ -126,7 +156,7 @@ describe("an admin card's other answers", () => {
       configurable: true,
       value: { process: { platform: "win32" } },
     });
-    showAdminCard();
+    showCard();
     fireEvent.click(
       await screen.findByRole("button", { name: "I’ll run it myself" }),
     );

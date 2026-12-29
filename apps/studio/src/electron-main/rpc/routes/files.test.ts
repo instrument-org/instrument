@@ -11,8 +11,9 @@ import { MAX_WHOLE_READ_BYTES } from "@/electron-main/lib/whole-read-limit";
 import { type InitialRPCContext } from "../context";
 import { files, finishPlacingLeftovers } from "./files";
 
-// The workspace's projects, which a test sets.
+// The workspace's projects and when its deleted chats have stopped, which a test sets.
 const listed = vi.hoisted(() => ({
+  deletedChatsStopped: vi.fn(() => Promise.resolve()),
   projects: [] as {
     created: Date;
     folder?: string;
@@ -129,6 +130,7 @@ vi.mock(
         protection.letThrough.push([...programs]);
         return Promise.resolve("allowed" as const);
       },
+      deletedChatsStopped: listed.deletedChatsStopped,
       confirmedBlock: () => Promise.resolve(protection.block),
       // The app's install and runtime folders, as a Windows install has them.
       isOurProgram: (program: string) =>
@@ -951,7 +953,25 @@ it("moves a project's folder to the Trash only where Delete Project may, judged 
   }
   expect(trashed).toEqual([]);
 
-  await call(files.trashProjectFolder, { projectId: "garden" }, options);
+  // Not while a chat just deleted with the project may be at work in it.
+  let stopped = () => {};
+  listed.deletedChatsStopped.mockClear().mockReturnValueOnce(
+    new Promise<void>((resolve) => {
+      stopped = resolve;
+    }),
+  );
+  const trashing = call(
+    files.trashProjectFolder,
+    { projectId: "garden" },
+    options,
+  );
+  await vi.waitFor(() => {
+    expect(listed.deletedChatsStopped).toHaveBeenCalled();
+  });
+  await new Promise(setImmediate);
+  expect(trashed).toEqual([]);
+  stopped();
+  await trashing;
   expect(trashed).toEqual([garden]);
   expect(await fs.stat(garden).catch(() => null)).toBeNull();
   expect(await fs.stat(shared).then((stats) => stats.isDirectory())).toBe(true);

@@ -173,6 +173,24 @@ export const claimDraftAtom = atom(
 );
 
 /**
+ * The claim of a send that goes on after the workspace's host ended under
+ * it: main gives back what was claimed before then once the next run is up
+ * (`draftsReader`), so the claim is made anew, stamped now.
+ */
+export const claimDraftAgainAtom = atom(
+  null,
+  (
+    _get,
+    set,
+    { chatId, id, words }: { chatId: ChatId; id: string; words: string },
+  ): Promise<void> =>
+    set(applyDraftOpsAtom, [
+      { id, type: "release" },
+      { at: Date.now(), chatId, id, type: "claim", words },
+    ]),
+);
+
+/**
  * The draft is the person's again, as it was before the press: a send that
  * failed, or a message a Stop took back. A draft whose message landed is
  * main's to finish once the turn it started ends.

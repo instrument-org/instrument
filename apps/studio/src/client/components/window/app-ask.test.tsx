@@ -42,6 +42,7 @@ it("starts a chat filed under no project, since its box names none", () => {
   const shell = {
     projects: [{ created: new Date(1), id: "travel", name: "Travel" }],
     startChat,
+    waitingTabIds: new Set<string>(),
   } as unknown as WindowShell;
   renderWithProviders(
     <ShellContext value={shell}>

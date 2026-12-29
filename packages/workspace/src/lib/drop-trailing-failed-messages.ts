@@ -28,14 +28,17 @@ export function dropTrailingFailedMessages(
       break;
     }
     // What a call did before the app closed stands, so the model has to see
-    // it was done rather than do it again.
+    // it was done rather than do it again. So do the words the person has
+    // read, which the next reply goes on from (`CUT_OFF_NOTE`).
     if (
       message.metadata.error.kind === "aborted" &&
       message.metadata.error.appClosed &&
       message.parts.some(
         (part) =>
-          isToolPart(part) &&
-          (part.state === "output-available" || part.state === "output-error"),
+          (isToolPart(part) &&
+            (part.state === "output-available" ||
+              part.state === "output-error")) ||
+          (part.type === "text" && part.text.trim() !== ""),
       )
     ) {
       break;

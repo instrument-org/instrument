@@ -105,11 +105,13 @@ export namespace ChatWrites {
    * A user message sent while a turn may be running, under an id minted as it
    * is written, and answered with that id. Messages are ordered by id, and
    * getting one ready takes a while: a reply whose request read the history
-   * meanwhile would sort after a message it never saw.
+   * meanwhile would sort after a message it never saw. An edit's message goes
+   * in as the ones it takes the place of (`replaces`) go out, in one write.
    */
   export function sendMessage(
     message: SessionMessage.UserWithParts,
     chatId: ChatId,
+    replaces?: { edited: StoreId.Message; messages: StoreId.Message[] },
   ): ResultAsync<SessionMessage.UserWithParts, TypedError.Storage> {
     return records(chatId).andThen((writing) => {
       const id = StoreId.newMessageId();
@@ -123,7 +125,10 @@ export namespace ChatWrites {
           }),
         ),
       };
-      return wrote(writing.appendMessageWithParts(chatId, sent), sent);
+      return wrote(
+        writing.appendMessageWithParts(chatId, sent, replaces),
+        sent,
+      );
     });
   }
 

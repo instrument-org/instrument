@@ -11,6 +11,15 @@ export const LENGTH_NOTE = systemNote`
 `;
 
 /**
+ * What a step is sent with when the app closed, or chats restarted, as the
+ * reply before it was being written: the person has those words on screen,
+ * and the step that follows is the rest of them, as with `LENGTH_NOTE`.
+ */
+export const CUT_OFF_NOTE = systemNote`
+  Your last reply was interrupted partway through. The user can still see what you wrote. Carry on from exactly where it stops, without repeating what is already there and without starting over.
+`;
+
+/**
  * What a step is sent with when the steps before it made the same calls and
  * got the same results (`lib/repeated-steps.ts`), and how many end the turn.
  */

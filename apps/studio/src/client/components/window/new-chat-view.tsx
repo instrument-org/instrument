@@ -1170,7 +1170,7 @@ export function NewChatView({
           draftFor={staging.draftId}
           draftKey={key}
           hasAttachmentsLead={markedCount > 0 || draftLinksOf(draft).length > 0}
-          isLoading={false}
+          isLoading={shell.waitingTabIds.has(tabId)}
           keyboardHome
           besidePlus={
             <>

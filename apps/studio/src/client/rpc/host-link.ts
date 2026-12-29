@@ -75,6 +75,8 @@ export class HostLink implements ClientLink<ClientContext> {
   readonly #interceptors: HostLinkInterceptor[];
   /** Who hears of each port that arrives (`onPort`). */
   readonly #portListeners = new Set<() => void>();
+  /** Who hears that no run follows (`onStop`). */
+  readonly #stopListeners = new Set<() => void>();
   /** Who hears of `isUp` changing (`onUpChange`). */
   readonly #upListeners = new Set<() => void>();
   /** Set once main said no run follows, and settled by the port that arrives after. */
@@ -137,6 +139,14 @@ export class HostLink implements ClientLink<ClientContext> {
     };
   }
 
+  /** Calls `listener` as main says no run follows; returns what stops that. */
+  onStop(listener: () => void): () => void {
+    this.#stopListeners.add(listener);
+    return () => {
+      this.#stopListeners.delete(listener);
+    };
+  }
+
   /**
    * Whether a call that failed with `error` would meet something else made
    * again now: it met its port closing (`LinkClosedError`) or none following
@@ -155,6 +165,7 @@ export class HostLink implements ClientLink<ClientContext> {
    * since main's word can arrive before the port's own `close`.
    */
   stop(): void {
+    const isFirstWord = this.#stopped === undefined;
     if (!this.#stopped) {
       let settle: () => void = () => undefined;
       const portArrives = new Promise<void>((resolve) => {
@@ -168,6 +179,11 @@ export class HostLink implements ClientLink<ClientContext> {
     }
     this.#wakeWaiters();
     this.#tellUp();
+    if (isFirstWord) {
+      for (const listener of this.#stopListeners) {
+        listener();
+      }
+    }
   }
 
   /** Lets go of `connection`: a call in flight on it fails with `LinkClosedError`. */

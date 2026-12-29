@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
+import { LinkClosedError } from "@/client/rpc/host-link";
 import { useDefaultModelURI } from "./use-default-model-uri";
 
 const uri = (model: string) =>
@@ -15,26 +16,44 @@ vi.mock("@/client/lib/toast", () => ({ toast: { error: toastError } }));
 const SAVED = uri("gpt-5.5");
 const PICKED = uri("gpt-6");
 
+const save = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
     {},
     {
-      mutate: () => Promise.reject(new Error("the store cannot open")),
+      mutate: save,
       query: (route) =>
         route === "workspace.models.live.defaultModelURI" ? SAVED : undefined,
     },
   ),
 }));
 
-it("goes back to the default that stands where a pick was not saved, and says so", async () => {
+function renderModel() {
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false } },
   });
-  const { result } = renderHook(useDefaultModelURI, {
+  return renderHook(useDefaultModelURI, {
     wrapper: ({ children }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     ),
   });
+}
+
+it("saves a pick in the next run where the host's run ended under it", async () => {
+  save.mockRejectedValueOnce(new LinkClosedError());
+  const { result } = renderModel();
+  act(() => {
+    result.current[2](PICKED, undefined);
+  });
+  await waitFor(() => {
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+  expect(toastError).not.toHaveBeenCalled();
+});
+
+it("goes back to the default that stands where a pick was not saved, and says so", async () => {
+  save.mockRejectedValueOnce(new Error("the store cannot open"));
+  const { result } = renderModel();
   const modelURI = () => result.current[0];
   await waitFor(() => {
     expect(modelURI()).toBe(SAVED);

@@ -398,6 +398,47 @@ describe("a first send that fails", () => {
     expect(calls.discard).not.toHaveBeenCalled();
   });
 
+  it("goes again, its draft claimed for the chat again, when the host's run ended before it stored the message", async () => {
+    calls.create.mockClear();
+    calls.create.mockRejectedValueOnce(new LinkClosedError());
+    const { drafts, id, store } = send();
+    // Main gives back what was claimed in the run that ended.
+    calls.listed.mockImplementationOnce(() => {
+      void store.set(applyDraftOpsAtom, [{ id, type: "release" }]);
+      return Promise.resolve([]);
+    });
+    await waitFor(() => {
+      expect(drafts()?.arrivedId).toBe(calls.chat);
+    });
+    expect(calls.create).toHaveBeenCalledTimes(2);
+    expect(
+      store.get(draftsAtom).find((draft) => draft.id === id)?.send,
+    ).toMatchObject({ chatId: calls.chat, stage: "sending" });
+  });
+
+  it("asks the next run for its chat when the host's run ended first, its box saying it waits", async () => {
+    let end: (error: Error) => void = () => undefined;
+    calls.ensure.mockClear();
+    calls.ensure.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          end = reject;
+        }),
+    );
+    const { drafts } = send();
+    await waitFor(() => {
+      expect(drafts()?.waitingTabIds.has(TAB.id)).toBe(true);
+    });
+    act(() => {
+      end(new LinkClosedError());
+    });
+    await waitFor(() => {
+      expect(drafts()?.arrivedId).toBe(calls.chat);
+    });
+    expect(calls.ensure).toHaveBeenCalledTimes(2);
+    expect(drafts()?.waitingTabIds.has(TAB.id)).toBe(false);
+  });
+
   it("keeps the chat when the send stored its message before failing", async () => {
     calls.create.mockRejectedValueOnce(new Error("no model"));
     calls.listed.mockResolvedValueOnce([{ id: "message" }]);

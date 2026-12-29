@@ -213,7 +213,7 @@ function AskBox() {
           id: `help:${groupTab?.id ?? "window"}`,
           scope: "transient",
         }}
-        isLoading={false}
+        isLoading={groupTab !== null && shell.waitingTabIds.has(groupTab.id)}
         keyboardHome
         modelChoice={shell.defaultModelChoice}
         modelURI={shell.defaultModelURI}

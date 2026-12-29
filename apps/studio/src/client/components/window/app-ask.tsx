@@ -64,7 +64,7 @@ export function AppAskBox({
   return (
     <PromptInput
       draftKey={key}
-      isLoading={false}
+      isLoading={shell.waitingTabIds.has(tabId)}
       onItemsChange={staging.keepItems}
       modelChoice={shell.defaultModelChoice}
       modelURI={shell.defaultModelURI}

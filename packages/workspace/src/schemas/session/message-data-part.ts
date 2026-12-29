@@ -2865,6 +2865,7 @@ export namespace SessionMessageDataPart {
     kind: z.enum([
       "budget",
       "correction",
+      "cut-off",
       "late-run",
       "output-limit",
       "repeated-steps",

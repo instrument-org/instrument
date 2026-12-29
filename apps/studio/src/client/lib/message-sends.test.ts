@@ -96,12 +96,15 @@ describe("createMessageOptions", () => {
   });
 
   describe("a send the host's run ended under", () => {
+    const claimAgain = vi.fn(() => Promise.resolve());
     function send(fromDraft?: string) {
+      call.mockReset();
       call.mockRejectedValueOnce(new LinkClosedError());
+      claimAgain.mockClear();
       sentFromDraft.mockClear();
       const sessionId = StoreId.newSessionId();
       return {
-        sending: createMessageOptions().mutationFn({
+        sending: createMessageOptions({ claimAgain }).mutationFn({
           ...(fromDraft ? { fromDraft } : {}),
           id,
           modelURI: "test/model",
@@ -121,16 +124,45 @@ describe("createMessageOptions", () => {
         id,
         sessionId,
       });
+      expect(call).toHaveBeenCalledOnce();
     });
 
-    it.each([
-      ["finds no message from it", () => Promise.resolve(false)],
-      ["can't read the chat", () => Promise.reject(new Error("unreadable"))],
-    ])("fails where the next run %s", async (_, answer) => {
-      sentFromDraft.mockImplementationOnce(answer);
-      await expect(send("draft-1").sending).rejects.toBeInstanceOf(
-        LinkClosedError,
-      );
+    it("asks the run after where the next one ends before it says", async () => {
+      sentFromDraft
+        .mockRejectedValueOnce(new LinkClosedError())
+        .mockResolvedValueOnce(true);
+      const { sending, sessionId } = send("draft-1");
+      await expect(sending).resolves.toEqual({ sessionId });
+    });
+
+    it("goes again, its draft claimed again before, where the next run has no message from it", async () => {
+      sentFromDraft.mockResolvedValueOnce(false);
+      const { sending, sessionId } = send("draft-1");
+      call.mockImplementationOnce(() => {
+        expect(claimAgain).toHaveBeenCalledWith({
+          chatId: id,
+          id: "draft-1",
+          words: "water the tomatoes",
+        });
+        return Promise.resolve({ sessionId });
+      });
+      await expect(sending).resolves.toEqual({ sessionId });
+      expect(call).toHaveBeenCalledTimes(2);
+    });
+
+    it("fails where the run it goes again in ends too", async () => {
+      sentFromDraft.mockResolvedValue(false);
+      const { sending } = send("draft-1");
+      call.mockRejectedValue(new LinkClosedError());
+      await expect(sending).rejects.toBeInstanceOf(LinkClosedError);
+      expect(call).toHaveBeenCalledTimes(2);
+    });
+
+    it("fails where the next run can't read the chat", async () => {
+      sentFromDraft.mockRejectedValueOnce(new Error("unreadable"));
+      const { sending } = send("draft-1");
+      await expect(sending).rejects.toBeInstanceOf(LinkClosedError);
+      expect(call).toHaveBeenCalledOnce();
     });
 
     it("fails without asking where it came from no draft", async () => {

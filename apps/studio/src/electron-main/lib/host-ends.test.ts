@@ -869,6 +869,7 @@ describe("a person's send, the host ending", { timeout: 30_000 }, () => {
           "user: Plan the beds: beds.txt",
           "assistant",
           "user: And the paths: beds.txt",
+          "assistant",
         ],
         notifications: [INTERRUPTED],
         status: "failed",

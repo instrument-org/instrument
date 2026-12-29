@@ -134,6 +134,8 @@ const config: KnipConfig = {
         "scripts/*.ts!",
         // Started by path as the Mac apps' stand-in server, by the tests and the evals.
         "src/test/helpers/mac-apps-stand-in.ts",
+        // Built by name for the host crash test (`apps/studio/src/tests/host-process.ts`).
+        "src/test/helpers/shell-child-process.ts",
         // Run by path through `studio-drive run`, by the same-behavior check's Studio mode.
         "evals/same-behavior/driver.ts",
       ],

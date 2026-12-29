@@ -223,6 +223,47 @@ it("has an entry back when its removal wasn't saved, and writes nothing where th
   });
 });
 
+it("keeps an entry whose removal wasn't saved on disk through a change made meanwhile", async () => {
+  let refuse: (error: Error) => void = () => undefined;
+  const written: string[] = [];
+  const write = vi
+    .fn<KeyFiles["write"]>()
+    .mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          refuse = reject;
+        }),
+    )
+    .mockImplementation((_name, json) => {
+      written.push(json);
+      return Promise.resolve({ saved: true });
+    });
+  const { load, store } = storeOver({
+    read: () =>
+      Promise.resolve({
+        json: JSON.stringify({ accounts: { a: { name: "A" } } }),
+        kind: "read",
+      }),
+    write,
+  });
+  await load();
+
+  const removing = store.remove("accounts", (name) => name === "a");
+  await vi.waitFor(() => {
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+  const setting = store.set("tokens", ["refreshed"]);
+  refuse(new Error("EPERM"));
+  await expect(removing).rejects.toThrow("Couldn’t save");
+  await setting;
+  await writesSettled();
+
+  expect(JSON.parse(written.at(-1) ?? "")).toEqual({
+    accounts: { a: { name: "A" } },
+    tokens: ["refreshed"],
+  });
+});
+
 it("neither removes nor lists the entries of a file sealed with a keyring that isn't there now", async () => {
   const { load, store } = storeOver({
     canSave: () => Promise.resolve(false),

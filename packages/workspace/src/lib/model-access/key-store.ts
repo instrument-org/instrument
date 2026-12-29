@@ -326,13 +326,20 @@ export function keyStore<Shape extends object>({
       setEntries(key, taken(held, false));
       unread = { ...unread, [key]: taken(refused, false) };
       changed();
+      const saving = save();
+      const own = writes;
       try {
-        await save();
+        await saving;
       } catch (error) {
         // An entry set again meanwhile stands.
         setEntries(key, { ...removed, ...entriesOf(value[key]) });
         unread = { ...unread, [key]: { ...removedUnread, ...unread[key] } };
         changed();
+        // A change made meanwhile is written without the entries, so the file
+        // is written again after it.
+        if (writes !== own) {
+          void save().catch(noop);
+        }
         throw error;
       }
     },

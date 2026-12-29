@@ -1652,6 +1652,18 @@ body {
   -webkit-mask-image: var(--title-fade);
 }
 
+/* Grays all of the element but the dots on its chats' icons (`IconDot`), whose
+ * color is all that says what they mean. A filter takes in everything under
+ * it, so it goes on each largest part with no dot in it. `--gray-filter:
+ * none` lets the color back. */
+@utility gray-but-dots {
+  &:not(:has([data-icon-dot])),
+  &:has([data-icon-dot]) > :not([data-icon-dot], :has([data-icon-dot])),
+  & :has([data-icon-dot]) > :not([data-icon-dot], :has([data-icon-dot])) {
+    filter: var(--gray-filter, grayscale(1));
+  }
+}
+
 /* Hairline closing the file viewer's chrome band, inset so it costs no height.
  * Worn by the title row where the format has no toolbar. A toolbar wears it
  * with the hairline off, so the file starts right under it. Whether a format

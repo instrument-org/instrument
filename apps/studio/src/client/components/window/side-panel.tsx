@@ -616,15 +616,15 @@ export function SidePanel({
     },
     within: () => columnRef.current,
   });
-  // Gray and a little faint until the pointer or the keyboard is on it,
-  // something is held over it, or a menu of its own is open, so its icons
-  // draw no eye away from the page. Between its head and the room under its
+  // Gray, its chats' dots aside, and a little faint until the pointer or the
+  // keyboard is on it, something is held over it, or a menu of its own is
+  // open, so its icons draw no eye away from the page. Between its head and the room under its
   // last row none of it moves the window, so the pointer coming onto it, a
   // gap between rows included, is seen; the head's ground and that room
   // drag, as the tab strip and the sidebar's empty space do.
   return (
     <div
-      className="@container flex min-h-0 flex-1 flex-col opacity-85 grayscale [-webkit-app-region:no-drag] has-focus-visible:opacity-100 has-focus-visible:grayscale-0 has-data-[state=open]:opacity-100 has-data-[state=open]:grayscale-0 data-pointer-in:opacity-100 data-pointer-in:grayscale-0"
+      className="@container flex min-h-0 flex-1 flex-col opacity-85 gray-but-dots [-webkit-app-region:no-drag] has-focus-visible:opacity-100 has-focus-visible:[--gray-filter:none] has-data-[state=open]:opacity-100 has-data-[state=open]:[--gray-filter:none] data-pointer-in:opacity-100 data-pointer-in:[--gray-filter:none]"
       data-pointer-in={pointer.isIn || isHeldOver || undefined}
       data-side-panel=""
       onPointerEnter={pointer.onPointerEnter}

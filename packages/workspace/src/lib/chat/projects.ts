@@ -1074,6 +1074,18 @@ export async function moveProjectFolders(
   const { rootDir } = workspacePlaces();
   await alone(async (store) => {
     const before = await readProjectFolders();
+    await rewriteProjectFolderPaths(where);
+    // A project whose folder here moved while its record has yet to arrive
+    // from another computer: the record's `home` would name the old place.
+    const known = projectRecords(store);
+    if (
+      [...before].some(
+        ([id, paths]) =>
+          !known.has(id) && paths.some((each) => where(each) !== each),
+      )
+    ) {
+      await store.caughtUp();
+    }
     const moved = [...projectRecords(store)].flatMap(([id, record]) => {
       const primary =
         record.name === undefined
@@ -1096,7 +1108,6 @@ export async function moveProjectFolders(
         ? []
         : [{ folder, home, id, was: record.home }];
     });
-    await rewriteProjectFolderPaths(where);
     if (moved.length === 0) {
       return;
     }

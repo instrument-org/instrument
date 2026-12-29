@@ -31,6 +31,15 @@ export interface PathMove {
 }
 
 /**
+ * A move said ahead. `permissionsFollowed` once Settings › Permissions has
+ * followed it while another file had yet to: followed again, the move would
+ * carry a rule given since to whatever has the old name.
+ */
+export interface NotedMove extends PathMove {
+  permissionsFollowed?: true;
+}
+
+/**
  * A rewrite for a store the app keeps that this package does not open: where
  * the person left off in a window, or the files they opened lately. Handed
  * the workspace's machine folder, the moves and where a path is after them,
@@ -184,7 +193,10 @@ export function forgetMovesAhead(
 }
 
 /** The moves said ahead and not yet written; none where the list cannot be read. */
-export function readMovesAhead(machineDir: string, done: string[]): PathMove[] {
+export function readMovesAhead(
+  machineDir: string,
+  done: string[],
+): NotedMove[] {
   const file = movesAheadFile(machineDir);
   const read = readJsonRecordSync(file);
   if (read.kind === "unreadable") {
@@ -192,6 +204,20 @@ export function readMovesAhead(machineDir: string, done: string[]): PathMove[] {
     return [];
   }
   return read.kind === "read" ? movesIn(read.record) : [];
+}
+
+/** Marks moves said ahead as followed by Settings › Permissions (`NotedMove`). */
+export function markPermissionsFollowed(
+  machineDir: string,
+  moves: readonly PathMove[],
+): void {
+  updateJsonRecordSync(movesAheadFile(machineDir), (held) => ({
+    moves: movesIn(held).map((noted) =>
+      moves.some((move) => sameMove(move, noted))
+        ? { ...noted, permissionsFollowed: true }
+        : noted,
+    ),
+  }));
 }
 
 /** Takes `written` off the list of moves said ahead, and the list away once it is empty. */
@@ -217,7 +243,7 @@ function takeOffMovesAhead(
 }
 
 /** The moves a list of moves said ahead has, each entry not shaped as one skipped. */
-function movesIn(held: Record<string, unknown>): PathMove[] {
+function movesIn(held: Record<string, unknown>): NotedMove[] {
   if (!Array.isArray(held.moves)) {
     return [];
   }
@@ -225,7 +251,15 @@ function movesIn(held: Record<string, unknown>): PathMove[] {
     isRecord(move) &&
     typeof move.from === "string" &&
     typeof move.to === "string"
-      ? [{ from: move.from, to: move.to }]
+      ? [
+          {
+            from: move.from,
+            to: move.to,
+            ...(move.permissionsFollowed === true
+              ? { permissionsFollowed: true }
+              : {}),
+          },
+        ]
       : [],
   );
 }
@@ -242,17 +276,23 @@ function rewriteAll({
   moves,
   rootDir,
 }: {
-  ahead: readonly PathMove[];
+  ahead: readonly NotedMove[];
   done: string[];
   machineDir: string;
   moves: readonly PathMove[];
   rootDir: string;
 }) {
   const where = (hostPath: string) => movedTo(hostPath, moves);
+  const followed = ahead.filter((move) => move.permissionsFollowed);
   rewritePermissions({
     done,
     machineDir,
-    where: (hostPath) => permissionPathAfter(hostPath, ahead, moves),
+    where: (hostPath) =>
+      permissionPathAfter(
+        hostPath,
+        ahead.filter((move) => !move.permissionsFollowed),
+        moves.filter((move) => !followed.some((each) => sameMove(each, move))),
+      ),
   });
   rewriteProjectFolders({ done, machineDir, where });
   rewriteMovedOutputs({ done, machineDir, where });

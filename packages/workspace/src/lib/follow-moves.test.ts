@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { DeviceIdSchema } from "../schemas/device-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
@@ -184,6 +184,38 @@ it("keeps a project on its folder where the move is followed by the next run", a
 
   expect(await projectNow(id)).toMatchObject({
     folder: move.to,
+    home: "Projects/Travel",
+  });
+});
+
+it("keeps a project on its folder where its record comes from another computer after the move", async () => {
+  const [trips, travel] = [
+    inWorkspace("Projects", "Trips"),
+    inWorkspace("Projects", "Travel"),
+  ];
+  made(trips);
+  const id = "prj_trips";
+  await setProjectFolders(id, [trips]);
+  const store = await projectsStore();
+  const caughtUp = store.caughtUp.bind(store);
+  vi.spyOn(store, "caughtUp").mockImplementationOnce(async () => {
+    await writeProjectRecords(store, [
+      {
+        id,
+        record: {
+          created: "2026-01-01T00:00:00Z",
+          home: "Projects/Trips",
+          name: "Trips",
+        },
+      },
+    ]);
+    await caughtUp();
+  });
+
+  await moveInFiles(trips, travel);
+
+  expect(await projectNow(id)).toMatchObject({
+    folder: travel,
     home: "Projects/Travel",
   });
 });

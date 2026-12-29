@@ -12,7 +12,11 @@ import {
   setProjectFolders,
 } from "../chat/project-folders-file";
 import { movedOutputOf } from "../moved-outputs";
-import { noteMovesAhead, readMovesAhead } from "../rewrite-stored-paths";
+import {
+  noteMovesAhead,
+  readMovesAhead,
+  rewriteStoredPaths,
+} from "../rewrite-stored-paths";
 import { followMovesAhead } from "../follow-moves";
 import { movePermissionPaths } from "./move-permission-paths";
 import { type Level } from "./places";
@@ -152,7 +156,31 @@ describe("permissions after a move", () => {
 
     await followMovesAhead(at("machine"));
 
-    expect(readMovesAhead(at("machine"), [])).toEqual([move]);
+    expect(readMovesAhead(at("machine"), [])).toMatchObject([move]);
+  });
+
+  it("stay where a noted move took them while the projects' folders have yet to follow it", async () => {
+    const [taxes, old] = [at("Taxes"), at("Old taxes")];
+    fs.mkdirSync(old);
+    fs.writeFileSync(
+      at("machine", WORKSPACE_MACHINE_ENTRIES.projectFolders),
+      "{",
+    );
+    await rule(taxes, "never");
+    noteMovesAhead(at("machine"), [{ from: taxes, to: old }]);
+    await followMovesAhead(at("machine"));
+
+    fs.mkdirSync(taxes);
+    await rule(taxes, "never");
+    await followMovesAhead(at("machine"));
+    rewriteStoredPaths({
+      machineDir: at("machine"),
+      moves: [],
+      rootDir: at("workspace"),
+    });
+
+    expect(await reads(at("Taxes", "a.txt"))).toBe("never");
+    expect(await reads(at("Old taxes", "a.txt"))).toBe("never");
   });
 
   it("follow noted renames in the order they were last made, with a folder made at each old name since", async () => {

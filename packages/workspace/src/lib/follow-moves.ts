@@ -8,6 +8,7 @@ import { permissionsFileIn } from "./permissions/permissions-file";
 import { report } from "./reporter";
 import {
   forgetMovesAhead,
+  markPermissionsFollowed,
   type PathMove,
   pathAfterMoves,
   permissionPathAfter,
@@ -35,16 +36,22 @@ export async function followMoves(moves: readonly PathMove[]): Promise<void> {
  * first, before a chat can read what a rule left on its old name would open,
  * then the projects' folders and the handed-over files. Main's own stores
  * follow a move as it is made (`followMove`). Once all are written the moves
- * are taken off the note, so a rule given since to a folder with an old name
- * stays on that folder.
+ * are taken off the note, and a move the rules alone have followed is marked
+ * so, so a rule given since to a folder with an old name stays on that folder.
  */
 export async function followMovesAhead(machineDir: string): Promise<void> {
   const problems: string[] = [];
   const moves = readMovesAhead(machineDir, problems);
   if (moves.length > 0) {
     const where = (hostPath: string) => permissionPathAfter(hostPath, moves);
+    const forRules = moves.filter((move) => !move.permissionsFollowed);
     try {
-      await writePermissionPaths(permissionsFileIn(machineDir), where);
+      if (forRules.length > 0) {
+        await writePermissionPaths(permissionsFileIn(machineDir), (hostPath) =>
+          permissionPathAfter(hostPath, forRules),
+        );
+        markPermissionsFollowed(machineDir, forRules);
+      }
       await moveProjectFolders(where);
       rewriteMovedOutputsSync(machineDir, where);
       problems.push(...forgetMovesAhead(machineDir, moves));

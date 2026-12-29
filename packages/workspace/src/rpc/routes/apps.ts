@@ -98,9 +98,17 @@ const AnsweredOnCardSchema = z.object({
   slug: AppSlugSchema,
 });
 
-/** `signal`, aborting too once `ms` passes. */
-function withDeadline(signal: AbortSignal | undefined, ms: number) {
-  const timeout = AbortSignal.timeout(ms);
+/**
+ * How long a look at an app may take. Any may be the one that first installs
+ * an app that runs as a package, which waits on the network rather than on a
+ * service that is already up, so it is longer than the install's own limit
+ * (`local-server.ts`) and the server's start together.
+ */
+const APP_TEST_TIMEOUT_MS = 180_000;
+
+/** `signal`, aborting too once a look at an app has had its time. */
+function withTestDeadline(signal: AbortSignal | undefined) {
+  const timeout = AbortSignal.timeout(APP_TEST_TIMEOUT_MS);
   return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
@@ -182,9 +190,7 @@ async function allowApp(
   const report = await runAppTest({
     apps,
     personData,
-    // An install from a registry runs the first time, so this waits on the
-    // network rather than on a request to a service that is already up.
-    signal: withDeadline(signal, 180_000),
+    signal: withTestDeadline(signal),
     slug,
   });
   const failure = report.checks.find((check) => check.status === "fail");
@@ -516,7 +522,7 @@ const setCredential = appBase
       ? await runAppTest({
           apps,
           personData: {},
-          signal: withDeadline(signal, 60_000),
+          signal: withTestDeadline(signal),
           slug,
           trying: keys,
         })
@@ -554,7 +560,7 @@ const setCredential = appBase
       report = await runAppTest({
         apps,
         personData: {},
-        signal: withDeadline(signal, 60_000),
+        signal: withTestDeadline(signal),
         slug,
       });
     }
@@ -665,7 +671,7 @@ const replaceCredential = appBase
     const report = await runAppTest({
       apps,
       personData: {},
-      signal: withDeadline(signal, 60_000),
+      signal: withTestDeadline(signal),
       slug,
       trying: [key],
     });
@@ -1015,7 +1021,7 @@ const test = appBase
     const report = await runAppTest({
       apps: context.services.apps,
       personData: context.services.personData,
-      signal: withDeadline(signal, 60_000),
+      signal: withTestDeadline(signal),
       slug: input.slug,
     });
     appListChanged();
@@ -1082,7 +1088,7 @@ const steps = appBase
     const states = await appSteps(
       context.services.apps,
       input.slug,
-      withDeadline(signal, 60_000),
+      withTestDeadline(signal),
       new Set(input.taken),
     );
     return states?.map(({ index, state, step }) => {

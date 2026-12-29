@@ -22,8 +22,10 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A `::highlight()` rule slows every restyle in the window](a-highlight-rule-slows-every-restyle.md): fixed for chats, Markdown and notebooks, which write their rules only while something is highlighted.
 - [A Linux launch with no session bus address saves no keys](a-linux-launch-with-no-bus-address-saves-no-keys.md): open, low impact, seen 2026-12-28 on GitHub's Ubuntu runner with Electron 46;
 - [A Mac update fetches the whole asar again](a-mac-update-fetches-the-whole-asar.md): the asar's part fixed in the build, checked 2026-12-26 on the released arm64 zips of 3.1.15 to 3.1.17: compressing it one packed file at a time takes an upda...
+- [A memory edited on two computers at once keeps one edit](a-memory-edited-on-two-computers-at-once-keeps-one-edit.md): open, seen in all five tries on two Macs sharing an iCloud Drive workspace, recorded 2026-12-29.
 - [A part the store took is not a record yet](a-part-the-store-took-is-not-a-record-yet.md): closed 2026-10-15.
 - [A project rename cut short leaves the old folder name behind](a-project-rename-cut-short-leaves-the-old-folder-name.md): open, low impact, found by reading and not reproduced.
+- [A project renamed on two computers at once loses its folder](a-project-renamed-on-two-computers-at-once-loses-its-folder.md): open, seen in two of five tries on two Macs sharing an iCloud Drive workspace, recorded 2026-12-29.
 - [A refused show leaves a page with no tab as a hidden tab](a-refused-show-leaves-a-tabless-page-a-hidden-tab.md): fixed, checked 2026-12-14.
 - [A reply that arrives twice](a-reply-that-arrives-twice.md): fixed in f35744340, checked 2026-10-02.
 - [A sandboxed tool reports the wrong cause](a-sandboxed-tool-reports-the-wrong-cause.md): two cases fixed, the rest listed below, checked 2026-12-15.

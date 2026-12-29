@@ -61,13 +61,15 @@ function leftIndex(releases: Release[], since: string | undefined) {
 }
 
 /**
- * A beta by its full version and number, so a beta of 2.0.1 never reads as
+ * A beta or alpha by its full version and number, so a beta of 2.0.1 never reads as
  * one of 2.0.0; any other build by its version.
  */
 export function versionLabel(version: string) {
-  const beta = /^(?<line>\d+\.\d+\.\d+)-beta\.(?<n>\d+)$/.exec(version)?.groups;
-  return beta?.line && beta.n
-    ? `${beta.line} beta ${beta.n}`
+  const early = /^(?<line>\d+\.\d+\.\d+)-(?<stage>alpha|beta)\.(?<n>\d+)$/.exec(
+    version,
+  )?.groups;
+  return early?.line && early.stage && early.n
+    ? `${early.line} ${early.stage} ${early.n}`
     : `Version ${version}`;
 }
 

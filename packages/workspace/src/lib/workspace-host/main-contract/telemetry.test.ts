@@ -1,8 +1,26 @@
 import { type CaptureContext } from "@instrument-org/shared";
+import {
+  buildExceptionEvent,
+  ForwardedException,
+  serializeError,
+} from "@instrument-org/shared/exceptions";
 import { describe, expect, it } from "vitest";
 
 import { servicesOverPort } from "../../../test/helpers/services-over-port";
 import { DocumentChangedError } from "../../document-changed-error";
+
+const CONTEXTS = {
+  app: {
+    channel: "latest",
+    flavor: "release",
+    packaged: true,
+    version: "3.2.0",
+  },
+  culture: { locale: "en-US", timeZone: "UTC" },
+  os: { arch: "arm64", platform: "darwin", version: "26.1" },
+  process: { rssMb: 400, uptimeMs: 1000 },
+  runtime: { chrome: "1", electron: "1", node: "1" },
+};
 
 /** An error of a class no registry knows, with a field of its own. */
 class QuotaError extends Error {
@@ -59,6 +77,47 @@ describe("what the host tells main about errors", () => {
       chatId: "chat-1",
       data: { reply: "[Function: reply]", tries: 2 },
     });
+  });
+
+  it("captures an error the agent's shell sent as that error, thrown in the shell", async () => {
+    const captured: unknown[] = [];
+    const { telemetry } = servicesOverPort({
+      telemetry: {
+        captureException: (error) => {
+          captured.push(error);
+        },
+      },
+    });
+    const sent = new ForwardedException(
+      serializeError(
+        new TypeError("x is not a function", {
+          cause: new QuotaError("over the day's quota"),
+        }),
+      ),
+      "bash-worker",
+    );
+
+    telemetry.captureException(sent, { handled: false });
+
+    await expect.poll(() => captured.length).toBe(1);
+    const eventOf = (error: unknown) =>
+      buildExceptionEvent(error, {
+        breadcrumbs: [],
+        contexts: CONTEXTS,
+        defaultArea: "workspace",
+        paths: {},
+      });
+    const event = eventOf(captured[0]);
+    expect(event).toMatchObject({
+      exceptions: [
+        { data: { code: "QUOTA" }, type: "QuotaError" },
+        { type: "TypeError", value: "x is not a function" },
+      ],
+      process: "bash-worker",
+    });
+    // The problem it is filed under is the one its own stack names.
+    expect(event.fingerprint).toBe(eventOf(sent).fingerprint);
+    expect(event.exceptions.at(-1)?.rawStack).toBe(sent.serialized.stack);
   });
 
   it("reports an error no one sees in main as it was thrown, with where it happened", async () => {

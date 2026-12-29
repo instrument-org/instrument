@@ -12,6 +12,7 @@ import { BAR_MOTION } from "@/client/lib/motion";
 import { usePageHeldThroughFold } from "@/client/lib/page-height-hold";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { isChatTab } from "@/shared/window/tab-model";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { useContext, useEffect, useEffectEvent } from "react";
 
@@ -93,7 +94,7 @@ export function useSiteSignIn({
   askedIn: ChatId | undefined;
   /**
    * A group's tab the sign-in page opens beside, on the other side of its
-   * group, and never in a tab already on the site: one signed in as another
+   * group unless a chat is up there, and never in a tab already on the site: one signed in as another
    * account of the service is no place to add one.
    */
   beside?: string | undefined;
@@ -180,10 +181,16 @@ export function useSiteSignIn({
         return;
       }
       if (beside !== undefined) {
+        // Across from the page, unless a chat is up there: then right after
+        // the page, so the chat stays in view.
+        const across = windowTabs.besideOf(beside);
         opened(
-          appWindow?.openPage(signInPage, {
-            from: { kind: "besideTab", tab: beside },
-          }),
+          appWindow?.openPage(
+            signInPage,
+            across !== undefined && isChatTab(across)
+              ? { from: { kind: "tab", tab: beside }, gesture: "newTab" }
+              : { from: { kind: "besideTab", tab: beside } },
+          ),
           { loadsSignIn: true },
         );
         return;

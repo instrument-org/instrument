@@ -418,6 +418,21 @@ function emit<K extends keyof GuestEventMap>(
   }
 }
 
+/** Takes main's word of a popup's state, saying what changed in it that no event of the page's says. */
+function noteState(popup: Popup, state: PopupState) {
+  const was = popup.state;
+  popup.state = state;
+  if (was.zoom !== state.zoom) {
+    emit(popup, "zoom-set", {});
+  }
+  if (
+    was.canGoBack !== state.canGoBack ||
+    was.canGoForward !== state.canGoForward
+  ) {
+    emit(popup, "steps-set", {});
+  }
+}
+
 function popupHandle(
   targetId: BrowserTargetId,
   current: () => Popup | undefined,
@@ -567,7 +582,7 @@ export function initPopupPool(): () => void {
           if (!popup) {
             continue;
           }
-          popup.state = state;
+          noteState(popup, state);
           if (event?.name === "focus" || event?.name === "blur") {
             hearPopupKeyboard(popup.element, event);
           } else if (event) {

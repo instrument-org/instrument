@@ -3,6 +3,7 @@ import { onTestFinished, expect, it, vi } from "vitest";
 
 import {
   claimPopupSlot,
+  getPopup,
   getPopupElement,
   initPopupPool,
   picturePopupsBehind,
@@ -24,7 +25,7 @@ const page = vi.hoisted(() => ({
   /** What the page looks like, which its next picture is of. */
   looks: "opened",
   place: vi.fn(() => Promise.resolve()),
-  tell: (_event: unknown): void => undefined,
+  tell: (_event: unknown, _state?: object): void => undefined,
 }));
 
 vi.mock("@/client/rpc/main-client", () => ({
@@ -36,10 +37,10 @@ vi.mock("@/client/rpc/main-client", () => ({
             Promise.resolve(
               new ReadableStream({
                 start: (stream) => {
-                  page.tell = (event) => {
+                  page.tell = (event, changed) => {
                     stream.enqueue({
                       event,
-                      state,
+                      state: { ...state, ...changed },
                       targetId,
                     });
                   };
@@ -154,4 +155,20 @@ it("leaves the page live under a layer that is mounted but clear, as the zoom pi
     ]);
   });
   expect(cover.style.display).toBe("none");
+});
+
+it("says the page's zoom and its steps moved, which no event of the page's does", async () => {
+  await showPopup();
+  const heard: string[] = [];
+  getPopup(targetId)?.on("zoom-set", () => {
+    heard.push(`zoom ${getPopup(targetId)?.zoom()}`);
+  });
+  getPopup(targetId)?.on("steps-set", () => {
+    heard.push("steps");
+  });
+  page.tell(null, { zoom: 1.25 });
+  page.tell(null, { canGoBack: true, zoom: 1.25 });
+  await vi.waitFor(() => {
+    expect(heard).toEqual(["zoom 1.25", "steps"]);
+  });
 });

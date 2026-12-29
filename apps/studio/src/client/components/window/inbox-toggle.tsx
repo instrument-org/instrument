@@ -75,27 +75,34 @@ function useSidebarErrorCount(): number {
  * Puts the sidebar of tab groups away and brings it back. While it is away
  * the button has one dot for what waits in it, in the color that thing has
  * there. Two things can share a color, so its tooltip says which. In
- * developer mode it also counts the app's errors, at its lower left, clear of
- * the dot. On a Mac a press on it that moves moves the window, as the strip
+ * developer mode the app's errors turn the dot red where nothing else waits,
+ * so they never hide a chat that needs the person, and the tooltip counts them
+ * either way. On a Mac a press on it that moves moves the window, as the strip
  * around it does.
  */
 function InboxToggle() {
   const [isOpen, setOpen] = useAtom(sidebarOpenAtom);
   const alert = useSidebarAlert(useNeedInSidebar());
-  const waiting = isOpen || !alert ? undefined : ALERTS[alert];
-  const action = isOpen ? "Hide the sidebar" : "Show the sidebar";
-  const label = waiting ? `${action} · ${waiting.words}` : action;
   const errorCount = useSidebarErrorCount();
-  const showsErrors = !isOpen && errorCount > 0;
+  const waiting = [
+    ...(alert ? [ALERTS[alert]] : []),
+    ...(errorCount > 0
+      ? [
+          {
+            dot: "stopped" as const,
+            words: `${errorCount} ${errorCount === 1 ? "error" : "errors"}`,
+          },
+        ]
+      : []),
+  ];
+  const label = isOpen
+    ? "Hide the sidebar"
+    : ["Show the sidebar", ...waiting.map(({ words }) => words)].join(" · ");
   const windowDrag = useWindowDragPress();
   return (
     <ToolbarTooltip chord="toggleSidebar" label={label}>
       <Button
-        aria-label={
-          showsErrors
-            ? `${label}, ${errorCount} ${errorCount === 1 ? "error" : "errors"}`
-            : label
-        }
+        aria-label={label}
         className="relative size-7 shrink-0 rounded-md text-muted-foreground/70"
         data-sidebar-toggle=""
         onClick={(event) => {
@@ -108,13 +115,12 @@ function InboxToggle() {
         size="icon"
         variant="ghost-toolbar"
       >
-        <IconWithDot dot={waiting?.dot} hasHalo shape="sidebar" size={16} />
-        {showsErrors && (
-          // Its right end stays put, so a longer count grows away from the dot.
-          <span className="pointer-events-none absolute right-3.5 bottom-0 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-warning-500 px-0.75 text-[9px] leading-none font-bold text-white tabular-nums ring-2 ring-background">
-            {errorCount}
-          </span>
-        )}
+        <IconWithDot
+          dot={isOpen ? undefined : waiting[0]?.dot}
+          hasHalo
+          shape="sidebar"
+          size={16}
+        />
       </Button>
     </ToolbarTooltip>
   );

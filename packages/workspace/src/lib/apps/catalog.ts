@@ -999,13 +999,12 @@ export function catalogEndpointNeedsClient(endpoint: string): boolean {
   );
 }
 
-/** Whether the directory lists an MCP server at this endpoint as one that signs in with Instrument's client metadata document. */
-export function catalogEndpointReadsClientDocument(endpoint: string): boolean {
+/** Whether the directory lists an MCP server at exactly this endpoint. */
+export function catalogListsMcpServer(endpoint: string): boolean {
   return getAppCatalog().some((entry) =>
     entry.interfaces.some(
       (surface) =>
-        surface.clientDocument === true &&
-        sameEndpoint(endpoint, surface.endpoint),
+        surface.format === "mcp" && sameEndpoint(endpoint, surface.endpoint),
     ),
   );
 }

@@ -5,7 +5,6 @@ import { APP_NAME, PORTS } from "@instrument-org/shared";
 import { noop } from "radashi";
 import { z } from "zod";
 
-import { catalogEndpointReadsClientDocument } from "../../src/lib/apps/catalog";
 import {
   createMcpOAuthProvider,
   type McpOAuthStore,
@@ -61,7 +60,6 @@ export async function trySignIn(
     return response;
   });
   const provider = createMcpOAuthProvider({
-    listedForDocument: catalogEndpointReadsClientDocument(endpoint),
     openAuthorization: (page) => {
       approvalPage = page;
     },

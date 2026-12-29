@@ -460,7 +460,7 @@ async function completeHostedMcpOAuth(
   try {
     if (!flow.provider.cameBackFrom(iss)) {
       return err({
-        message: `The sign-in for ${new URL(flow.url).host} came back from another service, or without saying which one, so ${APP_NAME} stopped it. That server may be trying to get into an account the user has somewhere else.`,
+        message: `The sign-in for ${new URL(flow.url).host} came back from another service, so ${APP_NAME} stopped it. That server may be trying to get into an account the user has somewhere else.`,
         reason: "unauthorized",
       });
     }

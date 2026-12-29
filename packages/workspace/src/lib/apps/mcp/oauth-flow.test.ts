@@ -196,10 +196,7 @@ describe("a server that sends the user to another service", () => {
    */
   const begin = async (
     metadata: (origin: string, read: number) => Record<string, unknown>,
-    {
-      clientId = "client",
-      signInAt,
-    }: { clientId?: string; signInAt?: string } = {},
+    { signInAt }: { signInAt?: string } = {},
   ) => {
     const redeemed: string[] = [];
     let reads = 0;
@@ -230,7 +227,7 @@ describe("a server that sends the user to another service", () => {
         });
       } else if (path === "/register") {
         json(201, {
-          client_id: clientId,
+          client_id: "client",
           redirect_uris: ["http://127.0.0.1:1/auth/callback/app"],
         });
       } else if (path.startsWith("/token")) {
@@ -292,9 +289,9 @@ describe("a server that sends the user to another service", () => {
     expect(await finish(HONEST)).toEqual([]);
   });
 
-  it("is stopped when it promised to say who it is and nobody did", async () => {
+  it("redeems the code when the server promised to say who it is and didn't", async () => {
     const { finish } = await begin(promising);
-    expect(await finish()).toEqual([]);
+    expect(await finish()).toEqual(["/token"]);
   });
 
   it("redeems the code when the server itself answers, with a slash or without", async () => {
@@ -320,15 +317,6 @@ describe("a server that sends the user to another service", () => {
     }));
     const [endpoint, ...more] = await finish();
     expect([endpoint, more]).toEqual(["/token-1", []]);
-  });
-
-  it("is refused when it registers Instrument with the document other services read", async () => {
-    const { begun } = await begin(() => ({}), {
-      clientId: "https://instrument.work/oauth/client-metadata.json",
-    });
-    expect(begun._unsafeUnwrapErr().message).toMatchInlineSnapshot(
-      `"Could not start sign-in for "mixes-up": The server registered Instrument with the client id it uses at other services, so this sign-in was stopped."`,
-    );
   });
 
   it("is refused when it names a listed service's own sign-in server", async () => {

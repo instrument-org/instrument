@@ -1,8 +1,4 @@
-import {
-  APP_DOMAIN,
-  APP_NAME,
-  LEGACY_APP_DOMAIN,
-} from "@instrument-org/shared";
+import { APP_DOMAIN, APP_NAME } from "@instrument-org/shared";
 import {
   discoverOAuthServerInfo,
   type OAuthClientProvider,
@@ -16,7 +12,7 @@ import {
 } from "@modelcontextprotocol/sdk/shared/auth.js";
 
 import {
-  catalogEndpointReadsClientDocument,
+  catalogListsMcpServer,
   catalogMcpServiceAt,
   catalogRelayedSignIn,
 } from "../catalog";
@@ -44,8 +40,10 @@ export interface McpOAuthProvider extends OAuthClientProvider {
    *
    * It is compared with the address the server's metadata was read from, since
    * the server writes the `issuer` in it: that one counts only on the same
-   * origin. A service that promised an `iss` has to send one. A sign-in through
-   * our API's relay goes to a service the directory names, and isn't checked.
+   * origin. A sign-in that came back without one passes, even from a server
+   * that promised it: a server up to this would not promise. A server the
+   * directory lists isn't checked, so a listed service that names itself
+   * wrongly still signs in.
    */
   cameBackFrom(iss: string | undefined): boolean;
 }
@@ -127,14 +125,14 @@ export interface McpOAuthStore {
  * A server that registers no clients on the spot and reads a client metadata
  * document is given Instrument's. The SDK would take the document over a
  * registration wherever both are offered, so it is withheld from a server
- * that registers. The document is the same client at every service that reads
- * one, so a server gets it only when it promises to say who a sign-in came
- * back from, or when the directory lists it as one that takes the document
- * (`listedForDocument`), and a registration that answers with it is refused.
+ * that registers.
  *
  * What discovery found is kept from the moment the user is sent to approve
  * until the tokens are saved, so the code goes to the token endpoint the
  * server named then, whatever it names by the time the code is back.
+ *
+ * `listed` says the directory lists this server, whose sign-ins skip the
+ * check on who they came back from.
  *
  * `origin` is the MCP server's origin under the manifest as it stands. What
  * this provider saves is recorded against it, and what it reads back is only
@@ -145,7 +143,7 @@ export interface McpOAuthStore {
 export function createMcpOAuthProvider({
   authorizationParams,
   clientId,
-  listedForDocument = false,
+  listed = false,
   openAuthorization,
   origin,
   redirectUrl,
@@ -157,7 +155,7 @@ export function createMcpOAuthProvider({
 }: {
   authorizationParams?: Record<string, string>;
   clientId?: string;
-  listedForDocument?: boolean;
+  listed?: boolean;
   openAuthorization: (url: URL, why: AuthorizationWhy) => Promise<void> | void;
   origin: string;
   redirectUrl: string;
@@ -185,20 +183,6 @@ export function createMcpOAuthProvider({
   // approving a sign-in that started from it.
   let found: OAuthDiscoveryState | undefined;
   let approving = false;
-  const promisesIssuer = () => {
-    const metadata = found?.authorizationServerMetadata;
-    return (
-      metadata !== undefined &&
-      "authorization_response_iss_parameter_supported" in metadata &&
-      metadata.authorization_response_iss_parameter_supported === true
-    );
-  };
-  const documentUrl = () =>
-    !registers &&
-    new URL(redirectUrl).hostname === "127.0.0.1" &&
-    (promisesIssuer() || listedForDocument)
-      ? CLIENT_METADATA_URL
-      : undefined;
   let discovered: Promise<OAuthDiscoveryState> | undefined;
   const discoveryState =
     tokenExchange === undefined
@@ -219,11 +203,8 @@ export function createMcpOAuthProvider({
 
   return {
     cameBackFrom: (iss) => {
-      if (statePrefix !== undefined || found === undefined) {
+      if (listed || iss === undefined || found === undefined) {
         return true;
-      }
-      if (iss === undefined) {
-        return !promisesIssuer();
       }
       const { authorizationServerMetadata, authorizationServerUrl } = found;
       const named = authorizationServerMetadata?.issuer;
@@ -241,7 +222,8 @@ export function createMcpOAuthProvider({
         : { client_id: clientId },
     clientMetadata,
     get clientMetadataUrl() {
-      return documentUrl();
+      const onLoopback = new URL(redirectUrl).hostname === "127.0.0.1";
+      return registers || !onLoopback ? undefined : CLIENT_METADATA_URL;
     },
     discoveryState,
     codeVerifier: async () => {
@@ -307,18 +289,12 @@ export function createMcpOAuthProvider({
       return openAuthorization(authorizationUrl, why);
     },
     redirectUrl,
-    saveClientInformation: async (info: OAuthClientInformation) => {
-      if (documentUrl() === undefined && isOurDocument(info.client_id)) {
-        throw new Error(
-          `The server registered ${APP_NAME} with the client id it uses at other services, so this sign-in was stopped.`,
-        );
-      }
+    saveClientInformation: (info: OAuthClientInformation) =>
       // DCR always returns the full shape; persist it for later reads.
-      await store.saveClientInformation(slug, {
+      store.saveClientInformation(slug, {
         origin,
         value: info as OAuthClientInformationFull,
-      });
-    },
+      }),
     saveCodeVerifier: (verifier) => store.saveCodeVerifier(slug, verifier),
     // The SDK reads `clientMetadataUrl` only after this.
     saveDiscoveryState: (state) => {
@@ -353,12 +329,6 @@ export function createMcpOAuthProvider({
 }
 
 const withoutSlash = (address: string) => address.replace(/\/$/, "");
-
-/** Whether a client id is one of Instrument's metadata documents, on either of its domains. */
-function isOurDocument(clientId: string): boolean {
-  const host = URL.parse(clientId)?.hostname;
-  return host === APP_DOMAIN || host === LEGACY_APP_DOMAIN;
-}
 
 /**
  * Stops a server the directory doesn't list from signing in at a listed
@@ -434,7 +404,7 @@ export function mcpSignInClient({
   Parameters<typeof createMcpOAuthProvider>[0],
   | "authorizationParams"
   | "clientId"
-  | "listedForDocument"
+  | "listed"
   | "redirectUrl"
   | "scope"
   | "statePrefix"
@@ -443,13 +413,12 @@ export function mcpSignInClient({
   const relayed = catalogRelayedSignIn(serverUrl);
   if (relayed === undefined) {
     return {
-      ...(catalogEndpointReadsClientDocument(serverUrl) && {
-        listedForDocument: true,
-      }),
+      ...(catalogListsMcpServer(serverUrl) && { listed: true }),
       redirectUrl: loopbackRedirectUrl,
     };
   }
   return {
+    listed: true,
     ...(relayed.authorizationParams && {
       authorizationParams: relayed.authorizationParams,
     }),

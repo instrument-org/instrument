@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-import { catalogEndpointReadsClientDocument } from "./catalog";
 import { packageName } from "./manifest";
 import { readBodyCapped } from "./request";
 
@@ -17,10 +16,9 @@ const CHECK_TIMEOUT_MS = 8000;
 /**
  * Whether a hosted MCP server's sign-in lets a client introduce itself, which
  * is the only kind the sign-in card can be: `registers` when its
- * authorization server publishes a registration endpoint or can be given
- * Instrument's client metadata document (oauth-provider.ts says when),
- * `needs-client` when it publishes metadata with neither (only clients the
- * vendor issued ahead of time sign in), `open` when the server answers without any sign-in.
+ * authorization server publishes a registration endpoint or reads a client
+ * metadata document, `needs-client` when it publishes metadata with neither
+ * (only clients the vendor issued ahead of time sign in), `open` when the server answers without any sign-in.
  */
 export async function mcpSignInSupport(
   url: string,
@@ -69,9 +67,7 @@ export async function mcpSignInSupport(
     return "unknown";
   }
   return typeof metadata["registration_endpoint"] === "string" ||
-    (metadata["client_id_metadata_document_supported"] === true &&
-      (metadata["authorization_response_iss_parameter_supported"] === true ||
-        catalogEndpointReadsClientDocument(url)))
+    metadata["client_id_metadata_document_supported"] === true
     ? "registers"
     : "needs-client";
 }

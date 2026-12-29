@@ -3,6 +3,7 @@ import { MessageChannel, type MessagePort } from "node:worker_threads";
 
 import { HostStartSchema } from "../../lib/workspace-host/protocol";
 import { runHost } from "../../lib/workspace-host/run-host";
+import { type CrashPoint } from "./crash-points";
 
 /**
  * The entry of the workspace's host in a plain Node process of its own, for
@@ -22,6 +23,7 @@ export interface PortMessage {
 
 /** What the test's process sends this one. */
 export type ToHostChild =
+  | { point: CrashPoint; type: "crash-at" }
   | { grant: unknown; port: number; type: "grant" }
   | PortMessage;
 
@@ -54,6 +56,11 @@ runHost<MessagePort>({
     process.on("message", (message: ToHostChild) => {
       if (message.type === "message") {
         ports.get(message.port)?.postMessage(message.data);
+        return;
+      }
+      if (message.type === "crash-at") {
+        // Heard where `crash-points.ts` was loaded first.
+        process.emit("crash-at" as never, message.point as never);
         return;
       }
       const { grant, port } = message;

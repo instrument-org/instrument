@@ -101,6 +101,8 @@ When a run ends:
 
 [`host-ends.test.ts`](../../apps/studio/src/electron-main/lib/host-ends.test.ts) kills a host in a process of its own at each step of a person's send, a scheduled run and an app sign-in, and reads what the person has once the next run is up. Add a step there when one of the three gains one.
 
+[`host-crashes.test.ts`](../../apps/studio/src/electron-main/lib/host-crashes.test.ts) kills it at seeded moments, partway through a write included, while chats of every kind go on, and checks after each what the person has. It runs a few seeds; its header says how to run hundreds, which a change to sending, stopping, settling a cut-off turn or the records' writes should have.
+
 ## Quit
 
 The quit stops the host stage by stage, each stage bounded by its own deadline, so a host that does not answer holds up none of what follows (`workspaceQuitStages` in [`quit-workspace.ts`](../../apps/studio/src/electron-main/lib/quit-workspace.ts)):

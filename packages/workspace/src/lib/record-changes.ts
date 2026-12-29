@@ -30,6 +30,8 @@ export type RecordChange =
 
 /** One change to one chat. */
 export interface RecordChanged {
+  /** Set when another device wrote the message, and its files brought it here. */
+  arrived?: true;
   id: ChatId;
   kind: RecordChange;
   /**
@@ -63,15 +65,16 @@ export function recordChanged(
 
 /**
  * Says that a message of a transcript, or one of its parts, changed, naming
- * the message and whether it was taken out, and with `live` that the change
- * was to the running turn's memory alone. A `live` change leaves the chat's
+ * the message and whether it was taken out, with `arrived` that another
+ * device wrote it, and with `live` that the change was to the running turn's
+ * memory alone. A `live` change leaves the chat's
  * generation where it was: what is kept by it is derived from written
  * records, as the index keeps it under a stamp of the files.
  */
 export function recordMessageChanged(
   id: ChatId,
   message: NonNullable<RecordChanged["message"]>,
-  { live = false }: { live?: boolean } = {},
+  { arrived = false, live = false }: { arrived?: boolean; live?: boolean } = {},
 ): void {
   if (!live) {
     bumpChatGeneration(id, message.sessionId);
@@ -80,6 +83,7 @@ export function recordMessageChanged(
     id,
     kind: "messages",
     message,
+    ...(arrived && { arrived: true as const }),
     ...(live && { live: true as const }),
   });
 }

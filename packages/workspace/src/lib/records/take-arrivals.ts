@@ -48,7 +48,7 @@ async function takeArrival(arrival: Arrival): Promise<void> {
     return;
   }
   for (const message of arrival.messages) {
-    recordMessageChanged(chat, message);
+    recordMessageChanged(chat, message, { arrived: true });
   }
   if (arrival.new || arrival.session) {
     recordChanged(chat, "session");

@@ -2,7 +2,15 @@ import { AIGatewayModelURI, fetchModel } from "@instrument-org/ai-gateway";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { type WorkspaceActorRef } from "../../machines/workspace";
 import { publisher } from "../../rpc/publisher";
@@ -11,9 +19,24 @@ import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor, writtenIn } from "../../test/helpers/chat-task";
+import { deviceAskOfTaskAsk } from "../../schemas/task-ask";
+import { ChatWrites } from "../chat-writes";
+import { chatRecords } from "../records/chat-records";
+import { logFileName } from "../records/file-names";
+import { recordLine } from "../records/record";
+import {
+  startRecordArrivals,
+  stopRecordArrivals,
+} from "../records/take-arrivals";
+import {
+  DEVICE_B,
+  header,
+  messageRecord,
+  userMessage,
+} from "../records/test-records";
 import { setChatModel } from "../chat-settings";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
-import { sessionOfChat } from "../record-folders";
+import { chatDir, sessionOfChat } from "../record-folders";
 import { setWorkspaceActorRef } from "../workspace-actor-ref";
 import {
   chatById,
@@ -339,6 +362,55 @@ describe("a chat that settles with nothing new in it", () => {
       notice: { by: "app", wakesChat: false },
       sessionId: taskSession,
     });
+    await settledDown();
+
+    expect(settlesOf(chatId)).toHaveLength(1);
+    expect((await chatById(chatId))?.unread).toBe(false);
+  });
+
+  // The other computer's own messages arrive here while its task runs, and
+  // it is the one that wakes the chat with what the task found.
+  it("is not settled by a task run here for another computer's chat", async () => {
+    const { chatId, own, taskSession } = await settledChatWithTask();
+    const { chatsDir } = getWorkspaceConfig();
+    const here = chatRecords().device;
+    const arrivals = await startRecordArrivals({ chatsDir, device: here });
+    onTestFinished(stopRecordArrivals);
+    const asked = await ChatWrites.deviceAsk(
+      chatId,
+      own,
+      deviceAskOfTaskAsk({
+        ask: "ask-1",
+        at: new Date(),
+        brief: "Audit the vault",
+        device: here,
+        forkedAt: StoreId.newMessageId(),
+        from: DEVICE_B,
+        handle: "t1",
+        id: taskSession,
+        status: "taken",
+        title: "Audit the vault",
+      }),
+    );
+    expect(asked.isOk()).toBe(true);
+    alive.add(taskSession);
+    const arrived = StoreId.newMessageId();
+    const heard: unknown[] = [];
+    onTestFinished(
+      publisher.subscribe("record.changed", ({ message }) => {
+        heard.push(message?.id);
+      }),
+    );
+    await fs.promises.writeFile(
+      path.join(chatDir(chatId), logFileName(own, DEVICE_B, 1)),
+      recordLine(header(0, { chat: chatId, device: DEVICE_B, id: own })) +
+        recordLine(messageRecord(1, userMessage(own, arrived, new Date()))),
+    );
+    await arrivals.look();
+    expect(heard).toContain(arrived);
+
+    alive.delete(taskSession);
+    publisher.publish("session.done", { id: chatId, sessionId: taskSession });
     await settledDown();
 
     expect(settlesOf(chatId)).toHaveLength(1);

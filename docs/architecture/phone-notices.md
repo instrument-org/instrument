@@ -4,7 +4,7 @@ How a computer tells the person's iPhone that a chat is done or waits on them, w
 
 ## The path
 
-1. A chat comes to rest, or one of its tasks puts up a card, and [`agent-completion-notifications.ts`](../../apps/studio/src/electron-main/lib/agent-completion-notifications.ts) picks what the phone is told (`phoneNotice`): the line of a card the chat waits on, or its reply. A card is told of once.
+1. A chat comes to rest, or one of its tasks puts up a card, and [`agent-completion-notifications.ts`](../../apps/studio/src/electron-main/lib/agent-completion-notifications.ts) picks what the phone is told (`phoneNotice`): the line of a card the chat waits on, or its reply. A card is told of once. A task run for a chat on another computer says nothing of the chat here: that computer wakes the chat with what the task found, and tells the phone once the chat is done.
 2. [`phone-notices.ts`](../../apps/studio/src/electron-main/lib/phone-notices.ts) decides when, and saves a `Notice` record through the Mac bridge's `saveNotice` ([`cloudkit/notice.m`](../../apps/studio/native/mac-helper/cloudkit/notice.m)) to the person's private CloudKit database, in the container `iCloud.com.oldhabit.instrument`.
 3. The iPhone app has a CloudKit subscription to `Notice` with a visible alert, so Apple's servers push it and iOS shows it. A tap opens the chat. The person chooses in the phone's Settings between every notice, only those that need them (by the record's `kind`), and none; the choice is which subscription exists, so it covers every device on their iCloud account.
 

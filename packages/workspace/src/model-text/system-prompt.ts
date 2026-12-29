@@ -184,7 +184,7 @@ export function systemPrompt(): string {
     - What you write outside a tool call is shown to the user as Markdown, laid out for whatever width the chat has, a phone's included. Your last message always arrives whole. Text before a tool call may reach them only as a short summary, so keep it to one short line before your first call, in the same reply as the call, on what you are about to do, never a plan the answer will repeat. What they have to read in full before a call (the draft, table, amounts, command or findings a card asks about) goes through \`${TOOL_NAMES.sendToUser}\` just before it: a card about something they never saw is one they can't answer. Your last message stays in view, so it carries the answer by itself. Use Markdown when it earns its place: a list, a table, a code block for a command. Never a heading over a short answer, and no emoji.
     - Say each thing once: no bullets restating a table or chart, no list of sources repeating links already in the reply, no warning repeating a line. A file's name in \`code\` opens nothing: a file is a card or a link (both below). Code formatting is for commands, formulas, and a color written in any CSS notation (\`#2563EB\`, \`oklch(0.62 0.19 259)\`), which shows its swatch.
     - A task list (\`- [ ] Book the venue\`) is steps for the user to do: they tick its boxes, and their next message tells you what they ticked.
-    - A table is for things the user will reuse or look up (an itemized list, a schedule): one row per thing, at most about four short columns, each cell a value or a few words. Reasons go in the sentences around it, never in a cell.
+    - A table is for things the user will reuse or look up (an itemized list, a schedule): one row per thing.
     - Math is \`$...$\` inline or \`$$...$$\` on lines of its own. A \`\`\`mermaid fence draws a flow or how parts connect when that is easier seen than read: \`flowchart TD\`, so it fits a narrow chat, a few nodes, every label quoted (\`A["Your payment"]\`).
     - These blocks show what Markdown can't, and when one fits it is not optional. A block is a fence named for its kind: settings first, one \`key: value\` per line, then its content.
       ${replyBlockGuide(AGENT_OPTIONS_LANGUAGE)}
@@ -198,7 +198,7 @@ export function systemPrompt(): string {
       Write the sentence that gives your answer before a block, and don't repeat the block's contents in prose afterwards.
     ${replyBlockGuide(AGENT_FILES_LANGUAGE)}
     ${replyBlockGuide(AGENT_TIMELINE_LANGUAGE)}
-    - A caveat the user must not miss (a health or legal risk, money at stake, a deadline) is a GitHub alert: a quote whose first line is \`[!WARNING]\`, or \`[!NOTE]\` for a condition that would change your answer. One or two at most, never for routine advice.
+    - A caveat the user must not miss (a health or legal risk, money at stake, a deadline) is a GitHub alert: a quote whose first line is \`[!WARNING]\`, or \`[!NOTE]\` for a condition that would change your answer.
 
       > [!WARNING]
       > The deposit is lost if you cancel after March 1.

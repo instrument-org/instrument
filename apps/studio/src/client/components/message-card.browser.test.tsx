@@ -116,7 +116,7 @@ test("a reply's message fence stands in its words as a card", async () => {
     - paragraph: Hi Marcy, The dishwasher has been out for two weeks now. Could someone come by this week? Thanks, Casey
     - button "Copy body"
     - button "Copy"
-    - button "Send""
+    - button "Share""
   `);
 });
 
@@ -771,13 +771,37 @@ describe("an email card in a chat's own reply", () => {
     await expect
       .element(screen.getByRole("menuitem", { name: /Share/ }))
       .toBeVisible();
-    await expect
-      .element(screen.getByRole("menuitem", { name: /Open in/ }).first())
-      .toBeVisible();
+    expect(
+      screen
+        .getByRole("menuitem")
+        .elements()
+        .map((item) => item.textContent),
+    ).toEqual(["Send now", "Share…"]);
     await userEvent.click(screen.getByRole("menuitem", { name: "Send now" }));
     expect(value.press).toHaveBeenLastCalledWith(
       expect.objectContaining({ action: "Send now" }),
     );
+  });
+
+  test.each([
+    ["message: WhatsApp message\nvia: WhatsApp", "WhatsApp message"],
+    ["message: support reply\nvia: Zendesk", "Zendesk support reply"],
+    ["message: post\nvia: X", "X post"],
+  ])("%j heads the card %s", async (header, head) => {
+    const screen = await renderInBrowser(
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={sends()}>
+          <AssistantMessage
+            chatId={chatId}
+            part={textPart(
+              `\`\`\`message\n---\n${header}\nto: Maya\n---\nRunning late\n\`\`\``,
+            )}
+          />
+        </MessageCardSendsContext>
+      </div>,
+    );
+
+    await expect.element(screen.getByText(`${head} to Maya`)).toBeVisible();
   });
 
   test("with an empty list of buttons, it only copies", async () => {

@@ -97,7 +97,7 @@ export function messageActionModelNote({
   if (data === undefined) {
     return "";
   }
-  const what = WHAT[data.kind];
+  const what = data.called ?? WHAT[data.kind];
   const { from, link } = whereFrom(data);
   const ask =
     data.kind === "email"

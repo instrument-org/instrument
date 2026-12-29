@@ -1067,6 +1067,8 @@ export namespace SessionMessageDataPart {
   export const MessageSendDataPartSchema = z.object({
     bcc: z.string().optional(),
     body: z.string(),
+    /** What the agent calls it, where that is more than its kind. */
+    called: z.string().optional(),
     card: z.object({
       fence: z.number().int().nonnegative(),
       messageId: StoreId.MessageSchema,

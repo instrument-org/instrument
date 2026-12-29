@@ -7,7 +7,7 @@ import {
   AGENT_PALETTE_LANGUAGE,
   AGENT_TIMELINE_LANGUAGE,
 } from "../constants";
-import { MESSAGE_FIELDS, MESSAGE_KINDS } from "./parse-message";
+import { MESSAGE_FIELDS } from "./parse-message";
 
 /**
  * A setting a block reads from a `key: value` line at its top. `values` lists
@@ -34,11 +34,7 @@ export const REPLY_BLOCKS = {
   [AGENT_FILES_LANGUAGE]: { aliases: [], settings: [] },
   [AGENT_MESSAGE_LANGUAGE]: {
     aliases: [],
-    settings: MESSAGE_FIELDS.map((key) =>
-      key === "message" || key === "kind"
-        ? { key, values: MESSAGE_KINDS }
-        : { key },
-    ),
+    settings: MESSAGE_FIELDS.map((key) => ({ key })),
   },
   [AGENT_TIMELINE_LANGUAGE]: { aliases: [], settings: [] },
   [AGENT_OPTIONS_LANGUAGE]: {

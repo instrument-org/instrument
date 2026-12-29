@@ -6,12 +6,13 @@ import { parse as parseYaml } from "yaml";
 import { AGENT_MESSAGE_LANGUAGE } from "../constants";
 
 /**
- * What a message is for, which decides what the card offers: an email opens
- * in a mail app with its subject, a prompt starts a new chat (or, with a
+ * What a message is for, which decides what the card offers: an email has a
+ * subject and leads with a draft, a prompt starts a new chat (or, with a
  * `to`, is copied for another app's agent), anything else is copied or
- * shared. A build that does not know a kind reads it as `other`.
+ * shared. The agent's own words for a message ("WhatsApp message") are read
+ * as the kind they end in, and otherwise as `other`.
  */
-export const MESSAGE_KINDS = [
+const MESSAGE_KINDS = [
   "email",
   "text",
   "chat",
@@ -38,6 +39,8 @@ export interface MessageDraft {
    */
   together?: string[];
   body: string;
+  /** What the agent calls it, where that is more than its kind: "WhatsApp message". */
+  called?: string;
   kind: MessageKind;
   subject?: string;
   /** Who it goes to, as written: a name, an address, or both. */
@@ -112,9 +115,11 @@ export function parseMessage(source: string): MessageDraft {
   const text = source.replaceAll("\r\n", "\n").replace(/^\n+/, "");
   const { body, fields } = splitHeaders(text);
   const subject = fields.subject;
+  const written = fields.message ?? fields.kind;
   return {
     body: body.trim(),
-    kind: kindOf(fields.message ?? fields.kind, subject),
+    kind: kindOf(written, subject),
+    ...(written && !namedKind(written) ? { called: written } : {}),
     ...(fields.actions ? { actions: fields.actions } : {}),
     ...(subject ? { subject } : {}),
     ...(fields.to ? { to: fields.to } : {}),
@@ -205,13 +210,29 @@ function kindOf(
   written: string | undefined,
   subject: string | undefined,
 ): MessageKind {
-  const kind = written?.toLowerCase();
-  const known = MESSAGE_KINDS.find((candidate) => candidate === kind);
-  if (known) {
-    return known;
+  const named = namedKind(written);
+  if (named) {
+    return named;
   }
-  return subject ? "email" : "other";
+  const last = /[a-z]+$/i.exec(written ?? "")?.[0].toLowerCase();
+  const ending = last === undefined ? undefined : KIND_ENDINGS.get(last);
+  return ending ?? (subject ? "email" : "other");
 }
+
+/** The kind a header names outright, however it is capitalized. */
+function namedKind(written: string | undefined): MessageKind | undefined {
+  const kind = written?.toLowerCase();
+  return MESSAGE_KINDS.find((candidate) => candidate === kind);
+}
+
+/** The kind a message is by the last word of what the agent calls it. */
+const KIND_ENDINGS: ReadonlyMap<string, MessageKind> = new Map([
+  ["comment", "comment"],
+  ["email", "email"],
+  ["message", "chat"],
+  ["post", "post"],
+  ["text", "text"],
+]);
 
 // A value YAML reads differently from its text: quoted, a list, a map, a
 // block, or empty with the value on the lines under it.

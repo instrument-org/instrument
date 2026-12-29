@@ -82,26 +82,10 @@ const openExternalLink = base
     }
   });
 
-const SendTargetSchema = z.object({
+const OpeningAppSchema = z.object({
   iconUrl: z.string().nullable(),
   name: z.string(),
 });
-
-/**
- * The app a message card's Send menu hands a `mailto:` link to, with its name
- * and icon, so the menu says where a draft will land. On macOS it is found the
- * way the default browser is for Open With, so the two read alike; null where
- * the platform cannot say (Linux). The browser row asks for the browser the
- * way every Open With does.
- */
-const sendTargets = base
-  .output(z.object({ mail: SendTargetSchema.nullable() }))
-  .handler(async () => ({ mail: await mailTarget() }));
-
-async function mailTarget() {
-  const target = await appForUrl("mailto:someone@example.com");
-  return target && { iconUrl: target.iconUrl, name: target.name };
-}
 
 /**
  * The app the system hands `url` to, with its name and icon, or null when
@@ -141,7 +125,7 @@ const appForLink = base
       url: z.string().refine((url) => isOtherAppLink(url) || isMapsLink(url)),
     }),
   )
-  .output(SendTargetSchema.nullable())
+  .output(OpeningAppSchema.nullable())
   .handler(({ input }) =>
     appForUrl(isMapsLink(input.url) ? "maps://" : input.url),
   );
@@ -800,7 +784,6 @@ export const utils = {
   readDiagnosticLog,
   saveDiagnosticLog,
   saveTextFile,
-  sendTargets,
   shareFiles,
   shareText,
   printFile,

@@ -54,6 +54,17 @@ describe("parseMessage", () => {
     expect(message.to).toBe(to);
   });
 
+  it.each([
+    ["message: WhatsApp message\n\nHi", "chat", "WhatsApp message"],
+    ["message: support reply\n\nHi", "other", "support reply"],
+    ["message: Cold Email\n\nHi", "email", "Cold Email"],
+    ["message: Post\n\nHi", "post", undefined],
+  ])("reads the agent's own word for a message: %j", (source, kind, called) => {
+    const message = parseMessage(source);
+    expect(message.kind).toBe(kind);
+    expect(message.called).toBe(called);
+  });
+
   it("keeps an older reply's sender line out of the body", () => {
     expect(parseMessage("message: chat\nsender: agent\n\nHi")).toEqual({
       body: "Hi",

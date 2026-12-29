@@ -1,6 +1,5 @@
 import { CancelButton } from "@/client/components/ui/answer-buttons";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ArrowCounterClockwise";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { CopyButton } from "@/client/components/copy-button";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { Button } from "@/client/components/ui/button";
@@ -18,8 +17,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/client/components/ui/tooltip";
-import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
-import { useOpenInApp } from "@/client/hooks/use-open-in-app";
 import {
   useGesturesFor,
   useOpenGestures,
@@ -55,13 +52,12 @@ import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
-import { EnvelopeSimpleIcon } from "@phosphor-icons/react/EnvelopeSimple";
 import { EyeIcon } from "@phosphor-icons/react/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/EyeSlash";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { ExportIcon } from "@phosphor-icons/react/Export";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { dayOfYear, timeOfDay } from "@/client/lib/date-words";
 import { isSameDay } from "date-fns/isSameDay";
 import {
@@ -120,16 +116,13 @@ import { chatHref } from "@/shared/window/window-href";
 
 const ADDRESS = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 
-/** Gmail's own address, which is all the browser row needs to name the browser. */
-const GMAIL_HOME = "https://mail.google.com/";
-
 /**
- * The ways out of a message: Copy takes the whole, and Send opens an email
- * filled in, in the mail app or in Gmail, or shares anything else.
+ * The ways out of a message: Copy takes the whole, and on macOS Share hands
+ * its body to the system's share menu.
  *
  * Any card but a prompt in a chat's own reply has the buttons the agent named
- * (`messageActionsOf`): the first filled, the rest in its menu above the ways
- * out, each asking the chat's agent to do what it says; with none, Copy is the
+ * (`messageActionsOf`): the first filled, the rest in its menu above Share,
+ * each asking the chat's agent to do what it says; with none, Copy is the
  * filled one. The pressed one spins while that turn runs, and once the agent
  * marks the card done it says what came of it, with what was made a click away
  * where it has an address; a turn that ends without the mark leaves the
@@ -151,18 +144,7 @@ function MessageActions({
   isRow?: boolean;
   kind: MessageKind;
 }) {
-  const openExternal = useOpenExternalLink();
   const share = useMutation(rpcClient.utils.shareText.mutationOptions());
-  const { data: targets } = useQuery(
-    rpcClient.utils.sendTargets.queryOptions({
-      enabled: kind === "email",
-      staleTime: Infinity,
-    }),
-  );
-  // Named and marked the way every Open With names the browser.
-  const browser = useOpenInApp(
-    kind === "email" ? { url: GMAIL_HOME } : undefined,
-  );
   const part = useContext(ReplyPartContext);
   const sends = useContext(MessageCardSendsContext);
   const canShare = isMacOS();
@@ -172,7 +154,7 @@ function MessageActions({
   };
 
   const message = getMessage();
-  if (kind !== "email" && fence === undefined) {
+  if (!part || !sends || fence === undefined) {
     return (
       <ChatBoxActions>
         <CopyWholeButton getMessage={getMessage} />
@@ -186,66 +168,12 @@ function MessageActions({
     );
   }
 
-  const shareRow = canShare && (
+  const shareRow = canShare ? (
     <DropdownMenuItem onSelect={shareIt}>
       <ExportIcon className="size-4" />
       Share…
     </DropdownMenuItem>
-  );
-  // An email's ways out are a mail app, Gmail and Share; anything else has
-  // only Share, and off macOS none, when Send stands alone.
-  const waysOut =
-    kind === "email" ? (
-      <>
-        <DropdownMenuItem
-          onSelect={() => {
-            openExternal(mailtoOf(getMessage()), { addReferral: false });
-          }}
-        >
-          <SendTargetIcon
-            fallback={<EnvelopeSimpleIcon />}
-            target={targets?.mail}
-          />
-          Open in {targets?.mail?.name ?? "Mail"}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onSelect={() => {
-            openExternal(gmailOf(getMessage()), { addReferral: false });
-          }}
-        >
-          <SendTargetIcon fallback={<ArrowSquareOutIcon />} target={browser} />
-          {browser.appName
-            ? `Open Gmail in ${browser.appName}`
-            : "Open in Gmail"}
-        </DropdownMenuItem>
-        {shareRow}
-      </>
-    ) : (
-      shareRow || undefined
-    );
-
-  if (!part || !sends || fence === undefined) {
-    return (
-      <ChatBoxActions>
-        <CopyWholeButton getMessage={getMessage} />
-        {/* Not modal: a modal menu takes focus and the page from under it,
-        and a card drawn inside the Markdown editor is redrawn when the editor
-        loses them, taking the menu's trigger, and so the menu, with it. */}
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button size="compact" variant="brand">
-              Send
-              <CaretDownIcon />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" side="bottom">
-            {waysOut}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </ChatBoxActions>
-    );
-  }
-
+  ) : undefined;
   const done = messageDoneAt(part.metadata, fence);
   if (done) {
     const { link } = done;
@@ -296,7 +224,7 @@ function MessageActions({
         }
         onPress={press}
         variant={isRow ? "secondary" : "brand"}
-        waysOut={waysOut}
+        shareRow={shareRow}
       />
     </ChatBoxActions>
   );
@@ -312,6 +240,7 @@ function pressedMessage(
   }
   return {
     ...wordsOf(message),
+    ...(message.called ? { called: message.called } : {}),
     card,
     kind: message.kind,
     ...(message.via ? { via: message.via } : {}),
@@ -320,7 +249,7 @@ function pressedMessage(
 
 /**
  * The buttons the agent named, the first standing and the rest in its menu
- * above the ways out. While the agent does one, it spins in the first's place
+ * above Share. While the agent does one, it spins in the first's place
  * and none can be pressed.
  */
 function ActionButtons({
@@ -329,14 +258,14 @@ function ActionButtons({
   isDisabled = false,
   onPress,
   variant,
-  waysOut,
+  shareRow,
 }: {
   actions: readonly string[];
   doing: string | undefined;
   isDisabled?: boolean;
   onPress: (action: string) => void;
   variant: "brand" | "secondary";
-  waysOut?: ReactNode;
+  shareRow?: ReactNode;
 }) {
   const [first, ...rest] = actions;
   const isOff = isDisabled || doing !== undefined;
@@ -355,13 +284,15 @@ function ActionButtons({
       {doing ?? first}
     </Button>
   );
-  if (rest.length === 0 && !waysOut) {
+  if (rest.length === 0 && !shareRow) {
     return main;
   }
   return (
     <ButtonGroup aria-label="What to do with it">
       {main}
-      {/* Not modal, for the same reason as the Send menu. */}
+      {/* Not modal: a modal menu takes focus and the page from under it,
+      and a card drawn inside the Markdown editor is redrawn when the editor
+      loses them, taking the menu's trigger, and so the menu, with it. */}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <Button
@@ -385,8 +316,8 @@ function ActionButtons({
               {action}
             </DropdownMenuItem>
           ))}
-          {rest.length > 0 && waysOut && <DropdownMenuSeparator />}
-          {waysOut}
+          {rest.length > 0 && shareRow && <DropdownMenuSeparator />}
+          {shareRow}
         </DropdownMenuContent>
       </DropdownMenu>
     </ButtonGroup>
@@ -448,10 +379,8 @@ const OPEN_SENT: Record<MessageKind, string> = {
  * and Copy takes the whole. The ways out show once the card's fence closes,
  * so nothing half-written is copied or sent, and stay put from then on.
  *
- * An email opens filled in, in the mail app or in Gmail in the browser, each
- * named with its icon, and on macOS anything shares to Messages or wherever
- * the user picks; in a chat's own reply, Send asks the chat's agent to send
- * it.
+ * On macOS anything shares to Messages or wherever the user picks; in a
+ * chat's own reply, the agent's buttons ask it to do what they say.
  *
  * In a chat's own reply, until it is sent, Edit turns the card into a form
  * (who it goes to, an email's copies and subject, the body), and Done keeps
@@ -661,11 +590,7 @@ export function MessageCard({
   const showsRevision =
     edit !== undefined && settled && !isEditing && !showsEdited;
   const headLabel =
-    message.kind === "prompt"
-      ? undefined
-      : message.via
-        ? `${message.via} ${kind.label.toLowerCase()}`
-        : kind.label;
+    message.kind === "prompt" ? undefined : messageHead(message);
 
   if (isFolded) {
     return (
@@ -1088,7 +1013,7 @@ function MessageSetCard({ set }: { set: MessageSet }) {
     ? states.every((state) => state.isRevised)
     : states.some((state) => state.isRevised);
   const kind = messageKindOf(first.message.kind);
-  const name = `${String(messages.length)} ${kind.label.toLowerCase()}s`;
+  const name = `${String(messages.length)} ${pluralOf(first.message.called ?? kind.label.toLowerCase())}`;
   const { subject } = first.message;
   const shared =
     isOneEach && messages.every(({ message }) => message.subject === subject)
@@ -1858,6 +1783,20 @@ function modifiersOf(event: ClickModifiers): ClickModifiers {
   return { altKey, ctrlKey, metaKey, shiftKey };
 }
 
+/** What a card is, as its head says it: "Email", "X post", "WhatsApp message". */
+function messageHead({ called, kind, via }: MessageDraft): string {
+  const name = called ?? messageKindOf(kind).label.toLowerCase();
+  const head =
+    via && !name.toLowerCase().includes(via.toLowerCase())
+      ? `${via} ${name}`
+      : name;
+  return `${head.charAt(0).toUpperCase()}${head.slice(1)}`;
+}
+
+function pluralOf(name: string): string {
+  return /[^aeiou]y$/i.test(name) ? `${name.slice(0, -1)}ies` : `${name}s`;
+}
+
 /** When a prompt was sent: its time today, its date before that. */
 function sentTime(at: Date): string {
   const now = new Date();
@@ -1865,23 +1804,6 @@ function sentTime(at: Date): string {
     return timeOfDay(at);
   }
   return dayOfYear(at, now);
-}
-
-/** The icon of the app a Send row opens, or a glyph where there is none. */
-function SendTargetIcon({
-  fallback,
-  target,
-}: {
-  fallback: ReactNode;
-  target?: null | { iconUrl: null | string };
-}) {
-  return target?.iconUrl ? (
-    <img alt="" className="size-4" src={target.iconUrl} />
-  ) : (
-    <span className="flex size-4 items-center justify-center [&_svg]:size-4">
-      {fallback}
-    </span>
-  );
 }
 
 /** An address that copies when clicked, saying so in its tooltip. */
@@ -1934,27 +1856,6 @@ function CopyablePart({
       />
     </ChatBoxBody>
   );
-}
-
-function gmailOf(message: MessageDraft): string {
-  return `https://mail.google.com/mail/?${query({ bcc: addressesIn(message.bcc), body: message.body, cc: addressesIn(message.cc), fs: "1", su: message.subject, to: addressesIn(message.to), view: "cm" })}`;
-}
-
-function mailtoOf(message: MessageDraft): string {
-  return `mailto:${addressesIn(message.to)}?${query({ bcc: addressesIn(message.bcc), body: message.body, cc: addressesIn(message.cc), subject: message.subject })}`;
-}
-
-/** The addresses in a list of recipients as written, as a mail link joins them. */
-function addressesIn(recipients: string | undefined): string {
-  return (recipients?.match(ADDRESS) ?? []).join(",");
-}
-
-/** The query a mail link carries, encoded the way mail apps read it. */
-function query(params: Record<string, string | undefined>): string {
-  return Object.entries(params)
-    .filter(([, value]) => value)
-    .map(([key, value]) => `${key}=${encodeURIComponent(value ?? "")}`)
-    .join("&");
 }
 
 /**

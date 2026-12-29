@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   placed: false,
   testedBefore: true,
   read: undefined as (() => SetupFacts) | undefined,
+  settle: undefined as (() => Promise<void>) | undefined,
 }));
 
 vi.mock("@/electron-main/lib/claude-account", () => ({
@@ -54,8 +55,12 @@ vi.mock("@/electron-main/lib/tested-before", () => ({
   workspaceTestedBefore: () => mocks.testedBefore,
 }));
 vi.mock("@/electron-main/lib/setup-state", () => ({
-  provideSetupFacts: (source: { read: () => SetupFacts }) => {
+  provideSetupFacts: (source: {
+    read: () => SetupFacts;
+    settle: () => Promise<void>;
+  }) => {
     mocks.read = source.read;
+    mocks.settle = source.settle;
   },
   setupStillAsks: () => false,
 }));
@@ -217,6 +222,55 @@ describe("setup's facts", () => {
       await vi.advanceTimersByTimeAsync(10_000);
 
       expect(read()).toMatchObject({ hasInstrumentPlan: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  /** A launch's own first read, and whether setup may show on it. */
+  async function launch({ placed }: { placed: boolean }) {
+    vi.resetModules();
+    mocks.configs = [];
+    mocks.placed = placed;
+    mocks.token = undefined;
+    const fresh = await import("./setup-facts");
+    const { takeAgentFacts } = await import("./agent-facts");
+    fresh.startSetupFacts();
+    const state = { settled: false };
+    void mocks.settle?.().then(() => {
+      state.settled = true;
+    });
+    // Everything but the host has answered.
+    await vi.advanceTimersByTimeAsync(0);
+    return { state, takeAgentFacts };
+  }
+
+  it("wait for the host to tell the saved keys and accounts before setup shows", async () => {
+    vi.useFakeTimers();
+    try {
+      const { state, takeAgentFacts } = await launch({ placed: true });
+      expect(state.settled).toBe(false);
+
+      mocks.configs = [{ id: "a key", type: "anthropic" }];
+      takeAgentFacts({
+        atWork: { chats: [], pages: [] },
+        // Setup reads the configs, which this test stands in for.
+        connections: {} as never,
+        schedules: { any: false, underWay: [] },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(state.settled).toBe(true);
+      expect(read()).toMatchObject({ hasUsableAI: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("don't wait for a host before the folder step, which has none", async () => {
+    vi.useFakeTimers();
+    try {
+      const { state } = await launch({ placed: false });
+      expect(state.settled).toBe(true);
     } finally {
       vi.useRealTimers();
     }

@@ -252,7 +252,8 @@ async function refreshNotificationFact(): Promise<void> {
 /**
  * How long the first read waits on the facts main can't read at once
  * before setup answers with what it has. Long enough for Claude Code to
- * answer on a typical launch, so a Claude-only person doesn't read as new;
+ * answer on a typical launch, and for the host to tell its connections, so
+ * a person with only one of those doesn't read as new;
  * whatever lands later moves setup on through `setup.updated`.
  */
 const SETTLE_DEADLINE_MS = 3000;
@@ -276,6 +277,11 @@ function settle(): Promise<void> {
         claudeAccountStatusKnown(),
         refreshPlanFact(),
         refreshNotificationFact(),
+        // The saved keys and the ChatGPT and Grok accounts, which the
+        // workspace's host tells. None is forked before the folder step.
+        ...(getWorkspaceRun().kind === "unplaced"
+          ? []
+          : [hostConnectionsTold()]),
       ].map((read) => read.then(refreshSetupFacts, refreshSetupFacts)),
     );
     await Promise.race([

@@ -564,6 +564,89 @@ describe("Photos", () => {
     expect(helper).toEqual([expected]);
   });
 
+  it("sorts what the filters and Photos' search leave of the ids it is given", async () => {
+    const { backend, helper } = searching(ok("A/L0/001\nB/L0/001"));
+    const client = await connect("apple-photos", backend);
+    const result = await client.callTool({
+      arguments: {
+        from: "yesterday",
+        ids: ["B/L0/001", "C/L0/001"],
+        limit: 1,
+        search: "dog",
+      },
+      name: "sort_photos",
+    });
+    expect(helper).toEqual([
+      ["sort-photos", "--from", "yesterday", "--ids", "B/L0/001"],
+    ]);
+    expect(result.structuredContent).toMatchObject({
+      more: expect.stringContaining("1 of those ids"),
+      photos: [],
+    });
+  });
+
+  it("lists what sorting found, counted whole and cut to the limit", async () => {
+    const row = {
+      blurry: false,
+      bytes: 1000,
+      dark: false,
+      date: null,
+      favorite: false,
+      file: null,
+      score: 0.4,
+      utility: false,
+    };
+    const { backend } = recording(
+      ok(
+        JSON.stringify([
+          { ...row, best: false, group: 1, id: "copy", score: 0.5 },
+          { ...row, best: true, favorite: true, group: 1, id: "favorite" },
+          { ...row, id: "highest", score: 0.7 },
+          { ...row, blurry: true, id: "blurry", score: -0.3 },
+          { ...row, bytes: null, id: "in-icloud", score: null },
+        ]),
+      ),
+    );
+    const client = await connect("apple-photos", backend);
+    const sorted = async (input: Record<string, unknown>) =>
+      (await client.callTool({ arguments: input, name: "sort_photos" }))
+        .structuredContent;
+    expect(await sorted({ limit: 1 })).toMatchInlineSnapshot(`
+      {
+        "bytes": {
+          "blurry": 1000,
+          "copies": 1000,
+        },
+        "counts": {
+          "best": 2,
+          "blurry": 1,
+          "copies": 1,
+          "dark": 0,
+          "photos": 5,
+          "unread": 1,
+          "utility": 0,
+        },
+        "more": "Showing the first 1 of 2 photos. Pass a larger limit, or narrow the call, for the rest.",
+        "photos": [
+          {
+            "bytes": 1000,
+            "id": "highest",
+            "score": 0.7,
+          },
+        ],
+      }
+    `);
+    expect(await sorted({ show: "copies" })).toMatchObject({
+      photos: [
+        { best: true, id: "favorite", marks: ["favorite"] },
+        { best: false, id: "copy" },
+      ],
+    });
+    expect(await sorted({ show: "blurry" })).toMatchObject({
+      photos: [{ id: "blurry", marks: ["blurry"] }],
+    });
+  });
+
   it("finds by Photos' own search, then reads what it found", async () => {
     const { backend, helper, scripts } = searching(ok("A/L0/001\nB/L0/001"));
     const client = await connect("apple-photos", backend);

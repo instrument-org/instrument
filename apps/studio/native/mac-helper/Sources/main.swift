@@ -29,6 +29,7 @@ import Foundation
 //   instrument-mac delete-reminder --id <id>
 //   instrument-mac albums
 //   instrument-mac photos [--from <date>] [--to <date>] [--album <id or name>] [--favorites] [--kind photo|video] [--ids <id,id>] [--words <words>] [--oldest] [--limit <n>]
+//   instrument-mac sort-photos [the options photos takes]
 //   instrument-mac export --to <folder> --ids <id,id> [--size large|original]
 //   instrument-mac make-album --name <n>
 //   instrument-mac add-to-album|remove-from-album --album <id or name> --ids <id,id>
@@ -44,6 +45,7 @@ import Foundation
 //   instrument-mac look-around --place <place> --folder <folder>
 //   instrument-mac icloud-folders
 //   instrument-mac finder-favorites
+//   instrument-mac sort-files --folders <path, one per line>
 //   instrument-mac pick-photos --to <folder> [--title <t>]
 //   instrument-mac print --file <pdf or picture> [--title <t>] [--fit]
 //
@@ -496,6 +498,15 @@ case "export":
   await requirePhotosAccess()
   emit(await exportAnswer())
 
+case "sort-photos":
+  requireSorting()
+  await requirePhotosAccess()
+  emit(await sortPhotosAnswer())
+
+case "sort-files":
+  requireSorting()
+  emit(await sortFilesAnswer())
+
 case "make-album":
   await requirePhotosAccess()
   emit(await makeAlbumAnswer())
@@ -603,6 +614,6 @@ case "print":
 
 default:
   fail(
-    "\(command) is not a command: calendars, lists, add-list, rename-list, delete-list, events, reminders, add-event, update-event, delete-event, add-reminder, complete-reminder, update-reminder, delete-reminder, contacts, add-contact, update-contact, delete-contact, groups, add-to-group, remove-from-group, albums, photos, export, places, place, directions, travel-times, map, look-around, icloud-folders, finder-favorites, pick-photos, print, or access."
+    "\(command) is not a command: calendars, lists, add-list, rename-list, delete-list, events, reminders, add-event, update-event, delete-event, add-reminder, complete-reminder, update-reminder, delete-reminder, contacts, add-contact, update-contact, delete-contact, groups, add-to-group, remove-from-group, albums, photos, sort-photos, sort-files, export, places, place, directions, travel-times, map, look-around, icloud-folders, finder-favorites, pick-photos, print, or access."
   )
 }

@@ -1,11 +1,21 @@
 import { z } from "zod";
 
 import {
+  ListedPhotoShape,
+  listedPhoto,
+  ShowField,
+  SORTING_WORDS,
+  SortedCountsShape,
+  sortedList,
+  SortedRowSchema,
+} from "./photo-sorting";
+import {
   defineTool,
   helperFlags,
   type MacAppDefinition,
   runHelper,
   runScript,
+  type ToolContext,
   ToolRefusal,
 } from "./tool";
 
@@ -42,6 +52,33 @@ const PhotoSchema = z.object({
     .nullable(),
   width: z.number(),
 });
+
+/** What narrows the library, for a list of photos and for a sorting of them. */
+const Filters = {
+  album: z
+    .string()
+    .min(1)
+    .optional()
+    .meta({ description: "Only this album's, by its id or name." }),
+  favorites: z.boolean().optional().meta({ description: "Only favorites." }),
+  from: z.string().min(1).optional(),
+  search: z.string().min(1).optional(),
+  to: z
+    .string()
+    .min(1)
+    .optional()
+    .meta({ description: "The last day, included." }),
+  words: z.string().min(1).optional().meta({
+    description:
+      "Only those whose caption, keywords or file name have every one of these words (macOS 27 and later).",
+  }),
+};
+
+const Limit = z
+  .int()
+  .positive()
+  .optional()
+  .meta({ description: `At most this many, ${DEFAULT_LIMIT} by default.` });
 
 /**
  * Photos' own search, the one its search field runs (people, places, things
@@ -98,9 +135,34 @@ const SEARCH_SCRIPT = `on run argv
 	return out
 end run`;
 
+/**
+ * The ids of what Photos' own search finds, at most `MAX_SEARCH` of them,
+ * with what to say where it found more; undefined where nothing is searched
+ * for.
+ */
+async function searched(
+  context: ToolContext,
+  search: string | undefined,
+): Promise<{ ids: string[]; missed?: string } | undefined> {
+  if (search === undefined) {
+    return undefined;
+  }
+  const ids = (
+    await runScript(context, SEARCH_SCRIPT, [search, String(MAX_SEARCH + 1)])
+  )
+    .split("\n")
+    .filter((id) => id.length > 0);
+  return {
+    ids: ids.slice(0, MAX_SEARCH),
+    ...(ids.length > MAX_SEARCH && {
+      missed: `Photos found more than ${MAX_SEARCH} for "${search}" and only its first ${MAX_SEARCH} were looked through, so some may be missing. Search for something narrower to reach them.`,
+    }),
+  };
+}
+
 export const PHOTOS_APP: MacAppDefinition = {
   about:
-    "Photos on this Mac: its albums, and the photos and videos in its library, iCloud Photos included. It copies photos into a folder, imports files, makes albums and fills them, and marks favorites; it never deletes a photo.",
+    "Photos on this Mac: its albums, and the photos and videos in its library, iCloud Photos included. It sorts many photos at once (the best, the blurry, the near copies), copies photos into a folder, imports files, makes albums and fills them, and marks favorites; it never deletes a photo.",
   bundleId: "com.apple.Photos",
   name: "Photos",
   server: "apple-photos",
@@ -123,67 +185,28 @@ export const PHOTOS_APP: MacAppDefinition = {
       automation: ["search"],
       description: `Photos and videos, newest first, with each one's id, date, size, place, file name, caption and keywords. words matches captions, keywords and file names; search runs Photos' own search (people, places, things in the picture, text in it, as Photos' search field does), which the first time asks the person to let Instrument control Photos, so prefer words where it can find what's wanted. The rest narrow either. A date is ${DATE_WORDS}.`,
       input: {
-        album: z
-          .string()
-          .min(1)
-          .optional()
-          .meta({ description: "Only this album's, by its id or name." }),
-        favorites: z
-          .boolean()
-          .optional()
-          .meta({ description: "Only favorites." }),
-        from: z.string().min(1).optional(),
+        ...Filters,
         kind: z.enum(["photo", "video"]).optional(),
-        limit: z
-          .int()
-          .positive()
-          .optional()
-          .meta({
-            description: `At most this many, ${DEFAULT_LIMIT} by default.`,
-          }),
+        limit: Limit,
         oldest: z
           .boolean()
           .optional()
           .meta({ description: "Oldest first instead." }),
-        search: z.string().min(1).optional(),
-        to: z
-          .string()
-          .min(1)
-          .optional()
-          .meta({ description: "The last day, included." }),
-        words: z.string().min(1).optional().meta({
-          description:
-            "Only those whose caption, keywords or file name have every one of these words (macOS 27 and later).",
-        }),
       },
       limited: { default: DEFAULT_LIMIT, list: "photos" },
       name: "find_photos",
       output: { photos: z.array(PhotoSchema) },
       readOnly: true,
       run: async ({ search, ...rest }, context, take) => {
-        const ids =
-          search === undefined
-            ? undefined
-            : (
-                await runScript(context, SEARCH_SCRIPT, [
-                  search,
-                  String(MAX_SEARCH + 1),
-                ])
-              )
-                .split("\n")
-                .filter((id) => id.length > 0);
-        if (search !== undefined && ids?.length === 0) {
+        const found = await searched(context, search);
+        if (search !== undefined && found?.ids.length === 0) {
           return {
             structured: { photos: [] },
             text: `Photos found nothing for "${search}".`,
           };
         }
         return {
-          ...(search !== undefined &&
-            ids !== undefined &&
-            ids.length > MAX_SEARCH && {
-              missed: `Photos found more than ${MAX_SEARCH} for "${search}" and only its first ${MAX_SEARCH} were looked through, so some may be missing. Search for something narrower to reach them.`,
-            }),
+          missed: found?.missed,
           structured: {
             photos: await runHelper(
               context,
@@ -191,13 +214,79 @@ export const PHOTOS_APP: MacAppDefinition = {
                 "photos",
                 ...helperFlags({
                   ...rest,
-                  ids: ids?.slice(0, MAX_SEARCH).join(","),
+                  ids: found?.ids.join(","),
                   limit: take,
                 }),
               ],
               z.array(PhotoSchema),
             ),
           },
+        };
+      },
+    }),
+    defineTool({
+      automation: ["search"],
+      description: `Sort many photos without looking at each one: this Mac scores every photo, finds the blurry ones, and puts near copies in groups with the best of each. No picture is sent anywhere and no file is made. It takes find_photos' filters, or ids; videos are left out. ${SORTING_WORDS} bytes is each photo's size, and what all the blurry ones and near copies take up, on macOS 27 and later. Every call judges the photos again, a thousand in up to a minute, so for a long list pass a large limit once and write it to a file with --out. It needs macOS 15 or later.`,
+      input: {
+        ...Filters,
+        ids: Ids.optional(),
+        limit: Limit,
+        show: ShowField,
+      },
+      limited: { default: DEFAULT_LIMIT, list: "photos" },
+      name: "sort_photos",
+      output: {
+        ...SortedCountsShape,
+        photos: z.array(
+          z.object({
+            file: z.string().optional(),
+            id: z.string(),
+            ...ListedPhotoShape,
+          }),
+        ),
+      },
+      readOnly: true,
+      run: async ({ ids, limit: _limit, search, show, ...rest }, context) => {
+        const found = await searched(context, search);
+        const among =
+          found?.ids.filter((id) => ids?.includes(id) ?? true) ?? ids;
+        const rows =
+          among?.length === 0
+            ? []
+            : await runHelper(
+                context,
+                [
+                  "sort-photos",
+                  ...helperFlags({ ...rest, ids: among?.join(",") }),
+                ],
+                z.array(
+                  SortedRowSchema.extend({
+                    favorite: z.boolean(),
+                    file: z.string().nullable(),
+                    id: z.string(),
+                  }),
+                ),
+              );
+        const { bytes, counts, listed } = sortedList(rows, show);
+        const left = (among?.length ?? 0) - rows.length;
+        const missed = [
+          found?.missed,
+          ids !== undefined &&
+            left > 0 &&
+            `${left} of those ids weren't sorted: each is a video, outside the other filters, or no longer in Photos.`,
+        ].filter((said) => typeof said === "string");
+        return {
+          ...(missed.length > 0 && { missed: missed.join(" ") }),
+          structured: {
+            counts,
+            ...(bytes !== undefined && { bytes }),
+            photos: listed.map((row) => ({
+              ...(row.file !== null && { file: row.file }),
+              id: row.id,
+              ...listedPhoto(row),
+            })),
+          },
+          total: listed.length,
         };
       },
     }),

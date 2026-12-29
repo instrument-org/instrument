@@ -108,6 +108,8 @@ export function AccountMark({
       fallback={letter}
       hasTooltip={false}
       style={{ ...box, borderRadius: squareCorner(size) }}
+      // Its white plate is white in dark too, where a site's dark icon is often white.
+      theme="light"
       url={look.site}
     />
   );

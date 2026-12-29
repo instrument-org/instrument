@@ -117,6 +117,36 @@ describe("page identities", () => {
     );
   });
 
+  it("names an embedded player's own requests, and leaves the page around it alone", () => {
+    const { contents, identities, sent } = setUp();
+    contents.emit("did-start-navigation", navigation("https://example.com/"));
+    const request = (
+      resourceType: string,
+      url: string,
+      initiatorOrigin: string,
+    ) =>
+      identities.requestIdentity({
+        initiatorOrigin,
+        resourceType,
+        url,
+        webContentsId: contents.id,
+      });
+    const player = "https://www.youtube-nocookie.com";
+    // The frame's load is the page's request, for the player's address.
+    expect(
+      request("subFrame", `${player}/embed/x`, "https://example.com"),
+    ).toBe("product-branded");
+    expect(request("xhr", "https://media.example.net/video", player)).toBe(
+      "product-branded",
+    );
+    expect(
+      request("image", `${player}/thumbnail.jpg`, "https://example.com"),
+    ).toBe("chrome");
+    // Listed for its top-level pages alone.
+    expect(request("subFrame", SIGN_IN, "https://example.com")).toBe("chrome");
+    expect(sent()).toEqual([]);
+  });
+
   it("names a top-level request by its own address and every other by its page", () => {
     const { contents, identities } = setUp();
     contents.emit("did-start-navigation", navigation(SIGN_IN));

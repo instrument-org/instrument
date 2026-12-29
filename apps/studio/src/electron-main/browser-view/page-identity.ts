@@ -1,6 +1,9 @@
 import type { WebContents } from "electron";
 
-import { identityForUrl } from "../lib/identity-exceptions";
+import {
+  identityForFrameOrigin,
+  identityForUrl,
+} from "../lib/identity-exceptions";
 import { applyPageIdentity, type BrowserIdentity } from "../lib/user-agent";
 
 type Contents = Pick<
@@ -24,7 +27,9 @@ type Contents = Pick<
  * A request takes the identity by its own address when it is a top-level
  * navigation, redirect hops included, and otherwise the identity of the
  * contents that made it: subresources and subframes follow the top-level page,
- * as they do in any browser. A request no contents made is `chrome`.
+ * as they do in any browser. The exception is a frame on an origin listed with
+ * `inFrames`, whose own load and requests take that origin's identity whatever
+ * page it is in. Any other request no contents made is `chrome`.
  */
 export function createPageIdentities<C extends Contents>({
   applyToPage,
@@ -87,13 +92,21 @@ export function createPageIdentities<C extends Contents>({
     identityOf,
     /** The identity a request in the browser session carries. */
     requestIdentity(details: {
+      initiatorOrigin?: string;
       resourceType: string;
       url: string;
       webContentsId?: number;
     }): BrowserIdentity {
-      return details.resourceType === "mainFrame"
-        ? identityForUrl(details.url)
-        : identityOf(details.webContentsId);
+      if (details.resourceType === "mainFrame") {
+        return identityForUrl(details.url);
+      }
+      const frameOrigin =
+        details.resourceType === "subFrame"
+          ? URL.parse(details.url)?.origin
+          : details.initiatorOrigin;
+      return (
+        identityForFrameOrigin(frameOrigin) ?? identityOf(details.webContentsId)
+      );
     },
   };
 }

@@ -844,7 +844,7 @@ describe("a message that is a new version of earlier text", () => {
     text: `Can you tighten this paragraph?\n\n${WORDY}`,
   };
 
-  test("tints new words while pointed at or shown, and copies the original", async () => {
+  test("tints new words until Hide Changes, and copies the original", async () => {
     const screen = await renderReply(
       "I am writing to express my strong interest in the Marketing Coordinator role on your website. I would be a great fit for this role because I have spent four years working in marketing at a small nonprofit organization.",
       [pasted],
@@ -860,20 +860,25 @@ describe("a message that is a new version of earlier text", () => {
       ]
     `);
     const tint = () => getComputedStyle(edits[0] as Element).backgroundColor;
-    expect(tint()).toBe("rgba(0, 0, 0, 0)");
-
+    // With the pointer off the card.
     await userEvent.hover(screen.getByText("Here it is."));
-    await userEvent.hover(edits[0] as HTMLElement);
     expect(tint()).not.toBe("rgba(0, 0, 0, 0)");
+
+    await userEvent.hover(edits[0] as HTMLElement);
     await expect
       .element(screen.getByRole("tooltip"))
-      .toMatchTextContent(/^Was\s*position that I saw posted$/);
+      .toMatchTextContent(/^Previously\s*position that I saw posted$/);
 
     await userEvent.click(screen.getByRole("button", { name: "More" }));
     await userEvent.click(
-      screen.getByRole("menuitemcheckbox", { name: "Show Changes" }),
+      screen.getByRole("menuitem", { name: "Hide Changes" }),
     );
-    await userEvent.hover(screen.getByText("Here it is."));
+    await expect.poll(tint).toBe("rgba(0, 0, 0, 0)");
+
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Show Changes" }),
+    );
     await expect.poll(tint).not.toBe("rgba(0, 0, 0, 0)");
 
     const writeText = vi
@@ -928,8 +933,9 @@ describe("a message that is a new version of earlier text", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "More" }));
     await expect
-      .element(screen.getByRole("menuitemcheckbox", { name: "Show Changes" }))
-      .toBeDisabled();
+      .element(screen.getByRole("menuitem", { name: "Copy Original" }))
+      .toBeVisible();
+    expect(screen.getByRole("menuitem", { name: /Changes/ }).all()).toEqual([]);
     expect(screen.container.querySelector(".message-edit")).toBeNull();
   });
 });

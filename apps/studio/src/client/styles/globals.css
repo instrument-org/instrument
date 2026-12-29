@@ -3988,9 +3988,7 @@ span[data-unbroken] > :not(span[data-stream-word], code[data-unbroken]) {
   vertical-align: -0.1em;
 }
 
-/* A revised message's new words. Where a pointer hovers, the card rests on
-   the clean text and tints them only while it is pointed at or while Show
-   Changes is on; where none does, they are always tinted. */
+/* A revised message's new words, tinted until Hide Changes is picked. */
 .message-edit {
   border-radius: 0.25em;
   background-color: color-mix(in oklab, var(--brand-500) 12%, transparent);
@@ -4002,10 +4000,8 @@ span[data-unbroken] > :not(span[data-stream-word], code[data-unbroken]) {
   background-color: color-mix(in oklab, var(--brand-400) 20%, transparent);
 }
 
-@media (hover: hover) {
-  .message-edits:not(:hover, [data-changes="shown"]) .message-edit {
-    background-color: transparent;
-  }
+.message-edits[data-changes="hidden"] .message-edit {
+  background-color: transparent;
 }
 
 /* An options table's rules are the text's own color, thinned: fainter

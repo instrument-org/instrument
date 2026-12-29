@@ -52,7 +52,7 @@ A swatch opens a card with the color large and its value as hex, RGB, HSL and OK
 
 ## Edits on a message
 
-An agent editing text writes only the new version in a `message` block. The card finds what it replaced ([message-edits.ts](../../apps/studio/src/client/components/reply-blocks/message-edits.ts)): the person's messages and earlier message blocks in the chat, from `MessageEditSourcesContext`, newest first, so a second pass compares with the draft before it. A candidate counts when enough of the new words match it in order and some sit in runs of three or more shared words; a reply to a pasted email shares almost no such runs. Once the block is closed, the card gets Original · Revised. Revised is the clean text, its new words tinted while the card is pointed at (always, where nothing hovers), each telling what it replaced; Original copies the original.
+An agent editing text writes only the new version in a `message` block. The card finds what it replaced ([message-edits.ts](../../apps/studio/src/client/components/reply-blocks/message-edits.ts)): the person's messages and earlier message blocks in the chat, from `MessageEditSourcesContext`, newest first, so a second pass compares with the draft before it. A candidate counts when enough of the new words match it in order and some sit in runs of three or more shared words; a reply to a pasted email shares almost no such runs. Once the block is closed, the card gets Original · Revised. Revised is the clean text, its new words tinted until Hide Changes is picked from its ⋯, each telling what it replaced while pointed at; Original copies the original.
 
 ## Checking it
 

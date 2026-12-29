@@ -289,6 +289,19 @@ describe("holdForPageRequests", () => {
     expect(sendCommand).not.toHaveBeenCalled();
   });
 
+  it("says once that the page went to another document before the hold began", async () => {
+    click(() => {
+      starts("next", { type: "Document" });
+    });
+    event("Page.frameNavigated", { frame: {} });
+    const read = hold();
+    await turn();
+    expect(read.result).toEqual({ leftPage: true, loading: [] });
+    const next = hold();
+    await turn();
+    expect(next.result).toEqual(THROUGH);
+  });
+
   it("does not hold for what a page polls after a script that started nothing", async () => {
     watchPageRequests(sessionId, { mayOnlyRead: true })();
     starts("poll");

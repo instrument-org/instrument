@@ -70,8 +70,8 @@ interface Watch {
   loading: Map<string, PageRequest>;
   /** Told whenever a request ends or the page is left. */
   onChange: (() => void) | undefined;
-  /** How many times a page was left for another document. */
-  pagesLeft: number;
+  /** Whether the page went to another document since the command returned, which no read has waited for yet. */
+  pageLeft: boolean;
   /** The page the command acted in; undefined until it has. */
   targetId: BrowserTargetId | undefined;
   /** Whether a request has ended that the page may not have drawn the answer of. */
@@ -97,7 +97,7 @@ export function watchPageRequests(
     failed: [],
     loading: new Map(),
     onChange: undefined,
-    pagesLeft: 0,
+    pageLeft: false,
     targetId: undefined,
     undrawn: false,
   };
@@ -110,6 +110,7 @@ export function watchPageRequests(
   return () => {
     watch.targetId = pageActedIn(sessionId);
     watch.deadline = Date.now() + HOLD_LIMIT_MS;
+    watch.pageLeft = false;
     for (const [key, request] of watch.loading) {
       if (request.targetId !== watch.targetId) {
         watch.loading.delete(key);
@@ -198,7 +199,7 @@ export function notePageEvent(
       params.frame?.parentId === undefined &&
       (watch.targetId === undefined || watch.targetId === targetId)
     ) {
-      watch.pagesLeft += 1;
+      watch.pageLeft ||= Date.now() < watch.deadline;
       watch.deadline = 0;
       forgetPageRequests(sessionId, targetId);
     }
@@ -288,7 +289,9 @@ export function notePageEvent(
  * it started have finished and the page has drawn after the last of them. A
  * page that starts another as it does so is waited for again. Resolves at
  * once when the command started none. `loading` names what the hold ended
- * without, and `leftPage` says the page went to another document meanwhile.
+ * without, and `leftPage` says the page went to another document since that
+ * command returned: ahead of the hold too, where the wait for the document
+ * may have been answered by the one before it.
  */
 export async function holdForPageRequests({
   browser,
@@ -306,7 +309,7 @@ export async function holdForPageRequests({
   ) {
     return { leftPage: false, loading: [] };
   }
-  const { pagesLeft, targetId } = watch;
+  const { targetId } = watch;
   const left = Math.max(0, watch.deadline - Date.now());
   let over = left === 0 || signal?.aborted === true;
   let limit: ReturnType<typeof setTimeout> | undefined;
@@ -318,7 +321,7 @@ export async function holdForPageRequests({
     limit = setTimeout(end, left);
     signal?.addEventListener("abort", end, { once: true });
   });
-  const holds = () => !over && watch.pagesLeft === pagesLeft;
+  const holds = () => !over && !watch.pageLeft;
   try {
     while (holds() && (watch.undrawn || hasUntold(watch))) {
       while (holds() && hasUntold(watch)) {
@@ -356,7 +359,9 @@ export async function holdForPageRequests({
   // from here on is its own.
   watch.deadline = 0;
   watch.undrawn = false;
-  return { leftPage: watch.pagesLeft !== pagesLeft, loading };
+  const leftPage = watch.pageLeft;
+  watch.pageLeft = false;
+  return { leftPage, loading };
 }
 
 /** The session's requests that failed since this was last asked, in the page it is in. */

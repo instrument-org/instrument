@@ -72,7 +72,7 @@ Checked 2026-12-24 on macOS 27.3 (the macOS test VM), with a sandboxed app from 
 | Later listings | `EPERM`, no further notice |
 | Folder panel pick | opens the folder, and it stays open after a relaunch |
 | The switch in Files & Folders | opens the folder. From 27.3 it is behind the ⓘ beside Instrument (`folderLine` in `electron-main/windows/privacy-pane-steps.ts`), and it takes a confirmation and the account password |
-| Mail, Safari, Trash | `EPERM` from `access(2)` too, no notice, no switch: Full Disk Access only. Not tried since with a panel pick, which opens Messages and Voice Memos (below) |
+| Mail, Safari, Trash | `EPERM` from `access(2)` too, no notice, no switch. A panel pick opens Mail's and Safari's folders and can't choose the Trash ([F](#f-what-a-pick-opens-of-apples-other-data)) |
 
 - **A container is two folders.** `Containers/<id>` lists freely; `Containers/<id>/Data` is the guarded one and carries its own `com.apple.macl`. Picking the container leaves `Data` refused, so a look has to be at `Data` (`containerData` in `lib/permissions/macos.ts`) and the panel has to start there (`folderToChoose` in `shared/macos-guarded-folders.ts`). A group container has no such split.
 - **Not every container is guarded.** An app extension's container, whose `Data` had no `com.apple.macl`, read freely with no grant.
@@ -102,4 +102,43 @@ Checked 2026-12-29 on clean VMs with synthetic data, reading `~/Library/Messages
 - Since a pick can't be undone, **disconnecting closes nothing at macOS's level**. What keeps chats out is Instrument's own rule for the two folders ([Apple apps' folders](../architecture/agent-sandbox.md)): with the app disconnected and the folder still open to the process, the shell, native `sqlite3`, `cat`, Node, Python, `read_file` and `ask_permission` were all refused, with other apps' files set to Allowed and a folder rule allowing `~/Library/Messages`.
 - Connecting again finishes with no panel, and an app whose folder has closed since reads as not connected the next time it is looked at. A chat that reads it first gets the folder card.
 
-Not checked: a transcript Voice Memos wrote into a `.qta`, and a pick of Mail's or Safari's folder.
+Not checked: a transcript Voice Memos wrote into a `.qta`.
+
+## F. What a pick opens of Apple's other data
+
+Checked 2026-12-29 on clean VMs running 27.3 and 15.8.4, with invented data and no Apple Account, reading as a signed preview build in a process of its own. Nothing in Instrument reads any of this. It is the list to choose from.
+
+On 27.3 every folder below but Wallet's answered `EPERM` before a pick, without a prompt, though a “Data Access Blocked” notice went up during the checks. One pick in Instrument's folder panel opened each, rows still in the write-ahead log included, and each was still open after Instrument quit and after the Mac restarted. The table is in order of what a chat would gain. Paths are under `~/Library`.
+
+| Data | Folder to pick | What is in it | What a chat gains |
+| --- | --- | --- | --- |
+| Safari history, bookmarks, Reading List | `Safari` | `History.db` (SQLite): address, title, time of each visit. `Bookmarks.plist`, which has the Reading List in it | All of it: there is no Safari app |
+| Safari open tabs | `Containers/com.apple.Safari/Data`, a second pick | `SafariTabs.db`: windows, tab groups and open tabs. `CloudTabs.db`: tabs open on the person's other devices | All of it |
+| Calls | `Application Support/CallHistoryDB` | `CallHistory.storedata` (SQLite): number, name, time, length, answered or missed, in or out | All of it, the iPhone's calls too where the Mac gets them |
+| Mail | `Mail` | `V10/MailData/Envelope Index` (SQLite): subjects, senders, recipients, attachment names. Each message is an `.emlx`: a byte count, the raw message, a property list | Attachments saved to a file, which the Mail app can't do. Search in one query, where the app has Mail read a whole mailbox each time and matches only subject and sender |
+| Notes | `Group Containers/group.com.apple.notes` | `NoteStore.sqlite`: the text is gzipped protobuf, and a note typed in Notes was read from it. A locked note is encrypted | Speed, and a note's attachments. The Notes app already searches and reads the text |
+| Books | `Containers/com.apple.iBooksX/Data` | Two SQLite files: highlighted text, notes on it, books, progress, dates finished | All of it |
+| Podcasts | `Group Containers/243LU875E5.groups.com.apple.podcasts` | `MTLibrary.sqlite`: shows, episodes, how far each was played and when | All of it |
+| App and site use | `Application Support/Knowledge` | `knowledgeC.db` (SQLite): time in each app, on each site and with media, and notifications | How the person's time went, roughly what Screen Time shows |
+| The same, more recent and finer | `Biome` | Streams in Apple's undocumented `SEGB` format, with full page addresses in them | Little over the row above, for a format to work out |
+| Stickies | `Containers/com.apple.Stickies/Data` | One `.rtfd` a note, plain RTF | All of it |
+| Maps places | `Containers/com.apple.Maps/Data/Maps` | `MapsSync_0.0.1` (SQLite): favorites, guides, searches, with coordinates | The person's own places |
+| Journal (not on 15.8) | `Group Containers/group.com.apple.moments` | `moments.sqlite`: entries | All of it, and the most private thing here |
+| Wallet | none needed: reads with no permission | `Passes/passes23.sqlite` | Passes. The VM had none, so what a real one looks like is unknown |
+| Freeform | `Group Containers/group.com.apple.freeform` | `boards.db` (SQLite) whose board contents were not decoded | Unknown |
+| FaceTime | `Application Support/FaceTime`, `Group Containers/group.com.apple.FaceTime` | Links made, and a message store that was empty | Little: its calls are in Calls |
+| Reminders, Calendar | `Group Containers/group.com.apple.reminders`, `…calendar` | SQLite | Nothing: both have apps |
+| Shortcuts, Weather, notifications, recent items, Focus | `Shortcuts`, `Weather`, `Group Containers/group.com.apple.usernoted`, `Application Support/com.apple.sharedfilelist`, `DoNotDisturb` | SQLite, property lists and JSON. Notifications are cleared after a while | Little |
+
+What a pick does not open:
+
+- **Trash.** The panel can't choose it: started there it opens the home folder, and Go to Folder doesn't offer it.
+- **Screen Time's own store**, under `/var/folders`. The panel reaches it and Allow does nothing. A shell with Full Disk Access is refused too.
+- **Find My.** The folder opens and the file in it is encrypted.
+- **Anything guarded below a parent.** On 27.3, picking the home folder, `~/Library`, `Containers`, `Group Containers` or `Application Support` left what is guarded inside them refused (Accounts, HomeKit, Cookies, AddressBook, the Screen Time group container), so there is no one pick for everything. Nor is one app's folder always one pick: `Maps` inside Maps' `Data` needs its own. No other folder in the table had a refused one inside it, three levels down.
+
+**On 15.8** the same picks opened the same files, and they stayed open after a quit and a restart. That Mac had no bookmarks file, Freeform board, recent items list, FaceTime group container or Find My folder to try. Two things differ. Reading another app's group container before a pick can raise macOS's own "would like to access data from other apps" prompt, as FaceTime's did, so a look has to wait until after the pick. And `Group Containers` itself was picked there before Podcasts, Freeform, Reminders, Calendar and notifications, so for those five it isn't settled that their own pick is what opened them. The Trash was refused and not picked.
+
+**How far the formats can be trusted.** None is documented. The two macOS versions already differ (Mail's index has 47 tables on 15.8 and 56 on 27.3), and Mail's `V10` and Wallet's `passes23` have a version in the name. A reader would look its columns up and say plainly when they are missing, as the Messages one does. Right after a restart Mail's index once answered `database is locked` while Mail started, and read 20 seconds later.
+
+Not checked: macOS 26; rows Apple's apps wrote themselves for calls, highlights, podcasts, Journal entries, passes and Mail messages, where the rows were put in by hand and only the columns are Apple's; `Bookmarks.plist` and the notification and recent items lists past their first bytes; attachments inside an `.emlx` or a note; tabs from a real second device; voicemail; and a pick of its own for Accounts, HomeKit, Cookies, AddressBook, News or the Screen Time group container.

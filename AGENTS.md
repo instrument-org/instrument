@@ -66,6 +66,7 @@ Then, for the words themselves:
 - **Keep the app a tool.** It has no "we" or "us" and doesn't keep, want or hear, and a thing in it has no possessions ("model limits" over "the model's limit"). The product's own name takes one: "Instrument's AI models". The people behind it are "the Instrument team".
 - **Echo the button.** A line beside Send again says "try sending again", and a link to Send feedback says "send feedback". Strings that belong together change together: retitling "Save history" also changes "Stop saving history?" and "Couldn't stop saving history".
 - **Name a concept as familiar software does**: tab, window, tab group, chat, folder, page, with that convention's shortcut (⌘T a tab, ⌘N a window). Never coin a noun people haven't met in software.
+- **Leave out the comma before the last "and" or "or" of a list**: "chats, projects and memories", unless the line could be misread without it.
 - **Put warmth in a word**: "Thanks!", "Please check your edits", "enjoy".
 
 ### Terms

@@ -101,7 +101,8 @@ export function WorkingFilesSection() {
   return (
     <SettingsSection
       count={data ? formatByteSize(total) : undefined}
-      description="Files chats make while working, stored only on this computer. Removing them doesn’t change your chats or your Instrument folder."
+      // copy: jeremy
+      description="Chats save screenshots, notes and other files while they work. You can remove them to free up space without deleting your chats."
       title="Working files"
     >
       <div className="flex flex-col gap-3" onKeyDown={boxes.onKeyDown}>

@@ -59,7 +59,7 @@ export const SCREENS = {
   },
   about: {
     detail:
-      "The version running, checking for updates, and the open source licenses.",
+      "The version running, checking for updates and the open source licenses.",
     href: "/help/about",
     title: "About Instrument",
   },

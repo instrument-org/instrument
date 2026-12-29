@@ -336,7 +336,7 @@ function NewWorkspaceDialog({
         <DialogHeader>
           <DialogTitle>New workspace</DialogTitle>
           <DialogDescription>
-            Its own chats, sign-ins, flags, and browser profile.
+            Its own chats, sign-ins, flags and browser profile.
           </DialogDescription>
         </DialogHeader>
         <DialogBody>

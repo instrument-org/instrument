@@ -22,6 +22,11 @@ export type CaptureContext = {
   data?: Record<string, unknown>;
   /** False for what only a global handler caught. Defaults to true. */
   handled?: boolean;
+  /**
+   * How many more of it went unreported since the last one reported, held
+   * back by a repeat limit (`createFaultGate`); the event counts them.
+   */
+  heldBack?: number;
   /** `fatal` for a process that ended. Defaults to `error`. */
   level?: "error" | "fatal";
   /** How it was caught: `rpc`, `error-boundary`, `uncaughtException`, ... */

@@ -1,6 +1,13 @@
 import { setClaudeCodeSystemProxy } from "@instrument-org/ai-gateway";
 import { isExpectedNetworkError } from "@instrument-org/shared";
-import { STACK_FRAME_LIMIT } from "@instrument-org/shared/exceptions";
+import {
+  fingerprintOfError,
+  STACK_FRAME_LIMIT,
+} from "@instrument-org/shared/exceptions";
+import {
+  createFaultGate,
+  type FaultGate,
+} from "@instrument-org/shared/fault-gate";
 
 import { registerInstalledApps } from "../apps/step-probes";
 import { installAISDKWarningLogger } from "../log-ai-sdk-warnings";
@@ -74,12 +81,21 @@ interface ProcessEvents {
  * has installed it, and to this process's stderr, which main logs, before
  * then or when the reporter throws. A network drop is the
  * person's connection rather than a bug, so it is only written to stderr, as
- * main only logs it.
+ * main only logs it. The gate main holds its own errors to
+ * (`createFaultGate`) holds these too: a problem that repeats is reported a
+ * few times a minute, and a failed write (a full disk) is logged once.
  */
 export function reportProcessErrors(target: ProcessEvents): void {
+  const gate = createFaultGate({
+    warn: (...args) => {
+      console.warn(...args);
+    },
+  });
   for (const origin of ["uncaughtException", "unhandledRejection"] as const) {
     target.on(origin, (error) => {
-      reportProcessError(error, origin);
+      gate.handle(error, () => {
+        reportProcessError(error, origin, gate);
+      });
     });
   }
 }
@@ -87,14 +103,20 @@ export function reportProcessErrors(target: ProcessEvents): void {
 function reportProcessError(
   error: unknown,
   origin: "uncaughtException" | "unhandledRejection",
+  gate: FaultGate,
 ): void {
   // A listener that throws ends the process outright, so nothing here may.
   let network = false;
   try {
     network = isExpectedNetworkError(error);
     if (!network && hasReporter()) {
+      const admission = gate.admit(fingerprintOfError(error, origin));
+      if (!admission) {
+        return;
+      }
       report(error, {
         handled: false,
+        heldBack: admission.heldBack,
         mechanism: origin,
       });
       return;

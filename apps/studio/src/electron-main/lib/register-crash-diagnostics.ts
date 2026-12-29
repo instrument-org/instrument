@@ -1,10 +1,13 @@
 import { isExpectedNetworkError } from "@instrument-org/shared";
 import {
+  createFaultGate,
+  type FaultGate,
+} from "@instrument-org/shared/fault-gate";
+import {
   type ExceptionEvent,
   ExceptionEventSchema,
   formatExceptionEvent,
 } from "@instrument-org/shared/exceptions";
-import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -33,7 +36,6 @@ import {
   readMinidump,
 } from "./minidump";
 import { keyringAnswered } from "./key-file";
-import { createRepeatLimiter } from "./repeat-limiter";
 import {
   asWindowRenderer,
   createWindowCrashDiagnosis,
@@ -141,7 +143,12 @@ export function registerCrashDiagnostics(app: Electron.App) {
       log.error("Could not record how the last session ended", error);
     });
 
-  const gate = createFaultGate();
+  const gate = createFaultGate({
+    onBrokenStream: stopConsoleLogging,
+    warn: (...args) => {
+      log.warn(...args);
+    },
+  });
   // The event the monitor built for the throw the listener is about to get,
   // none when the gate held it back.
   let monitored:
@@ -159,7 +166,8 @@ export function registerCrashDiagnostics(app: Electron.App) {
         return;
       }
       monitored = { error, event: undefined };
-      const event = gate.admit(
+      const event = admitted(
+        gate,
         buildMainExceptionEvent(error, { handled: false, mechanism: origin }),
       );
       monitored.event = event;
@@ -286,7 +294,8 @@ function watchUnresponsive(gate: FaultGate, contents: Electron.WebContents) {
           ? `RendererUnresponsive: ${value} (no JavaScript stack)`
           : `RendererUnresponsive: ${value}\n${stack}`;
       gate.handle(error, () => {
-        const event = gate.admit(
+        const event = admitted(
+          gate,
           buildMainExceptionEvent(error, {
             data: {
               stackMs: Date.now() - startedAt,
@@ -327,115 +336,17 @@ async function readCallStack(
   }
 }
 
-/** How long the limits below count over. */
-const FAULT_INTERVAL_MS = 60_000;
-
-/** How often one problem, by fingerprint, is recorded per interval. */
-const RECORDS_PER_FAULT = 5;
-
-/** How many records of any problem are made per interval. */
-const RECORDS_PER_INTERVAL = 30;
-
-// A failed write to a stream: stdout or stderr gone (EPIPE), a terminal that
-// closed under a running process (EIO), a descriptor no longer open (EBADF),
-// a full disk (ENOSPC).
-const WRITE_FAILURE_CODES = new Set(["EBADF", "EIO", "ENOSPC", "EPIPE"]);
-const BROKEN_STREAM_CODES = new Set(["EBADF", "EIO", "EPIPE"]);
-
-function writeFailureCode(error: unknown): string | undefined {
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    "syscall" in error &&
-    error.syscall === "write" &&
-    typeof error.code === "string" &&
-    WRITE_FAILURE_CODES.has(error.code)
-  ) {
-    return error.code;
-  }
-  return undefined;
-}
-
-type FaultGate = ReturnType<typeof createFaultGate>;
-
 /**
- * What stands between an error and its report: the reentrancy guard, the
- * write-failure check, and the repeat limits. One per registration.
+ * The event to record, or none when its problem has been recorded enough for
+ * now (`FaultGate.admit`). The first one through after a quiet spell counts
+ * the ones held back.
  */
-function createFaultGate() {
-  // Set for the whole of a report, and inherited by every timer, tick and
-  // promise the report starts, so an error any of them raises is known to
-  // come from reporting. Node delivers an uncaught throw and a rejection in
-  // the async context of the code that raised it.
-  const reporting = new AsyncLocalStorage<true>();
-  const sameFault = createRepeatLimiter({
-    intervalMs: FAULT_INTERVAL_MS,
-    limit: RECORDS_PER_FAULT,
-  });
-  const anyFault = createRepeatLimiter({
-    intervalMs: FAULT_INTERVAL_MS,
-    limit: RECORDS_PER_INTERVAL,
-  });
-  let raisedWhileReporting = 0;
-  let writeFailures = 0;
-
-  /** Run `report` for `error`, unless reporting or the environment raised it. */
-  const handle = (error: unknown, report: () => void) => {
-    try {
-      if (reporting.getStore()) {
-        raisedWhileReporting += 1;
-        if (raisedWhileReporting === 1) {
-          reporting.run(true, () => {
-            log.warn(
-              "Reporting an error raised another; it and any more like it are left out",
-              error,
-            );
-          });
-        }
-        return;
-      }
-      const code = writeFailureCode(error);
-      if (code) {
-        if (BROKEN_STREAM_CODES.has(code)) {
-          stopConsoleLogging();
-        }
-        writeFailures += 1;
-        if (writeFailures === 1) {
-          reporting.run(true, () => {
-            log.warn(`A write failed with ${code}; later ones are left out`);
-          });
-        }
-        return;
-      }
-      reporting.run(true, report);
-    } catch {
-      // An `uncaughtException` listener that throws ends the process, which
-      // is worse than losing one report.
-    }
-  };
-
-  /**
-   * The event to record, or none when its problem has been recorded enough
-   * for now. The first one through after a quiet spell counts the ones held
-   * back.
-   */
-  const admit = (event: ExceptionEvent): ExceptionEvent | undefined => {
-    const now = Date.now();
-    const same = sameFault(event.fingerprint, now);
-    if (!same.allowed) {
-      return undefined;
-    }
-    const any = anyFault("", now);
-    if (!any.allowed) {
-      return undefined;
-    }
-    return same.suppressed > 0
-      ? { ...event, count: event.count + same.suppressed }
-      : event;
-  };
-
-  return { admit, handle };
+function admitted(
+  gate: FaultGate,
+  event: ExceptionEvent,
+): ExceptionEvent | undefined {
+  const admission = gate.admit(event.fingerprint);
+  return admission && { ...event, count: event.count + admission.heldBack };
 }
 
 // SIGTERM is how a quit, and a dev relaunch, ends every child process, so a
@@ -567,7 +478,8 @@ function logProcessGone(
       level: "fatal",
       mechanism: "process-gone",
     });
-    const event = gate.admit(
+    const event = admitted(
+      gate,
       gone.fingerprint ? { ...built, fingerprint: gone.fingerprint } : built,
     );
     if (event) {
@@ -1047,7 +959,8 @@ function reportProcessError(
     log.warn(`${origin} from a network failure`, error);
     return;
   }
-  const event = gate.admit(
+  const event = admitted(
+    gate,
     buildMainExceptionEvent(error, { handled: false, mechanism: origin }),
   );
   if (event) {

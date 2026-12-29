@@ -392,6 +392,19 @@ describe("formatExceptionEvent", () => {
   });
 });
 
+describe("an error a repeat limit held back copies of", () => {
+  it("counts them", () => {
+    const event = buildExceptionEvent(new Error("failed"), {
+      breadcrumbs: [],
+      context: { heldBack: 35 },
+      contexts: CONTEXTS,
+      defaultArea: "workspace",
+      paths: {},
+    });
+    expect(event.count).toBe(36);
+  });
+});
+
 describe("an error captured for another process", () => {
   it("carries that process's name, memory and age, and reads as thrown there", () => {
     const process = { name: "workspace-host", rssMb: 1900, uptimeMs: 4_000 };

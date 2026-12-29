@@ -1,6 +1,6 @@
 import type { LogFile, LogMessage, NodeLogger } from "electron-log";
 
-import { createRepeatLimiter } from "./repeat-limiter";
+import { createRepeatLimiter } from "@instrument-org/shared/repeat-limiter";
 
 const REPEAT_INTERVAL_MS = 10_000;
 

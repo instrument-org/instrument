@@ -199,7 +199,7 @@ The host keeps per-request values in `AsyncLocalStorage` where they belong to on
 | `bash-worker/entry.ts` `currentExec` | One exec in the bash worker | The worker's process-wide forwarders (setup writes, process trees) name the exec that caused them. |
 | `workspace-host/crossing.ts` `applying` | One inbox batch being applied | A call the batch's own handlers make, or work they start, must not wait on that batch. |
 | `workspace-host/crossing.ts` `rowCall`, in main | One row main answers the host with | What it reaches asks the host from anywhere in main, and must not while the host waits. |
-| Studio's `register-crash-diagnostics.ts` `reporting` | One error report | An error raised by anything the report started is known to come from reporting. |
+| `packages/shared/src/fault-gate.ts` `reporting`, in main and the host | One report of an error nothing caught | An error raised by anything the report started is known to come from reporting. |
 
 A value that one direct call hands back belongs in its answer or its context instead: the command line's `--out` reads the window picture a capability took through the capability's context (`windowPicture`).
 

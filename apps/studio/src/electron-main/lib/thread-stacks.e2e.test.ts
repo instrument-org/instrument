@@ -37,6 +37,9 @@ const LOOP = `
 const { Worker } = require("node:worker_threads");
 const state = new Int32Array(new SharedArrayBuffer(8));
 const [LOOPING, ANSWERED] = [0, 1];
+// Node loads its clock at the first use, which the stack would name if the
+// loop were the first to ask.
+performance.now();
 const worker = new Worker(\`
   const { parentPort, workerData } = require("node:worker_threads");
   const { state, url } = workerData;

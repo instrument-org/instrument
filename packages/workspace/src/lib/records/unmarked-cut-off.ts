@@ -2,6 +2,7 @@ import ms from "ms";
 
 import { askOfKind } from "../../schemas/device-ask";
 import { type StoreId } from "../../schemas/store-id";
+import { joinedMidTurn } from "../chat/mid-turn";
 import { startsTurn } from "../chat/starts-turn";
 import { isTaskNote } from "../chat/wake-event";
 import { isTypedByUser } from "../typed-by-user";
@@ -19,8 +20,9 @@ const NEVER_BEGAN_MS = ms("1 day");
 /**
  * The turn of `device`'s that a process of its that is gone left in a
  * session with nothing in its messages to say so: cut off before its first
- * reply was written, between two steps, or, in the chat's own session,
- * before its begin was (`hasBegun`). None for one its next launch starts
+ * reply was written, between two steps, before it answered a message that
+ * had joined it, or, in the chat's own session, before its begin was
+ * (`hasBegun`). None for one its next launch starts
  * again (`startsAgain`), one at rest on a card, or one the session went on
  * from on another device, where a reply written last would end it. What
  * another device replied before this one tried the message again is not that.
@@ -44,16 +46,16 @@ export function unmarkedCutOff(
     const place = session.messages.findIndex(
       ({ id }) => id === (reply?.id ?? turn?.message),
     );
+    const since = session.messages.slice(place + 1);
     return turn &&
       !startsAgain(turn) &&
-      session.messages
-        .slice(place + 1)
-        .every(
-          ({ id }) =>
-            session.writtenBy.get(id) === device || repliedBefore.has(id),
-        ) &&
+      since.every(
+        ({ id }) =>
+          session.writtenBy.get(id) === device || repliedBefore.has(id),
+      ) &&
       (reply === undefined ||
-        (reply.metadata.finishReason === "tool-calls" &&
+        ((reply.metadata.finishReason === "tool-calls" ||
+          since.some(joinedMidTurn)) &&
           !hasOpenCard(chat, session.id)))
       ? { at: turn.at, hasBegun: true, message: turn.message }
       : undefined;

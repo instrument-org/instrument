@@ -20,6 +20,7 @@ import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { withTestRecords } from "../../test/helpers/with-test-records";
+import { MID_TURN_NOTE } from "../chat/mid-turn";
 import { isToolPart } from "../is-tool-part";
 import { type RecordChanged } from "../record-changes";
 import { workspacePlaces } from "../workspace-places";
@@ -774,6 +775,27 @@ describe("ChatRecords", () => {
           );
         },
         [...cutOffTurn, `began ${messageId(5)}`, `cutOff ${messageId(5)}`],
+      ],
+      [
+        "after a whole reply, before one to a message the turn had read",
+        async () => {
+          await asked();
+          await step("stop");
+          await records.service.appendMessage(
+            CHAT,
+            userMessage(chatSession, messageId(5), at(5)),
+          );
+          await records.service.appendPart(CHAT, {
+            data: { text: MID_TURN_NOTE },
+            metadata: {
+              createdAt: at(5),
+              id: partId(5),
+              messageId: messageId(5),
+              sessionId: chatSession,
+            },
+            type: "data-intent",
+          });
+        },
       ],
       [
         "before a wake's turn began, its note carrying a question still open",

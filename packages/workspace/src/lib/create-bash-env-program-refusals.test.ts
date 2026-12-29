@@ -154,8 +154,23 @@ describe.runIf(heardHere)("a native program Seatbelt refused", () => {
     expect(result.stderr).not.toContain("needs the person's yes");
   });
 
+  // The log alone has the refusal here, as above.
+  it(
+    "is told what to ask for when a script around it ended well",
+    { retry: 2 },
+    async () => {
+      const result = await run(
+        `node -e 'const { stderr } = require("child_process").spawnSync("/bin/sh", ["-c", process.argv[1]], { encoding: "utf8" }); console.log(stderr)' ${JSON.stringify(`cat ${settingsFile()}`)}`,
+      );
+
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toContain(settingsFile());
+      expect(result.stderr).toContain(told());
+    },
+  );
+
   it("is told nothing when it got past the refusal", async () => {
-    const result = await run(readInAsked(0, { named: true }));
+    const result = await run(readInAsked(0, { named: false }));
 
     expect(result.exitCode).toBe(0);
     expect(result.stderr).not.toContain("needs the person's yes");

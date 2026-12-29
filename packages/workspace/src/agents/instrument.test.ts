@@ -23,6 +23,7 @@ import {
 } from "../test/helpers/mock-chat-config";
 import { TOOL_NAMES } from "../tools/name";
 import { instrumentAgent, shouldContinueAfterHandingOff } from "./instrument";
+import { createMemoryAppsConfig } from "../lib/apps/memory-config";
 import { createMockServices } from "../test/helpers/mock-services";
 
 const sessionId = StoreId.newSessionId();
@@ -539,7 +540,7 @@ describe("instrumentAgent.onFinish", () => {
         sessionId,
         signal: new AbortController().signal,
       },
-      createMockServices(),
+      createMockServices({ apps: createMemoryAppsConfig() }),
     );
 
     const transcript = (

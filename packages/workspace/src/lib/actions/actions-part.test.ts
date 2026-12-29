@@ -19,7 +19,7 @@ import {
 } from "../../test/helpers/recorded-actions";
 import { type Action } from "./schema";
 
-const apps = createMemoryAppsConfig();
+const appsConfig = createMemoryAppsConfig();
 
 const MIN = 60_000;
 const SENT = new Date("2026-11-05T20:30:00Z");
@@ -400,7 +400,7 @@ describe("createActionsPart", () => {
 
     const rows = async (preferences: PreferenceReads = PERSON_ALLOWS) => {
       const part = await createActionsPart({
-        apps,
+        apps: appsConfig,
         history: (
           await ChatReads.history({ chatId, sessionId })
         )._unsafeUnwrap().messages,

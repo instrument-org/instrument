@@ -300,8 +300,16 @@ function splitGroups({ tabs }: WindowTabs): Set<string> {
  * dropped as it goes back to one. It stays as it is while other tabs come
  * up, so the gutter does not move under the person; a split with none set
  * gets one when something takes the place of a New Tab that was a whole side.
+ *
+ * The width the person dragged a split to stays with the group as a side
+ * closes, for that side reopened (`isReopen`). Anything else opened as a
+ * second side is a new split, sized by what is in it.
  */
-export function withChatSides(was: WindowTabs, now: WindowTabs): WindowTabs {
+export function withChatSides(
+  was: WindowTabs,
+  now: WindowTabs,
+  { isReopen = false }: { isReopen?: boolean } = {},
+): WindowTabs {
   if (was.tabs === now.tabs) {
     return now;
   }
@@ -317,6 +325,18 @@ export function withChatSides(was: WindowTabs, now: WindowTabs): WindowTabs {
     const chatSide = chatSideOf(layout);
     if (isNew && now.groups?.[group]?.chatSide !== chatSide) {
       next = withGroupOwn(next, group, { chatSide });
+    }
+    const own = next.groups?.[group];
+    if (
+      !isReopen &&
+      !before.has(group) &&
+      was.tabs.some((tab) => tab.group === group) &&
+      (own?.share !== undefined || own?.sideWidth !== undefined)
+    ) {
+      next = withGroupOwn(next, group, {
+        share: undefined,
+        sideWidth: undefined,
+      });
     }
   }
   for (const group of before) {

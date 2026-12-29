@@ -1,3 +1,4 @@
+import { type SideWidth } from "@/shared/window/side-widths";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { MAX_RECENTLY_CLOSED } from "@/shared/window/closed-entry";
 import {
@@ -133,7 +134,7 @@ export function closeGroupTab(
 /**
  * A whole tab group closed, on the window's closed list beside its own
  * tabs: at the group's address, holding every tab it had, which of them
- * were up (`ups`, by their places among them), its project, pin, side panel and name,
+ * were up (`ups`, by their places among them), its project, pin, side panel, split width and name,
  * whether a link gave the name or the draft it stood for, and its place in the sidebar, so a reopen brings the group back as it was.
  */
 export function closeTabGroup(
@@ -146,8 +147,10 @@ export function closeTabGroup(
     pathname,
     pinned,
     project,
+    share,
     sidebarPlace,
     sidePanel,
+    sideWidth,
     tabs,
     ups,
   }: {
@@ -158,8 +161,10 @@ export function closeTabGroup(
     pathname: string;
     pinned?: boolean;
     project?: string;
+    share?: number;
     sidebarPlace?: ClosedSidebarPlace;
     sidePanel?: boolean;
+    sideWidth?: SideWidth;
     tabs: readonly WindowTab[];
     ups?: { active: number; beside?: number };
   },
@@ -177,8 +182,10 @@ export function closeTabGroup(
         pathname,
         pinned,
         project,
+        ...(share === undefined ? {} : { share }),
         ...(sidebarPlace === undefined ? {} : { sidebarPlace }),
         ...(sidePanel === undefined ? {} : { sidePanel }),
+        ...(sideWidth === undefined ? {} : { sideWidth }),
         ups,
       },
       ...model.recentlyClosed,

@@ -1,6 +1,6 @@
 # Whether main stays green enough when CI runs after a landing
 
-**Status:** open · **Check after:** 2026-12-30, after a week of landings that don't wait for CI · **Last checked:** 2026-12-23
+**Status:** closed 2026-12-29: main was red 4% of hours, no break over 1.4 hours · **Check after:** 2026-12-30, after a week of landings that don't wait for CI · **Last checked:** 2026-12-29
 
 ## What we're waiting to learn
 
@@ -24,6 +24,13 @@ GitHub Actions for the repo, and session transcripts on the development Mac.
 - **A platform bug reached a release:** the release check failed at its job; fix that rather than the landing.
 
 ## Result
+
+Checked 2026-12-29, over the 188 finished runs on main since 2026-12-23 18:00 UTC, when landings stopped waiting for CI. Both bars are met, so landings go on without the wait.
+
+- **Main's red share:** 5.5 of 148 hours (4%). 31 of the 188 runs failed, in 19 breaks.
+- **How long each break lasted:** 1.4 hours at the longest (2026-12-24), 0.6 for the next, and 0.4 or less for the other 17.
+- **`LAND_CI=1`:** 54 runs on `land/*` branches, 15 of them failed.
+- **Not measured:** how long a landing takes from its first try to main, and whether a platform bug reached a release.
 
 Checked 2026-12-23, over the landings since 2026-12-18.
 

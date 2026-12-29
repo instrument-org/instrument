@@ -1408,7 +1408,10 @@ export async function createLocalBashEnv({
     // well with a failed program in it (`git commit; git log`). What Seatbelt's
     // log reported, and what the call's output names, since the log can drop a
     // report and bubblewrap reports nothing (a closed folder is missing to the
-    // program); a note the output already has is not said again.
+    // program); a note the output already has is not said again. A program that
+    // ended well while its output names a path the log reported refused did not
+    // get past it: it passed on the error of something it ran (a script around
+    // `git commit`).
     const failedPrograms = failedHeldPrograms();
     const heldBySandbox =
       failedPrograms.length > 0 ||
@@ -1427,6 +1430,21 @@ export async function createLocalBashEnv({
         shellPath,
       )) {
         if (!errors.includes(note)) {
+          refusals.add(note);
+        }
+      }
+    }
+    if (result.exitCode === 0) {
+      const printed = `${result.stdout}${result.joinedStderr ?? ""}${result.stderr}`;
+      const passedOn = (programRefusals?.refused() ?? []).filter((refusal) =>
+        printed.includes(refusal.path),
+      );
+      for (const note of seatbeltRefusalNotes(
+        passedOn,
+        layout.rules,
+        shellPath,
+      )) {
+        if (!printed.includes(note)) {
           refusals.add(note);
         }
       }

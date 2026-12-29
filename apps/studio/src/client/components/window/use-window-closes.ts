@@ -20,6 +20,7 @@ import { rpcClient } from "@/client/rpc/client";
 import {
   keptOf,
   sidebarPlaceOf,
+  closedOwnOf,
   withGroupClosed,
   withSideClosed,
   withTabClosed,
@@ -91,14 +92,10 @@ export function useWindowCloses({
     return listClosed((current) =>
       withGroupClosed(current, groupLayoutOf(state, group), kept, {
         id: freshTabId(),
-        name: own?.name,
-        namedByLink: own?.namedByLink,
-        namedForDraft: own?.namedForDraft,
+        ...closedOwnOf(own),
         pathname: groupHref(group),
-        ...(own?.pinned === true ? { pinned: true } : {}),
         project: groupList.open.find((entry) => entry.group === group)?.project,
         sidebarPlace: listedPlaceOf(group),
-        sidePanel: own?.sidePanel === true,
       }),
     );
   };

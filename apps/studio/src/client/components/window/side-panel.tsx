@@ -100,7 +100,6 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { atom, useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
-  type ComponentProps,
   type ReactElement,
   type ReactNode,
   type RefObject,
@@ -112,7 +111,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 
 import { AddressMark } from "./app-chip";
 import { AccountIcon } from "./account-mark";
@@ -183,6 +182,10 @@ import {
   PANEL_ICON_LINE_HEIGHT,
   PANEL_ROW_HEIGHT,
 } from "./side-panel-fit";
+import {
+  keptFoldedSectionsAtom,
+  type PanelSectionId,
+} from "./side-panel-order";
 import { PanelSections, PressSectionContext } from "./side-panel-sections";
 import { type Place } from "./files-places";
 import { FolderMark } from "./folder-mark";
@@ -733,30 +736,30 @@ function PanelScroll({
   );
 }
 
+/** What folds a section to its first row and opens it again; none for one with nothing past that row. */
+type SectionFold = { isFolded: boolean; onToggle: () => void } | undefined;
+
 /**
- * A section's name over its rows. Given `opens`, the clicks of the place
- * that shows all of the section, it is a button there with a caret after it.
- * `count`, given while the section shows only some of its rows, is how many
- * it has in all. In the panel's sections it is what the section is dragged by.
+ * A section's name over its rows. Given `fold`, the name is a button with a
+ * caret that folds the section. Given `all`, the way to the section's whole
+ * list stands at the heading's end. In the panel's sections the heading is
+ * what the section is dragged by.
  */
 function Heading({
+  all,
   children,
-  count,
-  opens,
+  fold,
 }: {
+  all?: { label: string; onClick: () => void } | undefined;
   children: ReactNode;
-  count?: number | undefined;
-  opens?: Pick<
-    ComponentProps<"button">,
-    "onAuxClick" | "onClick" | "onContextMenu"
-  >;
+  fold?: SectionFold;
 }) {
   const onPointerDown = useContext(PressSectionContext);
   return (
     <h3
       className="flex h-6 items-center text-xs font-medium text-muted-foreground not-first:mt-2"
       onPointerDown={(event) => {
-        // A press on the button is the button's, so one that slips still clicks it.
+        // A press on a button is the button's, so one that slips still clicks it.
         if (
           event.target instanceof Element &&
           event.target.closest("button") === null
@@ -765,23 +768,34 @@ function Heading({
         }
       }}
     >
-      {opens ? (
+      {fold ? (
         <button
+          aria-expanded={!fold.isFolded}
           className="group/heading flex h-6 cursor-default items-center gap-0.5 rounded-md px-2 hover:bg-foreground/6 hover:text-foreground"
+          onClick={fold.onToggle}
           onPointerDown={onPointerDown}
           type="button"
-          {...opens}
         >
           {children}
-          <CaretRightIcon className="size-3 opacity-60 group-hover/heading:opacity-100" />
+          <CaretRightIcon
+            className={cn(
+              "size-3 opacity-60 transition-transform duration-150 group-hover/heading:opacity-100 motion-reduce:transition-none",
+              !fold.isFolded && "rotate-90",
+            )}
+          />
         </button>
       ) : (
         <span className="px-2">{children}</span>
       )}
-      {count !== undefined && (
-        <span className="ml-auto pr-2 text-[11px] font-normal tabular-nums">
-          {count.toLocaleString(displayLocale)}
-        </span>
+      {all && (
+        <button
+          aria-label={all.label}
+          className="ml-auto flex h-6 cursor-default items-center rounded-md px-2 text-[11px] font-normal hover:bg-foreground/6 hover:text-foreground"
+          onClick={all.onClick}
+          type="button"
+        >
+          See all
+        </button>
       )}
     </h3>
   );
@@ -856,12 +870,12 @@ const FIT_ROW_TRANSITION = { duration: 0.16, ease: "easeOut" } as const;
 /** How long after the panel's last change of height it counts as resizing (`useLayoutHeight`). */
 const FIT_ROW_SETTLE_MS = 200;
 
-/** Whether the panel is being resized, the one time `FitRows` animate. */
-const PanelResizingContext = createContext(false);
+/** Whether the panel is being resized or a section folded or opened, the times `FitRows` animate. */
+const RowsMoveContext = createContext(false);
 
 /**
- * Rows the fit deals out (`PanelHome`), each growing open as a resize
- * makes room for it and folding away as one takes the room back. Rows that
+ * Rows the fit deals out (`PanelHome`), each growing open as a resize or a
+ * fold makes room for it and folding away as one takes the room back. Rows that
  * come and go otherwise (the panel opening, a new tab, data arriving), and
  * those in `still`, which animate on their own, just appear.
  */
@@ -873,12 +887,12 @@ function FitRows({
   still?: ReadonlySet<string>;
 }) {
   const isReduced = useReducedMotion() ?? false;
-  const isResizing = useContext(PanelResizingContext);
+  const areMoving = useContext(RowsMoveContext);
   return (
     <AnimatePresence initial={false}>
       {children.map((child) => {
         const key = String(child.key);
-        const moves = isResizing && !isReduced && !still?.has(key);
+        const moves = areMoving && !isReduced && !still?.has(key);
         return (
           <motion.div
             animate={{
@@ -907,7 +921,7 @@ function FitRows({
   );
 }
 
-/** The most lines of icons Apps shows, the most used apps; its heading opens the rest. */
+/** The most lines of icons Apps shows, the most used apps; See all has the rest. */
 const APPS_LINES = 2;
 
 /** How much taller Apps' first line of icons (`size-8`) is than a row, in layout px. */
@@ -922,9 +936,8 @@ const PANEL_SCROLL_FOOT = 16;
  * the room left is dealt out a row at a time to Chats, Files, Web, Bookmarks
  * and Apps (a line of icons) in turn, whatever order they stand in
  * (`dealRows`), so a short window takes evenly from each, none is ever pushed
- * out of sight, and moving one changes no section's size. A section cut short
- * says on its heading how many it has in all, and the heading opens the whole
- * list.
+ * out of sight, and moving one changes no section's size. A section folded
+ * by its heading keeps its first row and leaves its share to the others.
  */
 function PanelHome({
   group,
@@ -957,6 +970,41 @@ function PanelHome({
   const bookmarkRows =
     (barItems(bookmarks).length > 0 ? 1 : 0) +
     rootItems(bookmarks, OTHER_ROOT).length;
+  const [folded, setFolded] = useAtom(keptFoldedSectionsAtom);
+  const [isWhole, setWhole] = useAtom(sidePanelScheduledWholeAtom(group));
+  // Asked for whole, Scheduled opens however it was left.
+  const isFolded = (section: PanelSectionId) =>
+    folded.includes(section) && !(section === "scheduled" && isWhole);
+  const [isFolding, setFolding] = useState(false);
+  const foldSettle = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(foldSettle.current);
+    },
+    [],
+  );
+  const foldOf = (section: PanelSectionId, hasMore: boolean): SectionFold =>
+    hasMore
+      ? {
+          isFolded: isFolded(section),
+          onToggle: () => {
+            // A row leaves the way it was last drawn, so the rows are drawn
+            // as moving before any goes.
+            flushSync(() => {
+              setFolding(true);
+            });
+            clearTimeout(foldSettle.current);
+            foldSettle.current = setTimeout(() => {
+              setFolding(false);
+            }, FIT_ROW_SETTLE_MS);
+            const others = folded.filter((each) => each !== section);
+            setFolded(isFolded(section) ? others : [...others, section]);
+            if (section === "scheduled") {
+              setWhole(false);
+            }
+          },
+        }
+      : undefined;
   const sections = 5;
   // Past Apps' first line: its icons stand taller than a row, and the row of
   // apps to set up is always there, in place of the icons while there are none.
@@ -974,6 +1022,18 @@ function PanelHome({
     scheduledHeight -
     sections * (PANEL_HEADING_HEIGHT + PANEL_ROW_HEIGHT);
   // Past the first row: Files' and Web's first is their Browse row.
+  const wants = {
+    apps: Math.min(
+      APPS_LINES - 1,
+      Math.max(0, Math.ceil(apps.length / perLine) - 1),
+    ),
+    bookmarks: Math.max(0, bookmarkRows - 1),
+    chats: Math.max(0, unscheduled.length - 1),
+    files: files.count,
+    web: frequent.length,
+  };
+  const wantOf = (section: keyof typeof wants) =>
+    isFolded(section) ? 0 : wants[section];
   const [
     chatsMore = 0,
     filesMore = 0,
@@ -983,19 +1043,16 @@ function PanelHome({
   ] = dealRows(
     room,
     [
-      Math.max(0, unscheduled.length - 1),
-      files.count,
-      frequent.length,
-      Math.max(0, bookmarkRows - 1),
-      Math.min(
-        APPS_LINES - 1,
-        Math.max(0, Math.ceil(apps.length / perLine) - 1),
-      ),
+      wantOf("chats"),
+      wantOf("files"),
+      wantOf("web"),
+      wantOf("bookmarks"),
+      wantOf("apps"),
     ],
     [undefined, undefined, undefined, undefined, PANEL_ICON_LINE_HEIGHT],
   );
   return (
-    <PanelResizingContext value={isResizing}>
+    <RowsMoveContext value={isResizing || isFolding}>
       <PanelScroll ref={scrollRef}>
         <PanelSections
           contents={{
@@ -1003,6 +1060,7 @@ function PanelHome({
               <div className="flex shrink-0 flex-col" ref={appsRef}>
                 <AppsSection
                   apps={apps}
+                  fold={foldOf("apps", wants.apps > 0)}
                   lines={1 + appsMore}
                   onAll={() => {
                     onAll("apps");
@@ -1017,6 +1075,7 @@ function PanelHome({
             ),
             bookmarks: (
               <BookmarksSection
+                fold={foldOf("bookmarks", wants.bookmarks > 0)}
                 onAll={() => {
                   onAll("bookmarks");
                 }}
@@ -1027,6 +1086,7 @@ function PanelHome({
             chats: (
               <ChatsSection
                 chats={unscheduled}
+                fold={foldOf("chats", wants.chats > 0)}
                 group={group}
                 onAll={() => {
                   onAll("chats");
@@ -1038,6 +1098,7 @@ function PanelHome({
             ),
             files: (
               <FilesSection
+                fold={foldOf("files", wants.files > 0)}
                 held={files.rows ? 0 : filesMore}
                 open={openScreen}
                 rows={files.rows?.slice(0, filesMore) ?? []}
@@ -1050,6 +1111,7 @@ function PanelHome({
                 ref={scheduledRef}
               >
                 <ScheduledSection
+                  fold={foldOf("scheduled", scheduled.scheduled.length > 1)}
                   group={group}
                   open={openScreen}
                   {...scheduled}
@@ -1058,6 +1120,7 @@ function PanelHome({
             ),
             web: (
               <WebSection
+                fold={foldOf("web", wants.web > 0)}
                 open={open}
                 openScreen={openScreen}
                 sites={frequent.slice(0, webMore)}
@@ -1067,13 +1130,14 @@ function PanelHome({
           group={group}
         />
       </PanelScroll>
-    </PanelResizingContext>
+    </RowsMoveContext>
   );
 }
 
 /** The person's own apps as `lines` lines of icons, `perLine` on each; a pick goes to its site where it has one, else its page in Instrument. */
 function AppsSection({
   apps,
+  fold,
   lines,
   onAll,
   open,
@@ -1083,6 +1147,7 @@ function AppsSection({
   picked,
 }: {
   apps: OwnApp[];
+  fold: SectionFold;
   lines: number;
   onAll: () => void;
   open: OpenAddress;
@@ -1095,7 +1160,7 @@ function AppsSection({
   if (apps.length === 0 && picked.length === 0) {
     return (
       <>
-        <Heading opens={{ onClick: onAll }}>Apps</Heading>
+        <Heading>Apps</Heading>
         <button
           className={cn(
             EMPTY_SLOT,
@@ -1114,8 +1179,12 @@ function AppsSection({
   return (
     <>
       <Heading
-        count={apps.length > shown ? apps.length : undefined}
-        opens={{ onClick: onAll }}
+        all={
+          apps.length > 0
+            ? { label: "See all apps", onClick: onAll }
+            : undefined
+        }
+        fold={fold}
       >
         Apps
       </Heading>
@@ -1569,7 +1638,7 @@ function useListedChats() {
   return byLastUserMessage((data ?? []).filter((chat) => !chat.archived));
 }
 
-/** How many scheduled chats the panel lists before its heading is opened. */
+/** How many scheduled chats the panel lists until all are asked for. */
 const SCHEDULED_SHOWN = 4;
 
 /** How often the scheduled rows read the clock again, so "Tomorrow" moves on. */
@@ -1582,6 +1651,7 @@ const SCHEDULED_CLOCK_MS = 60_000;
 function useScheduledRows(group: string) {
   const { data } = useQuery(chatListOptions());
   const isAll = useAtomValue(sidePanelScheduledWholeAtom(group));
+  const isFolded = useAtomValue(keptFoldedSectionsAtom).includes("scheduled");
   const now = useNow(SCHEDULED_CLOCK_MS);
   const scheduled = (data ?? [])
     .flatMap((chat) => {
@@ -1603,7 +1673,9 @@ function useScheduledRows(group: string) {
   return {
     now,
     scheduled,
-    shown: isAll ? scheduled : scheduled.slice(0, SCHEDULED_SHOWN),
+    shown: isAll
+      ? scheduled
+      : scheduled.slice(0, isFolded ? 1 : SCHEDULED_SHOWN),
   };
 }
 
@@ -1611,16 +1683,18 @@ function useScheduledRows(group: string) {
  * The scheduled chats, soonest first, above Chats: each row with the chat's
  * mark, its title in bold while it is unread, and its next run in the date
  * column, its schedule in a tooltip, and Run Now, Pause and Stop
- * Scheduling on a right-click. Cut off after {@link SCHEDULED_SHOWN}; the
- * heading lists every one, as the menu bar's All Scheduled Chats does.
+ * Scheduling on a right-click. Cut off after {@link SCHEDULED_SHOWN}; See
+ * all lists every one, as the menu bar's All Scheduled Chats does.
  */
 function ScheduledSection({
+  fold,
   group,
   now,
   open,
   scheduled,
   shown,
 }: ReturnType<typeof useScheduledRows> & {
+  fold: SectionFold;
   group: string;
   open: OpenAddress;
 }) {
@@ -1668,12 +1742,23 @@ function ScheduledSection({
       </div>
     );
   }
-  const toggle = () => {
-    setAll((all) => !all);
-  };
   return (
     <div className="flex shrink-0 flex-col">
-      <Heading opens={{ onClick: toggle }}>Scheduled</Heading>
+      <Heading
+        all={
+          scheduled.length > Math.max(shown.length, SCHEDULED_SHOWN)
+            ? {
+                label: "See all scheduled chats",
+                onClick: () => {
+                  setAll(true);
+                },
+              }
+            : undefined
+        }
+        fold={fold}
+      >
+        Scheduled
+      </Heading>
       {shown.map(({ chat, isLast, next, schedule }) => (
         <ContextMenu key={chat.id}>
           <Tooltip>
@@ -1756,11 +1841,11 @@ function ScheduledSection({
 
 /**
  * The newest `shown` of `chats`, those not in the Scheduled section above, or
- * a line saying there are none yet. `total` counts the scheduled ones too, as
- * the list the heading opens has them.
+ * a line saying there are none yet. `total` counts the scheduled ones too.
  */
 function ChatsSection({
   chats,
+  fold,
   group,
   onAll,
   open,
@@ -1768,6 +1853,7 @@ function ChatsSection({
   total,
 }: {
   chats: Chat[];
+  fold: SectionFold;
   group: string;
   onAll: () => void;
   open: OpenAddress;
@@ -1778,10 +1864,7 @@ function ChatsSection({
   // One box, which the upgrade introduction's coach mark rings.
   return (
     <div className="flex shrink-0 flex-col" data-side-panel-chats="">
-      <Heading
-        count={chats.length > shown ? total : undefined}
-        opens={{ onClick: onAll }}
-      >
+      <Heading all={{ label: "See all chats", onClick: onAll }} fold={fold}>
         Chats
       </Heading>
       {total === 0 ? (
@@ -2169,16 +2252,18 @@ function useFilesRows(): { count: number; rows: FilesRow[] | undefined } {
 }
 
 /**
- * Browse files, which opens the home folder as the heading does and drags
+ * Browse files, which opens the home folder and drags
  * as a link to it, then `rows`, or while they are read, the room of `held`
  * of them. The room is no row of `FitRows`, which would keep it a frame
  * beside the rows that take its place.
  */
 function FilesSection({
+  fold,
   held,
   open,
   rows,
 }: {
+  fold: SectionFold;
   held: number;
   open: OpenAddress;
   rows: FilesRow[];
@@ -2188,7 +2273,7 @@ function FilesSection({
   const browse = bookmarkClicks(browseHref, open);
   return (
     <>
-      <Heading opens={browse}>Files</Heading>
+      <Heading fold={fold}>Files</Heading>
       <button
         className={cn(ROW, "font-medium")}
         {...browse}
@@ -2240,23 +2325,24 @@ function useFrequentSites() {
 }
 
 /**
- * Browse the web, which opens the browser's start page as the heading
- * does, then `sites`: each its name, with its host muted after it. Each opens and drags as a bookmark of it does, and its
+ * Browse the web, which opens the browser's start page, then `sites`: each its name, with its host muted after it. Each opens and drags as a bookmark of it does, and its
  * menu takes the site off Frequently visited.
  */
 function WebSection({
+  fold,
   open,
   openScreen,
   sites,
 }: {
   open: OpenAddress;
   openScreen: OpenAddress;
+  fold: SectionFold;
   sites: ReturnType<typeof useFrequentSites>;
 }) {
   const browse = bookmarkClicks(BROWSER_HREF, openScreen);
   return (
     <>
-      <Heading opens={browse}>Web</Heading>
+      <Heading fold={fold}>Web</Heading>
       <button
         className={cn(ROW, "font-medium")}
         {...browse}
@@ -2405,10 +2491,12 @@ function PlaceRow({
  * is held over the heading is filed at the end of All Bookmarks.
  */
 function BookmarksSection({
+  fold,
   onAll,
   open,
   shown,
 }: {
+  fold: SectionFold;
   onAll: () => void;
   open: OpenAddress;
   shown: number;
@@ -2423,8 +2511,12 @@ function BookmarksSection({
         {(className) => (
           <div className={cn("rounded-lg", className)}>
             <Heading
-              count={others > othersShown ? state.bookmarks.length : undefined}
-              opens={{ onClick: onAll }}
+              all={
+                hasBar || others > 0
+                  ? { label: "See all bookmarks", onClick: onAll }
+                  : undefined
+              }
+              fold={fold}
             >
               Bookmarks
             </Heading>
@@ -2432,7 +2524,12 @@ function BookmarksSection({
         )}
       </AllBookmarksDrop>
       {hasBar || others > 0 ? (
-        <BookmarkTree animatesRows open={open} othersShown={othersShown} />
+        <BookmarkTree
+          animatesRows
+          isFolded={fold?.isFolded}
+          open={open}
+          othersShown={othersShown}
+        />
       ) : (
         <div className={EMPTY_SLOT}>
           <BookmarksIcon className="size-4 shrink-0" />
@@ -2582,12 +2679,15 @@ function panelTargetAt(
 function BookmarkTree({
   animatesRows = false,
   isBarOpenAtFirst = false,
+  isFolded = false,
   open,
   othersShown = Infinity,
 }: {
   /** Whether rows grow open and fold away as the fit deals them (`FitRows`). */
   animatesRows?: boolean;
   isBarOpenAtFirst?: boolean;
+  /** Whether the section is folded to its first row, which closes the folders open in it. */
+  isFolded?: boolean | undefined;
   open: OpenAddress;
   othersShown?: number;
 }) {
@@ -2598,6 +2698,13 @@ function BookmarkTree({
   const [isOpen, setOpen] = useState<ReadonlySet<string>>(
     () => new Set(isBarOpenAtFirst ? [BAR_ROW] : []),
   );
+  const [wasFolded, setWasFolded] = useState(isFolded);
+  if (isFolded !== wasFolded) {
+    setWasFolded(isFolded);
+    if (isFolded) {
+      setOpen(new Set());
+    }
+  }
   // A folder being named in a dialog: a new one, placed after the item
   // whose menu asked for it, or one under a new name.
   const [naming, setNaming] = useState<

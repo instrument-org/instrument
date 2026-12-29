@@ -14,6 +14,7 @@ import { emptyTabsModel, type TabsModel } from "@/shared/tabs-model";
 import { appTabCommand } from "@/shared/window/app-tab-ops";
 import {
   sidebarPlaceOf,
+  closedOwnOf,
   withGroupClosed,
   withoutTabs,
   withTabClosed,
@@ -143,10 +144,7 @@ export function useDeletedChatTabs({
             going.filter(isKept),
             {
               id: freshTabId(),
-              name: own?.name,
-              namedByLink: own?.namedByLink,
-              namedForDraft: own?.namedForDraft,
-              ...(own?.pinned === true && { pinned: true }),
+              ...closedOwnOf(own),
               project: list.find((each) => each.group === group)?.project,
               ...place,
             },

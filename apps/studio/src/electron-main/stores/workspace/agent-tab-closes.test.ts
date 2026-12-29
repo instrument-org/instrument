@@ -13,7 +13,14 @@ import { agentCloseOnList, agentTabClose } from "./agent-tab-closes";
 const CHAT = "chat-a" as ChatId;
 const state: WindowTabs = {
   activeByGroup: {},
-  groups: { "group:pinned": { pinned: true } },
+  groups: {
+    "group:pinned": {
+      name: "Trip",
+      pinned: true,
+      share: 0.3,
+      sideWidth: { at: 0, width: 400 },
+    },
+  },
   tabs: [
     {
       group: "group:a",
@@ -241,13 +248,21 @@ describe("what an agent's close puts on the closed list", () => {
     ]);
   });
 
-  it("puts a whole group on the list with its pin", () => {
+  it("puts a whole group on the list with its pin, name and split width", () => {
     const add = agentCloseOnList(
       state,
       { group: "group:pinned", keeps: true },
       id,
     );
-    expect(add?.(empty).recentlyClosed).toMatchObject([{ id, pinned: true }]);
+    expect(add?.(empty).recentlyClosed).toMatchObject([
+      {
+        id,
+        name: "Trip",
+        pinned: true,
+        share: 0.3,
+        sideWidth: { at: 0, width: 400 },
+      },
+    ]);
   });
 
   it("puts nothing on the list for a close that keeps nothing", () => {

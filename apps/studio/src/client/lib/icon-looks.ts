@@ -12,8 +12,7 @@ import { useEffect, useSyncExternalStore } from "react";
  * measured it: every look it knows arrives once, before the first icon is
  * drawn in most launches, and an icon it has not measured is asked for when
  * one is first drawn, each commit's together. The window reads no icon's
- * pixels itself. A look's digest is also how a row of site icons tells which
- * sites have the same icon (`same-icon-sites.ts`).
+ * pixels itself.
  */
 
 const looks = new Map<string, IconLook>();
@@ -27,7 +26,7 @@ const ASK_SIZE = 500;
 const AS_IT_IS: IconLook = { ink: null };
 
 /** Calls the listener whenever a look arrives. */
-export function subscribeToIconLooks(listener: () => void) {
+function subscribeToIconLooks(listener: () => void) {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
@@ -89,16 +88,6 @@ async function askInBatches(keys: string[]) {
     const batch = keys.slice(start, start + ASK_SIZE);
     took(await measured(batch));
   }
-}
-
-/** The look of the icon at `src` as known now, without asking for it (`askIconLook`). */
-export function iconLookNow(src: string): IconLook | undefined {
-  return looks.get(iconLookKey(src));
-}
-
-/** Asks the main process for the look of the icon at `src`, once a session. */
-export function askIconLook(src: string) {
-  ask(iconLookKey(src));
 }
 
 function ask(key: string) {

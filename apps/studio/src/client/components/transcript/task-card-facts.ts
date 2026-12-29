@@ -27,7 +27,6 @@ export function taskCardFacts(
   const reached = {
     ...(slice?.apps && { apps: slice.apps }),
     ...(slice?.files && { files: slice.files }),
-    ...(slice?.moreSites && { moreSites: slice.moreSites }),
     ...(slice?.sites && { sites: slice.sites }),
   };
   if (span && index < task.slices.length - 1) {

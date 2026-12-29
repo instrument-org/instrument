@@ -14,7 +14,7 @@ import { useDropToFit } from "../hooks/use-drop-to-fit";
 
 import { formatDuration } from "../lib/format-time";
 import { logger } from "../lib/logger";
-import { useSameIconSites } from "../lib/same-icon-sites";
+import { groupBySite } from "../lib/group-by-site";
 import { modelsAnswering } from "../lib/models-answered";
 import { MESSAGE_FOOTER_ICON_SIZE, SHARED } from "../lib/styles";
 import { cn } from "../lib/utils";
@@ -24,7 +24,7 @@ import { RateReply } from "./rate-reply";
 import { ReplyErrors } from "./reply-errors";
 import { UndoReplyFiles } from "./undo-reply-files";
 import { CopyButton } from "./copy-button";
-import { Favicon } from "./favicon";
+import { SiteMark } from "./site-mark";
 import { ModelUsageChip, TooltipRow } from "./model-usage-chip";
 import { RelativeTime } from "./relative-time";
 import { replyHtml } from "./reply-html";
@@ -193,7 +193,7 @@ export function AssistantMessagesFooter({
     (sum, message) => sum + (message.metadata.msToFinish ?? 0),
     0,
   );
-  const sourceIcons = useSameIconSites(extractUniqueUrls(sources)).slice(
+  const sourceIcons = groupBySite(extractUniqueUrls(sources)).slice(
     0,
     SOURCE_ICONS_SHOWN,
   );
@@ -317,13 +317,8 @@ export function AssistantMessagesFooter({
                         Sources
                         {sourceIcons.length > 0 && (
                           <span className="flex shrink-0 items-center gap-1">
-                            {sourceIcons.map(({ hosts, url }) => (
-                              <Favicon
-                                className="size-3.5"
-                                key={url}
-                                tooltip={hosts.join(", ")}
-                                url={url}
-                              />
+                            {sourceIcons.map((site) => (
+                              <SiteMark key={site.url} {...site} />
                             ))}
                           </span>
                         )}

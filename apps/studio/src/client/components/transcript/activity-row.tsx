@@ -1,12 +1,13 @@
 import { CountedMark } from "@/client/components/counted-mark";
 import { openSettings } from "@/client/atoms/settings-modal";
-import { useSiteIcons } from "@/client/lib/same-icon-sites";
+import { groupBySite } from "@/client/lib/group-by-site";
 import { getToolStreamingLabel, TOOL_ICONS } from "@/client/lib/tool-display";
 import { cn } from "@/client/lib/utils";
 import {
   activityLine,
   type ActivityRow,
   type ChatId,
+  firstSearched,
   foldedActivityLines,
   imageModelName,
   type SessionMessagePart,
@@ -30,7 +31,7 @@ import { WorkingMark } from "../icons/working-mark";
 import { StepSentence } from "../message-part/step-sentence";
 import { ToolCallBody } from "../message-part/tool-call";
 import { makerOfModel } from "@/shared/activity-timeline";
-import { Favicon } from "../favicon";
+import { SiteMark } from "../site-mark";
 import { ModelMakerIcon } from "../model-maker-icon";
 import { FileTypeIcon, resolveFileTypeIcon } from "../extend/file-system-icons";
 import { useMaterialFileIconSprite } from "../extend/material-file-icons";
@@ -47,7 +48,6 @@ import { useReleaseAutoScroll } from "../transcript-scroll-context";
 import { FOLD_TRANSITION } from "./card-motion";
 import { useKeptOpen } from "./kept-open";
 import { openedGapBetween, type RowEdges, type RowKind } from "./row-gaps";
-import { MARKS_SHOWN, placeMarks } from "./place-marks";
 import { RollingText } from "./rolling-text";
 import { useStepPart } from "./transcript-data";
 import { TranscriptActionsContext } from "./transcript-actions";
@@ -180,16 +180,19 @@ export function RowLine({
   );
 }
 
+/** How many icons a line draws, and how many in a chat under 480px wide. */
+const MARKS_SHOWN = { narrow: 4, wide: 6 };
+
 /**
  * What a row's work touched: the apps and sites it reached, then the person's
  * files it read or changed, each new mark sliding in after the last as it
- * arrives. Those already there when the row is drawn stay put.
+ * arrives. Those already there when the row is drawn stay put. Files are the
+ * first left out when room runs out.
  */
 export function Badges({
   apps: reached,
   files = [],
   imageModels = [],
-  moreSites = 0,
   sites,
 }: {
   apps: readonly string[];
@@ -197,8 +200,6 @@ export function Badges({
   files?: readonly string[];
   /** The image models the work made images with, each wearing its maker's mark. */
   imageModels?: Turn["imageModels"];
-  /** How many sites the work reached past those named, which the count adds. */
-  moreSites?: number;
   sites: readonly string[];
 }) {
   const isReduced = useReducedMotion();
@@ -208,77 +209,48 @@ export function Badges({
   useMaterialFileIconSprite();
   // A site of an app the row reached is left to the app's mark, which
   // already stands for it.
-  const { icons, unread } = useSiteIcons(
+  const ownSites = groupBySite(
     sites
       .filter(
         (site) => !apps.some((slug) => isSiteOf(site, appsBySlug.get(slug))),
       )
       .map((site) => `https://${site}`),
   );
-  const { marks, past } = placeMarks({
-    files: fileKinds(files).map(({ key, names }) => ({
+  const marks = [
+    ...apps.map((app) => ({ icon: <AppChipIcon slug={app} />, key: app })),
+    ...imageModels.map(({ model }) => ({
+      icon: <ImageModelMark model={model} />,
+      key: `image:${model}`,
+    })),
+    ...ownSites.map(({ domain, hosts, url }) => ({
+      icon: <SiteMark domain={domain} hosts={hosts} url={url} />,
+      key: url,
+    })),
+    ...fileKinds(files).map(({ key, names }) => ({
       icon: <FileKindMark names={names} />,
       key,
-      names,
     })),
-    places: [
-      ...apps.map((app) => ({
-        icon: <AppChipIcon slug={app} />,
-        key: app,
-        names: [appsBySlug.get(app)?.title ?? appsBySlug.get(app)?.name ?? app],
-      })),
-      ...imageModels.map(({ model }) => ({
-        icon: <ImageModelMark model={model} />,
-        key: `image:${model}`,
-        names: [imageModelName(model)],
-      })),
-      ...icons.map(({ hosts, url }) => ({
-        icon: (
-          <CountedMark count={hosts.length}>
-            <Favicon
-              className="size-3.5"
-              tooltip={hosts.join(", ")}
-              url={url}
-            />
-          </CountedMark>
-        ),
-        key: url,
-        names: hosts,
-      })),
-    ],
-    unread,
-  });
+  ].slice(0, MARKS_SHOWN.wide);
   if (marks.length === 0) {
     return null;
   }
-  const unnamed = unread > 0 ? 0 : moreSites;
   return (
     <span className="flex shrink-0 items-center gap-0.5">
       <AnimatePresence initial={false}>
-        {marks.map(({ at, mark }) => (
+        {marks.map(({ icon, key }, index) => (
           <motion.span
             animate={{ opacity: 1, x: 0 }}
             className={cn(
               "flex items-center",
-              at >= MARKS_SHOWN.narrow && "@max-[480px]/transcript:hidden",
+              index >= MARKS_SHOWN.narrow && "@max-[480px]/transcript:hidden",
             )}
             initial={isReduced ? false : { opacity: 0, x: 4 }}
-            key={mark.key}
+            key={key}
           >
-            {mark.icon}
+            {icon}
           </motion.span>
         ))}
       </AnimatePresence>
-      <PastCount
-        className="@max-[480px]/transcript:hidden"
-        names={past.wide}
-        unnamed={unnamed}
-      />
-      <PastCount
-        className="hidden @max-[480px]/transcript:inline"
-        names={past.narrow}
-        unnamed={unnamed}
-      />
     </span>
   );
 }
@@ -313,42 +285,11 @@ function FileKindMark({ names }: { names: readonly string[] }) {
   );
 }
 
-/** How many more a line touched than it has marks for, naming them on hover. */
-function PastCount({
-  className,
-  names,
-  unnamed,
-}: {
-  className: string;
-  names: readonly string[];
-  /** How many more there are than `names`. */
-  unnamed: number;
-}) {
-  const count = names.length + unnamed;
-  return (
-    count > 0 && (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span
-            className={cn(
-              "ml-0.5 text-xs text-muted-foreground tabular-nums",
-              className,
-            )}
-          >
-            +{count}
-          </span>
-        </TooltipTrigger>
-        <TooltipContent>{listed(names, unnamed)}</TooltipContent>
-      </Tooltip>
-    )
-  );
-}
-
 /** The most names a tooltip lists before it counts the rest. */
 const NAMES_LISTED = 12;
 
-function listed(names: readonly string[], unnamed = 0): string {
-  const rest = Math.max(names.length - NAMES_LISTED, 0) + unnamed;
+function listed(names: readonly string[]): string {
+  const rest = names.length - NAMES_LISTED;
   return rest > 0
     ? `${names.slice(0, NAMES_LISTED).join(", ")} and ${rest} more`
     : names.join(", ");
@@ -759,7 +700,10 @@ function StepRow({
           apps={rest}
           files={step.files}
           sites={[
-            ...new Set([...(step.sites ?? []), ...(step.facts?.hosts ?? [])]),
+            ...new Set([
+              ...firstSearched(step.sites ?? []),
+              ...(step.facts?.hosts ?? []),
+            ]),
           ]}
         />
       }

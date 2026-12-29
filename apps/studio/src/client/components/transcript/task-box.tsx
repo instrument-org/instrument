@@ -207,7 +207,6 @@ function TaskLine({ now, task }: { now: number; task: BoxedTask }) {
           <Badges
             apps={facts.apps ?? []}
             files={facts.files}
-            moreSites={facts.moreSites}
             sites={facts.sites ?? []}
           />
         </span>

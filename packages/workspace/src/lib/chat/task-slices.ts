@@ -48,8 +48,6 @@ export interface TaskSlice {
    * words, or its last step. Absent while it has none of them.
    */
   line?: string;
-  /** How many sites its calls reached past those `sites` names. */
-  moreSites?: number;
   /** The first sites its calls reached, `SITES_NAMED` at most; absent for none. */
   sites?: string[];
   /** When its first message was written. */
@@ -132,9 +130,6 @@ export function taskSlices(
         ...(next !== undefined &&
           (!finishedInIt || ranPast) && { handedOn: true as const }),
         ...(ending.line !== undefined && { line: ending.line }),
-        ...(sites.length > SITES_NAMED && {
-          moreSites: sites.length - SITES_NAMED,
-        }),
         ...(sites.length > 0 && { sites: sites.slice(0, SITES_NAMED) }),
         startedAt: first.metadata.createdAt,
       },

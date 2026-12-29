@@ -381,7 +381,7 @@ describe("taskSlices", () => {
     ]);
   });
 
-  it("names the first sites of a long search and counts the rest", () => {
+  it("names the first few sites of a long search", () => {
     const [slice] = taskSlices([
       fromChat("assignment", "Read every review.", 0),
       withParts(
@@ -391,6 +391,10 @@ describe("taskSlices", () => {
         ),
       ),
     ]);
-    expect([slice?.sites?.length, slice?.moreSites]).toStrictEqual([24, 6]);
+    expect(slice?.sites).toStrictEqual([
+      "reviews-0.com",
+      "reviews-1.com",
+      "reviews-2.com",
+    ]);
   });
 });

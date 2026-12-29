@@ -137,7 +137,6 @@ const ChildTaskSchema = ChatTaskSchema.extend({
       from: StoreId.MessageSchema,
       handedOn: z.literal(true).optional(),
       line: z.string().optional(),
-      moreSites: z.number().optional(),
       sites: z.array(z.string()).optional(),
       startedAt: z.date(),
     }),

@@ -176,6 +176,7 @@ export {
   type TurnsCache,
   type TurnStep,
   turnsOf,
+  firstSearched,
 } from "./lib/transcript/turns-of";
 export {
   doneCount,

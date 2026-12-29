@@ -1,5 +1,5 @@
 import { type ChatMessageSent } from "../../schemas/chat-message-sent";
-import { isEqual } from "radashi";
+import { isEqual, unique as uniqueBy } from "radashi";
 
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
@@ -7,6 +7,7 @@ import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { type StoreId } from "../../schemas/store-id";
 import { askedOnCard } from "../../tools/connect-app-output";
 import { isSameRow } from "../apps/card-row";
+import { siteOf } from "../apps/same-site";
 import { chooseAnswer, chooseInReply } from "../choose-call";
 import { MID_TURN_NOTE } from "../chat/mid-turn";
 import {
@@ -457,7 +458,17 @@ function sitesWorkedOn(rows: readonly ActivityRow[]): string[] {
   const opened = unique(
     rows.flatMap((row) => row.steps.flatMap((step) => step.facts?.hosts ?? [])),
   );
-  return opened.length > 0 ? opened : unique(rows.flatMap((row) => row.sites));
+  return opened.length > 0
+    ? opened
+    : firstSearched(rows.flatMap((row) => row.sites));
+}
+
+/** How many of the sites a search came back from or a read reached a line shows. */
+const SEARCHED_SHOWN = 3;
+
+/** The hosts of the first few sites among `hosts`, which searches and reads fill by the dozen. */
+export function firstSearched(hosts: readonly string[]): string[] {
+  return uniqueBy(hosts, siteOf).slice(0, SEARCHED_SHOWN);
 }
 
 /** The person's files the messages' calls named or changed. */
@@ -1585,7 +1596,11 @@ function addStep(
     row.files = onlyPersonFiles([...row.files, ...files], fileOf);
   }
   if (step.sites) {
-    row.sites = unique([...row.sites, ...step.sites]);
+    // Added after what is there and never taken out, so a row at work only grows.
+    const searched = firstSearched(
+      row.steps.flatMap((each) => each.sites ?? []),
+    );
+    row.sites = unique([...row.sites, ...searched]);
   }
   if (step.imageModels) {
     row.imageModels = addImageModels(row.imageModels, step.imageModels);

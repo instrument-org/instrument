@@ -21,8 +21,6 @@ export interface TaskCardFacts {
    * running, so it stopped there without finishing.
    */
   handedOn?: boolean;
-  /** How many sites that stretch reached past those `sites` names. */
-  moreSites?: number;
   /** How long its card's stretch of the task took, once that has ended. */
   ranMs?: number;
   /** The sites that stretch reached. */

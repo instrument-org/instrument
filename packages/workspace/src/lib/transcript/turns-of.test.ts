@@ -19,6 +19,7 @@ import {
   repliesOf,
   turnsOf,
   type TurnsCache,
+  firstSearched,
 } from "./turns-of";
 
 const sessionId = StoreId.newSessionId();
@@ -3315,4 +3316,16 @@ describe("imageCardOf", () => {
       cardIn(typed("Draw a cat"), refused(), typed("Now?"), made()),
     ).toBeUndefined();
   });
+});
+
+it("shows the first few sites a search came back from, each once", () => {
+  expect(
+    firstSearched([
+      "docs.zendesk.com",
+      "zendesk.com",
+      "front.com",
+      "g2.com",
+      "zoho.com",
+    ]),
+  ).toEqual(["docs.zendesk.com", "front.com", "g2.com"]);
 });

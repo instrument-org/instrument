@@ -1166,7 +1166,15 @@ function ListItem({
         opacity: 1,
         transitionEnd: { overflow: "visible" },
       }}
-      className={cn("relative shrink-0", isLifted && "hidden")}
+      className={cn(
+        "relative shrink-0",
+        isLifted && "hidden",
+        // A row on its way to or from the pinned ones passes New and the
+        // rows between, over them and on the list's ground, so no words
+        // show through its own.
+        glides && (section === "pinned" || loose !== undefined) && "bg-ground",
+        glides && section === "pinned" && "z-1",
+      )}
       data-drop-group={group}
       data-drop-item={item}
       data-drop-section={section}

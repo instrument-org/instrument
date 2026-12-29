@@ -244,6 +244,8 @@ import {
   forwardPopupEvents,
   leavePopupFullScreen,
   placePopupView,
+  takeKeyboardFromNothing,
+  movePopupKeyboard,
   popupState,
   publishPopupState,
 } from "./popup-tabs";
@@ -530,6 +532,9 @@ export interface BrowserViewManager {
     targetId: BrowserTargetId,
     bounds: null | { height: number; width: number; x: number; y: number },
   ) => void;
+  // Move the keyboard into a popup's page a slot shows, or from it back to
+  // its window's page; nothing for a target that is not a popup.
+  movePopupKeyboard: (targetId: BrowserTargetId, intoPage: boolean) => void;
   // Lay the agent's overlay over a popup's view (`popup-agent-overlay.ts`)
   // until the returned close; null for a target that is not a popup.
   overlayPopup: (
@@ -1233,6 +1238,10 @@ function createBrowserViewManager(): BrowserViewManager {
           outlivesOpener: true,
           overrideBrowserWindowOptions: {
             webPreferences: {
+              // The window says which page has the keyboard. A view's page
+              // takes it by default each time it goes somewhere, one opened
+              // behind included.
+              focusOnNavigation: false,
               nodeIntegrationInSubFrames: true,
               preload: GUEST_PRELOAD,
               scrollBounce: true,
@@ -2039,15 +2048,16 @@ function createBrowserViewManager(): BrowserViewManager {
     }
     entry.disposers.add(() => {
       // The window it is in now, which a move may have changed.
-      const now = hostOf(targetId);
+      const now = windowOfEntry(entry);
       try {
-        if (now && !now.isDestroyed()) {
-          BrowserWindow.fromWebContents(now)?.contentView.removeChildView(view);
-        }
+        now?.contentView.removeChildView(view);
       } finally {
         if (!popup.isDestroyed()) {
           popup.close();
         }
+      }
+      if (now) {
+        takeKeyboardFromNothing(now);
       }
     });
     entries.set(targetId, entry);
@@ -2514,10 +2524,9 @@ function createBrowserViewManager(): BrowserViewManager {
     if (!view || !page || page.isDestroyed()) {
       return;
     }
-    const host = isInFullScreen(entry) ? hostOf(entry.targetId) : null;
-    const window =
-      host && !host.isDestroyed() ? BrowserWindow.fromWebContents(host) : null;
-    if (slot && window) {
+    const window = windowOfEntry(entry);
+    const hadKeyboard = page.isFocused();
+    if (slot && window && isInFullScreen(entry)) {
       const [width = 0, height = 0] = window.getContentSize();
       placePopupView(view, { height, width, x: 0, y: 0 });
     } else {
@@ -2526,6 +2535,23 @@ function createBrowserViewManager(): BrowserViewManager {
     popupOverlays
       .get(entry.targetId)
       ?.place(view.getVisible() ? view.getBounds() : null);
+    // A view gives the keyboard up as it hides. Behind something of the
+    // window's its tab is still the one in use, and a hidden view takes keys.
+    if (window && hadKeyboard && !page.isFocused()) {
+      if (entry.shown) {
+        movePopupKeyboard(page, window, true);
+      } else {
+        takeKeyboardFromNothing(window);
+      }
+    }
+  }
+
+  /** The window an entry's page is in. */
+  function windowOfEntry({ targetId }: BrowserEntry) {
+    const host = hostOf(targetId);
+    return host && !host.isDestroyed()
+      ? BrowserWindow.fromWebContents(host)
+      : null;
   }
 
   function isInFullScreen(entry: BrowserEntry) {
@@ -3695,6 +3721,17 @@ function createBrowserViewManager(): BrowserViewManager {
       if (entry?.popupView) {
         entry.popupSlot = bounds;
         settlePopup(entry);
+      }
+    },
+    movePopupKeyboard: (targetId, intoPage) => {
+      const entry = entries.get(targetId);
+      const page = entry?.webContents;
+      const window = entry && windowOfEntry(entry);
+      if (!entry?.popupView || !page || page.isDestroyed() || !window) {
+        return;
+      }
+      if (entry.shown || !intoPage) {
+        movePopupKeyboard(page, window, intoPage);
       }
     },
     overlayPopup: (targetId, look, onDismiss) => {

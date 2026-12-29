@@ -1,4 +1,5 @@
 import { commandWindow } from "@/electron-main/windows/window-command";
+import { hostOfGuest } from "@/electron-main/browser-view/guest-registry";
 import { matchesAccelerator } from "@/electron-main/menus/match-accelerator";
 import { PAGE_CHORD_TAKEN_CHANNEL } from "@/shared/browser-guest-channels";
 import { resolveAccelerator } from "@/shared/shortcuts";
@@ -108,7 +109,7 @@ export function commandMenuChordOpensMenu(window: BrowserWindow): boolean {
 export function listenForCommandMenuTaken() {
   ipcMain.on(PAGE_CHORD_TAKEN_CHANNEL, (event, code: unknown) => {
     const guest = event.sender;
-    const host = guest.hostWebContents;
+    const host = hostOfGuest(guest);
     const window = host ? BrowserWindow.fromWebContents(host) : null;
     const last = window ? offers.get(window) : undefined;
     if (

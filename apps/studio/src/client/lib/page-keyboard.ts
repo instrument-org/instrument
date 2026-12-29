@@ -1,7 +1,10 @@
+import { captureException } from "@/client/lib/capture-exception";
+import { isPageElement } from "@/client/lib/page-element";
 import {
   focusHomeIn,
   focusPage,
   isKeyboardNowhere,
+  isPersonInPage,
   notePersonInPage,
   returnKeyboardToWindow,
 } from "@/client/lib/keyboard-home";
@@ -229,7 +232,7 @@ export function callOffKeyboardSends() {
 
 export function recordHostFocus(event: FocusEvent) {
   const target = event.target;
-  if (!(target instanceof HTMLElement) || target.tagName === "WEBVIEW") {
+  if (!(target instanceof HTMLElement) || isPageElement(target)) {
     return;
   }
   // Somewhere the person put the keyboard on purpose, which outranks a page
@@ -401,6 +404,28 @@ export function pagePressed(targetId: BrowserTargetId) {
   }
 }
 
+/**
+ * A page took the keyboard, by the person's press, the window's code, or the
+ * page itself: main is told, and a page on the side without the keyboard
+ * gives it back.
+ */
+export function pageTookKeyboard(
+  targetId: BrowserTargetId,
+  guest: HTMLElement,
+) {
+  mainClient.browser.syncFocus
+    .call({ byPerson: isPersonInPage(guest), focused: true, targetId })
+    .catch(captureException);
+  keepKeyboardOnItsSide(targetId);
+}
+
+/** A page lost the keyboard, which main is told. */
+export function pageLostKeyboard(targetId: BrowserTargetId) {
+  mainClient.browser.syncFocus
+    .call({ focused: false, targetId })
+    .catch(captureException);
+}
+
 /** How long a page that took the keyboard waits for the press main reports, which may arrive after the focus, in ms. */
 const PRESS_REPORT_WAIT_MS = 150;
 
@@ -417,7 +442,7 @@ function wasPressedJustNow(targetId: BrowserTargetId) {
  * press main may still be reporting, which gives the page's side the
  * keyboard instead.
  */
-export function keepKeyboardOnItsSide(targetId: BrowserTargetId) {
+function keepKeyboardOnItsSide(targetId: BrowserTargetId) {
   if (!isPageOnSideWithoutKeyboard(targetId)) {
     return;
   }

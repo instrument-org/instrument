@@ -17,6 +17,7 @@ import {
   buildMainExceptionEvent,
   recordExceptionEvent,
 } from "./capture-server-exception";
+import { isAppWindow } from "../browser-view/guest-registry";
 import { diagnosticsDirOf } from "./diagnostics-dir";
 import { createScopedLogger, stopConsoleLogging } from "./electron-logger";
 import { gpuExitCause, isSessionGone, watchGpuDrawing } from "./gpu-drawing";
@@ -216,7 +217,7 @@ export function registerCrashDiagnostics(app: Electron.App) {
     }
     if (
       !webContents.isDestroyed() &&
-      webContents.getType() === "window" &&
+      isAppWindow(webContents) &&
       WINDOW_CRASH_REASONS.has(details.reason)
     ) {
       diagnoseWindowCrash(details, identifyWebContents(webContents));
@@ -296,7 +297,9 @@ function watchUnresponsive(gate: FaultGate, contents: Electron.WebContents) {
     hung = false;
   });
   contents.on("unresponsive", () => {
-    if (hung) {
+    // Asked as it hangs: a page's popup is known for one only once it is
+    // being made.
+    if (hung || !isAppWindow(contents)) {
       return;
     }
     hung = true;

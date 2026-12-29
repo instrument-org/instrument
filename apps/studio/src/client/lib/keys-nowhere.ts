@@ -1,3 +1,4 @@
+import { isPageElement } from "@/client/lib/page-element";
 import { safe } from "@orpc/client";
 
 import { isTypingInto } from "@/client/lib/is-typing-into";
@@ -162,7 +163,7 @@ function heldNowhere(target: Element | null) {
   if (target === null || target === document.body) {
     return "body";
   }
-  if (target.tagName === "WEBVIEW") {
+  if (isPageElement(target)) {
     return "page";
   }
   return isShown(target) ? null : "hidden";

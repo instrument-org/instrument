@@ -1,3 +1,4 @@
+import { isPageElement } from "@/client/lib/page-element";
 import {
   isWindowHeld,
   windowHoldsAtom,
@@ -58,7 +59,7 @@ function composerFor(target: EventTarget | null) {
     isTypingInto(target) ||
     (target instanceof Element && target.closest(READS_LETTERS) !== null) ||
     // A web page's keys and pastes are its own.
-    document.activeElement?.tagName === "WEBVIEW" ||
+    isPageElement(document.activeElement) ||
     // A menu, popover or dialog is up, whatever has the keyboard.
     document.querySelector("[data-radix-focus-guard]") !== null ||
     isWindowHeld()

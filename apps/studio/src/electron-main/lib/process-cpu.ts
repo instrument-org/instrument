@@ -1,3 +1,7 @@
+import {
+  guests,
+  isAppWindow,
+} from "@/electron-main/browser-view/guest-registry";
 import { createScopedLogger } from "@/electron-main/lib/electron-logger";
 import { testCopy } from "@instrument-org/workspace/test-copy";
 import { app, powerMonitor, type ProcessMetric, webContents } from "electron";
@@ -134,7 +138,7 @@ function minutes(ms: number) {
  * the app window or a browser tab named by its site's host alone, since these
  * logs go out in problem reports and a path or query can be private.
  */
-function describeProcess(sample: CpuSample): string {
+export function describeProcess(sample: CpuSample): string {
   if (sample.type === "GPU") {
     return "GPU process";
   }
@@ -148,18 +152,18 @@ function describeProcess(sample: CpuSample): string {
     return `${sample.type} process`;
   }
   const hosts = new Set<string>();
-  let isAppWindow = false;
+  let isWindow = false;
   for (const contents of webContents.getAllWebContents()) {
     if (contents.isDestroyed() || contents.getOSProcessId() !== sample.pid) {
       continue;
     }
-    if (contents.getType() === "webview") {
+    if (isAppWindow(contents)) {
+      isWindow = true;
+    } else if (guests.get(contents.id) !== undefined) {
       hosts.add(hostOf(contents.getURL()));
-    } else if (contents.getType() === "window") {
-      isAppWindow = true;
     }
   }
-  if (isAppWindow) {
+  if (isWindow) {
     return "app window renderer";
   }
   if (hosts.size > 0) {

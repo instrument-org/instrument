@@ -621,6 +621,7 @@ async function computerNoteParts({
     // of things done: the names stay on this computer, behind
     // `instrument activity`.
     const actionsPart = await createActionsPart({
+      apps: services.apps,
       chatId,
       createdAt,
       history: before,

@@ -4,12 +4,9 @@ import { recordAction } from "../actions/log";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { accountHere, accountLabel } from "./account";
 import { type SignInEnd } from "./connection";
+import { serviceNamesAccount } from "./manifest";
 import { catalogEntryForApp } from "./catalog";
-import {
-  otherAppsOfService,
-  serviceNamesAccount,
-  unnamedToAsk,
-} from "./service-siblings";
+import { otherAppsOfService, unnamedToAsk } from "./service-siblings";
 import { loadApp } from "./store";
 import { signsInDirectly, webInsteadUrl } from "./site";
 
@@ -56,7 +53,7 @@ export async function appChanged(
       ? PERSON_DID[happened.event]
       : undefined;
   if (did) {
-    recordAction({ did, kind: "app", name: event.name });
+    recordAction({ did, kind: "app", name: event.name, slug: event.slug });
   }
 }
 

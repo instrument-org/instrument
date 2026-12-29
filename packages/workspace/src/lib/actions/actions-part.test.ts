@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { ChatReads } from "../chat-reads";
@@ -17,6 +18,8 @@ import {
   recordActions,
 } from "../../test/helpers/recorded-actions";
 import { type Action } from "./schema";
+
+const apps = createMemoryAppsConfig();
 
 const MIN = 60_000;
 const SENT = new Date("2026-11-05T20:30:00Z");
@@ -68,6 +71,44 @@ describe("actionsNoteRows", () => {
       { count: 3, kind: "move", minutes: 5 },
       { count: 1, kind: "trash", minutes: 0 },
     ]);
+  });
+
+  it("says which account of a service an app row was about", () => {
+    const mercury = {
+      hasAccount: true,
+      isNamedByPerson: false,
+      isUnnamed: false,
+      name: "Mercury",
+      service: "mercury",
+      shared: true,
+      slug: "mercury",
+      title: "Mercury",
+    };
+    const second = { ...mercury, slug: "mercury-second" };
+    const action = (slug?: string) =>
+      at(3, { did: "signed in", kind: "app", name: "Mercury", slug });
+    const apps = (slug: string | undefined, here: (typeof mercury)[]) =>
+      actionsNoteRows([action(slug)], {
+        chatId,
+        sentAt: SENT,
+        titles: new Map(here.map((app) => [app.slug, app])),
+      })[0]?.apps;
+
+    const both = [mercury, second];
+    expect(apps("mercury-second", both)).toEqual([
+      "another Mercury account (mercury-second)",
+    ]);
+    expect(apps("mercury", both)).toEqual(["Mercury (mercury)"]);
+    expect(apps("mercury", [{ ...mercury, shared: false }])).toEqual([
+      "Mercury",
+    ]);
+    // Removed since, beside one still here, and with none.
+    expect(apps("mercury-second", [mercury])).toEqual([
+      "Mercury (mercury-second)",
+    ]);
+    expect(apps("mercury-second", [])).toEqual(["Mercury"]);
+    // From before the slug was recorded.
+    expect(apps(undefined, both)).toEqual(["Mercury"]);
   });
 
   it("leaves out what a cap dropped and reading this very chat", () => {
@@ -359,6 +400,7 @@ describe("createActionsPart", () => {
 
     const rows = async (preferences: PreferenceReads = PERSON_ALLOWS) => {
       const part = await createActionsPart({
+        apps,
         history: (
           await ChatReads.history({ chatId, sessionId })
         )._unsafeUnwrap().messages,

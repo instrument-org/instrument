@@ -1,8 +1,25 @@
 import { type AppListItem as App } from "@instrument-org/workspace/client";
 import { Button } from "@/client/components/ui/button";
-import { hasSeveral } from "@/client/components/window/app-connection-words";
-import { AppConnections } from "@/client/components/window/app-connections";
-import { WayRow } from "@/client/components/window/app-page-parts";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/client/components/ui/dialog";
+import {
+  hasSeveral,
+  hasSiteBeside,
+} from "@/client/components/window/app-connection-words";
+import {
+  type AddingConnections,
+  AppConnections,
+} from "@/client/components/window/app-connections";
+import {
+  WAY_ROWS_IN_DIALOG,
+  WayRow,
+} from "@/client/components/window/app-page-parts";
+import { isSignedOut } from "@/client/components/window/app-standing";
 import { waitingLine } from "@/client/components/window/apps-home";
 import { ConnectControls } from "@/client/components/window/connect-controls";
 import { SignInWaitingLine } from "@/client/components/window/sign-in-button";
@@ -11,7 +28,8 @@ import {
   signInsWaitingAtom,
 } from "@/client/components/window/use-sign-in-landing";
 import { useRelativeTime } from "@/client/hooks/use-relative-time";
-import { osConventions } from "@/client/lib/utils";
+import { useModalBack } from "@/client/hooks/use-modal-back";
+import { cn, osConventions } from "@/client/lib/utils";
 import { toast } from "@/client/lib/toast";
 import {
   type CloudFolder,
@@ -24,22 +42,7 @@ import { PlugIcon } from "@phosphor-icons/react/Plug";
 import { TerminalWindowIcon } from "@phosphor-icons/react/TerminalWindow";
 import { useMutation } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
-
-/**
- * Whether an account has more than one way in to show: several connections,
- * or one to add, or its service's own sign-in and its site, worked in a tab.
- * One of the Mac's own apps, or a service with no site, has only the one.
- */
-export function hasWaysIn(app: App): boolean {
-  return hasSeveral(app) || hasSiteBeside(app);
-}
-
-/** Whether an app that connects directly has a site chats can work on too. */
-function hasSiteBeside(app: App): boolean {
-  return (
-    app.type !== "web" && app.type !== "mcp-local" && app.home !== undefined
-  );
-}
+import { type ReactNode } from "react";
 
 /**
  * The site a server app's Website row offers to sign in on: its home, unless
@@ -54,29 +57,82 @@ export function siteSignInHome(app: App): string | undefined {
 }
 
 /**
- * An account's ways in, each under it with what is believed of it on this
- * computer: its direct connection and its site, and where it has several
- * connections or one to add, a row for each (`AppConnections`).
+ * An account's connections, each with what is believed of it on this
+ * computer: its direct connection and its site, and where it has several or
+ * one to add, a row for each (`AppConnections`). It closes for whatever a
+ * press in it goes on with outside: a sign-in page, or a key's field, which
+ * opens under the account's row.
  */
-export function AppWaysIn({
+export function ConnectionsDialog({
+  adding,
   app,
-  isSignedOut,
+  lead,
   name,
-  waitingIn,
+  onOpenChange,
+  open,
+  title,
+}: {
+  adding: AddingConnections;
+  app: App;
+  /** The account's mark. */
+  lead: ReactNode;
+  name: string;
+  onOpenChange: (open: boolean) => void;
+  open: boolean;
+  /** What the account goes by. */
+  title: string;
+}) {
+  const close = () => {
+    onOpenChange(false);
+  };
+  useModalBack(close, open);
+  return (
+    <Dialog onOpenChange={onOpenChange} open={open}>
+      <DialogContent
+        aria-describedby={undefined}
+        closesForLink
+        maxWidth="30rem"
+      >
+        <DialogHeader className="flex-row items-center gap-3 pr-8">
+          {lead}
+          <DialogTitle className="min-w-0 truncate">
+            {title} connections
+          </DialogTitle>
+        </DialogHeader>
+        <DialogBody>
+          <div
+            className={cn("divide-y divide-border *:py-1", WAY_ROWS_IN_DIALOG)}
+          >
+            <AccountConnections
+              app={app}
+              dialog={{ adding, onLeave: close }}
+              name={name}
+            />
+          </div>
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AccountConnections({
+  app,
+  dialog,
+  name,
 }: {
   app: App;
-  isSignedOut: boolean;
+  dialog: { adding: AddingConnections; onLeave: () => void };
   name: string;
-  waitingIn: SignInDestinationOrLink | undefined;
 }) {
+  const waitingIn = useAtomValue(signInsWaitingAtom).get(app.slug)?.where;
   return (
-    <div className="pb-2">
+    <>
       {hasSeveral(app) ? (
-        <AppConnections app={app} name={name} />
+        <AppConnections app={app} dialog={dialog} name={name} />
       ) : (
         <DirectConnection
           app={app}
-          isSignedOut={isSignedOut}
+          needsSignInAgain={isSignedOut(app)}
           name={name}
           waitingIn={waitingIn}
         />
@@ -84,12 +140,12 @@ export function AppWaysIn({
       {app.type === "web" || hasSiteBeside(app) ? (
         <Website
           app={app}
-          isSignedOut={isSignedOut}
+          needsSignInAgain={isSignedOut(app)}
           name={name}
           waitingIn={waitingIn}
         />
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -194,12 +250,12 @@ export function CloudFolderRow({ folder }: { folder: CloudFolder }) {
 
 function DirectConnection({
   app,
-  isSignedOut,
+  needsSignInAgain,
   name,
   waitingIn,
 }: {
   app: App;
-  isSignedOut: boolean;
+  needsSignInAgain: boolean;
   name: string;
   waitingIn: SignInDestinationOrLink | undefined;
 }) {
@@ -208,7 +264,7 @@ function DirectConnection({
   return (
     <WayRow
       end={
-        isSignedOut ? (
+        needsSignInAgain ? (
           <ConnectControls
             kind="sign-in"
             label="Sign in again"
@@ -224,7 +280,7 @@ function DirectConnection({
           <SignInWaitingLine where={waitingIn} />
         ) : isConnected ? (
           `Connected${tools === undefined ? "" : ` · ${tools} tools`}`
-        ) : isSignedOut ? (
+        ) : needsSignInAgain ? (
           "Signed out"
         ) : (
           waitingLine(app)
@@ -238,12 +294,12 @@ function DirectConnection({
 
 function Website({
   app,
-  isSignedOut,
+  needsSignInAgain,
   name,
   waitingIn,
 }: {
   app: App;
-  isSignedOut: boolean;
+  needsSignInAgain: boolean;
   name: string;
   waitingIn: SignInDestinationOrLink | undefined;
 }) {
@@ -267,7 +323,7 @@ function Website({
           isConnected ? undefined : (
             <ConnectControls
               kind="web"
-              {...(isSignedOut && { label: "Sign in again" })}
+              {...(needsSignInAgain && { label: "Sign in again" })}
               name={name}
               primary={false}
               slug={app.slug}
@@ -282,7 +338,7 @@ function Website({
             <SignInWaitingLine where={waitingIn} />
           ) : isConnected ? (
             signedIn
-          ) : isSignedOut ? (
+          ) : needsSignInAgain ? (
             signedOut
           ) : (
             `Not checked on ${thisComputer} yet`

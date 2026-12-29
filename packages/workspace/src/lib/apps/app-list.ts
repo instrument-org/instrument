@@ -15,8 +15,8 @@ import {
   accountPictureSource,
   nextIconColor,
 } from "./account-look";
-import { shownAppName } from "./app-file";
 import { AppStatusSchema, statusOf } from "./app-status";
+import { withAccount } from "./app-title";
 import { splitWay } from "./app-ways";
 import {
   catalogEntryForApp,
@@ -48,7 +48,13 @@ import { describeLocalLaunch } from "./mcp/local-server";
 import { type AppOffer, appOffers } from "./offers";
 import { credentialOrigin } from "./origin-bound";
 import { appHomeFor, appSiteFor } from "./site";
-import { type AppInfo, listApps, listServicesToSetUp, listWays } from "./store";
+import {
+  type AppInfo,
+  listApps,
+  listServicesToSetUp,
+  listWays,
+  removedApps,
+} from "./store";
 import { isXApp } from "./x-site";
 
 /**
@@ -118,7 +124,7 @@ const AppListItemBaseSchema = z.object({
   home: z.string().optional(),
   /** The app's own icon, else its Mac app's for a local server that drives one, else the directory's; drawn in place of the site's. */
   icon: z.string().optional(),
-  /** What the app is called on screen (`shownAppName`): a second account's numbered name reads as the service's. */
+  /** What the app is called, its service's name for each account of one (`appTitle`). */
   name: z.string(),
   /** The directory's slug for the service the app reaches, shared by every app of that service. */
   service: z.string().optional(),
@@ -306,6 +312,8 @@ export const AppListSchema = z.object({
    */
   commandLines: z.array(AppListItemSchema),
   invalid: z.array(z.object({ message: z.string(), slug: z.string() })),
+  /** What the removed apps whose account was known were called, by slug: "Mercury · Northwind". */
+  removed: z.record(z.string(), z.string()),
   /** The directory's services the person means to set up on this computer, oldest first. */
   toSetUp: z.array(z.string()),
   /**
@@ -424,7 +432,7 @@ export async function readAppList(apps: WorkspaceAppsConfig): Promise<AppList> {
         name:
           signIn !== undefined && isServicesOnlyApp(signIn, present)
             ? (entry?.name ?? app.name)
-            : shownAppName(app.name, entry?.name),
+            : app.name,
         ...withService(entry?.slug),
         site: appSiteFor(app.slug, app.manifest),
         slug: app.slug,
@@ -540,6 +548,12 @@ export async function readAppList(apps: WorkspaceAppsConfig): Promise<AppList> {
     ),
     commandLines: present.filter(isCommandLine).flatMap(itemOf),
     invalid,
+    removed: Object.fromEntries(
+      [...(await removedApps())].map(([slug, { account, name }]) => [
+        slug,
+        withAccount(name, account),
+      ]),
+    ),
     toSetUp: await listServicesToSetUp(),
     use,
   };

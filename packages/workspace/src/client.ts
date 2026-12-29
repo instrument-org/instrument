@@ -77,6 +77,14 @@ export { placeLine } from "./lib/location-words";
 export type { AppList, AppListItem } from "./lib/apps/app-list";
 export { isLocalNetworkHost, isWebAppAddress } from "./lib/apps/app-address";
 export { ownWayId, splitWay } from "./lib/apps/app-ways";
+export {
+  appTitle,
+  askedAppNames,
+  askedAppRow,
+  connectAppsTitle,
+  type AskedApp,
+  UNNAMED_ACCOUNT,
+} from "./lib/apps/app-title";
 export { isSameRow, rowAsk } from "./lib/apps/card-row";
 export { onSameSite } from "./lib/apps/same-site";
 export { gatherTurns } from "./lib/activity/turns";

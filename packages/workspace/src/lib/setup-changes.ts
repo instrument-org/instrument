@@ -1,3 +1,4 @@
+import { type WorkspaceAppsConfig } from "../types";
 import { type IFileSystem } from "just-bash";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -24,7 +25,7 @@ import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
  * only `instrument app` writes), a project (a record in the projects store,
  * over a folder whose instructions file is what it says), a memory (a file
  * in `Memory/`). A skill and a memory are named the way their folder or
- * file is, an app by its name, and a project by its id. `instructions` is the
+ * file is, an app by its slug, and a project by its id. `instructions` is the
  * workspace's own instructions file, which every chat follows
  * ({@link WORKSPACE_INSTRUCTIONS}).
  */
@@ -84,6 +85,8 @@ export interface SetupTouch {
   existedBefore: boolean;
   kind: SetupKind;
   name: string;
+  /** An app's, which is what it is known by: two accounts of one service share a name. */
+  slug?: string;
   /**
    * For a change seen by comparing the setup folders before and after a
    * program ran, rather than written by the turn: when the picture from
@@ -103,7 +106,7 @@ export interface SetupChange {
   fields?: ProjectFieldChange[];
   /** The other folders a command gave a project or took out of it, as the shell spells them. */
   folders?: ProjectFolderChanges;
-  /** A project's id. */
+  /** A project's id, or an app's slug. */
   id?: string;
   /** Set where the turn wrote to a project's instructions file. */
   instructions?: true;
@@ -135,7 +138,7 @@ interface TurnTracker {
   instructions: Set<string>;
   /** How each project a command changed or made looked before the turn and now, by its id. */
   looks: Map<string, ProjectLooks>;
-  /** By `kind:name`; the first touch says whether the item was there before. */
+  /** By `kind:name`, an app by `app:slug`; the first touch says whether the item was there before. */
   touched: Map<string, SetupTouch>;
   turnId: TurnId;
 }
@@ -145,7 +148,7 @@ const TURNS = new TurnTrackers<TurnTracker>();
 
 /**
  * The last turn to write each item of the setup itself, and when, by
- * `kind:name`, so a change a program's turn only saw can be left to the turn
+ * the key `touched` has it by, so a change a program's turn only saw can be left to the turn
  * that wrote it.
  */
 const LAST_WRITES = new Map<string, { at: number; turnId: TurnId }>();
@@ -190,7 +193,7 @@ export function recordSetupTouch(touch: SetupTouch): void {
   if (!tracker) {
     return;
   }
-  const key = `${touch.kind}:${touch.name}`;
+  const key = `${touch.kind}:${touch.slug ?? touch.name}`;
   const { seenSince, ...written } = touch;
   if (seenSince === undefined) {
     LAST_WRITES.set(key, { at: Date.now(), turnId: tracker.turnId });
@@ -315,6 +318,7 @@ export function recordMemoryChange(name: string, texts: MemoryTexts): void {
  * against whether it was there before its first write. Ends the tracking.
  */
 export async function consumeSetupChanges(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   turn: TurnKey,
 ): Promise<SetupChange[]> {
   const tracker = TURNS.take(turn);
@@ -327,6 +331,9 @@ export async function consumeSetupChanges(
   // turn left it with.
   const projectNames = touches.some((touch) => touch.kind === "project")
     ? await currentProjectNames()
+    : new Map<string, string>();
+  const titles = touches.some((touch) => touch.kind === "app")
+    ? await currentAppTitles(apps)
     : new Map<string, string>();
   const changes = await Promise.all(
     touches.map(async (touch) => {
@@ -371,6 +378,7 @@ export async function consumeSetupChanges(
           ...(fields.length > 0 ? { fields } : {}),
           ...(folders ? { folders } : {}),
           ...(touch.kind === "project" ? { id: touch.name } : {}),
+          ...(touch.slug === undefined ? {} : { id: touch.slug }),
           ...(touch.kind === "project" && tracker.instructions.has(touch.name)
             ? { instructions: true as const }
             : {}),
@@ -382,7 +390,7 @@ export async function consumeSetupChanges(
                 looks?.after.name ??
                 tracker.looks.get(touch.name)?.before?.name ??
                 touch.name)
-              : touch.name,
+              : (titles.get(touch.slug ?? "") ?? touch.name),
           ...(project ? { project } : {}),
         },
       ];
@@ -393,6 +401,17 @@ export async function consumeSetupChanges(
     .toSorted(
       (a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name),
     );
+}
+
+/** Each app's title now, by its slug, which says which account one is. */
+async function currentAppTitles(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
+): Promise<Map<string, string>> {
+  // Imported when asked, as the projects' module is.
+  const { appTitles } = await import("./apps/titles");
+  return new Map(
+    [...(await appTitles(apps))].map(([slug, { title }]) => [slug, title]),
+  );
 }
 
 /** Each project's name now, by its id, retired ones included. */

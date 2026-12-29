@@ -324,6 +324,23 @@ describe("cardNotice", () => {
     ).toBe("Connect 3 apps");
   });
 
+  it("asks for another account of a service that has one", () => {
+    expect(
+      cardNotice(
+        signInAsk({
+          apps: [
+            {
+              another: true,
+              name: "Slack",
+              slug: "slack-2",
+              standing: "waiting",
+            },
+          ],
+        }),
+      )?.line,
+    ).toBe("Connect another Slack account");
+  });
+
   it("names an app once for a row of its own and one for its API", () => {
     const app = { name: "Slack", slug: "slack", standing: "waiting" } as const;
     expect(

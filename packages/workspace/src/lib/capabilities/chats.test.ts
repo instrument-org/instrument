@@ -325,7 +325,7 @@ async function turn(...commands: string[]) {
     results.push(await withTurnContext(key, () => bash.exec(command)));
   }
   const changes = consumeChatChanges(key);
-  await consumeSetupChanges(key);
+  await consumeSetupChanges(apps, key);
   return { changes, results };
 }
 

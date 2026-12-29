@@ -4,7 +4,6 @@ import {
   type ConnectAppResult,
   splitWay,
 } from "@instrument-org/workspace/client";
-import { unique } from "radashi";
 
 type Row = Extract<ConnectAppResult, { state: "asked" }>;
 
@@ -29,9 +28,4 @@ export function furtherWords(
   }
   const key = `${row.name} ${app === undefined ? "key" : keyTitle(app, { isInSentence: true })}`;
   return { added: `Added your ${key}`, ask: `Add your ${key}`, row: key };
-}
-
-/** The apps some rows are about, each once, however many of its connections have a row. */
-export function appNamesOf(rows: readonly { name: string }[]): string[] {
-  return unique(rows.map(({ name }) => name));
 }

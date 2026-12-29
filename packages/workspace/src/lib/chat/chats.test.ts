@@ -1708,6 +1708,7 @@ describe("listChats", () => {
     // What the call's own run records.
     const reminders = [{ name: "Reminders", slug: "apple-reminders" }];
     await recordSignIn(
+      apps,
       {
         chatId: await chatFor(sessionId),
         messageId,
@@ -1751,6 +1752,7 @@ describe("listChats", () => {
       updatedAt: 1,
     }));
     await recordSignIn(
+      apps,
       {
         chatId: await chatFor(sessionId),
         messageId,
@@ -1823,6 +1825,7 @@ describe("listChats", () => {
       await chatFor(sessionId),
     );
     await recordSignIn(
+      createMemoryAppsConfig(),
       {
         chatId: await chatFor(sessionId),
         messageId,

@@ -64,7 +64,7 @@ describe("app commands and the turn's setup changes", () => {
     const turn = { id: chatId, sessionId };
     beginSetupChangeTracking(turn);
     await withTurnContext(turn, () => app(args, stdin));
-    return consumeSetupChanges(turn);
+    return consumeSetupChanges(apps, turn);
   }
 
   it.each([
@@ -93,7 +93,7 @@ describe("app commands and the turn's setup changes", () => {
           text === undefined ? EMPTY_BYTES : encodeUtf8ToBytes(text),
         ),
       ).resolves.toEqual([
-        { change: "changed", kind: "app", name: `Setup ${chats}` },
+        { change: "changed", id: slug, kind: "app", name: `Setup ${chats}` },
       ]);
     },
   );

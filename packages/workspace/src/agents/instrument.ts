@@ -162,7 +162,10 @@ export const instrumentAgent = setupAgent({
     const chatChanges = consumeChatChanges({ id: chatId, sessionId });
     const settingChanges = consumeSettingChanges({ id: chatId, sessionId });
     const bookmarkChanges = consumeBookmarkChanges({ id: chatId, sessionId });
-    const changes = await consumeSetupChanges({ id: chatId, sessionId });
+    const changes = await consumeSetupChanges(services.apps, {
+      id: chatId,
+      sessionId,
+    });
     // What a stopped, failed or step-limited turn kept before changing a
     // file, which it never reached `shouldContinue` to record.
     await keepHeldOfChanged({ chatId, sessionId }).catch((error: unknown) => {
@@ -258,9 +261,9 @@ export const instrumentAgent = setupAgent({
       // Told through this part, so the next message's notes do not repeat it.
       const apps = await appsToldByTurn({
         apps: services.apps,
-        names: changes
-          .filter((change) => change.kind === "app")
-          .map((change) => change.name),
+        slugs: changes.flatMap(({ id, kind }) =>
+          kind === "app" && id !== undefined ? [id] : [],
+        ),
         told: lastToldApps(yield* ChatReads.history({ chatId, sessionId })),
       });
       const memory = await memoryToldByTurn(changes);

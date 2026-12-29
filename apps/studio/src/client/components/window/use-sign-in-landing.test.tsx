@@ -49,6 +49,7 @@ it.each([
   said.mockClear();
   served.apps = ["asana", ...others].map((slug) => ({
     ...asana,
+    account: `${slug}@example.com`,
     service: "asana",
     slug,
     type: "mcp",
@@ -60,6 +61,26 @@ it.each([
   expect(said.mock.calls[0]?.[1]?.action).toEqual(
     label === undefined ? undefined : expect.objectContaining({ label }),
   );
+});
+
+it("asks for a name for an account that has none, beside the ones it is told apart from", async () => {
+  const said = vi.spyOn(toast, "success");
+  said.mockClear();
+  const account = { ...asana, service: "asana", type: "mcp" };
+  served.apps = [
+    { ...account, account: "Harbor Desk" },
+    { ...account, slug: "asana-2" },
+  ];
+  renderWithProviders(<Window openScreen={vi.fn()} slug="asana-2" />);
+  await vi.waitFor(() => {
+    expect(said).toHaveBeenCalledWith(
+      "Connected Asana",
+      expect.objectContaining({
+        action: expect.objectContaining({ label: "Add name" }),
+        description: "Name this account to tell it apart from Harbor Desk.",
+      }),
+    );
+  });
 });
 
 it.each([

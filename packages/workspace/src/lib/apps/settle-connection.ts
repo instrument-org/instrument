@@ -111,7 +111,7 @@ export async function signedInOnSite(
     return;
   }
   if (chatId !== undefined) {
-    await waitInChat(slug, chatId);
+    await waitInChat(apps, slug, chatId);
   }
   await settleConnection(apps, slug, {
     manifestHash,

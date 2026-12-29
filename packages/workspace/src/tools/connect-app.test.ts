@@ -192,7 +192,7 @@ describe("connect_app", () => {
       apps: [{ kind: "key", name: "Asana", slug: "asana.api", state: "asked" }],
     });
     // The turn's own doing, so no later message tells it as somebody else's.
-    expect(await consumeSetupChanges(turn)).toEqual([
+    expect(await consumeSetupChanges(apps, turn)).toEqual([
       expect.objectContaining({ kind: "app", name: "Asana" }),
     ]);
     expect((await loadApp("asana"))._unsafeUnwrap().manifest.type).toBe("mcp");

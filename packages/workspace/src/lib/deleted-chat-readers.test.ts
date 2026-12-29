@@ -346,6 +346,7 @@ async function makeChat(title: string): Promise<Made> {
     settings: { copies: 1, printer: "Pantry" },
   });
   await recordSignIn(
+    apps,
     { ...asker, messageId: lastMessage, partId },
     [{ name: "Jam Swap", slug: APP }],
     undefined,

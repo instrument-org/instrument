@@ -146,7 +146,7 @@ describe("grokAccount.signIn", () => {
     await call(grokAccount.signIn, { opensIn: "app" }, options);
 
     expect(mocks.waitInChat.mock.calls).toEqual([
-      ["x", "2026-11-27-x", { plan: "grok" }],
+      [apps, "x", "2026-11-27-x", { plan: "grok" }],
     ]);
   });
 

@@ -6,6 +6,22 @@ export function hasSeveral(app: Pick<App, "offers" | "ways">): boolean {
 }
 
 /**
+ * Whether an account has more than one way in to show: several connections,
+ * or one to add, or its service's own sign-in and its site, worked in a tab.
+ * One of the Mac's own apps, or a service with no site, has only the one.
+ */
+export function hasWaysIn(app: App): boolean {
+  return hasSeveral(app) || hasSiteBeside(app);
+}
+
+/** Whether an app that connects directly has a site chats can work on too. */
+export function hasSiteBeside(app: App): boolean {
+  return (
+    app.type !== "web" && app.type !== "mcp-local" && app.home !== undefined
+  );
+}
+
+/**
  * An app's further connections to show. One its page offers, set up and never
  * given its key or sign-in, is still the offer, however far adding it got.
  */

@@ -834,7 +834,7 @@ export namespace SessionMessageDataPart {
               removed: z.array(z.string()),
             })
             .optional(),
-          /** A project's id. Absent in a part from before it was recorded. */
+          /** A project's id, or an app's slug. Absent in a part from before it was recorded. */
           id: z.string().optional(),
           /** Set where the turn wrote to a project's instructions file. */
           instructions: z.literal(true).optional(),
@@ -1705,6 +1705,11 @@ export namespace SessionMessageDataPart {
       z.object({
         account: z.string().optional(),
         /**
+         * Set as the card was asked: one more account of a service that has
+         * one connected here, with nothing yet to say whose (`AskedApp`).
+         */
+        another: z.literal(true).optional(),
+        /**
          * For a row asking whether an app's saved key may go to further
          * addresses of its service, those addresses, each an origin: it
          * stands by where the key may go, the app being connected already.
@@ -1718,6 +1723,8 @@ export namespace SessionMessageDataPart {
         plan: z.literal("grok").optional(),
         slug: z.string(),
         standing: z.enum(["connected", "declined", "failed", "waiting"]),
+        /** What tells the app from another account of its service, where that was known as the card was asked (`appTitle`). */
+        title: z.string().optional(),
       }),
     )
     .min(1);

@@ -1,9 +1,9 @@
+import { type WorkspaceAppsConfig } from "../../types";
 import { shownName, APP_NAME } from "@instrument-org/shared";
 import {
   SEND_KEYS_TITLE,
   sendKeyTitle,
 } from "@instrument-org/shared/key-address-copy";
-import { unique } from "radashi";
 import { ulid } from "ulid";
 
 import {
@@ -24,7 +24,10 @@ import {
   type QuestionAsk,
   type SignInAsk,
 } from "../../schemas/chat-state";
+import { askedAppNames } from "../apps/app-title";
 import { type CardRowAsk, isSameRow, rowAsk } from "../apps/card-row";
+import { appTitles, type TitledAppHere } from "../apps/titles";
+import { splitWay } from "../apps/app-ways";
 import { type DeviceId } from "../../schemas/device-id";
 import { type PrintSettings } from "../../schemas/print-settings";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
@@ -513,17 +516,19 @@ export async function releaseQuestions(
  * closes, waking nobody.
  */
 export async function recordSignIn(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   asker: AskingCall & { messageId: StoreId.Message; partId: StoreId.Part },
-  apps: (CardRowAsk & { name: string })[],
+  asked: (CardRowAsk & { name: string })[],
   notOnCard: SessionMessageDataPart.NotOnCard | undefined,
   { id = asker.partId, since }: { id?: string; since?: StoreId.Message } = {},
 ): Promise<void> {
-  if (apps.length === 0) {
+  if (asked.length === 0) {
     return;
   }
+  const titles = await appTitles(apps);
   // An app's further addresses are asked for apart from the app itself.
   const isAskedAgain = (row: CardRowAsk) =>
-    apps.some((app) => isSameRow(app, row));
+    asked.some((app) => isSameRow(app, row));
   await askWrites(asker.chatId, async () => {
     const writer = askWriter(asker.chatId);
     const states = await chatAskStates(asker.chatId);
@@ -562,10 +567,11 @@ export async function recordSignIn(
     const at = getCurrentDate();
     writes.push(
       writer.ask(asker.chatId, asker.sessionId, {
-        apps: apps.map((app) => ({
+        apps: asked.map((app) => ({
           name: app.name,
           ...rowAsk(app),
           standing: "waiting",
+          ...whoseAccount(titles.get(splitWay(app.slug).app)),
         })),
         askedAt: at,
         askers: [{ at, partId: asker.partId, sessionId: asker.sessionId }],
@@ -583,6 +589,20 @@ export async function recordSignIn(
   });
 }
 
+/** What a card says of whose account an app is as it asks for it. */
+function whoseAccount(
+  app: TitledAppHere | undefined,
+): Pick<SessionMessageDataPart.SignInProgress[number], "another" | "title"> {
+  if (app === undefined) {
+    return {};
+  }
+  if (app.account !== undefined) {
+    return app.title === app.name ? {} : { title: app.title };
+  }
+  // One that connected before and lost its name is not a new account.
+  return app.isUnnamed && app.neverConnected ? { another: true } : {};
+}
+
 /**
  * Has the chat wait again on an app the person answers on a card it no
  * longer waits on (a sign-in to an app they skipped there, after the card
@@ -594,6 +614,7 @@ export async function recordSignIn(
  * addresses, which only a row asking for the same matches (`isSameRow`).
  */
 export async function waitInChat(
+  apps: Pick<WorkspaceAppsConfig, "connections">,
   slug: string,
   chatId: ChatId,
   asking: Omit<CardRowAsk, "slug"> = {},
@@ -617,6 +638,7 @@ export async function waitInChat(
     return;
   }
   await recordSignIn(
+    apps,
     {
       chatId,
       messageId: asked.messageId,
@@ -995,8 +1017,7 @@ export function cardLine(
         ? sendKeyTitle({ app: first.name, hosts: first.hosts })
         : SEND_KEYS_TITLE;
     }
-    // An app and a further connection of it are a row each, under one name.
-    return `Waiting for you to connect ${unique(apps.map((app) => app.name)).join(", ")}`;
+    return `Waiting for you to connect ${askedAppNames(apps).join(", ")}`;
   }
   const kind = card.kind === "permission" ? card.on : card.kind;
   const status =

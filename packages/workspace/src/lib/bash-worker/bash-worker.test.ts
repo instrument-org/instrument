@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -51,6 +52,8 @@ import { fromWireError, type FromWorker, toWireError } from "./protocol";
 import { spyOnReports } from "../../test/helpers/report-spy";
 import { usePlaces } from "../../test/helpers/use-places";
 import { type WorkspaceServices } from "../workspace-services";
+
+const apps = createMemoryAppsConfig();
 
 // The worker compiles from source under tsx, which takes seconds the first
 // time; the shared worker is warm for every test after the first.
@@ -332,7 +335,7 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
       ),
     );
 
-    await expect(consumeSetupChanges(turn)).resolves.toEqual([
+    await expect(consumeSetupChanges(apps, turn)).resolves.toEqual([
       { change: "added", kind: "skill", name: "tracked" },
     ]);
   });

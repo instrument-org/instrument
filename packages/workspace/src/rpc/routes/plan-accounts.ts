@@ -176,7 +176,9 @@ export const grokAccount = {
         const { apps, models } = context.services;
         try {
           if (forApp !== undefined && chatId !== undefined) {
-            await waitInChat(forApp, chatId, { plan: "grok" });
+            await waitInChat(context.services.apps, forApp, chatId, {
+              plan: "grok",
+            });
           }
           const result = await signInWithGrok({ models, opensIn });
           if (

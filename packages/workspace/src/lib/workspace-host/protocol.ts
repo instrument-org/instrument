@@ -93,7 +93,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 47;
+export const HOST_PROTOCOL_VERSION = 48;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({

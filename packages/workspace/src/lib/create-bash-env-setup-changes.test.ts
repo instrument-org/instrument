@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "./apps/memory-config";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -13,6 +14,8 @@ import { beginSetupChangeTracking, consumeSetupChanges } from "./setup-changes";
 import { withTurnContext } from "./turn-context";
 import { usePlaces } from "../test/helpers/use-places";
 import { type WorkspaceServices } from "./workspace-services";
+
+const apps = createMemoryAppsConfig();
 
 /**
  * What a program the agent ran changed in the person's setup, read off the
@@ -36,7 +39,7 @@ async function changesOf(command: string) {
     bash.exec(command, { signal: AbortSignal.timeout(30_000) }),
   );
   expect(result.stderr).toBe("");
-  return consumeSetupChanges(turn);
+  return consumeSetupChanges(apps, turn);
 }
 
 beforeAll(async () => {

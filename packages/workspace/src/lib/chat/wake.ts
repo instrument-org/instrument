@@ -1,4 +1,5 @@
 import ms from "ms";
+import { askedAppNames } from "../apps/app-title";
 import { max, sort, unique } from "radashi";
 
 import { INTERRUPTED_TOOL_CALL_ERROR_TEXT } from "../../constants";
@@ -1157,7 +1158,7 @@ export function cardNamed(card: Ask): string {
     return `question: ${card.question}`;
   }
   if (card.kind === "sign-in") {
-    return `sign-in: ${card.apps.map((app) => app.name).join(", ")}`;
+    return `sign-in: ${askedAppNames(card.apps).join(", ")}`;
   }
   if (card.kind === "pick") {
     return `${card.of} to choose: ${card.what}`;

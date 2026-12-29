@@ -9,6 +9,7 @@ import {
   FileTypeIcon,
 } from "@/client/components/extend/file-system-icons";
 import { type IconsByName } from "@/client/components/activity/icons-by-name";
+import { AccountIcon } from "@/client/components/window/account-mark";
 import {
   AIProviderIcon,
   readsInColor,
@@ -205,16 +206,18 @@ export function ActionIcon({
     }
     case "app": {
       const plugs = <PlugsIcon className={glyph} />;
-      const app = iconsByName.apps.get(action.name);
+      const app = iconsByName.appOf(action);
       return app ? (
-        <AppIcon
-          className={box}
-          fallback={plugs}
-          icon={app.icon}
-          name={app.name}
-          site={app.site}
-          size="sm"
-        />
+        <AccountIcon face={app.face}>
+          <AppIcon
+            className={box}
+            fallback={plugs}
+            icon={app.icon}
+            name={app.name}
+            site={app.site}
+            size="sm"
+          />
+        </AccountIcon>
       ) : (
         plugs
       );

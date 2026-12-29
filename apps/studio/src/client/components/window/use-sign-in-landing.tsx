@@ -1,20 +1,31 @@
 import { openEditAccount } from "@/client/atoms/edit-account-modal";
 import { AppLead } from "@/client/components/toast-leads";
 import {
+  accountOffer,
   findApp,
+  saidTitle,
   useAppsBySlug,
-  wantsMark,
 } from "@/client/components/window/apps-by-slug";
 import { type OpenAsk } from "@/client/components/window/open-ask";
+import { accountName } from "@/client/components/window/account-mark";
 import { rpcClient } from "@/client/rpc/client";
-import { splitWay } from "@instrument-org/workspace/client";
+import { type AppListItem, splitWay } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 import { atom, useAtom } from "jotai";
 import { useEffect, useEffectEvent } from "react";
 import { toast } from "@/client/lib/toast";
 
-/** Offered as an account connects beside its service's others. */
-export const EDIT_ACCOUNT_LABEL = "Edit account";
+/** The service's other account by its name, or how many there are to tell one from. */
+function othersOf(slug: string, apps: readonly AppListItem[]): string {
+  const service = apps.find((app) => app.slug === slug)?.service;
+  const [only, ...more] = apps.filter(
+    (app) =>
+      app.slug !== slug && app.service === service && !app.neverConnected,
+  );
+  return more.length > 0
+    ? "your others"
+    : ((only && accountName(only)) ?? "your other one");
+}
 
 /** Where a sign-in page opens: the window's own browser, or the user's. */
 export type SignInDestination = "app" | "external";
@@ -73,23 +84,25 @@ export function useSignInLanding(
       if (status === "connected") {
         settled.add(slug);
         const shown = appsBySlug.get(slug);
-        const name = shown?.title ?? shown?.name ?? slug;
+        const name = shown === undefined ? slug : saidTitle(shown);
+        // In a chat the agent sees to its name and picture.
+        const offer =
+          inChat || way !== undefined ? undefined : accountOffer(shown);
         toast.success(`Connected ${name}`, {
-          // In a chat the agent sees to its picture.
-          ...(!inChat &&
-            way === undefined &&
-            wantsMark(shown) && {
-              action: {
-                label: EDIT_ACCOUNT_LABEL,
-                onClick: () => {
-                  openEditAccount(base);
-                },
+          ...(offer !== undefined && {
+            action: {
+              label: offer,
+              onClick: () => {
+                openEditAccount(base);
               },
-            }),
+            },
+          }),
           description:
             way !== undefined
               ? "Instrument can work in it without opening a tab."
-              : "You can use it in your chats.",
+              : offer !== undefined && shown?.isUnnamed
+                ? `Name this account to tell it apart from ${othersOf(base, apps.data.apps)}.`
+                : "You can use it in your chats.",
           lead: (
             <AppLead
               face={shown?.face}

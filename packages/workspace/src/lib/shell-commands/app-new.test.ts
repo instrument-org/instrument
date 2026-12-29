@@ -1321,13 +1321,13 @@ describe("app account", () => {
     }));
     const named = await app("account", "notion-2", "Acme");
     expect(named.stdout).toMatchInlineSnapshot(`
-      "notion-2 is Notion 2 (Acme) wherever it appears now. notion names no account yet: before you reply, ask its service who it is signed in as (most have a call for the current user or workspace) and name it after the workspace, else the email or login: \`instrument app account notion '<account>'\`.
+      "notion-2 shows as Notion · Acme now. notion names no account yet: before you reply, ask its service who it is signed in as (most have a call for the current user or workspace) and name it after the workspace, else the email or login: \`instrument app account notion '<account>'\`.
       "
     `);
 
     await app("account", "notion", "Personal");
     expect((await app("account", "notion-2", "Acme Inc")).stdout).toBe(
-      "notion-2 is Notion 2 (Acme Inc) wherever it appears now.\n",
+      "notion-2 shows as Notion · Acme Inc now.\n",
     );
     // A request naming only the service may mean either, which its guide says.
     expect((await app("guide", "notion")).stderr).toContain(
@@ -1459,7 +1459,7 @@ describe("app rename", () => {
 describe("app new for a service already here", () => {
   it.each([
     { auth: "none", expected: "Notion desktop app" },
-    { auth: "bearer", expected: "Notion 2" },
+    { auth: "bearer", expected: "Notion" },
   ])(
     "keeps the given name only for an app with no account (--auth $auth)",
     async ({ auth, expected }) => {
@@ -1515,7 +1515,7 @@ describe("app new for a service already here", () => {
     );
     expect(desktop.stdout).toContain("linear names no account yet");
     const named = await app("account", "linear", "Acme");
-    expect(named.stdout).toContain("linear is");
+    expect(named.stdout).toContain("linear shows as");
     expect(named.stdout).not.toContain("names no account yet");
   });
 });

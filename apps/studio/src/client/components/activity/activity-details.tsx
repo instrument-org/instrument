@@ -2,7 +2,10 @@ import {
   EntryIcon,
   MakerMark,
 } from "@/client/components/activity/activity-icons";
-import { type IconsByName } from "@/client/components/activity/icons-by-name";
+import {
+  type IconsByName,
+  useHistoryWords,
+} from "@/client/components/activity/icons-by-name";
 import {
   RequestDetail,
   RequestRows,
@@ -35,7 +38,7 @@ import { useGesturesFor } from "@/client/hooks/use-open-target";
 import { displayLocale } from "@/client/lib/display-locale";
 import { type OpenTarget } from "@/shared/open-target";
 import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
-import { commandKeyHeld, osConventions } from "@/client/lib/utils";
+import { commandKeyHeld } from "@/client/lib/utils";
 import { shownName, APP_NAME } from "@instrument-org/shared";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
@@ -348,7 +351,7 @@ function ActionDetails({
   at: number;
   iconsByName: IconsByName;
 }) {
-  const words = { trash: osConventions().trash };
+  const words = useHistoryWords();
   const text = actionText(action, words);
   const entry: TimelineEntry = { action, at, id: "", kind: "action" };
   const own = (sub: string, rows: ReactNode, did: string) => (

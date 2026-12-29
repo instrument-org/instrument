@@ -2,7 +2,7 @@ import { type WorkspaceAppsConfig } from "../../types";
 import { accountHere } from "./account";
 import { splitWay } from "./app-ways";
 import { catalogEntryForApp } from "./catalog";
-import { type AppManifest } from "./manifest";
+import { serviceNamesAccount } from "./manifest";
 import { type AppInfo, listApps } from "./store";
 
 /**
@@ -28,18 +28,6 @@ export async function otherAppsOfService(
 ): Promise<AppInfo[]> {
   return (await listApps()).apps.filter(
     (app) => app.slug !== splitWay(slug).app && serviceOfApp(app) === service,
-  );
-}
-
-/**
- * Whether an app is reached through its service behind a sign-in or key, so
- * the service can say who it is signed in as. A local app is not, since it
- * mostly reaches whatever this computer has.
- */
-export function serviceNamesAccount(manifest: AppManifest): boolean {
-  return (
-    (manifest.type === "mcp" || manifest.type === "api") &&
-    manifest.auth.kind !== "none"
   );
 }
 

@@ -50,8 +50,11 @@ import {
   SEND_KEYS_TITLE,
 } from "@instrument-org/shared/key-address-copy";
 import {
+  askedAppNames,
+  askedAppRow,
   type ChatId,
   type ConnectAppResult,
+  connectAppsTitle,
   isSameRow,
   rowAsk,
   type SignInAsk,
@@ -63,12 +66,14 @@ import {
   KeyAddressRow,
   keyToSend,
 } from "./key-address-row";
-import { appNamesOf, furtherWords } from "./further-connection";
+import { useAskedApps } from "./asked-apps";
+import { furtherWords } from "./further-connection";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { PlugsConnectedIcon } from "@phosphor-icons/react/PlugsConnected";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
+import { unique } from "radashi";
 import {
   type ReactNode,
   useContext,
@@ -90,8 +95,6 @@ type RowStatus =
   | "stale"
   | "waiting";
 
-const LIST = new Intl.ListFormat("en", { type: "conjunction" });
-
 /**
  * The card for a call that asked the user for apps, however many. One app is
  * the box itself: its logo, what it asks for, and its button after Not now.
@@ -109,7 +112,7 @@ export function ConnectAppCard({
   isLive = false,
   isMovedPast = false,
   reason,
-  rows,
+  rows: written,
 }: {
   /**
    * The rows as this computer last wrote them on the chat's sign-in, which
@@ -129,6 +132,8 @@ export function ConnectAppCard({
     rpcClient.workspace.apps.live.list.experimental_liveOptions(),
   );
   const drawn = useAppsBySlug();
+  const names = useAskedApps();
+  const rows = written.map((row) => ({ ...row, name: names.nameOf(row) }));
   const signInsWaiting = useAtomValue(signInsWaitingAtom);
   const siteSignIns = useSiteSignIns();
   const plan = useGrokPlanRow(rows.some((row) => row.plan !== undefined));
@@ -247,11 +252,19 @@ export function ConnectAppCard({
     });
   };
   const wordsOf = (row: Row) => furtherWords(row, appOf(row.slug));
-  const connectedNames = appNamesOf(
-    connected.map((row) =>
-      row.plan === undefined ? row : { name: "Grok subscription" },
-    ),
+  // Each app the card connects, as its title and rows name it.
+  const askedOf = (row: Row) =>
+    names.asked({
+      ...asked?.find((app) => isSameRow(app, row)),
+      name: row.name,
+      slug: row.slug,
+    });
+  const connectedApps = connected.map((row) =>
+    row.plan === undefined
+      ? { ...askedOf(row), another: undefined }
+      : { name: "Grok subscription", slug: `${row.slug} plan` },
   );
+  const connectedNames = askedAppNames(connectedApps);
   // How a connected app connected: the account it signed in as, or the key
   // it was given.
   const connectedLine = (row: Row) => {
@@ -265,6 +278,8 @@ export function ConnectAppCard({
         ? "Using your API key"
         : undefined;
   };
+  const askedApps = connects.map(askedOf);
+  const labelOf = (row: Row) => askedAppRow(askedOf(row), askedApps);
   const [only] = rows;
   const onlyAlone = rows.length === 1 ? only : undefined;
 
@@ -291,7 +306,7 @@ export function ConnectAppCard({
             isAddressRow(row)
               ? keyMayGoLine(keyToSend(row, appOf(row.slug)))
               : (wordsOf(row)?.added ??
-                `Connected ${row.plan === undefined ? row.name : "your Grok subscription"}`)
+                `Connected ${row.plan === undefined ? names.said(row) : "your Grok subscription"}`)
           }
           onOpen={() => {
             openApp(row.slug);
@@ -299,7 +314,7 @@ export function ConnectAppCard({
         />
       ) : status === "removed" ? (
         <ChatLine icon={icon} key={rowKey(row)}>
-          {wordsOf(row)?.row ?? row.name} was removed
+          {wordsOf(row)?.row ?? names.said(row)} was removed
         </ChatLine>
       ) : null;
     });
@@ -318,7 +333,7 @@ export function ConnectAppCard({
               : connectedNames.length === 0
                 ? "No apps connected"
                 : connectedNames.length > 1
-                  ? `${connectedNames.length} apps connected`
+                  ? `${unique(connectedApps.map(({ slug }) => splitWay(slug).app)).length} apps connected`
                   : `${connectedNames.join("")} connected`
           }
         />
@@ -336,6 +351,7 @@ export function ConnectAppCard({
             ) : status === "connected" || status === "stale" ? (
               <ConnectRow
                 key={rowKey(row)}
+                label={labelOf(row)}
                 line={connectedLine(row)}
                 onOpen={() => {
                   openApp(row.slug);
@@ -346,6 +362,7 @@ export function ConnectAppCard({
             ) : (
               <ConnectRow
                 key={rowKey(row)}
+                label={labelOf(row)}
                 line={
                   status === "declined" || status === "removed"
                     ? rowLine(status, row, appOf)
@@ -361,14 +378,9 @@ export function ConnectAppCard({
     );
   }
 
-  const names = appNamesOf(connects);
   const title =
     (onlyAlone && wordsOf(onlyAlone)?.ask) ??
-    (names.length === 0
-      ? SEND_KEYS_TITLE
-      : names.length <= 2
-        ? `Connect ${LIST.format(names)}`
-        : `Connect ${names.length} apps`);
+    (connects.length === 0 ? SEND_KEYS_TITLE : connectAppsTitle(askedApps));
   const skipLeft = (
     <Button
       // Level with the button that opened a site, where Done comes up under it.
@@ -405,6 +417,7 @@ export function ConnectAppCard({
     return (
       <ConnectRow
         key={rowKey(row)}
+        label={labelOf(row)}
         line={
           row.plan !== undefined ? (
             plan.line(status, row.name)
@@ -605,6 +618,7 @@ function ConnectRow({
   adoptsTab = false,
   box,
   isLit = false,
+  label,
   line,
   onOpen,
   onSkip,
@@ -617,6 +631,8 @@ function ConnectRow({
   box?: { notNow: ReactNode; reason: string | undefined; title: string };
   /** Whether its button is the one lit as the next to press. */
   isLit?: boolean;
+  /** What the row calls its app, apart from the card's others (`askedAppRow`). */
+  label: string;
   line: ReactNode;
   /** Opens a connected app's page beside the chat. */
   onOpen?: () => void;
@@ -845,7 +861,7 @@ function ConnectRow({
               isQuiet && "text-muted-foreground",
             )}
           >
-            {furtherWords(row, app)?.row ?? row.name}
+            {furtherWords(row, app)?.row ?? label}
           </span>
           {lines}
         </div>

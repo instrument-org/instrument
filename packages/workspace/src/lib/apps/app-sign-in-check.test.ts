@@ -113,3 +113,20 @@ it("forgets an app removed before the start and one removed since, and publishes
     expect(await apps.storedFor()).toEqual(["tasks"]);
   });
 });
+
+it("rewrites a name an earlier build numbered, stamped so a later change elsewhere stands", async () => {
+  await forgetApps();
+  onTestFinished(forgetApps);
+  await seedApp("mercury-2", {
+    name: "Mercury 2",
+    setup: { service: "mercury", type: "web", url: "https://app.mercury.com" },
+  });
+  const store = await appsStore();
+  const key = appKey(AppSlugSchema.parse("mercury-2"));
+  const written = store.changedAt(key)?.getTime() ?? 0;
+
+  await forgetThenPublish(apps);
+
+  expect(store.get(key)).toMatchObject({ name: "Mercury" });
+  expect(store.changedAt(key)?.getTime()).toBe(written + 1);
+});

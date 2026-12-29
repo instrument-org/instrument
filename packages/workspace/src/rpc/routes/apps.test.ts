@@ -34,7 +34,7 @@ import { type HostedFeatures } from "../../lib/hosted-features";
 import { unavailableWebSearchClient } from "../../schemas/web-search";
 import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
 import { addWay, setUpFromDirectory } from "../../lib/apps/set-up";
-import { loadApp } from "../../lib/apps/store";
+import { loadApp, removedApps } from "../../lib/apps/store";
 import { runAppTest } from "../../lib/apps/test-app";
 import {
   memoryOAuth,
@@ -365,6 +365,7 @@ describe("taking an app away", () => {
       did: "disconnected",
       kind: "app",
       name: "Notion",
+      slug: "notion",
     });
   });
 
@@ -395,7 +396,21 @@ describe("taking an app away", () => {
       did: "removed",
       kind: "app",
       name: "Notion",
+      slug: "notion",
     });
+  });
+
+  it("still says whose account an app was once it is taken out", async () => {
+    await seed("notion", NOTION, {
+      account: "sam@example.com",
+      status: "connected",
+    });
+
+    await call(apps.remove, { slug: "notion" }, options());
+
+    expect([...(await removedApps())]).toEqual([
+      ["notion", { account: "sam@example.com", name: "Notion" }],
+    ]);
   });
 
   it("takes one further connection out alone, whose service still has its app", async () => {
@@ -541,7 +556,7 @@ describe("the keys a person gives an app", () => {
       expect(
         (await appsConfig.connections.get("keyed"))?.account,
       ).toBeUndefined();
-      expect(waitInChat).toHaveBeenCalledWith("keyed", CHAT);
+      expect(waitInChat).toHaveBeenCalledWith(appsConfig, "keyed", CHAT);
       expect(said).toEqual([{ event: "connected", slug: "keyed" }]);
     });
 
@@ -775,7 +790,7 @@ describe("the keys a person gives an app", () => {
 
       expect(await saved()).toEqual([{ ...OLD, hosts: [UPLOADS] }]);
       expect(tested).not.toHaveBeenCalled();
-      expect(waitInChat).toHaveBeenCalledWith("keyed", CHAT, {
+      expect(waitInChat).toHaveBeenCalledWith(appsConfig, "keyed", CHAT, {
         hosts: [UPLOADS],
       });
       const connection = await appsConfig.connections.get("keyed");

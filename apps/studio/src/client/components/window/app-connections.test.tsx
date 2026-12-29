@@ -153,6 +153,8 @@ function setApps(
   },
   app: object,
 ) {
+  // What a control that mounts later reads again.
+  served.apps = [app];
   act(() => {
     queryClient.setQueryData(
       rpcClient.workspace.apps.live.list.experimental_liveKey(),
@@ -191,6 +193,23 @@ async function said(title: string) {
   ];
 }
 
+/** The account's own row: its line, then what it offers past editing it. */
+async function account() {
+  const title = await screen.findByRole("button", { name: "Asana" });
+  const element = title.parentElement?.parentElement?.parentElement;
+  if (!element) {
+    throw new Error("The account has no row.");
+  }
+  return [
+    element.querySelector("p + div")?.textContent ?? "",
+    ...within(element)
+      .queryAllByRole("button")
+      .map((button) => button.getAttribute("aria-label") ?? button.textContent)
+      .filter((name) => !["Asana", "Edit account"].includes(name))
+      .map((name) => `[${name}]`),
+  ];
+}
+
 const press = (name: string, within_: HTMLElement = document.body) => {
   fireEvent.click(within(within_).getByRole("button", { name }));
 };
@@ -201,6 +220,14 @@ const openMenu = async (name: string, of: "account" | "page" = "page") => {
   if (menu) {
     fireEvent.keyDown(menu, { key: "Enter" });
   }
+};
+/** Opens the account's connections from its menu. */
+const openConnections = async () => {
+  await openMenu("More for Asana", "account");
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Connections…" }),
+  );
+  await screen.findByRole("dialog");
 };
 const sent = (route: string) =>
   served.mutations.filter(([each]) => each === route).map(([, input]) => input);
@@ -214,6 +241,8 @@ beforeEach(() => {
 describe("an app with one connection and nothing to add", () => {
   it("reads as one with its site beside it", async () => {
     open(asana);
+    expect(await account()).toEqual(["Direct connection", "[More for Asana]"]);
+    await openConnections();
     expect(await said("Direct connection")).toEqual(["Connected · 42 tools"]);
     expect(await said("Website")).toEqual([
       "Sign in so chats can use the site",
@@ -227,6 +256,7 @@ describe("an app with several connections", () => {
   it.each([
     [
       "all of them working",
+      ["Direct connection and personal access token", "[More for Asana]"],
       asana,
       key,
       ["Connected · 42 tools", "[More for Direct connection]"],
@@ -238,6 +268,12 @@ describe("an app with several connections", () => {
     ],
     [
       "its own signed out",
+      [
+        "Direct connection · Signed out",
+        "[Sign in again]",
+        "[Other ways to sign in]",
+        "[More for Asana]",
+      ],
       signedOut,
       key,
       ["Signed out", "[Sign in again]", "[Other ways to sign in]"],
@@ -249,6 +285,11 @@ describe("an app with several connections", () => {
     ],
     [
       "a key the service refused",
+      [
+        "Asana didn’t accept the personal access token",
+        "[Replace key]",
+        "[More for Asana]",
+      ],
       asana,
       {
         ...key,
@@ -264,10 +305,11 @@ describe("an app with several connections", () => {
     ],
     [
       "the key saved on another computer alone",
+      ["Direct connection", "[More for Asana]"],
       asana,
       {
         ...key,
-        connection: undefined,
+        connection: { ...connection, status: "needs-key" },
         elsewhere: "connected on Mac Studio",
         hasCredential: false,
         keys: [{ isSaved: false }],
@@ -281,7 +323,26 @@ describe("an app with several connections", () => {
       ],
     ],
     [
+      "a key the person disconnected",
+      ["Direct connection", "[More for Asana]"],
+      asana,
+      {
+        ...key,
+        connection: undefined,
+        hasCredential: false,
+        keys: [{ isSaved: false }],
+        status: "needs-key",
+      },
+      ["Connected · 42 tools"],
+      ["Needs a key", "[Add key]", "[More for Personal access token]"],
+    ],
+    [
       "a key that worked and then failed its test",
+      [
+        "Personal access token · Couldn’t connect",
+        "[Try again]",
+        "[More for Asana]",
+      ],
       asana,
       {
         ...key,
@@ -293,10 +354,12 @@ describe("an app with several connections", () => {
     ],
     [
       "a first key that never worked",
+      ["Direct connection", "[More for Asana]"],
       asana,
       {
         ...key,
         connection: { status: "failed", updatedAt: 1 },
+        neverConnected: true,
         status: "failed",
       },
       ["Connected · 42 tools", "[More for Direct connection]"],
@@ -309,6 +372,7 @@ describe("an app with several connections", () => {
     ],
     [
       "a key saved for the address the app was at",
+      ["Personal access token · Needs a key", "[Add key]", "[More for Asana]"],
       asana,
       {
         ...key,
@@ -319,11 +383,16 @@ describe("an app with several connections", () => {
       ["Connected · 42 tools", "[More for Direct connection]"],
       ["Needs a key", "[Add key]", "[More for Personal access token]"],
     ],
-  ])("has a row for each: %s", async (_, own, further, direct, token) => {
-    open({ ...own, ways: [further] });
-    expect(await said("Personal access token")).toEqual(token);
-    expect(await said("Direct connection")).toEqual(direct);
-  });
+  ])(
+    "has a row for each: %s",
+    async (_, whole, own, further, direct, token) => {
+      open({ ...own, ways: [further] });
+      expect(await account()).toEqual(whole);
+      await openConnections();
+      expect(await said("Personal access token")).toEqual(token);
+      expect(await said("Direct connection")).toEqual(direct);
+    },
+  );
 
   it("says why a connection failed, and drops it while another key is given", async () => {
     open({
@@ -340,6 +409,7 @@ describe("an app with several connections", () => {
         },
       ],
     });
+    await openConnections();
     expect(await screen.findByText("HTTP 400: Malformed token")).toBeTruthy();
     press("Replace");
     expect(
@@ -367,7 +437,7 @@ describe("an app with several connections", () => {
     ],
   ])("keeps a key's field while it is replaced and %s", async (_, now) => {
     const { queryClient } = open({ ...asana, ways: [key] });
-    await said("Personal access token");
+    await openConnections();
     press("Replace");
     expect(
       await screen.findByPlaceholderText("Paste the new key"),
@@ -376,6 +446,10 @@ describe("an app with several connections", () => {
     expect(
       await screen.findByLabelText("Asana personal access token"),
     ).toBeTruthy();
+    press("Cancel");
+    await vi.waitFor(() => {
+      expect(screen.queryByText("Personal access token")).toBeNull();
+    });
   });
 
   it("sends the key of a server on this computer nowhere", async () => {
@@ -390,6 +464,7 @@ describe("an app with several connections", () => {
       type: "mcp-local",
       ways: [key],
     });
+    await openConnections();
     expect((await said("License key"))[0]).toBe("Ends in a1b2");
     expect((await said("Personal access token"))[0]).toContain("Sent to");
   });
@@ -401,6 +476,11 @@ describe("an app with several connections", () => {
       status: "untested",
       ways: [key],
     });
+    expect(await account()).toEqual([
+      "Personal access token",
+      "[More for Asana]",
+    ]);
+    await openConnections();
     expect(await said("Website")).toEqual([
       expect.stringMatching(/^Not checked on this .* yet$/),
       "[Sign in]",
@@ -452,6 +532,7 @@ describe("an app with several connections", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Asana" }),
     ).toBeTruthy();
+    await openConnections();
     expect(await said("Direct connection")).toContain("Connected · 42 tools");
   });
 
@@ -466,7 +547,7 @@ describe("an app with several connections", () => {
         "The saved key will be deleted. You’ll need it to connect Asana again.",
       ),
     ).toBeTruthy();
-    expect(sent("apps.disconnect")).toEqual([]);
+    expect(sent("workspace.apps.disconnect")).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
     await vi.waitFor(() => {
       expect(sent("workspace.apps.disconnect")).toEqual([{ slug: "asana" }]);
@@ -478,6 +559,7 @@ describe("an app with several connections", () => {
     ["Personal access token", "asana.api", true],
   ])("ends the one its row's menu is for: %s", async (title, slug, asks) => {
     open({ ...asana, ways: [key] });
+    await openConnections();
     await openMenu(`More for ${title}`);
     fireEvent.click(
       await screen.findByRole("menuitem", {
@@ -496,6 +578,7 @@ describe("an app with several connections", () => {
 
   it("takes a further one off alone, after asking", async () => {
     open({ ...asana, ways: [key] });
+    await openConnections();
     await openMenu("More for Personal access token");
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remove…" }));
     expect(
@@ -541,18 +624,22 @@ describe("an app with several connections", () => {
 });
 
 describe("a connection the page offers", () => {
-  it("adds a key, and asks for it under its row", async () => {
+  it("adds a key, and asks for it under the account's row", async () => {
     served.answers["workspace.apps.addConnection"] = () => ({
       signsIn: false,
       slug: "asana.api",
     });
     const app = { ...asana, offers: [keyOffer] };
     const { queryClient } = open(app);
+    await openConnections();
     expect(await said("Personal access token")).toEqual([
       "Attach files to tasks",
       "[Add key]",
     ]);
     press("Add key");
+    await vi.waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
     await vi.waitFor(() => {
       expect(sent("workspace.apps.addConnection")).toEqual([
         { id: "api", slug: "asana" },
@@ -574,12 +661,29 @@ describe("a connection the page offers", () => {
     expect(
       await screen.findByLabelText("Asana personal access token"),
     ).toBeTruthy();
-    // Not given: the row is the offer again.
+    // Not given: the foot of the card still offers it.
     press("Cancel");
-    expect(await said("Personal access token")).toEqual([
-      "Attach files to tasks",
-      "[Add key]",
-    ]);
+    expect(screen.queryByLabelText("Asana personal access token")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Add personal access token/ }),
+    );
+    expect(
+      await screen.findByLabelText("Asana personal access token"),
+    ).toBeTruthy();
+    expect(sent("workspace.apps.addConnection")).toHaveLength(1);
+
+    // Given and working, its field goes and the account has it.
+    setApps(queryClient, { ...app, ways: [key] });
+    await vi.waitFor(() => {
+      expect(screen.queryByLabelText("Asana personal access token")).toBeNull();
+    });
+    expect((await account())[0]).toBe(
+      "Direct connection and personal access token",
+    );
+    expect(screen.queryByText("Personal access token")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /^Add personal access token/ }),
+    ).toBeNull();
   });
 
   const added = {
@@ -589,50 +693,86 @@ describe("a connection the page offers", () => {
     status: "needs-sign-in",
   };
 
-  it("adds the direct connection beside the site, and starts its sign-in", async () => {
-    served.answers["workspace.apps.addConnection"] = () => ({
-      signsIn: true,
-      slug: "asana.tools",
-    });
-    served.answers["workspace.apps.startOAuth"] = () => ({
-      status: "started",
-      url: "https://app.asana.com/-/oauth_authorize",
-    });
-    const app = { ...onSite, offers: [signInOffer] };
-    const { queryClient, store } = open(app);
-    expect(await said("Direct connection")).toEqual([
-      "Works in Asana without opening a tab",
-      "[Add]",
-    ]);
-    press("Add");
-    const dialog = await screen.findByRole("dialog");
-    press("Sign in", dialog);
-    await vi.waitFor(() => {
-      expect(sent("workspace.apps.addConnection")).toEqual([
-        { id: "tools", slug: "asana" },
-      ]);
-    });
-    setApps(queryClient, { ...app, ways: [added] });
-    await vi.waitFor(() => {
-      expect(sent("workspace.apps.startOAuth")).toMatchObject([
-        { slug: "asana.tools" },
-      ]);
-    });
-    await vi.waitFor(() => {
-      expect(store.get(signInsWaitingAtom).has("asana.tools")).toBe(true);
-    });
-  });
+  it.each([
+    ["the foot of the card", false],
+    ["the account's connections", true],
+  ])(
+    "adds the direct connection from %s, and starts its sign-in once",
+    async (_, isInDialog) => {
+      served.answers["workspace.apps.addConnection"] = () => ({
+        signsIn: true,
+        slug: "asana.tools",
+      });
+      served.answers["workspace.apps.startOAuth"] = () => ({
+        status: "started",
+        url: "https://app.asana.com/-/oauth_authorize",
+      });
+      const app = { ...onSite, offers: [signInOffer] };
+      const { queryClient, store } = open(app);
+      if (isInDialog) {
+        await openConnections();
+        expect(await said("Direct connection")).toEqual([
+          "Works in Asana without opening a tab",
+          "[Add]",
+          "[Other ways to sign in]",
+        ]);
+        press("Add");
+      } else {
+        fireEvent.click(
+          await screen.findByRole("button", { name: /^Add direct connection/ }),
+        );
+      }
+      await vi.waitFor(() => {
+        expect(sent("workspace.apps.addConnection")).toEqual([
+          { id: "tools", slug: "asana" },
+        ]);
+      });
+      setApps(queryClient, { ...app, ways: [added] });
+      await vi.waitFor(() => {
+        expect(sent("workspace.apps.startOAuth")).toMatchObject([
+          { slug: "asana.tools" },
+        ]);
+      });
+      await vi.waitFor(() => {
+        expect(store.get(signInsWaitingAtom).has("asana.tools")).toBe(true);
+      });
+      expect(sent("workspace.apps.startOAuth")).toHaveLength(1);
+      // The account's row waits on it, and nothing offers to add it meanwhile.
+      await vi.waitFor(async () => {
+        expect(await account()).toEqual([
+          "Finish signing in on the page that opened",
+          "[Cancel]",
+          "[Sign in]",
+          "[Other ways to sign in]",
+          "[More for Asana]",
+        ]);
+      });
+      expect(
+        screen.queryByRole("button", { name: /^Add direct connection/ }),
+      ).toBeNull();
+    },
+  );
 
   it.each([
     [
       "didn’t finish",
       undefined,
-      ["Adding it didn’t finish", "[Fix with Instrument]", "[Try again]"],
+      [
+        "Adding it didn’t finish",
+        "[Fix with Instrument]",
+        "[Try again]",
+        "[Other ways to sign in]",
+      ],
     ],
     [
       "was refused",
       "refused",
-      ["Asana didn’t allow it", "[Fix with Instrument]", "[Try again]"],
+      [
+        "Asana didn’t allow it",
+        "[Fix with Instrument]",
+        "[Try again]",
+        "[Other ways to sign in]",
+      ],
     ],
   ])("keeps the site connected when adding %s", async (_, ended, expected) => {
     open({
@@ -646,6 +786,11 @@ describe("a connection the page offers", () => {
         },
       ],
     });
+    expect((await account())[0]).toBe(
+      "Website · Couldn’t add direct connection",
+    );
+    press("Couldn’t add direct connection");
+    await screen.findByRole("dialog");
     expect(await said("Direct connection")).toEqual(expected);
     expect((await said("Website"))[0]).toMatch(/^Signed in on this/);
   });

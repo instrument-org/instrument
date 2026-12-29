@@ -237,6 +237,7 @@ async function chatWithCard({
   ]);
   // What the call's own run records.
   await recordSignIn(
+    apps,
     { chatId, messageId, partId, sessionId, signal: undefined },
     asked.map(([slug, name]) => ({ name, slug })),
     notAsked.length === 0
@@ -449,7 +450,7 @@ describe("a card asking for several apps", () => {
     woken.mockClear();
 
     // Sign in on the folded card's row for the skipped app.
-    await waitInChat("docs", chatId);
+    await waitInChat(apps, "docs", chatId);
     await answerRow("docs", "connected");
 
     await vi.waitFor(() =>
@@ -476,7 +477,7 @@ describe("a card asking for several apps", () => {
     woken.mockClear();
 
     // Then signs in on that card's row after all.
-    await waitInChat("gmail", chatId);
+    await waitInChat(apps, "gmail", chatId);
     await answerRow("gmail", "connected");
 
     await vi.waitFor(() =>
@@ -752,6 +753,7 @@ describe("a card's row asking for X's Grok plan", () => {
     });
     await setStatus("x", "connected");
     await recordSignIn(
+      apps,
       {
         chatId,
         messageId: StoreId.newMessageId(),
@@ -812,9 +814,9 @@ describe("a card's row asking for X's Grok plan", () => {
     });
 
     // A sign-in to X's site is no answer to the plan's row.
-    await waitInChat("x", chatId);
+    await waitInChat(apps, "x", chatId);
     expect(await openAsks(chatId)).toEqual([]);
-    await waitInChat("x", chatId, { plan: "grok" });
+    await waitInChat(apps, "x", chatId, { plan: "grok" });
     expect(await openAsks(chatId)).toEqual([
       expect.objectContaining({
         apps: [{ name: "X", plan: "grok", slug: "x", standing: "waiting" }],
@@ -886,6 +888,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
     await setStatus("shelfmark", "connected");
     for (const address of addresses) {
       await recordSignIn(
+        apps,
         {
           chatId,
           messageId: StoreId.newMessageId(),
@@ -975,9 +978,9 @@ describe("a card's row asking for an app's saved key to go further", () => {
     expect(await apps.connections.get("shelfmark")).toEqual(connection);
 
     // Allow, pressed later on the card left in the chat, is one it waits on.
-    await waitInChat("shelfmark", chatId);
+    await waitInChat(apps, "shelfmark", chatId);
     expect(await asked(chatId)).toEqual([]);
-    await waitInChat("shelfmark", chatId, { hosts: [UPLOADS] });
+    await waitInChat(apps, "shelfmark", chatId, { hosts: [UPLOADS] });
     expect(await asked(chatId)).toEqual([UPLOADS]);
   });
 
@@ -1047,6 +1050,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
     });
     await setStatus("linear", "connected");
     await recordSignIn(
+      apps,
       {
         chatId,
         messageId: StoreId.newMessageId(),
@@ -1075,6 +1079,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
     const { chatId, sessionId } = await chatAskingFor(UPLOADS);
     await setStatus("linear", "needs-sign-in");
     await recordSignIn(
+      apps,
       {
         chatId,
         messageId: StoreId.newMessageId(),
@@ -1101,6 +1106,7 @@ describe("a card's row asking for an app's saved key to go further", () => {
   it("closes once the app whose API sends the key is disconnected whole", async () => {
     const { chatId, sessionId } = await chatAskingFor();
     await recordSignIn(
+      apps,
       {
         chatId,
         messageId: StoreId.newMessageId(),

@@ -1,6 +1,7 @@
 // What the app shows of chats outside their own pages: the menu bar,
 // notifications, projects, scheduled runs and the text handed to another
 // agent.
+export { connectAppsTitle } from "../lib/apps/app-title";
 export {
   chatDeveloperDetailsText,
   chatForAgentText,

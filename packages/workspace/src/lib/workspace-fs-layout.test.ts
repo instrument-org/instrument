@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "./apps/memory-config";
 import { APP_NAME_SLUG } from "@instrument-org/shared";
 import { Bash } from "just-bash";
 import fs from "node:fs/promises";
@@ -731,9 +732,9 @@ describe("buildBashFs skills mount", () => {
       ),
     );
 
-    await expect(consumeSetupChanges(turn)).resolves.toEqual([
-      { change: "added", kind: "skill", name: "tracked" },
-    ]);
+    await expect(
+      consumeSetupChanges(createMemoryAppsConfig(), turn),
+    ).resolves.toEqual([{ change: "added", kind: "skill", name: "tracked" }]);
   });
 
   it("provisions the mount when the workspace has no skills dir yet", async () => {

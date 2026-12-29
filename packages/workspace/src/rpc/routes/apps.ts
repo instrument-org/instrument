@@ -79,6 +79,7 @@ import {
   AppStandingsSchema,
   readAppList,
 } from "../../lib/apps/app-list";
+import { appTitles } from "../../lib/apps/titles";
 import { watchSignIn } from "../../lib/apps/sign-in-watch";
 import { type AppTestReport, runAppTest } from "../../lib/apps/test-app";
 import { waitInChat } from "../../lib/chat/asks";
@@ -152,10 +153,10 @@ const allow = appBase
         message: `${name} now runs ${describeLocalLaunch(manifest, name)}. Check that before you allow it.`,
       });
     }
-    if (input.chatId !== undefined) {
-      await waitInChat(input.slug, input.chatId);
-    }
     const { apps, personData } = context.services;
+    if (input.chatId !== undefined) {
+      await waitInChat(apps, input.slug, input.chatId);
+    }
     return allowApp(apps, personData, input.slug, app, signal);
   });
 
@@ -543,7 +544,7 @@ const setCredential = appBase
       }
     }
     if (input.chatId !== undefined) {
-      await waitInChat(slug, input.chatId);
+      await waitInChat(apps, slug, input.chatId);
     }
     let report = tried;
     if (report?.passed) {
@@ -613,7 +614,7 @@ const allowKeyHosts = appBase
       slug,
     });
     if (chatId !== undefined) {
-      await waitInChat(slug, chatId, { hosts });
+      await waitInChat(apps, slug, chatId, { hosts });
     }
     if (
       !(await sendKeysTo(context.services.apps, slug, manifest, {
@@ -714,16 +715,19 @@ const disconnect = appBase
     recordAction({
       did: "disconnected",
       kind: "app",
-      name: actionName(slug, app),
+      ...actionNamed(slug, app),
     });
   });
 
-/** An app as the action log names it, and one of its connections as the `app` command does too. */
-function actionName(slug: AppSlug, app: AppInfo | undefined): string {
+/** An app as the action log names it, and one of its connections as the `app` command does too, which its name says. */
+function actionNamed(
+  slug: AppSlug,
+  app: AppInfo | undefined,
+): { name: string; slug?: string } {
   const name = app?.name ?? slug;
   return splitWay(slug).way === undefined
-    ? name
-    : `one connection to ${name} (${slug})`;
+    ? { name, slug }
+    : { name: `one connection to ${name} (${slug})` };
 }
 
 /**
@@ -745,15 +749,21 @@ const remove = appBase
       app !== undefined && splitWay(slug).way === undefined
         ? catalogEntryForApp(slug, app.manifest)?.slug
         : undefined;
+    const was = (await appTitles(apps)).get(slug);
     await disconnectWholeApp(apps, slug, { event: "removed" });
     await forgetSharedLook(apps, slug);
-    await removeApp(slug);
+    await removeApp(
+      slug,
+      was?.account === undefined
+        ? undefined
+        : { account: was.account, name: was.name },
+    );
     await removeLocalServer(slug);
     appListChanged();
     recordAction({
       did: "removed",
       kind: "app",
-      name: actionName(slug, app),
+      ...actionNamed(slug, app),
     });
     return { ...(service !== undefined && { service }) };
   });
@@ -807,7 +817,7 @@ const startOAuth = appBase
       slug: input.slug,
     });
     if (input.chatId !== undefined) {
-      await waitInChat(input.slug, input.chatId);
+      await waitInChat(apps, input.slug, input.chatId);
     }
     if (await setUpAgainIfUnreachable(apps, input.slug, signal)) {
       return { status: "set-up-again" as const };
@@ -1084,7 +1094,7 @@ const steps = appBase
       taken: z.array(z.number()).optional(),
     }),
   )
-  .output(z.array(AppStepSchema).optional())
+  .output(z.array(AppStepSchema).nullable())
   .handler(async ({ context, input, signal }) => {
     const states = await appSteps(
       context.services.apps,
@@ -1092,7 +1102,11 @@ const steps = appBase
       withTestDeadline(signal),
       new Set(input.taken),
     );
-    return states?.map(({ index, state, step }) => {
+    // A query may not answer with undefined.
+    if (states === undefined) {
+      return null;
+    }
+    return states.map(({ index, state, step }) => {
       const { action } = step;
       const shown =
         action === undefined

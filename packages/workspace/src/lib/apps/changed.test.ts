@@ -91,8 +91,8 @@ describe("appChanged", () => {
     const logged = await actionLog().read({ since: 0 });
     actionLog().clear();
     expect(logged.map(({ at: _at, ...action }) => action)).toEqual([
-      { did: "signed in", kind: "app", name: "Drafts" },
-      { did: "sign-in failed", kind: "app", name: "Drafts" },
+      { did: "signed in", kind: "app", name: "Drafts", slug: "drafts" },
+      { did: "sign-in failed", kind: "app", name: "Drafts", slug: "drafts" },
     ]);
   });
 

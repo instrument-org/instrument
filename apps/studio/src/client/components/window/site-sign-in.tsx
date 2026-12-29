@@ -18,10 +18,9 @@ import { isChatTab } from "@/shared/window/tab-model";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { useContext, useEffect, useEffectEvent } from "react";
 
-import { useAppsBySlug, wantsMark } from "./apps-by-slug";
+import { accountOffer, useAppsBySlug } from "./apps-by-slug";
 import { WindowContext } from "./context";
 import { PageStrip } from "./page-strip";
-import { EDIT_ACCOUNT_LABEL } from "./use-sign-in-landing";
 import { useWindowTabs } from "./window-tabs";
 
 /** How long the bar over a sign-in page says the app connected before it goes. */
@@ -302,7 +301,7 @@ export function useSiteSignInsEnd() {
   }, [over]);
   const connectedForMs = [...signIns].some(
     ([slug, { chatId }]) =>
-      chatId === undefined && wantsMark(appsBySlug.get(slug)),
+      chatId === undefined && accountOffer(appsBySlug.get(slug)) !== undefined,
   )
     ? CONNECTED_WITH_ACTION_MS
     : CONNECTED_FOR_MS;
@@ -348,12 +347,13 @@ export function SiteSignInBar({ tabId }: { tabId: string }) {
       start({ loadsSignIn: false, slug, tab: tabId });
     }
   }, [readsCookies, slug, start, tabId]);
+  // One a chat asked for is the agent's to name and give a picture.
+  const offer = started?.chatId === undefined ? accountOffer(drawn) : undefined;
   const bar =
     slug === undefined || app === undefined ? null : isSignedIn ? (
       <PageStrip
         actions={
-          // One a chat asked for is the agent's to give a picture.
-          started?.chatId === undefined && wantsMark(drawn) ? (
+          offer === undefined ? undefined : (
             <Button
               onClick={() => {
                 openEditAccount(slug);
@@ -361,9 +361,9 @@ export function SiteSignInBar({ tabId }: { tabId: string }) {
               size="xs"
               variant="outline"
             >
-              {EDIT_ACCOUNT_LABEL}
+              {offer}
             </Button>
-          ) : undefined
+          )
         }
         icon={
           <CheckIcon

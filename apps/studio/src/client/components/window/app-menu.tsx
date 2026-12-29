@@ -69,6 +69,8 @@ import {
 type AppMenuProps = {
   app: App;
   name: string;
+  /** Opens the account's connections, for a row whose account has some to show. */
+  onConnections?: (() => void) | undefined;
   onRemoved?: () => void;
 };
 
@@ -174,6 +176,7 @@ export function AppContextMenu({
 function useAppMenu({
   app,
   name,
+  onConnections,
   onRemoved,
   scope = "all",
 }: AppMenuProps & { scope?: MenuScope | undefined }) {
@@ -196,7 +199,7 @@ function useAppMenu({
   // keyboard: a closing menu keeps it while it fades out, so the dialog's
   // field opened any sooner lost it at once.
   const wantsDialog = useRef<
-    "disconnect" | "edit" | "remove" | "rename" | null
+    "connections" | "disconnect" | "edit" | "remove" | "rename" | null
   >(null);
   const onCloseAutoFocus = (event: Event) => {
     const wanted = wantsDialog.current;
@@ -205,6 +208,8 @@ function useAppMenu({
       event.preventDefault();
       if (wanted === "edit") {
         setIsEditing(true);
+      } else if (wanted === "connections") {
+        onConnections?.();
       } else if (wanted === "rename") {
         setIsRenaming(true);
       } else if (wanted === "disconnect") {
@@ -296,6 +301,16 @@ function useAppMenu({
           }}
         >
           Edit Account…
+        </Item>
+      ),
+      onConnections === undefined ? null : (
+        <Item
+          key="connections"
+          onSelect={() => {
+            wantsDialog.current = "connections";
+          }}
+        >
+          Connections…
         </Item>
       ),
       entry?.offersAnotherAccount === true &&

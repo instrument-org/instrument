@@ -5,6 +5,7 @@ import { isOffline } from "../connection-drops";
 import { onWindowForward } from "../in-front";
 import { forgetAppsAsRemoved, publishAppSignIns } from "./connection";
 import { checkAppSignIns } from "./sign-in-lost";
+import { dropNumbersFromNames } from "./store";
 
 /** How old the last look may be before a window coming forward asks again. */
 const STALE_MS = ms("15 minutes");
@@ -69,6 +70,10 @@ export async function forgetThenPublish(
       );
     },
   }).catch(couldNotForget);
+  // What an earlier build named "Gmail 2" goes by the service's name.
+  await dropNumbersFromNames().catch((error: unknown) => {
+    console.warn("[app-sign-ins] Could not rename numbered apps", error);
+  });
   await publishAppSignIns(apps).catch((error: unknown) => {
     console.warn("[app-sign-ins] Could not publish app sign-ins", error);
   });

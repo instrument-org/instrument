@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "../apps/memory-config";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -30,6 +31,8 @@ import { workspacePlaces } from "../workspace-places";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices, NO_APP } from "../../test/helpers/mock-services";
+
+const apps = createMemoryAppsConfig();
 
 // No session has a live agent here.
 const workspace = recordingWorkspace({
@@ -78,7 +81,7 @@ async function turn(...commands: string[]) {
   for (const command of commands) {
     results.push(await withTurnContext(key, () => bash.exec(command)));
   }
-  return { changes: await consumeSetupChanges(key), results };
+  return { changes: await consumeSetupChanges(apps, key), results };
 }
 
 async function project(name: string) {

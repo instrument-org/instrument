@@ -1,3 +1,4 @@
+import { createMemoryAppsConfig } from "./apps/memory-config";
 import { mkdtempSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -33,6 +34,8 @@ import { toolFs } from "./tool-fs";
 import { withTurnContext } from "./turn-context";
 import { buildWorkspaceFsLayout, shellPath } from "./workspace-fs-layout";
 import { usePlaces } from "../test/helpers/use-places";
+
+const apps = createMemoryAppsConfig();
 
 createMockChatConfigForDir(`${MOCK_WORKSPACE_DIRS.chats}/setup-changes`);
 
@@ -99,7 +102,8 @@ describe("consumeSetupChanges", () => {
       await agent.fs.rm(agent.at("stale"), { recursive: true });
     });
 
-    await expect(consumeSetupChanges(turn)).resolves.toMatchInlineSnapshot(`
+    await expect(consumeSetupChanges(apps, turn)).resolves
+      .toMatchInlineSnapshot(`
       [
         {
           "change": "added",
@@ -123,8 +127,8 @@ describe("consumeSetupChanges", () => {
   it("reports nothing for a turn that wrote nothing, or was never tracked", async () => {
     await writeSkill("tidy");
     beginSetupChangeTracking(turn);
-    await expect(consumeSetupChanges(turn)).resolves.toEqual([]);
-    await expect(consumeSetupChanges(turn)).resolves.toEqual([]);
+    await expect(consumeSetupChanges(apps, turn)).resolves.toEqual([]);
+    await expect(consumeSetupChanges(apps, turn)).resolves.toEqual([]);
   });
 
   it("leaves out what someone else changed while the turn ran", async () => {
@@ -139,7 +143,7 @@ describe("consumeSetupChanges", () => {
       agent.fs.writeFile(agent.at("mine", "SKILL.md"), skill("mine")),
     );
 
-    await expect(consumeSetupChanges(turn)).resolves.toEqual([
+    await expect(consumeSetupChanges(apps, turn)).resolves.toEqual([
       { change: "added", kind: "skill", name: "mine" },
     ]);
   });
@@ -154,8 +158,8 @@ describe("consumeSetupChanges", () => {
       agent.fs.writeFile(agent.at("brief", "SKILL.md"), skill("brief")),
     );
 
-    await expect(consumeSetupChanges(other)).resolves.toEqual([]);
-    await expect(consumeSetupChanges(turn)).resolves.toEqual([
+    await expect(consumeSetupChanges(apps, other)).resolves.toEqual([]);
+    await expect(consumeSetupChanges(apps, turn)).resolves.toEqual([
       { change: "added", kind: "skill", name: "brief" },
     ]);
   });
@@ -185,10 +189,10 @@ describe("consumeSetupChanges", () => {
       }
     });
 
-    await expect(consumeSetupChanges(turn)).resolves.toEqual([
+    await expect(consumeSetupChanges(apps, turn)).resolves.toEqual([
       { change: "added", kind: "skill", name: "from-finder" },
     ]);
-    await expect(consumeSetupChanges(other)).resolves.toEqual([
+    await expect(consumeSetupChanges(apps, other)).resolves.toEqual([
       { change: "added", kind: "skill", name: "brief" },
     ]);
   });
@@ -206,14 +210,14 @@ describe("consumeSetupChanges", () => {
       await blocked;
       recordSetupTouch({ existedBefore: false, kind: "skill", name: "brief" });
     });
-    await consumeSetupChanges(turn);
+    await consumeSetupChanges(apps, turn);
 
     beginSetupChangeTracking(turn);
     await writeSkill("brief");
     release?.();
     await late;
 
-    await expect(consumeSetupChanges(turn)).resolves.toEqual([]);
+    await expect(consumeSetupChanges(apps, turn)).resolves.toEqual([]);
   });
 
   it("reports each skill when the turn empties the folder", async () => {
@@ -230,7 +234,7 @@ describe("consumeSetupChanges", () => {
       }
     });
 
-    await expect(consumeSetupChanges(turn)).resolves.toEqual([
+    await expect(consumeSetupChanges(apps, turn)).resolves.toEqual([
       { change: "removed", kind: "skill", name: "one" },
       { change: "removed", kind: "skill", name: "two" },
     ]);
@@ -248,7 +252,7 @@ describe("consumeSetupChanges", () => {
       agent.fs.cp(shellPath(source), agent.at("drafted"), { recursive: true }),
     );
 
-    await expect(consumeSetupChanges(turn)).resolves.toEqual([
+    await expect(consumeSetupChanges(apps, turn)).resolves.toEqual([
       { change: "added", kind: "skill", name: "drafted" },
     ]);
   });
@@ -284,7 +288,7 @@ describe("consumeSetupChanges", () => {
       });
     });
 
-    await expect(consumeSetupChanges(turn)).resolves.toEqual([
+    await expect(consumeSetupChanges(apps, turn)).resolves.toEqual([
       { change: "added", kind: "memory", name: "mornings" },
       { change: "removed", kind: "memory", name: "no-stevia" },
       { change: "changed", kind: "memory", name: "pacific-time" },
@@ -314,7 +318,7 @@ describe("the workspace's top level as a folder of the chat's", () => {
         );
       });
 
-      await expect(consumeSetupChanges(turn)).resolves.toEqual([
+      await expect(consumeSetupChanges(apps, turn)).resolves.toEqual([
         { change: "added", kind: "memory", name: "mornings" },
         {
           change: "changed",
@@ -357,7 +361,7 @@ describe("the workspace's top level as a folder of the chat's", () => {
         await agent.fs.mkdir(at(PROJECTS_FOLDER_NAME, "Garden"));
       });
 
-      await expect(consumeSetupChanges(turn)).resolves.toEqual([]);
+      await expect(consumeSetupChanges(apps, turn)).resolves.toEqual([]);
     } finally {
       await fs.rm(path.join(rootDir, PROJECTS_FOLDER_NAME), {
         force: true,
@@ -384,7 +388,7 @@ describe("the workspace's top level as a folder of the chat's", () => {
         });
       });
 
-      await expect(consumeSetupChanges(turn)).resolves.toMatchObject([
+      await expect(consumeSetupChanges(apps, turn)).resolves.toMatchObject([
         { change: "changed", kind: "project", name: "Climbing" },
         { change: "changed", kind: "project", name: "Hiking" },
       ]);
@@ -407,11 +411,11 @@ describe("the instructions every chat follows", () => {
     try {
       beginSetupChangeTracking(turn);
       await write("notes.md");
-      await expect(consumeSetupChanges(turn)).resolves.toEqual([]);
+      await expect(consumeSetupChanges(apps, turn)).resolves.toEqual([]);
 
       beginSetupChangeTracking(turn);
       await write(PROJECT_FILE_NAME);
-      await expect(consumeSetupChanges(turn)).resolves.toEqual([
+      await expect(consumeSetupChanges(apps, turn)).resolves.toEqual([
         { change: "changed", kind: "instructions", name: "workspace" },
       ]);
     } finally {
@@ -440,7 +444,7 @@ describe("a project's folder outside the workspace", () => {
         );
       });
 
-      await expect(consumeSetupChanges(turn)).resolves.toMatchObject([
+      await expect(consumeSetupChanges(apps, turn)).resolves.toMatchObject([
         { change: "changed", kind: "project", name: "Site" },
       ]);
     } finally {

@@ -6,6 +6,12 @@ import {
   DialogTitle,
 } from "@/client/components/ui/dialog";
 import { Button } from "@/client/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/client/components/ui/dropdown-menu";
 import { Spinner } from "@/client/components/ui/spinner";
 import { AiAppAccounts } from "@/client/components/window/ai-app-accounts";
 import { XAppAccounts } from "@/client/components/window/x-app-accounts";
@@ -30,24 +36,39 @@ import {
 import {
   furtherConnections,
   hasSeveral,
+  hasWaysIn,
+  keyTitle,
   withArticle,
 } from "@/client/components/window/app-connection-words";
-import { AppConnections } from "@/client/components/window/app-connections";
+import {
+  type AddingConnections,
+  AppConnections,
+  KeyEntry,
+  offersLeft,
+  useAddedSignIn,
+  useAddingConnections,
+} from "@/client/components/window/app-connections";
+import {
+  accountStanding,
+  isSignedOut,
+  needOf,
+} from "@/client/components/window/app-standing";
 import { useContentDrag } from "@/client/components/window/drag/content-drag";
 import {
   AccountRow,
   AccountsCard,
-  AddAccountRow,
+  AddRow,
+  AddRows,
   AskCard,
   FailureDetails,
   ThingsToDo,
 } from "@/client/components/window/app-page-parts";
 import { PageSection } from "@/client/components/window/page-section";
 import {
-  AppWaysIn,
   CloudFolderRow,
   CommandLineRow,
-  hasWaysIn,
+  ConnectionsDialog,
+  siteSignInHome,
   WebsiteRow,
 } from "@/client/components/window/app-ways-in";
 import {
@@ -61,11 +82,13 @@ import {
   AppThenSteps,
 } from "@/client/components/window/app-steps-card";
 import { AppKeys } from "@/client/components/window/app-keys";
-import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
 import {
-  firstConnectNeed,
-  waitingLine,
-} from "@/client/components/window/apps-home";
+  accountWords,
+  ADD_NAME_LABEL,
+  firstSignInDestination,
+  useAppsBySlug,
+} from "@/client/components/window/apps-by-slug";
+import { firstConnectNeed } from "@/client/components/window/apps-home";
 import {
   connectsDueAtom,
   signInsDueAtom,
@@ -110,12 +133,17 @@ import { rpcClient } from "@/client/rpc/client";
 import { osConventions } from "@/client/lib/utils";
 import { macAppPermission, privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { removeApp } from "@/client/lib/remove-app";
+import { dayOfYear } from "@/client/lib/date-words";
 import { toast } from "@/client/lib/toast";
 import { ArrowBendDownRightIcon } from "@phosphor-icons/react/ArrowBendDownRight";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { UserIcon } from "@phosphor-icons/react/User";
-import { SITE_SIGN_IN_WORDS, splitWay } from "@instrument-org/workspace/client";
+import {
+  SITE_SIGN_IN_WORDS,
+  splitWay,
+  UNNAMED_ACCOUNT,
+} from "@instrument-org/workspace/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { withoutWww, APP_NAME_SLUG } from "@instrument-org/shared";
 import { useAtom, useAtomValue, useStore } from "jotai";
@@ -285,6 +313,7 @@ export function AppFront({
       /^https?:\/\/(?:127\.|localhost|\[::1\])/.test(direct.endpoint));
   const [reading, setReading] = useState<InspectorReading>();
   const { askAgent, connect, isConnecting } = useConnectFromDirectory();
+  const adding = useAddingConnections(name);
   // A Connect pressed off this page opened it to connect here
   // (`connectsDueAtom`). Taken from the store at once, so a second page of
   // the same service drawn in the window doesn't connect it again.
@@ -390,9 +419,18 @@ export function AppFront({
     (each) => isNewAccount(each) && !takesSignIn(each),
   );
   const isRow = rows.some((each) => each.slug === slug);
+  // What the foot of the rows can add to an account, each kind once.
+  const settled = rows.filter((each) => !isNewAccount(each));
+  const offered = settled
+    .flatMap(offersLeft)
+    .filter(
+      ({ id }, index, offers) =>
+        offers.findIndex((other) => other.id === id) === index,
+    );
   // One of the Mac's own apps runs on a server the app ships, so connecting
   // it installs nothing; macOS asks the person itself on first use.
   const isBundled = app?.type === "mcp-local" && app.bundled;
+  const takesAnother = entry?.offersAnotherAccount === true && !isBundled;
   // The one account, connected, with no ways in of its own to show: its
   // standing is the line under the name, and its upkeep is the head's menu.
   const [onlyRow] = rows.length === 1 ? rows : [];
@@ -402,7 +440,7 @@ export function AppFront({
     !isNewAccount(onlyRow) &&
     !hasWaysIn(onlyRow) &&
     // One that can have accounts beside it has a row as they would.
-    (entry?.offersAnotherAccount !== true || isBundled);
+    !takesAnother;
   // Not connected yet: the card that connects it is what the page offers,
   // with no box to ask it.
   // A folder every chat may use is all a service worked on its site needs,
@@ -427,6 +465,9 @@ export function AppFront({
   const added =
     isOnAiSite || xApp ? [] : accounts.filter((each) => !isNewAccount(each));
   const isSeveral = added.length > 1;
+  const unnamed = accounts.filter(
+    (each) => !isNewAccount(each) && accountWords(each, accounts).isUnnamed,
+  );
   // What a chip for the page names: the service where it has several accounts.
   const mention = { name, slug: isSeveral ? service : slug };
   // Its further connections, where its own is drawn another way than as a
@@ -616,7 +657,7 @@ export function AppFront({
         {app && showsFurther ? (
           <AccountsCard>
             <div className="py-2">
-              <AppConnections app={app} name={name} onlyFurther />
+              <AppConnections app={app} name={name} />
             </div>
           </AccountsCard>
         ) : null}
@@ -645,19 +686,19 @@ export function AppFront({
           <AccountsCard>
             {rows.map((each) =>
               isNewAccount(each) && takesSignIn(each) ? (
-                <NewAccountRow
-                  app={each}
-                  hasAvatar={rows.length > 1}
-                  key={each.slug}
-                  name={name}
-                />
+                <NewAccountRow app={each} key={each.slug} name={name} />
               ) : (
                 <AppAccountRow
+                  adding={adding}
                   app={each}
-                  hasAvatar={rows.length > 1}
                   key={each.slug}
                   name={name}
-                  serviceName={entry?.name}
+                  connectedAt={
+                    unnamed.length > 1
+                      ? each.connection?.connectedAt
+                      : undefined
+                  }
+                  isUnnamed={unnamed.includes(each)}
                   onOpen={
                     isSeveral && each.home !== undefined && browser
                       ? () => {
@@ -673,20 +714,38 @@ export function AppFront({
               ),
             )}
             {command?.type === "cli" ? <CommandLineRow app={command} /> : null}
-            {entry?.offersAnotherAccount === true && !isBundled ? (
-              <AddAccountRow
-                disabled={isConnecting}
-                onAdd={() => {
-                  // The new account's row starts its sign-in beside the page.
-                  connect(entry, { another: true, opensPage: false });
-                }}
-              />
+            {offered.length > 0 || takesAnother ? (
+              <AddRows>
+                {offered.map((offer) => (
+                  <AddConnectionRow
+                    accounts={settled}
+                    adding={adding}
+                    key={offer.id}
+                    offer={offer}
+                    unnamed={unnamed}
+                  />
+                ))}
+                {takesAnother ? (
+                  <AddRow
+                    disabled={isConnecting}
+                    onClick={() => {
+                      // The new account's row starts its sign-in beside the page.
+                      connect(entry, { another: true, opensPage: false });
+                    }}
+                  >
+                    Add another account
+                  </AddRow>
+                ) : null}
+              </AddRows>
             ) : null}
           </AccountsCard>
         ) : null}
 
         {toConnect.map((each) => {
-          const title = accountTitle(each, entry?.name);
+          const title =
+            accountName(each) ??
+            accountWords(each, accounts).title ??
+            each.name;
           return each.type === "cli" || each.status === "needs-steps" ? (
             <AppStepsCard
               key={each.slug}
@@ -876,17 +935,6 @@ function takesSignIn(app: App): boolean {
 }
 
 /**
- * What an account's row is titled: whose it is, else its app's name, or its
- * slug where the name is only the service's and another account has it too.
- */
-function accountTitle(app: App, serviceName: string | undefined): string {
-  return (
-    accountName(app) ??
-    (app.slug === app.service || app.name !== serviceName ? app.name : app.slug)
-  );
-}
-
-/**
  * Takes the sign-in a Connect press left due for an account
  * (`signInsDueAtom`) off once the row has started it, or at once where the
  * row has nothing to start it with: left, it would start whenever the page
@@ -920,159 +968,336 @@ function useDueSignIn(slug: string, startsHere: boolean) {
   return { due: startsHere ? due : undefined, settle };
 }
 
-/** One account of the app's service: whose it is, where it stands, and what to do about it. */
+/** What an account's row and the menus that list it go by. */
+function accountTitle(app: App, isUnnamed: boolean): string {
+  return isUnnamed ? UNNAMED_ACCOUNT : (accountName(app) ?? app.name);
+}
+
+/**
+ * An account's mark at the start of its row: the dashed circle for one nobody
+ * has named, and nothing, in the mark's room, for one marked with none.
+ */
+function AccountLead({ app, isUnnamed }: { app: App; isUnnamed: boolean }) {
+  return isPlain(app.look) ? (
+    <span className="size-7 shrink-0" />
+  ) : isUnnamed && !app.look.isChosen ? (
+    <UnnamedMark />
+  ) : (
+    <AccountMark
+      face={{ label: accountTitle(app, isUnnamed), look: app.look }}
+      size={28}
+    />
+  );
+}
+
+/**
+ * One account of the app's service, on one row: whose it is, the connections
+ * that work, and one button, which opens it or else mends what stopped. Its
+ * menu has the rest, its connections in a dialog of their own.
+ */
 function AppAccountRow({
+  adding,
   app,
-  hasAvatar,
+  connectedAt,
+  isUnnamed,
   name,
   onOpen,
   onRemoved,
-  serviceName,
 }: {
+  adding: AddingConnections;
   app: App;
-  hasAvatar: boolean;
+  /** When it connected, for a row that nothing else tells from another's. */
+  connectedAt: number | undefined;
+  /** Whether nobody has named it while the service has another account. */
+  isUnnamed: boolean;
   name: string;
   /** Opens the account's own address, for a service with several. */
   onOpen: (() => void) | undefined;
   onRemoved: (() => void) | undefined;
-  /** What the directory calls the service. */
-  serviceName: string | undefined;
 }) {
-  const waitingIn = useAtomValue(signInsWaitingAtom).get(app.slug)?.where;
-  const isConnected = app.status === "connected";
-  const isSignedOut = asksForSignIn(app);
+  const { isWarning, line, mends } = accountStanding(app, name);
+  const need = mends && needOf(mends);
   const { due, settle } = useDueSignIn(
     app.slug,
-    isSignedOut && !hasWaysIn(app),
+    need === "sign-in" && mends === app,
   );
-  const title = accountTitle(app, serviceName);
+  const addedSignIn = useAddedSignIn(app, name);
+  const site = useSiteSignIn({ askedIn: undefined, name, slug: app.slug });
+  const signInsWaiting = useAtomValue(signInsWaitingAtom);
+  // A sign-in under way, wherever it was pressed, shows on the row.
+  const waiting = [app, ...app.ways].find(
+    (each) => each.status !== "connected" && signInsWaiting.has(each.slug),
+  );
+  const waitingIn = signInsWaiting.get(waiting?.slug ?? "")?.where;
+  const signsIn = waiting ?? (need === "sign-in" ? mends : undefined);
+  const isOnSite =
+    site.isWaiting &&
+    (app.type === "web"
+      ? app.status !== "connected"
+      : siteSignInHome(app) !== undefined);
+  const isSigningIn = waitingIn !== undefined || isOnSite;
+  const test = useAppTest(name);
+  const title = accountTitle(app, isUnnamed);
   const [isEditing, setIsEditing] = useState(false);
+  const [isShowingConnections, setIsShowingConnections] = useState(false);
   const edit = () => {
     setIsEditing(true);
   };
-  const face = { label: title, look: app.look };
-  // The row's own mark, once there is something to tell apart; pressing it
-  // or the name edits the account.
-  const lead = isPlain(app.look) ? undefined : hasAvatar ||
-    app.look.isChosen ? (
-    <button
-      aria-label="Edit account"
-      className="cursor-default rounded-full hover:opacity-80"
-      onClick={edit}
-      tabIndex={-1}
-      type="button"
-    >
-      <AccountMark face={face} size={28} />
-    </button>
-  ) : undefined;
-  const dialog = (
-    <AccountDialog
-      app={app}
-      onOpenChange={setIsEditing}
-      open={isEditing}
-      serviceIcon={app.icon}
-      serviceSite={app.site}
-    />
-  );
-  const titled = (
-    <button
-      className="max-w-full cursor-default truncate"
-      onClick={edit}
-      type="button"
-    >
-      {title}
-    </button>
-  );
+  const showConnections = () => {
+    setIsShowingConnections(true);
+  };
+  const mark = <AccountLead app={app} isUnnamed={isUnnamed} />;
   // The account itself, where the person calls it something else.
   const account = app.look.name === undefined ? undefined : app.account;
-  const open = onOpen ? (
-    <Button
-      className="text-foreground"
-      onClick={onOpen}
-      size="sm"
-      variant="outline"
-    >
-      Open
-    </Button>
-  ) : null;
-  const menu = (
-    <AppMenuButton
-      app={app}
-      scope="account"
-      name={title}
-      {...(onRemoved && { onRemoved })}
-    />
-  );
-  if (hasWaysIn(app)) {
-    return (
-      <div>
-        {dialog}
-        <AccountRow
-          end={
-            <>
-              {open}
-              {menu}
-            </>
-          }
-          lead={lead}
-          {...(account !== undefined && { line: account })}
-          title={titled}
-        />
-        <AppWaysIn
-          app={app}
-          isSignedOut={isSignedOut}
-          name={name}
-          waitingIn={waitingIn}
-        />
-      </div>
-    );
-  }
-  const standing =
-    waitingIn !== undefined && !isConnected
-      ? undefined
-      : isConnected
-        ? "Connected"
-        : isUsableOnSite(app)
-          ? "Using the website"
-          : isSignedOut
-            ? "Signed out"
-            : waitingLine(app);
+  const connectedOn =
+    isUnnamed && mends === undefined && connectedAt !== undefined
+      ? `Connected ${dayOfYear(connectedAt, Date.now(), { month: "long" })}`
+      : undefined;
+  const isKeyOpen =
+    adding.keyEntry !== undefined &&
+    splitWay(adding.keyEntry.slug).app === app.slug;
+  const control =
+    addedSignIn.controls ??
+    (signsIn !== undefined ? (
+      <ConnectControls
+        key={signsIn.slug}
+        kind={signsIn.type === "web" ? "web" : "sign-in"}
+        label={
+          isSignedOut(signsIn) ? "Sign in again" : SITE_SIGN_IN_WORDS.signIn
+        }
+        name={name}
+        onStarted={settle}
+        primary={false}
+        slug={signsIn.slug}
+        startsIn={signsIn === app ? due : undefined}
+      />
+    ) : isOnSite ? (
+      <ConnectControls kind="web" name={name} primary={false} slug={app.slug} />
+    ) : mends !== undefined && need === "test" ? (
+      <Button
+        className="text-foreground"
+        disabled={test.isPending}
+        onClick={() => {
+          test.mutate({ slug: mends.slug });
+        }}
+        size="sm"
+        variant="outline"
+      >
+        {test.isPending ? "Trying…" : "Try again"}
+      </Button>
+    ) : mends !== undefined && need === "key" ? (
+      isKeyOpen ? null : (
+        <Button
+          className="text-foreground"
+          onClick={() => {
+            adding.giveKey(mends.slug, "first");
+          }}
+          size="sm"
+          variant="outline"
+        >
+          {mends.keys.some(({ isSaved }) => !isSaved)
+            ? "Add key"
+            : "Replace key"}
+        </Button>
+      )
+    ) : onOpen ? (
+      <Button
+        className="text-foreground"
+        onClick={onOpen}
+        size="sm"
+        variant="outline"
+      >
+        Open
+      </Button>
+    ) : null);
   return (
-    <>
-      {dialog}
+    <div>
+      <AccountDialog
+        app={app}
+        onOpenChange={setIsEditing}
+        open={isEditing}
+        serviceIcon={app.icon}
+        serviceSite={app.site}
+      />
+      <ConnectionsDialog
+        adding={adding}
+        app={app}
+        lead={mark}
+        name={name}
+        onOpenChange={setIsShowingConnections}
+        open={isShowingConnections}
+        title={title}
+      />
       <AccountRow
         end={
           <>
-            {isSignedOut ? (
-              <ConnectControls
-                kind={app.type === "web" ? "web" : "sign-in"}
-                label="Sign in again"
-                name={name}
-                onStarted={settle}
-                primary={false}
-                slug={app.slug}
-                startsIn={due}
-              />
-            ) : (
-              open
-            )}
-            {menu}
+            {control}
+            <AppMenuButton
+              app={app}
+              name={title}
+              onConnections={hasWaysIn(app) ? showConnections : undefined}
+              scope="account"
+              {...(onRemoved && { onRemoved })}
+            />
           </>
         }
-        isWarning={
-          !isConnected && !isUsableOnSite(app) && waitingIn === undefined
+        isWarning={isWarning && !isSigningIn}
+        // Pressing the mark or the name edits the account.
+        lead={
+          <button
+            aria-label="Edit account"
+            className="cursor-default rounded-full hover:opacity-80"
+            onClick={edit}
+            tabIndex={-1}
+            type="button"
+          >
+            {mark}
+          </button>
         }
-        lead={lead}
         line={
-          standing === undefined
-            ? waitingIn && <SignInWaitingLine where={waitingIn} />
-            : account === undefined
-              ? standing
-              : `${account} · ${standing}`
+          waitingIn !== undefined ? (
+            <SignInWaitingLine where={waitingIn} />
+          ) : isOnSite ? (
+            `Sign in on the ${name} page that opened`
+          ) : (
+            <>
+              {account === undefined ? "" : `${account} · `}
+              {connectedOn ?? line}
+              {isUnnamed ? (
+                <>
+                  {" · "}
+                  <Button
+                    className="font-normal"
+                    onClick={edit}
+                    variant="inline-link"
+                  >
+                    {ADD_NAME_LABEL}
+                  </Button>
+                </>
+              ) : null}
+              {addedSignIn.isFailed && mends === undefined ? (
+                <>
+                  {" · "}
+                  <Button
+                    className="font-normal"
+                    onClick={showConnections}
+                    variant="inline-link"
+                  >
+                    Couldn’t add direct connection
+                  </Button>
+                </>
+              ) : null}
+            </>
+          )
         }
-        title={titled}
+        title={
+          <button
+            className="max-w-full cursor-default truncate"
+            onClick={edit}
+            type="button"
+          >
+            {title}
+          </button>
+        }
       />
-    </>
+      {mends !== undefined && need === "go-ahead" ? (
+        <div className="pr-5 pb-4 pl-15">
+          <ConnectControls
+            kind="run"
+            name={name}
+            primary={false}
+            {...(mends.type === "mcp-local" &&
+              !mends.bundled && { runs: mends.runs })}
+            slug={mends.slug}
+          />
+        </div>
+      ) : null}
+      {isKeyOpen ? <KeyEntry adding={adding} app={app} name={name} /> : null}
+    </div>
+  );
+}
+
+/**
+ * Adds a connection to an account, at the foot of the accounts: a direct one
+ * by its sign-in, or a key. With several accounts, a menu asks which.
+ */
+function AddConnectionRow({
+  accounts,
+  adding,
+  offer: { adds, id, keyName, kind },
+  unnamed,
+}: {
+  accounts: App[];
+  adding: AddingConnections;
+  offer: App["offers"][number];
+  unnamed: App[];
+}) {
+  const signInsDue = useAtomValue(signInsDueAtom);
+  const signInsWaiting = useAtomValue(signInsWaitingAtom);
+  const without = accounts.flatMap((app) => {
+    const offer = offersLeft(app).find((each) => each.id === id);
+    const slug = `${app.slug}.${id}`;
+    return offer === undefined ||
+      signInsDue.has(slug) ||
+      signInsWaiting.has(slug)
+      ? []
+      : [{ app, offer }];
+  });
+  const add = ({ app, offer }: (typeof without)[number]) => {
+    if (offer.kind === "key") {
+      adding.addKey(app, offer);
+    } else {
+      adding.addSignIn(app, offer, firstSignInDestination(app));
+    }
+  };
+  const words = {
+    children:
+      kind === "key"
+        ? `Add ${keyTitle({ ...(keyName !== undefined && { keyName }) }, { isInSentence: true })}`
+        : "Add direct connection",
+    hint: kind === "key" ? adds : "Works without opening a tab",
+  };
+  const [only] = without;
+  if (only === undefined) {
+    return null;
+  }
+  if (accounts.length === 1) {
+    return (
+      <AddRow
+        {...words}
+        disabled={adding.isAdding}
+        onClick={() => {
+          add(only);
+        }}
+      />
+    );
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <AddRow {...words} disabled={adding.isAdding} />
+      </DropdownMenuTrigger>
+      {/* Its marks line up under the row's words. */}
+      <DropdownMenuContent align="start" alignOffset={52} className="min-w-56">
+        {without.map((each) => {
+          const isUnnamed = unnamed.includes(each.app);
+          return (
+            <DropdownMenuItem
+              className="gap-2.5"
+              key={each.app.slug}
+              onSelect={() => {
+                add(each);
+              }}
+            >
+              <AccountLead app={each.app} isUnnamed={isUnnamed} />
+              <span className="truncate">
+                {accountTitle(each.app, isUnnamed)}
+              </span>
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -1085,15 +1310,7 @@ function AppAccountRow({
  * the sign-in page does, for as long as the account is new: closing the
  * sign-in page ends only the tab's mark, and Sign in opens it again.
  */
-function NewAccountRow({
-  app,
-  hasAvatar,
-  name,
-}: {
-  app: App;
-  hasAvatar: boolean;
-  name: string;
-}) {
+function NewAccountRow({ app, name }: { app: App; name: string }) {
   const groupTab = useGroupTab();
   const windowTabs = useWindowTabs();
   const isWeb = app.type === "web";
@@ -1137,7 +1354,6 @@ function NewAccountRow({
       : undefined;
   const cancel = (
     <Button
-      className="text-foreground"
       disabled={remove.isPending}
       onClick={() => {
         settle();
@@ -1147,7 +1363,7 @@ function NewAccountRow({
         remove.mutate({ slug: app.slug });
       }}
       size="sm"
-      variant="outline"
+      variant="ghost-muted"
     >
       Cancel
     </Button>
@@ -1160,11 +1376,10 @@ function NewAccountRow({
             {cancel}
             {site.isWaiting ? null : (
               <Button
-                className="text-foreground"
                 disabled={!site.canOpen}
                 onClick={site.open}
                 size="sm"
-                variant="outline"
+                variant="ghost-muted"
               >
                 {SITE_SIGN_IN_WORDS.signIn}
               </Button>
@@ -1181,6 +1396,8 @@ function NewAccountRow({
           </>
         ) : (
           <>
+            {/* While it waits, its own Cancel stops the sign-in, to start again. */}
+            {waitingIn === undefined ? cancel : null}
             <ConnectControls
               kind="sign-in"
               name={name}
@@ -1189,11 +1406,10 @@ function NewAccountRow({
               slug={app.slug}
               startsIn={due}
             />
-            {cancel}
           </>
         )
       }
-      lead={hasAvatar ? <NewAccountMark /> : undefined}
+      lead={<UnnamedMark />}
       line={
         waitingIn !== undefined ? (
           <SignInWaitingLine where={waitingIn} />
@@ -1214,8 +1430,8 @@ function NewAccountRow({
   );
 }
 
-/** The dashed circle of an account still being added. */
-function NewAccountMark() {
+/** The dashed circle of an account nobody has named, or one still being added. */
+function UnnamedMark() {
   return (
     <span className="grid size-7 shrink-0 place-items-center rounded-full border-[1.5px] border-dashed border-muted-foreground/50 text-muted-foreground">
       <UserIcon className="size-3.5" />

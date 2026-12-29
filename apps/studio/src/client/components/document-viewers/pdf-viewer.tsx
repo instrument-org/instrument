@@ -118,7 +118,8 @@ const PLUGINS = [
     defaultBufferSize: 2,
     defaultPageGap: PAGE_GAP,
   }),
-  createPluginRegistration(RenderPluginPackage),
+  // Off by default, which shows a filled form with its fields blank.
+  createPluginRegistration(RenderPluginPackage, { withForms: true }),
   // Tiles keep memory bounded at high zoom: only the visible region of a page
   // is rasterized, instead of one bitmap the size of the whole scaled page.
   createPluginRegistration(TilingPluginPackage, {

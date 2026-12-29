@@ -115,7 +115,7 @@ export function ComposerFrame({
 }: {
   /**
    * The button row along the bottom. Never pushed out of the box. It is the
-   * `composer` container, so a control can trade its words for its icon when
+   * `composer` container, so a control can take less room when
    * the row is narrow.
    */
   actions: React.ReactNode;

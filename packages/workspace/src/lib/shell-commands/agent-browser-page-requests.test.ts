@@ -15,8 +15,9 @@ describe("watchRequestsOf", () => {
     [["dialog", "accept"], true],
     [["hover", "@e1"], true],
     [["eval", "document.title"], true],
-    [["open", "https://example.com"], false],
-    [["tab", "new", "https://example.com"], false],
+    [["open", "https://example.com"], true],
+    [["tab", "new", "https://example.com"], true],
+    [["tab", "t1"], false],
     [["snapshot", "-i"], false],
   ])("watches %j: %s", (args, watches) => {
     expect(watchRequestsOf(args, StoreId.newSessionId()) !== undefined).toBe(

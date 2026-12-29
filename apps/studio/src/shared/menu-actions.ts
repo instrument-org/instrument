@@ -6,6 +6,7 @@
  * under the label here.
  */
 export const MENU_ACTIONS = {
+  "archive-chat": { label: "Archive", takesWindowLabel: true },
   "close-other-tab-groups": { label: "Close Other Tab Groups" },
   "close-other-tabs": { label: "Close Other Tabs" },
   "copy-for-agent": { label: "For an Agent" },

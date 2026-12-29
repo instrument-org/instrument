@@ -804,7 +804,9 @@ async function runCasesApart(caseNames: readonly string[]): Promise<number> {
         {
           env: {
             ...process.env,
-            INSTRUMENT_EVAL_HOME: `${baseHome}-trial-${trial}${caseName === undefined ? "" : `-${caseName}`}-${modelIndex}`,
+            // The agent is told this path, so it says nothing of the case: a
+            // model that reads the case's name acts on what it tests.
+            INSTRUMENT_EVAL_HOME: `${baseHome}-${String(trial)}-${String(caseName === undefined ? 0 : caseNames.indexOf(caseName))}-${String(modelIndex)}`,
             INSTRUMENT_EVAL_OUTPUT_DIR: path.join(outputDir, dir),
             INSTRUMENT_EVAL_TRIAL: String(trial),
           },

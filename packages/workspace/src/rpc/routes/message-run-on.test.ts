@@ -10,6 +10,7 @@ import { onAgentNews } from "../../lib/agent-news";
 import { ChatReads } from "../../lib/chat-reads";
 import { getChatInfo } from "../../lib/chat-info";
 import { ChatWrites } from "../../lib/chat-writes";
+import { markChatUnread } from "../../lib/chat/chats";
 import { makeDraftFolder } from "../../lib/drafts/draft-folder";
 import { draftsUnderWayIn, forgetDraft } from "../../lib/drafts/under-way";
 import { chatDir, forgetChatFolders } from "../../lib/record-folders";
@@ -174,6 +175,28 @@ it("refuses a file outside the Instrument folder, writing nothing", async () => 
   const ids = await ChatReads.messageIds({ chatId, sessionId });
   expect(ids.isOk() ? ids.value : []).toEqual([]);
   await fs.rm(outside, { force: true, recursive: true });
+});
+
+it("takes the unread mark off a chat the person sends in, and leaves it on when the send is refused", async () => {
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  const unreadAt = async () =>
+    (await ChatReads.chatSession({ chatId, sessionId }))._unsafeUnwrap()
+      .unreadAt;
+  const send = (device: typeof DEVICE_B) =>
+    call(
+      message.create,
+      { id: chatId, modelURI, prompt: "Sort these.", runOn: { device } },
+      { context: context() },
+    );
+  await send(DEVICE_B);
+  await markChatUnread(chatId, { byUser: true });
+
+  await expect(send(DEVICE_C)).rejects.toThrow("runs on another computer");
+  expect(await unreadAt()).toBeDefined();
+
+  await send(DEVICE_B);
+  expect(await unreadAt()).toBeUndefined();
 });
 
 it("sends to the computer the chat's turn is on, and refuses one for a third", async () => {

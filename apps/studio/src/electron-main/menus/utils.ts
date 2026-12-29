@@ -224,7 +224,12 @@ export function createDevToolsMenu({
       label: "Developer",
       submenu: [
         {
-          ...shortcutMenuItem("reloadApp"),
+          click: (_menuItem, focusedWindow) => {
+            if (focusedWindow instanceof BrowserWindow) {
+              focusedWindow.webContents.reload();
+            }
+          },
+          label: "Reload App",
           ...menuSymbol("arrow.clockwise.circle"),
         },
         {

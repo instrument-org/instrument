@@ -585,6 +585,7 @@ export function useMenuCommands({
             () => {
               guest()?.reload({ ignoreCache: true });
             },
+            WINDOW_SHORTCUTS.hardReload.accelerator,
           ),
           action(
             "save-page",

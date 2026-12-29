@@ -56,12 +56,6 @@ export const SHORTCUTS = {
     inPage: "page",
     label: "Capture Window",
   },
-  reloadApp: {
-    accelerator: "CmdOrCtrl+Shift+R",
-    group: "Developer",
-    inPage: "page",
-    label: "Reload App",
-  },
   settings: {
     accelerator: "CmdOrCtrl+,",
     group: "General",

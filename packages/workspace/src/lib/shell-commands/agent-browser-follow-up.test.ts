@@ -1022,7 +1022,7 @@ describe("pageAfterText", () => {
 
   it("renders a full snapshot", () => {
     expect(rendered(FULL, "open")).toMatchInlineSnapshot(`
-      "Page after \`open\` (\`agent-browser snapshot -i --delta\`, run for you). Act on these refs directly instead of taking another snapshot; run one only for what this leaves out (\`snapshot -i --urls\` for link addresses).
+      "Page after \`open\` (\`agent-browser snapshot -i --delta\`, run for you). Act on these refs directly instead of taking another snapshot; run one only for what this leaves out (\`snapshot -i --urls\` for link addresses). It lists headings and controls, never the page's text, so missing text is no sign the page is still filling in: \`agent-browser get text body\` reads it with no wait first, and the result names anything still loading.
       - heading "Form" [level=1, ref=e1]
       - button "Add" [ref=e2]
       - button "Remove me" [ref=e3]

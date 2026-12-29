@@ -70,6 +70,11 @@ interface Watch {
   loading: Map<string, PageRequest>;
   /** Told whenever a request ends or the page is left. */
   onChange: (() => void) | undefined;
+  /**
+   * Whether the command opened a page. A read waits for what the page loads
+   * for itself, and none of that failing is told: much of it is ads.
+   */
+  opensPage: boolean;
   /** Whether the page went to another document since the command returned, which no read has waited for yet. */
   pageLeft: boolean;
   /** The page the command acted in; undefined until it has. */
@@ -86,23 +91,30 @@ const watches = new Map<StoreId.Session, Watch>();
  * returned function is called once the command has returned. `mayOnlyRead` is
  * for a script, which clicks a button or only looks: one that started no
  * request while it ran is taken to have looked, and what the page starts of
- * its own accord after it holds nothing.
+ * its own accord after it holds nothing. `opensPage` is for a command that
+ * goes to another document: one that fills itself in once it has loaded is
+ * still blank when the command returns.
  */
 export function watchPageRequests(
   sessionId: StoreId.Session,
-  { mayOnlyRead = false }: { mayOnlyRead?: boolean } = {},
+  {
+    mayOnlyRead = false,
+    opensPage = false,
+  }: { mayOnlyRead?: boolean; opensPage?: boolean } = {},
 ): () => void {
   const watch: Watch = watches.get(sessionId) ?? {
     deadline: 0,
     failed: [],
     loading: new Map(),
     onChange: undefined,
+    opensPage: false,
     pageLeft: false,
     targetId: undefined,
     undrawn: false,
   };
   watches.set(sessionId, watch);
   watch.deadline = Number.POSITIVE_INFINITY;
+  watch.opensPage = opensPage;
   watch.targetId = undefined;
   for (const request of watch.loading.values()) {
     request.earlier = request.told;
@@ -192,15 +204,20 @@ export function notePageEvent(
     type?: string;
   };
   if (event.method === "Page.frameNavigated") {
-    // The page itself went to another document, whose own loading the
-    // navigation's waits cover. What it was loading went with it.
+    // The page itself went to another document, and what it was loading went
+    // with it. The new one's loading is waited for when the command running
+    // is the one that opened it; the navigation's waits cover any other.
     if (
       event.sessionId === pageSession &&
       params.frame?.parentId === undefined &&
       (watch.targetId === undefined || watch.targetId === targetId)
     ) {
-      watch.pageLeft ||= Date.now() < watch.deadline;
-      watch.deadline = 0;
+      const isOpening =
+        watch.opensPage && watch.deadline === Number.POSITIVE_INFINITY;
+      if (!isOpening) {
+        watch.pageLeft ||= Date.now() < watch.deadline;
+        watch.deadline = 0;
+      }
       forgetPageRequests(sessionId, targetId);
     }
     return;
@@ -242,7 +259,7 @@ export function notePageEvent(
     return;
   }
   const fail = (status: number | undefined) => {
-    if (!request.failed && TOLD_TYPES.has(request.type)) {
+    if (!request.failed && !watch.opensPage && TOLD_TYPES.has(request.type)) {
       watch.failed.push({ name: request.name, status, targetId });
     }
     request.failed = true;

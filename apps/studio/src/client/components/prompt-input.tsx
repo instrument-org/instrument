@@ -33,6 +33,7 @@ import {
   type ComposerMenuView,
   type ComposerPlaces,
 } from "@/client/components/composer-add-menu";
+import { ComposerActions } from "@/client/components/composer-actions";
 import { ComposerFrame } from "@/client/components/composer-frame";
 import { FileDropRegion } from "@/client/components/file-drop-region";
 import {
@@ -1597,239 +1598,238 @@ export const PromptInput = ({
       >
         <ComposerFrame
           actions={
-            <>
-              {/* Gives way first, down to the plus and the least of what is
-                beside it, so the model and Send keep their room; only then
-                does the model's name truncate. Flex shares the squeeze in
-                proportion, so the factor is large enough that the model's
-                share rounds to nothing: a sliver of a pixel would cut even
-                "Auto" short. `min-w-0` lets a chip beside the plus truncate
-                rather than push Send out of the box; in a narrow row the
-                chip is down to its icon, and the model gives way to it. */}
-              <div className="flex min-w-0 shrink-1000000 items-center gap-1.5 @max-sm/composer:min-w-auto">
-                {addMenu && (
-                  <ComposerAddMenu
-                    actions={actions}
-                    disabled={isLoading}
-                    onNewSkill={() => {
-                      promptEditorRef.current?.insertText(NEW_SKILL_ASK);
-                    }}
-                    onReturnFocus={() => {
-                      promptEditorRef.current?.focus();
-                    }}
-                    onSelectSkill={(skill) => {
-                      promptEditorRef.current?.insertText(
-                        skillMentionToken(skill.id),
-                      );
-                    }}
-                    onViewChange={setMenuView}
-                    places={composerPlaces}
-                    skills={userInvocableSkills}
-                    triggerClassName="size-7 rounded-full [&_svg]:size-4"
-                    view={menuView}
-                  />
-                )}
-                {besidePlus}
-              </div>
+            <ComposerActions
+              end={
+                <>
+                  {!dictating &&
+                    features.context_ring &&
+                    id &&
+                    selectedSessionId && (
+                      <SessionContextRing
+                        id={id}
+                        model={selectedModel}
+                        selectedSessionId={selectedSessionId}
+                      />
+                    )}
 
-              <div className="flex min-w-0 flex-auto items-center justify-end gap-4 @max-[16rem]/composer:gap-2">
-                {!dictating &&
-                  features.context_ring &&
-                  id &&
-                  selectedSessionId && (
-                    <SessionContextRing
-                      id={id}
-                      model={selectedModel}
-                      selectedSessionId={selectedSessionId}
+                  {!dictating && isElsewhere && modelElsewhere}
+                  {!dictating && !isElsewhere && (
+                    <ModelPicker
+                      align="end"
+                      choice={modelChoice}
+                      className="min-w-0 shrink"
+                      connections={modelsData?.connections}
+                      disabled={isLoading}
+                      errors={modelsErrors}
+                      hasShortcut
+                      images={{
+                        finds: (query) =>
+                          findsMediaModels(imageModel.picker.models, query),
+                        panel: ({ lead: tabs, onClose, query }) => (
+                          <MediaModelsPanel
+                            {...imageModel.picker}
+                            initialQuery={query}
+                            lead={tabs}
+                            onClose={onClose}
+                            onPick={imageModel.picker.onValueChange}
+                          />
+                        ),
+                      }}
+                      isError={modelsIsError}
+                      isLoading={modelsIsLoading}
+                      models={models}
+                      modelURI={reached.uri}
+                      notice={modelNotice}
+                      onAction={modelActions.act}
+                      onAddProvider={() => {
+                        // Opened from a note, the picker is choosing what this
+                        // chat goes on with, so the sheet's pick answers that.
+                        openLogin(
+                          { forStoppedChat: afterNotePick !== undefined },
+                          afterNotePick &&
+                            ((picked) => {
+                              if (picked && picked !== reached.uri) {
+                                changeModel(picked);
+                                afterNotePick.onPick(picked);
+                              }
+                            }),
+                        );
+                      }}
+                      onChoiceChange={onModelChoiceChange}
+                      onChoiceClosed={() => {
+                        promptEditorRef.current?.focus();
+                      }}
+                      onClose={() => {
+                        setPickerOpen(false);
+                        setAfterNotePick(undefined);
+                        // A model picked just now is not in `modelURI` until
+                        // the next render.
+                        if (modelURI || hasPicked.current) {
+                          promptEditorRef.current?.focus();
+                        }
+                        hasPicked.current = false;
+                      }}
+                      onOpenChange={(open) => {
+                        setPickerOpen(open);
+                        // Opened from the box itself, a pick only changes the model.
+                        if (open) {
+                          setAfterNotePick(undefined);
+                        }
+                        if (open && worthAskingAgain(modelsData)) {
+                          void modelsRefetch();
+                        }
+                      }}
+                      onValueChange={(uri, picked) => {
+                        hasPicked.current = true;
+                        setAfterNotePick(undefined);
+                        changeModel(uri, picked);
+                        if (afterNotePick && uri !== reached.uri) {
+                          afterNotePick.onPick(uri);
+                        }
+                      }}
+                      open={pickerOpen}
+                      selectedModel={selectedModel}
+                      signedOut={signedOutAccounts}
                     />
                   )}
 
-                {!dictating && isElsewhere && modelElsewhere}
-                {!dictating && !isElsewhere && (
-                  <ModelPicker
-                    align="end"
-                    choice={modelChoice}
-                    className="min-w-0 shrink"
-                    connections={modelsData?.connections}
-                    disabled={isLoading}
-                    errors={modelsErrors}
-                    hasShortcut
-                    images={{
-                      finds: (query) =>
-                        findsMediaModels(imageModel.picker.models, query),
-                      panel: ({ lead: tabs, onClose, query }) => (
-                        <MediaModelsPanel
-                          {...imageModel.picker}
-                          initialQuery={query}
-                          lead={tabs}
-                          onClose={onClose}
-                          onPick={imageModel.picker.onValueChange}
-                        />
-                      ),
-                    }}
-                    isError={modelsIsError}
-                    isLoading={modelsIsLoading}
-                    models={models}
-                    modelURI={reached.uri}
-                    notice={modelNotice}
-                    onAction={modelActions.act}
-                    onAddProvider={() => {
-                      // Opened from a note, the picker is choosing what this
-                      // chat goes on with, so the sheet's pick answers that.
-                      openLogin(
-                        { forStoppedChat: afterNotePick !== undefined },
-                        afterNotePick &&
-                          ((picked) => {
-                            if (picked && picked !== reached.uri) {
-                              changeModel(picked);
-                              afterNotePick.onPick(picked);
-                            }
-                          }),
-                      );
-                    }}
-                    onChoiceChange={onModelChoiceChange}
-                    onChoiceClosed={() => {
-                      promptEditorRef.current?.focus();
-                    }}
-                    onClose={() => {
-                      setPickerOpen(false);
-                      setAfterNotePick(undefined);
-                      // A model picked just now is not in `modelURI` until
-                      // the next render.
-                      if (modelURI || hasPicked.current) {
-                        promptEditorRef.current?.focus();
-                      }
-                      hasPicked.current = false;
-                    }}
-                    onOpenChange={(open) => {
-                      setPickerOpen(open);
-                      // Opened from the box itself, a pick only changes the model.
-                      if (open) {
-                        setAfterNotePick(undefined);
-                      }
-                      if (open && worthAskingAgain(modelsData)) {
-                        void modelsRefetch();
-                      }
-                    }}
-                    onValueChange={(uri, picked) => {
-                      hasPicked.current = true;
-                      setAfterNotePick(undefined);
-                      changeModel(uri, picked);
-                      if (afterNotePick && uri !== reached.uri) {
-                        afterNotePick.onPick(uri);
-                      }
-                    }}
-                    open={pickerOpen}
-                    selectedModel={selectedModel}
-                    signedOut={signedOutAccounts}
-                  />
-                )}
-
-                {/* While dictating: Cancel, the wave, and Done where the
+                  {/* While dictating: Cancel, the wave, and Done where the
                   microphone was. Send stays, and sends once the words land,
                   as Enter does. */}
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <DictationControls
-                    accelerator={WINDOW_SHORTCUTS.dictate.accelerator}
-                    dictation={dictation}
-                    disabled={isLoading}
-                    escapeCancels
-                    waveClassName="@max-sm/composer:w-12"
-                  />
-                  {!dictating && onStop && !canSubmit && !isLoading && (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          aria-label="Stop"
-                          className="size-8 shrink-0 rounded-full p-0"
-                          // Stop comes up where Send was, so a double
-                          // click on Send ends on it.
-                          onClick={(event) => {
-                            if (event.detail !== 2) {
-                              onStop();
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <DictationControls
+                      accelerator={WINDOW_SHORTCUTS.dictate.accelerator}
+                      dictation={dictation}
+                      disabled={isLoading}
+                      escapeCancels
+                      waveClassName="@max-sm/composer:w-12"
+                    />
+                    {!dictating && onStop && !canSubmit && !isLoading && (
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            aria-label="Stop"
+                            className="size-8 shrink-0 rounded-full p-0"
+                            // Stop comes up where Send was, so a double
+                            // click on Send ends on it.
+                            onClick={(event) => {
+                              if (event.detail !== 2) {
+                                onStop();
+                              }
+                            }}
+                            variant="brand"
+                          >
+                            <StopIcon className="size-4" weight="fill" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent className="flex items-center gap-2">
+                          Stop
+                          <ShortcutKeys accelerator={STOP_CHAT.accelerator} />
+                        </TooltipContent>
+                      </Tooltip>
+                    )}
+                    {(dictating || !onStop || canSubmit || isLoading) && (
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            aria-label={goLabel}
+                            className="size-8 shrink-0 rounded-full p-0 disabled:opacity-100"
+                            // A send the note holds back still answers a
+                            // click, by flashing the note.
+                            disabled={
+                              dictating
+                                ? dictation.phase.kind === "starting" ||
+                                  isSendingDictation ||
+                                  isLoading
+                                : !canSubmit &&
+                                  !onGo &&
+                                  !(
+                                    holdsSend &&
+                                    hasSomethingToSend &&
+                                    !isLoading
+                                  )
                             }
-                          }}
-                          variant="brand"
-                        >
-                          <StopIcon className="size-4" weight="fill" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent className="flex items-center gap-2">
-                        Stop
-                        <ShortcutKeys accelerator={STOP_CHAT.accelerator} />
-                      </TooltipContent>
-                    </Tooltip>
-                  )}
-                  {(dictating || !onStop || canSubmit || isLoading) && (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          aria-label={goLabel}
-                          className="size-8 shrink-0 rounded-full p-0 disabled:opacity-100"
-                          // A send the note holds back still answers a
-                          // click, by flashing the note.
-                          disabled={
-                            dictating
-                              ? dictation.phase.kind === "starting" ||
-                                isSendingDictation ||
-                                isLoading
-                              : !canSubmit &&
-                                !onGo &&
-                                !(holdsSend && hasSomethingToSend && !isLoading)
-                          }
-                          onClick={
-                            (!dictating && onGo) ||
-                            (() => {
-                              send();
-                            })
-                          }
-                          variant="brand"
-                        >
-                          {isLoading || isSendingDictation ? (
-                            <Spinner className="size-5" delay={0} />
-                          ) : goSearches ? (
-                            <MagnifyingGlassIcon className="size-5" />
-                          ) : onGo ? (
-                            <ArrowRightIcon className="size-5" />
-                          ) : showsWhenDone ? (
-                            <ClockIcon
-                              aria-label="Sends when done"
-                              className="size-5"
+                            onClick={
+                              (!dictating && onGo) ||
+                              (() => {
+                                send();
+                              })
+                            }
+                            variant="brand"
+                          >
+                            {isLoading || isSendingDictation ? (
+                              <Spinner className="size-5" delay={0} />
+                            ) : goSearches ? (
+                              <MagnifyingGlassIcon className="size-5" />
+                            ) : onGo ? (
+                              <ArrowRightIcon className="size-5" />
+                            ) : showsWhenDone ? (
+                              <ClockIcon
+                                aria-label="Sends when done"
+                                className="size-5"
+                              />
+                            ) : (
+                              <ArrowUpIcon className="size-5" />
+                            )}
+                          </Button>
+                        </TooltipTrigger>
+                        {dictating ? (
+                          <TooltipContent className="flex items-center gap-2">
+                            Send
+                            <ShortcutKeys accelerator="Enter" />
+                          </TooltipContent>
+                        ) : canSendNow && !onGo ? (
+                          <TooltipContent className="grid grid-cols-[auto_auto] items-center gap-x-3 gap-y-1">
+                            {goLabel}
+                            <ShortcutKeys accelerator="Enter" />
+                            Send when done
+                            <ShortcutKeys accelerator={SEND_WHEN_DONE_KEYS} />
+                            Stop and send
+                            <ShortcutKeys accelerator="CmdOrCtrl+Enter" />
+                          </TooltipContent>
+                        ) : (
+                          <TooltipContent className="flex items-center gap-2">
+                            {goLabel}
+                            <ShortcutKeys
+                              accelerator={
+                                goSearches ? "CmdOrCtrl+Enter" : "Enter"
+                              }
                             />
-                          ) : (
-                            <ArrowUpIcon className="size-5" />
-                          )}
-                        </Button>
-                      </TooltipTrigger>
-                      {dictating ? (
-                        <TooltipContent className="flex items-center gap-2">
-                          Send
-                          <ShortcutKeys accelerator="Enter" />
-                        </TooltipContent>
-                      ) : canSendNow && !onGo ? (
-                        <TooltipContent className="grid grid-cols-[auto_auto] items-center gap-x-3 gap-y-1">
-                          {goLabel}
-                          <ShortcutKeys accelerator="Enter" />
-                          Send when done
-                          <ShortcutKeys accelerator={SEND_WHEN_DONE_KEYS} />
-                          Stop and send
-                          <ShortcutKeys accelerator="CmdOrCtrl+Enter" />
-                        </TooltipContent>
-                      ) : (
-                        <TooltipContent className="flex items-center gap-2">
-                          {goLabel}
-                          <ShortcutKeys
-                            accelerator={
-                              goSearches ? "CmdOrCtrl+Enter" : "Enter"
-                            }
-                          />
-                        </TooltipContent>
-                      )}
-                    </Tooltip>
+                          </TooltipContent>
+                        )}
+                      </Tooltip>
+                    )}
+                  </div>
+                </>
+              }
+              start={
+                <>
+                  {addMenu && (
+                    <ComposerAddMenu
+                      actions={actions}
+                      disabled={isLoading}
+                      onNewSkill={() => {
+                        promptEditorRef.current?.insertText(NEW_SKILL_ASK);
+                      }}
+                      onReturnFocus={() => {
+                        promptEditorRef.current?.focus();
+                      }}
+                      onSelectSkill={(skill) => {
+                        promptEditorRef.current?.insertText(
+                          skillMentionToken(skill.id),
+                        );
+                      }}
+                      onViewChange={setMenuView}
+                      places={composerPlaces}
+                      skills={userInvocableSkills}
+                      triggerClassName="size-7 rounded-full [&_svg]:size-4"
+                      view={menuView}
+                    />
                   )}
-                </div>
-              </div>
-            </>
+                  {besidePlus}
+                </>
+              }
+            />
           }
           actionsInto={actionsInto}
           attachments={

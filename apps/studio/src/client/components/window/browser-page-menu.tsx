@@ -100,7 +100,9 @@ export function BrowserPageMenu({
       />
     ),
   });
-  const shortcut = (name: "findInPage" | "printPage" | "savePage") => (
+  const shortcut = (
+    name: "findInPage" | "hardReload" | "printPage" | "savePage",
+  ) => (
     <DropdownMenuShortcut>
       {formatAcceleratorText(WINDOW_SHORTCUTS[name].accelerator)}
     </DropdownMenuShortcut>
@@ -208,6 +210,7 @@ export function BrowserPageMenu({
         <DropdownMenuItem disabled={!page} onSelect={page?.hardReload}>
           <ArrowClockwiseIcon className="size-4" />
           Hard Reload
+          {shortcut("hardReload")}
         </DropdownMenuItem>
         {editSource && (
           <DropdownMenuItem onSelect={editSource}>

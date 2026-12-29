@@ -168,6 +168,7 @@ export function useFrontTabActions({
         action.id === "archive"
           ? {
               ...action,
+              chord: WINDOW_SHORTCUTS.archiveChat.accelerator,
               run: () => {
                 action.run();
                 askChatHead(tab.id, "archived");
@@ -175,7 +176,9 @@ export function useFrontTabActions({
             }
           : action.id === "read" || action.id === "unread"
             ? { ...action, chord: WINDOW_SHORTCUTS.markUnread.accelerator }
-            : action,
+            : action.id === "unarchive"
+              ? { ...action, chord: WINDOW_SHORTCUTS.archiveChat.accelerator }
+              : action,
       ),
       ...chatHeadActions({
         isFiled:

@@ -86,13 +86,15 @@ export function MenuBarActions({
       });
     }
   }
-  // One row for both: the window names it for what it does to this chat.
-  const mark =
-    front?.kind === "chat"
-      ? front.actions.find(({ id }) => id === "read" || id === "unread")
-      : undefined;
-  if (mark) {
-    now.set("mark-unread", { label: mark.label, run: mark.run });
+  // One row for each pair: the window names it for what it does to this chat.
+  for (const { id, label, run } of front?.kind === "chat"
+    ? front.actions
+    : []) {
+    if (id === "read" || id === "unread") {
+      now.set("mark-unread", { label, run });
+    } else if (id === "archive" || id === "unarchive") {
+      now.set("archive-chat", { label, run });
+    }
   }
   if (chat) {
     if (chat.working) {

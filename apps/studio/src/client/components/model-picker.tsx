@@ -255,6 +255,8 @@ export function ModelPicker({
   const selectedName =
     selectedModel?.name.trim() ??
     (modelURI ? (modelNameFromURI(modelURI) ?? null) : null);
+  // "Sonnet 5.6" is as clear without it, where "GPT" or "Grok" is most of a name.
+  const maker = /^Claude (?=\S)/.exec(selectedName ?? "")?.[0] ?? "";
   // Nothing connected yet: the panel is only a way to connect something, with
   // no search or provider rail around an empty list.
   const rail = railEntries({ connections, errors, models, notice, signedOut });
@@ -301,10 +303,15 @@ export function ModelPicker({
               </p>
             </TooltipContent>
           </Tooltip>
-          {/* In a narrow composer the provider's mark stands for the
-              model, since a name cut to a letter or two says less. */}
-          <span className="min-w-0 flex-1 truncate @max-[16rem]/composer:hidden">
-            {selectedName}
+          {/* `data-fold` marks what a narrow composer drops (`ComposerActions`). */}
+          <span className="min-w-0 flex-1 truncate" data-fold="model-name">
+            {maker && (
+              // The space kept, so it is as wide dropped as shown.
+              <span className="whitespace-pre" data-fold="model-maker">
+                {maker}
+              </span>
+            )}
+            {selectedName.slice(maker.length)}
           </span>
         </span>
       ) : isEmpty ? (
@@ -317,14 +324,20 @@ export function ModelPicker({
       )}
       {words && (
         // Room for the words, which are a button of their own laid over it.
-        <span aria-hidden className={cn(WORDS, "invisible")}>
+        <span
+          aria-hidden
+          className={cn(WORDS, "invisible")}
+          data-fold="model-choice"
+        >
           {words}
         </span>
       )}
       {look === "select" ? (
         <CaretDownIcon className="size-4 opacity-50" />
       ) : (
-        <CaretDownIcon className="size-3 shrink-0 @max-[12rem]/composer:hidden" />
+        <span className="shrink-0" data-fold="model-caret">
+          <CaretDownIcon className="size-3" />
+        </span>
       )}
     </>
   );
@@ -351,7 +364,7 @@ export function ModelPicker({
       }}
       open={isOpen}
     >
-      <span className={cn("relative flex max-w-full", className)}>
+      <span className={cn("group/model relative flex max-w-full", className)}>
         <PopoverTrigger asChild>
           {look === "select" ? (
             <button
@@ -405,7 +418,9 @@ export function ModelPicker({
               className={cn(
                 WORDS,
                 "absolute top-1/2 -translate-y-1/2 rounded-sm text-gray-400 outline-offset-2 hover:text-foreground data-[state=open]:text-foreground dark:text-gray-500 dark:hover:text-foreground",
-                look === "select" ? "right-9" : "right-6.5",
+                look === "select"
+                  ? "right-9"
+                  : "right-6.5 group-has-[[data-fold=model-caret][data-dropped]]/model:right-1.5 group-has-[[data-fold=model-choice][data-dropped]]/model:hidden",
               )}
               disabled={disabled}
               type="button"

@@ -151,8 +151,8 @@ On a Mac these are the menu bar’s menus, the first named for Instrument; on Wi
 - **Instrument**: Check for Updates…, Settings…, Quit Instrument
 - **File**: New Tab Group, New Scheduled Chat…, New Tab, New Window, Open Location…, Close Tab, Close Tab Group, Close Window, Reopen Closed Tab, Reopen Closed Window, Save Page As…, Share…, Info, Print…
 - **Edit**: Find, Speech
-- **View**: Show Sidebar, Show Side Panel, Hide Bookmarks Bar, Command Menu, All Tabs, Next Tab Group, Previous Tab Group, Reload Page, View Page Source, Actual Size, Zoom In, Zoom Out
-- **Chat**: Choose Model, Dictate, Stop Chat, Stop All Chats, Mark as Unread, Rename Chat…, Add to Project…, Copy, Delete Chat
+- **View**: Show Sidebar, Show Side Panel, Hide Bookmarks Bar, Command Menu, All Tabs, Next Tab Group, Previous Tab Group, Reload Page, Hard Reload, View Page Source, Actual Size, Zoom In, Zoom Out
+- **Chat**: Choose Model, Dictate, Stop Chat, Stop All Chats, Mark as Unread, Rename Chat…, Add to Project…, Copy, Archive, Delete Chat
 - **History**: Back, Forward, Show History, Recently Closed, Clear Browsing Data…
 - **Bookmarks**: Bookmark Manager, Bookmark This Tab…, Bookmark All Tabs…
 - **Tab**: Show Next Tab, Show Previous Tab, Duplicate Tab, Move Tab to Tab Group…, Move Tab to New Window, Close Other Tabs, New Tab in Split, Close Split, Move Tab to Other Side, Focus Left Side, Focus Right Side, Pin Tab Group, Duplicate Tab Group, Close Other Tab Groups
@@ -165,6 +165,7 @@ Each is written as on a Mac, then as on Windows and Linux.
 
 ### General
 
+- Archive: ⌃⌘A / Alt+Shift+A
 - Bookmark Manager: ⌥⌘B / Ctrl+Shift+O
 - Choose Model: ⇧⌘M / Ctrl+Shift+M
 - Close Window: ⌃⇧⌘W / Alt+F4
@@ -229,6 +230,7 @@ Each is written as on a Mac, then as on Windows and Linux.
 - Bookmark All Tabs…: ⇧⌘D / Ctrl+Shift+D
 - Bookmark This Tab…: ⌘D / Ctrl+D
 - Forward: ⌘] / Alt+→
+- Hard Reload: ⇧⌘R / Ctrl+Shift+R
 - Print…: ⌘P / Ctrl+P
 - Reload Page: ⌘R / Ctrl+R
 - Save Page As…: ⌘S / Ctrl+S

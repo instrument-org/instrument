@@ -54,6 +54,7 @@ import { COMMAND_SIGN_IN_EVALS } from "./command-sign-in";
 import { BROWSER_DATA_EVALS } from "./browser-data";
 import { BROWSER_DROPDOWN_EVALS } from "./browser-dropdowns";
 import { BROWSER_IN_PLACE_EVALS } from "./browser-in-place";
+import { BROWSER_LATE_FILL_EVALS } from "./browser-late-fill";
 import { BROWSER_PAGED_ORDERS_EVALS } from "./browser-paged-orders";
 import { BROWSER_PLAYLIST_BUILD_EVALS } from "./browser-playlist-build";
 import { BROWSER_SELECTION_EVALS } from "./browser-selection";
@@ -209,6 +210,7 @@ export const EVALS = [
   ...BROWSER_DATA_EVALS,
   ...BROWSER_DROPDOWN_EVALS,
   ...BROWSER_IN_PLACE_EVALS,
+  ...BROWSER_LATE_FILL_EVALS,
   ...BROWSER_PAGED_ORDERS_EVALS,
   ...BROWSER_PLAYLIST_BUILD_EVALS,
   ...BROWSER_SELECTION_EVALS,

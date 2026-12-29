@@ -391,8 +391,8 @@ describe("CODE_EDITOR_SHORTCUTS", () => {
       });
       // Find is the editor's own search either way: the window hands the
       // press to the find target holding the keyboard. Info, View Page
-      // Source, Bookmark This Tab and Mark as Unread are answered from the menu alone, which
-      // an editor's own key never reaches. The side
+      // Source, Bookmark This Tab, Mark as Unread and Archive are answered
+      // from the menu alone, which an editor's own key never reaches. The side
       // chords are the editor's only off the Mac, and an editor leaves them
       // alone on it.
       const sides = new Set(["focusLeftSide", "focusRightSide"]);
@@ -404,7 +404,8 @@ describe("CODE_EDITOR_SHORTCUTS", () => {
               id !== "fileInfo" &&
               id !== "viewSource" &&
               id !== "bookmarkTab" &&
-              id !== "markUnread",
+              id !== "markUnread" &&
+              id !== "archiveChat",
           ),
         ),
       ).toEqual(

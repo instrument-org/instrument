@@ -1,3 +1,4 @@
+import { FoldedNameTooltip } from "../folded-name-tooltip";
 import {
   Command,
   CommandInput,
@@ -61,7 +62,7 @@ export function NewChatProjectButton({
   return (
     <span
       className={cn(
-        "flex h-7 min-w-0 items-center rounded-full text-xs @max-sm/composer:shrink-0",
+        "flex h-7 shrink-0 items-center rounded-full text-xs",
         picked
           ? "bg-(--project-tint-surface) font-medium text-(--project-tint-ink) project-tint"
           : "text-muted-foreground ring-1 ring-foreground/10",
@@ -76,13 +77,15 @@ export function NewChatProjectButton({
         }}
         open={isOpen}
       >
-        <PopoverTrigger asChild>
+        <FoldedNameTooltip
+          name={picked ? picked.name : "Project"}
+          trigger={(chip) => <PopoverTrigger asChild>{chip}</PopoverTrigger>}
+        >
           <button
             aria-label={picked ? `Project: ${picked.name}` : "Project"}
             className={cn(
-              "flex h-full max-w-48 min-w-0 items-center gap-1.5 rounded-full pl-2.5",
-              picked ? "pr-1" : "pr-2.5 hover:text-foreground",
-              "@max-sm/composer:w-7 @max-sm/composer:justify-center @max-sm/composer:px-0",
+              "flex h-full items-center gap-1.5 rounded-full pl-1.75",
+              picked ? "pr-1" : "pr-1.75 hover:text-foreground",
             )}
             type="button"
           >
@@ -91,14 +94,17 @@ export function NewChatProjectButton({
             ) : (
               <CardsThreeIcon className="size-3.5 shrink-0" />
             )}
-            <span className="min-w-0 truncate @max-sm/composer:hidden">
-              {picked ? picked.name : "Project"}
+            <span
+              className={cn("flex items-center gap-1.5", !picked && "pr-0.75")}
+              data-fold="project"
+            >
+              <span className="max-w-36 truncate">
+                {picked ? picked.name : "Project"}
+              </span>
+              {!picked && <CaretDownIcon className="size-2.5 shrink-0" />}
             </span>
-            {!picked && (
-              <CaretDownIcon className="size-2.5 shrink-0 @max-sm/composer:hidden" />
-            )}
           </button>
-        </PopoverTrigger>
+        </FoldedNameTooltip>
         <PopoverContent
           align="start"
           className="flex w-64 flex-col rounded-[20px] p-0"

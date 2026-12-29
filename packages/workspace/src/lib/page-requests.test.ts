@@ -302,6 +302,22 @@ describe("holdForPageRequests", () => {
     expect(next.result).toEqual(THROUGH);
   });
 
+  it("holds after a page is opened for what that page loads for itself, and not for the one it left", async () => {
+    const end = watchPageRequests(sessionId, { opensPage: true });
+    starts("left-behind");
+    event("Page.frameNavigated", { frame: {} });
+    starts("feed");
+    end();
+    const read = hold();
+    await turn();
+    expect(read.result).toBeUndefined();
+    finishes("feed");
+    await turn();
+    draws[0]?.();
+    await turn();
+    expect(read.result).toEqual(THROUGH);
+  });
+
   it("does not hold for what a page polls after a script that started nothing", async () => {
     watchPageRequests(sessionId, { mayOnlyRead: true })();
     starts("poll");
@@ -423,6 +439,15 @@ describe("takeFailedPageRequests", () => {
       starts("aside");
     });
     event("Network.loadingFailed", { ...how, requestId: "aside" });
+    expect(takeFailedPageRequests(sessionId)).toEqual([]);
+  });
+
+  it("leaves out what a page asked for as it opened, much of it ads", () => {
+    const end = watchPageRequests(sessionId, { opensPage: true });
+    event("Page.frameNavigated", { frame: {} });
+    starts("ad");
+    end();
+    answers("ad", 404);
     expect(takeFailedPageRequests(sessionId)).toEqual([]);
   });
 

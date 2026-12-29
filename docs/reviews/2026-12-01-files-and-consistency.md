@@ -20,7 +20,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 - Status: fixed
 - Severity: S2
-- Where: [create-workspace-actor.ts:278](/apps/studio/src/electron-main/lib/create-workspace-actor.ts#L278), [files.ts:852](/apps/studio/src/electron-main/rpc/routes/files.ts#L852), [store.ts:101](/packages/workspace/src/lib/memory/store.ts#L101), [trash-chat.ts:239](/packages/workspace/src/lib/trash-chat.ts#L239)
+- Where: [create-workspace-actor.ts:278](/apps/studio/src/electron-main/lib/create-workspace-actor.ts#L278), [files.ts:852](/apps/studio/src/electron-main/rpc/routes/files.ts#L852), [store.ts:101](/packages/workspace/src/lib/memory/store.ts#L101), trash-chat.ts:239
 - What: `trashItemUndoably` records into the process-wide `fileJournal`, whose newest entry Files' ⌘Z undoes. A memory the agent forgets, a deleted chat's folders and an empty draft all land there. ⌘Z in Files then puts back a memory file with no record instead of the person's rename, or, after a chat delete's toast is gone, the chat's work folder alone, which `reapWorkDir` never removes. From `587653b7d` and `e9042a605`.
 - Fix: entries that only `byId` reaches (skipped by `latest()`), or a journal of their own.
 
@@ -36,7 +36,7 @@ Severity: S1 fix now, S2 fix soon, S3 worth doing, S4 note only.
 
 - Status: fixed
 - Severity: S2
-- Where: [delete-chat.tsx:24](/apps/studio/src/client/components/window/delete-chat.tsx#L24), [trash-chat.ts:74](/packages/workspace/src/lib/trash-chat.ts#L74)
+- Where: [delete-chat.tsx:24](/apps/studio/src/client/components/window/delete-chat.tsx#L24), trash-chat.ts:74
 - What: since `e9042a605` one click cuts the turn and its tasks, kills background processes, closes the chat's tabs and deletes `node_modules` for good; Undo brings back the records and the work folder. The toast waits for the sessions to stop (up to about 8 s), and a second Delete in that gap runs a second `trashChat`, whose toast has no Undo and sits in front of the real one.
 - Fix: send a working chat through the stop-before-closing question; refuse a trash for an id already in `chatsBeingTrashed`.
 

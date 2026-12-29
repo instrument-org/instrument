@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-86 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+89 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -47,8 +47,10 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.copier.heldChats` | stream | shared-limit |
 | `services.copier.judged` | call | shared-limit |
 | `services.copier.look` | call | shared-limit |
+| `services.copier.lookAt` | call | shared-limit |
 | `services.copier.lookedOnce` | call | shared-limit |
 | `services.copier.ownReady` | call | shared-limit |
+| `services.copier.removeForGood` | call | shared-limit |
 | `services.copier.settled` | call | shared-limit |
 | `services.copier.statuses` | stream | shared-limit |
 | `services.copier.takeIn` | call | shared-limit |
@@ -79,6 +81,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.personData.bookmarks.change` | call | main-store |
 | `services.personData.bookmarks.list` | call | main-store |
 | `services.personData.browserHasSiteData` | call | electron |
+| `services.personData.onChatRemoved` | call | main-store |
 | `services.personData.readBrowserSites` | call | electron |
 | `services.personData.readPersonHistory` | call | main-store |
 | `services.preferences.appSettings.list` | call | main-store |
@@ -179,7 +182,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-70 procedures only main may call, and the 239 of the window port below.
+71 procedures only main may call, and the 243 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -216,6 +219,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.chats.asksRaisedSince` | call |
 | `internal.chats.chatPlaces` | call |
 | `internal.chats.chatTitle` | call |
+| `internal.chats.deletedChatsStopped` | call |
 | `internal.chats.draftMessagesIn` | call |
 | `internal.chats.listProjects` | call |
 | `internal.chats.openAsks` | call |
@@ -279,7 +283,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-239 procedures, served to each window on a port of its own and to main on the host port.
+243 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -333,6 +337,8 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.changeSchedule` | call |
 | `workspace.chats.computer` | call |
 | `workspace.chats.declineSignIn` | call |
+| `workspace.chats.delete` | call |
+| `workspace.chats.discard` | call |
 | `workspace.chats.ensure` | call |
 | `workspace.chats.errorsForAgent` | call |
 | `workspace.chats.feedbackPicture` | call |
@@ -345,6 +351,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.live.activity` | stream |
 | `workspace.chats.live.asks` | stream |
 | `workspace.chats.live.cardEdits` | stream |
+| `workspace.chats.live.deletions` | stream |
 | `workspace.chats.live.files` | stream |
 | `workspace.chats.live.folders` | stream |
 | `workspace.chats.live.info` | stream |
@@ -357,12 +364,12 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.live.tasks` | stream |
 | `workspace.chats.live.ticks` | stream |
 | `workspace.chats.live.turnElsewhere` | stream |
+| `workspace.chats.live.undoOffer` | stream |
 | `workspace.chats.live.usageSummary` | stream |
 | `workspace.chats.live.videosInTheMaking` | stream |
 | `workspace.chats.markdown` | call |
 | `workspace.chats.moveTurn` | call |
 | `workspace.chats.ofSession` | call |
-| `workspace.chats.putBack` | call |
 | `workspace.chats.rateReply` | call |
 | `workspace.chats.read` | call |
 | `workspace.chats.rename` | call |
@@ -382,12 +389,13 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.state` | call |
 | `workspace.chats.tasks` | call |
 | `workspace.chats.tick` | call |
-| `workspace.chats.trash` | call |
 | `workspace.chats.unarchive` | call |
 | `workspace.chats.undoChanges` | call |
+| `workspace.chats.undoDelete` | call |
 | `workspace.chats.undoReplyFiles` | call |
 | `workspace.chats.undoableReplies` | call |
 | `workspace.chats.unread` | call |
+| `workspace.chats.workFoldersWithOnlyCopies` | call |
 | `workspace.computer.describe` | call |
 | `workspace.computer.drives` | call |
 | `workspace.computer.freeSpace` | call |

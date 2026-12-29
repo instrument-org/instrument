@@ -29,6 +29,8 @@ vi.mock(import("../record-folders"), async (importOriginal) => ({
   ...(await importOriginal()),
   chatDir: () =>
     ChatDirSchema.parse(path.resolve(path.sep, "chat-project-reach")),
+  recordsDir: () =>
+    ChatDirSchema.parse(path.resolve(path.sep, "chat-project-reach")),
   sessionOfChat: () => StoreId.newSessionId(),
 }));
 vi.mock(import("../chat-reads"), () => ({

@@ -32,7 +32,6 @@ import { bwrapCommand } from "./bwrap";
 import { inheritedEnv } from "../native-env";
 import { REACHABLE_APPS } from "../permissions/apps";
 import { reachOf, type Rule } from "../permissions/rules";
-import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { runtimeLayout } from "../runtime-dir";
 import { workspacePlaces } from "../workspace-places";
@@ -787,127 +786,6 @@ describe.runIf(seatbeltAvailable())("a listed place on this Mac", () => {
     ["reads the caches", `cat '${at("Caches/tool/cache.bin")}'`, "t"],
   ])("%s", async (_name, script, expected) => {
     expect(await sh(script)).toBe(expected);
-  });
-});
-
-describe.runIf(seatbeltAvailable())("deleted chats on this Mac", () => {
-  const top = realpathSync(
-    mkdtempSync(path.join(os.tmpdir(), "native-sandbox-deleted-")),
-  );
-  afterAll(() => {
-    rmSync(top, { force: true, recursive: true });
-  });
-  // More than one pattern holds.
-  const deleted = Array.from({ length: 40 }, (_, i) =>
-    ChatIdSchema.parse(`2026-12-20-mend-the-shed-roof-before-spring-${i + 10}`),
-  );
-  const [first] = deleted;
-  const beside = `${first}-tools`;
-
-  const steps = [
-    ["read", 'cat "$1/said.txt"'],
-    [
-      "read in capitals",
-      'cat "$(dirname "$1")/$(basename "$1" | tr a-z A-Z)/said.txt"',
-    ],
-    ["list", 'ls "$1"'],
-    ["look", 'stat "$1/said.txt"'],
-    ["write", 'echo x > "$1/new"'],
-    ["move", 'mv "$1" "$1-moved" && mv "$1-moved" "$1"'],
-  ] as const;
-
-  /** The steps a program held to `rules` may take on each folder. */
-  async function allowed(home: string, folders: string[], rules: Rule[]) {
-    const spawned = wrapNativeCommand(
-      "/bin/sh",
-      [
-        "-c",
-        `for folder; do set -- "$folder"; ${steps
-          .map(([name, step]) => `(${step}) >/dev/null 2>&1 && echo "${name}"`)
-          .join("; ")}; echo --; done`,
-        "sh",
-        ...folders,
-      ],
-      reachOver(home, rules),
-    );
-    const { stdout } = await execa(spawned.file, argsOf(spawned), {
-      reject: false,
-    });
-    return stdout
-      .split("--")
-      .map((each) => each.trim().split("\n"))
-      .slice(0, -1);
-  }
-
-  it.each([
-    { folder: "chats", name: "in a plain folder" },
-    {
-      folder: "Acme (new) [1].+$ {é}|^/chats",
-      name: "in one a pattern has to spell with care",
-    },
-    { folder: 'Acme "new"/chats', name: "in one no pattern can spell" },
-    { folder: "...x/".repeat(120), name: "in one too long for a pattern" },
-    { folder: "Library/chats", listed: true, name: "in a listed place" },
-    { folder: "chats", linked: true, name: "in one reached through a link" },
-  ])("are closed as a rule for each closes them, $name", async (where) => {
-    const home = mkdtempSync(path.join(top, "home-"));
-    const real = path.join(home, where.folder);
-    mkdirSync(real, { recursive: true });
-    const chats = where.linked ? path.join(home, "link") : real;
-    if (where.linked) {
-      symlinkSync(real, chats);
-    }
-    const around: Rule[] = [
-      ...(where.listed
-        ? [
-            {
-              level: "ask" as const,
-              listed: true as const,
-              path: path.dirname(chats),
-              place: "appFiles" as const,
-              source: "place" as const,
-            },
-          ]
-        : []),
-      // The folder around it, so only what keeps it in place refuses a move.
-      {
-        level: "allow",
-        path: where.listed ? chats : path.dirname(chats),
-        source: "system",
-      },
-    ];
-    const closed = (marked: boolean) =>
-      deleted.map(
-        (chat): Rule => ({
-          appData: true,
-          ...(marked && { deletedChat: chat }),
-          level: "never",
-          path: path.join(chats, chat),
-          source: "system",
-        }),
-      );
-
-    for (const chat of [beside, ...deleted]) {
-      mkdirSync(path.join(chats, chat), { recursive: true });
-      writeFileSync(path.join(chats, chat, "said.txt"), "s");
-    }
-
-    const folders = [
-      chats,
-      ...[beside, first, deleted.at(-1)].map((chat) =>
-        path.join(chats, `${chat}`),
-      ),
-    ];
-    const found = await allowed(home, folders, [...around, ...closed(true)]);
-    expect(found).toEqual([
-      ["list", "write"],
-      steps.map(([name]) => name),
-      [""],
-      [""],
-    ]);
-    expect(await allowed(home, folders, [...around, ...closed(false)])).toEqual(
-      found,
-    );
   });
 });
 

@@ -6,7 +6,7 @@ import superjson from "superjson";
 import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { type StoreId } from "../schemas/store-id";
 import { cacheByChatGeneration } from "./chat-generation";
-import { chatDir, type KeptDeletions } from "./record-folders";
+import { type KeptDeletions, recordsDir } from "./record-folders";
 import { writingChatRecords } from "./records/chat-records";
 import { parseRecordFileName } from "./records/file-names";
 import { captureOrWarn, versionMatches, workspaceTables } from "./workspace-db";
@@ -18,7 +18,7 @@ import { captureOrWarn, versionMatches, workspaceTables } from "./workspace-db";
  * built under another version is thrown away and rebuilt from the records as it
  * is read: the index is derived, so it is never migrated. Its tables are in `workspace.db`, beside tables it never touches.
  */
-const INDEX_VERSION = 45;
+const INDEX_VERSION = 46;
 
 /**
  * What the index keeps, one row per session: each a value derived from that
@@ -214,6 +214,9 @@ const indexTables = workspaceTables((database) => {
   }
   return {
     database,
+    forget: TABLES.map((table) =>
+      database.prepare(`DELETE FROM ${table} WHERE id = ?`),
+    ),
     read: new Map<string, StatementSync>(
       TABLES.map((table) => [
         table,
@@ -430,6 +433,17 @@ function excerptPieces(marked: string): MessageMatch["excerpt"] {
     .filter(({ text }) => text !== "");
 }
 
+/** Forgets what the index kept of sessions whose chat is gone. */
+export function forgetIndexed(sessions: readonly StoreId.Session[]): void {
+  guarded(() => {
+    for (const statement of indexTables()?.forget ?? []) {
+      for (const session of sessions) {
+        statement.run(session);
+      }
+    }
+  });
+}
+
 /** Whether a failure to read or write the index has been reported this process. */
 let reported = false;
 
@@ -462,7 +476,7 @@ const WRITING = Symbol("writing");
 async function stampOf(
   chatId: ChatId,
 ): Promise<string | typeof WRITING | undefined> {
-  return stampHeld(chatId) ?? (await filesStamp(chatDir(chatId)));
+  return stampHeld(chatId) ?? (await filesStamp(recordsDir(chatId)));
 }
 
 /** The stamp of the chat as held in memory, or null for a chat not held. */

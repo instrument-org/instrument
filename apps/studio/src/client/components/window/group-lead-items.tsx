@@ -85,9 +85,7 @@ function ChatLeadItems({
         chatId={chatId}
         components={contextMenuComponents}
         onArchived={closeTab}
-        onDelete={(chat) => {
-          deleteChat(chat, { onDeleted: closeTab });
-        }}
+        onDelete={deleteChat}
         onRename={onRename}
         tabKeepsBookmark={false}
       />

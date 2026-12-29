@@ -104,36 +104,43 @@ function notHidden(name: string): boolean {
  * logs, settings, state and notes is still to come; its blobs and
  * attachments may follow it there. The copier never makes a chat's folder
  * in the local chats folder by writing into it, so one trashed as a look
- * takes a file into it stays gone. A chat with a `trashed/` note is left
- * alone. A chat the workspace folder no longer lists, once sent or taken
- * in, is moved out of the local copy, and out of `arriving/` too, where a
- * chat put back can have lines written here that were never sent; but not
- * one some computer purged: that is held (`isHeld`), or stays here
+ * takes a file into it stays gone. A chat with a `trashed/` or a `removing/`
+ * note is left alone. A chat the workspace folder no longer lists, once sent
+ * or taken in, is moved out of the local copy, and out of `arriving/` too,
+ * where a chat put back can have lines written here that were never sent; but
+ * not one some computer purged: that is held (`isHeld`), or stays here
  * (`staysHere`). Nor where the workspace folder is missing or lost most of
  * its chats at once (`RecordsCopy`).
  */
 export function chatsLayout({
   arrivingDir,
   chatsDir,
+  goneFromFolder,
   isHeld = () => false,
   onLookedAt = () => undefined,
   onPlaced = () => undefined,
+  removingDir,
   staysHere = () => false,
   trashedDir,
-}: Pick<CopiedLayout, "isHeld" | "staysHere"> & {
+}: Pick<CopiedLayout, "goneFromFolder" | "isHeld" | "staysHere"> & {
   arrivingDir: string;
   chatsDir: string;
   /** Told once a look went through a chat, whether some file of it is still to come. */
   onLookedAt?: (chat: string, behind: boolean) => void;
   /** Told as a chat new to this computer is moved into the local chats folder. */
   onPlaced?: (chat: string) => void;
+  removingDir: string;
   trashedDir: string;
 }): CopiedLayout {
+  const isLeaving = (chat: string) =>
+    fs.existsSync(path.join(trashedDir, chat)) ||
+    fs.existsSync(path.join(removingDir, chat));
   const placed = (chat: string) => path.join(chatsDir, chat);
   const arriving = (chat: string) => path.join(arrivingDir, chat);
   return {
     arriving: () => fs.promises.readdir(arrivingDir).catch(() => []),
     followsRemoval: true,
+    goneFromFolder,
     isGroup: (name) => ChatIdSchema.safeParse(name).success,
     isHeld,
     localGroupDir: (chat) =>
@@ -143,7 +150,7 @@ export function chatsLayout({
       if (
         behind.records ||
         isHeld(chat) ||
-        fs.existsSync(path.join(trashedDir, chat)) ||
+        isLeaving(chat) ||
         !(await isDir(arriving(chat)))
       ) {
         return;
@@ -158,7 +165,7 @@ export function chatsLayout({
       await fs.promises.rename(arriving(chat), placed(chat));
       onPlaced(chat);
     },
-    passesOver: (chat) => fs.existsSync(path.join(trashedDir, chat)),
+    passesOver: isLeaving,
     placedWhole: true,
     staysHere,
     writesIn: () => true,

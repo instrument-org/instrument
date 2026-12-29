@@ -61,7 +61,7 @@ const trashInvalidFolder = base
     const result = await trashInvalidChatFolder(
       context.services.workspace,
       name,
-      context.services.trash,
+      context.services,
     );
     if (result.isErr()) {
       throw toORPCError(result.error, errors);

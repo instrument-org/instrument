@@ -642,7 +642,6 @@ function chatHead() {
   show(
     <ChatHeader
       chat={CHAT}
-      onDeleted={none}
       onNewProject={none}
       onSetProject={none}
       onOpenProject={none}

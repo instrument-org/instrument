@@ -137,6 +137,42 @@ export function withGroupClosed(
 
 type ClosedEntry = TabsModel["recentlyClosed"][number];
 
+/** A closed entry without some of its tabs, the rest as they stood; none for one left with nothing. */
+export function withoutTabs(
+  entry: ClosedEntry,
+  isLeftOut: (tab: WindowTab) => boolean,
+): ClosedEntry | undefined {
+  const tabs = closedTabGroupOf(entry);
+  if (!tabs) {
+    const tab = closedGroupTabOf(entry);
+    return tab && isLeftOut(tab) ? undefined : entry;
+  }
+  const left = tabs.filter((tab) => !isLeftOut(tab));
+  if (left.length === tabs.length) {
+    return entry;
+  }
+  const placeOf = (at: number) => {
+    const up = tabs[at];
+    return up ? left.indexOf(up) : -1;
+  };
+  const beside = placeOf(entry.ups?.beside ?? -1);
+  return left.length === 0
+    ? undefined
+    : {
+        ...entry,
+        groupTabs: left,
+        ...(entry.index !== undefined && {
+          index: Math.max(0, placeOf(entry.index)),
+        }),
+        ...(entry.ups && {
+          ups: {
+            active: Math.max(0, placeOf(entry.ups.active)),
+            ...(beside !== -1 && { beside }),
+          },
+        }),
+      };
+}
+
 /**
  * The groups listed just above and below a group in a window's sidebar
  * list, which a closed entry keeps; none for a group the list does not have.

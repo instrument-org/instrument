@@ -17,6 +17,8 @@ export interface SimulatedProcess {
   alive: boolean;
   /** How many more changes to files it makes before it dies at the next; none when it is not to die. */
   changesLeft?: number;
+  /** Whether its build holds the chats some computer purged (`held-chats.ts`); one that deletes by the Trash does not. */
+  knowsPurges?: boolean;
   /** The files it holds open, closed as it dies. */
   openFiles: Set<number>;
   /** Refuses to read a file whose contents the cloud service has not brought down, as the copier's launcher has the system do. */
@@ -45,6 +47,11 @@ const running = new AsyncLocalStorage<SimulatedProcess>();
 /** Runs `work`, and everything it goes on to do, as the process. */
 export function runAs<T>(process: SimulatedProcess, work: () => T): T {
   return running.run(process, work);
+}
+
+/** Whether the process running now is of a build that knows of purges. */
+export function knowsPurges(): boolean {
+  return running.getStore()?.knowsPurges ?? true;
 }
 
 /** Ends a process at once: nothing it had waiting happens, and what it had open is closed. */
@@ -260,6 +267,8 @@ export class SimulatedFiles {
       mkdir: (dir: string, options?: fs.MakeDirectoryOptions) =>
         this.#change(() => fs.mkdirSync(dir, options)),
       open: (file: string, flags = "r") => this.#open(file, flags),
+      opendir: (dir: string, options?: { recursive?: boolean }) =>
+        this.#read(() => listed(dir, { ...options, withFileTypes: true })),
       readFile: (file: string, encoding?: BufferEncoding) =>
         this.#read(() => {
           refuseRead(file);

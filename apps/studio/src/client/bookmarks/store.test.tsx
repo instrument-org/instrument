@@ -194,3 +194,30 @@ describe("bookmarks main has not read yet", () => {
     // The star and what it draws are imported afresh, past the reset.
   }, 20_000);
 });
+
+it("leaves a deleted chat's bookmarks out of what the window shows, until it is back", async () => {
+  const view = await unreadWindow();
+  const { deletedChatsAtom } = await import("@/client/atoms/deleted-chats");
+  const { ChatIdSchema } = await import("@instrument-org/workspace/client");
+  const store = view.createStore();
+  const stop = store.sub(view.bookmarksLoadedAtom, () => undefined);
+  const chat = "2026-10-16-quiet-dishwashers";
+  view.read({
+    bookmarks: [
+      KEPT,
+      { ...KEPT, id: "chat", url: `instrument://chat/${chat}` },
+    ],
+    folders: [],
+  });
+  stop();
+  const shown = () => store.get(view.bookmarksAtom).map(({ id }) => id);
+  expect(shown()).toEqual(["chat", "kept"]);
+
+  store.set(
+    deletedChatsAtom,
+    new Map([[ChatIdSchema.parse(chat), "undoable" as const]]),
+  );
+  expect(shown()).toEqual(["kept"]);
+  store.set(deletedChatsAtom, new Map());
+  expect(shown()).toEqual(["chat", "kept"]);
+});

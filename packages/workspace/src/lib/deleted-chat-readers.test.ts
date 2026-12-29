@@ -15,7 +15,6 @@ import { activity } from "../rpc/routes/activity";
 import { chatRoutes } from "../rpc/routes/chat";
 import { chats } from "../rpc/routes/chats";
 import { debug } from "../rpc/routes/debug";
-import { message as messageRoutes } from "../rpc/routes/message";
 import { type ChatId } from "../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
@@ -38,6 +37,7 @@ import { createMemoryAppsConfig } from "./apps/memory-config";
 import { writeApp } from "./apps/store";
 import { brokenLinksIn } from "./broken-links";
 import { getChatInfo, getChatInfos } from "./chat-info";
+import { chatSchedule, setChatSchedule } from "./chat-settings";
 import { chatGone } from "./chat-gone";
 import { ChatWrites } from "./chat-writes";
 import { recordPrint, recordQuestion, recordSignIn } from "./chat/asks";
@@ -48,7 +48,7 @@ import { chatPageTabs } from "./chat/chat-page-tabs";
 import { listChatIds } from "./chat/chat-records";
 import { noteOpenedTab } from "./chat/chat-tabs";
 import { chatById, listChats, renameChat } from "./chat/chats";
-import { listChildTasks, sessionRole } from "./chat/children";
+import { sessionRole } from "./chat/children";
 import { answerPrintedFile, driveOwedAsks } from "./chat/drive-asks";
 import { leftOpenOf } from "./chat/left-open";
 import { liveChatList } from "./chat/live-chat-list";
@@ -65,6 +65,7 @@ import { startVideoJobs } from "./chat/video-jobs";
 import { wakeChatForApp } from "./chat/wake";
 import { enqueueWake } from "./chat/wake-queue";
 import { reapWorkDir } from "./chat/work-dir-reap";
+import { deletedChatsStopped } from "./delete-chat";
 import { settleSentDrafts } from "./drafts/send";
 import { handoffNotesPath } from "./chat-dir-utils";
 import { readHandoffNotes } from "./handoff-notes";
@@ -93,9 +94,10 @@ import { NO_MODELS } from "../test/helpers/no-models";
 const apps = createMemoryAppsConfig();
 
 /**
- * A deleted chat keeps its folder, so each of these would still find it there
- * if it looked for itself. All of them ask the index (`record-folders.ts`)
- * instead, and none may tell a deleted chat from one whose folder is gone.
+ * A deleted chat keeps its folder until it is removed, so each of these would
+ * still find it there if it looked for itself. All of them ask the index
+ * (`record-folders.ts`) instead, and none may tell a deleted chat from one
+ * whose folder is gone.
  * Three chats with the same in them: one kept, one deleted, one whose folder
  * went.
  */
@@ -139,6 +141,7 @@ const services = createMockServices({
   apps,
   browser,
   tabHost,
+  trash: STUB_TRASH,
   workspace,
 });
 
@@ -192,8 +195,11 @@ beforeAll(async () => {
   await startRecordArrivals({
     chatsDir: workspacePlaces().chatsDir,
     device: workspacePlaces().deviceId,
+    services,
   });
   await leftTheLists.promise;
+  // Its records stay open to what it was doing until that has stopped.
+  await deletedChatsStopped();
   stopRecordArrivals();
   fs.rmSync(chatDir(gone.id), { force: true, recursive: true });
   await chatGone(gone.id);
@@ -260,6 +266,18 @@ async function makeChat(title: string): Promise<Made> {
       },
       id,
     )
+  )._unsafeUnwrap();
+  (
+    await setChatSchedule(id, {
+      name: "Every day at 8:00 AM",
+      paused: true,
+      rule: {
+        recurrenceRules: [{ frequency: "daily" }],
+        start: "2026-12-07T08:00:00",
+        timeZone: "America/New_York",
+      },
+      runsOn: chatRecords().device,
+    })
   )._unsafeUnwrap();
   await writeMessage(id, session, "user", [
     { text: "Print the labels, then ask which shelf.", type: "text" },
@@ -556,6 +574,8 @@ describe("a deleted chat", () => {
         branchChat({
           chatId: id,
           models: NO_MODELS,
+          personData: {},
+          trash: STUB_TRASH,
           upTo: lastMessage,
           workspace,
         }),
@@ -584,7 +604,6 @@ describe("a deleted chat", () => {
           services,
         ).then(({ undone }) => undone),
     ],
-    ["chat/children", ({ id }) => listChildTasks(id)],
     ["chat/children (role)", ({ id, session }) => sessionRole(id, session)],
     ["chat/left-open", ({ id }) => leftOpenOf(id)],
     [
@@ -600,6 +619,7 @@ describe("a deleted chat", () => {
       "chat/chat-page-tabs",
       ({ id }) => chatPageTabs({ browser, chatId: id, tabHost }),
     ],
+    ["chat-settings (the schedule)", ({ id }) => chatSchedule(id)],
     ["handoff-notes", ({ id, session }) => readHandoffNotes(id, session)],
     [
       "new-message",
@@ -613,11 +633,6 @@ describe("a deleted chat", () => {
         }),
     ],
     [
-      "rpc/routes/message",
-      ({ id, session }) =>
-        call(messageRoutes.list, { id, sessionId: session }, { context }),
-    ],
-    [
       "rpc/routes/debug",
       ({ id, session }) =>
         call(
@@ -625,10 +640,6 @@ describe("a deleted chat", () => {
           { chatId: id, command: "cat labels.csv", sessionId: session },
           { context },
         ).then(({ stdout }) => stdout),
-    ],
-    [
-      "rpc/routes/chat",
-      ({ id }) => call(chatRoutes.state, { id }, { context }),
     ],
     [
       "rpc/routes/chat/export",

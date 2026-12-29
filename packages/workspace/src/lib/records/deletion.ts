@@ -1,3 +1,5 @@
+import { type DeviceId } from "./device-id";
+import { deviceOfStem } from "./file-names";
 import { type FoldedSession } from "./fold";
 import { type UnreadLine } from "./read-lines";
 
@@ -40,8 +42,8 @@ export interface MadeOver {
 
 /** What a chat's own session says of its being deleted, as its fold has it. */
 export interface DeletionFacts {
-  /** Every delete in it taken together, or none where it has none. */
-  deletes?: MadeOver;
+  /** What the deletes in each of its logs had read, taken together, by stem, or none where it has none. */
+  deletes?: Readonly<Record<string, MadeOver>>;
   /**
    * By log, the last `seq` in it that keeps the chat listed unless a delete
    * had read that far: a message of the person's, a put back, or a line this
@@ -57,8 +59,45 @@ export function isDeleted(
   { deletion }: Pick<FoldedSession, "deletion">,
   purges: readonly MadeOver[] = [],
 ): boolean {
-  const deletes = [...(deletion?.deletes ? [deletion.deletes] : []), ...purges];
-  return deletion !== undefined && holds(deletion, deletes);
+  return (
+    deletion !== undefined &&
+    holds(deletion, [...deletesIn(deletion), ...purges])
+  );
+}
+
+/**
+ * Whether the deletes one device wrote had read everything that keeps the
+ * chat listed, so the delete is that device's to carry out.
+ */
+export function isDeletedBy(
+  { deletion }: Pick<FoldedSession, "deletion">,
+  device: DeviceId,
+): boolean {
+  return (
+    deletion !== undefined &&
+    holds(
+      deletion,
+      deletesIn(deletion, (stem) => deviceOfStem(stem) === device),
+    )
+  );
+}
+
+/** What each log's deletes had read, of the logs `of` names. */
+function deletesIn(
+  { deletes = {} }: DeletionFacts,
+  of: (stem: string) => boolean = () => true,
+): MadeOver[] {
+  return Object.entries(deletes).flatMap(([stem, over]) =>
+    of(stem) ? [over] : [],
+  );
+}
+
+/** Every delete in the session as one, which a purge that carries them out says it was made over. */
+export function deletesTogether(
+  deletion: DeletionFacts | undefined,
+): MadeOver | undefined {
+  const deletes = deletion ? deletesIn(deletion) : [];
+  return deletes.length === 0 ? undefined : madeOverAll(deletes);
 }
 
 /**
@@ -70,7 +109,7 @@ export function deletedAt(
   purges: readonly MadeOver[] = [],
 ): null | number {
   return isDeleted(session, purges)
-    ? (session.deletion?.deletes?.at?.getTime() ?? 0)
+    ? (deletesTogether(session.deletion)?.at?.getTime() ?? 0)
     : null;
 }
 
@@ -84,6 +123,21 @@ export function isPurged(
   purges: readonly MadeOver[],
 ): boolean {
   return deletion !== undefined && holds(deletion, purges);
+}
+
+/**
+ * Whether only its standing Unarchive keeps the chat from being deleted, so
+ * archiving it would delete it unless a `putBack` is written first.
+ */
+export function isKeptByUnarchive(
+  { deletion }: Pick<FoldedSession, "deletion">,
+  purges: readonly MadeOver[],
+): boolean {
+  if (deletion === undefined || isDeleted({ deletion }, purges)) {
+    return false;
+  }
+  const { unarchivedAt: _unarchivedAt, ...rest } = deletion;
+  return isDeleted({ deletion: rest }, purges);
 }
 
 function holds(

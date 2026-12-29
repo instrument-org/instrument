@@ -10,6 +10,7 @@ import { ScheduleSchema } from "../../schemas/schedule";
 import { type Session } from "../../schemas/session";
 import { type DeviceId } from "../../schemas/device-id";
 import { chatRecords, type SettingChange } from "../records/chat-records";
+import { putBackKeptByUnarchive } from "../records/put-back-kept-by-unarchive";
 import { SessionMessage } from "../../schemas/session/message";
 import { isTypedByUser } from "../typed-by-user";
 import { StoreId } from "../../schemas/store-id";
@@ -22,7 +23,12 @@ import { cappedTitle } from "../folder-name";
 import { isUntitledChatSessionTitle } from "../generate-session-title";
 import { type AskState, askStates, movedPastOf } from "./ask-states";
 import { cardLine, sortAsks } from "./asks";
-import { resolveChat, sessionOfChat } from "../record-folders";
+import {
+  isChatLeaving,
+  purgesOfChat,
+  resolveChat,
+  sessionOfChat,
+} from "../record-folders";
 import { askOfKind } from "../../schemas/device-ask";
 import { type SessionTurn } from "../records/session-turns";
 import { report } from "../reporter";
@@ -221,6 +227,16 @@ interface Shared {
  * where it was: putting a chat away is not something happening in it.
  */
 export async function archiveChat(chatId: ChatId): Promise<boolean> {
+  try {
+    await putBackKeptByUnarchive(
+      chatRecords(),
+      chatId,
+      sessionOfChat(chatId),
+      purgesOfChat(chatId),
+    );
+  } catch {
+    return false;
+  }
   return saveArchived(chatId, true);
 }
 
@@ -308,7 +324,7 @@ export async function listedChats(
 ): Promise<Map<ChatId, Chat>> {
   const shared = knownApps === undefined ? await loadShared() : { knownApps };
   const rowOf = async (chatId: ChatId) => {
-    const sessionId = sessionOfChat(chatId);
+    const sessionId = isChatLeaving(chatId) ? undefined : sessionOfChat(chatId);
     const digest =
       sessionId && (await chatDigest(workspace, chatId, sessionId));
     return digest
@@ -924,7 +940,8 @@ export function chatDigest(
     const openTurn = messages.isOk()
       ? await openTurnOf(chatId, sessionId, messages.value, turns)
       : undefined;
-    if (messages.isOk()) {
+    // Not of a chat removed while they were read.
+    if (messages.isOk() && resolveChat(chatId) !== undefined) {
       indexMessages(chatId, saidIn(messages.value));
     }
     return messages.isOk() && stop.isOk() && asks.isOk()

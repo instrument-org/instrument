@@ -28,8 +28,15 @@ import { chatById, listChats, renameChat, setChatProject } from "./chats";
 import { createProject } from "./projects";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { NO_MODELS } from "../../test/helpers/no-models";
+import { STUB_TRASH } from "../../test/helpers/stub-trash";
 
 const workspace = recordingWorkspace();
+const services = {
+  models: NO_MODELS,
+  personData: {},
+  trash: STUB_TRASH,
+  workspace,
+};
 
 // Nothing runs in a test, which the chat list asks the machine about.
 vi.mock(import("./activity"), async (importOriginal) => ({
@@ -139,10 +146,9 @@ describe("branchChat", () => {
     const { chatId, reply } = await pricingChat("Help desk pricing");
 
     const branch = await branchChat({
+      ...services,
       chatId,
-      models: NO_MODELS,
       upTo: reply.id,
-      workspace,
     });
 
     expect((await chatById(workspace, branch))?.title).toBe(
@@ -173,7 +179,7 @@ describe("branchChat", () => {
     const { chatId, reply } = await pricingChat("Quiet dishwashers");
     const before = await conversationOf(chatId);
 
-    await branchChat({ chatId, models: NO_MODELS, upTo: reply.id, workspace });
+    await branchChat({ ...services, chatId, upTo: reply.id });
 
     expect(await conversationOf(chatId)).toBe(before);
   });
@@ -198,10 +204,9 @@ describe("branchChat", () => {
     }));
 
     const branch = await branchChat({
+      ...services,
       chatId,
-      models: NO_MODELS,
       upTo: reply.id,
-      workspace,
     });
 
     expect((await chatById(workspace, branch))?.project).toBe(project.id);
@@ -234,10 +239,9 @@ describe("branchChat", () => {
     await fs.writeFile(notes, "Compare at 10 and 25 agents.");
 
     const branch = await branchChat({
+      ...services,
       chatId,
-      models: NO_MODELS,
       upTo: reply.id,
-      workspace,
     });
     const branchSession = sessionOfChat(branch);
     if (branchSession === undefined) {
@@ -272,7 +276,7 @@ describe("branchChat", () => {
       );
 
     await expect(
-      branchChat({ chatId, models: NO_MODELS, upTo: reply.id, workspace }),
+      branchChat({ ...services, chatId, upTo: reply.id }),
     ).rejects.toThrow("The disk is full");
     spy.mockRestore();
 
@@ -286,10 +290,9 @@ describe("branchChat", () => {
 
     await expect(
       branchChat({
+        ...services,
         chatId,
-        models: NO_MODELS,
         upTo: StoreId.newMessageId(),
-        workspace,
       }),
     ).rejects.toThrow(/has no message/);
   });

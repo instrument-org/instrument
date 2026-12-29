@@ -21,6 +21,7 @@ import {
 import { createMockServices } from "../../test/helpers/mock-services";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
 import { NO_MODELS } from "../../test/helpers/no-models";
+import { STUB_TRASH } from "../../test/helpers/stub-trash";
 
 const browser = createStubBrowserConfig();
 
@@ -162,6 +163,8 @@ describe("editing a message", () => {
     const branch = await branchChat({
       chatId,
       models: NO_MODELS,
+      personData: {},
+      trash: STUB_TRASH,
       upTo: replyTwo,
       version: two,
       workspace,

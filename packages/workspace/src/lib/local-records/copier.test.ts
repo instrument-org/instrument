@@ -168,6 +168,7 @@ function otherComputer(device = DEVICE_B) {
     layout: chatsLayout({
       arrivingDir: layout.arrivingDir,
       chatsDir: layout.chatsDir,
+      removingDir: layout.removingDir,
       trashedDir: layout.trashedDir,
     }),
     localDir: layout.chatsDir,
@@ -1751,6 +1752,25 @@ describe("a workspace folder that goes missing or is emptied", () => {
     },
   );
 
+  it("takes the chats another computer purged together as deleted, though they were most of them", async () => {
+    const { client, copier, look } = await inStep(4);
+    const gone = chatsNamed(3);
+    for (const chat of gone) {
+      await purgeChat(dataDir("devices"), ChatIdSchema.parse(chat));
+      fs.rmSync(dataDir("chats", chat), { recursive: true });
+    }
+    const held: string[] = [];
+    client.onHeldChats((chats) => {
+      held.push(...chats);
+    });
+    await look();
+    await vi.waitFor(() => {
+      expect(held.toSorted()).toEqual(gone);
+    });
+    expect((await copier()?.status())?.failed).toEqual([]);
+    expect(fs.existsSync(local().unlistedDir)).toBe(false);
+  });
+
   it("keeps the last chat where the folder is emptied of its record too", async () => {
     const { look } = await inStep(1);
     fs.rmSync(dataDir(), { recursive: true });
@@ -2047,6 +2067,92 @@ describe("a chat another computer purged", () => {
     await vi.waitFor(() => {
       expect(read(here(theirs))).toBe(theirLine + theirLine);
     });
+  });
+});
+
+describe("a chat being removed for good", () => {
+  const theirs = `${sessionId(1)}.${DEVICE_B}.jsonl`;
+  const own = `${sessionId(1)}.${DEVICE_A}.jsonl`;
+  const theirLine = recordLine(
+    header(0, { device: DEVICE_B, id: sessionId(1) }),
+  );
+
+  /** A chat both computers wrote to, in step here and about to be removed, with this computer's purge of it written and not sent. */
+  async function removing(options?: CopierOptions) {
+    write(dataDir("chats", CHAT, theirs), theirLine);
+    write(dataDir("chats", CHAT, own), logLine(0));
+    const started = copierAndClient(options);
+    await started.client.settled();
+    await purgeChat(local().devicesDir, ChatIdSchema.parse(CHAT), {}, DEVICE_A);
+    fs.mkdirSync(path.join(local().removingDir, CHAT), { recursive: true });
+    return started;
+  }
+
+  it("is gone from the workspace folder in the end where the copier ended as it went", async () => {
+    const { client, connects, crash } = await removing();
+    let isPurgeSent = false;
+    const { rm } = fs.promises;
+    vi.spyOn(fs.promises, "rm").mockImplementation(async (target, options) => {
+      if (target === dataDir("chats", CHAT)) {
+        vi.restoreAllMocks();
+        isPurgeSent = fs.existsSync(
+          dataDir("devices", DEVICE_A, "purged.jsonl"),
+        );
+        await rm(dataDir("chats", CHAT, own));
+        crash();
+        throw new Error("ended");
+      }
+      return rm(target, options);
+    });
+    await expect(client.removeForGood(CHAT)).rejects.toThrow();
+    // Before anything of the chat went, for the other computers.
+    expect(isPurgeSent).toBe(true);
+    expect(fs.existsSync(dataDir("chats", CHAT, theirs))).toBe(true);
+
+    await vi.waitFor(() => {
+      expect(connects()).toBe(2);
+    });
+    expect(await client.removeForGood(CHAT)).toBe("gone");
+    expect(fs.existsSync(dataDir("chats", CHAT))).toBe(false);
+  });
+
+  it("stays whole where the workspace folder has a line this computer had not read, or one not downloaded", async () => {
+    const { client, evicted } = await removing({
+      download: () => Promise.reject(new FolderHeldUpError("signed out")),
+    });
+    const newer = logLine(1).replace(DEVICE_A, DEVICE_B);
+    fs.appendFileSync(dataDir("chats", CHAT, theirs), newer);
+    evicted.add(dataDir("chats", CHAT, theirs));
+    expect(await client.removeForGood(CHAT)).toBe("later");
+    evicted.clear();
+    expect(await client.removeForGood(CHAT)).toBe("changed");
+    expect(read(dataDir("chats", CHAT, theirs))).toBe(theirLine + newer);
+    expect(read(dataDir("chats", CHAT, own))).toBe(logLine(0));
+  });
+
+  it("waits while the workspace folder is missing or emptied, and goes once it is back", async () => {
+    const { client } = await removing();
+    // Its purge is sent already, so only the folder holds it up.
+    await client.settled();
+    const workspace = path.dirname(dataDir());
+    const away = path.join(dir.path, "elsewhere");
+    fs.renameSync(workspace, away);
+    expect(await client.removeForGood(CHAT)).toBe("later");
+    fs.mkdirSync(dataDir("chats"), { recursive: true });
+    expect(await client.removeForGood(CHAT)).toBe("later");
+
+    fs.rmSync(workspace, { recursive: true });
+    fs.renameSync(away, workspace);
+    expect(await client.removeForGood(CHAT)).toBe("gone");
+    expect(fs.existsSync(dataDir("chats", CHAT))).toBe(false);
+  });
+
+  it("goes where another computer purged it and this one's own purges are half a line a crash left", async () => {
+    write(dataDir("chats", CHAT, theirs), theirLine);
+    const { client } = copierAndClient();
+    await client.settled();
+    write(path.join(local().devicesDir, DEVICE_A, "purged.jsonl"), '{"t":"s');
+    expect(await client.removeForGood(CHAT)).toBe("gone");
   });
 });
 

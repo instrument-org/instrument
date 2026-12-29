@@ -158,6 +158,29 @@ describe("Workspace task trashing", () => {
     ]);
   });
 
+  // A finished task, a scheduled wake and a message sent as the chat is
+  // deleted all come this way. A session still ending would run what it is
+  // sent as another turn.
+  it.each(["addMessage", "runTurn"] as const)(
+    "gives a chat being trashed no turn for %s",
+    (method) => {
+      const id = ChatIdSchema.parse("2026-10-13-groceries");
+      const workspace = startedWorkspace();
+      const message = buildUserMessage();
+      const { sessionId } = message.metadata;
+      const model = createMockAIGatewayModel();
+      workspace.createSession({ id, message, model, sessionId });
+      workspace.prepareToTrashChat(id);
+
+      workspace[method]({ id, message, model, sessionId });
+
+      expect(sessions.received).toEqual([
+        expect.objectContaining({ type: "stop" }),
+      ]);
+      expect(workspace.sessionRefsByChatId.get(id)).toHaveLength(1);
+    },
+  );
+
   it("trashing a task does not stop a sibling whose id contains the trashed id", () => {
     const trashedId = ChatIdSchema.parse("2026-06-26-task");
     // Sibling id contains the trashed id as a substring (same prompt twice).

@@ -29,6 +29,7 @@ import { TabIdSchema, type Tab } from "@/shared/tabs";
 import { rpcClient } from "@/client/rpc/client";
 import { WorkspaceStoppedError } from "@/client/rpc/host-link";
 import { useExtensionKeys } from "./browser-extensions";
+import { noteRestoredTabs } from "./restored-tabs";
 import { useRestoredTabsWaiting } from "./use-restored-tabs-waiting";
 import { useForgetDismissedChips } from "./page-agent-overlay";
 import { useQuery } from "@tanstack/react-query";
@@ -109,7 +110,7 @@ import {
   matchScreen,
   newChatHref,
 } from "@/shared/window/window-href";
-import { useWindowTabs } from "./window-tabs";
+import { useWindowTabs, windowTabsAtom } from "./window-tabs";
 import { SidePanelFloat, SidePanelRail } from "./side-panel";
 import {
   useChatsAsks,
@@ -130,6 +131,7 @@ import {
 import { useSweepRestoredDrafts } from "./use-sweep-restored-drafts";
 import { useNewTabReads, useComputerPlacesReadAgain } from "./use-window-reads";
 import { useWindowCloses } from "./use-window-closes";
+import { useDeletedChatTabs } from "./use-deleted-chat-tabs";
 import { useReopenClosed } from "./use-reopen-closed";
 import { useGuideCommands } from "./use-guide-commands";
 import { useAppWindowCommands } from "./use-app-window-commands";
@@ -374,6 +376,10 @@ export function WindowShell({
   });
 
   useNewTabReads(opened);
+  // Before anything opens a tab here.
+  useState(() => {
+    noteRestoredTabs(store.get(windowTabsAtom).tabs);
+  });
   useComputerPlacesReadAgain();
 
   const {
@@ -394,10 +400,17 @@ export function WindowShell({
   useForgetDismissedChips();
   // What the window's arrows and chords walk: the tab up's history.
   const windowSteps = useWindowSteps({ closeTab: askToCloseTab });
-  const { reopenClosed, reopenTab, showGroup } = useReopenClosed({
+  const { reopenClosed, reopenEntry, reopenTab, showGroup } = useReopenClosed({
     closingAsWritten,
     groupList,
     groups,
+    windowTabs,
+  });
+  useDeletedChatTabs({
+    chatTitles,
+    groupList,
+    groups,
+    reopenEntry,
     windowTabs,
   });
 

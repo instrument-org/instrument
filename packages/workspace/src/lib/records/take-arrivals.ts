@@ -1,4 +1,3 @@
-import path from "node:path";
 import { noop } from "radashi";
 
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
@@ -6,25 +5,29 @@ import { copiesStay } from "../chat-deletion";
 import { chatGone } from "../chat-gone";
 import { type RecordsCopier } from "../local-records/copier-client";
 import { installedRecordsCopier } from "../local-records/held-copies";
-import { localRecordsLayout } from "../local-records/local-layout";
 import { isPurgedFile } from "../purged-chats";
+import { finishDeletes, takeDeletion, takeDeletions } from "../delete-chat";
 import {
-  recordChanged,
-  recordMessageChanged,
-  recordRemoved,
-} from "../record-changes";
+  copyDirsOf,
+  removeForGood,
+  startRemovals,
+  stopRemovals,
+} from "../remove-deleted-chats";
+import { type RemovalServices } from "../remove-chat-folders";
+import { type StoppingServices } from "../with-chat-stopped";
+import { recordChanged, recordMessageChanged } from "../record-changes";
 import {
-  chatsToJudgeAgain,
   isChatDeleted,
-  judgeChatAgain,
   readPurgesAgain,
   resolveChat,
   sessionOfChat,
 } from "../record-folders";
 import { type Arrival, RecordArrivals } from "./arrivals";
 import { writingChatRecords } from "./chat-records";
-import { workspacePlaces } from "../workspace-places";
 import { type DeviceId } from "./device-id";
+
+/** What stops a chat another computer deleted, and removes it here. */
+type ArrivalServices = RemovalServices & StoppingServices;
 
 /**
  * Takes what another device's files brought a chat into this process: the
@@ -36,7 +39,10 @@ import { type DeviceId } from "./device-id";
  * (`takeDeletion`). Nothing here starts a turn; what does is a listener's
  * (`onChatArrival`).
  */
-async function takeArrival(arrival: Arrival): Promise<void> {
+async function takeArrival(
+  arrival: Arrival,
+  services: ArrivalServices,
+): Promise<void> {
   const named = ChatIdSchema.safeParse(arrival.chat);
   const chat =
     named.success && isChatDeleted(named.data)
@@ -46,7 +52,7 @@ async function takeArrival(arrival: Arrival): Promise<void> {
     return;
   }
   await writingChatRecords()?.catchUp(chat);
-  if (await takeDeletion(chat)) {
+  if (await takeDeletion(chat, services)) {
     return;
   }
   for (const message of arrival.messages) {
@@ -60,80 +66,29 @@ async function takeArrival(arrival: Arrival): Promise<void> {
   }
 }
 
-/** Each judging of a chat, one at a time, so an older answer never lands over a newer one. */
-let judging: Promise<unknown> = Promise.resolve();
-
 /**
- * Judges a chat again (`judgeChatAgain`), and takes what follows where the
- * answer changed. One deleted by what arrived goes from the lists and from
- * memory as one whose folder went does (`chatGone`); what was being written
- * to it here lands first, and where that is a message of the person's the
- * chat stays. One put back is said changed, so the lists read it again.
- * Answers whether the chat is deleted.
- */
-function takeDeletion(chat: ChatId): Promise<boolean> {
-  const judged = judging.then(async () => {
-    if (isChatDeleted(chat)) {
-      const isStill = await judgeChatAgain(chat);
-      if (!isStill) {
-        recordChanged(chat, "session");
-      }
-      return isStill;
-    }
-    const records = writingChatRecords();
-    await records?.landed(chat);
-    if (!(await judgeChatAgain(chat))) {
-      return false;
-    }
-    await records?.close(chat).catch(noop);
-    if (await judgeChatAgain(chat)) {
-      recordRemoved(chat);
-      return true;
-    }
-    recordChanged(chat, "session");
-    return false;
-  });
-  judging = judged.catch(noop);
-  return judged;
-}
-
-/**
- * Judges again each chat whose files or purges are not as they were when it
- * last was: what the copier took in between the index being read and the
- * arrivals being noticed, and a purge taken in since.
- */
-async function takeDeletions(): Promise<void> {
-  for (const chat of await chatsToJudgeAgain()) {
-    await takeDeletion(chat);
-  }
-}
-
-/**
- * Tells the copier of each chat it holds, one some computer purged, whether
- * it stays (`copiesStay`), once the index has judged it by the same purges.
+ * Tells the copier of each chat it holds, one some computer purged, that
+ * stays (`copiesStay`), once the index has judged it by the same purges, and
+ * removes the rest here too (`remove-deleted-chats.ts`).
  */
 async function judgeHeld(
   copier: RecordsCopier,
   held: readonly string[],
+  services: ArrivalServices,
 ): Promise<void> {
   const purges = await readPurgesAgain();
-  await takeDeletions();
-  const { arrivingDir, chatsDir, removedDir } = localRecordsLayout(
-    workspacePlaces().workspaceMachineDir,
-  );
+  await takeDeletions(services);
   for (const name of held) {
     const chat = ChatIdSchema.safeParse(name);
     if (!chat.success) {
       continue;
     }
     await writingChatRecords()?.landed(chat.data);
-    const stays = await copiesStay(
-      chat.data,
-      [chatsDir, arrivingDir, removedDir].map((dir) => path.join(dir, name)),
-      purges,
-    );
-    if (stays !== undefined) {
-      copier.judged(name, stays);
+    const stays = await copiesStay(chat.data, copyDirsOf(name), purges);
+    if (stays) {
+      copier.judged(name, true);
+    } else {
+      removeForGood(name, services);
     }
   }
 }
@@ -173,17 +128,19 @@ export async function startRecordArrivals({
   chatsDir,
   device,
   onError = noop,
+  services,
 }: {
   chatsDir: string;
   device: DeviceId;
   onError?: (error: unknown) => void;
+  services: ArrivalServices;
 }): Promise<RecordArrivals> {
   running?.stop();
   stopHearingCopier?.();
   const arrivals = new RecordArrivals({
     chatsDir,
     device,
-    onArrival: takeArrival,
+    onArrival: (arrival) => takeArrival(arrival, services),
     onGone: takeGone,
     onError,
     // A chat the copier brought in after the index was read: the copier
@@ -207,11 +164,13 @@ export async function startRecordArrivals({
       }),
       copier.subscribe((files) => {
         if ([...files].some(isPurgedFile)) {
-          readPurgesAgain().then(takeDeletions).catch(onError);
+          readPurgesAgain()
+            .then(() => takeDeletions(services))
+            .catch(onError);
         }
       }),
       copier.onHeldChats((held) => {
-        judgeHeld(copier, held).catch(onError);
+        judgeHeld(copier, held, services).catch(onError);
       }),
     ];
     stopHearingCopier = () => {
@@ -220,7 +179,12 @@ export async function startRecordArrivals({
       }
     };
   }
-  takeDeletions().catch(onError);
+  takeDeletions(services)
+    .then(finishDeletes)
+    .catch(onError)
+    // Whatever one chat's files did to the steps before.
+    .then(() => startRemovals(services))
+    .catch(onError);
   return arrivals;
 }
 
@@ -230,6 +194,7 @@ export function stopRecordArrivals(): void {
   running = undefined;
   stopHearingCopier?.();
   stopHearingCopier = undefined;
+  stopRemovals();
 }
 
 /**

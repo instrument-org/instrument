@@ -55,6 +55,7 @@ describe("serveWindowPort", () => {
 
   it("aborts the calls a window was making once its port closes", async () => {
     const window = windowPort(7);
+    const before = publisher.size;
     const follows = vi.spyOn(publisher, "subscribe");
     const live = await window.client.workspace.browser.live.inUse();
     await live.next();
@@ -65,7 +66,7 @@ describe("serveWindowPort", () => {
 
     // The window's stream stopped following, as its call's signal aborted.
     await vi.waitFor(() => {
-      expect(publisher.size).toBe(0);
+      expect(publisher.size).toBe(before);
     });
     await ending;
   });

@@ -6,7 +6,10 @@ import {
   ContextMenuTrigger,
 } from "@/client/components/ui/context-menu";
 import { appTabCommand } from "@/shared/window/app-tab-ops";
-import { appTabsAtom } from "@/client/components/window/app-tabs";
+import {
+  appTabsAtom,
+  recentlyClosedAtom,
+} from "@/client/components/window/app-tabs";
 import {
   type ClosedGroup,
   closedGroupsOf,
@@ -29,7 +32,7 @@ const CARDS_IN_ALL = 3;
 /** The tab groups this window closed, newest first, from the list Shift+Cmd+T reopens, and the words a search finds each by. */
 export function useClosedGroups(): { group: ClosedGroup; words: string }[] {
   const shell = useContext(ShellContext);
-  const list = useAtomValue(appTabsAtom).recentlyClosed;
+  const list = useAtomValue(recentlyClosedAtom);
   const titleOf = useTabTitle(shell?.chatTitles ?? NO_TITLES);
   return closedGroupsOf(list).map((group) => ({
     group,

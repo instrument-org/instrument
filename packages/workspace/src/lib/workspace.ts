@@ -25,7 +25,7 @@ import { type SessionMessage } from "../schemas/session/message";
 import { type StopNotice } from "../schemas/stop-notice";
 import { type StoreId } from "../schemas/store-id";
 import { registerActivityTelemetry } from "./activity/register-activity-telemetry";
-import { chatDir } from "./record-folders";
+import { recordsDir } from "./record-folders";
 import { ChatRecords, installChatRecords } from "./records/chat-records";
 import { reportClaudeReplayProblem } from "./report-claude-replay-problem";
 import { reportUnreadChat } from "./report-unread-chat";
@@ -61,7 +61,7 @@ function startOwned<T extends AnyActorRef>(ref: T): T {
 
 /**
  * The workspace this process runs: each chat's live session actors, the
- * chats on their way to the Trash, and the loopback server. Built once on the
+ * chats being deleted, and the loopback server. Built once on the
  * services its process built and the places it installed (`startWorkspace`);
  * building it installs this device's chat records and the activity telemetry.
  *
@@ -115,7 +115,7 @@ export class Workspace {
       new ChatRecords({
         app: places.appVersion,
         device: places.deviceId,
-        dirOf: chatDir,
+        dirOf: recordsDir,
         ...(input.launchedAt !== undefined && {
           launchedAt: new Date(input.launchedAt),
         }),
@@ -146,7 +146,11 @@ export class Workspace {
     });
   }
 
-  /** The chats on their way to the Trash, which start no session. */
+  /**
+   * The chats being deleted, each until its sessions have ended: they take no
+   * message and start no turn, since a session still ending would run what it
+   * is sent as another turn.
+   */
   get chatsBeingTrashed(): readonly ChatId[] {
     return this.#chatsBeingTrashed;
   }
@@ -199,6 +203,9 @@ export class Workspace {
     sessionId: StoreId.Session;
   }): void {
     this.#enqueue(() => {
+      if (this.#chatsBeingTrashed.includes(value.id)) {
+        return;
+      }
       const targetRef = this.#liveSessionRef(value);
       if (targetRef) {
         targetRef.send({
@@ -270,6 +277,9 @@ export class Workspace {
     sessionId: StoreId.Session;
   }): void {
     this.#enqueue(() => {
+      if (this.#chatsBeingTrashed.includes(value.id)) {
+        return;
+      }
       const targetRef = this.#liveSessionRef(value);
       if (targetRef) {
         if (value.ifIdle !== true) {

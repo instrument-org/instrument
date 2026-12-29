@@ -12,8 +12,9 @@ import { COPIED_VERSION_PREFIX } from "@/shared/copied-versions";
 import { type InitialRPCContext } from "../context";
 import { files, finishPlacingLeftovers } from "./files";
 
-// The workspace's projects, which a test sets.
+// The workspace's projects, which a test sets, and its wait for the deleted chats' work.
 const listed = vi.hoisted(() => ({
+  deletedChatsStopped: vi.fn(() => Promise.resolve()),
   projects: [] as {
     created: Date;
     folder?: string;
@@ -163,7 +164,10 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => ({
   hostClient: () => ({
     internal: {
       activity: { recordAction: () => Promise.resolve() },
-      chats: { listProjects: () => Promise.resolve(listed.projects) },
+      chats: {
+        deletedChatsStopped: listed.deletedChatsStopped,
+        listProjects: () => Promise.resolve(listed.projects),
+      },
     },
   }),
 }));
@@ -1150,7 +1154,25 @@ it("moves a project's folder to the Trash only where Delete Project may, judged 
   }
   expect(trashed).toEqual([]);
 
-  await call(files.trashProjectFolder, { projectId: "garden" }, options);
+  // Not while a chat just deleted with the project may be at work in it.
+  let stopped = () => {};
+  listed.deletedChatsStopped.mockClear().mockReturnValueOnce(
+    new Promise<void>((resolve) => {
+      stopped = resolve;
+    }),
+  );
+  const trashing = call(
+    files.trashProjectFolder,
+    { projectId: "garden" },
+    options,
+  );
+  await vi.waitFor(() => {
+    expect(listed.deletedChatsStopped).toHaveBeenCalled();
+  });
+  await new Promise(setImmediate);
+  expect(trashed).toEqual([]);
+  stopped();
+  await trashing;
   expect(trashed).toEqual([garden]);
   expect(await fs.stat(garden).catch(() => null)).toBeNull();
   expect(await fs.stat(shared).then((stats) => stats.isDirectory())).toBe(true);

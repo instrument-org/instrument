@@ -1,9 +1,11 @@
+import { deletedChatsAtom } from "@/client/atoms/deleted-chats";
 import { type AppPlace } from "@/client/atoms/window";
 import { mainKeptAtom } from "@/client/lib/kept-state";
 import { freshTabId } from "@/shared/tab-actions";
 import { APP_TABS_KEY } from "@/shared/kept-state";
 import { type TabsModel } from "@/shared/tabs";
 import { mainClient } from "@/client/rpc/main-client";
+import { atom } from "jotai";
 import { selectAtom } from "jotai/utils";
 import { isEqual } from "radashi";
 
@@ -13,6 +15,8 @@ import {
   freshAppTabs,
   keptTabsOf,
 } from "@/shared/window/app-tab-ops";
+import { withoutTabs } from "@/shared/window/closed-tabs";
+import { isTabOfChat } from "@/shared/window/tab-model";
 import { matchScreen } from "@/shared/window/window-href";
 
 /** Addresses in a window of their own beside this one, each a tab, the first up. */
@@ -60,14 +64,25 @@ const appTabs = mainKeptAtom<TabsModel, AppTabCommand>(
  */
 export const appTabsAtom = appTabs.atom;
 
+const closedListAtom = selectAtom(appTabsAtom, (model) => model.recentlyClosed);
+
 /**
- * The window's closed list alone, the same array until something closes or
- * comes back, so what lists it leaves a tab's walk to another address be.
+ * The window's closed list alone, without the tabs of deleted chats, which
+ * would come back on nothing. The same array until something closes or comes
+ * back, so what lists it leaves a tab's walk to another address be.
  */
-export const recentlyClosedAtom = selectAtom(
-  appTabsAtom,
-  (model) => model.recentlyClosed,
-);
+export const recentlyClosedAtom = atom((get) => {
+  const closed = get(closedListAtom);
+  const deleted = get(deletedChatsAtom);
+  return deleted.size === 0
+    ? closed
+    : closed.flatMap(
+        (entry) =>
+          withoutTabs(entry, (tab) =>
+            [...deleted.keys()].some((chat) => isTabOfChat(tab, chat)),
+          ) ?? [],
+      );
+});
 
 /** The window's tabs set whole, as a test starts from them: nothing a window does, which asks main one named change at a time. */
 export const seedAppTabsAtom = appTabs.seed;

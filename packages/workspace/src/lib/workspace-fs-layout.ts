@@ -15,7 +15,6 @@ import {
   HANDOFF_NOTES_FOLDER_NAME,
   MEMORY_FOLDER_NAME,
 } from "../constants";
-import { type ChatId } from "../schemas/chat-id";
 import { type MountedFolder } from "../schemas/mounted-folder";
 import { walkMeetsMacosGuarded } from "./permissions/macos";
 import { type Listings, ruleRefusal, rulesFs } from "./permissions/rules-fs";
@@ -913,6 +912,14 @@ export function shellPathOfHostSpelling(
 }
 
 /**
+ * How many deleted chats a command is kept out of, the last deleted first. A
+ * chat is deleted and still there for seconds, or until the computer it was
+ * deleted on has said it is removed, so more than a few are there only after
+ * a great many were deleted at once; each adds to every command's start.
+ */
+const DELETED_CHATS_CLOSED = 100;
+
+/**
  * The rules the layout is held to: the chat's, or where none were given an
  * allow for each folder it reaches, plus the app's own over its folders.
  * The app's own data is closed to every command, and refused plainly: this
@@ -998,21 +1005,23 @@ function layoutRules(
           ),
         ]
       : []),
-    // A deleted chat's two folders, inside the ones above that open every
-    // chat's. They are the app's own data again, so a search of every chat's
-    // records leaves them out (`appDataBounds`) rather than failing at each.
-    ...deletedChats().flatMap((chat) =>
-      [places.chatsDir, places.workFoldersDir].map(
-        (dir): Rule => ({
-          appData: true,
-          deletedChat: chat,
-          ...(hostPathWithin(workspaceData, dir) !== null && {
-            workspaceData: true,
+    // The two folders of a chat deleted and still to be removed, inside the
+    // ones above that open every chat's. They are the app's own data again,
+    // so a search of every chat's records leaves them out (`appDataBounds`)
+    // rather than failing at each.
+    ...deletedChats()
+      .slice(0, DELETED_CHATS_CLOSED)
+      .flatMap((chat) =>
+        [places.chatsDir, places.workFoldersDir].map(
+          (dir): Rule => ({
+            appData: true,
+            ...(hostPathWithin(workspaceData, dir) !== null && {
+              workspaceData: true,
+            }),
+            ...system("never", nodePath.join(dir, chat)),
           }),
-          ...system("never", nodePath.join(dir, chat)),
-        }),
+        ),
       ),
-    ),
     ...layout.skills.map((mount) =>
       system(mount.readOnly ? "readOnly" : "allow", mount.hostRoot),
     ),
@@ -1112,30 +1121,18 @@ function layoutRules(
  * The app's own data as a walk meets it, each folder where it really is:
  * the folders closed to the agent (`closed`), and the folders and files in
  * them its rules open again (`open`: the chat's work folder, what it was
- * sent, its handoff notes, the skills, the runtime's own folders). The
- * deleted chats, closed too and with nothing open in them, are by the folder
- * their own are in (`deleted`), since there can be thousands.
+ * sent, its handoff notes, the skills, the runtime's own folders).
  * A walk the app runs for the agent with nothing else to hold it (`du`'s,
  * and `rg`'s on Windows) leaves out a path whose deepest holder is closed,
  * and goes on through it to what is open.
  */
 export function appDataBounds(layout: Pick<WorkspaceFsLayout, "rules">): {
   closed: string[];
-  deleted: Map<string, ChatId[]>;
   open: string[];
 } {
   const closed = layout.rules.rules
-    .filter((rule) => rule.appData && rule.deletedChat === undefined)
+    .filter((rule) => rule.appData)
     .map((rule) => realHostPath(rule.path));
-  const deletedIn = new Map<string, ChatId[]>();
-  for (const { deletedChat, path } of layout.rules.rules) {
-    if (deletedChat !== undefined) {
-      const folder = nodePath.dirname(path);
-      const chats = deletedIn.get(folder) ?? [];
-      chats.push(deletedChat);
-      deletedIn.set(folder, chats);
-    }
-  }
   const open = layout.rules.rules
     .filter(
       (rule) =>
@@ -1151,13 +1148,7 @@ export function appDataBounds(layout: Pick<WorkspaceFsLayout, "rules">): {
           hostPathWithin(opened, folder) === null,
       ),
     );
-  return {
-    closed: [...new Set(closed)],
-    deleted: new Map(
-      [...deletedIn].map(([folder, chats]) => [realHostPath(folder), chats]),
-    ),
-    open: [...new Set(open)],
-  };
+  return { closed: [...new Set(closed)], open: [...new Set(open)] };
 }
 
 /** The layout's mounts with every one inside another left to the outer. */

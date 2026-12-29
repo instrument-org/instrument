@@ -965,6 +965,9 @@ const trashProjectFolder = base
     if ("refused" in judged) {
       throw errors.PROTECTED({ message: judged.refused });
     }
+    // The project's chats may have been deleted just before, with a turn or a
+    // server of theirs still at work in the folder.
+    await hostClient().internal.chats.deletedChatsStopped();
     try {
       return {
         journalId: await trashJournaled(judged.folder, { onlyById: true }),

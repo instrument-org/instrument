@@ -427,14 +427,7 @@ export function PaneTabs({
           <PaneTabMenu
             isChosen={menuTab.id === chosenId}
             onClose={onClose}
-            onDelete={(chat) => {
-              const tabId = menuTab.id;
-              deleteChat(chat, {
-                onDeleted: () => {
-                  onClose(tabId);
-                },
-              });
-            }}
+            onDelete={deleteChat}
             onDuplicate={onDuplicate}
             onRename={() => {
               const key = menuTab.id;
@@ -709,13 +702,7 @@ export function OneTabMenu({
     <PaneTabMenu
       isChosen
       onClose={onClose}
-      onDelete={(chat) => {
-        deleteChat(chat, {
-          onDeleted: () => {
-            onClose(tab.id);
-          },
-        });
-      }}
+      onDelete={deleteChat}
       onDuplicate={onDuplicate}
       onRename={() => {
         askChatHead(tab.id, "rename");

@@ -2,20 +2,17 @@ import { err, type Result, ResultAsync } from "neverthrow";
 import fs from "node:fs";
 import path from "node:path";
 
-import { AbsolutePathSchema } from "../schemas/paths";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { TypedError } from "./errors";
 import { chatReadProblem } from "./chat/chats";
-import { pathExists } from "./path-exists";
 import {
   chatSessionIn,
   chatsDir,
-  forgetChat,
+  isLeftOut,
   sessionOfChat,
 } from "./record-folders";
-import { workspacePlaces } from "./workspace-places";
+import { removeChatFolders, type RemovalServices } from "./remove-chat-folders";
 import { type Workspace } from "./workspace";
-import { type WorkspaceTrash } from "./workspace-trash";
 
 interface InvalidChatFolder {
   /** The folder's name under `chats/`. */
@@ -43,6 +40,10 @@ export async function listInvalidChatFolders(
   const root = chatsDir();
   const invalid: InvalidChatFolder[] = [];
   for (const name of await listDirs(root)) {
+    // One on its way out is no trouble to show.
+    if (isLeftOut(name)) {
+      continue;
+    }
     const id = ChatIdSchema.safeParse(name);
     if (!id.success) {
       invalid.push({ name, reason: REASONS["bad-name"] });
@@ -67,14 +68,16 @@ export async function listInvalidChatFolders(
 
 /**
  * Sends one folder the scan reports to the OS trash, with the work folder of
- * the same name where there is one. Only a name the scan reports right now is
+ * the same name where there is one, and takes it out of the workspace folder,
+ * which would bring it back. Only a name the scan reports right now is
  * taken, which keeps a chat the list can show, and any path out of `chats/`,
- * out of reach. A chat leaves the index once its folder is gone.
+ * out of reach. One that will not go yet is out of the list all the same, and
+ * goes at a later try (`remove-deleted-chats.ts`).
  */
 export async function trashInvalidChatFolder(
   workspace: Workspace,
   name: string,
-  trash: Pick<WorkspaceTrash, "move">,
+  services: RemovalServices,
 ): Promise<Result<void, TypedError.FileSystem | TypedError.Parse>> {
   const invalid = await listInvalidChatFolders(workspace);
   if (!invalid.some((folder) => folder.name === name)) {
@@ -82,18 +85,13 @@ export async function trashInvalidChatFolder(
       new TypedError.Parse(`Not a chat folder the app cannot read: ${name}`),
     );
   }
-  const recordId = ChatIdSchema.safeParse(name);
   return ResultAsync.fromPromise(
     (async () => {
-      const work = AbsolutePathSchema.parse(
-        path.join(workspacePlaces().workFoldersDir, name),
-      );
-      if (await pathExists(work)) {
-        await trash.move(work);
-      }
-      await trash.move(AbsolutePathSchema.parse(path.join(chatsDir(), name)));
-      if (recordId.success) {
-        forgetChat(recordId.data);
+      const removed = await removeChatFolders(name, services, {
+        toTrash: true,
+      });
+      if (removed === "changed") {
+        throw new Error("Something new came into the folder.");
       }
     })(),
     (error) =>

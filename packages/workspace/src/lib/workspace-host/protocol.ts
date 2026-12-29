@@ -16,7 +16,7 @@ import type { notePageDownload } from "../chat/page-downloads";
 import type { MediaSession } from "../chat/sign-in-wake";
 import type { SignInPages } from "../apps/sign-in-pages";
 import type { ReportUnseenError } from "../reporter";
-import type { CopyStatus } from "../local-records/copier-protocol";
+import type { CopyStatus, Removed } from "../local-records/copier-protocol";
 import type { TakenIn } from "../local-records/records-copy";
 import type { ViewRule } from "../refused-files";
 import type { ProxyRoute } from "../system-proxy";
@@ -93,7 +93,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 42;
+export const HOST_PROTOCOL_VERSION = 43;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -571,6 +571,7 @@ const personDataRows = {
   approximateLocation: "call",
   bookmarks: { change: "call", list: "call" },
   browserHasSiteData: "call",
+  onChatRemoved: "call",
   readBrowserSites: "call",
   readPersonHistory: "call",
 } as const satisfies RowTable<PersonDataService>;
@@ -661,11 +662,15 @@ export interface CopierService {
   judged(chat: string, stays: boolean): Promise<void>;
   /** Asks the copier to look at the workspace folder. */
   look(): Promise<void>;
+  /** Takes in what the workspace folder has of one chat, as far as it can be read now (`lookAt`). */
+  lookAt(chat: string): Promise<void>;
   /** Settles once the copier has looked at the workspace folder once. */
   lookedOnce(): Promise<void>;
   /** Each list of chat files, any device's, the copier took in or set aside (`onChatFiles`). */
   chatFiles(signal: AbortSignal): Promise<AsyncIterable<string[]>>;
   ownReady(file: string, waitMs: number): Promise<void>;
+  /** Takes a chat being removed out of the workspace folder for good (`removeForGood`). */
+  removeForGood(chat: string): Promise<Removed>;
   /** Answers once the copier has nothing waiting; for tests. */
   settled(): Promise<void>;
   /** The copier's status as it last said it, where it has, then each it says. */
@@ -822,9 +827,11 @@ export const MAIN_ROWS = {
       heldChats: "stream",
       judged: "call",
       look: "call",
+      lookAt: "call",
       lookedOnce: "call",
       chatFiles: "stream",
       ownReady: "call",
+      removeForGood: "call",
       settled: "call",
       statuses: "stream",
       takeIn: "call",
@@ -924,8 +931,10 @@ export const WHY_IN_MAIN = {
   "services.copier.heldChats": "shared-limit",
   "services.copier.judged": "shared-limit",
   "services.copier.look": "shared-limit",
+  "services.copier.lookAt": "shared-limit",
   "services.copier.lookedOnce": "shared-limit",
   "services.copier.ownReady": "shared-limit",
+  "services.copier.removeForGood": "shared-limit",
   "services.copier.settled": "shared-limit",
   "services.copier.statuses": "shared-limit",
   "services.copier.takeIn": "shared-limit",
@@ -956,6 +965,7 @@ export const WHY_IN_MAIN = {
   "services.personData.bookmarks.change": "main-store",
   "services.personData.bookmarks.list": "main-store",
   "services.personData.browserHasSiteData": "electron",
+  "services.personData.onChatRemoved": "main-store",
   "services.personData.readBrowserSites": "electron",
   "services.personData.readPersonHistory": "main-store",
   "services.preferences.appSettings.list": "main-store",

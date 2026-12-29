@@ -1,6 +1,7 @@
 import { type PersonDataService } from "@instrument-org/workspace/workspace-host-protocol";
 
 import { agentBookmarks } from "@/electron-main/bookmarks/agent-bookmarks";
+import { removeChatBookmarks } from "@/electron-main/bookmarks/remove-chat-bookmarks";
 import {
   browserHasSiteData,
   browserSites,
@@ -15,6 +16,7 @@ export function personDataService(): Required<PersonDataService> {
     bookmarks: agentBookmarks,
     readBrowserSites: browserSites,
     browserHasSiteData,
+    onChatRemoved: removeChatBookmarks,
     readPersonHistory: async (range) => personHistory(range),
   };
 }

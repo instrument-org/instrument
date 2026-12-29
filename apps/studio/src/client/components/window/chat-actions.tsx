@@ -4,7 +4,7 @@ import { osConventions } from "@/client/lib/utils";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { feedbackReport } from "@/client/lib/problem-reports";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { rpcClient } from "@/client/rpc/client";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { safe } from "@orpc/client";
 import { ArchiveIcon } from "@phosphor-icons/react/Archive";
@@ -23,10 +23,8 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { toast } from "@/client/lib/toast";
-import {
-  newBookmarkPlace,
-  removeChatBookmarkOps,
-} from "@/client/bookmarks/edit";
+import { newBookmarkPlace } from "@/client/bookmarks/edit";
+import { chatOfBookmark, removeChatBookmarkOps } from "@/shared/chat-bookmarks";
 import {
   applyBookmarkOpsAtom,
   bookmarkedChatsAtom,
@@ -34,7 +32,7 @@ import {
   lastBookmarkFolderAtom,
 } from "@/client/bookmarks/store";
 import { type Bookmarks } from "@/shared/bookmarks";
-import { chatAddressOf, instrumentLinkOf } from "@instrument-org/shared";
+import { chatAddressOf } from "@instrument-org/shared";
 import { answerCommands } from "@/client/lib/keyboard-place";
 import { useAtomValue, useStore } from "jotai";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -396,10 +394,7 @@ export function useChatBookmarkChord(
 
 /** The first bookmark of a chat's address, if it is kept. */
 function chatBookmarkOf(state: Bookmarks, chat: ChatId) {
-  return state.bookmarks.find((bookmark) => {
-    const link = instrumentLinkOf(bookmark.url);
-    return link?.kind === "chat" && link.name === chat;
-  });
+  return state.bookmarks.find((bookmark) => chatOfBookmark(bookmark) === chat);
 }
 
 /**
@@ -446,35 +441,4 @@ export function setArchived(
       );
     },
   );
-}
-
-/**
- * The chats this window put in the trash, by id: one gone for any other
- * reason (deleted on another computer, in another window) is what its tab
- * says went.
- */
-export const trashedHere = new Set<ChatId>();
-
-/**
- * Puts a chat in the trash with every task it started, as Delete does: the
- * row leaves the list at once and stays out until the list has it gone, and
- * the chat's session is no longer read. Answers what puts it back
- * (`chats.putBack`), or null when it can't come back. Throws where the
- * trash refused it, the row back in the list.
- */
-export async function trashChat(queryClient: QueryClient, id: ChatId) {
-  trashedHere.add(id);
-  const painting = paintChatRow(queryClient, id, "gone");
-  let trashed: RPCOutput["workspace"]["chats"]["trash"];
-  try {
-    trashed = await rpcClient.workspace.chats.trash.call({ id });
-  } catch (error) {
-    painting.failed();
-    throw error;
-  }
-  painting.landed(trashed.at);
-  queryClient.removeQueries({
-    queryKey: rpcClient.workspace.chats.session.queryKey({ input: { id } }),
-  });
-  return { putBack: trashed.putBack };
 }

@@ -79,7 +79,7 @@ const start = {
    * in the workspace's chats folder as its device, and answers each error
    * it meets as it goes, as it crosses (`toWireError`).
    */
-  startRecordArrivals: base.handler(async function* ({ signal }) {
+  startRecordArrivals: base.handler(async function* ({ context, signal }) {
     const errors = new EventPublisher<{ error: WireError }>();
     const heard = errors.subscribe("error", { signal });
     const { chatsDir, deviceId } = workspacePlaces();
@@ -89,6 +89,7 @@ const start = {
       onError: (error) => {
         errors.publish("error", toWireError(error));
       },
+      services: context.services,
     });
     yield* heard;
   }),

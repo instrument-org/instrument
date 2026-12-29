@@ -1,6 +1,7 @@
 import type { ApproximateLocation } from "../schemas/approximate-location";
 import type { AgentBookmarks } from "../schemas/bookmark-change";
 import type { BrowserSiteRead } from "../schemas/browser-site";
+import type { ChatId } from "../schemas/chat-id";
 import type { HistoryAction } from "./actions/schema";
 
 /** What the app knows of the person: their bookmarks, history, sites and location. */
@@ -42,4 +43,10 @@ export interface PersonData {
    * workspace.
    */
   browserHasSiteData?: (addresses: readonly string[]) => Promise<boolean>;
+  /**
+   * Takes away what the app keeps elsewhere that leads to a chat being
+   * removed for good, its bookmarks. Told again where it throws. Absent where
+   * no app is behind the workspace.
+   */
+  onChatRemoved?: (chat: ChatId) => Promise<void>;
 }

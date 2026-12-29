@@ -101,6 +101,7 @@ import {
 } from "../records/blobs";
 import { workspaceLayout } from "../workspace-layout";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import { deletingServices } from "../../test/helpers/stopping-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { NO_MODELS } from "../../test/helpers/no-models";
@@ -2488,6 +2489,7 @@ describe("liveChatRows", () => {
     const arrivals = await startRecordArrivals({
       chatsDir: places.chatsDir,
       device: places.deviceId,
+      services: deletingServices(),
     });
     const removed: string[] = [];
     const unsubscribe = publisher.subscribe("record.changed", (change) => {

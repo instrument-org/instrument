@@ -7,7 +7,6 @@ import { type Session } from "../../schemas/session";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { chatAttachmentsDir } from "../chat-dir-utils";
-import { chatGone } from "../chat-gone";
 import { ChatReads } from "../chat-reads";
 import {
   chatModelChoice,
@@ -19,13 +18,16 @@ import { ChatWrites } from "../chat-writes";
 import { TypedError } from "../errors";
 import { copyHandoffNotes } from "../handoff-notes";
 import {
-  forgetChatPermissions,
   readChatPermissions,
   updateChatPermissions,
 } from "../permissions/rules";
 import { chatDir, sessionOfChat } from "../record-folders";
 import { BLOBS_FOLDER_NAME, blobPath, isBlobName } from "../records/blobs";
-import { writingChatRecords } from "../records/chat-records";
+import { recordRemoved } from "../record-changes";
+import {
+  removeChatFolders,
+  type RemovalServices,
+} from "../remove-chat-folders";
 import { report } from "../reporter";
 import { chatPlaces } from "./chat-places";
 import { ensureChat } from "./chat-records";
@@ -49,10 +51,12 @@ import { type ModelAccess } from "../model-access/model-access";
 export async function branchChat({
   chatId,
   models,
+  personData,
+  trash,
   upTo,
   version,
   workspace,
-}: {
+}: RemovalServices & {
   chatId: ChatId;
   models: ModelAccess;
   /** The last message the branch carries: the end of the reply it was started from. */
@@ -176,31 +180,27 @@ export async function branchChat({
     // A branch that stopped partway is a chat the person never saw whole,
     // so none of it stays, and what stopped it is what the caller hears
     // whether or not the removal went through.
-    await removeUnfinishedChat(branch).catch((unremoved: unknown) => {
-      report(unremoved);
-    });
+    await removeUnfinishedChat(branch, { personData, trash }).catch(report);
     throw error;
   }
   return branch;
 }
 
 /**
- * Removes a chat that was never finished being made: its records are deleted
+ * Removes a chat that was never finished being made, from the workspace
+ * folder too, where the copier may have sent some of it: its records are deleted
  * outright rather than put in the trash, where the person would find part of
- * a conversation, and this computer forgets what it was allowed. It has no
- * work folder yet, since no command has run in it.
+ * a conversation.
  */
-export async function removeUnfinishedChat(chatId: ChatId): Promise<void> {
-  const records = chatDir(chatId);
-  // Nothing more is written to it until the index has forgotten it: an
-  // append landing after its folder went would make the folder again.
-  const release = await writingChatRecords()?.refuse(chatId);
-  try {
-    await fs.rm(records, { force: true, recursive: true });
-    await forgetChatPermissions(chatId);
-    await chatGone(chatId);
-  } finally {
-    release?.();
+export async function removeUnfinishedChat(
+  chatId: ChatId,
+  services: RemovalServices,
+): Promise<void> {
+  const removed = await removeChatFolders(chatId, services);
+  recordRemoved(chatId);
+  if (removed !== "gone") {
+    // Its note has the next launch, or the next sweep, finish it.
+    report(new Error("An unfinished chat could not be removed yet"));
   }
 }
 

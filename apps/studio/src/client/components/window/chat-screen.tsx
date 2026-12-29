@@ -36,7 +36,8 @@ import {
 
 import { AskPills } from "./ask-pills";
 import { useGroupTab } from "./group-tab";
-import { trashedHere } from "./chat-actions";
+import { chatsLeft, isKnownDeleted } from "@/client/atoms/deleted-chats";
+import { wasRestored } from "./restored-tabs";
 import { chatListOptions } from "./chat-list-query";
 import { ChatsStopped } from "./chats-stopped";
 import { ChatLoadingScreen } from "./chat-loading";
@@ -148,19 +149,26 @@ export function ChatScreen(props: ChatScreenProps) {
       wasHere.current = { title: listedTitle ?? wasHere.current?.title };
     }
   }, [sessionId, listedTitle]);
-  // A chat that was open here and was deleted elsewhere (on another
-  // computer, in another window) goes as a delete here takes it: its tab
-  // closes and a toast says so. Nothing here can put it back.
+  // A chat whose folder went with nothing saying it was deleted (an older
+  // build on another computer moved it to the Trash) goes as a deleted one
+  // does (`useDeletedChatTabs`): its tab closes, and a toast says so where it
+  // was open. So does a tab that came back on a chat gone since it closed.
+  // One the person just opened says the chat is gone.
+  const tabId = useGroupTab()?.id;
   const goneElsewhere = useEffectEvent(() => {
     const was = wasHere.current;
-    if (!isGone || was === undefined || trashedHere.has(props.chatId)) {
+    if (!isGone || (was === undefined && !wasRestored(tabId))) {
       return;
     }
     wasHere.current = undefined;
-    toast(
-      "The chat was deleted",
-      aboutChat(was.title && stripMarkdown(was.title)),
-    );
+    // Said once where the window has the chat in two tabs.
+    if (was && !isKnownDeleted(props.chatId)) {
+      toast(
+        "The chat was deleted",
+        aboutChat(was.title && stripMarkdown(was.title)),
+      );
+    }
+    chatsLeft([props.chatId], "gone");
     props.onGone();
   });
   useEffect(() => {

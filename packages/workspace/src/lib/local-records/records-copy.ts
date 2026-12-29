@@ -13,6 +13,7 @@ import {
   placeholderFileSize,
   placeholderOf,
 } from "../workspace-files";
+import { type Removed } from "./copier-protocol";
 import { FolderGate, FolderHeldUpError } from "./folder-gate";
 import {
   rowsInMemory,
@@ -113,6 +114,12 @@ export interface CopiedLayout {
    * lists it.
    */
   isHeld?(group: string): boolean;
+  /**
+   * Told the folder no longer lists some group, before any group's local copy
+   * is moved aside or kept for it, so whatever makes `isHeld` say otherwise can be
+   * read first.
+   */
+  goneFromFolder?(): Promise<void>;
   /**
    * Whether a group stays in the local copy whatever the folder lists of it:
    * every file the folder lacks is sent, other devices' included.
@@ -793,6 +800,87 @@ export class RecordsCopy implements DevicesCopy {
       await this.#forgetUnlisted(group);
       return true;
     });
+  }
+
+  /**
+   * Takes a group out of the workspace folder for good, and forgets what was
+   * sent and taken in of it: a chat being removed, which the layout passes
+   * over (`passesOver`), so nothing of it is taken in or sent meanwhile. A
+   * file with a line the local copy does not have answers `changed`, with
+   * the group still there, since what the line says may keep it: another
+   * device's is taken in by the next look, and what another build of this
+   * device's wrote is set aside here now, which only sending does otherwise.
+   * Anything else in the group's folder goes with it, unread.
+   */
+  removeForGood(group: string): Promise<Removed> {
+    return this.#enqueue(async () => {
+      if (this.#gate.isShut) {
+        return "later";
+      }
+      const isThere = await this.#workspaceIsThere();
+      const there = isThere ? await this.#folderHas(this.folderDir) : isThere;
+      if (!there) {
+        // Nothing to take it out of, unless it was there before.
+        return there === false &&
+          !this.#positions.hasUnder(`${group}/`) &&
+          !this.#takenIn.hasUnder(`${group}/`)
+          ? "gone"
+          : "later";
+      }
+      const dir = this.folderPath(group);
+      const isListed = await this.#folderHas(dir);
+      const names = isListed ? await this.#folderNames(dir, true) : [];
+      if (isListed === undefined || names === undefined) {
+        return "later";
+      }
+      for (const name of names) {
+        const file = path.posix.join(group, name);
+        const found = this.#kindOf(file);
+        if (found === undefined || (found.kind.mode ?? "lines") !== "lines") {
+          continue;
+        }
+        const stats = await this.#folderStat(this.folderPath(file));
+        if (!stats?.isFile() || (await this.#hadHere(file, stats))) {
+          continue;
+        }
+        if (this.#keptNow(file, stats)) {
+          void this.#fetch(file);
+          return "later";
+        }
+        // What was sent and taken in is forgotten with `workspace.db`.
+        const mine = await readIfThere(this.localPath(file));
+        const theirs = await this.#folderRead(this.folderPath(file));
+        if (linesMissing(wholeLines(theirs), mine ? [mine] : []).length > 0) {
+          if (mine && this.#isOwnFile(found.group, found.kind, found.name)) {
+            await this.#diverged(
+              file,
+              found.kind,
+              found.name,
+              wholeLines(mine),
+              theirs,
+            );
+          }
+          return "changed";
+        }
+      }
+      await this.#inFolder(dir, () =>
+        fs.promises.rm(dir, { force: true, recursive: true }),
+      );
+      this.#positions.deleteUnder(`${group}/`);
+      this.#takenIn.deleteUnder(`${group}/`);
+      this.#forgetNotDownloaded(group);
+      await this.#forgetUnlisted(group);
+      return "gone";
+    });
+  }
+
+  /** Whether the folder was sent every line of one of this device's files. */
+  async isSent(file: string): Promise<boolean> {
+    // A new file is empty until its first line, and a crash can leave half of one.
+    const lines = wholeLength(
+      (await readIfThere(this.localPath(file))) ?? new Uint8Array(),
+    );
+    return lines === (this.#positions.get(file)?.size ?? 0);
   }
 
   /**
@@ -1791,7 +1879,7 @@ export class RecordsCopy implements DevicesCopy {
     const arriving = new Set(await this.#layout.arriving?.());
     /** The groups the folder is known to have had, and those of them it no longer lists. */
     let known = 0;
-    const gone: string[] = [];
+    let gone: string[] = [];
     for (const group of new Set([
       ...((await namesIn(this.localDir)) ?? []),
       ...arriving,
@@ -1826,6 +1914,24 @@ export class RecordsCopy implements DevicesCopy {
         known += 1;
         gone.push(group);
       }
+    }
+    if (gone.length > 0 && this.#layout.goneFromFolder) {
+      await this.#layout.goneFromFolder();
+      const unexplained: string[] = [];
+      for (const group of gone) {
+        if (
+          !this.#layout.isHeld?.(group) &&
+          (await this.#folderHas(this.folderPath(group))) === false
+        ) {
+          unexplained.push(group);
+        }
+      }
+      // Asked again, since the folder can have gone or come back meanwhile.
+      if ((await this.#workspaceIsThere()) !== true) {
+        return;
+      }
+      known -= gone.length - unexplained.length;
+      gone = unexplained;
     }
     if (this.#unlistedDir !== undefined && isMostOf(gone.length, known)) {
       await this.#noteUnlisted(gone);
@@ -1883,6 +1989,8 @@ export class RecordsCopy implements DevicesCopy {
       if (
         moved &&
         this.#layout.isGroup(group) &&
+        !this.#layout.passesOver?.(group) &&
+        !this.#layout.isHeld?.(group) &&
         this.#now() - moved.mtimeMs < GOING_MS
       ) {
         lately.push(group);

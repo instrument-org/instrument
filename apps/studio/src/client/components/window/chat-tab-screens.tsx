@@ -74,9 +74,6 @@ function ChatTabHead({ chatId }: { chatId: ChatId }) {
       onArchived={() => {
         groupTab?.close();
       }}
-      onDeleted={() => {
-        groupTab?.close();
-      }}
       onNewProject={(name) => {
         shell.onNewProject(chatId, name);
       }}

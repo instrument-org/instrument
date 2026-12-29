@@ -2464,14 +2464,18 @@ const steps = base
       taken: z.array(z.number()).optional(),
     }),
   )
-  .output(z.array(AppStepSchema).optional())
+  .output(z.array(AppStepSchema).nullable())
   .handler(async ({ input, signal }) => {
     const states = await appSteps(
       input.slug,
       signal ?? AbortSignal.timeout(60_000),
       new Set(input.taken),
     );
-    return states?.map(({ index, state, step }) => {
+    // A query may not answer with undefined.
+    if (states === undefined) {
+      return null;
+    }
+    return states.map(({ index, state, step }) => {
       const { action } = step;
       const shown =
         action === undefined

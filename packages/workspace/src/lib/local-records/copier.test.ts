@@ -240,20 +240,22 @@ describe("requesting a download", () => {
     write(file, "one\n");
     let isHere = false;
     const request = vi.fn(() => {
-      if (request.mock.calls.length === 1) {
-        // What the first request brings changes again before the next stat.
-        setTimeout(() => {
-          write(file, "one\ntwo\n");
-        }, 100);
-      } else {
-        isHere = true;
-      }
+      isHere = request.mock.calls.length > 1;
       return Promise.resolve();
+    });
+    // What the first request brings changes again between the first stat and
+    // the next: written as the first is read, since the stats are real while
+    // the clock is not.
+    const isKept = vi.fn(() => {
+      if (isKept.mock.calls.length === 1) {
+        write(file, "one\ntwo\n");
+      }
+      return !isHere;
     });
     let isDone = false;
     const downloading = requestDownload(
       request,
-      () => !isHere,
+      isKept,
     )(file).then(() => {
       isDone = true;
     });

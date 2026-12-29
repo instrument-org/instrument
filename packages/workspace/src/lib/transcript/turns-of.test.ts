@@ -3329,3 +3329,10 @@ it("shows the first few sites a search came back from, each once", () => {
     ]),
   ).toEqual(["docs.zendesk.com", "front.com", "g2.com"]);
 });
+
+it("takes two people's pages on one host's domain for two sites", () => {
+  expect(firstSearched(["ana.github.io", "ben.github.io"])).toEqual([
+    "ana.github.io",
+    "ben.github.io",
+  ]);
+});

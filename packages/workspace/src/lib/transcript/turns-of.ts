@@ -1,5 +1,6 @@
 import { type ChatMessageSent } from "../../schemas/chat-message-sent";
 import { isEqual, unique as uniqueBy } from "radashi";
+import { getDomain } from "tldts";
 
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
@@ -7,7 +8,6 @@ import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { type StoreId } from "../../schemas/store-id";
 import { askedOnCard } from "../../tools/connect-app-output";
 import { isSameRow } from "../apps/card-row";
-import { siteOf } from "../apps/same-site";
 import { chooseAnswer, chooseInReply } from "../choose-call";
 import { MID_TURN_NOTE } from "../chat/mid-turn";
 import {
@@ -466,9 +466,16 @@ function sitesWorkedOn(rows: readonly ActivityRow[]): string[] {
 /** How many of the sites a search came back from or a read reached a line shows. */
 const SEARCHED_SHOWN = 3;
 
-/** The hosts of the first few sites among `hosts`, which searches and reads fill by the dozen. */
+/**
+ * The hosts of the first few sites among `hosts`, which searches and reads
+ * fill by the dozen. A site is what the window's row of icons takes for one:
+ * its registrable domain, where `someone.github.io` is a site of its own.
+ */
 export function firstSearched(hosts: readonly string[]): string[] {
-  return uniqueBy(hosts, siteOf).slice(0, SEARCHED_SHOWN);
+  return uniqueBy(
+    hosts,
+    (host) => getDomain(host, { allowPrivateDomains: true }) ?? host,
+  ).slice(0, SEARCHED_SHOWN);
 }
 
 /** The person's files the messages' calls named or changed. */

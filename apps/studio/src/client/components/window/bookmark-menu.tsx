@@ -154,9 +154,7 @@ export function BookmarkContextMenu({
   const placesOf = useWindowPlaces();
   const outside = useAddressOutside()(bookmark.url);
   const [isEditing, setEditing] = useState(false);
-  // The editor asked for is opened as the menu closes: a dialog opened
-  // while the menu still holds the keyboard loses it at once.
-  const editing = useRef(false);
+  const afterMenu = useAfterMenu();
   const copyable = copyableOfAddress(bookmark.url);
   return (
     <>
@@ -164,13 +162,7 @@ export function BookmarkContextMenu({
         <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
         <ContextMenuContent
           className="min-w-52"
-          onCloseAutoFocus={(event) => {
-            if (editing.current) {
-              editing.current = false;
-              event.preventDefault();
-              setEditing(true);
-            }
-          }}
+          onCloseAutoFocus={afterMenu.onCloseAutoFocus}
         >
           <ContextMenuItem
             onClick={() => {
@@ -199,7 +191,9 @@ export function BookmarkContextMenu({
           )}
           <ContextMenuItem
             onClick={() => {
-              editing.current = true;
+              afterMenu.open(() => {
+                setEditing(true);
+              });
             }}
           >
             <PencilSimpleIcon className="size-4" />
@@ -224,7 +218,13 @@ export function BookmarkContextMenu({
             <span>Remove Bookmark</span>
           </ContextMenuItem>
           <ContextMenuSeparator />
-          {onNewFolder && <NewFolderItem onSelect={onNewFolder} />}
+          {onNewFolder && (
+            <NewFolderItem
+              onSelect={() => {
+                afterMenu.open(onNewFolder);
+              }}
+            />
+          )}
           <ManageBookmarksItem />
           <ContextMenuSeparator />
           <ShowBookmarksBarItem />
@@ -297,6 +297,53 @@ export function MoveToItems({
         ))}
       </SubContent>
     </Sub>
+  );
+}
+
+/**
+ * Opens a dialog a menu's item asks for once the menu has closed: an open
+ * menu takes the keyboard back from a dialog opened over it, so its field
+ * would never have it. The menu's content takes `onCloseAutoFocus`.
+ */
+export function useAfterMenu() {
+  const asked = useRef<(() => void) | null>(null);
+  return {
+    onCloseAutoFocus: (event: Event) => {
+      const open = asked.current;
+      if (open) {
+        asked.current = null;
+        event.preventDefault();
+        open();
+      }
+    },
+    open: (open: () => void) => {
+      asked.current = open;
+    },
+  };
+}
+
+/** The menu over the bookmarks bar itself, on the window and in the side panel. */
+export function BookmarksBarMenuContent({
+  onNewFolder,
+}: {
+  /** Makes a folder at the bar's end. */
+  onNewFolder: () => void;
+}) {
+  const afterMenu = useAfterMenu();
+  return (
+    <ContextMenuContent
+      className="min-w-52"
+      onCloseAutoFocus={afterMenu.onCloseAutoFocus}
+    >
+      <NewFolderItem
+        onSelect={() => {
+          afterMenu.open(onNewFolder);
+        }}
+      />
+      <ManageBookmarksItem />
+      <ContextMenuSeparator />
+      <ShowBookmarksBarItem />
+    </ContextMenuContent>
   );
 }
 

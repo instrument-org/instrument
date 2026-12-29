@@ -130,9 +130,7 @@ import {
   BookmarkContextMenu,
   bookmarkClicks,
   folderClicks,
-  ManageBookmarksItem,
-  NewFolderItem,
-  ShowBookmarksBarItem,
+  BookmarksBarMenuContent,
   useAddressOutside,
 } from "./bookmark-menu";
 import { bookmarkName, hostOf } from "./bookmark-edits";
@@ -2673,16 +2671,11 @@ function BookmarkTree({
                       <Count count={row.count} />
                     </button>
                   </ContextMenuTrigger>
-                  <ContextMenuContent className="min-w-52">
-                    <NewFolderItem
-                      onSelect={() => {
-                        setNaming({ kind: "folder" });
-                      }}
-                    />
-                    <ManageBookmarksItem />
-                    <ContextMenuSeparator />
-                    <ShowBookmarksBarItem />
-                  </ContextMenuContent>
+                  <BookmarksBarMenuContent
+                    onNewFolder={() => {
+                      setNaming({ kind: "folder" });
+                    }}
+                  />
                 </ContextMenu>
               );
             }

@@ -59,6 +59,7 @@ import {
   folderClicks,
   OpenAllItems,
   useAddressOutside,
+  useAfterMenu,
 } from "./bookmark-menu";
 import { DROP_TONE } from "./drag/tone";
 import { pressBookmark, pressFolder } from "./drag/press-bookmark";
@@ -169,25 +170,19 @@ export function FolderContextMenu({
   onRename: () => void;
 }) {
   const edits = useBookmarkFolders();
-  const renaming = useRef(false);
+  const afterMenu = useAfterMenu();
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent
         className="min-w-52"
-        onCloseAutoFocus={(event) => {
-          if (renaming.current) {
-            renaming.current = false;
-            event.preventDefault();
-            onRename();
-          }
-        }}
+        onCloseAutoFocus={afterMenu.onCloseAutoFocus}
       >
         <OpenAllItems of={folder.id} />
         <ContextMenuSeparator />
         <ContextMenuItem
           onClick={() => {
-            renaming.current = true;
+            afterMenu.open(onRename);
           }}
         >
           <PencilSimpleIcon className="size-4" />
@@ -202,7 +197,11 @@ export function FolderContextMenu({
           <span>Delete</span>
         </ContextMenuItem>
         <ContextMenuSeparator />
-        <NewFolderItem onSelect={onNewFolder} />
+        <NewFolderItem
+          onSelect={() => {
+            afterMenu.open(onNewFolder);
+          }}
+        />
         <ManageBookmarksItem />
         <ContextMenuSeparator />
         <ShowBookmarksBarItem />

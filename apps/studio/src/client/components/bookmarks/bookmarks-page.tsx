@@ -57,6 +57,7 @@ import {
   bookmarkClicks,
   folderClicks,
   MoveToItems,
+  useAfterMenu,
 } from "@/client/components/window/bookmark-menu";
 import {
   pressBookmark,
@@ -144,6 +145,7 @@ export function BookmarksPage({
   const placesOf = useWindowPlaces();
   const openAll = useOpenAllBookmarks();
   const list = useRef<HTMLDivElement>(null);
+  const afterMenu = useAfterMenu();
 
   const select = (next: Selection) => {
     setSelection(next);
@@ -357,7 +359,9 @@ export function BookmarksPage({
             {
               label: row.kind === "folder" ? "Rename…" : "Edit…",
               run: () => {
-                edit(row);
+                afterMenu.open(() => {
+                  edit(row);
+                });
               },
             },
           ]
@@ -553,35 +557,38 @@ export function BookmarksPage({
         <PageMenu
           isSearch={isSearch}
           onAddBookmark={() => {
-            setEditing({
-              bookmark: {
-                id: crypto.randomUUID(),
-                order: 0,
-                title: "",
-                url: "",
-              },
-              isNew: true,
-              kind: "bookmark",
+            afterMenu.open(() => {
+              setEditing({
+                bookmark: {
+                  id: crypto.randomUUID(),
+                  order: 0,
+                  title: "",
+                  url: "",
+                },
+                isNew: true,
+                kind: "bookmark",
+              });
             });
           }}
           onAddFolder={() => {
             // Into the folder picked, or beside the bookmark picked, as a
             // browser's manager adds one.
             const row = picked.at(-1);
-            setEditing({
-              initialPlace:
-                row?.kind === "folder"
-                  ? row.folder.id
-                  : row?.kind === "root"
-                    ? OTHER_ROOT
-                    : row
-                      ? keyOfPlace(
-                          placeOf(store.get(bookmarksStateAtom), row.bookmark),
-                        )
-                      : undefined,
-              kind: "newFolder",
+            const initialPlace =
+              row?.kind === "folder"
+                ? row.folder.id
+                : row?.kind === "root"
+                  ? OTHER_ROOT
+                  : row
+                    ? keyOfPlace(
+                        placeOf(store.get(bookmarksStateAtom), row.bookmark),
+                      )
+                    : undefined;
+            afterMenu.open(() => {
+              setEditing({ initialPlace, kind: "newFolder" });
             });
           }}
+          onCloseAutoFocus={afterMenu.onCloseAutoFocus}
           onSort={() => {
             void apply(sortByNameOps(store.get(bookmarksStateAtom)));
             toast.success("Sorted by name");
@@ -654,6 +661,7 @@ export function BookmarksPage({
                 isSearch={isSearch}
                 key={`${row.id}${row.kind === "bookmark" && row.folder ? ":in" : ""}`}
                 menu={menuOf(row)}
+                onMenuCloseAutoFocus={afterMenu.onCloseAutoFocus}
                 middleClick={middleClickOf(row)}
                 onClick={(event) => {
                   setFocusId(row.id);
@@ -753,11 +761,13 @@ function PageMenu({
   isSearch,
   onAddBookmark,
   onAddFolder,
+  onCloseAutoFocus,
   onSort,
 }: {
   isSearch: boolean;
   onAddBookmark: () => void;
   onAddFolder: () => void;
+  onCloseAutoFocus: (event: Event) => void;
   onSort: () => void;
 }) {
   return (
@@ -773,7 +783,11 @@ function PageMenu({
           </button>
         </DropdownMenuTrigger>
       </ToolbarTooltip>
-      <DropdownMenuContent align="start" className="w-52">
+      <DropdownMenuContent
+        align="start"
+        className="w-52"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DropdownMenuItem disabled={isSearch} onSelect={onSort}>
           Sort by Name
         </DropdownMenuItem>
@@ -819,6 +833,7 @@ function OutlineRowView({
   middleClick,
   onClick,
   onMenu,
+  onMenuCloseAutoFocus,
   onOpen,
   onPointerDown,
   onToggle,
@@ -839,6 +854,7 @@ function OutlineRowView({
   onClick: (event: React.MouseEvent) => void;
   /** Its menu is opening, which picks it where it is not picked. */
   onMenu: () => void;
+  onMenuCloseAutoFocus: (event: Event) => void;
   onOpen: () => void;
   onPointerDown: (event: React.PointerEvent<HTMLElement>) => void;
   onToggle: () => void;
@@ -976,13 +992,20 @@ function OutlineRowView({
                 </Button>
               </DropdownMenuTrigger>
             </ToolbarTooltip>
-            <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuContent
+              align="end"
+              className="w-56"
+              onCloseAutoFocus={onMenuCloseAutoFocus}
+            >
               <RowMenu components={dropdownMenuComponents} items={menu} />
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       </ContextMenuTrigger>
-      <ContextMenuContent className="w-56">
+      <ContextMenuContent
+        className="w-56"
+        onCloseAutoFocus={onMenuCloseAutoFocus}
+      >
         <RowMenu components={contextMenuComponents} items={menu} />
       </ContextMenuContent>
     </ContextMenu>

@@ -93,6 +93,10 @@ vi.mock("./window-host-ports", () => ({
 
 const DEVICE = DeviceIdSchema.parse("dev_AAAAAAAA");
 
+// Every test loads the start's code afresh, which takes seconds on a busy
+// computer.
+vi.setConfig({ testTimeout: 30_000 });
+
 /** The start and its quit, afresh for each launch. */
 async function launch() {
   vi.resetModules();

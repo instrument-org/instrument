@@ -1,8 +1,10 @@
+import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { guests } from "@/electron-main/browser-view/guest-registry";
 import { type CaptureContext } from "@instrument-org/shared";
 import {
   buildExceptionEvent,
@@ -230,6 +232,30 @@ describe("registerCrashDiagnostics", () => {
       },
     );
     expect(recordExceptionEvent).toHaveBeenCalledOnce();
+  });
+
+  it("treats a page's popup as a site's page, not a window of the app's", async () => {
+    const { app, emit } = createFakeApp();
+    registerCrashDiagnostics(app);
+    const collectJavaScriptCallStack = vi.fn(() => Promise.resolve(""));
+    const popup = Object.assign(new EventEmitter(), {
+      ...createFakeWebContents("window"),
+      id: 41,
+      mainFrame: { collectJavaScriptCallStack },
+    });
+    emit("web-contents-created", {}, popup);
+    // The fields a record reads; a real `WebContents` needs Electron.
+    guests.track(popup as unknown as Electron.WebContents, "popup");
+
+    popup.emit("unresponsive");
+    await Promise.resolve();
+    expect(collectJavaScriptCallStack).not.toHaveBeenCalled();
+    expect(recordExceptionEvent).not.toHaveBeenCalled();
+
+    emit("render-process-gone", {}, popup, { exitCode: 5, reason: "crashed" });
+    expect(log.error).toHaveBeenCalledWith(
+      "render-process-gone type=window id=41 reason=crashed exitCode=5",
+    );
   });
 
   it("says so when a renderer that already went away crashed", () => {

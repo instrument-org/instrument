@@ -52,7 +52,7 @@ import {
   ownMessages,
   type SessionRef,
 } from "./activity";
-import { chatDigest, markChatUnread } from "./chats";
+import { chatDigest, lookAtTasksOut, markChatUnread } from "./chats";
 import { type LeftRunning } from "./left-running";
 import { latestStepIn } from "./step-label";
 import { appWakeNote } from "../chat-app-changes";
@@ -227,6 +227,11 @@ export function startChatWake(
   // device uses the workspace. All of it runs one step at a time on
   // `previous`, so an ask is answered once.
   onChatArrival((chatId) => {
+    // An arrival can end a task the chat is due, and its wake is a few reads
+    // away: held as on its way, the chat doesn't rest in between.
+    const release = watchedAsks().includes(chatId)
+      ? holdWake(chatId)
+      : undefined;
     previous = previous
       .then(async () => {
         if (!(await otherDeviceUsesWorkspace())) {
@@ -241,7 +246,8 @@ export function startChatWake(
       })
       .catch((error: unknown) => {
         report(error);
-      });
+      })
+      .finally(release);
   });
   // Only what ended before now: a task that ends from here on tells its chat
   // itself.
@@ -277,6 +283,7 @@ export function startChatWake(
     for (const chatId of watchedAsks()) {
       previous = previous
         .then(() => tellOfAsks(chatId, services))
+        .then(() => lookAtTasksOut(services.workspace, chatId))
         .catch((error: unknown) => {
           report(error);
         });

@@ -19,6 +19,7 @@ import { ChatReads } from "../chat-reads";
 import { splitWay } from "../apps/app-ways";
 import { listApps } from "../apps/store";
 import { ChatWrites } from "../chat-writes";
+import { recordChanged } from "../record-changes";
 import { cappedTitle } from "../folder-name";
 import { isUntitledChatSessionTitle } from "../generate-session-title";
 import { type AskState, askStates, movedPastOf } from "./ask-states";
@@ -48,7 +49,12 @@ import {
 } from "./activity";
 import { listChatIds } from "./chat-records";
 import { listChildTasks } from "./children";
-import { deviceAskStates } from "./tasks-elsewhere";
+import {
+  deviceAskStates,
+  isAnyStillDue,
+  type TaskOut,
+  tasksOutOf,
+} from "./tasks-elsewhere";
 import { latestStepIn } from "./step-label";
 import { type NamedFiles, namedFiles } from "./named-files";
 import { type ReplyLink, replyLinks } from "./reply-links";
@@ -204,9 +210,10 @@ export const ChatSchema = z.object({
   /** When anything last happened in it, in ms. */
   updatedAt: z.number(),
   /**
-   * Whether anything of the chat's still moves, by the same rule, whatever
-   * `status` says: a card can wait on the user while a task of its works.
-   * What reads the chat as settled or busy reads this, not `status`.
+   * Whether anything of the chat's still moves on this computer, by the same
+   * rule, whatever `status` says: a card can wait on the user while a task
+   * of its works. What stops with the app or a window reads this, not
+   * `status`, which a task on another computer keeps at `working` too.
    */
   working: z.boolean(),
 });
@@ -275,7 +282,13 @@ export async function chatIsWorking(
   const { running } = await chatActivity(workspace, chatId);
   // Whether anything moves does not turn on what waits on the user, so the
   // chat's cards are not read.
-  return statusOf(workspace, chatId, digest, running, []).working;
+  return statusOf(
+    workspace,
+    chatId,
+    digest,
+    { running, tasksOut: await isAnyStillDue(digest.tasksOut) },
+    [],
+  ).moving;
 }
 
 /**
@@ -442,8 +455,9 @@ const settleChecks = new Map<ChatId, Promise<void>>();
 
 /**
  * Publishes `chat.settled` each time a chat stops working: its agent, every
- * task filed from it and every wake on its way to it are done, by
- * `chatIsWorking`, the one rule for whether a chat works. Read again as each
+ * task filed from it, those due from other computers included, and every
+ * wake on its way to it are done, by `chatIsWorking`, the one rule for
+ * whether a chat works. Read again as each
  * of its sessions ends, and as its agents or its wakes move, so a wake that
  * gives up without starting a turn settles the chat too. A turn that leaves
  * something of the chat's still working waits for the one that settles it.
@@ -471,6 +485,7 @@ export function startChatSettle(workspace: Workspace): void {
   publisher.subscribe("record.changed", ({ arrived, id, kind, message }) => {
     if (kind === "removed") {
       seenWorking.delete(id);
+      movingWithTasksOut.delete(id);
       lastStopper.delete(id);
       writtenSinceSettle.delete(id);
       return;
@@ -509,6 +524,26 @@ export function mayBeWorking(workspace: Workspace, chatId: ChatId): boolean {
     tasksAtWork: alive,
     wakeOnItsWay: hasWakeOnItsWay(chatId),
   });
+}
+
+/** Whether each chat with tasks out was moving when last looked at, by `chatIsWorking`. */
+const movingWithTasksOut = new Map<ChatId, boolean>();
+
+/**
+ * Looks again at a chat with tasks on other computers, whose going to sleep,
+ * waking or quitting no record of the chat says: its row is read again, and
+ * the chat settled if that was the last of it, once whether it moves has
+ * changed.
+ */
+export async function lookAtTasksOut(
+  workspace: Workspace,
+  chatId: ChatId,
+): Promise<void> {
+  const moving = await chatIsWorking(workspace, chatId);
+  if (movingWithTasksOut.get(chatId) !== moving) {
+    movingWithTasksOut.set(chatId, moving);
+    recordChanged(chatId, "agent");
+  }
 }
 
 function checkSettled(workspace: Workspace, chatId: ChatId) {
@@ -699,6 +734,8 @@ interface ChatDigest {
   session: Session.Chat;
   /** The chat's tasks, every one it has started. */
   tasks: StoreId.Session[];
+  /** The tasks this computer asked others to run and is still to hear the end of (`tasksOutOf`). */
+  tasksOut: TaskOut[];
   /** The last reply with words: when it finished and its first line. */
   spoken?: { at: number; text: string };
   /** The question the chat's last reply left with the person (`data-replyQuestion`), and when that reply finished; none once anything starts another turn. */
@@ -780,12 +817,13 @@ async function chatFor(
     title: task.title,
   }));
 
+  const tasksOut = await isAnyStillDue(digest.tasksOut);
   const {
     ask: anyAsk,
     ownWorking,
     status,
     working,
-  } = statusOf(workspace, chatId, digest, filed, [
+  } = statusOf(workspace, chatId, digest, { running: filed, tasksOut }, [
     ...asksOf(
       sortAsks(
         // A sign-in waits on the person while an app on it does, and a
@@ -817,7 +855,7 @@ async function chatFor(
   const statusSince = statusSinceOf({
     ask,
     digest,
-    isUnderWay: ownWorking || runningTasks.length > 0,
+    isUnderWay: ownWorking || runningTasks.length > 0 || tasksOut,
     status,
   });
 
@@ -955,6 +993,7 @@ export function chatDigest(
           links: replyLinks(messages.value),
           ...(openTurn && { openTurn }),
           tasks,
+          tasksOut: await tasksOutOf(chatId, sessionId),
           asks: askStates({
             ...asks.value,
             movedPast: movedPastOf(messages.value, stop.value),
@@ -993,7 +1032,7 @@ function digestOf(
   /** The session's newest stop, whatever came after it. */
   stop: { at: Date; by: Stopper } | undefined,
   turns: readonly SessionTurn[],
-): Omit<ChatDigest, "asks" | "files" | "links" | "tasks"> {
+): Omit<ChatDigest, "asks" | "files" | "links" | "tasks" | "tasksOut"> {
   // Every chat is listed: the first thing the user sent opens it, whether
   // words, files, or an ask marked on a file.
   const root = messages.find(
@@ -1557,7 +1596,10 @@ function statusOf(
   workspace: Workspace,
   chatId: ChatId,
   digest: ChatDigest,
-  running: ChatActivity["running"],
+  {
+    running,
+    tasksOut,
+  }: { running: ChatActivity["running"]; tasksOut: boolean },
   asks: { at: number; text: string }[],
 ) {
   const askedAt = asks.length
@@ -1576,6 +1618,7 @@ function statusOf(
       spokeAt: digest.lastUserMessageAt ?? 0,
       stopped: digest.stopped,
       tasksAtWork: running.length > 0,
+      tasksOut,
       wakeOnItsWay: hasWakeOnItsWay(chatId),
     }),
   };

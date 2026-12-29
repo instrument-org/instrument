@@ -6,11 +6,9 @@ import { type ReactNode } from "react";
 
 import { ChatTypeIcon } from "./chat-glyph";
 
-/** Whether a chat is at work: its turn runs and no question waits on the person. */
-export function isAtWork(
-  chat: Pick<Chat, "status" | "working"> | undefined,
-): boolean {
-  return chat?.working === true && !isAsking(chat);
+/** Whether a chat is at work, here or on another computer it asked, with no question waiting on the person. */
+export function isAtWork(chat: Pick<Chat, "status"> | undefined): boolean {
+  return chat?.status === "working";
 }
 
 /** Whether a chat waits on the person, read or not, on screen or not. */

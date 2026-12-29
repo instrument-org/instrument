@@ -432,14 +432,13 @@ export function railMarkOf(
     archived: boolean;
     status: Filterable["status"];
     unread: boolean;
-    working: boolean;
   }[],
 ): RailChatMark | undefined {
   const inbox = chats.filter((chat) => !chat.archived);
   if (inbox.some((chat) => chat.status === "waiting")) {
     return "waiting";
   }
-  if (inbox.some((chat) => chat.working)) {
+  if (inbox.some((chat) => chat.status === "working")) {
     return "working";
   }
   return inbox.some((chat) => chat.unread) ? "unread" : undefined;

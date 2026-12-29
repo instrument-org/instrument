@@ -378,6 +378,87 @@ function unstartedStanding(
     : waiting(`Waiting for ${name}`);
 }
 
+/** A task this computer asked another to run, which its records leave to be done. */
+export interface TaskOut {
+  device: DeviceId;
+  /**
+   * When its turn was last written to, in ms, once it began there: a launch
+   * of that computer's app since then cut the turn off. Absent before it
+   * begins, and for one a launch starts again.
+   */
+  heardAt?: number;
+}
+
+/**
+ * The tasks of the chat this computer asked others to run and is still to
+ * hear the end of, as the records say: asked or taken and not started, or
+ * with a turn at work. One at rest on a card is not, as one here is not.
+ */
+export async function tasksOutOf(
+  chatId: ChatId,
+  chatSessionId: StoreId.Session,
+): Promise<TaskOut[]> {
+  const here = workspacePlaces().deviceId;
+  const states = await deviceAskStates(chatId, chatSessionId);
+  const stopped = new Set(
+    states.flatMap(({ ask }) => askOfKind(ask, "stop")?.stop.session ?? []),
+  );
+  const out: TaskOut[] = [];
+  for (const state of states) {
+    const task = taskAskOf(state);
+    if (!task || task.from !== here || task.device === here) {
+      continue;
+    }
+    if (!(await hasStarted(chatId, task.id))) {
+      if (
+        task.status !== "refused" &&
+        !stopped.has(task.id) &&
+        (task.status === "taken" || !task.withdrawn)
+      ) {
+        out.push({ device: task.device });
+      }
+      continue;
+    }
+    const turns = await ChatReads.turns({ chatId, sessionId: task.id });
+    const turn = turns.unwrapOr([]).at(-1);
+    if (turn && turn.standing !== "atWork") {
+      continue;
+    }
+    out.push({
+      device: task.device,
+      ...(turn &&
+        !startsAgain(turn) && {
+          heardAt: (
+            turn.replies.at(-1)?.metadata.createdAt ?? turn.at
+          ).getTime(),
+        }),
+    });
+  }
+  return out;
+}
+
+/**
+ * Whether any of these tasks is still due from its computer: one that is
+ * awake, and whose app has not launched since the task was last heard of.
+ * One asleep or closed says nothing for as long as it is, so its task holds
+ * nobody back.
+ */
+export async function isAnyStillDue(out: readonly TaskOut[]): Promise<boolean> {
+  if (out.length === 0) {
+    return false;
+  }
+  const computers = await listComputers();
+  return out.some(({ device, heardAt }) => {
+    const computer = computers.find((each) => each.device === device);
+    return (
+      computer?.state.kind === "awake" &&
+      (heardAt === undefined ||
+        computer.launchedAt === undefined ||
+        heardAt >= computer.launchedAt.getTime())
+    );
+  });
+}
+
 /** Whether a task's own log is in the chat's records yet. */
 async function hasStarted(
   chatId: ChatId,

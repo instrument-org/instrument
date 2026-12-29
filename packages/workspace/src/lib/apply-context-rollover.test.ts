@@ -4,6 +4,7 @@ import { type SessionMessage } from "../schemas/session/message";
 import { type StoreId } from "../schemas/store-id";
 import {
   applyContextRollover,
+  carriedReplyCharacters,
   contextRolloverBoundaryInForce,
   rolloverWindowDecision,
   contextRolloverWouldReclaim,
@@ -19,7 +20,8 @@ const message = (
 ): SessionMessage.WithParts =>
   ({
     id: id(messageId),
-    parts: [{ text, type: "text" }],
+    metadata: {},
+    parts: [{ metadata: {}, text, type: "text" }],
     role,
   }) as unknown as SessionMessage.WithParts;
 
@@ -259,6 +261,165 @@ describe("applyContextRollover", () => {
     expect(sanitizeSurrogates(text)).toBe(text);
   });
 
+  describe("the model's own replies", () => {
+    const reply = (
+      messageId: string,
+      parts: object[],
+      metadata: object = {},
+    ): SessionMessage.WithParts =>
+      ({
+        id: id(messageId),
+        metadata,
+        parts,
+        role: "assistant",
+      }) as unknown as SessionMessage.WithParts;
+    const words = (text: string, more: object = {}) => ({
+      metadata: {},
+      text,
+      type: "text",
+      ...more,
+    });
+    const call = (callId: string, name = "bash") => ({
+      input: {},
+      output: "x",
+      state: "output-available",
+      toolCallId: callId,
+      type: `tool-${name}`,
+    });
+    const roll = (
+      messages: SessionMessage.WithParts[],
+      replyCharacters?: number,
+    ) =>
+      applyContextRollover({
+        messages,
+        replyCharacters,
+        rolledOverAfterMessageId: messages.at(-1)?.id,
+      }).map((entry) => `${entry.id}: ${textOf(entry)}`);
+
+    it("carries what was sent and what a turn ended on, where they stood", () => {
+      const messages = [
+        message("m1", "user", "compare the two"),
+        reply("m2", [words("Let me look."), call("c1")]),
+        reply("m3", [
+          { text: "thinking", type: "reasoning" },
+          words("The first is cheaper.", { metadata: { sentBy: "p1" } }),
+          call("c2", "send_to_user"),
+        ]),
+        reply("m4", [call("c3"), words("The second has better cover.")]),
+        message("m5", "user", "go with the second one"),
+      ];
+
+      expect(roll(messages, 1000)).toEqual([
+        "m1: compare the two",
+        "m3: The first is cheaper.",
+        "m4: The second has better cover.",
+        "m5: go with the second one",
+      ]);
+    });
+
+    // `toUIMessages` leaves out words marked `sentBy`, a signature stands for
+    // a reply no longer whole, and usage read as this window's would roll it
+    // over again.
+    it("carries the words without what described the request they came in", () => {
+      const [, carried] = applyContextRollover({
+        messages: [
+          message("m1", "user"),
+          reply(
+            "m2",
+            [
+              words("Sent.", {
+                metadata: { id: "p2", sentBy: "p1" },
+                providerMetadata: { "claude-account": { signature: "s" } },
+              }),
+            ],
+            { modelId: "m", usage: { inputTokens: 89_000 } },
+          ),
+        ],
+        replyCharacters: 1000,
+        rolledOverAfterMessageId: id("m2"),
+      });
+
+      expect(carried).toEqual(
+        reply("m2", [words("Sent.", { metadata: { id: "p2" } })], {
+          modelId: "m",
+        }),
+      );
+    });
+
+    it("leaves out a reply that failed, but not one the user stopped", () => {
+      expect(
+        roll(
+          [
+            message("m1", "user", "ask"),
+            reply("m2", [words("Half a sen")], { error: { kind: "api-call" } }),
+            reply("m3", [words("Timed ou")], {
+              error: { kind: "aborted", reason: "timeout" },
+            }),
+            reply("m4", [words("Here is a long")], {
+              error: { kind: "aborted" },
+            }),
+          ],
+          1000,
+        ),
+      ).toEqual(["m1: ask", "m4: Here is a long"]);
+    });
+
+    it("spends the budget on the newest, cutting that one if it must", () => {
+      const messages = [
+        message("m1", "user", "ask"),
+        message("m2", "assistant", "older"),
+        message("m3", "assistant", "n".repeat(100)),
+      ];
+
+      expect(roll(messages, 104)).toEqual([
+        "m1: ask",
+        `m3: ${"n".repeat(100)}`,
+      ]);
+      expect(roll(messages, 10)[1]).toMatchInlineSnapshot(`
+        "m3: nnnnn
+
+        [context rollover omitted 90 characters here; this bracketed line is not your text]
+
+        nnnnn"
+      `);
+    });
+
+    it("leaves out replies older than the oldest user message carried", () => {
+      expect(
+        roll(
+          [
+            message("m1", "user", "x".repeat(30_000)),
+            message("m2", "assistant", "to the dropped one"),
+            message("m3", "user", "y".repeat(30_000)),
+            message("m4", "assistant", "to the kept one"),
+          ],
+          1000,
+        ).map((line) => line.slice(0, 20)),
+      ).toEqual(["m3: yyyyyyyyyyyyyyyy", "m4: to the kept one"]);
+    });
+
+    it("reads a drawn boundary's budget from its mark", () => {
+      const drawn = (data: object) => [
+        message("m1", "user", "ask"),
+        reply("m2", [words("answer"), { data, type: "data-contextRollover" }]),
+      ];
+
+      expect(roll(drawn({ carriedReplyCharacters: 1000 }))).toEqual([
+        "m1: ask",
+        "m2: answer",
+      ]);
+      expect(roll(drawn({}))).toEqual(["m1: ask"]);
+    });
+
+    it("takes a tenth of a small window and none of an unknown one", () => {
+      expect(
+        [8000, 200_000, undefined].map((usable) =>
+          carriedReplyCharacters(usable),
+        ),
+      ).toEqual([3200, 20_000, 0]);
+    });
+  });
+
   describe("a cut right after a step's results", () => {
     const call = (callId: string, state: string) => ({
       input: { command: `run ${callId}` },
@@ -326,6 +487,24 @@ describe("applyContextRollover", () => {
       const rolled = rollAfter(step([call("c1", "output-available")]));
 
       expect(rolled[1]?.metadata).toEqual({ modelId: "m" });
+    });
+
+    // Its words go with it, so they are not said twice.
+    it("carries a step's words once when replies are carried too", () => {
+      const rolled = applyContextRollover({
+        messages: [
+          message("a0", "user"),
+          step([
+            { metadata: { sentBy: "p1" }, text: "Sent.", type: "text" },
+            call("c1", "output-available"),
+          ]),
+        ],
+        replyCharacters: 1000,
+        rolledOverAfterMessageId: id("a2"),
+      });
+
+      expect(ids(rolled)).toEqual(["a0", "a2"]);
+      expect(rolled[1]?.parts).toHaveLength(2);
     });
 
     it("carries nothing for a step with no finished call", () => {

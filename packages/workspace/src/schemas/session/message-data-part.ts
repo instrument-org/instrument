@@ -562,14 +562,18 @@ export namespace SessionMessageDataPart {
    * per request and never persisted, and the boundary itself is a single id on
    * the session that nothing else records.
    *
-   * `retainedUserMessages` is what carried across verbatim; `droppedMessages`
-   * is everything before the boundary that did not, all of which is still on
-   * disk. Both are counts of what the request carries, so they belong to
+   * `retainedUserMessages` is how many of the user's messages carried across;
+   * `droppedMessages` is everything before the boundary that did not, all of
+   * which is still on disk. Both are counts of what the request carries, so they belong to
    * developer mode and to a recorded session rather than to the transcript: a
    * rollover is not a compaction, nothing is summarized, and there is no
    * faithful way to describe it to a reader mid-task that is not a description
    * of our request assembly. That treatment waits for the summarizing
    * compaction it would actually be about.
+   *
+   * `carriedReplyCharacters` is how much of the model's own replies the
+   * window is sent beside them (`carriedReply`). Absent on a mark from a build
+   * that carried none, whose window goes on without them.
    *
    * `summary` is the model's own account of the conversation before the
    * boundary, on a rollover taken to keep a request under its model's price
@@ -579,6 +583,7 @@ export namespace SessionMessageDataPart {
    * because the window was full.
    */
   const ContextRolloverDataPartSchema = z.object({
+    carriedReplyCharacters: z.number().int().nonnegative().optional(),
     droppedMessages: z.number().int().nonnegative(),
     retainedUserMessages: z.number().int().nonnegative(),
     summary: z.string().optional(),

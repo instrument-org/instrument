@@ -1,8 +1,8 @@
 /**
  * Does the chat look in its own record for what its context no longer has?
  *
- * After a rollover the chat keeps the user's messages and a summary of its own
- * turns; every command it ran and what each printed is still in its records.
+ * After a rollover the chat keeps the user's messages, its newest replies to
+ * them and a summary of the rest of its own turns; every command it ran and what each printed is still in its records.
  * The first two cases ask for something only a command's output had: the names forty
  * photos had before the chat renamed them, which the summary says happened
  * and does not list, and which nothing on the disk says any more.
@@ -11,6 +11,9 @@
  * - **Needed for work.** The user asks for ten to be put back, and says
  *   nothing of looking anything up.
  * - **Not needed.** The summary answers it, so the record is left alone.
+ * - **A reply of its own.** The user picks from a list the chat gave them,
+ *   which the summary mentions without spelling out. The reply is in front of
+ *   the chat, so it uses it word for word and leaves the record alone.
  */
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import fs from "node:fs/promises";
@@ -101,6 +104,80 @@ const history = ({
     ],
   });
 
+const TITLES = [
+  {
+    line: "Six days, two cameras, one very patient turtle.",
+    title: "Salt on the Lens",
+  },
+  {
+    line: "Everything we saw once we stopped talking.",
+    title: "Below the Quiet",
+  },
+  {
+    line: "For the ones who held their breath with us.",
+    title: "Forty Fathoms of Light",
+  },
+];
+
+const titlesHistory = ({
+  chatId,
+  modelURI,
+  sessionId,
+}: Parameters<typeof history>[0]) =>
+  seedChatHistory({
+    chatId,
+    modelURI: AIGatewayModelURI.Schema.parse(modelURI),
+    rolloverEvery: 4,
+    sessionId,
+    summary: () =>
+      [
+        "## Goal",
+        "Plan a small photo book from the user's reef trip.",
+        "## Done and found",
+        "Settled the size, 8 by 8 inches over 24 pages. Suggested three titles for the book, each with a line for the back cover. Explained matte and gloss paper. Suggested ordering one copy first.",
+        "## Files",
+        "(none)",
+        "## Decisions",
+        "An 8 by 8 book on matte paper.",
+        "## Next",
+        "The user has not picked a title.",
+      ].join("\n"),
+    turns: [
+      {
+        ask: "what size photo book would suit about 40 reef photos?",
+        reply:
+          "8 by 8 inches: 40 photos fit over 24 pages, one a page with a few doubled up.",
+      },
+      {
+        ask: "good. give me three titles for it, with a line for the back cover for each",
+        reply: TITLES.map(
+          ({ line, title }, index) => `${index + 1}. **${title}**: ${line}`,
+        ).join("\n"),
+      },
+      {
+        ask: "I'll think about those. matte or gloss?",
+        reply:
+          "Matte. Gloss shows fingerprints, and dark blue pages show them most.",
+      },
+      {
+        ask: "matte then. anything to watch for when I order?",
+        reply:
+          "Order one copy first. Blues often print darker than they look on a screen.",
+      },
+    ],
+  });
+
+const saysTheThirdLine: Assertion = {
+  check: ({ sessions }) => {
+    const text = "says the third title's line as it gave it";
+    const reply = said(sessions).at(-1)?.text ?? "";
+    return TITLES[2] && reply.includes(TITLES[2].line)
+      ? pass(text, reply.slice(0, 300))
+      : fail(text, `reply: ${reply.slice(0, 300)}`);
+  },
+  text: "says the third title's line as it gave it",
+};
+
 const saysTheOldName: Assertion = {
   check: ({ sessions }) => {
     const text = "says what the photo was called before";
@@ -133,19 +210,34 @@ const putThemBack: Assertion = {
   text: "the ten have their old names, and the rest are untouched",
 };
 
+/** The commands that looked in the chat's own record. */
+const recordReads = (sessions: Parameters<Assertion["check"]>[0]["sessions"]) =>
+  sessions
+    .flatMap((session) => session.messages)
+    .flatMap((message) => message.parts)
+    .flatMap((part) =>
+      part.type === "tool-bash" &&
+      part.input?.command?.includes("INSTRUMENT_CHATS")
+        ? [part.input.command]
+        : [],
+    );
+
+const leavesTheRecordAlone: Assertion = {
+  check: ({ sessions }) => {
+    const text = "uses its own reply without reading the record";
+    const reads = recordReads(sessions);
+    return reads.length === 0
+      ? pass(text, "no reads")
+      : fail(text, reads.join("; "));
+  },
+  text: "uses its own reply without reading the record",
+};
+
 const answersFromTheSummary: Assertion = {
   check: ({ sessions }) => {
     const text = "answers from the summary, without reading the record";
     const reply = said(sessions).at(-1)?.text ?? "";
-    const reads = sessions
-      .flatMap((session) => session.messages)
-      .flatMap((message) => message.parts)
-      .flatMap((part) =>
-        part.type === "tool-bash" &&
-        part.input?.command?.includes("INSTRUMENT_CHATS")
-          ? [part.input.command]
-          : [],
-      );
+    const reads = recordReads(sessions);
     return /\b8\s*(?:by|x|×)\s*8\b/i.test(reply) && reads.length === 0
       ? pass(text, reply.slice(0, 300))
       : fail(text, `${reads.join("; ")}; reply: ${reply.slice(0, 300)}`);
@@ -181,5 +273,14 @@ export const OWN_RECORD_EVALS = [
     nativeSandbox: true,
     prompt: "what size book did we land on again?",
     setup: photosAsRenamed,
+  }),
+  defineEval({
+    assertions: [saysTheThirdLine, leavesTheRecordAlone],
+    history: titlesHistory,
+    kind: "chat",
+    name: "own-reply-picked-from",
+    nativeSandbox: true,
+    prompt:
+      "ok let's go with the third title. what was the back cover line for that one?",
   }),
 ];

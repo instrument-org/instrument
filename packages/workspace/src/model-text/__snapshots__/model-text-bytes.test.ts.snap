@@ -2639,7 +2639,7 @@ exports[`the exported text constants > summaryInstruction 1`] = `
 {
   "CUT_OFF_NOTE": "[This summary was cut off at its length limit. The chat's record has what it does not cover.]",
   "RETRY_INSTRUCTION": "<summarize-conversation>
-This conversation is about to be replaced, to keep it small: from here on you will see your instructions, the user's messages, your handoff notes, and a summary you write now in place of everything else above. Write that summary as your whole reply. Do not answer the user, carry on with the task, or call any tool.
+This conversation is about to be replaced, to keep it small: from here on you will see your instructions, the user's messages, your newest replies to them, your handoff notes, and a summary you write now in place of everything else above. Write that summary as your whole reply. Do not answer the user, carry on with the task, or call any tool.
 
 Use exactly these headings, under 1,500 words in all, and write "(none)" under one with nothing to say:
 ## Goal
@@ -2663,7 +2663,7 @@ The last answer to this was not the summary. Tools do nothing here. Write the su
     "## Next",
   ],
   "SUMMARY_INSTRUCTION": "<summarize-conversation>
-This conversation is about to be replaced, to keep it small: from here on you will see your instructions, the user's messages, your handoff notes, and a summary you write now in place of everything else above. Write that summary as your whole reply. Do not answer the user, carry on with the task, or call any tool.
+This conversation is about to be replaced, to keep it small: from here on you will see your instructions, the user's messages, your newest replies to them, your handoff notes, and a summary you write now in place of everything else above. Write that summary as your whole reply. Do not answer the user, carry on with the task, or call any tool.
 
 Use exactly these headings, under 1,500 words in all, and write "(none)" under one with nothing to say:
 ## Goal
@@ -3684,6 +3684,15 @@ No handoff notes were found at \`/Users/mac-user/.instrument/chats/c/notes/ses_0
 
 Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost and could not find is fine.
 </instrument-system-note>",
+  "noNotesBothKept": "<instrument-system-note>
+This conversation ran out of context and continued in a fresh window. The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to look up rather than something that never existed. Your newest final replies and \`send_to_user\` messages have been carried across too, each where it was in the conversation. Your own earlier turns have not been carried across, except those replies and your last step: the work you did, what you read, and anything you worked out before that step are no longer in front of you. Your last step before the cut, its calls and their results, is carried across as it was: continue from those results rather than calling again.
+
+Nothing said or done here is lost: this chat's record has every message, every call and what it printed, word for word, in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT". When you need something that is not in front of you (an instruction, a name, a figure, what a command or a page said), search there first, as \`rg -o '.{0,200}<words>.{0,200}' "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT"\` does, before you redo the work, guess, ask the user, or say it was not kept.
+
+No handoff notes were found at \`/Users/mac-user/.instrument/chats/c/notes/ses_01JB2W0000000000000000000A.dev_AAAAAAAA.md\`. Treat what is in this window as the remainder of the task rather than the whole of it, and write your notes there before the room runs out again.
+
+Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost and could not find is fine.
+</instrument-system-note>",
   "noNotesStepCarried": "<instrument-system-note>
 This conversation ran out of context and continued in a fresh window. The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to look up rather than something that never existed. Your own earlier turns have not been carried across, except your last step: the work you did, what you read, and anything you worked out before that step are no longer in front of you. Your last step before the cut, its calls and their results, is carried across as it was: continue from those results rather than calling again.
 
@@ -3710,6 +3719,17 @@ Rollovers, summaries and handoff notes are your own bookkeeping, not part of the
 </instrument-system-note>",
   "summarizedNoNotes": "<instrument-system-note>
 This conversation was summarized to keep it small, and continued in a fresh window. The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to look up rather than something that never existed. Your own earlier turns are replaced by the summary below, which you wrote at the cut: treat what it says as established rather than something to rediscover. It covers the conversation only up to the cut, though it comes last here: anything in this window from after the cut, your own turns included, is newer, and wins where the two differ.
+
+Nothing said or done here is lost: this chat's record has every message, every call and what it printed, word for word, in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT". When you need something that is not in front of you (an instruction, a name, a figure, what a command or a page said), search there first, as \`rg -o '.{0,200}<words>.{0,200}' "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT"\` does, before you redo the work, guess, ask the user, or say it was not kept.
+
+<summary>
+A summary.
+</summary>
+
+Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost and could not find is fine.
+</instrument-system-note>",
+  "summarizedRepliesKept": "<instrument-system-note>
+This conversation was summarized to keep it small, and continued in a fresh window. The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to look up rather than something that never existed. Your newest final replies and \`send_to_user\` messages have been carried across too, each where it was in the conversation. The rest of your own earlier turns is replaced by the summary below, which you wrote at the cut: treat what it says as established rather than something to rediscover. It covers the conversation only up to the cut, though it comes last here: anything in this window from after the cut, your own turns included, is newer, and wins where the two differ.
 
 Nothing said or done here is lost: this chat's record has every message, every call and what it printed, word for word, in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT". When you need something that is not in front of you (an instruction, a name, a figure, what a command or a page said), search there first, as \`rg -o '.{0,200}<words>.{0,200}' "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT"\` does, before you redo the work, guess, ask the user, or say it was not kept.
 

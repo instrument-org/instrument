@@ -2701,6 +2701,109 @@ describe("prepareModelMessages", () => {
         expect(sentImages(later)).toEqual(["image/png"]);
       });
 
+      // "Go with that one" means nothing without the replies it answers.
+      it("still has what it told the person after the cut, and not its steps", async () => {
+        await save(userMessage("Compare the two"));
+        for (let index = 0; index < 3; index++) {
+          await save(readStep(400, 900));
+        }
+        const sending = readStep(400, 900);
+        const sentCall = StoreId.newPartId();
+        await save({
+          ...sending,
+          parts: [
+            SessionMessagePart.coerce({
+              input: { message: "The first is cheaper." },
+              metadata: { ...partMetadata(sending.id), id: sentCall },
+              output: { sent: true },
+              state: "output-available",
+              toolCallId: StoreId.ToolCallSchema.parse("call_sent"),
+              type: "tool-send_to_user",
+            }),
+            {
+              metadata: { ...partMetadata(sending.id), sentBy: sentCall },
+              state: "done",
+              text: "The first is cheaper.",
+              type: "text",
+            },
+          ],
+        });
+        await save(assistantMessageWithUsage("The second lasts longer.", 900));
+        await save(userMessage("Go with that one"));
+
+        const messages = await prepareWith(() =>
+          Promise.resolve({ summary: "Compared two.", usage: {} }),
+        );
+
+        expect(await storedBoundary()).toBeDefined();
+        expect(
+          messages
+            .filter(({ role }) => role !== "system")
+            .map((message) => [
+              message.role,
+              modelTexts([message]).join(" ").slice(0, 40),
+            ]),
+        ).toMatchInlineSnapshot(`
+          [
+            [
+              "user",
+              "Compare the two <system_note>
+          Audio file",
+            ],
+            [
+              "assistant",
+              "The first is cheaper.",
+            ],
+            [
+              "assistant",
+              "The second lasts longer.",
+            ],
+            [
+              "user",
+              "Go with that one <system_note>
+          Audio fil",
+            ],
+            [
+              "user",
+              "<instrument-system-note>
+          This conversati",
+            ],
+          ]
+        `);
+        const [mark] = await storedRolloverParts();
+        expect(mark?.data).toMatchObject({
+          droppedMessages: 3,
+          retainedUserMessages: 2,
+        });
+        // The same window on the next request, read back from the mark.
+        expect(
+          (await prepareWith(undefined)).slice(0, messages.length),
+        ).toEqual(messages);
+      });
+
+      // The replies a cut carried are no turns built up since it.
+      it("waits for new turns before it summarizes again, whatever replies it carried", async () => {
+        const turn = async () => {
+          await save(userMessage("And the next one?"));
+          await save(readStep(400, 900));
+          await save(assistantMessageWithUsage("An answer.", 900));
+        };
+        for (let index = 0; index < 5; index++) {
+          await turn();
+        }
+        const summarize = vi.fn(() =>
+          Promise.resolve({ summary: "Answered five.", usage: {} }),
+        );
+        await prepareWith(summarize);
+        await turn();
+        await prepareWith(summarize);
+        expect(summarize).toHaveBeenCalledTimes(1);
+
+        await turn();
+        await prepareWith(summarize);
+        expect(summarize).toHaveBeenCalledTimes(2);
+      });
+
       it("draws no boundary when the summary cannot be written", async () => {
         await save(userMessage("First question"));
         for (let index = 0; index < 4; index++) {

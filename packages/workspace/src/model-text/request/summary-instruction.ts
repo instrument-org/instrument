@@ -21,7 +21,7 @@ export const SUMMARY_HEADINGS = [
  * constraint, what was done and found, and what is left.
  */
 export const SUMMARY_INSTRUCTION = `<summarize-conversation>
-This conversation is about to be replaced, to keep it small: from here on you will see your instructions, the user's messages, your handoff notes, and a summary you write now in place of everything else above. Write that summary as your whole reply. Do not answer the user, carry on with the task, or call any tool.
+This conversation is about to be replaced, to keep it small: from here on you will see your instructions, the user's messages, your newest replies to them, your handoff notes, and a summary you write now in place of everything else above. Write that summary as your whole reply. Do not answer the user, carry on with the task, or call any tool.
 
 Use exactly these headings, under 1,500 words in all, and write "(none)" under one with nothing to say:
 ${SUMMARY_HEADINGS[0]}

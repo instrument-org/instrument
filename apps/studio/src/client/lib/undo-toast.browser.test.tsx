@@ -89,7 +89,7 @@ it("undoes once, and takes the toast away", async () => {
   await expect.element(screen.getByText("Archived")).not.toBeInTheDocument();
 });
 
-it("leaves a field its own undo, and shows no keys there", async () => {
+it("leaves a field its own undo, and dims the keys in place there", async () => {
   const { archive, screen, undo } = await draw();
   await screen.getByLabelText("field").click();
   archive();
@@ -97,12 +97,15 @@ it("leaves a field its own undo, and shows no keys there", async () => {
     .element(screen.getByRole("button", { name: "Undo" }))
     .toBeVisible();
   expect(document.querySelector("[data-undo-keys]")).toBeNull();
+  const button = screen.getByRole("button", { name: "Undo" }).element();
+  const dimmed = button.getBoundingClientRect().width;
   await pressUndo();
   expect(undo).not.toHaveBeenCalled();
   await screen.getByRole("button", { name: "plain" }).click();
   await vi.waitFor(() => {
     expect(document.querySelector("[data-undo-keys]")).not.toBeNull();
   });
+  expect(button.getBoundingClientRect().width).toBe(dimmed);
   await pressUndo();
   expect(undo).toHaveBeenCalledTimes(1);
 });
@@ -121,7 +124,7 @@ it("does nothing under a newer toast that has no undo", async () => {
 
 const keys = () => document.querySelector("[data-undo-keys]");
 
-it("shows its keys on the toast in front alone, which they undo", async () => {
+it("lights its keys on the toast in front alone, which they undo", async () => {
   const { archive, screen } = await draw();
   archive();
   await vi.waitFor(() => {
@@ -131,16 +134,16 @@ it("shows its keys on the toast in front alone, which they undo", async () => {
     action: { label: UNDO_LABEL, onClick: noop },
   });
   await expect.element(screen.getByText("Moved to Trash")).toBeVisible();
-  const shownOn = [
+  const litOn = [
     ...document.querySelectorAll("[data-removed=false] [data-undo-keys]"),
   ]
-    .filter((each) => each.checkVisibility())
+    .filter((each) => getComputedStyle(each).opacity === "1")
     .map(
       (each) =>
         each.closest("[data-toast]")?.querySelector("[data-title]")
           ?.textContent,
     );
-  expect(shownOn).toEqual(["Moved to Trash"]);
+  expect(litOn).toEqual(["Moved to Trash"]);
 });
 
 it("undoes from a composer nothing was written in, and not once something was", async () => {

@@ -1,5 +1,7 @@
+import { clearBrowsingDataModalAtom } from "@/client/atoms/clear-browsing-data-modal";
 import { renderWithProviders } from "@/tests/render";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { getDefaultStore } from "jotai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ActivitySection } from "./activity-section";
@@ -100,9 +102,7 @@ describe("ActivitySection", () => {
     calls.set("activity.clear", clear);
     data.set("activity.summary", { changes: 3, opened: 14, requests: 1 });
     renderWithProviders(<ActivitySection />);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Clear history…" }),
-    );
+    await pickClear("Clear Instrument History…");
     expect(await screen.findByText("14 things")).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox", { name: "AI usage" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Changes you made" }));
@@ -116,4 +116,19 @@ describe("ActivitySection", () => {
       });
     });
   });
+
+  it("opens the browser's own dialog for the websites", async () => {
+    renderWithProviders(<ActivitySection />);
+    await pickClear("Clear Browsing Data…");
+    expect(getDefaultStore().get(clearBrowsingDataModalAtom)).toBe(true);
+  });
 });
+
+/** Opens the Clear history menu and picks one of its two. */
+async function pickClear(item: string) {
+  fireEvent.keyDown(
+    await screen.findByRole("button", { name: "Clear history" }),
+    { key: "Enter" },
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: item }));
+}

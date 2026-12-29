@@ -427,7 +427,8 @@ export const SETTINGS_INDEX = [
     title: "Show history",
   },
   {
-    detail: `Delete the files and chats you opened, the changes you made, or your AI usage in ${APP_NAME}, from a time range.`,
+    detail:
+      "Clear the record of files and chats you opened, changes you made and AI usage, or the websites you visited, their cookies and cached files, from a time range.",
     id: "clear-activity",
     tab: "Activity",
     title: "Clear history",

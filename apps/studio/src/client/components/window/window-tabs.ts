@@ -62,7 +62,6 @@ import { openPictureKeys } from "@/shared/tab-pictures";
 import { joinTabGroups, splitTabGroups } from "@/shared/window/tab-members";
 import { useIsGroupOpen } from "./open-groups";
 import { openLinkAddress } from "./open-link-address";
-import { standInTabsAtom } from "./stand-in-tabs";
 import {
   asksPartOf,
   matchScreen,
@@ -172,16 +171,14 @@ function sharingWith(was: WindowTabs, now: WindowTabs): WindowTabs {
     : shared;
 }
 
-/** The tabs this window shows, with its own links between them. */
-const storedTabsAtom = atom<WindowTabs>((get) => ({
+/**
+ * The tabs this window shows, with its own links between them, to read;
+ * every change goes through `useWindowTabs`.
+ */
+export const windowTabsAtom = atom<WindowTabs>((get) => ({
   ...get(shownTabsAtom),
   openers: get(openersAtom),
 }));
-
-/** The window's tabs, to read; every change goes through `useWindowTabs`. */
-export const windowTabsAtom = atom(
-  (get) => get(standInTabsAtom) ?? get(storedTabsAtom),
-);
 
 /**
  * The window's tabs as a group drawn out of sight reads them, where one is
@@ -256,14 +253,10 @@ export const glintingNewChatTabsAtom = atom(NO_GLINTS);
 /**
  * One change to the tabs, by its name (`tab-ops.ts`), applied to them as they
  * are at that moment with the group on screen as it is then. Answers what
- * the change answers; nothing over a picture of a window.
+ * the change answers.
  */
 const applyAtom = atom(null, (get, set, command: TabCommand): unknown => {
-  // A picture of a window changes nothing.
-  if (get(standInTabsAtom) !== undefined) {
-    return undefined;
-  }
-  const current = get(storedTabsAtom);
+  const current = get(windowTabsAtom);
   const onScreen = get(groupOnScreenAtom);
   const { state: next, value } = applyTabCommand(
     current,

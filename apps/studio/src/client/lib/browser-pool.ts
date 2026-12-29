@@ -1604,6 +1604,7 @@ function guestHandle(
     clearHistory: () => {
       void clearHistory();
     },
+    favicons: () => [],
     find: (text, options) => {
       guard(() => webview.findInPage(text, options), 0);
     },

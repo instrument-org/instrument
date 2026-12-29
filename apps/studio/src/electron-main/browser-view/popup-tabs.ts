@@ -11,11 +11,15 @@ import { publisher } from "@/electron-main/rpc/publisher";
 import { type PopupEvent, type PopupState } from "@/shared/browser";
 import { type BrowserTargetId } from "@instrument-org/workspace/schemas";
 
+/** The icons each popup's page has named, for a window that comes to it after they were announced. */
+const iconsNamed = new WeakMap<WebContents, string[]>();
+
 /** What the window shows of a popup's page: its address, title, history and load. */
 export function popupState(page: WebContents): PopupState {
   return {
     canGoBack: page.navigationHistory.canGoBack(),
     canGoForward: page.navigationHistory.canGoForward(),
+    favicons: iconsNamed.get(page) ?? [],
     loading: page.isLoading(),
     title: page.getTitle(),
     url: page.getURL(),
@@ -72,6 +76,7 @@ export function forwardPopupEvents(
     });
   });
   page.on("did-navigate", (_event, url, httpResponseCode) => {
+    iconsNamed.delete(page);
     send({ detail: { httpResponseCode, url }, name: "did-navigate" });
   });
   page.on("did-navigate-in-page", (_event, url, isMainFrame) => {
@@ -90,6 +95,7 @@ export function forwardPopupEvents(
     send({ detail: { title }, name: "page-title-updated" });
   });
   page.on("page-favicon-updated", (_event, favicons) => {
+    iconsNamed.set(page, favicons);
     send({ detail: { favicons }, name: "page-favicon-updated" });
   });
   page.on("found-in-page", (_event, result) => {

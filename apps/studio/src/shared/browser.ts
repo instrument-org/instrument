@@ -283,6 +283,8 @@ export interface GuestCapture {
 export interface PopupState {
   canGoBack: boolean;
   canGoForward: boolean;
+  /** The icons the page up has named; none until it names one. */
+  favicons: string[];
   loading: boolean;
   title: string;
   url: string;

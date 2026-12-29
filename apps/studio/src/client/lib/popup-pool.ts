@@ -481,6 +481,7 @@ function popupHandle(
     },
     // A popup's history is its own, and stays with it.
     leaveHistory: () => Promise.resolve(),
+    favicons: () => state()?.favicons ?? [],
     find: (text, options) => {
       toMain(
         mainClient.browser.popup.find.call({ ...options, targetId, text }),

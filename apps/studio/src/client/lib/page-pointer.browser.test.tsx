@@ -79,6 +79,7 @@ vi.mock("@/client/rpc/client", async () => {
               Promise.resolve({
                 canGoBack: false,
                 canGoForward: false,
+                favicons: [],
                 loading: false,
                 title: "",
                 url: "",

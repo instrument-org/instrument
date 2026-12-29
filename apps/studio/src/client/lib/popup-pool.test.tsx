@@ -15,6 +15,7 @@ const slot = { height: 600, width: 800, x: 0, y: 0 };
 const state = vi.hoisted(() => ({
   canGoBack: false,
   canGoForward: false,
+  favicons: [],
   loading: false,
   title: "Sign in",
   url: "https://accounts.example/",

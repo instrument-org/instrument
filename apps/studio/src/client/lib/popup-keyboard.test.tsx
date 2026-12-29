@@ -36,6 +36,7 @@ vi.mock("@/client/rpc/client", async () => {
   const state: PopupState = {
     canGoBack: false,
     canGoForward: false,
+    favicons: [],
     loading: false,
     title: "Sign in",
     url: "https://accounts.example/",

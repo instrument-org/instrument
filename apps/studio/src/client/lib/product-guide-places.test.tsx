@@ -1,4 +1,4 @@
-// turn end, regenerating: apps/studio/src/client/components/**/*.tsx, packages/workspace/system-skills/instrument-guide/places.md
+// turn end, regenerating: packages/workspace/system-skills/instrument-guide/places.md
 import { listedApp } from "@/tests/listed-app";
 import { applyBookmarkOpsAtom } from "@/client/bookmarks/store";
 import { BranchFromReply } from "@/client/components/branch-from-reply";
@@ -100,6 +100,11 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
  * written to the skill's `places.md`, so a renamed or added item reaches the
  * agent with the change that makes it. Every name in angle brackets stands
  * for the user's own.
+ *
+ * It renders most of the window and takes half a minute on a busy computer, so
+ * the end of a turn does not regenerate the file after a component edit. The
+ * tests related to the edit include this one, at landing and in CI; when it
+ * fails there, `pnpm fix` writes the file again.
  */
 
 const rpc = vi.hoisted(() => ({

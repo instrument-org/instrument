@@ -5,6 +5,7 @@ import {
   type MainState,
   type HostClient,
 } from "@instrument-org/workspace/workspace-host-protocol";
+import { isEqual } from "radashi";
 
 import { captureServerException } from "./capture-server-exception";
 import { onHostEnd } from "./workspace-host-runs";
@@ -110,10 +111,15 @@ function toldAgainEachRun(): InboxMessage[] {
 /** Messages told while no run was linked that wait for the next. */
 const waitingForRun: InboxMessage[] = [];
 
+/** Messages kept until a run has started (`untilStarted` in `INBOX`). */
+const waitingForStart: InboxMessage[] = [];
+
 /**
  * Posts `batch` to `run`; where it fails, posts its number again empty,
- * since the host holds every later batch until it has it. Settles, never
- * failing, once the host has answered the first post or it failed.
+ * since the host holds every later batch until it has it. Where the run
+ * ended before it answered, what is kept until a run has started is kept
+ * again. Settles, never failing, once the host has answered the first post
+ * or it failed.
  */
 function sendBatch(run: LinkedRun, batch: InboxBatch): Promise<void> {
   const failed = (error: unknown) => {
@@ -123,11 +129,18 @@ function sendBatch(run: LinkedRun, batch: InboxBatch): Promise<void> {
   };
   return run.client.internal.inbox.post(batch).catch((error: unknown) => {
     failed(error);
-    if (!run.closed.aborted) {
-      run.client.internal.inbox
-        .post({ messages: [], seq: batch.seq })
-        .catch(failed);
+    if (run.closed.aborted) {
+      endHostRun(run.run);
+      for (const message of batch.messages) {
+        if (INBOX[message.type].beforeStart === "untilStarted") {
+          tellHostRun(message);
+        }
+      }
+      return;
     }
+    run.client.internal.inbox
+      .post({ messages: [], seq: batch.seq })
+      .catch(failed);
   });
 }
 
@@ -147,23 +160,27 @@ function gatherForRun(run: LinkedRun, message: InboxMessage): void {
 }
 
 /**
- * Tells the host process `message`: in this tick's batch to the linked
- * run, where `INBOX` would not drop it before the run started.
- * Told while no run is linked, it waits for the next unless the next
+ * Tells the host process `message` in this tick's batch, to the started run
+ * or, for one that waits only for a run, to the linked one. Told before
+ * then, it is kept or dropped as `INBOX` says, and not kept where the next
  * run's first batch sends it anyway (`SENT_IN_FIRST_BATCH`).
  */
 function tellHostRun(message: InboxMessage): void {
-  const drops = INBOX[message.type].beforeStart === "drop";
-  if (!linkedRun) {
-    if (!drops && !SENT_IN_FIRST_BATCH.has(message.type)) {
-      waitingForRun.push(message);
+  const { beforeStart } = INBOX[message.type];
+  if (linkedRun && (beforeStart === "wait" || startedRun === linkedRun)) {
+    gatherForRun(linkedRun, message);
+    return;
+  }
+  if (beforeStart === "untilStarted") {
+    // One page used again and again while no run is up says it once.
+    if (!waitingForStart.some((kept) => isEqual(kept, message))) {
+      waitingForStart.push(message);
     }
     return;
   }
-  if (drops && startedRun !== linkedRun) {
-    return;
+  if (beforeStart === "wait" && !SENT_IN_FIRST_BATCH.has(message.type)) {
+    waitingForRun.push(message);
   }
-  gatherForRun(linkedRun, message);
 }
 
 /** Forgets run `run` as linked and as started, once it has ended. */
@@ -222,12 +239,18 @@ export function linkRun({
   });
 }
 
-/** Takes run `run` as started, and answers it, where it is the linked one. */
+/**
+ * Takes run `run` as started, tells it what was kept until one had, and
+ * answers it, where it is the linked one.
+ */
 export function startLinkedRun(run: number): LinkedRun | undefined {
   if (linkedRun?.run !== run) {
     return undefined;
   }
   startedRun = linkedRun;
+  for (const message of waitingForStart.splice(0)) {
+    gatherForRun(startedRun, message);
+  }
   return startedRun;
 }
 
@@ -258,7 +281,8 @@ export function postedInboxSeq(run: number): number {
  * Tells the running workspace something one way. Messages told in one tick
  * go together, and each batch after the one before it, so the workspace
  * applies them in the order they were told. One told before a run started
- * waits for it or is dropped, as `INBOX` says of its type. Each
+ * waits for it, is kept until it has, or is dropped, as `INBOX` says of its
+ * type. Each
  * run's batches are numbered from 1, and the host applies them in that
  * order (`tellHostRun`).
  */

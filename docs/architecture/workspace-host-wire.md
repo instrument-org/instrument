@@ -260,18 +260,18 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 | Message | Before the start | Each run |
 | --- | --- | --- |
-| `accountSignedIn` | drop | once |
+| `accountSignedIn` | untilStarted | once |
 | `applyServedAppCatalog` | wait | again |
 | `applyServedModelSettings` | wait | again |
 | `lookAgainAtBundledMacApps` | drop | once |
 | `mainState` | wait | first |
 | `mainStateChanged` | wait | covered |
 | `noteConnection` | wait | again |
-| `notePageDownload` | drop | once |
+| `notePageDownload` | untilStarted | once |
 | `notePageKept` | drop | once |
-| `notePageOpenedTab` | drop | once |
+| `notePageOpenedTab` | untilStarted | once |
 | `notePageRefusedPicker` | drop | once |
-| `notePersonUsedTab` | drop | once |
+| `notePersonUsedTab` | untilStarted | once |
 | `programSearchPath` | wait | once |
 | `scheduledChatsResume` | drop | once |
 | `setWorkspaceInFront` | wait | again |

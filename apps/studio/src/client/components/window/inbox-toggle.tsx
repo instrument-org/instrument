@@ -150,7 +150,7 @@ function InboxToggle() {
  * away, centered on the strip as its tabs are, and as far from the pane's
  * side (6px) as from its top, so its hover follows the pane's corner.
  */
-export function SidebarToggleSlot({ children }: { children: ReactNode }) {
+function SidebarToggleSlot({ children }: { children: ReactNode }) {
   return (
     <div className="flex shrink-0 items-center pr-1 pl-1.5">{children}</div>
   );

@@ -64,6 +64,7 @@ import {
 } from "../user-message";
 import { formatElapsed } from "@/client/lib/format-time";
 import { cn } from "@/client/lib/utils";
+import { STACK_GAP } from "./message-stack";
 import { EditMessageBox } from "./edit-message-box";
 import { MessageEditingContext, versionsOf } from "./message-editing";
 import { MessageVersions } from "./message-versions";
@@ -250,6 +251,8 @@ export const TurnView = memo(function TurnView({
   isFaded,
   followedBy,
   isLast,
+  isStacked,
+  isStackedOver,
   replyEnd,
   separator,
   sessionId,
@@ -280,6 +283,10 @@ export const TurnView = memo(function TurnView({
   /** The session's card for a video nothing connected could make, when that is under this turn (`videoCardOf`). */
   videoCard: VideoCard | undefined;
   isLast: boolean;
+  /** Its message stands right under the one before (`stackedTurns`). */
+  isStacked: boolean;
+  /** The next turn's message stands right under its own. */
+  isStackedOver: boolean;
   /** Its footer and card, when it is the last turn of its reply (`repliesOf`). */
   replyEnd: ReplyEnd | undefined;
   separator: ChatSeparator | undefined;
@@ -318,19 +325,22 @@ export const TurnView = memo(function TurnView({
           keepDrawn={keepDrawn}
           messageId={turn.opener.message.id}
           scrollAnchor
+          style={isStacked ? { marginTop: STACK_GAP - TURN_GAP } : undefined}
           turnId={turn.id}
         >
           {separator && <ChatSeparatorRow separator={separator} />}
           <OpenerView
             chatId={chatId}
+            isOverMessage={isStackedOver || turn.alsoSent !== undefined}
             isQueued={turn.queued}
             isWaiting={turn.queued || turn.inherited === true}
             opener={turn.opener}
           />
           {/* Sent with it as one turn, so neither can be edited alone. */}
-          {turn.alsoSent?.map((opener) => (
+          {turn.alsoSent?.map((opener, index, all) => (
             <OpenerView
               chatId={chatId}
+              isOverMessage={isStackedOver || index < all.length - 1}
               isQueued={false}
               isWaiting
               key={opener.message.id}
@@ -410,8 +420,8 @@ export const TurnView = memo(function TurnView({
  */
 const OVER_MESSAGE = "mt-3";
 
-/** The space between what a message is drawn from, its row's `gap-1`. */
-const OPENER_GAP = 4;
+/** The space between what a message is drawn from, its row's `gap-1`: as between the messages of a stack. */
+const OPENER_GAP = STACK_GAP;
 
 /** The line over the work one of two computers did on a message moved between them. */
 function ComputerLineRow({ line }: { line: ComputerLine }) {
@@ -437,11 +447,14 @@ function clipsIn(turn: Turn): string[] {
 
 function OpenerView({
   chatId,
+  isOverMessage,
   isQueued,
   isWaiting,
   opener,
 }: {
   chatId: ChatId;
+  /** Another message of its stack stands right under it. */
+  isOverMessage: boolean;
   /** It waits for the agent to read it (`Turn.queued`), so Undo Send takes it back. */
   isQueued: boolean;
   /** The agent has not read it, or it is another session's, so it can't be edited. */
@@ -519,6 +532,7 @@ function OpenerView({
       {fromChat && <FromChatBubble fromChat={fromChat} isQueued={isQueued} />}
       {text && (
         <UserMessage
+          isOverMessage={isOverMessage}
           isQueued={isQueued}
           onEdit={
             canEdit

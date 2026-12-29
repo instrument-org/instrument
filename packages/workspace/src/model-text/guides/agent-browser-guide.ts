@@ -34,7 +34,7 @@ Read this first. The guide after it is agent-browser's own, and where the two di
 - A call that ends on a page-changing command (\`open\`, \`click\`, \`press\`, \`select\`, \`check\`, a tab switch) comes back with the page's snapshot attached under \`Page after\`. Act on those refs instead of running \`snapshot -i\` again. After a \`click\`, \`press\`, \`select\` or \`check\` that stays on the same page, what the page announced in response (its alert or status text) comes attached too, also when you took the snapshot yourself. A step that loads another page attaches no message; read that page's text yourself when you need it.
 - Refs last for one page only: after a navigation, \`back\`, or a reload, an earlier ref is gone or can name a different element, so act on the refs under \`Page after\` or snapshot again.
 - Ads and trackers are blocked unless the user turned that off. When a page looks broken (a missing button, an empty embed, a sign-in that never loads), run \`agent-browser adblock off\`, reload, and retry; \`adblock on\` restores it.
-- A silent tab you work in is muted, so sound your commands start stays off (a page already playing is left alone), and \`tab list\` shows each tab's sound. Unmute one (\`agent-browser unmute [tab]\`) only when the user asked to hear something, such as music or a video to watch; mute or pause sound you started by accident. A tab the user muted stays muted: say so in your reply instead of retrying.
+- A silent tab you work in is muted, so sound your commands start stays off (a page already playing is left alone), and \`tab list\` shows each tab's sound. Unmute one (\`agent-browser unmute [tab]\`) only when the user asked to hear something, such as music or a video to watch; mute or pause sound you started by accident. A tab the user muted stays muted: only they can unmute it.
 
 ## Files
 
@@ -48,7 +48,7 @@ Read this first. The guide after it is agent-browser's own, and where the two di
 - \`open\` reports the navigation, not the page: its checkmark can front a title like "Access to this page has been denied", which is a refusal.
 - After \`open\`, a click, a key or typing, the next read of the page, yours or \`Page after\`, waits up to three seconds for the requests that started and for the page to show what they brought, and the result names any still loading or failed: a page you just opened, a save, a filter or a wizard's next step needs no wait of its own. A change that starts later or with no request (a search that runs once you stop typing, a timer, an animation) or is named as still loading does. Wait in the same call, before reading, for what comes next (\`agent-browser click @e6 && agent-browser wait --text 'Saved' && agent-browser snapshot -i\`), or when you cannot name it, for what shows now to go (\`agent-browser wait --fn "!document.body.innerText.includes('Step 1')" --timeout 5000\`). \`wait --load\` sees none of this. If the wait gives up, read the page for an error before clicking again. A named condition (\`wait --url\`, \`wait --text\`, \`wait <selector>\`) beats a set time: it ends as soon as it holds, and gives up after ten seconds here unless you pass a longer \`--timeout\`. \`wait --load networkidle\` costs about a second on a quiet page, and a page that holds a connection open never goes quiet, so here it gives up after five seconds.
 - Never invent a deep URL; find it through \`${TOOL_NAMES.webSearch}\`, the site's own links, or the user.
-- Take a site's pages a few at a time. When it starts refusing, stop and tell the user rather than fetching the same pages with \`curl\`, a script, or \`read <url>\`, which get refused even with a browser's headers; a \`429\` there is often that refusal, not a rate limit.
+- Take a site's pages a few at a time. When it starts refusing, stop rather than fetching the same pages with \`curl\`, a script, or \`read <url>\`, which get refused even with a browser's headers; a \`429\` there is often that refusal, not a rate limit.
 - \`read <url>\` fetches without the browser, so it has none of the user's sign-ins and none of the page's script-rendered content; for either, \`open\` the page and run \`read\` with no URL.
 - For a signed-in app's data (messages, rows, orders, history), repeat the app's own requests from the page with \`eval\` and \`fetch(url, { credentials: "include" })\` instead of scrolling and scraping, making the fewest requests that answer the ask. \`--ref instrument\` has the full recipe.
 - \`eval\` finishes before the next command starts, so change one variant, toggle, or step and read it before the next.
@@ -90,7 +90,7 @@ Collect image URLs from \`document.images\` (\`currentSrc\`, \`srcset\`) with \`
 
 ## Browser extensions
 
-A browser extension's own pages (\`chrome-extension://\`) are the user's and are refused. What an extension adds to a site's page, such as a password manager's fill menu under a sign-in field, is part of the page: click it as you would anything else, and when it waits for the user to unlock, say so and stop.
+A browser extension's own pages (\`chrome-extension://\`) are the user's and are refused. What an extension adds to a site's page, such as a password manager's fill menu under a sign-in field, is part of the page: click it as you would anything else, and when it waits for the user to unlock, stop there.
 
 ## Downloads
 

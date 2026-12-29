@@ -134,7 +134,7 @@ describe("permissionAnswerModelNote for a command run as administrator", () => {
     ],
     [
       { answer: "declined", kind: "admin", target: command },
-      "The user didn't allow this command, and nothing ran. Don't run it another way: give them a Markdown link that opens its page of the system's settings, as your system information shows, and say what to change there.",
+      "The user didn't allow this command, and nothing ran. Don't run it another way. They can make the change themselves on its page of the system's settings, which a Markdown link opens, as your system information shows.",
     ],
     [
       {
@@ -165,7 +165,7 @@ describe("permissionAnswerModelNote for a command run as administrator", () => {
     ],
     [
       { answer: "without-admin", kind: "admin", target: command },
-      "The user chose not to run this as an administrator, and nothing ran. Find a way to do it without one. If there is none, say so in a line and link its page of the system's settings.",
+      "The user chose not to run this as an administrator, and nothing ran. Find a way to do it without one. If there is none, they can change it themselves on its page of the system's settings, which a Markdown link opens.",
     ],
     [
       { answer: "ran-by-hand", kind: "admin", target: command },

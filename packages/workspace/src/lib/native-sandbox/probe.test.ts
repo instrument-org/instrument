@@ -208,7 +208,7 @@ describe("the sandbox probe on Linux", () => {
     expect(() =>
       wrapNativeCommand("cat", ["x"], reach),
     ).toThrowErrorMatchingInlineSnapshot(
-      `[NativeSandboxUnavailableError: cat did not run: no sandbox holds programs to the permission settings on this computer, and Instrument could not read whether the person allows them without one, so it runs none. Settings › Permissions says why and has the switch; tell them, and don't look for another way to run it. The shell's own commands and your file tools still work.]`,
+      `[NativeSandboxUnavailableError: cat did not run: no sandbox holds programs to the permission settings on this computer, and Instrument could not read whether the person allows them without one, so it runs none. Settings › Permissions says why and has the switch, which only they can turn on. Don't look for another way to run it. The shell's own commands and your file tools still work.]`,
     );
   });
 

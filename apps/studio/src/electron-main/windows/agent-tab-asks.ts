@@ -7,7 +7,10 @@ import { freshTabId } from "@/shared/tab-actions";
 import { closedGroupTabOf, closedSideOf } from "@/shared/window/closed-entry";
 import { joinTabGroups } from "@/shared/window/tab-members";
 import { visitIdOf } from "@/shared/window/tab-history";
+import { type WindowTab } from "@/shared/window/window-tab";
+import { isFollowedTo } from "@/shared/window/beside-chat";
 import {
+  groupLayoutOf,
   type PageGivenGroup,
   tabNamed,
   type WindowTabs,
@@ -44,6 +47,7 @@ import {
   keptTabsOf,
   putOnClosedList,
 } from "@/electron-main/stores/workspace/kept-state";
+import { wasPickedSince } from "@/electron-main/stores/workspace/person-picks";
 import { askTabsInMain } from "@/electron-main/stores/workspace/serve-tab-asks";
 import { makeTabGuest } from "@/electron-main/stores/workspace/tab-guests";
 import { tabMembersIn } from "@/electron-main/stores/workspace/tab-service";
@@ -95,7 +99,8 @@ import { noop } from "radashi";
  * from the tabs main keeps, whichever window shows them, where it can be: a
  * page tab's text (`readInMain`); a tab or a tab group closed
  * (`agentTabClose`); a page opened beside its chat's tab or into a group it
- * named (`agentPageOpen`); a page tab's guest brought back (`restore`); a
+ * named (`agentPageOpen`); the page it works in brought up over another of its
+ * own (`follow`); a page tab's guest brought back (`restore`); a
  * close reopened, by the window whose closed list has it; and a group's
  * sides joined, its pin or its name. Main makes each page's guest, in the
  * window it picks (`hostWindowForGroup`).
@@ -153,7 +158,10 @@ async function act(
   const isWorkedInNow = action.kind === "bringAcross";
   const given =
     isWindowOpen || isWorkedInNow
-      ? own.flatMap((each) => tabGivenTo(each, { isWindowOpen }) ?? [])
+      ? own.flatMap(
+          (each) =>
+            tabGivenTo(each, { isWindowOpen, waits: isWorkedInNow }) ?? [],
+        )
       : [];
   const takeTabsBack = () => {
     for (const each of given.toReversed()) {
@@ -412,12 +420,15 @@ function pageMarks(): PageMarks {
   };
 }
 
-/** The pages with no tab an act is asked of, of the asking chat's own. */
+/**
+ * The pages with no tab an act is asked of, of the asking chat's own. A
+ * `follow` gives a page none: it only brings up a tab already there.
+ */
 function ownTablessPages({ action, askedBy }: TabAsk<TabAct>): TablessPage[] {
   const named =
     "tabIds" in action
       ? action.tabIds
-      : "tabId" in action
+      : "tabId" in action && action.kind !== "follow"
         ? [action.tabId]
         : action.kind === "handOver" && action.page !== undefined
           ? [action.page]
@@ -434,13 +445,14 @@ function ownTablessPages({ action, askedBy }: TabAsk<TabAct>): TablessPage[] {
 
 /**
  * Gives a page with no tab its tab beside its chat's (`tablessPagePlace`),
- * its id and its guest kept, so nothing loads again. Answers its group as it
+ * its id and its guest kept, so nothing loads again; with `waits`, behind any
+ * tab up across from the chat. Answers its group as it
  * was before and after, for taking it back; nothing for a page that stays
  * without one, whose act then says no such tab is open.
  */
 function tabGivenTo(
   { chatId, tabId }: TablessPage,
-  { isWindowOpen }: { isWindowOpen: boolean },
+  { isWindowOpen, waits }: { isWindowOpen: boolean; waits: boolean },
 ): PageGivenGroup | undefined {
   const place = placeWithGroup(
     chatId,
@@ -448,6 +460,7 @@ function tabGivenTo(
       tablessPagePlace(keptGroupsTabs(), groupsWorkedInBy(chatId), {
         chatId,
         tabId,
+        waits,
       }),
     { isWindowOpen },
   );
@@ -513,6 +526,9 @@ function actInMain(
   }
   if (action.kind === "reopenClosed" && isWindowOpen) {
     return reopenForAgent(action);
+  }
+  if (action.kind === "follow") {
+    return followAgent(action, chat);
   }
   if (
     action.kind === "joinSides" ||
@@ -676,6 +692,40 @@ function openInNamedGroup(
   return kept === undefined
     ? { refused: "the window did not open a tab." }
     : pageOpened({ behind: open.behind, tabId: kept.id, targetId: made.id });
+}
+
+/**
+ * Brings up the page a chat's agent works in where it may (`isFollowedTo`),
+ * on its side of its group and nothing more: no window changes the group it
+ * shows, and the keyboard stays where it is. A page is the person's once
+ * they used it, or picked its tab since the agent's turn began.
+ */
+function followAgent(
+  { since, tabId }: Extract<TabAct, { kind: "follow" }>,
+  chat: ChatId | undefined,
+): Refused | WindowTabAnswer {
+  const tab = namedTab(tabId);
+  if (tab === undefined) {
+    return { refused: `no tab ${tabId} is open.` };
+  }
+  const isPersons = (each: WindowTab) => {
+    const target = browserTargetOrNull(visitIdOf(each));
+    return (
+      wasPickedSince(each.id, since) ||
+      (target !== null && getBrowserViewManager().isPageUsedByPerson(target))
+    );
+  };
+  if (
+    chat !== undefined &&
+    tab.group !== undefined &&
+    isFollowedTo(groupLayoutOf(keptGroups(), tab.group), tab.id, {
+      chat,
+      isPersons,
+    })
+  ) {
+    askTabsInMain({ args: [tab.id], op: "raiseTab" });
+  }
+  return { tabId: tab.id };
 }
 
 /**

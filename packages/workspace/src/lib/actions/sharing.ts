@@ -26,4 +26,4 @@ const TURNED_OFF =
   'the user turned off "Share recent activity with chats" in Settings › History, so what they do in the app is not shared. They can turn it back on there.';
 
 const NOT_READ =
-  'Instrument could not read whether the user shares what they do in the app with chats ("Share recent activity with chats" in Settings › History), so it is not shared. That is not the user turning it off: go on without it, and say so only if they ask.';
+  'Instrument could not read whether the user shares what they do in the app with chats ("Share recent activity with chats" in Settings › History), so it is not shared. That is not the user turning it off: go on without it.';

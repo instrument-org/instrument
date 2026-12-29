@@ -125,7 +125,7 @@ export class NativeSandboxUnavailableError extends Error {
       programsWithoutSandbox() === false
         ? "Instrument runs none without one unless the person allows it"
         : "Instrument could not read whether the person allows them without one, so it runs none"
-    }. Settings › Permissions says why and has the switch; tell them, and don't look for another way to run it. The shell's own commands and your file tools still work.`,
+    }. Settings › Permissions says why and has the switch, which only they can turn on. Don't look for another way to run it. The shell's own commands and your file tools still work.`,
   ) {
     super(`${path.basename(file)} did not run: ${why}`);
     this.name = "NativeSandboxUnavailableError";

@@ -32,7 +32,7 @@ const settingFor = (level: "allow" | "never") =>
   }));
 
 const NOT_NOW =
-  "the person said not now to Mail in this chat. Don't look for another way to use it; say what you skipped without it.";
+  "the person said not now to Mail in this chat. Don't look for another way to use it.";
 
 describe("appRefusal", () => {
   it.each([
@@ -63,7 +63,7 @@ describe("appRefusal", () => {
   it("says Settings closed it when no chat said Not now", async () => {
     await settingFor("never");
     expect(await appRefusal(chat, app, undefined)).toBe(
-      "Mail is marked Not allowed in Settings › Permissions, so Instrument won't use it. Tell the person what you skipped.",
+      "Mail is marked Not allowed in Settings › Permissions, so Instrument won't use it. Only they can change that setting.",
     );
   });
 

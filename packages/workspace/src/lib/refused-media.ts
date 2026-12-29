@@ -211,7 +211,7 @@ export async function dropRefusedMedia(
         media: ({ bytes, mediaType }) =>
           bytes !== undefined && standing.has(mediaDigest(bytes))
             ? {
-                note: `[${mediaType ?? "Media"} omitted: the model's provider refused the request that carried it. If other files were in that request, one of those may be the one it refused: read this one again, by itself, to send it once more. If it is omitted again, convert it to another format and read that, or tell the user it could not be sent.]`,
+                note: `[${mediaType ?? "Media"} omitted: the model's provider refused the request that carried it. If other files were in that request, one of those may be the one it refused: read this one again, by itself, to send it once more. If it is omitted again, convert it to another format and read that.]`,
                 state: "dropped",
               }
             : { state: "unchanged" },

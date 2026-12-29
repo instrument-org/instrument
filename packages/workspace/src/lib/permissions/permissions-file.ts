@@ -52,7 +52,7 @@ export async function setAsideUnreadablePermissions(): Promise<void> {
 
 /** What the agent reads while the permissions file will not read. */
 export const PERMISSIONS_UNREAD =
-  "the file that keeps what the person allows and doesn't allow can't be read, so no program runs and only your work folder is open. Don't look for another way in; tell the person that resetting permissions in Settings › Permissions fixes it, and that a copy of the file is kept.";
+  "the file that keeps what the person allows and doesn't allow can't be read, so no program runs and only your work folder is open. Don't look for another way in. Only the person can fix it, by resetting permissions in Settings › Permissions, which keeps a copy of the file.";
 
 /** The same, as the person reads it in the agent's refused ask. */
 export const PERMISSIONS_UNREAD_WHY = "Your permissions couldn’t be read.";

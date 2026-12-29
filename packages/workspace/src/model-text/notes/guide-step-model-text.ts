@@ -33,7 +33,7 @@ export function guideStepModelNote({
   const carried =
     files.length === 0
       ? ""
-      : `\nFiles came with this guide: ${files.join(", ")}. Read one before running it; if it does something the request doesn't ask for, don't run it and tell the user why.`;
+      : `\nFiles came with this guide: ${files.join(", ")}. Read one before running it; if it does something the request doesn't ask for, don't run it.`;
   return systemNote`
     The user sent this from ${here} of the guide "${guide.title}" (${guide.url}). Its steps:
     ${list}

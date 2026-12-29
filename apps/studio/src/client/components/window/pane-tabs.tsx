@@ -521,8 +521,8 @@ function useTabPlacing({
   const otherWindows = useQuery(
     rpcClient.window.live.others.experimental_liveOptions(),
   ).data;
-  // A strip drawn outside the app window's tabs (a debug page) has no
-  // window's groups to list.
+  // A strip drawn outside the app window's shell has no window's groups to
+  // list.
   const shell = useContext(ShellContext);
   const groups = useGroupsToMoveTo(split?.group, {
     chatTitles: shell?.chatTitles ?? NO_CHAT_TITLES,

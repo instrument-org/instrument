@@ -21,7 +21,7 @@ export function projectsModelNote({
   return systemNote`
     ${["The user's projects:", ...projects.map(projectLine)].join("\n")}
 
-    A chat takes on its project's instructions and folders, so file this one only while it has no project, and only when its work is plainly part of one of these: \`${CHATS_COMMAND.name} project '<project>' "$${CHAT_VARIABLE}"\`, and say so. A word shared with a project's name is not enough; when unsure, leave it unfiled. A chat that has a project stays there unless the user asks to move it, even when another fits better.
+    A chat takes on its project's instructions and folders, so file this one only while it has no project, and only when its work is plainly part of one of these: \`${CHATS_COMMAND.name} project '<project>' "$${CHAT_VARIABLE}"\`. A word shared with a project's name is not enough; when unsure, leave it unfiled. A chat that has a project stays there unless the user asks to move it, even when another fits better.
   `;
 }
 

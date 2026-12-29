@@ -13,15 +13,16 @@ import {
 } from "../host-path";
 import {
   accountCanWrite,
-  isMacosPrivate,
   lockedNote,
   macosPrivateNote,
   systemOwnedNote,
 } from "./account-can-write";
-import { askFirstNote, macosRefusalNote } from "../chat/asks";
+import { askFirstNote } from "../chat/asks";
 import { listFolder } from "../chat/folder-look";
 import {
+  isMacosPrivate,
   macosGuardedRoot,
+  macosRefusedNote,
   noteMacosFolderAnswer,
   watchForMacosAsking,
 } from "./macos";
@@ -94,7 +95,7 @@ export function ruleRefusal({
     return closedNote(reach, shown(hostPath));
   }
   if (isMacosPrivate(hostPath)) {
-    return macosPrivateNote(shown(hostPath));
+    return macosPrivateNote(hostPath, shown(hostPath));
   }
   if (op === "write" && !accountCanWrite(hostPath)) {
     return systemOwnedNote(shown(hostPath));
@@ -241,7 +242,7 @@ export function folderAsk({
   }
   if (isMacosPrivate(hostPath)) {
     return {
-      refusal: macosPrivateNote(shown(hostPath)),
+      refusal: macosPrivateNote(hostPath, shown(hostPath)),
       why: "Your Mac keeps this folder private. You can attach the file instead.",
     };
   }
@@ -338,15 +339,15 @@ export function closedNote(reach: Reach, shown: string): string {
     return `${shown} is ${APP_NAME}'s own data, which no command reads or changes; don't look for another way in. Your work folder ($${FOLDER_VARIABLES.work}) and their Files folder ($${FOLDER_VARIABLES.files}) stay open to you, and a file the person sent is read where they keep it.`;
   }
   if (rule?.denied) {
-    return `${shown}: the person said not now to this folder in this chat. Don't look for another way in; say what you skipped without it.`;
+    return `${shown}: the person said not now to this folder in this chat. Don't look for another way in.`;
   }
   if (rule?.level === "readOnly") {
     return `${shown} is read-only. Copy what you need out of it and change the copy.`;
   }
   if (rule?.source === "system" && rule.level === "never") {
-    return `${shown} runs every time the person logs in or opens a terminal, so it is never changed for them, whatever their settings. Tell them what to add and they can add it themselves.`;
+    return `${shown} runs every time the person logs in or opens a terminal, so it is never changed for them, whatever their settings. They can add a line to it themselves.`;
   }
-  return `${shown} is marked ${PERMISSION_LEVEL_WORDS.never} in Settings › Permissions. Don't look for another way in; tell the person what you needed it for.`;
+  return `${shown} is marked ${PERMISSION_LEVEL_WORDS.never} in Settings › Permissions. Only they can change that setting. Don't look for another way in.`;
 }
 
 /**
@@ -601,7 +602,7 @@ export function rulesFs({
             );
             if (looked === "system") {
               noteMacosFolderAnswer(folder, "denied");
-              onRefusal?.(macosRefusalNote(shown));
+              onRefusal?.(macosRefusedNote(hostPath, shown));
             } else {
               onRefusal?.(lockedNote(shown));
             }

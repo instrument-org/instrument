@@ -666,6 +666,10 @@ export function createStandInWindow(
         }
         return { tabId: tab.id };
       }
+      case "follow": {
+        // It keeps no record of who opened a tab, so the one up stays up.
+        return { tabId: tab.id };
+      }
       case "read": {
         return { refused: "the stand-in window has no page to read." };
       }
@@ -747,7 +751,9 @@ export function createStandInWindow(
         ? [action.page]
         : "tabIds" in action
           ? action.tabIds
-          : "tabId" in action && action.kind !== "read"
+          : "tabId" in action &&
+              action.kind !== "follow" &&
+              action.kind !== "read"
             ? [action.tabId]
             : [];
     const pages = tabless.tablessPages

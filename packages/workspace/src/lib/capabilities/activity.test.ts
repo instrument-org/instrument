@@ -409,7 +409,7 @@ describe("instrument activity", () => {
     expect(result.exitCode).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toMatchInlineSnapshot(`
-      "instrument activity: Instrument could not read whether the user shares what they do in the app with chats ("Share recent activity with chats" in Settings › History), so it is not shared. That is not the user turning it off: go on without it, and say so only if they ask.
+      "instrument activity: Instrument could not read whether the user shares what they do in the app with chats ("Share recent activity with chats" in Settings › History), so it is not shared. That is not the user turning it off: go on without it.
       "
     `);
   });

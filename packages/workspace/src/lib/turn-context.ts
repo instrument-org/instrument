@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { monotonicFactory } from "ulid";
+import { decodeTime, monotonicFactory } from "ulid";
 import { z } from "zod";
 
 import { type StoreId } from "../schemas/store-id";
@@ -29,16 +29,18 @@ export interface TurnKey {
   sessionId: StoreId.Session;
 }
 
+const TURN_ID_PREFIX = "trn_";
+
 /** Task and session -> the turn currently running for it, if any. */
 const ACTIVE_TURNS = new Map<string, TurnId>();
 const TURN_CONTEXT = new AsyncLocalStorage<TurnContext>();
 
 /**
- * Starts a turn and returns its id. `withTurnContext` is the only way this
- * registry reaches a caller, so nothing outside a tool call can observe a turn.
+ * Starts a turn and returns its id. `withTurnContext` is the only way a turn's
+ * id reaches a caller, so nothing outside a tool call can claim to be in one.
  */
 export function beginTurn(turn: TurnKey): TurnId {
-  const turnId = TurnIdSchema.parse(`trn_${ulid()}`);
+  const turnId = TurnIdSchema.parse(`${TURN_ID_PREFIX}${ulid()}`);
   ACTIVE_TURNS.set(turnKey(turn), turnId);
   return turnId;
 }
@@ -46,6 +48,12 @@ export function beginTurn(turn: TurnKey): TurnId {
 /** Ends the turn for a task and session. Safe to call when none is running. */
 export function endTurn(turn: TurnKey): void {
   ACTIVE_TURNS.delete(turnKey(turn));
+}
+
+/** When the turn running now for a session began, in ms; undefined with none running. */
+export function runningTurnBeganAt(turn: TurnKey): number | undefined {
+  const turnId = getActiveTurnId(turn);
+  return turnId && decodeTime(turnId.slice(TURN_ID_PREFIX.length));
 }
 
 /**

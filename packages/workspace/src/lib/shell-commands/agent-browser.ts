@@ -44,7 +44,7 @@ import {
   pageTabNamed,
 } from "../chat/chat-page-tabs";
 import { endOpensWith } from "../chat/open-tabless-page";
-import { bringAcrossOnInput } from "../chat/tab-bring-across";
+import { bringAcrossOnInput, followOnInput } from "../chat/tab-bring-across";
 import {
   announceChatTab,
   closeChatTab,
@@ -1698,13 +1698,16 @@ export function createAgentBrowserCommand({
     // A page with no tab, or waiting behind a chat alone, comes across
     // beside it once the agent clicks or types in it, after that first act
     // has landed, so the page does not change size between the act's
-    // measuring and its press.
+    // measuring and its press. One behind another page the agent works in
+    // comes up over it.
     const actedIn =
       drivesChatTabs && exitCode === 0 && isInputAct(resolvedArgs)
         ? tabsActedInBy(sessionId)[0]
         : undefined;
     if (actedIn !== undefined) {
-      await bringAcrossOnInput(tabHost, chatId, actedIn).catch(report);
+      await bringAcrossOnInput(tabHost, chatId, actedIn)
+        .then(() => followOnInput(tabHost, chatId, sessionId, actedIn))
+        .catch(report);
     }
 
     if (drivesPage && exitCode === 0 && readsLiveRegionsFirst(resolvedArgs)) {

@@ -2,11 +2,10 @@ import { isPageElement } from "@/client/lib/page-element";
 import { holdKeyboardFromPages } from "@/client/lib/page-keyboard";
 import { holdPointerFromPages } from "@/client/lib/page-pointer";
 import { focusScreenHome } from "@/client/lib/keyboard-home";
-import { atom, getDefaultStore, useAtomValue } from "jotai";
+import { atom, getDefaultStore } from "jotai";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { showDrop } from "../sidebar-drop";
-import { standInTabsAtom } from "../stand-in-tabs";
 import { flyHome, landNow } from "./fly-home";
 import {
   FILE_GRAB_PX,
@@ -104,16 +103,14 @@ const targets = new Set<DropTarget>();
 
 /**
  * Registers a place that takes drops for as long as it is mounted, read as
- * it is at each measure. None while `target` is, and none in a picture of
- * a window (`standInTabsAtom`).
+ * it is at each measure. None while `target` is.
  */
 export function useDropTarget(target: DropTarget | undefined) {
   const latest = useRef(target);
   useLayoutEffect(() => {
     latest.current = target;
   });
-  const isPicture = useAtomValue(standInTabsAtom) !== undefined;
-  const isOn = target !== undefined && !isPicture;
+  const isOn = target !== undefined;
   const scrolls = target?.scrolls !== undefined;
   const lands = target?.land !== undefined;
   const takes = target?.takes;

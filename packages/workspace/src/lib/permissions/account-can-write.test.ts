@@ -3,7 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { accountCanWrite, isMacosPrivate } from "./account-can-write";
+import { accountCanWrite } from "./account-can-write";
+import { isMacosPrivate } from "./macos";
 
 describe.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
   "accountCanWrite",

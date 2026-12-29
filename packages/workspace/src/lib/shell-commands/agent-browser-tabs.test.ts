@@ -40,6 +40,7 @@ import { notePageDownload } from "../chat/page-downloads";
 import { notePageOpenedTab } from "../chat/popup-tabs";
 import { noteTabCommand, registerTabCloser } from "../tab-activity";
 import { type TabHost } from "../tab-host";
+import { beginTurn, endTurn } from "../turn-context";
 import { createAgentBrowserCommand } from "./agent-browser";
 import { installReporter } from "../reporter";
 import { usePlaces } from "../../test/helpers/use-places";
@@ -772,5 +773,66 @@ describe("the sites a command's tabs were on", () => {
     expect(captured).toEqual([
       expect.objectContaining({ message: "The page went away" }),
     ]);
+  });
+});
+
+describe("the tab an agent works in", () => {
+  /** Clicks in a tab as one session, and answers the tabs the window was asked to follow it to. */
+  async function followedFrom(
+    sessionId: StoreId.Session,
+    { isTurnRunning }: { isTurnRunning: boolean },
+  ) {
+    const tabId = StoreId.newTabId();
+    const page = browserTargetOf(tabId);
+    live.add(page);
+    // Later than the acts earlier tests left for the same session.
+    noteTabCommand(
+      browser,
+      { tabId, targetId: page },
+      { chatId: CHAT_ID, sessionId },
+      Date.now() + 1_200_000,
+    );
+    const followed: { isSinceNow: boolean; tab: boolean }[] = [];
+    const began = Date.now();
+    tabHost.tabs = tabsAnswering((ask) => {
+      const { action } = ask;
+      if (action.kind === "follow") {
+        followed.push({
+          isSinceNow: action.since >= began && action.since <= Date.now(),
+          tab: action.tabId === tabId,
+        });
+      }
+      return action.kind === "follow" || action.kind === "bringAcross"
+        ? {}
+        : windowSays(ask);
+    });
+    const turn = { id: CHAT_ID, sessionId };
+    if (isTurnRunning) {
+      beginTurn(turn);
+    }
+    await run(["screenshot"], sessionId);
+    await run(["click", "@e1"], sessionId);
+    await run(["click", "@e2"], sessionId);
+    endTurn(turn);
+    return followed;
+  }
+
+  it("is followed on each click, since its turn began", async () => {
+    expect(await followedFrom(CHAT_SESSION, { isTurnRunning: true })).toEqual([
+      { isSinceNow: true, tab: true },
+      { isSinceNow: true, tab: true },
+    ]);
+  });
+
+  it("is not followed for a task", async () => {
+    expect(await followedFrom(TASK_SESSION, { isTurnRunning: true })).toEqual(
+      [],
+    );
+  });
+
+  it("is not followed once the turn is over", async () => {
+    expect(await followedFrom(CHAT_SESSION, { isTurnRunning: false })).toEqual(
+      [],
+    );
   });
 });

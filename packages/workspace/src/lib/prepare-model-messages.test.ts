@@ -595,7 +595,7 @@ describe("prepareModelMessages", () => {
         - \`first.png\` (68B), shown below at 1x1
         You can already see each picture marked as shown below, unless a line in its place says it was left out. Read a picture you can see only to zoom in with \`region\`.
         </uploaded_files>
-        [image/png omitted: the model's provider refused the request that carried it. If other files were in that request, one of those may be the one it refused: read this one again, by itself, to send it once more. If it is omitted again, convert it to another format and read that, or tell the user it could not be sent.]"
+        [image/png omitted: the model's provider refused the request that carried it. If other files were in that request, one of those may be the one it refused: read this one again, by itself, to send it once more. If it is omitted again, convert it to another format and read that.]"
       `);
     });
 

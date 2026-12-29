@@ -169,7 +169,7 @@ export async function appRefusal(
     }
     return (await appDenied(chatId, app.name)) ||
       (await appDenied(chatId, app.bundleId))
-      ? `the person said not now to ${app.name} in this chat. Don't look for another way to use it; say what you skipped without it.`
+      ? `the person said not now to ${app.name} in this chat. Don't look for another way to use it.`
       : closedInSettings(app);
   }
   if (!asker) {
@@ -179,7 +179,7 @@ export async function appRefusal(
 }
 
 function closedInSettings(app: MacApp): string {
-  return `${app.name} is marked ${PERMISSION_LEVEL_WORDS.never} in Settings › Permissions, so ${APP_NAME} won't use it. Tell the person what you skipped.`;
+  return `${app.name} is marked ${PERMISSION_LEVEL_WORDS.never} in Settings › Permissions, so ${APP_NAME} won't use it. Only they can change that setting.`;
 }
 
 /**

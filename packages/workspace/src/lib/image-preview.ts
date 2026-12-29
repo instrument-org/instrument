@@ -423,7 +423,7 @@ export async function previewImage({
         "tiles is one ffmpeg cannot read: convert it to PNG with Pillow and read",
         "that. Any other file is likely damaged somewhere after the header.",
         "Salvaging part of it may be possible depending on the format; if it is",
-        "not, say so rather than reading this file again.",
+        "not, reading this file again gives the same answer.",
       ].join(" "),
     );
   }

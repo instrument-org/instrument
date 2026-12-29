@@ -82,12 +82,17 @@ export function agentPageOpen(
 /**
  * Where a page a chat's agent keeps with no tab (`tablessPages`) goes as it
  * gets one, read as `agentPageOpen` reads it: beside the chat's working tab,
- * its id and its guest kept.
+ * its id and its guest kept. With `waits`, it stays behind even another page
+ * the agent opened to work in, for `follow` to bring up.
  */
 export function tablessPagePlace(
   tabs: readonly WindowTab[],
   isOpen: (group: string) => boolean,
-  { chatId, tabId }: { chatId: ChatId; tabId: StoreId.Tab },
+  {
+    chatId,
+    tabId,
+    waits = false,
+  }: { chatId: ChatId; tabId: StoreId.Tab; waits?: boolean },
 ): Refused | PagePlace {
   const place = agentChatTabOf(chatId, (each) =>
     workingTabOf(tabs, each, isOpen),
@@ -96,7 +101,16 @@ export function tablessPagePlace(
     ? place
     : {
         command: {
-          args: [{ ask: { agent: "work", chatTab: place.after }, id: tabId }],
+          args: [
+            {
+              ask: {
+                agent: "work",
+                chatTab: place.after,
+                ...(waits ? { waits } : {}),
+              },
+              id: tabId,
+            },
+          ],
           op: "adoptPageBesideChat",
         },
         group: place.group,

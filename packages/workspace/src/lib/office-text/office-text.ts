@@ -143,7 +143,7 @@ export async function readOfficeFile({
   } catch (error) {
     signal.throwIfAborted();
     return {
-      refused: `\`${filePath}\` could not be read: ${error instanceof Error ? error.message : String(error)}. It may be damaged, or too large to read here: try it once in \`python\` (python-docx, python-pptx or openpyxl), and if that fails too, tell the user it needs to be sent or downloaded again.`,
+      refused: `\`${filePath}\` could not be read: ${error instanceof Error ? error.message : String(error)}. It may be damaged, or too large to read here: try it once in \`python\` (python-docx, python-pptx or openpyxl), and if that fails too, it needs to be sent or downloaded again.`,
     };
   }
   switch (answer.state) {

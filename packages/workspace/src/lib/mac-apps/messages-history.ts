@@ -107,7 +107,7 @@ export function messagesAccessRefusal(macos: string | undefined): string {
   const fullDisk =
     "The only way is Full Disk Access for Instrument, in System Settings › Privacy & Security › Full Disk Access, which opens every file on the Mac to it. That is the person's choice; offer it once, and never reach for it on your own.";
   const intro =
-    "macOS keeps Instrument out of the Messages folder, so it can't read past messages. Tell the person before trying anything else, screenshots or files included.";
+    "macOS keeps Instrument out of the Messages folder, so it can't read past messages. Letting it in or trying another way, screenshots and files included, is the person's choice, so ask first.";
   const [major = 0, minor = 0] = (macos ?? "").split(".").map(Number);
   if (macos === undefined || Number.isNaN(major)) {
     return `${intro} On macOS 27.3 or later: ${folder} Before 27.3: ${fullDisk}`;

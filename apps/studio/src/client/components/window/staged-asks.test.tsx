@@ -16,7 +16,6 @@ import { useEffect } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { seedAppTabsAtom } from "./app-tabs";
-import { standInTabsAtom } from "./stand-in-tabs";
 import {
   type AskDestination,
   composerBeside,
@@ -25,6 +24,7 @@ import {
   useComposerAsks,
   useMoveAsks,
 } from "./staged-asks";
+import { seedWindowTabsAtom } from "./window-tabs";
 import { draftUpIn, type WindowTabs } from "@/shared/window/tab-model";
 import { chatHref, groupHref, newChatHref } from "@/shared/window/window-href";
 
@@ -146,7 +146,7 @@ describe("asks moved into a chat's box beside their file", () => {
         selectedId: WINDOW_TAB,
         tabs: [{ id: WINDOW_TAB, pathname: groupHref(GROUP) }],
       });
-      store.set(standInTabsAtom, {
+      store.set(seedWindowTabsAtom, {
         activeByGroup: { [GROUP]: "c" },
         tabs: [{ group: GROUP, href: chatHref(CHAT), id: "c", kind: "screen" }],
       });

@@ -117,6 +117,17 @@ const TabActSchema = z.discriminatedUnion("kind", [
    */
   z.object({ kind: z.literal("bringAcross"), tabId: z.string() }),
   /**
+   * Brings up the tab the chat's own agent just clicked or typed in, on its
+   * side of its group, only over another page that agent opened to work in
+   * that the user has not used, nor picked since `since`, when its turn
+   * began. Any other tab up there stays, and so does the group on screen.
+   */
+  z.object({
+    kind: z.literal("follow"),
+    since: z.number(),
+    tabId: z.string(),
+  }),
+  /**
    * Steps a tab back or forward as its Back and Forward buttons do: through
    * its page's own history first, then its screen's, then between the pages
    * and screens it showed. Never past a tab's start into the tab a link

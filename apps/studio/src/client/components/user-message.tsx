@@ -106,12 +106,15 @@ export function WaitingMessageButtons({
 }
 
 export const UserMessage = memo(function UserMessage({
+  isOverMessage = false,
   isQueued = false,
   onEdit,
   onSendNow,
   onUndoSend,
   part,
 }: {
+  /** Another message of its stack stands right under it. */
+  isOverMessage?: boolean;
   /** The agent has yet to read it. */
   isQueued?: boolean;
   /** Opens the message for editing; none where it can't be edited. */
@@ -125,6 +128,7 @@ export const UserMessage = memo(function UserMessage({
   return (
     <div className="group flex w-full flex-col items-end">
       <MessageBubble
+        isOverMessage={isOverMessage}
         isQueued={isQueued}
         onEdit={onEdit}
         onSendNow={onSendNow}
@@ -148,6 +152,7 @@ export const UserMessage = memo(function UserMessage({
  * composer, and a long message clips with Show more.
  */
 export function MessageBubble({
+  isOverMessage = false,
   isQueued = false,
   onEdit,
   onSendNow,
@@ -155,6 +160,8 @@ export function MessageBubble({
   text: messageText,
   tone,
 }: {
+  /** Another message of its stack stands right under it, so its last corner is round. */
+  isOverMessage?: boolean;
   /** Faded until the agent reads it, and brightens as it does. */
   isQueued?: boolean;
   onEdit?: () => void;
@@ -252,8 +259,9 @@ export function MessageBubble({
         </div>
         <div
           className={cn(
-            "relative max-w-[80%] rounded-2xl rounded-br-md px-3.5 py-2 text-foreground transition-opacity",
+            "relative max-w-[80%] rounded-2xl px-3.5 py-2 text-foreground transition-opacity",
             TONES[tone].fill,
+            !isOverMessage && "rounded-br-md",
             isQueued && "opacity-60",
           )}
         >

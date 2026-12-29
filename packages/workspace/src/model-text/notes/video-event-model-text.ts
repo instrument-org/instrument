@@ -17,9 +17,9 @@ export function videoEventModelNote({
     ${[
       "Nobody typed anything; this note is why you are awake.",
       made &&
-        "Hand each finished file to the user in your reply, with one short line naming the video, and go on with anything that waited for it. The chat shows the model's name under the video, so leave it out.",
+        "Hand each finished file to the user in your reply, and go on with anything that waited for it. The chat shows the model's name under the video.",
       unmade &&
-        `Tell the user plainly what went wrong and link ${VIDEO_MODEL_SETTING_LINK} when another model might make it. Do not ask for a video again unless they say to: every try can cost them.`,
+        `The user picks the video model at ${VIDEO_MODEL_SETTING_LINK}. Do not ask for a video again unless they say to: every try can cost them.`,
     ]
       .filter((line) => typeof line === "string")
       .join(" ")}

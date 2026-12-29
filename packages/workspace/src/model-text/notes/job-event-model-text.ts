@@ -27,7 +27,7 @@ export function jobEventModelNote(
   return systemNote`
     ${one ? "A command you started has ended in the background:" : "Commands you started have ended in the background:"}
     ${lines.join("\n")}
-    Nobody typed anything; this note is why you are awake. If the user was waiting on ${one ? "it" : "one of these"}, read its output and finish what they asked for. Otherwise tell them in a line what came of it.
+    Nobody typed anything; this note is why you are awake. If the user was waiting on ${one ? "it" : "one of these"}, read its output and finish what they asked for.
   `;
 }
 

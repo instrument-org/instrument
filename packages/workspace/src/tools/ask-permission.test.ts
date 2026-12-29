@@ -311,8 +311,9 @@ describe("ask_permission", () => {
       macosPrivate.add(trash);
       expect(inHome(await ask(chatId, "folder", "~/.Trash"))).toEqual({
         message:
-          "macOS keeps \"~/.Trash\" to its own app, so no card can open it. Instrument moves things to the Trash itself, so a command that couldn't isn't helped by asking. Say in a line what you can't do without it.",
+          'macOS keeps "~/.Trash" to the app it belongs to, and nothing the person allows in Instrument opens it, so no card can ask for it. Instrument moves things to the Trash itself.',
         state: "refused",
+        why: "Your Mac keeps this folder private. You can attach the file instead.",
       });
       expect(await openAsks(chatId)).toEqual([]);
     },

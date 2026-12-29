@@ -874,7 +874,7 @@ describe("agent-browser file operands and the folder rules", () => {
 
     expect(result).toEqual({
       error: expect.stringContaining(
-        "is marked Not allowed in Settings › Permissions. Don't look for another way in; tell the person what you needed it for.",
+        "is marked Not allowed in Settings › Permissions. Only they can change that setting. Don't look for another way in.",
       ),
     });
   });
@@ -882,11 +882,11 @@ describe("agent-browser file operands and the folder rules", () => {
   it("names the operand and why, as the shell's other commands do", async () => {
     expect(await resolve(["upload", "@e1", "../closed/secret.txt"]))
       .toMatchInlineSnapshot(`
-      {
-        "error": "../closed/secret.txt: Permission denied
-      "<root>/closed/secret.txt" is marked Not allowed in Settings › Permissions. Don't look for another way in; tell the person what you needed it for.",
-      }
-    `);
+        {
+          "error": "../closed/secret.txt: Permission denied
+        "<root>/closed/secret.txt" is marked Not allowed in Settings › Permissions. Only they can change that setting. Don't look for another way in.",
+        }
+      `);
   });
 
   it.each([
@@ -1191,7 +1191,7 @@ describe("agent-browser routing", () => {
       expect(result.exitCode).toBe(1);
       expect(set).toEqual([]);
       expect(result.stderr).toMatchInlineSnapshot(`
-        "✗ The person muted this tab. Only they can unmute it: ask them to click the speaker on the tab.
+        "✗ The person muted this tab. Only they can unmute it, with the speaker on the tab.
         "
       `);
     });
@@ -1218,7 +1218,7 @@ describe("agent-browser routing", () => {
 
       expect(first.stdout).toMatchInlineSnapshot(`
         "✓ Done
-        The user muted tab tab_01M5Q29YA0CTZ3NQY76Z3JQWBF. Leave it muted; tell them in your reply if the work needs sound.
+        The user muted tab tab_01M5Q29YA0CTZ3NQY76Z3JQWBF. Leave it muted: only they can unmute it.
         Sound started in tab tab_01M5Q2CY3JB5G7KJVE1QA1HK0B, muted. \`agent-browser unmute\` plays it aloud; do that only when the user asked for sound.
         "
       `);

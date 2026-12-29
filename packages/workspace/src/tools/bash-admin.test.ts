@@ -111,7 +111,7 @@ describe.runIf(process.platform !== "linux")("bash with admin", () => {
 });
 
 describe("bash with admin on Linux", () => {
-  it("refuses, telling the agent to give the steps in words", async () => {
+  it("refuses, saying the change is the user's to make", async () => {
     const platform = vi.spyOn(process, "platform", "get");
     platform.mockReturnValue("linux");
     try {
@@ -122,7 +122,7 @@ describe("bash with admin on Linux", () => {
       expect(told).toMatchInlineSnapshot(`
         {
           "type": "error-text",
-          "value": "Nothing ran: this computer has no way to run a command as an administrator. Give the user the steps in words, with the command to run themselves if one does it.",
+          "value": "Nothing ran: this computer has no way to run a command as an administrator. Changing it is the user's to do, in the system's settings or with a command they run themselves.",
         }
       `);
       expect(await openAsks(chatId)).toEqual([]);

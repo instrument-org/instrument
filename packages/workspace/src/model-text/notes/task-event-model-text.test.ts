@@ -411,7 +411,7 @@ describe("taskEventModelNote", () => {
       - t1 ("List the pantry") is waiting on the user. It said nothing.
         It cannot go on without:
             folder: /Users/me/Pantry, on the card in this chat waiting for the person's answer, which wakes it
-      This note did not wake you. The card already tells the user which folder and why, and their answer on it wakes the task, so leave it unsaid unless they ask, and don't ask for the folder yourself. Words in the chat open no folder: if they say yes here, point them to the card. If they want the work done without the folder, tell the task with \`instrument task send <id>\`.
+      This note did not wake you. The card already tells the user which folder and why, and their answer on it wakes the task, so don't ask for the folder yourself. Words in the chat open no folder: if they say yes here, point them to the card. If they want the work done without the folder, tell the task with \`instrument task send <id>\`.
       </instrument-system-note>"
     `);
   });
@@ -486,7 +486,7 @@ describe("taskEventModelNote", () => {
       <instrument-system-note>
       A task you asked another computer to run has not started:
       - t1 ("Sort the photos") has not started: MacBook has not started it yet.
-      Nobody typed anything; this note is why you are awake. Tell the user in a line, giving only the reason above, and offer to run it here instead with \`instrument task new\` without --on when it does not need that computer and that computer did not take it. You will be told if it starts and finishes later.
+      Nobody typed anything; this note is why you are awake. The reason above is all that is known. Work that does not need that computer, and that it did not take, can run here if the user wants: \`instrument task new\` without --on. You will be told if it starts and finishes later.
       </instrument-system-note>"
     `);
   });
@@ -510,7 +510,7 @@ describe("taskEventModelNote", () => {
       <instrument-system-note>
       Another computer took a task you asked it to run:
       - t1 ("Sort the photos") is on another computer: MacBook took it after the ask was taken back, so it runs there after all.
-      Nobody typed anything; this note is why you are awake. Tell the user in a line, giving only what is above. You will be told when it finishes.
+      Nobody typed anything; this note is why you are awake. What is above is all that is known so far. You will be told when it finishes.
       </instrument-system-note>"
     `);
   });

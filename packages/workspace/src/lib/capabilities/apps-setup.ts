@@ -225,14 +225,14 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
                 : way.kind === "mac-app"
                   ? macApp === undefined
                     ? entry.family === "apple"
-                      ? `none: ${APP_NAME} has no way into ${way.name} in this build, so tell the user that rather than looking for another way in.`
+                      ? `none: ${APP_NAME} has no way into ${way.name} in this build, and there is no other way in.`
                       : `${start} --web ${entry.home ?? `https://${entry.domain}`}  (${APP_NAME} has no way into ${way.name} in this build, so ${entry.name} is worked on its site)`
                     : entry.family === "apple"
                       ? `${APP_COMMAND.name} new ${entry.slug} --name '${macApp.name}' --local ${macApp.server} --runtime bundled, then ${TOOL_NAMES.connectApp}: ${APP_NAME}'s own way into ${macApp.name}, which reads every account added there.`
                       : `through ${macApp.name} on this Mac when its account is added there, which is \`${APP_COMMAND.name} catalog ${macApp.server}\`; otherwise \`${start} --web ${entry.home ?? `https://${entry.domain}`}\`.`
                   : way.kind === "app-scripts"
                     ? macApp === undefined
-                      ? `none: ${APP_NAME} has no way into ${way.name} in this build, so tell the user that rather than looking for another way in.`
+                      ? `none: ${APP_NAME} has no way into ${way.name} in this build, and there is no other way in.`
                       : `${APP_COMMAND.name} new ${entry.slug} --name '${macApp.name}' --local ${macApp.server} --runtime bundled, then ask with ${TOOL_NAMES.connectApp}: ${APP_NAME}'s own way into ${macApp.name}, which the user allows on the card once the steps below are done.`
                     : isXApp({ type: "web", url: way.url })
                       ? `${start} --web ${way.url}  (on the web, with ${APP_NAME}'s own X tools for search and threads, which run on the user's Grok subscription; the rest of X is worked on its site in a tab)`
@@ -1235,7 +1235,7 @@ async function runNew(
     local && runtime === "bundled" ? macAppNamed(local) : undefined;
   if (bundled && bundledMacAppHere(bundled.bundleId) === undefined) {
     throw new Error(
-      `${APP_NAME} has no way into ${bundled.name} on this computer, so tell the user that rather than looking for another way in.`,
+      `${APP_NAME} has no way into ${bundled.name} on this computer, and there is no other way in.`,
     );
   }
   const macApp = input.mac_app?.trim() ?? bundled?.bundleId;

@@ -19,7 +19,7 @@ export function questionAnswerModelNote(
     ...(data.signIns === undefined
       ? []
       : [
-          `Your sign-in card still waits on the user: ${signInProgressLine(data.signIns)} The card shows them the count, so leave it out; you are woken when every app on it is answered.`,
+          `Your sign-in card still waits on the user: ${signInProgressLine(data.signIns)} The card shows them the count. You are woken when every app on it is answered.`,
         ]),
   ];
   return systemNote`${lines.join("\n")}`;

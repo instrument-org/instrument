@@ -21,6 +21,7 @@ import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { joinTabGroups } from "@/shared/window/tab-members";
+import { groupLayoutOf } from "@/shared/window/tab-model";
 import {
   notePageShown,
   openingOfPage,
@@ -42,6 +43,8 @@ const main = vi.hoisted(() => ({
   pageText: "",
   /** What a page's guest coming up settles as. */
   pageUp: () => Promise.resolve(),
+  /** The pages the person has used, by the page's id. */
+  used: new Set<string>(),
   /** The address each page that is up has shown, by the page's id. */
   shown: new Map<string, string>(),
 }));
@@ -153,6 +156,7 @@ vi.mock("@/electron-main/browser-view/manager", () => ({
       getTargetAddress: (id: string) => main.shown.get(id),
       getTargetMeta: (id: string) => (main.shown.has(id) ? {} : null),
     },
+    isPageUsedByPerson: (id: string) => main.used.has(id),
     loadPage,
     onTargetDestroyed: () => () => {},
     pageLoaded: () => Promise.resolve(),
@@ -314,6 +318,70 @@ it("gives a page an agent works in its tab, which it keeps though the window nev
 
   await expect(came).resolves.toEqual({ noAnswer: true });
   expect(chatsTabs(main.groups)).toEqual(["chat-tab", page]);
+});
+
+describe("a chat's agent working in one page after another", () => {
+  const first = StoreId.newTabId();
+
+  /** The tab up across from the chat after its agent's acts, with its first page up there before them. */
+  async function upAfter(acts: TabAct[], { isUsed = false } = {}) {
+    main.used = new Set(isUsed ? [browserTargetOf(first)] : []);
+    main.groups = {
+      ...main.groups,
+      "tab-groups.v4/group:a": {
+        focused: 0,
+        sides: [
+          {
+            tabs: [
+              { href: `/chats/${chatId}`, id: "chat-tab", kind: "screen" },
+            ],
+            up: "chat-tab",
+          },
+          {
+            tabs: [
+              {
+                id: first,
+                kind: "page",
+                openedBy: chatId,
+                url: "https://example.com/hours",
+              },
+            ],
+            up: first,
+          },
+        ],
+      },
+    };
+    main.page!.answers = () => ({ tabId: page });
+    for (const act of acts) {
+      await agentTabs.act(ask(act));
+    }
+    const state = joinTabGroups(new Map(tabMembersIn("groups", main.groups)));
+    return groupLayoutOf(state, "group:a").sides[1]?.up;
+  }
+  const across = { kind: "bringAcross", tabId: page } satisfies TabAct;
+  const follow = { kind: "follow", since: 0, tabId: page } satisfies TabAct;
+
+  it("gives its next page a tab behind the one up", async () => {
+    await expect(upAfter([across])).resolves.toBe(first);
+  });
+
+  it("brings its next page up as it is followed there", async () => {
+    await expect(upAfter([across, follow])).resolves.toBe(page);
+  });
+
+  it("leaves a page the person has used up", async () => {
+    await expect(upAfter([across, follow], { isUsed: true })).resolves.toBe(
+      first,
+    );
+  });
+
+  it("gives a page with no tab none for being followed to it", async () => {
+    const before = main.groups;
+
+    await agentTabs.act(ask(follow));
+
+    expect(main.groups).toEqual(before);
+  });
 });
 
 describe("bringing back a tab's page that was unloaded", () => {

@@ -28,7 +28,7 @@ A render shows what LibreOffice draws, which is close to but not exactly what Wo
 
 /** Why nothing ran: LibreOffice could not be had. */
 export function officeUnavailable(reason: string): string {
-  return `office: LibreOffice could not be downloaded (${reason}). Nothing was rendered, converted or recalculated; say so plainly. The browser preview still shows Word and PowerPoint files.`;
+  return `office: LibreOffice could not be downloaded (${reason}). Nothing was rendered, converted or recalculated. The browser preview still shows Word and PowerPoint files.`;
 }
 
 /** The note after a recalc that found functions LibreOffice does not compute. */

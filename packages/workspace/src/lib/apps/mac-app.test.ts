@@ -135,7 +135,7 @@ describe.runIf(process.platform === "darwin")(
       }));
       const never = await chat.exec("shortcuts list");
       expect(never.result.stderr).toMatchInlineSnapshot(`
-        "shortcuts: refused: Shortcuts is marked Not allowed in Settings › Permissions, so Instrument won't use it. Tell the person what you skipped.
+        "shortcuts: refused: Shortcuts is marked Not allowed in Settings › Permissions, so Instrument won't use it. Only they can change that setting.
         "
       `);
     }, 30_000);
@@ -154,7 +154,7 @@ describe("a call to a Mac app", () => {
     );
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toMatchInlineSnapshot(`
-      "instrument app: Reminders is marked Not allowed in Settings › Permissions, so Instrument won't use it. Tell the person what you skipped.
+      "instrument app: Reminders is marked Not allowed in Settings › Permissions, so Instrument won't use it. Only they can change that setting.
       "
     `);
     expect(asks).toEqual([]);

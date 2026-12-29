@@ -1,4 +1,3 @@
-import { APP_NAME } from "@instrument-org/shared";
 import { TOOL_NAMES } from "./name";
 import ms from "ms";
 import { ok } from "neverthrow";
@@ -15,7 +14,6 @@ import {
   macosAppCard,
   macosRefusalStatus,
 } from "../lib/permissions/macos";
-import { macosKeepsOut } from "../lib/permissions/account-can-write";
 import { withoutDataVolume } from "../lib/host-path";
 import { macAppWithBundleId } from "../lib/mac-apps/bundled-apps";
 import {
@@ -282,16 +280,6 @@ async function folderToAsk(
       }),
       state: "allowed",
       target: shellPath(hostPath),
-    };
-  }
-  if (
-    !decided.file &&
-    macosRefusalStatus(decided.folder) === "macos-private" &&
-    macosKeepsOut(decided.folder)
-  ) {
-    return {
-      message: `macOS keeps ${JSON.stringify(shellPath(decided.folder))} to its own app, so no card can open it. ${decided.folder === nodePath.join(home, ".Trash") ? `${APP_NAME} moves things to the Trash itself, so a command that couldn't isn't helped by asking. ` : ""}Say in a line what you can't do without it.`,
-      state: "refused",
     };
   }
   return {

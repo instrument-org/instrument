@@ -10,7 +10,7 @@ export const SIDE_WIDTH_MIN = 320;
 const SIDE_SNAP_PX = 15;
 
 /** The left side's share of two sides nobody sized, neither of them sized as a chat. */
-export const SIDE_SHARE_DEFAULT = 0.5;
+const SIDE_SHARE_DEFAULT = 0.5;
 
 /**
  * A chat's width beside a page, in layout px: its cards stop growing at 460,

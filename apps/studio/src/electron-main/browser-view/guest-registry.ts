@@ -127,6 +127,8 @@ export interface GuestRecord {
     status: number;
     url: string;
   };
+  /** A person has clicked, tapped, typed or scrolled in it (`isPersonUse`). */
+  usedByPerson: boolean;
   /** The kind of input `userInputAt` is from, for the log line that says what counted as the person. */
   userInputType?: InputEvent["type"];
   /** A person has scrolled it, which leaves a place a reload can lose. It lets a page do nothing, unlike a click or a key. */
@@ -248,6 +250,7 @@ export function createGuestRegistry() {
       pictureInPicture: false,
       role,
       soundChangedAt: 0,
+      usedByPerson: false,
       userInputAt: 0,
       wasScrolled: false,
     };

@@ -1,5 +1,8 @@
 import { type ChatId } from "../../schemas/chat-id";
+import { type StoreId } from "../../schemas/store-id";
+import { sessionOfChat } from "../record-folders";
 import { type TabHost } from "../tab-host";
+import { runningTurnBeganAt } from "../turn-context";
 import { actOnTabs } from "./act-on-tabs";
 
 /** The tabs asked to come across once already, never asked again. */
@@ -32,6 +35,30 @@ export async function bringAcrossOnInput(
   asked.add(tabId);
   await actOnTabs({
     action: { kind: "bringAcross", tabId },
+    askedBy: chatId,
+    group: chatId,
+    tabHost,
+  });
+}
+
+/**
+ * Asks the window to bring up the tab a chat's own agent just clicked or
+ * typed in (`follow`), so the person sees the page it works in. A task's
+ * session never asks, since several can work at once, and neither does a
+ * command that outlived its turn.
+ */
+export async function followOnInput(
+  tabHost: Pick<TabHost, "tabs">,
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+  tabId: string,
+): Promise<void> {
+  const since = runningTurnBeganAt({ id: chatId, sessionId });
+  if (since === undefined || sessionOfChat(chatId) !== sessionId) {
+    return;
+  }
+  await actOnTabs({
+    action: { kind: "follow", since, tabId },
     askedBy: chatId,
     group: chatId,
     tabHost,

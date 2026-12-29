@@ -871,7 +871,8 @@ async function doAsked(
     return { refused: `no tab ${action.tabId} is open.` };
   }
   switch (action.kind) {
-    case "close": {
+    case "close":
+    case "follow": {
       return NOT_THE_WINDOWS;
     }
     case "replace": {

@@ -55,15 +55,19 @@ export function useReopenClosed({
    * one gives way (`givesWay`) and both are this window's, it closes behind
    * the pick, off the list with nothing kept to reopen.
    */
-  const showGroup = (group: string, { from }: { from?: string } = {}) => {
+  const showGroup = (
+    group: string,
+    { at, from }: { at?: readonly string[]; from?: string } = {},
+  ) => {
     if (
       from !== group &&
       givesWay(from) &&
       groupList.open.some((entry) => entry.group === group)
     ) {
+      groups.noteArrival(group, at);
       groups.closeAll([from], group);
     }
-    groups.show(group);
+    groups.show(group, { at });
   };
   /**
    * One entry of the window's closed list back, by its id: a whole tab group
@@ -156,7 +160,13 @@ export function useReopenClosed({
       } else {
         windowTabs.reopen(reopening.placing.tab, reopening.placing.index);
       }
-      showGroup(reopening.group, { from });
+      showGroup(reopening.group, {
+        at:
+          reopening.kind === "side"
+            ? reopening.placing.tabs.map((tab) => tab.id)
+            : [reopening.placing.tab.id],
+        from,
+      });
       return undefined;
     }
     const leaving = givesWay(from) ? from : undefined;

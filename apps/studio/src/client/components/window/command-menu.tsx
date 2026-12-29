@@ -1909,10 +1909,14 @@ export function useCommandMenuRows({
       ranges: row.name === row.title ? (found?.ranges ?? null) : null,
       run: () => {
         // Another window's group comes up there as it was left.
-        if (found && !row.isElsewhere) {
+        const isAtLead = found && !row.isElsewhere;
+        if (isAtLead) {
           selectTab(row.lead.id);
         }
-        shell.showGroup(group, here === undefined ? {} : { from: here });
+        shell.showGroup(group, {
+          ...(isAtLead ? { at: [row.lead.id] } : {}),
+          ...(here === undefined ? {} : { from: here }),
+        });
       },
       type: "item",
     };

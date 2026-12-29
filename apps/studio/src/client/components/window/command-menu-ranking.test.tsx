@@ -457,7 +457,9 @@ describe("a chat's row in the command menu", () => {
     fireEvent.click(await screen.findByRole("button", { name: FARMERS.title }));
 
     expect(shell.arriveAt.mock.calls).toEqual([["chat-tab"]]);
-    expect(shell.showGroup.mock.calls).toEqual([["roofer", {}]]);
+    expect(shell.showGroup.mock.calls).toEqual([
+      ["roofer", { at: ["chat-tab"] }],
+    ]);
     expect(openScreen).not.toHaveBeenCalled();
   });
 

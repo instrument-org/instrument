@@ -108,7 +108,7 @@ export function useScreenWays({
         return false;
       }
       if (tab.group !== undefined) {
-        groups.show(tab.group);
+        groups.show(tab.group, { at: [tab.id] });
         const side = sideAcrossFromChatUp(
           windowTabs.layoutOf(tab.group),
           tab.id,

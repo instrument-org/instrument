@@ -42,6 +42,7 @@ describe("bringing up a chat's tab group", () => {
     const { result } = renderHook(() => useShowChatGroup());
     expect(result.current(CHAT)).toBe(true);
     expect(showGroup).toHaveBeenCalledWith("group-roofer", {
+      at: ["tab-chat"],
       from: "group-new",
     });
   });
@@ -51,6 +52,7 @@ describe("bringing up a chat's tab group", () => {
     const { result } = renderHook(() => useShowChatGroup());
     result.current(CHAT, { from: "group-chats" });
     expect(showGroup).toHaveBeenCalledWith("group-roofer", {
+      at: ["tab-chat"],
       from: "group-chats",
     });
   });

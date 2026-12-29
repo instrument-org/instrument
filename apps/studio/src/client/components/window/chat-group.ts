@@ -28,7 +28,7 @@ export function useShowChatGroup(): (
       return false;
     }
     windowTabs.arriveAt(tab.id);
-    shell.showGroup(tab.group, leaving);
+    shell.showGroup(tab.group, { ...leaving, at: [tab.id] });
     return true;
   };
 }

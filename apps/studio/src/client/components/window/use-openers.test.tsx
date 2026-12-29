@@ -73,7 +73,9 @@ const spies = vi.hoisted(() => ({
   ),
   closedEntry: { current: undefined as string | undefined },
   reopenClosed: vi.fn((_entry: string) => {}),
-  showGroup: vi.fn((_group: string) => {}),
+  showGroup: vi.fn(
+    (_group: string, _options?: { at?: readonly string[] }) => {},
+  ),
   toast: vi.fn(),
 }));
 
@@ -297,7 +299,7 @@ describe("a link a file tab's page opens elsewhere", () => {
     });
     showPageAsks.send({ targetId: page });
     await waitFor(() => {
-      expect(spies.showGroup).toHaveBeenCalledWith(GROUP);
+      expect(spies.showGroup).toHaveBeenCalledWith(GROUP, { at: ["tab_left"] });
     });
     expect(spies.showGroup).toHaveBeenCalledTimes(1);
   });
@@ -402,7 +404,9 @@ describe("a link to a tab group or a tab", () => {
     act(() => {
       openLinkAddress(`/tab-groups/${OTHER_GROUP}`);
     });
-    expect(spies.showGroup).toHaveBeenCalledWith(OTHER_GROUP);
+    expect(spies.showGroup).toHaveBeenCalledWith(OTHER_GROUP, {
+      at: undefined,
+    });
   });
 
   it("takes the person to the tab it names", () => {
@@ -410,7 +414,9 @@ describe("a link to a tab group or a tab", () => {
     act(() => {
       openLinkAddress(`/window-tabs/${OTHER_BEHIND}`);
     });
-    expect(spies.showGroup).toHaveBeenCalledWith(OTHER_GROUP);
+    expect(spies.showGroup).toHaveBeenCalledWith(OTHER_GROUP, {
+      at: ["tab_b_behind"],
+    });
     expect(result.current.windowTabs.layoutOf(OTHER_GROUP).sides[0]?.up).toBe(
       OTHER_BEHIND,
     );
@@ -447,7 +453,9 @@ describe("a link to a tab group or a tab", () => {
         ),
       });
     });
-    expect(spies.showGroup).toHaveBeenCalledWith(OTHER_GROUP);
+    expect(spies.showGroup).toHaveBeenCalledWith(OTHER_GROUP, {
+      at: ["tab_b_behind"],
+    });
     expect(result.current.windowTabs.layoutOf(OTHER_GROUP).sides[0]?.up).toBe(
       OTHER_BEHIND,
     );

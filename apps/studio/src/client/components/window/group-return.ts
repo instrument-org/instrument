@@ -11,6 +11,24 @@ import { max } from "radashi";
  */
 export const openedGroupsAtom = atom<ReadonlySet<string>>(new Set<string>());
 
+/** A group brought up at tabs of it by anything but the person's own switch to it: a link, a file, a notification, a pick by name. */
+interface GroupArrival {
+  /** When the group was up before (`GroupOwn.shownAt`), which it keeps once the person is taken back. */
+  shownAt: number | undefined;
+  /** The tabs it came up at, and those that came up over or were opened from them. */
+  tabs: readonly string[];
+}
+
+/**
+ * This window's group arrivals, by group. Closing the last of a group's
+ * tabs here goes back to the group up before (`useGroupArrivals`). One ends
+ * as the person goes to another tab of the group, and all of them as the
+ * person goes to another group.
+ */
+export const groupArrivalsAtom = atom<Readonly<Record<string, GroupArrival>>>(
+  {},
+);
+
 /** The one of `groups` that was up last (`GroupOwn.shownAt`), or none when none has ever been up. */
 export function groupLastUp(
   own: WindowTabs["groups"],

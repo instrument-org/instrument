@@ -124,7 +124,10 @@ export function useOpeners({
   /** Brings one entry of this window's closed list back, as Shift+Cmd+T does. */
   reopenClosed: (entry: string) => void;
   /** Brings a tab group up, here or in the window that has it open, or moves it to a window of its own. */
-  showGroup: (group: string, options?: { newWindow?: boolean }) => void;
+  showGroup: (
+    group: string,
+    options?: { at?: readonly string[]; newWindow?: boolean },
+  ) => void;
   windowTabs: ReturnType<typeof useWindowTabs>;
 }) {
   const queryClient = useQueryClient();
@@ -822,11 +825,14 @@ export function useOpeners({
    * Brings a tab group up where the person can see it: its window in front,
    * showing it. Which side has the keyboard stays as the group left it.
    */
-  const showWholeGroup = (group: string): { error?: string } => {
+  const showWholeGroup = (
+    group: string,
+    at?: readonly string[],
+  ): { error?: string } => {
     if (!windowTabs.allTabs.some((tab) => tab.group === group)) {
       return { error: `no tab group ${group} is open.` };
     }
-    showGroup(group);
+    showGroup(group, { at });
     if (!document.hasFocus()) {
       void safe(rpcClient.window.bringForward.call());
     }
@@ -862,7 +868,7 @@ export function useOpeners({
     const raised = raiseTabWhereItIs(tabId);
     const tab = raised.shown;
     if (tab?.group !== undefined && tab.group !== windowTabs.groupOnScreen) {
-      return { ...showWholeGroup(tab.group), shown: tab };
+      return { ...showWholeGroup(tab.group, [tab.id]), shown: tab };
     }
     return raised;
   };
@@ -1075,7 +1081,7 @@ export function useOpeners({
     }
     windowTabs.arriveAt(tab.id);
     if (tab.group !== undefined) {
-      showGroup(tab.group);
+      showGroup(tab.group, { at: [tab.id] });
     }
   };
 

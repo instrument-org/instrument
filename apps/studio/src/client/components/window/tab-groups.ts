@@ -16,7 +16,7 @@ import {
   StoreId,
 } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
-import { unique } from "radashi";
+import { omit, unique } from "radashi";
 import { atom, useAtomValue, useStore } from "jotai";
 import { useEffect, useEffectEvent, useRef } from "react";
 
@@ -26,7 +26,12 @@ import { starterNoteAtom } from "./starter-note";
 import { tabGroupListCommand } from "@/shared/window/tab-group-list-ops";
 import { appTabsAtom, groupOfHref, openInNewWindow } from "./app-tabs";
 import { useAppTabs } from "./use-app-tabs";
-import { groupLastUp, openedGroupsAtom, shownAfterAll } from "./group-return";
+import {
+  groupArrivalsAtom,
+  groupLastUp,
+  openedGroupsAtom,
+  shownAfterAll,
+} from "./group-return";
 import { chatListOptions } from "./chat-list-query";
 import { type Chat, draftName } from "./chats";
 import { isGroupScreenHref } from "./group-screen";
@@ -518,8 +523,47 @@ export function useTabGroupActions() {
     appTabs.navigate(groupHref(group), { replace });
   };
 
+  /**
+   * Keeps what brings a group up: something that came up at tabs of it
+   * (`at`, `groupArrivalsAtom`), or the person's own switch, which ends
+   * every arrival. Asked before the group is up.
+   */
+  const noteArrival = (group: string, at: readonly string[] | undefined) => {
+    const arrivals = store.get(groupArrivalsAtom);
+    const was = arrivals[group];
+    if (groupUp() === group && (at === undefined || was === undefined)) {
+      return;
+    }
+    store.set(
+      groupArrivalsAtom,
+      at === undefined
+        ? {}
+        : {
+            ...arrivals,
+            [group]: {
+              shownAt: was
+                ? was.shownAt
+                : store.get(windowTabsAtom).groups?.[group]?.shownAt,
+              tabs: unique([...(was?.tabs ?? []), ...at]),
+            },
+          },
+    );
+  };
+
+  /** A tab found open brought up in its group (`arriveAt`), one more of the group's arrival when the group is up by one. */
+  const arriveIn = (group: string, id: string) => {
+    if (groupUp() === group) {
+      noteArrival(group, [id]);
+    }
+    windowTabs.arriveAt(id);
+  };
+
   /** Brings a group up here, at the top of the list when it was not open here. */
-  const showHere = (group: string, { replace = false } = {}) => {
+  const showHere = (
+    group: string,
+    { at, replace = false }: { at?: readonly string[]; replace?: boolean } = {},
+  ) => {
+    noteArrival(group, at);
     listHere(group);
     goTo(group, { replace });
   };
@@ -527,24 +571,26 @@ export function useTabGroupActions() {
   /**
    * Brings a group up: here when it is open here or in no other window, and
    * otherwise in the window that has it open, which comes forward, since a
-   * group is open in one window at a time.
+   * group is open in one window at a time. `at` names the tabs it comes up
+   * at for anything but the person's own switch to it (`noteArrival`).
    */
-  const show = (group: string) => {
+  const show = (group: string, { at }: { at?: readonly string[] } = {}) => {
     if (isListedHere(group)) {
+      noteArrival(group, at);
       goTo(group);
       return;
     }
     // Closed windows that can come back are among these; main looks only
     // at the open ones, and says no for the rest.
     if (!isListedElsewhere(group)) {
-      showHere(group);
+      showHere(group, { at });
       return;
     }
     void rpcClient.window.showInOtherWindow
       .call({ href: groupHref(group) })
       .then((shown) => {
         if (!shown) {
-          showHere(group);
+          showHere(group, { at });
         }
       });
   };
@@ -718,7 +764,7 @@ export function useTabGroupActions() {
   const make = ({
     fill,
     href,
-    isOpened = fill !== undefined || href !== undefined,
+    isOpened,
     isShownHere = true,
     moving,
     pinned = false,
@@ -779,7 +825,11 @@ export function useTabGroupActions() {
       windowTabs.setGroupOwn(group, { sidePanel: true });
     }
     if (isShownHere) {
-      if (isOpened && !before.some((tab) => tab.id === first?.id)) {
+      const startsOnMore = fill !== undefined || href !== undefined;
+      if (
+        (isOpened ?? startsOnMore) &&
+        !before.some((tab) => tab.id === first?.id)
+      ) {
         noteOpened(group);
       }
       // From a screen that is no tab group's, the new group takes its place.
@@ -1067,12 +1117,13 @@ export function useTabGroupActions() {
       openChat(chat, options);
       return;
     }
-    windowTabs.arriveAt(tab.id);
+    arriveIn(tab.group, tab.id);
     if (options.replace === true && isListedHere(tab.group)) {
+      noteArrival(tab.group, [tab.id]);
       goTo(tab.group, { replace: true });
       return;
     }
-    show(tab.group);
+    show(tab.group, { at: [tab.id] });
   };
 
   /**
@@ -1201,7 +1252,7 @@ export function useTabGroupActions() {
     if (tab?.group === undefined) {
       return undefined;
     }
-    windowTabs.arriveAt(tab.id);
+    arriveIn(tab.group, tab.id);
     // A place in a page's file keeps the folder beside it as it was.
     const walked =
       tab.kind === "screen" ? walkedToPlace(href, tab.href) : undefined;
@@ -1210,7 +1261,7 @@ export function useTabGroupActions() {
     } else if (tab.kind === "screen" && asksElsewhereThan(href, tab.href)) {
       windowTabs.visitHref(tab.id, href);
     }
-    show(tab.group);
+    show(tab.group, { at: [tab.id] });
     return tab;
   };
 
@@ -1253,8 +1304,9 @@ export function useTabGroupActions() {
     if (tab?.group === undefined) {
       return undefined;
     }
-    windowTabs.arriveAt(tab.id);
+    arriveIn(tab.group, tab.id);
     if (replace && isListedHere(tab.group)) {
+      noteArrival(tab.group, [tab.id]);
       goTo(tab.group, { replace: true });
       return tab;
     }
@@ -1266,7 +1318,7 @@ export function useTabGroupActions() {
         goTo(back, { replace: true });
       }
     }
-    show(tab.group);
+    show(tab.group, { at: [tab.id] });
     return tab;
   };
 
@@ -1399,6 +1451,7 @@ export function useTabGroupActions() {
     close,
     closeAll,
     duplicate,
+    goTo,
     groupUp,
     hasTabs,
     keepPinned,
@@ -1414,6 +1467,7 @@ export function useTabGroupActions() {
     moveTabs,
     moveToNewWindow,
     newTab,
+    noteArrival,
     noteUp,
     openChat,
     openNew,
@@ -1453,6 +1507,84 @@ export function asksElsewhereThan(asked: string, shown: string): boolean {
 export function asksForDraft(href: string): boolean {
   const screen = matchScreen(href);
   return screen.kind === "inbox" && screen.draft !== undefined;
+}
+
+/**
+ * Takes the person back to the group up before as the last tab an arrival
+ * brought up closes (`groupArrivalsAtom`), whatever closed it, the group
+ * staying in the list with its other tabs and as it was up before.
+ */
+export function useGroupArrivals() {
+  const store = useStore();
+  const windowTabs = useWindowTabs();
+  const groups = useTabGroupActions();
+  const follow = useEffectEvent((was: WindowTabs, now: WindowTabs) => {
+    const group = groups.groupUp();
+    const arrivals = store.get(groupArrivalsAtom);
+    const arrival = group === undefined ? undefined : arrivals[group];
+    if (group === undefined || arrival === undefined) {
+      return;
+    }
+    const others = omit(arrivals, [group]);
+    const before = selectedTabIn(was, group)?.id;
+    const up = selectedTabIn(now, group)?.id;
+    if (before === undefined || before === up) {
+      return;
+    }
+    const keep = (id: string) => {
+      store.set(groupArrivalsAtom, {
+        ...others,
+        [group]: { ...arrival, tabs: unique([...arrival.tabs, id]) },
+      });
+    };
+    const isCovered = arrival.tabs.includes(before);
+    if (up === undefined || !isCovered) {
+      if (up === undefined || !arrival.tabs.includes(up)) {
+        store.set(groupArrivalsAtom, others);
+      }
+      return;
+    }
+    if (arrival.tabs.includes(up)) {
+      return;
+    }
+    const isNew = !was.tabs.some((tab) => tab.id === up);
+    if (isNew || was.openers?.openers[up]?.opener === before) {
+      keep(up);
+      return;
+    }
+    if (now.tabs.some((tab) => tab.id === before)) {
+      // Another tab of the group came up: the person's pick of it, unless it
+      // was just linked over the one it covered (`arriveAt`).
+      const link = now.openers?.openers[up];
+      if (link !== undefined && link !== was.openers?.openers[up]) {
+        keep(up);
+      } else {
+        store.set(groupArrivalsAtom, others);
+      }
+      return;
+    }
+    const left = tabsIn(now, group).findLast((tab) =>
+      arrival.tabs.includes(tab.id),
+    );
+    if (left !== undefined) {
+      windowTabs.bringUp(left.id);
+      return;
+    }
+    store.set(groupArrivalsAtom, others);
+    const back = groups.lastUpBesides(group);
+    if (back !== undefined) {
+      windowTabs.setGroupOwn(group, { shownAt: arrival.shownAt });
+      groups.goTo(back, { replace: true });
+    }
+  });
+  useEffect(() => {
+    let last = store.get(windowTabsAtom);
+    return store.sub(windowTabsAtom, () => {
+      const was = last;
+      last = store.get(windowTabsAtom);
+      follow(was, last);
+    });
+  }, [store]);
 }
 
 /** The groups this window lists with no tabs, as one key, which changes only as one is left with none or leaves the list. */

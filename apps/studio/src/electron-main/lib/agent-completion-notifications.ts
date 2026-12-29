@@ -486,8 +486,10 @@ export function startAgentCompletionNotifications({
           },
         });
         setTimeout(dropOldNotices, NOTICE_FRESH_MS).unref();
+        return true;
       } catch (error) {
         phoneLog.warn("Could not give a notice to another computer", error);
+        return false;
       }
     },
     standingOf: async (id, { cutOff, question }) => {

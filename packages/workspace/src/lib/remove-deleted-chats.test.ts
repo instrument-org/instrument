@@ -61,6 +61,7 @@ import { workDir } from "./work-dir";
 import { setWorkspaceActorRef } from "./workspace-actor-ref";
 import { closeWorkspaceDb } from "./workspace-db";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { findMessages, indexMessages } from "./workspace-index";
 
 const dir = withTempDir("remove-deleted-chats");
 /** The chats as this computer has them, and as the workspace folder does. */
@@ -271,6 +272,35 @@ describe("a chat deleted here", () => {
     expect(chatIdTaken(chat)).toBe(true);
     expect(reported).toEqual([]);
     await fs.access(path.join(workDir(other), "node_modules", "scale", "a"));
+  });
+
+  it("leaves none of its words where a search finds them, nor in the database's files", async () => {
+    const other = await chatFor(undefined, ChatIdSchema.parse("2026-12-01-o"));
+    const said = (word: string) =>
+      Array.from({ length: 30 }, (_, at) => ({
+        at,
+        id: `${word}${at.toString()}`,
+        text: `${word} number ${at.toString()}`,
+      }));
+    indexMessages(other, said("plums"));
+    indexMessages(chat, said("zanzibarquux"));
+    indexMessages(other, [...said("plums"), ...said("pears")]);
+
+    await deleted();
+    await removals();
+
+    const chats = { chatIds: new Set([chat, other]), limit: 5 };
+    expect(findMessages("zanzibarquux", chats)).toEqual([]);
+    expect(findMessages("pears", chats)).toHaveLength(1);
+    const kept = (await fs.readdir(inDir("machine"))).filter((name) =>
+      name.startsWith("workspace.db"),
+    );
+    const bytes = await Promise.all(
+      kept.map((name) => fs.readFile(inDir("machine", name), "latin1")),
+    );
+    // An index of words keeps only the end of one that starts as the last does.
+    expect(bytes.join("")).toContain("plums");
+    expect(bytes.join("")).not.toContain("zibarquux");
   });
 
   it("is gone after a launch, wherever the app ended on the way", async () => {

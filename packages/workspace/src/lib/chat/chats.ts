@@ -912,7 +912,8 @@ export function chatDigest(
     const openTurn = messages.isOk()
       ? await openTurnOf(chatId, sessionId, messages.value, turns)
       : undefined;
-    if (messages.isOk()) {
+    // A chat removed while this read it is searched no more.
+    if (messages.isOk() && sessionOfChat(chatId) !== undefined) {
       indexMessages(chatId, saidIn(messages.value));
     }
     return messages.isOk() && stop.isOk() && asks.isOk()

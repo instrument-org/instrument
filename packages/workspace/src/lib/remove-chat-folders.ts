@@ -25,7 +25,7 @@ import { parseRecordFileName } from "./records/file-names";
 import { forgetOwnLogCursors } from "./records/own-log-cursors";
 import { rmrf, toTrashForGood, whileLetGo } from "./trash-folder";
 import { getWorkspaceConfig } from "./workspace-config";
-import { forgetIndexed } from "./workspace-index";
+import { forgetIndexed, forgetMessages } from "./workspace-index";
 
 /** In a chat's `removing/` folder, says its records go to the Trash: nobody could read them, so nobody can say what they were. */
 const TO_TRASH = "to-trash";
@@ -37,7 +37,8 @@ const WORK = ".work";
 /**
  * Removes a chat for good by its folder's name: its records from the
  * workspace folder and from this computer, what this computer keeps of it
- * (permissions, location, videos in the making, rows in `workspace.db`), and
+ * (permissions, location, videos in the making, rows in `workspace.db`, what
+ * was said in it included), and
  * its work folder. Files in the person's own folders are theirs, whoever made
  * them, and stay. Nothing else removes a folder in the chats folder.
  *
@@ -68,6 +69,9 @@ export async function removeChatFolders(
         await forgetVideosOf(chat);
         forgetOwnLogCursors(chat);
         forgetChat(chat);
+        // After the index forgets the chat, so a digest still being read adds
+        // none of its words again (`chatDigest`).
+        forgetMessages(chat);
       },
       forgetSessions: forgetIndexed,
       leaveOut,

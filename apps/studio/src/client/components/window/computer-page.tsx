@@ -293,9 +293,12 @@ export function ComputerPage({
   const fileSystemRef = useRef<FileSystemHandle>(null);
 
   const recentEntries = recents.files;
+  // What was moved to the Trash and has no answer yet, by host path.
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
   const { items, recentKeys } = useListedItems({
     instrumentPath,
     isRecents,
+    leaving,
     listings,
     prefixes,
     recentEntries,
@@ -497,11 +500,14 @@ export function ComputerPage({
     frameRef,
     go,
     isRecents,
+    isSearching,
     items,
     keptInPlace,
     onScreen,
     reread,
     rootHostPath,
+    selectedPath,
+    setLeaving,
     setSelectedPath,
     view,
   });

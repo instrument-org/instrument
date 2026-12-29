@@ -10,6 +10,7 @@ import {
 } from "@/client/lib/computer-file-url";
 import { rpcClient } from "@/client/rpc/client";
 import { RENDERED_EXTENSIONS } from "@/shared/rendered-kinds";
+import { isInside } from "@/shared/window/host-path";
 import { type ComputerFolder } from "@instrument-org/workspace/client";
 import { useQueries } from "@tanstack/react-query";
 
@@ -46,6 +47,7 @@ export function combineListings(
 export function useListedItems({
   instrumentPath,
   isRecents,
+  leaving,
   listings,
   prefixes,
   recentEntries,
@@ -55,6 +57,8 @@ export function useListedItems({
 }: {
   instrumentPath: string | undefined;
   isRecents: boolean;
+  /** Host paths on their way to the Trash, which are shown nowhere. */
+  leaving: ReadonlySet<string>;
   listings: ReturnType<typeof combineListings>;
   prefixes: readonly string[];
   recentEntries: ReturnType<typeof useRecentFiles>["files"];
@@ -114,7 +118,7 @@ export function useListedItems({
   });
   const folderItems = listings.flatMap(({ data }, index) => {
     const prefix = prefixes[index] ?? "";
-    if (!data) {
+    if (!data || [...leaving].some((folder) => isInside(data.path, folder))) {
       return [];
     }
     return (
@@ -123,7 +127,10 @@ export function useListedItems({
         // the answer as a file attribute instead, which only the listing can
         // read, so those are dropped here -- under the same switch, so one menu
         // item still governs everything the system would rather you did not see.
-        .filter((entry) => showHiddenFiles || !entry.hidden)
+        .filter(
+          (entry) =>
+            (showHiddenFiles || !entry.hidden) && !leaving.has(entry.path),
+        )
         .map((entry): FileSystemItem => {
           const stamps = {
             ...(entry.createdAt === undefined
@@ -168,7 +175,14 @@ export function useListedItems({
         })
     );
   });
-  return { items: isRecents ? recentItems : folderItems, recentKeys };
+  return {
+    items: isRecents
+      ? recentItems.filter(
+          ({ metadata }) => !leaving.has(metadata?.hostPath ?? ""),
+        )
+      : folderItems,
+    recentKeys,
+  };
 }
 
 /** A file's type, as a sound where probing found it has no picture. */

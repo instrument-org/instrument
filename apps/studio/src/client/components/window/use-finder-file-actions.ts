@@ -2,7 +2,7 @@ import { nameOnDisk } from "@instrument-org/shared";
 import { displayLocale } from "@/client/lib/display-locale";
 import { undoOnShow } from "@/client/lib/undo-toast";
 import { useLatest } from "@/client/hooks/use-latest";
-import { renameListed } from "@/client/lib/live-computer-folder";
+import { renameListed, unlist } from "@/client/lib/live-computer-folder";
 import { filesCutAtom } from "@/client/atoms/window";
 import {
   type FileSystemHandle,
@@ -16,7 +16,14 @@ import { commandKeyHeld, osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "jotai";
-import { type RefObject, useEffect, useEffectEvent, useRef } from "react";
+import {
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+  useEffect,
+  useEffectEvent,
+  useRef,
+} from "react";
 
 import { siblingPath } from "./computer-folder-paths";
 import {
@@ -45,11 +52,14 @@ export function useFinderFileActions({
   frameRef,
   go,
   isRecents,
+  isSearching,
   items,
   keptInPlace,
   onScreen,
   reread,
   rootHostPath,
+  selectedPath,
+  setLeaving,
   setSelectedPath,
   view,
 }: {
@@ -59,11 +69,15 @@ export function useFinderFileActions({
   frameRef: RefObject<HTMLDivElement | null>;
   go: GoFiles;
   isRecents: boolean;
+  isSearching: boolean;
   items: readonly FileSystemItem[];
   keptInPlace: ReturnType<typeof useKeptInPlace>;
   onScreen: string;
   reread: () => void;
   rootHostPath: string | undefined;
+  selectedPath: null | string;
+  /** Says which host paths are on their way to the Trash and so are not listed. */
+  setLeaving: Dispatch<SetStateAction<ReadonlySet<string>>>;
   setSelectedPath: (next: null | string) => void;
   view: FileSystemView;
 }) {
@@ -218,9 +232,12 @@ export function useFinderFileActions({
       fileActionFailed("Couldn’t copy the path", error);
     }
   };
+  const standing = useLatest({ current, rootHostPath, selectedPath });
   const trash = async (selected: FileSystemItem[]) => {
-    const picked = outermostOf(selected);
-    const hostPaths = picked.map(hostPathOfItem).filter(Boolean);
+    const picked = outermostOf(selected).filter(
+      (item) => hostPathOfItem(item) !== "",
+    );
+    const hostPaths = picked.map(hostPathOfItem);
     if (hostPaths.length === 0) {
       return;
     }
@@ -232,12 +249,37 @@ export function useFinderFileActions({
     // Read before they go, while their rows still say what follows them.
     const next =
       fileSystemRef.current?.rowAfter(picked.map((item) => item.path)) ?? null;
-    const toTrash = picked.map(subjectOf).filter(({ path }) => path !== "");
+    // The row after what goes is selected, the way the Finder leaves it,
+    // so another press of the key trashes that one too. With nothing
+    // after it, the columns open as far as the selection reaches, so they
+    // stay in the folder that held what went, with that folder selected.
+    const first = picked[0]?.path;
+    const holder =
+      first === undefined
+        ? current
+        : first.slice(0, first.lastIndexOf("/", first.length - 2) + 1);
+    const holderSelected =
+      view === "columns" && holder !== current ? holder : null;
+    const selectNext = () => {
+      if (next !== null) {
+        fileSystemRef.current?.select([next]);
+      } else {
+        setSelectedPath(holderSelected);
+      }
+      focusBrowser();
+    };
+    // They leave the list at the press and come back in their places if the
+    // move fails. A search's matches are the ones it found as it started, so
+    // they stay listed whatever happens to them.
+    if (!isSearching) {
+      setLeaving((previous) => new Set([...previous, ...hostPaths]));
+      selectNext();
+    }
+    const toTrash = picked.map(subjectOf);
     // What went, by the journal entries that bring each back: the toast's
     // Undo is about these whatever is done after them.
     const undoable: string[] = [];
     let moved = 0;
-    let failed = false;
     try {
       await trashInTurn(hostPaths, (journalId) => {
         moved += 1;
@@ -245,31 +287,32 @@ export function useFinderFileActions({
           undoable.push(journalId);
         }
       });
+      if (isSearching) {
+        selectNext();
+      }
     } catch (error) {
-      failed = true;
       // The one it stopped at.
       const { line, what } = troubledFiles(toTrash.slice(moved, moved + 1));
       fileActionFailed(couldNot(what), error, line);
-    }
-    if (!failed) {
-      // The row after what went is selected, the way the Finder leaves it,
-      // so another press of the key trashes that one too. With nothing
-      // after it, the columns open as far as the selection reaches, so they
-      // stay in the folder that held what went, with that folder selected.
-      const first = picked[0]?.path;
-      const holder =
-        first === undefined
-          ? current
-          : first.slice(0, first.lastIndexOf("/", first.length - 2) + 1);
-      if (next !== null) {
-        fileSystemRef.current?.select([next]);
-      } else {
-        setSelectedPath(
-          view === "columns" && holder !== current ? holder : null,
-        );
+      // What stayed is selected again, unless the person has gone on to
+      // something else.
+      const now = standing.current;
+      if (
+        !isSearching &&
+        now.current === current &&
+        now.rootHostPath === rootHostPath &&
+        now.selectedPath === (next ?? holderSelected)
+      ) {
+        selectWhenListed(picked.slice(moved).map((item) => item.path));
       }
-      focusBrowser();
     }
+    for (const gone of hostPaths.slice(0, moved)) {
+      unlist(queryClient, gone);
+    }
+    setLeaving(
+      (previous) =>
+        new Set([...previous].filter((each) => !hostPaths.includes(each))),
+    );
     reread();
     if (moved > 0) {
       // Offered only when the app found every one of them in the Trash

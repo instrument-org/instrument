@@ -25,6 +25,7 @@ vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       computer: {
+        describe: { key: () => ["workspace", "computer", "describe"] },
         list: {
           key: () => ["workspace", "computer", "list"],
           queryKey: ({ input }: { input: unknown }) => [

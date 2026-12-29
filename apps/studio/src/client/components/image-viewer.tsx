@@ -65,12 +65,24 @@ class DrawnPicture {
   line: null | string = null;
   private letGo: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(readonly src: string) {}
+  constructor(
+    readonly src: string,
+    /** The element that drew it, with the picture decoded in it. */
+    readonly image: HTMLImageElement,
+  ) {}
 
-  /** A viewer took its place and keeps it on screen until its own is ready. */
-  keep() {
+  /**
+   * A viewer took its place and keeps it on screen, in `place`, until its own
+   * is ready. The very element that drew it goes there, which its viewer has
+   * let go of: a new one for the same address loads and decodes again, and is
+   * blank until it has.
+   */
+  keep(place: HTMLElement | null) {
     clearTimeout(this.letGo);
     this.letGo = undefined;
+    this.image.className = cn(PICTURE_CLASS, "checkerboard");
+    this.image.decoding = "sync";
+    place?.replaceChildren(this.image);
   }
 
   /** A viewer showing `src`, or holding this picture, went. */
@@ -109,11 +121,9 @@ function hasKeyboard(viewport: HTMLElement | null): boolean {
 }
 
 /** The picture a viewer mounting for `src` keeps on screen until its own is decoded. */
-function heldPictureFor(
-  src: string,
-): null | { line: null | string; src: string } {
+function heldPictureFor(src: string): DrawnPicture | null {
   return drawnPicture !== null && drawnPicture.src !== src
-    ? { line: drawnPicture.line, src: drawnPicture.src }
+    ? drawnPicture
     : null;
 }
 
@@ -162,6 +172,7 @@ export function ImageViewer({
   const [held, setHeld] = useState(() => heldPictureFor(src));
   const [heldLine, setHeldLine] = useState(() => held?.line ?? null);
   const [handoff] = useState(() => drawnPicture);
+  const heldRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     // Gone before this commit, or its viewer still up after it: not a step
     // but a viewer opened elsewhere (Quick Look over the folder's).
@@ -171,12 +182,12 @@ export function ImageViewer({
       setHeldLine(null);
       return;
     }
-    handoff?.keep();
+    handoff?.keep(heldRef.current);
   }, [handoff]);
   useLayoutEffect(() => () => drawnPicture?.release(src), [src]);
-  const showPicture = () => {
+  const showPicture = (image: HTMLImageElement) => {
     setHeld(null);
-    drawnPicture = new DrawnPicture(src);
+    drawnPicture = new DrawnPicture(src, image);
   };
   // The bar's line appears whole, once the picture and its file have both
   // been read, rather than a reading at a time. Until then a step keeps the
@@ -315,15 +326,19 @@ export function ImageViewer({
               onError={onError}
               onLoad={(event) => {
                 setIsLoaded(true);
+                const image = event.currentTarget;
                 setPixels({
-                  height: event.currentTarget.naturalHeight,
-                  width: event.currentTarget.naturalWidth,
+                  height: image.naturalHeight,
+                  width: image.naturalWidth,
                 });
+                const show = () => {
+                  showPicture(image);
+                };
                 if (held === null) {
-                  showPicture();
+                  show();
                   return;
                 }
-                event.currentTarget.decode().then(showPicture, showPicture);
+                image.decode().then(show, show);
               }}
               showCheckerboard
               src={src}
@@ -335,14 +350,8 @@ export function ImageViewer({
           <div
             aria-hidden
             className="pointer-events-none absolute inset-0 flex items-center justify-center p-6"
-          >
-            <img
-              alt=""
-              className={cn(PICTURE_CLASS, "checkerboard")}
-              decoding="sync"
-              src={held.src}
-            />
-          </div>
+            ref={heldRef}
+          />
         )}
       </div>
       {/* Laid out from the start, so the picture fits the room it keeps; its

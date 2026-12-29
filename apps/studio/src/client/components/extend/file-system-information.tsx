@@ -171,8 +171,9 @@ type InformationRow = [label: string, forms: string[]];
  * rows step down together, so Created and Modified are never written two
  * ways, and where a row's last form doesn't fit it wraps as it must.
  *
- * Every form is laid out unseen and out of the flow, so one reading gives
- * each one's width and a resize settles without trying them in turn. A value
+ * Every form is laid out unseen and out of the flow beside its value, so one
+ * reading gives each one's width and a resize settles without trying them
+ * in turn. A value
  * takes the room its row has left whatever it draws, so choosing a form
  * never changes the room it is chosen for.
  */
@@ -185,13 +186,13 @@ function FileSystemInformationRows({ rows }: { rows: InformationRow[] }) {
     const element = table.current;
     if (!element) return;
     const fit = () => {
-      const steps = [...element.querySelectorAll("dd")].map((value) => {
-        const room = value.getBoundingClientRect().width;
-        const widths = [...value.querySelectorAll("[data-form]")].map(
+      const steps = [...element.children].map((row) => {
+        const room = row.querySelector("dd")?.getBoundingClientRect().width;
+        const widths = [...row.querySelectorAll("[data-form]")].map(
           (form) => form.getBoundingClientRect().width,
         );
         // Half a pixel for widths that round apart.
-        const first = widths.findIndex((width) => width <= room + 0.5);
+        const first = widths.findIndex((width) => width <= (room ?? 0) + 0.5);
         return first === -1 ? widths.length - 1 : first;
       });
       setStep(Math.max(0, ...steps));
@@ -210,27 +211,26 @@ function FileSystemInformationRows({ rows }: { rows: InformationRow[] }) {
       <dl className="space-y-1" ref={table}>
         {rows.map(([label, forms]) => (
           <div
-            className="flex items-baseline justify-between gap-3 text-xs"
+            className="relative flex items-baseline justify-between gap-3 text-xs"
             key={label}
           >
             <dt className="shrink-0 text-muted-foreground">{label}</dt>
-            <dd
-              className="relative min-w-0 flex-1 text-right"
-              suppressHydrationWarning
-            >
-              {forms.map((form, at) => (
-                <span
-                  aria-hidden
-                  className="invisible absolute top-0 right-0 whitespace-nowrap"
-                  data-form
-                  // In the order given, and two forms can read the same.
-                  key={at}
-                >
-                  {form}
-                </span>
-              ))}
+            <dd className="min-w-0 flex-1 text-right" suppressHydrationWarning>
               {forms[Math.min(step, forms.length - 1)]}
             </dd>
+            {/* Beside the value, not in it, so the value's own text is only
+                what it shows. */}
+            {forms.map((form, at) => (
+              <span
+                aria-hidden
+                className="invisible absolute top-0 right-0 whitespace-nowrap"
+                data-form
+                // In the order given, and two forms can read the same.
+                key={at}
+              >
+                {form}
+              </span>
+            ))}
           </div>
         ))}
       </dl>

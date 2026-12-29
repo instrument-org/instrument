@@ -15,12 +15,7 @@ async function valuesAt(width: number) {
   // The table fits again from its resize observer, a frame after the width.
   await new Promise((resolve) => requestAnimationFrame(resolve));
   await new Promise((resolve) => requestAnimationFrame(resolve));
-  return [...pane.querySelectorAll("dd")].map((value) =>
-    [...value.childNodes]
-      .filter((node) => node.nodeType === Node.TEXT_NODE)
-      .map((node) => node.textContent)
-      .join(""),
-  );
+  return [...pane.querySelectorAll("dd")].map((value) => value.textContent);
 }
 
 it("writes a file's dates shorter as its pane narrows, both rows the same way", async () => {

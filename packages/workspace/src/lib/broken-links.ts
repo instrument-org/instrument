@@ -4,6 +4,7 @@ import {
   isInstrumentAddress,
   outsideLinkOf,
   pathOfFileLink,
+  photoIdOf,
   projectOfLink,
 } from "@instrument-org/shared";
 import fs from "node:fs/promises";
@@ -97,6 +98,11 @@ function readTarget(
   | { opens: "file"; path: string }
   | { opens: "nothing" } {
   const parsed = URL.canParse(href) ? new URL(href) : undefined;
+  // A photo in the person's library, which the app draws where it is shown,
+  // saying so itself when it isn't in Photos.
+  if (photoIdOf(href) !== undefined) {
+    return undefined;
+  }
   if (isInstrumentAddress(href)) {
     const filePath = filePathOfInstrumentLink(href);
     if (filePath !== undefined) {

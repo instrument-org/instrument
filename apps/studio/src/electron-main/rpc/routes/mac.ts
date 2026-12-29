@@ -4,6 +4,7 @@ import {
   pickPhotos,
   requestNotifications,
 } from "@/electron-main/lib/mac-native";
+import { photoPicture as readPhotoPicture } from "@/electron-main/lib/photo-pictures";
 import { getMacAppIconUrl } from "@/electron-main/lib/file-open-target";
 import { refreshNotificationsForSetup } from "@/electron-main/lib/setup-facts";
 import { showTestNotification } from "@/electron-main/lib/test-notification";
@@ -170,6 +171,38 @@ const choosePhotos = base
     );
   });
 
+/**
+ * A photo in the person's library, by its PhotoKit id, for a reply that names
+ * it (`lib/photo-pictures.ts`). A page cannot ask: only a window of the app's
+ * own opens the RPC bridge.
+ */
+const photoPicture = base
+  .input(
+    z.object({
+      download: z.boolean(),
+      // Never a comma or a leading dash, which the helper reads as its own.
+      id: z.string().regex(/^\w[\w-]*(?:\/\w+)*$/),
+      longest: z.number().int().positive().max(4096),
+    }),
+  )
+  .output(
+    z.discriminatedUnion("status", [
+      z.object({ jpeg: z.instanceof(Blob), status: z.literal("here") }),
+      z.object({
+        status: z.enum(["missing", "not-allowed", "undrawn", "unsupported"]),
+      }),
+    ]),
+  )
+  .handler(async ({ input }) => {
+    const picture = await readPhotoPicture(input);
+    return picture.status === "here"
+      ? {
+          jpeg: new Blob([picture.jpeg], { type: "image/jpeg" }),
+          status: "here",
+        }
+      : picture;
+  });
+
 /** Opens one of the Mac's apps by its bundle id, as the Dock would. */
 const openApp = base
   .input(z.object({ bundleId: z.string().regex(/^[\w.-]+$/) }))
@@ -207,4 +240,5 @@ export const mac = {
   localNetwork,
   notifications,
   openApp,
+  photoPicture,
 };

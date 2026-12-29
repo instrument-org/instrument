@@ -272,11 +272,11 @@ func sorted(_ photos: [Sortable]) async -> [[String: Any]] {
   return answers
 }
 
-/// `image` at most `judgedSide` on its longest side, redrawn where it is larger.
-func atJudgedSide(_ image: CGImage) -> CGImage? {
+/// `image` at most `side` on its longest side, redrawn where it is larger.
+func drawn(_ image: CGImage, longest side: Int) -> CGImage? {
   let longest = max(image.width, image.height)
-  guard longest > judgedSide else { return image }
-  let scale = Double(judgedSide) / Double(longest)
+  guard longest > side else { return image }
+  let scale = Double(side) / Double(longest)
   let (width, height) = (
     Int((Double(image.width) * scale).rounded()), Int((Double(image.height) * scale).rounded())
   )
@@ -296,19 +296,23 @@ final class Preview: @unchecked Sendable {
   var image: NSImage?
 }
 
-/// The photo as this Mac has it, small. PhotoKit may not download, so one
-/// kept only in iCloud is the preview Photos has of it here, or nil.
-func pictureHere(_ asset: PHAsset) async -> CGImage? {
+/// The photo at most `longest` on its longest side, as this Mac has it: one
+/// kept only in iCloud is the preview Photos has of it here, or nil. With
+/// `download` it is downloaded instead, and is the preview where that fails.
+func pictureHere(_ asset: PHAsset, longest: Int = judgedSide, download: Bool = false) async
+  -> CGImage?
+{
   let options = PHImageRequestOptions()
   options.deliveryMode = .opportunistic
-  options.isNetworkAccessAllowed = false
+  options.isNetworkAccessAllowed = download
   options.resizeMode = .exact
   let manager = PHImageManager.default()
   let preview = Preview()
-  let image: NSImage? =
+  let whole: NSImage? =
     (try? await photoKitRequest(stalled: stalledFailure(asset.localIdentifier)) { heard, finish in
+      options.progressHandler = { _, _, _, _ in heard() }
       let id = manager.requestImage(
-        for: asset, targetSize: CGSize(width: judgedSide, height: judgedSide),
+        for: asset, targetSize: CGSize(width: longest, height: longest),
         contentMode: .aspectFit, options: options
       ) { image, info in
         if (info?[PHImageResultIsDegradedKey] as? Bool) == true {
@@ -316,11 +320,12 @@ func pictureHere(_ asset: PHAsset) async -> CGImage? {
           heard()
           return
         }
-        finish(.success(image ?? preview.image))
+        finish(.success(image))
       }
       return { manager.cancelImageRequest(id) }
     }) ?? nil
-  return image?.cgImage(forProposedRect: nil, context: nil, hints: nil).flatMap(atJudgedSide)
+  return (whole ?? preview.image)?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    .flatMap { drawn($0, longest: longest) }
 }
 
 /// How many bytes the photo's files take in all, which PhotoKit answers from

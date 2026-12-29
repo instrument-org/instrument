@@ -20,6 +20,9 @@ describe("classifyImageSource", () => {
     ["/output/plot.png", "task-relative"],
     ["./output/plot.png", "task-relative"],
     ["../output/plot.png", "task-relative"],
+    ["instrument://photo/9F-3A/L0/001", "photo"],
+    // Every other address of the app's, the file channel's among them.
+    ["instrument://computer-1f/Users/sam/a.png", "rejected"],
     ["http://assets.task-1.localhost:4321/output/plot.png", "rejected"],
     ["https://github.com/o/r/p.png", "remote"],
     ["https://raw.githubusercontent.com/o/r/main/p.png", "remote"],

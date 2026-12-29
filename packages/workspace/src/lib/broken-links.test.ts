@@ -241,6 +241,8 @@ describe("brokenLinksIn", () => {
           "[deep](instrument://skill/a/b)",
           "[odd](instrument://nowhere/x)",
           "[bare](instrument://settings)",
+          "![The dog](instrument://photo/3FD51C73-5D31-475C-9AF0-E5AC67B1D2C4/L0/001)",
+          "![Half an id](instrument://photo/3FD51C73)",
           "",
           "[gone]: missing/notes.md",
           "```files",
@@ -290,6 +292,10 @@ describe("brokenLinksIn", () => {
         },
         {
           "link": "instrument://settings",
+          "reason": "not an address the app opens",
+        },
+        {
+          "link": "instrument://photo/3FD51C73",
           "reason": "not an address the app opens",
         },
         {

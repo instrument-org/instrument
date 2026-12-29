@@ -90,6 +90,10 @@ const Ids = z.array(z.string().min(1)).min(1).meta({
   description: "The photos' ids, as find_photos printed them.",
 });
 
+/** How a reply shows a photo without a copy of it (`photo-address.ts` in `shared` reads it). */
+const SHOWING_WORDS =
+  "To show photos in your reply, write each as a picture by its id, ![what it is](instrument://photo/<id>), several in one paragraph to set them in rows: they are read from Photos as they are drawn, no copy is made, and they show only on this Mac.";
+
 const Album = z.string().min(1).meta({
   description: "The album's id, as list_albums printed it, or its name.",
 });
@@ -192,7 +196,7 @@ export const PHOTOS_APP: MacAppDefinition = {
     }),
     defineTool({
       automation: ["search"],
-      description: `Photos and videos, newest first, with each one's id, date, size, place, file name, caption and keywords. words matches captions, keywords and file names; search runs Photos' own search (people, places, things in the picture, text in it, as Photos' search field does), which the first time asks the person to let Instrument control Photos, so prefer words where it can find what's wanted. The rest narrow either. A date is ${DATE_WORDS}.`,
+      description: `Photos and videos, newest first, with each one's id, date, size, place, file name, caption and keywords. words matches captions, keywords and file names; search runs Photos' own search (people, places, things in the picture, text in it, as Photos' search field does), which the first time asks the person to let Instrument control Photos, so prefer words where it can find what's wanted. The rest narrow either. A date is ${DATE_WORDS}. ${SHOWING_WORDS}`,
       input: {
         ...Filters,
         kind: z.enum(["photo", "video"]).optional(),
@@ -301,11 +305,11 @@ export const PHOTOS_APP: MacAppDefinition = {
     }),
     defineTool({
       description:
-        "Copy photos and videos into a folder of yours, by the ids find_photos printed. A photo comes as a JPEG at most 2048 pixels on its longest side, to look at or share, unless size is original (the file as Photos keeps it: HEIC, RAW). A video is always the original. Nothing in Photos changes.",
+        "Copy photos and videos into a folder of yours, by the ids find_photos printed. A photo comes as a JPEG at most 2048 pixels on its longest side, to share or keep, unless size is original (the file as Photos keeps it: HEIC, RAW) or small (1024 pixels). To look at a few yourself, copy them small into a folder of their own in your work folder, read them, and delete that folder; never copy photos only to show them in your reply. A video is always the original. Nothing in Photos changes.",
       folders: ["to"],
       input: {
         ids: Ids,
-        size: z.enum(["large", "original"]).optional(),
+        size: z.enum(["small", "large", "original"]).optional(),
         to: z.string().min(1).meta({
           description:
             "The folder the copies go in, which has to exist. A name already there gets a number added.",
@@ -424,7 +428,7 @@ export const PHOTOS_APP: MacAppDefinition = {
     }),
     defineTool({
       description:
-        "Delete photos and videos, by their ids. They go to Recently Deleted in Photos, which keeps them for 30 days, and with iCloud Photos on they go from all the person's devices. macOS asks the person about every call, in a dialog that says how many, and neither which nor that their other devices lose them. So call this only once they have seen the photos it would delete, know why each goes and have agreed, with every id in one call. Look at a photo before you offer to delete it: a score or a mark is never the reason by itself. A photo in a shared album, or synced from a computer, can't be deleted here and stays.",
+        "Delete photos and videos, by their ids. They go to Recently Deleted in Photos, which keeps them for 30 days, and with iCloud Photos on they go from all the person's devices. macOS asks the person about every call, in a dialog that says how many, and neither which nor that their other devices lose them, so your reply is the only place they see what goes. Call this only once every photo it would delete, not only the ones to keep, has been in your reply as a picture, they know why each goes and they have agreed, with every id in one call. Look at a photo before you offer to delete it: a score or a mark is never the reason by itself. A photo in a shared album, or synced from a computer, can't be deleted here and stays.",
       input: { ids: Ids },
       name: "delete_photos",
       output: {

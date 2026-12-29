@@ -267,8 +267,8 @@ func freeName(_ name: String, in folder: URL) -> URL {
   return candidate
 }
 
-/// The longest side a `large` copy is drawn at.
-let largeSide: CGFloat = 2048
+/// The longest side a copy that isn't the original is drawn at, by its size.
+let copySides: [String: CGFloat] = ["small": 1024, "large": 2048]
 
 /// How long a copy may go without word from PhotoKit before it is given up
 /// on: a stalled iCloud download never calls back at all.
@@ -336,8 +336,8 @@ func stalledFailure(_ named: String) -> Failure {
     code: 1)
 }
 
-/// A JPEG at most `largeSide` on its longest side, for a photo to look at.
-func writeLarge(_ asset: PHAsset, named: String, in folder: URL) async throws -> URL {
+/// A JPEG at most `longest` on its longest side, for a photo to look at.
+func writeDrawn(_ asset: PHAsset, longest: CGFloat, named: String, in folder: URL) async throws -> URL {
   let options = PHImageRequestOptions()
   options.deliveryMode = .highQualityFormat
   options.isNetworkAccessAllowed = true
@@ -348,7 +348,7 @@ func writeLarge(_ asset: PHAsset, named: String, in folder: URL) async throws ->
   ) { heard, finish in
     options.progressHandler = { _, _, _, _ in heard() }
     let id = manager.requestImage(
-      for: asset, targetSize: CGSize(width: largeSide, height: largeSide),
+      for: asset, targetSize: CGSize(width: longest, height: longest),
       contentMode: .aspectFit, options: options
     ) { image, info in
       // A degraded preview comes first when one is cached; wait for the real one.
@@ -417,8 +417,9 @@ func exportAnswer() async -> [[String: Any]] {
     isFolder.boolValue
   else { fail("\(to) is not a folder.") }
   let size = given["size"] ?? "large"
-  guard size == "large" || size == "original" else {
-    fail("--size takes large or original, not \(size).")
+  let longest = copySides[size]
+  guard longest != nil || size == "original" else {
+    fail("--size takes small, large or original, not \(size).")
   }
   let assets = fetchedAssets(byDate: false)
   let missing = Set(ids).subtracting(assets.map(\.localIdentifier))
@@ -430,10 +431,12 @@ func exportAnswer() async -> [[String: Any]] {
     do {
       let name = originalResource(asset).flatMap(fileName) ?? "Photo.jpg"
       // A video is always its own file; a JPEG of one would be one frame.
-      let url =
-        size == "large" && asset.mediaType == .image
-        ? try await writeLarge(asset, named: name, in: folder)
-        : try await writeOriginal(asset, in: folder)
+      let url: URL
+      if let longest, asset.mediaType == .image {
+        url = try await writeDrawn(asset, longest: longest, named: name, in: folder)
+      } else {
+        url = try await writeOriginal(asset, in: folder)
+      }
       written.append(["id": asset.localIdentifier, "path": url.path])
     } catch let failure as Failure {
       fail(failure.message, failure.code)

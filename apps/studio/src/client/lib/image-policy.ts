@@ -22,8 +22,12 @@
  * may be relaxed on the grounds that the CSP would still catch it.
  */
 
+import { photoIdOf } from "@instrument-org/shared";
+
 /** What a source turns out to be, which is what a caller decides against. */
 export type ImageSourceKind =
+  /** A photo in the person's library (`photo-address.ts` in `shared`), which main reads from Photos. */
+  | "photo"
   /** Bytes in the document. Reaching one sends nothing anywhere. */
   | "embedded"
   /** Anything else: plain http, a protocol-relative host, bytes that are not a picture. */
@@ -91,6 +95,9 @@ export function classifyImageSource(src: string | undefined): ImageSourceKind {
   if (value.toLowerCase().startsWith(EMBEDDED_PREFIX)) {
     return "embedded";
   }
+  if (photoIdOf(value) !== undefined) {
+    return "photo";
+  }
 
   const url = parseUrl(value);
   if (!url) {
@@ -137,9 +144,12 @@ export function isImageSourceAllowed(
  * allow-list already knows. Any other host stays out, since an agent steered
  * by what it read could carry data off in an image's URL, and the reply would
  * send it the moment it drew.
+ * A photo in the person's library is drawn in these alone, never in a file on
+ * the computer, which is written by anyone.
  */
 export const MARKDOWN_IMAGE_KINDS = [
   "embedded",
+  "photo",
   "remote",
   "task-relative",
 ] as const satisfies readonly ImageSourceKind[];

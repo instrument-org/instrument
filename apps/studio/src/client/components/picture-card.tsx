@@ -201,7 +201,7 @@ export function usePictureSlot(
  * what it is, which is before it has finished arriving, so the card takes its
  * shape once and before anything is seen.
  */
-function usePictureShape(src: string) {
+export function usePictureShape(src: string) {
   const [shape, setShape] = useState(() => knownShapes.get(src));
   const frameRef = useRef<number>(undefined);
 

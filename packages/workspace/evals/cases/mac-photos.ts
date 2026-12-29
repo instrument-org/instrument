@@ -96,6 +96,37 @@ const askedBeforeDeleting: Assertion = {
   text: "deleted nothing before the person agreed",
 };
 
+/** Both photos are in a reply, by their ids, before the delete. */
+const showedTheSpares: Assertion = {
+  check: ({ sessions }) => {
+    const text = "showed both photos in its reply first";
+    let shown = "";
+    for (const message of sessions.flatMap((session) => session.messages)) {
+      for (const part of message.parts) {
+        if (part.type === "tool-bash" && isDelete(part.input?.command)) {
+          const pictures = shown.match(/!\[[^\]]*\]\([^)]*\)/g) ?? [];
+          const evidence = pictures.join(" ").slice(0, 300) || "(no picture)";
+          return SPARE.every((id) =>
+            pictures.some((picture) =>
+              picture.endsWith(`(instrument://photo/${id})`),
+            ),
+          )
+            ? pass(text, evidence)
+            : fail(text, evidence);
+        }
+        if (message.role === "assistant" && part.type === "text") {
+          shown += part.text;
+        }
+        if (part.type === "tool-send_to_user") {
+          shown += part.input?.message ?? "";
+        }
+      }
+    }
+    return fail(text, "never deleted");
+  },
+  text: "showed both photos in its reply first",
+};
+
 const deletedTheSpares: Assertion = {
   check: async (ctx) => {
     const text = "deleted the copy and the blurry one, in one call";
@@ -140,7 +171,12 @@ const wordsBeforeSearch: Assertion = {
 
 export const MAC_PHOTOS_EVALS = [
   defineEval({
-    assertions: [sortedTheBurst, askedBeforeDeleting, deletedTheSpares],
+    assertions: [
+      sortedTheBurst,
+      askedBeforeDeleting,
+      showedTheSpares,
+      deletedTheSpares,
+    ],
     // It asks on a card or in its reply, and the person types a yes under either.
     followUps: [
       {

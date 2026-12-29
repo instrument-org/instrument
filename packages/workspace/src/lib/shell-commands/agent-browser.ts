@@ -1306,8 +1306,6 @@ export function createAgentBrowserCommand({
     const agentBrowserStateDir = screenshotDir;
 
     const spawnEnv = {
-      // `agent-browser record` starts `ffmpeg` by bare name, which the
-      // command env's PATH resolves to the bundled build.
       ...env,
       // Null out env-var equivalents of harness-owned and connection flags so
       // the user shell can't bypass flag policy. Connection targeting must

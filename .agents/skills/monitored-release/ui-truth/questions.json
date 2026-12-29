@@ -304,7 +304,7 @@
   {
     "id": 19,
     "question": "How do I delete a project, and what happens to the chats in it?",
-    "answer": "Right-click the project (its well's head in the sidebar, or its row on the Projects page) › Delete Project…, or the ⋯ menu on the project's page › Delete Project…, or Edit Project… › Delete project… (or ask Instrument). A sheet asks first, with two boxes left unchecked: also move its folder to the Trash, and also delete its chats. With neither checked its chats are kept, just no longer filed, and its folder stays; the toast's Undo puts back everything that went.",
+    "answer": "Right-click the project (its well's head in the sidebar, or its row on the Projects page) › Delete Project…, or the ⋯ menu on the project's page › Delete Project…, or Edit Project… › Delete project… (or ask Instrument). A sheet asks first, with two boxes left unchecked: also move its folder to the Trash, and also delete its chats. With neither checked its chats are kept, just no longer filed, and its folder stays; with both checked the folder goes to the Trash and the chats are deleted for good once the toast goes. The toast's Undo restores everything that went.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/project-menu.tsx",
@@ -320,7 +320,7 @@
       },
       {
         "file": "apps/studio/src/client/components/window/use-delete-project.ts",
-        "text": "`Deleted “${project.name}”`"
+        "text": "Its folder is in the ${osConventions().trash}."
       },
       {
         "file": "apps/studio/src/client/components/studio-modals/delete-project-modal.tsx",
@@ -457,7 +457,7 @@
   {
     "id": 30,
     "question": "If I switch the model in this chat, do my other chats change too?",
-    "answer": "No; each chat keeps its own model, so other chats don't change. But a model picked in any chat (the picker at the bottom right of the reply box, an effort level there, a switch on an error card, or Change model on a usage limit or stop note) also becomes the default new chats start with. After an Instrument trial ends, a pick that replaced an Instrument default lasts only until a plan starts, when new chats go back to the Instrument model.",
+    "answer": "No; each chat keeps its own model, so other chats don't change. But a model picked in any chat (the picker at the bottom right of the reply box, an effort level there, a switch on an error card, or Change model on a usage limit or stop note) also becomes the default new chats on this computer start with. After an Instrument trial ends, a pick that replaced an Instrument default lasts only until a plan starts, when new chats go back to the Instrument model.",
     "readOff": [
       {
         "file": "apps/studio/src/client/hooks/use-default-model-uri.ts",
@@ -936,6 +936,157 @@
       {
         "file": "apps/studio/src/client/components/settings/providers-section.tsx",
         "text": "manageProvider(config)"
+      }
+    ]
+  },
+  {
+    "id": 57,
+    "question": "Why is there an Instrument icon in my menu bar now?",
+    "answer": "A chat is scheduled (a paused one counts), so Instrument keeps running behind that icon with its windows closed, for the chat to run on time. It has a dot while a chat works, and its menu lists the working and scheduled chats and opens or quits Instrument. It goes when no chat is scheduled, or with Settings › General › Keep running in the menu bar off.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/electron-main/tray/keeps-running.ts",
+        "text": "return mayRunInBackground() && getMachinePreferences().get(\"keepRunning\")"
+      },
+      {
+        "file": "apps/studio/src/electron-main/tray/tray.ts",
+        "text": "label: `Open ${APP_NAME}`"
+      }
+    ]
+  },
+  {
+    "id": 58,
+    "question": "I pressed Cmd+Q but Instrument is still running. How do I really quit it?",
+    "answer": "With a chat scheduled, ⌘Q on a Mac only puts the windows away. Choose Quit Instrument in its menu bar icon's menu, which asks first: scheduled chats won't run until Instrument is opened again. Turning off Keep running in the menu bar (Settings › General) makes ⌘Q quit.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/electron-main/tray/tray.ts",
+        "text": "label: `Quit ${APP_NAME}`"
+      },
+      {
+        "file": "apps/studio/src/electron-main/lib/quit-prompt.ts",
+        "text": "won’t run until you open ${APP_NAME} again."
+      },
+      {
+        "file": "apps/studio/src/client/components/settings/general-section.tsx",
+        "text": "Choose Quit from that icon to stop everything."
+      }
+    ]
+  },
+  {
+    "id": 59,
+    "question": "If I close every window on my Windows PC, does Instrument quit?",
+    "answer": "Only when no chat is scheduled (or Keep running in the system tray is off, or a Linux desktop has no tray). With a chat scheduled it stays running behind its system tray icon; File › Exit, or Quit in the icon's menu, quits it. Closing a window with a chat at work in it asks first and stops that chat.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/settings/general-section.tsx",
+        "text": "When you close the last window with a chat scheduled"
+      },
+      {
+        "file": "apps/studio/src/electron-main/tray/keeps-running.ts",
+        "text": "export function keepsRunning(): boolean"
+      }
+    ]
+  },
+  {
+    "id": 60,
+    "question": "How do I get Instrument to do something every morning?",
+    "answer": "Schedule a chat: ask for it in any chat with the time, or New Scheduled Chat… (File menu, ⌘K, the menu bar icon), Schedule a chat in the side panel, or Schedule… in a chat's menu. Any one is correct. Each run is a new turn in that chat.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/electron-main/menus/app-window.ts",
+        "text": "New Scheduled Chat…"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/schedule-in-box.ts",
+        "text": "\"Schedule…\""
+      },
+      {
+        "file": "apps/studio/src/client/components/window/side-panel.tsx",
+        "text": "Schedule a chat"
+      }
+    ]
+  },
+  {
+    "id": 61,
+    "question": "Do my scheduled chats still run if I close all the windows, or quit, or the computer is asleep?",
+    "answer": "With the windows closed, yes, while Keep running is on: Instrument stays behind its menu bar or tray icon, and ⌘Q on a Mac only closes the windows. Not once it is really quit, and not while the computer sleeps, which a schedule never wakes. The latest run missed in the past week starts late, once Instrument is running and awake again; earlier ones are skipped.",
+    "readOff": [
+      {
+        "file": "packages/workspace/src/lib/schedule/scheduler.ts",
+        "text": "const CATCH_UP_MS = ms(\"7 days\")"
+      },
+      {
+        "file": "apps/studio/src/client/components/transcript/schedule-line.tsx",
+        "text": "Scheduled chats run only while {APP_NAME} is running."
+      },
+      {
+        "file": "apps/studio/src/client/components/settings/general-section.tsx",
+        "text": "Open ${APP_NAME} when you log in, so scheduled chats run on time."
+      }
+    ]
+  },
+  {
+    "id": 62,
+    "question": "How do I skip tomorrow's run of a scheduled chat, or stop it for good?",
+    "answer": "Press the dashed bubble waiting at the chat's end: Skip beside the run under Coming up; Pause, Change Schedule… and Stop Scheduling are under it. A right-click on the chat in the side panel's Scheduled section has Pause and Stop Scheduling too. Asking Instrument works for any of these.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/transcript/schedule-line.tsx",
+        "text": "Coming up"
+      },
+      {
+        "file": "apps/studio/src/client/components/transcript/schedule-line.tsx",
+        "text": "Skip"
+      },
+      {
+        "file": "apps/studio/src/client/components/transcript/schedule-line.tsx",
+        "text": "Stop Scheduling"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/side-panel.tsx",
+        "text": "Stop Scheduling"
+      }
+    ]
+  },
+  {
+    "id": 63,
+    "question": "Can I make Instrument start when I turn on my computer?",
+    "answer": "Yes: Settings › General › Open at login, which works with or without a chat scheduled: no window comes up while one is, and the windows do otherwise. It turns off when the last scheduled chat goes. The user turns it on; Instrument can't.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/settings/general-section.tsx",
+        "text": "title=\"Open at login\""
+      },
+      {
+        "file": "apps/studio/src/electron-main/tray/keeps-running.ts",
+        "text": "setOpensAtLogin(false)"
+      }
+    ]
+  },
+  {
+    "id": 64,
+    "question": "I deleted a chat yesterday. Can I get it back?",
+    "answer": "No. The toast's Undo brings a chat back only while it is up, a minute at most; after that the chat and its work folder are deleted for good. Files in the user's own folders stay. Archive is the way to put a chat away and keep it.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/window/delete-chat.tsx",
+        "text": "\"Deleted the chat\""
+      },
+      {
+        "file": "apps/studio/src/client/components/window/chat-actions.tsx",
+        "text": "Delete Chat"
+      }
+    ]
+  },
+  {
+    "id": 65,
+    "question": "Will my computer go to sleep while Instrument is working on something long?",
+    "answer": "No, it is held awake while a chat works, though the screen can turn off. Closing the lid still puts it to sleep.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/electron-main/lib/awake-hold.ts",
+        "text": "powerSaveBlocker.start(\"prevent-app-suspension\")"
       }
     ]
   }

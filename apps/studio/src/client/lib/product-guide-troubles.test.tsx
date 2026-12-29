@@ -1,8 +1,9 @@
-// turn end, regenerating: apps/studio/src/client/components/message-error.tsx, apps/studio/src/client/components/task-event-note.tsx, apps/studio/src/client/components/billing/*.tsx, apps/studio/src/client/components/network-status/*.tsx, apps/studio/src/client/lib/billing.ts, apps/studio/src/client/lib/connect-copy.ts, apps/studio/src/client/lib/extra-usage.ts, apps/studio/src/client/lib/failed-load-copy.ts, apps/studio/src/client/lib/parse-platform-api-error.ts, apps/studio/src/client/lib/plan-account-stop.ts, apps/studio/src/client/lib/plan-usage.ts, packages/workspace/src/lib/describe-message-error.ts, packages/workspace/system-skills/instrument-guide/troubles.md
+// turn end, regenerating: apps/studio/src/client/components/message-error.tsx, apps/studio/src/client/components/task-event-note.tsx, apps/studio/src/client/components/window/chats-stopped.tsx, apps/studio/src/client/components/billing/*.tsx, apps/studio/src/client/components/network-status/*.tsx, apps/studio/src/client/lib/billing.ts, apps/studio/src/client/lib/connect-copy.ts, apps/studio/src/client/lib/extra-usage.ts, apps/studio/src/client/lib/failed-load-copy.ts, apps/studio/src/client/lib/parse-platform-api-error.ts, apps/studio/src/client/lib/plan-account-stop.ts, apps/studio/src/client/lib/plan-usage.ts, packages/workspace/src/lib/describe-message-error.ts, packages/workspace/system-skills/instrument-guide/troubles.md
 import { useChatNote } from "@/client/components/billing/chat-note";
 import { MessageError } from "@/client/components/message-error";
 import { NetworkStatusIndicator } from "@/client/components/network-status/network-status-pill";
 import { TaskEventNote } from "@/client/components/task-event-note";
+import { ChatsStopped } from "@/client/components/window/chats-stopped";
 import { settingsTargetOf } from "@/client/components/settings/settings-index";
 import { SIGN_IN_ACCOUNT_NAMES } from "@/shared/notices";
 import { renderWithProviders } from "@/tests/render";
@@ -797,6 +798,10 @@ async function modelErrors() {
         onContinue={none}
       />,
     )}`,
+  );
+  rpc.answers["notices.live.list"] = [{ action: { restart: true } }];
+  lines.push(
+    `- The process that runs chats can't start again, in place of every chat and a notice in Help: ${await seen(<ChatsStopped />)}`,
   );
   return lines;
 }

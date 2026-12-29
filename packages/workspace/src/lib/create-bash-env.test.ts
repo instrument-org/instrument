@@ -126,6 +126,23 @@ describe("osascript", () => {
   });
 });
 
+describe("crontab", () => {
+  it("refuses, and names what does run work later", async () => {
+    const { chatId, services } = createMockChatConfig(
+      ChatIdSchema.parse("crontab-refused"),
+    );
+    await mkdir(chatDir(chatId), { recursive: true });
+    const bash = await createLocalBashEnv({
+      chatId,
+      services,
+      sessionId: StoreId.newSessionId(),
+    });
+    const result = await bash.exec("crontab -l");
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("instrument chats schedule");
+  });
+});
+
 describe("instrument", () => {
   // Off macOS, so the listings hold only Instrument's own commands.
   beforeEach(() => {

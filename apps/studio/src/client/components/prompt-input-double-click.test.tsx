@@ -51,3 +51,14 @@ it("does not stop the chat on the second click of a double click on Send", () =>
   fireEvent.click(stop, { detail: 1 });
   expect(onStop).toHaveBeenCalledOnce();
 });
+
+it("does not stop the chat while the Return that pressed Send is held", () => {
+  renderWithProviders(<ChatComposer onStop={vi.fn()} />);
+  const button = screen.getByRole("button", { name: /^send/i });
+  fireEvent.click(button);
+  // The same button, so it still has the keyboard and hears the key repeat.
+  expect(screen.getByRole("button", { name: "Stop" })).toBe(button);
+  // False is a press the button was kept from acting on.
+  expect(fireEvent.keyDown(button, { key: "Enter", repeat: true })).toBe(false);
+  expect(fireEvent.keyDown(button, { key: "Enter" })).toBe(true);
+});

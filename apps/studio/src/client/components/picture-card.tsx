@@ -8,8 +8,7 @@ import { isShownAsPng, pngUrlOf } from "@/client/lib/computer-file-url";
 import { copyFile } from "@/client/lib/file-actions";
 import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
 import { cn } from "@/client/lib/utils";
-import { CheckIcon } from "@phosphor-icons/react/Check";
-import { CopyIcon } from "@phosphor-icons/react/Copy";
+import { CopyCheckIcon } from "@/client/components/icons/two-state-icons";
 import { ImageBrokenIcon } from "@phosphor-icons/react/ImageBroken";
 import { VideoCameraSlashIcon } from "@phosphor-icons/react/VideoCameraSlash";
 
@@ -486,11 +485,7 @@ export function PictureLine({
         {fileActions.showCopy && (
           <LineButton
             icon={
-              copied ? (
-                <CheckIcon className="size-3.5 shrink-0" />
-              ) : (
-                <CopyIcon className="size-3.5 shrink-0" />
-              )
+              <CopyCheckIcon className="size-3.5 shrink-0" isCopied={copied} />
             }
             label="Copy"
             onClick={() => {

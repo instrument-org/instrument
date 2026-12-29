@@ -1,6 +1,5 @@
+import { CopyCheckIcon } from "@/client/components/icons/two-state-icons";
 import { useTimedFlag } from "@/client/hooks/use-timed-flag";
-import { CheckIcon } from "@phosphor-icons/react/Check";
-import { CopyIcon } from "@phosphor-icons/react/Copy";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
@@ -44,7 +43,7 @@ export function CopyButton({
       disabled={disabled}
       onClick={() => void handleClick()}
     >
-      {showCheck ? <CheckIcon size={iconSize} /> : <CopyIcon size={iconSize} />}
+      <CopyCheckIcon isCopied={showCheck} size={iconSize} />
     </button>
   );
 

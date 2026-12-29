@@ -12,7 +12,7 @@ import { FeatherIcon } from "@phosphor-icons/react/Feather";
 import { FolderDashedIcon } from "@phosphor-icons/react/FolderDashed";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
-import { PushPinIcon } from "@phosphor-icons/react/PushPin";
+import { PinFillIcon } from "@/client/components/icons/two-state-icons";
 import { useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
 import { type ReactNode, useRef } from "react";
@@ -333,10 +333,7 @@ function ProjectRow({ chats, newest, project }: ProjectEntry) {
             onClick={togglePin}
             type="button"
           >
-            <PushPinIcon
-              className="size-4"
-              {...(isPinned && { weight: "fill" })}
-            />
+            <PinFillIcon className="size-4" isFilled={isPinned} />
           </button>
         </ToolbarTooltip>
       </li>

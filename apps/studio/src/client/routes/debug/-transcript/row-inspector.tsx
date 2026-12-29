@@ -5,8 +5,7 @@ import {
   type Turn,
   turnsOf,
 } from "@instrument-org/workspace/client";
-import { CheckIcon } from "@phosphor-icons/react/Check";
-import { CopyIcon } from "@phosphor-icons/react/Copy";
+import { CopyCheckIcon } from "@/client/components/icons/two-state-icons";
 import { type RefObject, useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/client/components/ui/button";
@@ -183,7 +182,7 @@ export function RowInspector({
             size="icon-sm"
             variant="ghost"
           >
-            {wasCopied ? <CheckIcon /> : <CopyIcon />}
+            <CopyCheckIcon isCopied={wasCopied} />
           </Button>
         )}
       </div>

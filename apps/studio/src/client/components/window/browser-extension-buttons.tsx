@@ -35,6 +35,7 @@ import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { GearIcon } from "@phosphor-icons/react/Gear";
 import { PushPinIcon } from "@phosphor-icons/react/PushPin";
+import { PinFillIcon } from "@/client/components/icons/two-state-icons";
 import { PushPinSlashIcon } from "@phosphor-icons/react/PushPinSlash";
 import { PowerIcon } from "@phosphor-icons/react/Power";
 import { PuzzlePieceIcon } from "@phosphor-icons/react/PuzzlePiece";
@@ -599,7 +600,7 @@ export function PinButton({
         size="icon-sm"
         variant={pinned ? "ghost" : "ghost-muted"}
       >
-        <PushPinIcon className="size-3.5" weight={pinned ? "fill" : "bold"} />
+        <PinFillIcon className="size-3.5" isFilled={pinned} />
       </Button>
     </ToolbarTooltip>
   );

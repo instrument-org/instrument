@@ -1,7 +1,7 @@
 import { logger } from "@/client/lib/logger";
 import { TOOLBAR_HEIGHT } from "@/shared/constants";
 import { ArrowsOutSimpleIcon } from "@phosphor-icons/react/ArrowsOutSimple";
-import { CheckIcon } from "@phosphor-icons/react/Check";
+import { CopyCheckIconByAttribute } from "@/client/components/icons/two-state-icons";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { useSetAtom } from "jotai";
 import {
@@ -449,8 +449,15 @@ export const MarkdownTable = ({
     if (!(row instanceof HTMLTableRowElement)) {
       return;
     }
-    if (chip.dataset.row !== String(row.rowIndex)) {
+    if (
+      chip.dataset.row !== String(row.rowIndex) &&
+      chip.dataset.copied !== undefined
+    ) {
       clearCopied(chip);
+      // At once, so no part of the check is seen on a row nobody copied.
+      for (const easing of chip.getAnimations({ subtree: true })) {
+        easing.finish();
+      }
     }
     chip.dataset.row = String(row.rowIndex);
     setStyle(chip, "top", `${offsetTop(row) ?? 0}px`);
@@ -584,8 +591,8 @@ export const MarkdownTable = ({
       </div>
 
       {/* The same three formats the whole table offers, since a row is worth
-          taking away in the same shapes. Both icons are drawn and CSS picks
-          one, so reporting a copy costs no render. */}
+          taking away in the same shapes. CSS picks the icon's drawing, so
+          reporting a copy costs no render. */}
       <span className="markdown-table-row-copy" ref={rowCopyRef}>
         <DropdownMenu onOpenChange={setRowMenuOpen} open={rowMenuOpen}>
           <Tooltip>
@@ -594,8 +601,7 @@ export const MarkdownTable = ({
                 aria-label="Copy row"
                 className="markdown-table-control"
               >
-                <CopyIcon className="markdown-table-idle" size={12} />
-                <CheckIcon className="markdown-table-copied" size={12} />
+                <CopyCheckIconByAttribute size={12} />
               </DropdownMenuTrigger>
             </TooltipTrigger>
             <TooltipContent>Copy row</TooltipContent>

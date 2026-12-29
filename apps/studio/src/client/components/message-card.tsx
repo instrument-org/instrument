@@ -49,8 +49,8 @@ import {
 } from "@instrument-org/workspace/client";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
-import { CheckIcon } from "@phosphor-icons/react/Check";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
+import { CopyCheckIcon } from "@/client/components/icons/two-state-icons";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { EyeIcon } from "@phosphor-icons/react/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/EyeSlash";
@@ -1169,7 +1169,7 @@ function CopyAllButton({
   };
   return (
     <Button onClick={() => void copyAll()} size="compact" variant={variant}>
-      {copied ? <CheckIcon /> : <CopyIcon />}
+      <CopyCheckIcon isCopied={copied} />
       {copied ? "Copied" : "Copy all"}
     </Button>
   );
@@ -1554,7 +1554,7 @@ function CopyWholeButton({
       size="compact"
       variant={isIcon ? "ghost-muted" : variant}
     >
-      {copied ? <CheckIcon /> : <CopyIcon />}
+      <CopyCheckIcon isCopied={copied} />
       {!isIcon && (copied ? "Copied" : label)}
     </Button>
   );

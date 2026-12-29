@@ -6,7 +6,6 @@ import { ShimmerSweep } from "@/client/components/shimmer-sweep";
 import { hostPathOfFileUrl } from "@/shared/file-url";
 import { cn } from "@/client/lib/utils";
 import { extensionOf } from "@/shared/rendered-kinds";
-import { PushPinIcon } from "@phosphor-icons/react/PushPin";
 import { XIcon } from "@phosphor-icons/react/X";
 import {
   type ChatId,
@@ -31,8 +30,10 @@ import {
   useSetPagesMuted,
 } from "./page-media-mark";
 import { BusyPageMark, isAnyBusy, useBusyPages } from "./page-busy-mark";
-import { SpeakerHighIcon } from "@phosphor-icons/react/SpeakerHigh";
-import { SpeakerSlashIcon } from "@phosphor-icons/react/SpeakerSlash";
+import {
+  PinFillIcon,
+  SpeakerMuteIcon,
+} from "@/client/components/icons/two-state-icons";
 import { leadTabOf, type RowSides } from "./group-leads";
 import { RowActionBar } from "./row-action-bar";
 import { type RowAction } from "./row-shell";
@@ -315,11 +316,7 @@ export function GroupRowLines({
               ...(sound
                 ? [
                     {
-                      icon: sound.mutes ? (
-                        <SpeakerHighIcon />
-                      ) : (
-                        <SpeakerSlashIcon />
-                      ),
+                      icon: <SpeakerMuteIcon isMuted={!sound.mutes} />,
                       id: "sound",
                       label: sound.mutes
                         ? "Mute Tab Group"
@@ -334,10 +331,10 @@ export function GroupRowLines({
                 ? [
                     {
                       icon: (
-                        <PushPinIcon
+                        <PinFillIcon
                           className={pinMotion.className}
+                          isFilled={pin.isPinned}
                           onAnimationEnd={pinMotion.onEnd}
-                          weight={pin.isPinned ? "fill" : undefined}
                         />
                       ),
                       id: "pin",
@@ -377,12 +374,11 @@ export function GroupRowLines({
                   {pin?.isPinned && (
                     // In the X's place, a 24px box as a starred chat's star is.
                     <span className="-my-0.5 grid size-6 place-items-center text-foreground/45">
-                      <PushPinIcon
+                      <PinFillIcon
                         aria-label="Pinned"
                         className={cn("size-4", pinMotion.className)}
+                        isFilled
                         onAnimationEnd={pinMotion.onEnd}
-                        role="img"
-                        weight="fill"
                       />
                     </span>
                   )}

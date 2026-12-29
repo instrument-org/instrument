@@ -1,8 +1,7 @@
 import { rpcClient } from "@/client/rpc/client";
 import { type PageMedia } from "@/shared/browser";
 import { PictureInPictureIcon } from "@phosphor-icons/react/PictureInPicture";
-import { SpeakerHighIcon } from "@phosphor-icons/react/SpeakerHigh";
-import { SpeakerSlashIcon } from "@phosphor-icons/react/SpeakerSlash";
+import { SpeakerMuteIcon } from "@/client/components/icons/two-state-icons";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { cn } from "@/client/lib/utils";
@@ -117,23 +116,17 @@ export function MediaMarkIcon({
   className?: string;
   mark: MediaMark;
 }) {
-  const Icon =
-    mark === "pictureInPicture"
-      ? PictureInPictureIcon
-      : mark === "playing"
-        ? SpeakerHighIcon
-        : SpeakerSlashIcon;
-  return (
-    <Icon
-      aria-label={
-        mark === "pictureInPicture"
-          ? "Picture in picture"
-          : mark === "playing"
-            ? "Playing audio"
-            : "Audio muted"
-      }
+  return mark === "pictureInPicture" ? (
+    <PictureInPictureIcon
+      aria-label="Picture in picture"
       className={className}
       role="img"
+    />
+  ) : (
+    <SpeakerMuteIcon
+      aria-label={mark === "playing" ? "Playing audio" : "Audio muted"}
+      className={className}
+      isMuted={mark === "muted"}
     />
   );
 }

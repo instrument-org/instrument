@@ -33,7 +33,7 @@ import { bookmarkPlaces, keyOfPlace, placeOf } from "@/shared/bookmarks";
 import { instrumentAddressOf, SCREENS } from "@/shared/instrument-screens";
 import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
 import { useAtomValue, useSetAtom } from "jotai";
-import { StarIcon } from "@phosphor-icons/react/Star";
+import { StarFillIcon } from "@/client/components/icons/two-state-icons";
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 
 import { AddressMark } from "./app-chip";
@@ -183,7 +183,7 @@ export function BookmarkStar({
               ref={button}
               type="button"
             >
-              <StarIcon className="size-4" weight={kept ? "fill" : "bold"} />
+              <StarFillIcon className="size-4" isFilled={kept !== undefined} />
             </button>
           </PopoverAnchor>
         </ToolbarTooltip>

@@ -1,11 +1,10 @@
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { useScreenLink } from "@/client/hooks/use-screen-link";
-import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { useHelpDot } from "@/client/hooks/use-sidebar-alert";
 import { cn } from "@/client/lib/utils";
 import { SCREENS } from "@/shared/instrument-screens";
-import { QuestionIcon } from "@phosphor-icons/react/Question";
+import { IconWithDot } from "@/client/components/icons/icon-with-dot";
 
 import { SIDEBAR_ICON_BUTTON } from "./sidebar-popover";
 
@@ -18,8 +17,7 @@ import { SIDEBAR_ICON_BUTTON } from "./sidebar-popover";
  * arrives while the window is open springs in with a faint ring.
  */
 export function HelpButton() {
-  const dot = useHelpDot();
-  const { dotRef, haloRef } = useDotArrival(dot !== null);
+  const dot = useHelpDot() ?? undefined;
   const link = useScreenLink(SCREENS.help.href, {
     open: () => {
       openBuiltInPage(SCREENS.help.href);
@@ -34,25 +32,12 @@ export function HelpButton() {
         {...link}
         type="button"
       >
-        <QuestionIcon className="size-4" />
-        {dot && (
-          <>
-            <span
-              className={cn(
-                "pointer-events-none absolute top-1 right-1 size-2 rounded-full border-[1.5px] opacity-0",
-                dot === "problem" ? "border-destructive" : "border-brand-600",
-              )}
-              ref={haloRef}
-            />
-            <span
-              className={cn(
-                "absolute top-1 right-1 size-2 rounded-full ring-2 ring-ground",
-                dot === "problem" ? "bg-destructive" : "bg-brand-600",
-              )}
-              ref={dotRef}
-            />
-          </>
-        )}
+        <IconWithDot
+          dot={dot && (dot === "problem" ? "stopped" : "unread")}
+          hasHalo
+          shape="help"
+          size={16}
+        />
       </button>
     </ToolbarTooltip>
   );

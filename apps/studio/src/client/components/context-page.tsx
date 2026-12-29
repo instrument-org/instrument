@@ -5,8 +5,7 @@ import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import { type ChatId, type StoreId } from "@instrument-org/workspace/client";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
-import { CheckIcon } from "@phosphor-icons/react/Check";
-import { CopyIcon } from "@phosphor-icons/react/Copy";
+import { CopyCheckIcon } from "@/client/components/icons/two-state-icons";
 import { useQuery } from "@tanstack/react-query";
 import { group } from "radashi";
 import { useState } from "react";
@@ -617,7 +616,7 @@ function PieceText({ input, target }: { input: Input; target: Target }) {
           size="xs"
           variant="ghost"
         >
-          {copied ? <CheckIcon /> : <CopyIcon />}
+          <CopyCheckIcon isCopied={copied} />
           {copied ? "Copied" : "Copy"}
         </Button>
         {data.truncated && (

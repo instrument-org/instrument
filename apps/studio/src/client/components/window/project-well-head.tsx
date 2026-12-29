@@ -7,6 +7,7 @@ import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { PushPinIcon } from "@phosphor-icons/react/PushPin";
+import { PinFillIcon } from "@/client/components/icons/two-state-icons";
 import { type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { type Project } from "./chats";
@@ -266,11 +267,7 @@ export function WellHead({
               onClick={onTogglePin}
               type="button"
             >
-              {isPinned ? (
-                <PushPinIcon className="size-3.5" weight="fill" />
-              ) : (
-                <PushPinIcon className="size-3.5" />
-              )}
+              <PinFillIcon className="size-3.5" isFilled={isPinned} />
             </button>
           </ToolbarTooltip>
         </span>

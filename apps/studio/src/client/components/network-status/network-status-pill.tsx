@@ -8,9 +8,8 @@ import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
 import { useNetworkStatus } from "@/client/hooks/use-network-status";
 import { useTimedFlag } from "@/client/hooks/use-timed-flag";
 import { type NetworkStatus } from "@/shared/network-status";
-import { CheckIcon } from "@phosphor-icons/react/Check";
 import { CloudSlashIcon } from "@phosphor-icons/react/CloudSlash";
-import { CopyIcon } from "@phosphor-icons/react/Copy";
+import { CopyCheckIcon } from "@/client/components/icons/two-state-icons";
 import { WifiSlashIcon } from "@phosphor-icons/react/WifiSlash";
 import { useState } from "react";
 
@@ -161,17 +160,8 @@ function CopyCommand({ command }: { command: string }) {
         {command}
       </code>
       <span className="flex shrink-0 items-center gap-1 rounded px-1 py-0.5 text-[10px] text-muted-foreground group-hover:text-foreground">
-        {copied ? (
-          <>
-            <CheckIcon className="size-3" />
-            Copied
-          </>
-        ) : (
-          <>
-            <CopyIcon className="size-3" />
-            Copy
-          </>
-        )}
+        <CopyCheckIcon className="size-3" isCopied={copied} />
+        {copied ? "Copied" : "Copy"}
       </span>
     </button>
   );

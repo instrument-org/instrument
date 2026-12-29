@@ -14,8 +14,7 @@ import {
   rgbOf,
 } from "@/client/lib/css-color";
 import { cn } from "@/client/lib/utils";
-import { CheckIcon } from "@phosphor-icons/react/Check";
-import { CopyIcon } from "@phosphor-icons/react/Copy";
+import { CopyCheckIcon } from "@/client/components/icons/two-state-icons";
 
 // A see-through color is laid over a checkerboard, so its alpha shows.
 const CHECKERBOARD =
@@ -62,11 +61,11 @@ function ValueRow({ label, value }: { label: string; value: string }) {
       <span className="min-w-0 flex-1 truncate font-mono text-[0.8125rem]">
         {value}
       </span>
-      {copied ? (
-        <CheckIcon className="shrink-0 text-muted-foreground" size={14} />
-      ) : (
-        <CopyIcon className="shrink-0 text-muted-foreground" size={14} />
-      )}
+      <CopyCheckIcon
+        className="shrink-0 text-muted-foreground"
+        isCopied={copied}
+        size={14}
+      />
     </button>
   );
 }

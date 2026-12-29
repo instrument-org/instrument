@@ -301,6 +301,8 @@ export function AppIcon({
           }
           // An app goes by its name, never its site's host.
           hasTooltip={false}
+          // The plate is chosen by the icon's own ink, white under a dark one.
+          isOnPlate
           style={fitStyle(ink, onPlate)}
           theme={theme}
           url={site}

@@ -12,6 +12,7 @@ import {
 } from "@/client/lib/favicon-url";
 import { useSharperIcon } from "@/client/lib/sharper-icon";
 import { cn } from "@/client/lib/utils";
+import { LegibleIcon } from "@/client/components/legible-icon";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { getDomain } from "tldts";
 import { type CSSProperties, type ReactNode, useState } from "react";
@@ -31,6 +32,7 @@ export function Favicon({
   className,
   fallback,
   hasTooltip = true,
+  isOnPlate = false,
   style,
   theme,
   tooltip,
@@ -41,6 +43,8 @@ export function Favicon({
   fallback?: ReactNode;
   /** Whether the icon names its site on hover; off where the row around it says more. */
   hasTooltip?: boolean;
+  /** Whether the caller puts a plate the icon reads on under it, so it is drawn as it is. */
+  isOnPlate?: boolean;
   /** Drawn on the icon itself, never on the stand-in for a site with none. */
   style?: CSSProperties | undefined;
   /** The theme to draw the icon for whatever the screen's, where what it sits on keeps one color in both. */
@@ -59,7 +63,7 @@ export function Favicon({
   const icon = isIconless ? (
     (fallback ?? <FaviconFallback className={className} label={hostname} />)
   ) : (
-    <img
+    <LegibleIcon
       alt={`Favicon for ${hostname}`}
       className={cn(
         // A rounded rectangle, the way a browser tab softens a site's
@@ -78,6 +82,7 @@ export function Favicon({
       }}
       src={faviconUrl}
       style={style}
+      theme={isOnPlate ? "light" : theme}
     />
   );
   if (!hasTooltip) {
@@ -185,7 +190,7 @@ export function PageFavicon({
   const [failed, setFailed] = useState<string | undefined>();
   if (favicon && failed !== favicon && /^(?:data|blob):/i.test(favicon)) {
     return (
-      <img
+      <LegibleIcon
         alt=""
         className={cn("size-4 shrink-0 rounded-sm", className)}
         draggable={false}
@@ -204,7 +209,7 @@ export function PageFavicon({
       : undefined;
   if (namedSrc && failed !== namedSrc) {
     return (
-      <img
+      <LegibleIcon
         alt=""
         className={cn("size-4 shrink-0 rounded-sm", className)}
         draggable={false}
@@ -252,7 +257,7 @@ function LocalPageIcon({
   const src = useWatchedFileUrl(iconPath);
   const [failed, setFailed] = useState<string>();
   return src && failed !== src ? (
-    <img
+    <LegibleIcon
       alt=""
       className={cn("size-4 shrink-0 rounded-sm", className)}
       draggable={false}
@@ -315,7 +320,7 @@ export function LargePageFavicon({
     );
   }
   return (
-    <img
+    <LegibleIcon
       alt=""
       className={cn("size-4 shrink-0 rounded-sm", className)}
       draggable={false}

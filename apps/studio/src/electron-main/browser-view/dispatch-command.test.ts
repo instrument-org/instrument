@@ -27,6 +27,12 @@ import {
 import { log } from "./log";
 import { noteAgentLeaving } from "./page-dialogs";
 
+const noteRefusedPicker = vi.hoisted(() => vi.fn());
+vi.mock("./agent-pickers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./agent-pickers")>()),
+  noteRefusedPicker,
+}));
+
 vi.mock("./page-dialogs", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./page-dialogs")>()),
   noteAgentLeaving: vi.fn(),
@@ -1090,6 +1096,65 @@ describe("sendCommand", () => {
     });
   });
 
+  describe("a press or tap on a dropdown", () => {
+    const press = [
+      "Input.dispatchMouseEvent",
+      { button: "left", clickCount: 1, type: "mousePressed", x: 5, y: 40 },
+    ] as const;
+    const tap = [
+      "Input.dispatchTouchEvent",
+      { touchPoints: [{ x: 5, y: 40 }], type: "touchStart" },
+    ] as const;
+
+    it.each([
+      { byAgent: true, label: "an agent's press", sends: press, told: 1 },
+      { byAgent: true, label: "an agent's tap", sends: tap, told: 1 },
+      { byAgent: false, label: "any other press", sends: press, told: 0 },
+    ])(
+      "is kept from opening its menu for $label, in the frame it goes to",
+      async ({ byAgent, sends: [method, params], told }) => {
+        noteRefusedPicker.mockClear();
+        const asked: unknown[][] = [];
+        const answers: Record<string, unknown> = {
+          "DOM.getNodeForLocation": { backendNodeId: 7 },
+          "DOM.resolveNode": { object: { objectId: "dropdown" } },
+          "Page.getLayoutMetrics": {
+            cssLayoutViewport: { pageX: 0, pageY: 700 },
+          },
+          "Runtime.callFunctionOn": { result: { value: "menu" } },
+        };
+        const entry = makeEntry({
+          sendCommand: vi.fn((...call: unknown[]) => {
+            asked.push(call);
+            return Promise.resolve(answers[String(call[0])] ?? {});
+          }),
+        });
+
+        await dispatch({
+          byAgent,
+          entries: new Map([[TARGET_ID, entry]]),
+          frameSession: "frame-1",
+          method,
+          params,
+        });
+
+        // Looked up by its place in the document, ahead of the press.
+        const steps = asked.map(([name]) => name);
+        expect(
+          asked.filter(([name]) => name === "DOM.getNodeForLocation"),
+        ).toEqual(
+          told ? [["DOM.getNodeForLocation", { x: 5, y: 740 }, "frame-1"]] : [],
+        );
+        expect(steps.indexOf("Runtime.callFunctionOn")).toBeLessThan(
+          steps.indexOf(method),
+        );
+        expect(noteRefusedPicker.mock.calls).toEqual(
+          told ? [[entry, "menu"]] : [],
+        );
+      },
+    );
+  });
+
   // agent-browser measures an element's content quads, checks what their
   // center would hit, and presses it several commands later. A page that
   // moves in between would take the press on whatever is at the point by
@@ -1265,7 +1330,11 @@ describe("sendCommand", () => {
       await expect(
         send("Input.dispatchMouseEvent", { ...click, type: "mousePressed" }),
       ).rejects.toThrow(/element moved after it was measured/);
-      expect(asked).toEqual(["pointer", "DOM.getContentQuads"]);
+      expect(asked).toEqual([
+        "Page.getLayoutMetrics",
+        "pointer",
+        "DOM.getContentQuads",
+      ]);
 
       y = 393;
       movesAt = undefined;
@@ -1277,6 +1346,7 @@ describe("sendCommand", () => {
       });
       expect(asked).toEqual([
         "DOM.getContentQuads",
+        "Page.getLayoutMetrics",
         "pointer",
         "DOM.getContentQuads",
         "Input.dispatchMouseEvent",
@@ -1787,7 +1857,7 @@ describe("typing without focus", () => {
         .webContents as unknown as FakeWebContents;
       expect(wc.executeJavaScriptInIsolatedWorld).toHaveBeenCalledWith(
         expect.any(Number),
-        [{ code: expect.stringMatching(/, "selectAll"\)$/u) }],
+        [{ code: expect.stringMatching(/, "selectAll", (?:true|false)\)$/u) }],
       );
       expect(wcSendCommand).not.toHaveBeenCalled();
     } finally {

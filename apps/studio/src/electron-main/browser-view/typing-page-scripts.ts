@@ -1,5 +1,7 @@
-// The scripts focus-free typing runs inside a guest page, kept free of imports
-// so a real-browser test can run them against a real DOM.
+// The scripts focus-free typing runs inside a guest page, kept free of the
+// app's imports so a real-browser test can run them against a real DOM.
+
+import { CONTROL_POPUP_SOURCE } from "./control-popup-scripts";
 
 /**
  * Runs in the guest's main frame, in the typing world: finds where typing goes
@@ -12,8 +14,8 @@
  * and `seen()` says whether the text reached one. So does an element with an
  * `EditContext` (Monaco, canvas editors), which hears of its text there alone.
  *
- * Called as `(mode, last, grace, limit, command)`: `mode` is "text" or "key",
- * `last` the key's last DOM event (`lastKeyEvent`), `grace` how long a keydown
+ * Called as `(mode, last, grace, limit, command, arrowsOpenMenus)`: `mode` is
+ * "text" or "key", `last` the key's last DOM event (`lastKeyEvent`), `grace` how long a keydown
  * waits for the keypress it may bring, `limit` how long `handled()` waits at
  * most, `command` a macOS editing command (`selectAll`, `moveToLeftEndOfLine`,
  * `deleteToBeginningOfLine`) the key runs as its default action, in the
@@ -21,12 +23,15 @@
  * A move or a selection change runs as `Selection.modify`, which moves the
  * caret in a text field as well as in editable content, and a delete extends
  * the selection to the line's start and deletes it; the rest run as
- * `document.execCommand`. Armed,
+ * `document.execCommand`. `arrowsOpenMenus` is whether an arrow key opens a
+ * dropdown's menu, as on macOS, or moves its choice, as elsewhere. Armed,
  * it leaves `globalThis.__instrumentTyping` with `seen()` (the trusted events
  * fired since, and stops listening), `handled()` (resolves with the event that
- * ended the key, or "timeout") and `stop()`.
+ * ended the key, "menu" for a key a dropdown would have opened its menu for,
+ * or "timeout") and `stop()`. The keys that open the popup of the control with
+ * focus (a dropdown's menu, a date field's calendar) open nothing.
  */
-export const ARM_SOURCE = `(mode, last, grace, limit, command) => {
+export const ARM_SOURCE = `(mode, last, grace, limit, command, arrowsOpenMenus) => {
   const TEXT_TYPES = ["", "email", "number", "password", "search", "tel", "text", "url"];
   const MOVES = {
     moveToBeginningOfDocument: ["backward", "documentboundary"],
@@ -68,7 +73,7 @@ export const ARM_SOURCE = `(mode, last, grace, limit, command) => {
     // Answered after the task the event is in, so its default action has run.
     setTimeout(() => {
       if (command && keydown && !keydown.defaultPrevented) runCommand(command);
-      settle(how);
+      settle(menuKept ? "menu" : how);
     }, 0);
   };
   const runCommand = (name) => {
@@ -84,10 +89,32 @@ export const ARM_SOURCE = `(mode, last, grace, limit, command) => {
       doc.execCommand(name);
     }
   };
+  const popup = mode === "key" ? (${CONTROL_POPUP_SOURCE})(el) : "";
+  // A space inside a name being typed to pick an option ("New York") goes on
+  // with the name, which Chromium takes as one while its keys are this close.
+  const TYPED_NAME_MS = 1000;
+  const opensPopup = (event) => {
+    const vertical = event.key === "ArrowDown" || event.key === "ArrowUp";
+    if (event.type === "keydown") {
+      return (event.key === "F4" && !event.altKey && !event.ctrlKey) ||
+        (vertical && (event.altKey || (popup === "menu" && arrowsOpenMenus))) ||
+        (popup === "picker" && el.type !== "color" && event.key === " ");
+    }
+    if (popup !== "menu" || event.type !== "keypress") return false;
+    const naming = Date.now() - (globalThis.__instrumentTypedNameAt ?? 0) < TYPED_NAME_MS;
+    if (event.key === " " && !naming) return true;
+    globalThis.__instrumentTypedNameAt = Date.now();
+    return false;
+  };
+  let menuKept = false;
   const on = (event) => {
     if (!event.isTrusted) return;
     seen += 1;
     if (mode !== "key") return;
+    if (popup && opensPopup(event)) {
+      event.preventDefault();
+      menuKept = popup === "menu";
+    }
     if (event.type === "keydown") keydown = event;
     if (event.type === last) finish(event.type);
     else if (event.type === "keydown" && last === "keypress") {

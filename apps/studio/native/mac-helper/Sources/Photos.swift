@@ -5,9 +5,7 @@ import UniformTypeIdentifiers
 
 // The Photos library through PhotoKit: the albums, the photos and videos in
 // it, copies of them written into a folder, files brought in, albums made
-// and filled, and favorites marked. macOS asks once, for the whole library;
-// PhotoKit has no grant that stops short of deleting, so never deleting is
-// this file's promise.
+// and filled, and favorites marked. macOS asks once, for the whole library.
 
 /// Asks once, the first time; after that answers from what the user chose.
 func requirePhotosAccess() async {

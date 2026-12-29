@@ -647,6 +647,42 @@ describe("Photos", () => {
     });
   });
 
+  it.each([
+    [
+      "what went, what stayed and why",
+      {
+        declined: false,
+        deleted: ["A"],
+        kept: [
+          { id: "B", why: "in a shared album" },
+          { id: "C", why: "in a shared album" },
+        ],
+        missing: ["D"],
+      },
+      `1 photo deleted, and in Recently Deleted in Photos.
+1 photo macOS left in the library.
+Can't be deleted, for being in a shared album: B, C
+No longer in Photos: D`,
+    ],
+    [
+      "the person's no",
+      { declined: true, deleted: [], kept: [], missing: [] },
+      "The person said no when macOS asked, so nothing was deleted. Ask them what to change before you try again.",
+    ],
+  ])("deleting photos answers %s", async (_what, answer, text) => {
+    const { backend, helper } = recording(ok(JSON.stringify(answer)));
+    const client = await connect("apple-photos", backend);
+    const result = await client.callTool({
+      arguments: { ids: ["A", "B", "C", "D", "E"] },
+      name: "delete_photos",
+    });
+    expect(helper).toEqual([["delete-photos", "--ids", "A,B,C,D,E"]]);
+    expect(result.content).toEqual([{ text, type: "text" }]);
+    expect(result.structuredContent).toMatchObject({
+      deleted: answer.deleted.length,
+    });
+  });
+
   it("finds by Photos' own search, then reads what it found", async () => {
     const { backend, helper, scripts } = searching(ok("A/L0/001\nB/L0/001"));
     const client = await connect("apple-photos", backend);

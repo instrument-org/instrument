@@ -35,6 +35,7 @@ import Foundation
 //   instrument-mac add-to-album|remove-from-album --album <id or name> --ids <id,id>
 //   instrument-mac import --files <path, one per line> [--album <id or name>]
 //   instrument-mac set-favorite --ids <id,id> [--favorite true|false]
+//   instrument-mac delete-photos --ids <id,id>
 //   instrument-mac playlists
 //   instrument-mac songs [--search <words>] [--artist <a>] [--album <a>] [--genre <g>] [--kind <k>] [--playlist <id or name>] [--sort added|played|plays] [--limit <n>]
 //   instrument-mac places --near <place> [--search <words>] [--categories <c,c>] [--within <meters>] [--limit <n>]
@@ -522,6 +523,10 @@ case "import":
 case "set-favorite":
   await requirePhotosAccess()
   emit(await favoriteAnswer())
+
+case "delete-photos":
+  await requirePhotosAccess()
+  emit(await deletePhotosAnswer())
 
 case "playlists":
   await requireMusicAccess()

@@ -117,6 +117,15 @@ const FavoriteSchema = z.object({
   ids: z.array(z.string()),
 });
 
+const DeletedSchema = z.object({
+  declined: z.boolean(),
+  deleted: z.array(z.string()),
+  kept: z.array(z.object({ id: z.string(), why: z.string() })),
+  missing: z.array(z.string()),
+});
+
+const photos = (count: number) => `${count} photo${count === 1 ? "" : "s"}`;
+
 const SEARCH_SCRIPT = `on run argv
 	set wanted to item 1 of argv
 	set most to (item 2 of argv) as integer
@@ -162,7 +171,7 @@ async function searched(
 
 export const PHOTOS_APP: MacAppDefinition = {
   about:
-    "Photos on this Mac: its albums, and the photos and videos in its library, iCloud Photos included. It sorts many photos at once (the best, the blurry, the near copies), copies photos into a folder, imports files, makes albums and fills them, and marks favorites; it never deletes a photo.",
+    "Photos on this Mac: its albums, and the photos and videos in its library, iCloud Photos included. It sorts many photos at once (the best, the blurry, the near copies), copies photos into a folder, imports files, makes albums and fills them, marks favorites, and deletes photos, which macOS asks the person about each time.",
   bundleId: "com.apple.Photos",
   name: "Photos",
   server: "apple-photos",
@@ -412,6 +421,54 @@ export const PHOTOS_APP: MacAppDefinition = {
           FavoriteSchema,
         ),
       }),
+    }),
+    defineTool({
+      description:
+        "Delete photos and videos, by their ids. They go to Recently Deleted in Photos, which keeps them for 30 days, and with iCloud Photos on they go from all the person's devices. macOS asks the person about every call, in a dialog that says how many, and neither which nor that their other devices lose them. So call this only once they have seen the photos it would delete, know why each goes and have agreed, with every id in one call. Look at a photo before you offer to delete it: a score or a mark is never the reason by itself. A photo in a shared album, or synced from a computer, can't be deleted here and stays.",
+      input: { ids: Ids },
+      name: "delete_photos",
+      output: {
+        declined: z.boolean(),
+        deleted: z.number(),
+        kept: DeletedSchema.shape.kept,
+        missing: DeletedSchema.shape.missing,
+      },
+      readOnly: false,
+      run: async ({ ids }, context) => {
+        const { declined, deleted, kept, missing } = await runHelper(
+          context,
+          ["delete-photos", ...helperFlags({ ids: ids.join(",") })],
+          DeletedSchema,
+        );
+        const left =
+          new Set(ids).size - deleted.length - kept.length - missing.length;
+        return {
+          structured: {
+            declined,
+            deleted: deleted.length,
+            kept,
+            missing,
+          },
+          text: [
+            declined
+              ? "The person said no when macOS asked, so nothing was deleted. Ask them what to change before you try again."
+              : `${photos(deleted.length)} deleted, and in Recently Deleted in Photos.`,
+            ...(!declined && left > 0
+              ? [`${photos(left)} macOS left in the library.`]
+              : []),
+            ...[...new Set(kept.map((each) => each.why))].map(
+              (why) =>
+                `Can't be deleted, for being ${why}: ${kept
+                  .filter((each) => each.why === why)
+                  .map((each) => each.id)
+                  .join(", ")}`,
+            ),
+            ...(missing.length > 0
+              ? [`No longer in Photos: ${missing.join(", ")}`]
+              : []),
+          ].join("\n"),
+        };
+      },
     }),
   ],
 };

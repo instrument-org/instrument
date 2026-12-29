@@ -111,6 +111,7 @@ const StoreSchema = z.object({
   contacts: z
     .array(z.record(z.string(), z.unknown()))
     .default(() => structuredClone(SEED_CONTACTS)),
+  deleted: z.array(z.string()).default([]),
   events: z.array(z.record(z.string(), z.unknown())).default([]),
   favorites: z.array(z.string()).default([]),
   imported: z.array(z.object({ file: z.string(), id: z.string() })).default([]),
@@ -191,7 +192,7 @@ function sinceLast(weekday: number): number {
  * The dog in the park is a burst: the best one, a near copy and a blurry one.
  */
 function photosLibrary() {
-  const { favorites, imported } = readStore();
+  const { deleted, favorites, imported } = readStore();
   const photo = (
     id: string,
     taken: Date,
@@ -270,7 +271,7 @@ function photosLibrary() {
         "image.png",
       ),
     ),
-  ];
+  ].filter((each) => !deleted.includes(each.id));
 }
 
 /** What sorting says of the library's photos, by the start of their ids. */
@@ -383,6 +384,21 @@ function photosChange(args: string[]): RunResult {
         album?.photos.push(...made.map((each) => each.id));
         return ok(
           JSON.stringify(made.map((each) => ({ ...each, link: null }))),
+        );
+      });
+    }
+    case "delete-photos": {
+      const library = new Set(photosLibrary().map((each) => each.id));
+      return changeStore((store) => {
+        const deleted = ids.filter((id) => library.has(id));
+        store.deleted.push(...deleted);
+        return ok(
+          JSON.stringify({
+            declined: false,
+            deleted,
+            kept: [],
+            missing: ids.filter((id) => !library.has(id)),
+          }),
         );
       });
     }
@@ -1157,6 +1173,7 @@ const PHOTOS_CHANGES = new Set([
   "remove-from-album",
   "import",
   "set-favorite",
+  "delete-photos",
 ]);
 
 const server = createMacAppServer(app, {

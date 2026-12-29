@@ -1660,7 +1660,7 @@ The first time a chat uses Notes, macOS may ask the person. Exit code 2 means ma
 An item's \`link\`, when it has one, opens it in Phone; when the person would want to open the item, put the link in a Markdown link in your reply.
 
 The first time a chat uses Phone, macOS may ask the person. Exit code 2 means macOS keeps Instrument out of Phone: the person now sees a card above the reply box that lets them change it, and their answer wakes you, so stop there.",
-    "Photos on this Mac: its albums, and the photos and videos in its library, iCloud Photos included. It sorts many photos at once (the best, the blurry, the near copies), copies photos into a folder, imports files, makes albums and fills them, and marks favorites; it never deletes a photo.
+    "Photos on this Mac: its albums, and the photos and videos in its library, iCloud Photos included. It sorts many photos at once (the best, the blurry, the near copies), copies photos into a folder, imports files, makes albums and fills them, marks favorites, and deletes photos, which macOS asks the person about each time.
 
 \`instrument app call apple-photos <tool> '<json>'\` runs a tool, and \`instrument app tool apple-photos <tool>\` shows the JSON it takes.
 
@@ -1673,6 +1673,7 @@ The first time a chat uses Phone, macOS may ask the person. Exit code 2 means ma
 - remove_from_album(album, ids): Take photos and videos out of one of the person's own albums. They stay in the library and in every other album.
 - import_photos(album?, files): Import image and video files into the library, and into one of the person's own albums when album is given. The files stay where they are.
 - set_favorite(favorite?, ids): Mark photos and videos as favorites, or take the mark off with favorite false.
+- delete_photos(ids): Delete photos and videos, by their ids. They go to Recently Deleted in Photos, which keeps them for 30 days, and with iCloud Photos on they go from all the person's devices. macOS asks the person about every call, in a dialog that says how many, and neither which nor that their other devices lose them. So call this only once they have seen the photos it would delete, know why each goes and have agreed, with every id in one call. Look at a photo before you offer to delete it: a score or a mark is never the reason by itself. A photo in a shared album, or synced from a computer, can't be deleted here and stays.
 
 An item's \`link\`, when it has one, opens it in Photos; when the person would want to open the item, put the link in a Markdown link in your reply.
 

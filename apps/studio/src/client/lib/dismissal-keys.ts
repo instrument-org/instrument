@@ -1,4 +1,7 @@
-import { imageOfferKey } from "@instrument-org/workspace/client";
+import {
+  imageOfferKey,
+  projectOfferKey,
+} from "@instrument-org/workspace/client";
 
 /**
  * Every kind of dismissal, by the key its feature writes. A new thing that
@@ -21,8 +24,8 @@ export const dismissalKey = {
   notificationsOffer: "notifications-offer",
   /** The 80% note for one limit of a Claude plan, by `PlanUsageWarning.key`, with its reset as `about`: hidden until the limit next reaches 80%. */
   planUsage: (limit: string) => `plan-usage/${limit}`,
-  /** A project offer turned down in a chat, with the project as `about`, so another project's is still made. */
-  projectOffer: (chat: string) => `project-offer/${chat}`,
+  /** A project offer turned down in a chat, or by filing the chat under another project, with the project as `about`, so another project's is still made. */
+  projectOffer: projectOfferKey,
   /** The starter note closed in a project's well, so a computer that lists Getting started later never shows it. */
   starterNote: (project: string) => `starter-note/${project}`,
   /** The note for the trial's last day, with the trial's end as `about`, so it holds for that trial alone. */

@@ -1,4 +1,4 @@
-import { withoutUnseen } from "@instrument-org/shared";
+import { chatAddressOf, withoutUnseen } from "@instrument-org/shared";
 import ms from "ms";
 import { parallel, sleep } from "radashi";
 import { z } from "zod";
@@ -33,6 +33,8 @@ import {
   type WindowsAnswer,
 } from "../chat/chat-liveness";
 import { listComputers } from "../computers";
+import { writeDismissals } from "../dismissals";
+import { offerFilingTurnsDown, projectOfferKey } from "../project-offer";
 import { ChatStateSchema, chatStateOf, day } from "../chat/chat-state";
 import { type ArchivedChat, archiveChatAndTabs } from "../chat/organize";
 import {
@@ -51,6 +53,7 @@ import {
 } from "../../model-text/notes/chat-state-model-text";
 import { PROJECTS_COMMAND } from "../../model-text/commands/projects-command";
 import { hasSomethingToStop, stopChat } from "../chat/stop-chat";
+import { askWindow } from "../chat/window-tab";
 import { clipLine } from "../chat/call-label";
 import { listChatIds } from "../chat/chat-records";
 import { shownTitleFrom } from "../chat/shown-title";
@@ -65,7 +68,7 @@ import { nextRunTimes } from "../schedule/run-times";
 import { runTimeWords } from "../schedule/run-time-words";
 import { type Schedule } from "../../schemas/schedule";
 import { TASK_COMMAND } from "../../model-text/commands/task-command";
-import { defineCapability } from "./define";
+import { type CapabilityContext, defineCapability } from "./define";
 import { NO_PROJECT, projectsInUse } from "./projects";
 
 const NAME = CHATS_COMMAND.name;
@@ -998,6 +1001,35 @@ export const chatsStop = defineCapability({
   where: CHATS,
 });
 
+/**
+ * The projects of the wells each chat's tab groups sit in, by the chat, as
+ * the windows list them now; none where no window is there to ask.
+ */
+async function wellsOfChats(
+  ctx: CapabilityContext,
+): Promise<(chat: ChatId) => string[]> {
+  if (getWorkspaceConfig().windowForChat?.(ctx.chatId) === undefined) {
+    return () => [];
+  }
+  const answer = await askWindow({
+    action: { kind: "list" },
+    askedBy: ctx.chatId,
+    group: ctx.chatId,
+  }).catch(() => undefined);
+  const groups = (answer?.windows ?? []).flatMap((window) => window.groups);
+  return (chat) => {
+    const address = chatAddressOf(chat);
+    return groups.flatMap((group) =>
+      group.project !== undefined &&
+      group.sides.some(({ tabs }) =>
+        tabs.some((tab) => tab.address === address),
+      )
+        ? [group.project]
+        : [],
+    );
+  };
+}
+
 export const chatsProject = defineCapability({
   input: z.object({
     ids,
@@ -1018,11 +1050,29 @@ export const chatsProject = defineCapability({
       );
     }
     const after = found?.id ?? null;
+    // Asked once, by the first chat that moves.
+    let wells: ReturnType<typeof wellsOfChats> | undefined;
+    const listed = await listProjects();
+    const readAs = (id: string) =>
+      listed.find((each) => each.id === id)?.aliasOf ?? id;
     return eachChat(named, async (chat) => {
       const before = chat.project ?? null;
       const where = found ? `under ${found.name}` : "under no project";
       if (before === after) {
         return `${chat.id} was already ${where}: ${chat.title}`;
+      }
+      // Before the chat is filed, so its tab group never shows the offer to
+      // move it to the group's well, out of the project asked for here.
+      wells ??= wellsOfChats(ctx);
+      const turnedDown = offerFilingTurnsDown({
+        filedUnder: after,
+        readAs,
+        wells: (await wells)(chat.id),
+      });
+      if (turnedDown !== undefined) {
+        await writeDismissals({
+          [projectOfferKey(chat.id)]: { about: turnedDown, at: Date.now() },
+        });
       }
       if (!(await setChatProject(chat.id, after))) {
         return { couldNot: `project: ${chat.id} could not be filed.` };

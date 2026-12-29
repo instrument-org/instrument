@@ -284,6 +284,9 @@ export function TabStrip({
         ...closed,
       ]);
     }
+  } else if (seen !== tabs) {
+    // A tab goes by the name and icon it had last, not the ones it opened with.
+    setSeen(tabs);
   }
 
   // Collapsing is not the same as closed: a tab reopened on its way out is in

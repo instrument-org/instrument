@@ -33,6 +33,18 @@ describe("TabStrip", () => {
     expect(closing).toBe(before);
   });
 
+  it("collapses a closed tab under the name it had last", () => {
+    const view = renderWithProviders(strip([tab("a"), tab("b"), tab("c")]));
+    const named = { ...tab("b"), title: "Flour prices" };
+    view.rerender(strip([tab("a"), named, tab("c")]));
+
+    view.rerender(strip([tab("a"), tab("c")]));
+
+    expect(
+      view.container.querySelector('[role="tab"][aria-hidden]')?.textContent,
+    ).toContain("Flour prices");
+  });
+
   // A window given another's tabs: they were already open, and five tabs
   // opening at once is not what happened.
   it("takes on a whole other set of tabs with nothing opening or closing", () => {

@@ -6,7 +6,8 @@ import type { MouseEvent, ReactNode } from "react";
 //
 // A toast shown again under the id of one still up takes its place in the
 // list and keeps what the new one doesn't say, buttons included, and its
-// clock starts again. One dismissed stays a moment longer, on its way out,
+// clock starts again. One that says just what one still up says, with nothing
+// to press on either, is that one shown again. One dismissed stays a moment longer, on its way out,
 // so the toaster can play its exit.
 
 /** A toast's title or sentence, or what draws it when it is shown. */
@@ -115,15 +116,44 @@ function publish(next: readonly Toast[]) {
   }
 }
 
+/**
+ * What a toast says, where showing it twice at once would tell the person
+ * nothing more: it is all plain words, nobody waits on it, and it has nothing
+ * to press.
+ */
+function saidBy({
+  action,
+  cancel,
+  description,
+  kind,
+  line,
+  onAutoClose,
+  onDismiss,
+  progress,
+  title,
+}: Pick<Toast, "kind" | "title"> & ToastOptions): string | undefined {
+  return kind === "loading" ||
+    typeof title !== "string" ||
+    (description !== undefined && typeof description !== "string") ||
+    Boolean(action ?? cancel ?? onAutoClose ?? onDismiss) ||
+    progress !== undefined
+    ? undefined
+    : JSON.stringify([kind, title, line && lineText(line), description]);
+}
+
 function show(
   kind: ToastKind,
   title: ToastText,
   data?: ToastOptions,
 ): number | string {
-  const id = data?.id ?? ++lastId;
+  const said =
+    data?.id === undefined ? saidBy({ ...data, kind, title }) : undefined;
   const showing = toasts.find(
-    (shown) => shown.id === id && shown.leaving === undefined,
+    (shown) =>
+      shown.leaving === undefined &&
+      (said === undefined ? shown.id === data?.id : saidBy(shown) === said),
   );
+  const id = data?.id ?? showing?.id ?? ++lastId;
   if (showing) {
     const updated: Toast = {
       ...showing,

@@ -192,6 +192,8 @@ export type CommandAnswers = {
   /** Cmd+G and Shift+Cmd+G: the next or previous match, for a search that has matches to step through. */
   findAgain?: (forward: boolean) => void;
   findInPage?: () => void;
+  /** The page again past its cache, which answers wherever Save Page As… does. */
+  hardReload?: () => void;
   printPage?: () => void;
   reloadPage?: () => void;
   savePage?: () => void;

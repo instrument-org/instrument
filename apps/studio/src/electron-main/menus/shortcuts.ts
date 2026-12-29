@@ -52,11 +52,6 @@ const SHORTCUT_ACTIONS: Record<ShortcutId, ShortcutAction> = {
       commandWindow(focusedWindow, "takeCapture");
     }
   },
-  reloadApp: ({ focusedWindow }) => {
-    if (focusedWindow instanceof BrowserWindow) {
-      focusedWindow.webContents.reload();
-    }
-  },
   settings: ({ focusedWindow }) => {
     const window =
       focusedWindow instanceof BrowserWindow

@@ -57,6 +57,13 @@ const historyChord = (bracket: "[" | "]", arrow: "Left" | "Right") => ({
 export const PRESS_AGAIN_MS = 3000;
 
 export const WINDOW_SHORTCUTS = {
+  // Mail's own key on a Mac, and Unarchive on a chat that is archived; beside
+  // Mark as Unread's elsewhere. In the menu alone (`CHAT_MARK_CHORDS`).
+  archiveChat: {
+    accelerator: { darwin: "Control+Command+A", default: "Alt+Shift+A" },
+    inPage: "page",
+    label: "Archive",
+  },
   // Every tab group, listed in the command menu: Chrome's key for searching tabs.
   allTabs: {
     accelerator: "Shift+CmdOrCtrl+A",
@@ -147,6 +154,12 @@ export const WINDOW_SHORTCUTS = {
     accelerator: historyChord("]", "Right"),
     inPage: "page",
     label: "Forward",
+  },
+  // A browser's own key for reloading a page past its cache.
+  hardReload: {
+    accelerator: "Shift+CmdOrCtrl+R",
+    inPage: "page",
+    label: "Hard Reload",
   },
   // Mail's own key on a Mac, and Mark as Read on a chat that is unread.
   // Elsewhere Ctrl+U is the page's source and many Linux desktops type a

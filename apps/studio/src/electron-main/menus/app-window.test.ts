@@ -215,6 +215,21 @@ describe("a window chord that is also a code editor's key", () => {
   );
 });
 
+describe("Hard Reload", () => {
+  // From the menu alone it would work in development only: a release cancels
+  // the key first (`watchWindowShortcuts`).
+  it.each([
+    ["darwin", press("r", "KeyR", "meta", "shift")],
+    ["win32", press("R", "KeyR", "control", "shift")],
+  ] as const)(
+    "is answered ahead of the page on %s",
+    async (platform, chord) => {
+      const window = await windowOn(platform);
+      expect(window.press(chord)).toBe("hardReload");
+    },
+  );
+});
+
 describe("Close Tab held down", () => {
   // The window decides how far a held key goes (`useWindowCommands`).
   it.each([
@@ -314,6 +329,7 @@ describe("the items acting on the tab up", () => {
     const info = process.platform === "darwin" ? "Info" : "Properties";
     expect(grayed().toSorted()).toEqual(
       [
+        "Hard Reload",
         info,
         "Print…",
         "Save Page As…",
@@ -344,6 +360,7 @@ describe("the items acting on the tab up", () => {
         "Find",
         "Find Next",
         "Find Previous",
+        "Hard Reload",
         info,
         "Print…",
         "Reload Page",

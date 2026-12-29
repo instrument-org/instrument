@@ -475,6 +475,11 @@ export function ChatMenuItems({
           {formatAcceleratorText(WINDOW_SHORTCUTS.markUnread.accelerator)}
         </menu.Shortcut>
       )}
+      {showsKeys && (action.id === "archive" || action.id === "unarchive") && (
+        <menu.Shortcut>
+          {formatAcceleratorText(WINDOW_SHORTCUTS.archiveChat.accelerator)}
+        </menu.Shortcut>
+      )}
     </menu.Item>
   );
   return (

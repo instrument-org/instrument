@@ -24,7 +24,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 ## A website's tab
 
-- More actions, the ⋮ at the toolbar's right end: History › [<recent pages>; Show All History], Bookmarks › [Bookmark This Tab… (⌘D / Ctrl+D), Bookmark All Tabs… (⇧⌘D / Ctrl+Shift+D), Show Bookmarks Bar, Bookmark Manager (⌥⌘B / Ctrl+Shift+O)], Clear Browsing Data…; Zoom out, 100% › [50%, 75%, 100%, 125%, 150%, 200%, 300%, 400%], Zoom in; Print… (⌘P / Ctrl+P), Find in Page (⌘F / Ctrl+F), Save Page As… (⌘S / Ctrl+S), Copy Link, Share… (Mac only), Open in <default browser>; Extensions › [Manage Extensions, Chrome Web Store]; View As › [Actual Size; Mobile (390×844), Tablet (820×1180), Desktop (1440×900)], Hard Reload, Developer Tools
+- More actions, the ⋮ at the toolbar's right end: History › [<recent pages>; Show All History], Bookmarks › [Bookmark This Tab… (⌘D / Ctrl+D), Bookmark All Tabs… (⇧⌘D / Ctrl+Shift+D), Show Bookmarks Bar, Bookmark Manager (⌥⌘B / Ctrl+Shift+O)], Clear Browsing Data…; Zoom out, 100% › [50%, 75%, 100%, 125%, 150%, 200%, 300%, 400%], Zoom in; Print… (⌘P / Ctrl+P), Find in Page (⌘F / Ctrl+F), Save Page As… (⌘S / Ctrl+S), Copy Link, Share… (Mac only), Open in <default browser>; Extensions › [Manage Extensions, Chrome Web Store]; View As › [Actual Size; Mobile (390×844), Tablet (820×1180), Desktop (1440×900)], Hard Reload (⇧⌘R / Ctrl+Shift+R), Developer Tools
 - Right-click the page: Back, Forward, Reload; Save As…, Print…; View Page Source
 - Right-click selected text: Look Up “<selected text>” (Mac only); Cut, Copy, Copy Link to Highlight, Search <search engine> for “<selected text>”, Paste; Select All
 - Right-click in a text field: Look Up “<selected text>” (Mac only); Undo, Redo; Cut, Copy, Search <search engine> for “<selected text>”, Paste, Paste and Match Style; Select All
@@ -47,7 +47,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 ## A chat
 
 - Its top: Open “<project>”, Change project, <chat>, Chat menu
-- Its menu, on the caret after the title or a right-click on its tab: Stop; Mark as Unread (⇧⌘U / Alt+Shift+U), Add to Bookmarks; Rename, Project › [No project, <project>, New Project…]; Export as Markdown…, Copy › [Work Folder Path; For an Agent]; Send Feedback…; Archive; Delete Chat
+- Its menu, on the caret after the title or a right-click on its tab: Stop; Mark as Unread (⇧⌘U / Alt+Shift+U), Add to Bookmarks; Rename, Project › [No project, <project>, New Project…]; Export as Markdown…, Copy › [Work Folder Path; For an Agent]; Send Feedback…; Archive (⌃⌘A / Alt+Shift+A); Delete Chat
 - On a message of yours, pointing at it: Edit message, Copy message
 - Under a reply: Branch from here
 - Reply box: Add to this prompt, Model, Dictate, Send; Stop while it works

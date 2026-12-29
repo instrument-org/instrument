@@ -95,6 +95,7 @@ const MODAL_SAFE_COMMANDS = new Set([
   "findInPage",
   "findNext",
   "findPrevious",
+  "hardReload",
   "openSettings",
   "openShortcutGuide",
   "reloadPage",
@@ -471,12 +472,21 @@ export function useWindowCommands(
           }
           break;
         }
+        case "hardReload": {
+          commandTarget("savePage")?.hardReload?.();
+          break;
+        }
         case "savePage": {
           commandTarget("savePage")?.savePage?.();
           break;
         }
         case "sharePage": {
           commandTarget("savePage")?.sharePage?.();
+          break;
+        }
+        case "archiveChat": {
+          // The chat in front, which the menu's row archives too.
+          runMenuAction("archive-chat");
           break;
         }
         case "markUnread": {

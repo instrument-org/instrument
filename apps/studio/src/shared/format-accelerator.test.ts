@@ -111,6 +111,7 @@ describe("formatAcceleratorFor", () => {
         "pictureZoomOut: ⌘ -  /  Ctrl -  /  Ctrl -",
         "pictureFit: ⌘ 0  /  Ctrl 0  /  Ctrl 0",
         "picturePan: ↑↓←→  /  ↑↓←→  /  ↑↓←→",
+        "archiveChat: ⌃ ⌘ A  /  Alt Shift A  /  Alt Shift A",
         "allTabs: ⇧ ⌘ A  /  Ctrl Shift A  /  Ctrl Shift A",
         "back: ⌘ [  /  Alt ←  /  Alt ←",
         "bookmarkAllTabs: ⇧ ⌘ D  /  Ctrl Shift D  /  Ctrl Shift D",
@@ -128,6 +129,7 @@ describe("formatAcceleratorFor", () => {
         "focusLeftSide: ⌥ ⌘ ←  /  Alt Shift ←  /  Alt Shift ←",
         "focusRightSide: ⌥ ⌘ →  /  Alt Shift →  /  Alt Shift →",
         "forward: ⌘ ]  /  Alt →  /  Alt →",
+        "hardReload: ⇧ ⌘ R  /  Ctrl Shift R  /  Ctrl Shift R",
         "markUnread: ⇧ ⌘ U  /  Alt Shift U  /  Alt Shift U",
         "newChat: ⌘ N  /  Ctrl N  /  Ctrl N",
         "newTab: ⌘ T  /  Ctrl T  /  Ctrl T",
@@ -159,7 +161,6 @@ describe("formatAcceleratorFor", () => {
         "zoomIn: ⌘ +  /  Ctrl =  /  Ctrl =",
         "zoomOut: ⌘ -  /  Ctrl -  /  Ctrl -",
         "captureWindow: ⇧ ⌘ 2  /  Ctrl Shift 2  /  Ctrl Shift 2",
-        "reloadApp: ⇧ ⌘ R  /  Ctrl Shift R  /  Ctrl Shift R",
         "settings: ⌘ ,  /  Ctrl ,  /  Ctrl ,",
         "toggleTheme: ⇧ ⌘ L  /  Ctrl Shift L  /  Ctrl Shift L",
       ]

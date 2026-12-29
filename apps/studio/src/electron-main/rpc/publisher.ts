@@ -273,6 +273,7 @@ interface PublisherEvents {
 /** What one window is asked to do; see `window.command`. */
 export type WindowCommand =
   | "allTabs"
+  | "archiveChat"
   | "back"
   | "bookmarkAllTabs"
   | "bookmarkTab"
@@ -288,6 +289,7 @@ export type WindowCommand =
   | "forward"
   | "focusLeftSide"
   | "focusRightSide"
+  | "hardReload"
   | "markUnread"
   | "newChat"
   | "newTab"

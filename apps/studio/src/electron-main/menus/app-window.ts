@@ -75,6 +75,7 @@ interface WindowChord {
  */
 const CHORD_SYMBOLS: Record<WindowShortcutId, string> = {
   allTabs: "rectangle.stack",
+  archiveChat: "archivebox",
   back: "chevron.backward",
   bookmarkAllTabs: "star.square.on.square",
   bookmarkTab: "star",
@@ -91,6 +92,7 @@ const CHORD_SYMBOLS: Record<WindowShortcutId, string> = {
   focusLeftSide: "rectangle.lefthalf.filled",
   focusRightSide: "rectangle.righthalf.filled",
   forward: "chevron.forward",
+  hardReload: "arrow.clockwise.circle",
   markUnread: "envelope.badge",
   newTabInSplit: "rectangle.split.2x1",
   newChat: "square.and.pencil",
@@ -173,11 +175,13 @@ const COMPOSER_CHORDS: WindowChord[] = [
 ];
 
 /**
- * Mark as Unread in the menu alone, left out of `WINDOW_CHORDS` as Info is.
- * Its row is the command menu's action (`actionRow`), which has the chord and
- * is gray with no chat in front.
+ * Mark as Unread and Archive in the menu alone, left out of `WINDOW_CHORDS`
+ * as Info is. Each row is the command menu's action (`actionRow`), which has
+ * the chord and is gray with no chat in front.
  */
-const CHAT_MARK_CHORDS: WindowChord[] = [chord("markUnread")];
+const MARK_UNREAD_CHORD = chord("markUnread");
+const ARCHIVE_CHORD = chord("archiveChat");
+const CHAT_MARK_CHORDS: WindowChord[] = [MARK_UNREAD_CHORD, ARCHIVE_CHORD];
 
 /** Edit's Find submenu, as Safari has it. */
 const FIND_CHORDS: WindowChord[] = [
@@ -253,6 +257,10 @@ const VIEW_CHORDS: WindowChord[] = [
   // takes every browser guest down with its document. The window decides
   // which page that is (page-chords.ts).
   chord("reloadPage"),
+  // Past the cache. Bound with the rest: outside development, Electron
+  // Toolkit cancels any Cmd+R the page is left to hear before the menu can
+  // answer it (`watchWindowShortcuts`).
+  chord("hardReload"),
 ];
 
 /**
@@ -712,10 +720,10 @@ export function createAppWindowMenu(
       },
       action("stop-all-chats", "stop.circle.fill"),
       { type: "separator" },
-      ...CHAT_MARK_CHORDS.map(({ accelerator, symbol = "" }) => ({
-        ...action("mark-unread", symbol),
-        accelerator,
-      })),
+      {
+        ...action("mark-unread", CHORD_SYMBOLS.markUnread),
+        accelerator: MARK_UNREAD_CHORD.accelerator,
+      },
       action("rename", "pencil"),
       action("project", "folder"),
       {
@@ -727,6 +735,10 @@ export function createAppWindowMenu(
         ...menuSymbol("doc.on.doc"),
       },
       { type: "separator" },
+      {
+        ...action("archive-chat", CHORD_SYMBOLS.archiveChat),
+        accelerator: ARCHIVE_CHORD.accelerator,
+      },
       action("delete", "trash"),
     ],
   };

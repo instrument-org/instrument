@@ -8,7 +8,7 @@ import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LinkClosedError } from "../rpc/host-link";
-import { computerFolderOptions } from "./live-computer-folder";
+import { computerFolderOptions, renameListed } from "./live-computer-folder";
 
 /** The streams the stand-in main process opened, in order. */
 const { opened, refusals } = vi.hoisted(() => ({
@@ -26,6 +26,7 @@ vi.mock("@/client/rpc/client", async () => ({
     workspace: {
       computer: {
         list: {
+          key: () => ["workspace", "computer", "list"],
           queryKey: ({ input }: { input: unknown }) => [
             "workspace",
             "computer",
@@ -290,5 +291,37 @@ describe("computerFolderOptions", () => {
     await vi.waitFor(() => expect(opened[0]?.signal.aborted).toBe(true));
     await settle();
     expect(names(tab)).toEqual(["a.txt"]);
+  });
+
+  it("shows a renamed file by its new name before the folder is read again", async () => {
+    const tab = reader(true);
+    await vi.waitFor(() => expect(opened).toHaveLength(1));
+    const folder = listing("a.txt", "b.txt");
+    opened[0]?.send(
+      snapshot({
+        ...folder,
+        entries: folder.entries.map((entry) => ({
+          ...entry,
+          // The extension hidden, as a person can ask of the Finder.
+          displayName: entry.name.replace(".txt", ""),
+        })),
+      }),
+    );
+    await vi.waitFor(() => expect(names(tab)).toEqual(["a.txt", "b.txt"]));
+
+    renameListed(client, {
+      from: "/Users/mac-user/Downloads/a.txt",
+      to: "/Users/mac-user/Downloads/c.txt",
+    });
+    await vi.waitFor(() => expect(names(tab)).toEqual(["b.txt", "c.txt"]));
+    const data = tab.getCurrentResult().data;
+    expect(data?.kind === "listing" && data.entries).toEqual([
+      expect.objectContaining({ displayName: "b" }),
+      {
+        kind: "file",
+        name: "c.txt",
+        path: "/Users/mac-user/Downloads/c.txt",
+      },
+    ]);
   });
 });

@@ -2,6 +2,7 @@ import { nameOnDisk } from "@instrument-org/shared";
 import { displayLocale } from "@/client/lib/display-locale";
 import { undoOnShow } from "@/client/lib/undo-toast";
 import { useLatest } from "@/client/hooks/use-latest";
+import { renameListed } from "@/client/lib/live-computer-folder";
 import { filesCutAtom } from "@/client/atoms/window";
 import {
   type FileSystemHandle,
@@ -13,6 +14,7 @@ import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { isTypingTarget } from "@/client/lib/is-typing-target";
 import { commandKeyHeld, osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { useQueryClient } from "@tanstack/react-query";
 import { useStore } from "jotai";
 import { type RefObject, useEffect, useEffectEvent, useRef } from "react";
 
@@ -66,6 +68,7 @@ export function useFinderFileActions({
   view: FileSystemView;
 }) {
   const isActiveTab = useIsActiveTab();
+  const queryClient = useQueryClient();
   // The Finder's own actions on the user's own files. Nothing here is the
   // agent's: these run because the person browsing asked for them, from the
   // folder they are looking at.
@@ -119,6 +122,7 @@ export function useFinderFileActions({
       fileActionFailed(`Couldn’t rename ${what}`, error, line);
       throw error;
     }
+    renameListed(queryClient, { from: hostPath, to: renamed });
     // The thing renamed stays selected under its new name, so the column it
     // sits in stays open rather than closing under a selection that has gone;
     // a press elsewhere that put the name field away chose something else,

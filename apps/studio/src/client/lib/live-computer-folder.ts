@@ -1,5 +1,6 @@
 import { rpcClient } from "@/client/rpc/client";
 import { LinkClosedError } from "@/client/rpc/host-link";
+import { nameOnDisk } from "@instrument-org/shared";
 import {
   applyFolderPatch,
   type ChatId,
@@ -264,6 +265,37 @@ export function listedModifiedAt(
     }
   }
   return undefined;
+}
+
+/**
+ * Writes a rename into every folder listing in the cache that has `from`, so
+ * the thing is shown under its new name from the moment the disk has it,
+ * ahead of the read that says the rest of what changed.
+ */
+export function renameListed(
+  client: QueryClient,
+  { from, to }: { from: string; to: string },
+) {
+  client.setQueriesData<ComputerFolder>(
+    { queryKey: rpcClient.workspace.computer.list.key() },
+    (folder) => {
+      if (folder?.kind !== "listing") {
+        return undefined;
+      }
+      const entry = folder.entries.find((candidate) => candidate.path === from);
+      if (entry === undefined) {
+        return undefined;
+      }
+      // How the system shows the old name says nothing of the new one.
+      const { displayName: _displayName, ...rest } = entry;
+      return applyFolderPatch(folder, {
+        head: folder,
+        kind: "patch",
+        removed: [from],
+        upserts: [{ ...rest, name: nameOnDisk(to), path: to }],
+      });
+    },
+  );
 }
 
 /** A query key's hash as the cache keys its entry. */

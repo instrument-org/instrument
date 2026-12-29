@@ -282,7 +282,11 @@ export function FileSystemIconsView({
               SELECTED_ROW_CLASSNAME,
             )}
           >
-            {renderNameField(entry, "-mx-0.5 text-center")}
+            {/* As wide as the name and the hair the margins give back. */}
+            {renderNameField(
+              entry,
+              "-mx-0.5 max-w-[calc(100%+--spacing(1))] text-center",
+            )}
           </span>
         </div>
       );

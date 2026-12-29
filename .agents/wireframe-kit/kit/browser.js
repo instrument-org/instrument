@@ -298,7 +298,7 @@ const pageMenu = ({ left = 1042, top = 88, bookmarks = false, chatPage = true, .
         [
           { icon: "star", label: "Bookmark This Tab…", keys: "⌘D" },
           { icon: `<span class="w-4"></span>`, label: "Bookmark All Tabs…", keys: "⇧⌘D" },
-          { label: "Show Bookmarks Bar" },
+          { icon: `<span class="w-4"></span>`, label: "Show Bookmarks Bar" },
           { icon: "bookmarks", label: "Bookmark Manager", keys: "⌥⌘B" },
           "rule",
           { icon: "folder-simple", label: "Competitors", sub: true },

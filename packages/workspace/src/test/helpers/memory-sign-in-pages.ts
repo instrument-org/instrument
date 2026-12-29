@@ -1,10 +1,12 @@
 import { startSignIn } from "../../lib/apps/mcp/oauth-flow";
 import { createMemoryOAuthStore } from "../../lib/apps/memory-config";
+import { credentialOrigin } from "../../lib/apps/origin-bound";
 import {
   type SignInPage,
   type SignInPages,
   signInOfState,
 } from "../../lib/apps/sign-in-pages";
+import { loadApp } from "../../lib/apps/store";
 import { type WorkspaceAppsConfig } from "../../types";
 
 /** Where a sign-in through `memorySignInPages` comes back to. */
@@ -90,6 +92,11 @@ export function memoryOAuth(
   };
 }
 
+/** The address a card for this app shows its sign-in going to. */
+export async function shownOrigin(slug: string): Promise<string> {
+  return credentialOrigin((await loadApp(slug))._unsafeUnwrap().manifest);
+}
+
 /** Starts a sign-in to an app and answers its page's address and the state it carries, failing where none started. */
 export async function startedSignIn(
   signIn: Pick<Parameters<typeof startSignIn>[0], "apps" | "lapseMs" | "slug">,
@@ -98,6 +105,7 @@ export async function startedSignIn(
     await startSignIn({
       ...signIn,
       opensIn: "app",
+      origin: await shownOrigin(signIn.slug),
     })
   )._unsafeUnwrap();
   if (started.kind !== "started") {

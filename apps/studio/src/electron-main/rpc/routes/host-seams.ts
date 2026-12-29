@@ -1,5 +1,6 @@
 import { devOnly } from "@/electron-main/rpc/base";
-import { hostSeamsOn, markHostSeam } from "@/electron-main/lib/workspace-host";
+import { markHostSeam } from "@/electron-main/lib/workspace-host";
+import { hostSeamsOn } from "@/electron-main/lib/workspace-host-fork";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { type SeamEnd } from "@/electron-main/lib/workspace-host-supervisor";
 import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";

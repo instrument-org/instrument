@@ -43,7 +43,11 @@ vi.mock("./lib/single-instance-lockfile", () => ({
 vi.mock("./lib/startup-stages", () => ({ noteStage: vi.fn() }));
 vi.mock("./lib/system-proxy", () => ({ installSystemProxy: vi.fn() }));
 vi.mock("./lib/handle-boot-failure", () => ({ handleBootFailure: vi.fn() }));
-vi.mock("./windows/early-window", () => ({ showEarlyWindow: vi.fn() }));
+vi.mock("./lib/workspace-host-fork", () => ({ forkHostEarly: vi.fn() }));
+vi.mock("./windows/early-window", () => ({
+  opensAsUsual: vi.fn(),
+  showEarlyWindow: vi.fn(),
+}));
 // The person's own login shell would read their rc files; a stand-in prints
 // a PATH at once.
 vi.mock("@instrument-org/workspace/launch", async (importOriginal) => {

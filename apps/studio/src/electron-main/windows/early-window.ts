@@ -53,10 +53,7 @@ let early:
  * (`launch-page.ts`), while the rest of the main process loads and boots. Its
  * page loads once boot adopts it (`takeEarlyWindow`), as any window's does.
  *
- * Only on a launch that comes up as usual: not where setup can still come up
- * (its window opens at setup's size), a workspace is refused, a dialog asks
- * something first, or an automatic restart brings the windows back as they
- * were left.
+ * Only on a launch that comes up as usual (`opensAsUsual`).
  */
 export function showEarlyWindow() {
   if (!opensAsUsual()) {
@@ -98,7 +95,13 @@ export function showEarlyWindow() {
   logBootMark(`window ${id} on screen`);
 }
 
-function opensAsUsual() {
+/**
+ * Whether the launch comes up as usual: not where setup can still come up
+ * (its window opens at setup's size), a workspace is refused, a dialog asks
+ * something first, or an automatic restart brings the windows back as they
+ * were left.
+ */
+export function opensAsUsual() {
   return (
     // A development run waits for the one it replaces to let go of the
     // window's profile (`waitForPreviousDevInstance`) before it opens it.

@@ -27,9 +27,9 @@ import { trackRPCForStalls } from "./main-thread-stalls";
 import { type HostRun } from "./workspace-host-runs";
 
 /**
- * How long main waits for a run of the host process to link, from the fork
- * and from each run's end, before it gives up on the host: longer than the
- * supervisor's own restarts take to answer `hello` or give up.
+ * How long main waits for a run of the host process to link, from starting
+ * the host and from each run's end, before it gives up on the host: longer
+ * than the supervisor's own restarts take to answer `hello` or give up.
  */
 export const HOST_LINK_WAIT_MS = ms("2 minutes");
 
@@ -70,7 +70,7 @@ function startFailure(run: number, error: unknown): Error {
  * once, and notes it started (`noteHostStarted`). What a run's link held, the
  * services' `closed`, ends with the run or either port.
  *
- * Where no run links within `HOST_LINK_WAIT_MS` of the fork or of a run's
+ * Where no run links within `HOST_LINK_WAIT_MS` of the host's start or of a run's
  * end, or a run cannot be linked, main gives up on the host (`giveUp`), so
  * nothing waits on a run that will not come. A start that fails is reported
  * to `capture`, unless its run ended first, which the supervisor tells.

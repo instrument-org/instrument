@@ -1,27 +1,24 @@
-import { signInRelay } from "@/electron-main/platform-api/sign-in-relay";
 import {
-  bundledBuild,
   type HostPortGrant,
   HostResponseSchema,
-  type HostStart,
   type HostWatchdogNote,
 } from "@instrument-org/workspace/workspace-host-protocol";
-import { APP_FLAVOR } from "@instrument-org/shared";
 import { publisher } from "@/electron-main/rpc/publisher";
-import { threadPoolEnv } from "@/electron-main/thread-pool";
 import {
   app,
   MessageChannelMain,
   type MessagePortMain,
   powerMonitor,
-  utilityProcess,
 } from "electron";
-import path from "node:path";
 
 import { createScopedLogger, logger } from "./electron-logger";
 import { readHostLoadWith } from "./load-note";
-import { macModulePath, recordsCopierLauncherPath } from "./mac-native";
-import { appViewRule } from "./refused-files";
+import {
+  forkHostProcess,
+  hostBuild,
+  type HostProcess,
+  takeEarlyHost,
+} from "./workspace-host-fork";
 import {
   emitHostEnd,
   emitHostRun,
@@ -35,12 +32,7 @@ import {
   type SupervisedEnd,
   HostSupervisor,
 } from "./workspace-host-supervisor";
-import {
-  HOST_SERVICE_NAME,
-  noteEndByApp,
-  takeEndByApp,
-} from "./process-ends-by-app";
-import { getLocalWorkspace } from "./workspace-run";
+import { noteEndByApp, takeEndByApp } from "./process-ends-by-app";
 
 /** The host's own lines: what it writes to stderr. */
 const hostLog = createScopedLogger("workspaceHost");
@@ -76,14 +68,6 @@ const FAULTS: ReadonlySet<string> = new Set([
  */
 const CUT_OFF: ReadonlySet<string> = new Set([...FAULTS, "killed"]);
 
-/**
- * The host's JavaScript heap limit, in MB: past it V8 ends the host as out
- * of memory and the supervisor starts it again, rather than a runaway
- * growing to the system's own limit. About twice the most the agent has
- * been measured using.
- */
-export const HOST_HEAP_LIMIT_MB = 2048;
-
 /** What V8 writes to stderr as it ends a process that ran out of heap. */
 // oxlint-disable-next-line studio/no-word-matching -- V8's own fatal error, whose exit code and reason are those of any crash
 const OUT_OF_MEMORY = /heap out of memory|OOM error in V8/;
@@ -117,15 +101,6 @@ export function markHostSeam(reason: SeamEnd): () => void {
 }
 
 /**
- * Whether the host's development seams answer (holding and crashing it): in
- * a development run and a preview build, never in a released one, the gate
- * of main's own freeze on a signal (`freezeMainOnSignal`).
- */
-export function hostSeamsOn(): boolean {
-  return !app.isPackaged || APP_FLAVOR.kind === "preview";
-}
-
-/**
  * When the host stopped for good this run, having ended more times than
  * the supervisor starts it again (`HOST_RESTART_LIMIT`), or in a way that
  * starting it again would repeat: Help's notice asks for a restart.
@@ -139,11 +114,6 @@ type ForkedHost = HostConnection & {
   /** Posts `port` to the process, named by `grant`. */
   grant: (grant: HostPortGrant, port: MessagePortMain) => void;
 };
-
-/** The host's entry, one of the workspace's programs (`electron.vite.config.ts`). */
-function workspaceHostPath(): string {
-  return path.join(app.getAppPath(), "out", "workspace", "workspace-host.js");
-}
 
 /**
  * Starts the host process of the workspace this run opened
@@ -160,11 +130,6 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
   if (running) {
     throw new Error("The workspace process has already been started");
   }
-  const { id, machineDir } = getLocalWorkspace();
-  // Names the process in `app.getAppMetrics()` and `child-process-gone`,
-  // which is how its end is told apart from every other process's.
-  const serviceName = `${HOST_SERVICE_NAME} ${id}`;
-  const build = bundledBuild() ?? app.getVersion();
   /** Each run told to `onHostRun`, by its number, until its end is told. */
   const told = new Map<number, number>();
   /** The host's last ping, its event loop's longest hold since the load line last read it. */
@@ -203,36 +168,11 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
     sleeps += 1;
   });
   const host = new HostSupervisor({
-    build,
+    build: hostBuild(),
     connect: ({ nonce, run }) =>
-      forkHost({
-        execArgv: hostExecArgv({
-          // A development run's only: a packaged build's fuse refuses the
-          // inspector anyway. The heartbeat holds off while it is open.
-          inspect: app.isPackaged
-            ? undefined
-            : process.env.INSTRUMENT_INSPECT_HOST,
-        }),
+      connectHost({
+        host: (run === 1 ? takeEarlyHost() : undefined) ?? forkHostProcess(run),
         nonce,
-        serviceName,
-        start: {
-          build,
-          canAnswerTabAsks: true,
-          downloader: recordsCopierLauncherPath(),
-          execPath: process.execPath,
-          hasCamera: true,
-          hasPersonHistory: true,
-          hasWindow: true,
-          launchedAt: performance.timeOrigin,
-          nativeModulePath: macModulePath(),
-          parentPid: process.pid,
-          run,
-          seams: hostSeamsOn(),
-          signInRelay: signInRelay(),
-          viewRule: appViewRule(),
-          workspaceMachineDir: machineDir,
-          // Every key, so an optional one left out here is a type error.
-        } satisfies Record<keyof HostStart, unknown>,
       }),
     cpuSeconds: (pid) =>
       app.getAppMetrics().find((metric) => metric.pid === pid)?.cpu
@@ -305,63 +245,14 @@ function recordFault(end: SupervisedEnd) {
     });
 }
 
-/**
- * The options the host's Node starts with: its heap limit
- * (`HOST_HEAP_LIMIT_MB`), and its inspector on the port `inspect` names,
- * where it names one. A utility process takes these as command line
- * switches, so the heap limit goes in `--js-flags`, which the process reads
- * as it makes its isolate: a bare `--max-old-space-size` would reach
- * `process.execArgv` and change nothing.
- */
-export function hostExecArgv({
-  inspect,
-}: {
-  inspect: string | undefined;
-}): string[] {
-  return [
-    `--js-flags=--max-old-space-size=${HOST_HEAP_LIMIT_MB}`,
-    ...(inspect ? [`--inspect=${inspect}`] : []),
-  ];
-}
-
-function forkHost({
-  execArgv,
+/** Connects main to a process forked for the host: its control port, and its end. */
+function connectHost({
+  host: { child, forkedAt, serviceName },
   nonce,
-  serviceName,
-  start,
 }: {
-  execArgv: string[];
+  host: HostProcess;
   nonce: string;
-  serviceName: string;
-  start: HostStart;
 }): ForkedHost {
-  const child = utilityProcess.fork(
-    workspaceHostPath(),
-    [JSON.stringify(start)],
-    {
-      env: threadPoolEnv("host"),
-      execArgv,
-      serviceName,
-      // A utility process takes no stdin: only stdout and stderr can be set,
-      // and stdin as anything but `ignore` fails the fork. Stderr is read
-      // into main's log (`followHostStderr`), since V8 running out of
-      // memory is written there and nowhere else.
-      //
-      // Stdout is never `inherit` beside it: on Windows an app opened from
-      // Explorer, or by `app.relaunch()`, has no stdout to hand on, and the
-      // fork then crashes main
-      // (docs/findings/a-utility-process-with-one-inherited-stream-crashes-windows.md).
-      // The host's console goes to main's log over its link.
-      stdio: ["ignore", "ignore", "pipe"],
-      // Never `disclaim`: the folders the agent reaches are reachable through
-      // what macOS granted this app, and a disclaimed process is a separate
-      // entity to TCC, outside those grants.
-      //
-      // No `session`: the process's `net` requests would use the system
-      // network context, which has no HTTP cache. It makes none: the model
-      // proxy runs here and fetches through Node's own `fetch`.
-    },
-  );
   const noted = new Set<(note: HostWatchdogNote) => void>();
   /** Whether V8 said on stderr that the host ran out of memory. */
   let isOutOfMemory = false;
@@ -427,14 +318,6 @@ function forkHost({
     }
   };
   app.on("child-process-gone", onGone);
-  // A V8 fatal error in the host, just before it crashes, which then ends
-  // it as any crash does. An `error` with no listener is thrown from the
-  // emit, as an uncaught throw in main. The report, a Node diagnostic
-  // report, carries the host's environment, so only where it failed is
-  // logged.
-  child.on("error", (type, location) => {
-    hostLog.error(`${type} at ${location}`);
-  });
   child.once("exit", (code) => {
     exitCode = code;
     if (code === 0) {
@@ -473,6 +356,7 @@ function forkHost({
   });
   port.start();
   return {
+    forkedAt,
     grant: (grant, granted) => {
       if (isEnded) {
         granted.close();

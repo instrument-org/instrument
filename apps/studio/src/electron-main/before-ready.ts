@@ -31,7 +31,8 @@ import { installSystemProxy } from "./lib/system-proxy";
 
 export { handleBootFailure } from "./lib/handle-boot-failure";
 export { noteLostLock } from "./lib/single-instance-lockfile";
-export { showEarlyWindow } from "./windows/early-window";
+export { opensAsUsual, showEarlyWindow } from "./windows/early-window";
+export { forkHostEarly } from "./lib/workspace-host-fork";
 
 /** What was in the lock's place before this launch asked for it (`single-instance-lockfile.ts`). */
 noteStage("take-lock");

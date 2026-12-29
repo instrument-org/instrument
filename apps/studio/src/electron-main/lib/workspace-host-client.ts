@@ -64,7 +64,7 @@ export const HOST_RUN_WAIT_MS =
 
 /** Whether a run of the host process has started since launch. */
 let hostStartedOnce = false;
-/** Whether main has forked the host process this run (`expectHostRuns`). */
+/** Whether main has started the workspace's host this run (`expectHostRuns`). */
 let hostExpected = false;
 /**
  * Whether no run of the host process follows: the supervisor stopped
@@ -217,8 +217,8 @@ export function noteHostStarted(run: number): void {
 }
 
 /**
- * Main is about to fork the host process, at the launch or afresh after it
- * stopped for good: from now on a call through `hostClient()` made before
+ * Main is about to start the workspace's host, at the launch or afresh after
+ * it stopped for good: from now on a call through `hostClient()` made before
  * the next run starts waits for that run, as the windows' own calls to it
  * wait for their port, so the launch can put its windows up while the host
  * starts.
@@ -230,7 +230,7 @@ export function expectHostRuns(): void {
 
 /**
  * The running workspace, in its host process; throws
- * `WorkspaceNotStartedError` where main has not forked the host
+ * `WorkspaceNotStartedError` where main has not started the host
  * (`expectHostRuns`), as before setup places the workspace. A call made
  * before the first run started waits for it, and once one has, a call made
  * between runs waits for the next to start (`HOST_RUN_WAIT_MS`); either

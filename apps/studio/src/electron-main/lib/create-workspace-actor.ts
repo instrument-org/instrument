@@ -128,7 +128,7 @@ let opened:
   | undefined;
 
 /**
- * Starts the workspace in its host process: forks the host, moves in the
+ * Starts the workspace in its host process: starts the host, moves in the
  * drafts another build left at the top level, then starts main's records
  * copier and lets the host's first run start, in which the launch's upgrades
  * are made in the background. Answers once the copier is up, with `started`,
@@ -528,7 +528,8 @@ function startHostProcess({ startValues }: { startValues: () => StartValues }) {
       full: fullMainState,
     },
   });
-  // Before the fork, whose failure to launch is told at once.
+  // Before the host starts, since a fork that fails to launch is told at
+  // once.
   onHostRun((run) => {
     void runs.linked(run);
   });
@@ -538,7 +539,7 @@ function startHostProcess({ startValues }: { startValues: () => StartValues }) {
   onHostStoppedForGood(() => {
     runs.stoppedForGood();
   });
-  // Before the fork too: a fork that fails to launch stops the host for
+  // Before the host starts too: a fork that fails to launch stops the host for
   // good at once, and a window never told so waits for a port forever.
   startWindowHostPorts();
   supervisor = startWorkspaceHost();

@@ -9,8 +9,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/electron-main/rpc/base", () => ({ devOnly: os }));
-vi.mock("@/electron-main/lib/workspace-host", () => ({
+vi.mock("@/electron-main/lib/workspace-host-fork", () => ({
   hostSeamsOn: () => mocks.seamsOn,
+}));
+vi.mock("@/electron-main/lib/workspace-host", () => ({
   markHostSeam: () => () => undefined,
 }));
 vi.mock("@/electron-main/lib/workspace-host-client", () => ({

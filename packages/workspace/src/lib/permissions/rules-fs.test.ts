@@ -35,6 +35,9 @@ vi.mock(import("../chat/folder-look"), () => ({ listFolder: vi.fn() }));
 vi.mock("./account-can-write", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./account-can-write")>()),
   accountCanWrite: vi.fn(() => true),
+  // No fixture can make macOS's own refusal.
+  macosKeepsOut: (hostPath: string) =>
+    /\/Library\/(?:Shortcuts|Mail)(?:\/|$)/.test(hostPath),
 }));
 
 /**
@@ -111,6 +114,43 @@ describe.runIf(process.platform === "darwin")(
       ]);
       expect(refusals.join("\n")).not.toMatch(/ask_permission|macOS/);
     });
+  },
+);
+
+// A refusal naming a folder to ask for sends the agent to ask_permission,
+// which reads folderAsk: where macOS opens it to nobody, both say so.
+it
+  .runIf(process.platform === "darwin")
+  .each(["Library/Shortcuts/Shortcuts.sqlite", "Library/Mail/V10"])(
+  "asks for nothing in a folder macOS keeps to its app: %s",
+  (within) => {
+    const home = homeWith("Library");
+    const hostPath = nodePath.join(home, within);
+    const rules: Rules = {
+      asker: {
+        chatId: ChatIdSchema.parse("private"),
+        sessionId: StoreId.newSessionId(),
+      },
+      dangerouslyAllowEveryFolder: false,
+      home,
+      rules: [
+        { level: "ask", path: nodePath.join(home, "Library"), source: "place" },
+      ],
+    };
+    const refusal = ruleRefusal({
+      hostPath,
+      op: "read",
+      rules,
+      spell: slashed,
+    });
+    expect(refusal).toContain("no card can ask for it");
+    expect(
+      folderAsk({
+        hostPath,
+        rules,
+        shown: (path) => JSON.stringify(slashed(path)),
+      }),
+    ).toMatchObject({ refusal });
   },
 );
 
@@ -408,10 +448,10 @@ it("says why each kind of closed path is closed", () => {
     ),
   ).toMatchInlineSnapshot(`
     {
-      "closed in Settings": "/h/x is marked Not allowed in Settings › Permissions. Don't look for another way in; tell the person what you needed it for.",
-      "not now": "/h/x: the person said not now to this folder in this chat. Don't look for another way in; say what you skipped without it.",
+      "closed in Settings": "/h/x is marked Not allowed in Settings › Permissions. Only they can change that setting. Don't look for another way in.",
+      "not now": "/h/x: the person said not now to this folder in this chat. Don't look for another way in.",
       "read-only": "/h/x is read-only. Copy what you need out of it and change the copy.",
-      "runs at login": "/h/x runs every time the person logs in or opens a terminal, so it is never changed for them, whatever their settings. Tell them what to add and they can add it themselves.",
+      "runs at login": "/h/x runs every time the person logs in or opens a terminal, so it is never changed for them, whatever their settings. They can add a line to it themselves.",
     }
   `);
 });

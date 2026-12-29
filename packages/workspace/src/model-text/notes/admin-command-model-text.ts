@@ -44,7 +44,7 @@ export const ADMIN_NOT_ALLOWED =
 
 /** What Try without administrator on an admin card tells the agent. */
 export const ADMIN_WITHOUT =
-  "The user chose not to run this as an administrator, and nothing ran. Find a way to do it without one. If there is none, say so in a line and link its page of the system's settings.";
+  "The user chose not to run this as an administrator, and nothing ran. Find a way to do it without one. If there is none, they can change it themselves on its page of the system's settings, which a Markdown link opens.";
 
 /** What Done after I'll run it myself on an admin card tells the agent. */
 export const ADMIN_RAN_BY_HAND = `The user says they ran this command themselves, outside ${APP_NAME}. Check that it took effect without running it again, then go on.`;

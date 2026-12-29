@@ -7,12 +7,21 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { APP_NAME } from "@instrument-org/shared";
 import { DefenseInDepthBox } from "just-bash";
 
-import { type Asker, type AskingCall, recordAsk } from "../chat/asks";
+import {
+  type Asker,
+  type AskingCall,
+  macosRefusalNote,
+  recordAsk,
+} from "../chat/asks";
 import { listFolder } from "../chat/folder-look";
 import { pathIsWithin } from "../path-is-within";
 import { scriptedApps } from "../mac-apps/bundled-apps";
 import { getWorkspaceConfig } from "../workspace-config";
-import { isOtherAppsContainer } from "./account-can-write";
+import {
+  isOtherAppsContainer,
+  macosKeepsOut,
+  macosPrivateNote,
+} from "./account-can-write";
 import { type MacApp } from "./apps";
 import { ABOVE_REPLY_BOX } from "../screen-words";
 
@@ -229,6 +238,27 @@ export function macosRefusalStatus(
 }
 
 /**
+ * Whether macOS keeps the app out of `hostPath` with no way for the person
+ * to let it in, so no card asks for it: Apple's own apps' storage, the
+ * Shortcuts library, the Trash.
+ */
+export function isMacosPrivate(hostPath: string): boolean {
+  return (
+    macosRefusalStatus(hostPath) === "macos-private" && macosKeepsOut(hostPath)
+  );
+}
+
+/**
+ * What the agent reads about a path the person's rules allow that macOS
+ * refused: the folder to ask for, or that no card opens it.
+ */
+export function macosRefusedNote(hostPath: string, shown: string): string {
+  return isMacosPrivate(hostPath)
+    ? macosPrivateNote(hostPath, shown)
+    : macosRefusalNote(shown);
+}
+
+/**
  * Where to look to tell whether macOS lets the app into `folder`: a
  * sandboxed app's container lists to anyone, and macOS guards the `Data`
  * folder in it.
@@ -335,8 +365,8 @@ export async function macosAppCard(
     askId,
     message:
       macStatus === "denied"
-        ? `macOS itself keeps ${APP_NAME} ${keeps} not the person's settings. They now see a card ${ABOVE_REPLY_BOX} that opens ${setting}, and their answer wakes you; stop here and say what you're waiting for.`
-        : `macOS asks the person before ${APP_NAME} first ${uses}. They now see a card ${ABOVE_REPLY_BOX}, beside the system's prompt, and their answer wakes you; stop here and say what you're waiting for.`,
+        ? `macOS itself keeps ${APP_NAME} ${keeps} not the person's settings. They now see a card ${ABOVE_REPLY_BOX} that opens ${setting}, and their answer wakes you, so stop here.`
+        : `macOS asks the person before ${APP_NAME} first ${uses}. They now see a card ${ABOVE_REPLY_BOX}, beside the system's prompt, and their answer wakes you, so stop here.`,
   };
 }
 

@@ -66,9 +66,9 @@ export function appEventModelNote(
           return `- ${addressAnswered(event.name, event.hosts, "declined")}`;
         }
         if (event.plan !== undefined) {
-          return `- The user declined to sign in to their Grok subscription, which ${event.name} (${event.slug}) searches on. Do not ask again unless they bring it up; say in a line that searching X needs it, and carry on with what you can.`;
+          return `- The user declined to sign in to their Grok subscription, which ${event.name} (${event.slug}) searches on. Searching X needs it. Do not ask again unless they bring it up; carry on with what you can.`;
         }
-        return `- The user declined to connect ${event.name} (${event.slug}). Do not ask again unless they bring it up; say what you cannot do without it, in a line, and carry on with what you can.`;
+        return `- The user declined to connect ${event.name} (${event.slug}). Do not ask again unless they bring it up; carry on with what you can.`;
       }
       case "disconnected": {
         return event.web === undefined

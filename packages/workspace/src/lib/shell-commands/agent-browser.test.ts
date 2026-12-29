@@ -856,7 +856,7 @@ describe("agent-browser file operands and the folder rules", () => {
 
     expect(result).toEqual({
       error: expect.stringContaining(
-        "is marked Not allowed in Settings › Permissions. Don't look for another way in; tell the person what you needed it for.",
+        "is marked Not allowed in Settings › Permissions. Only they can change that setting. Don't look for another way in.",
       ),
     });
   });
@@ -864,11 +864,11 @@ describe("agent-browser file operands and the folder rules", () => {
   it("names the operand and why, as the shell's other commands do", async () => {
     expect(await resolve(["upload", "@e1", "../closed/secret.txt"]))
       .toMatchInlineSnapshot(`
-      {
-        "error": "../closed/secret.txt: Permission denied
-      "<root>/closed/secret.txt" is marked Not allowed in Settings › Permissions. Don't look for another way in; tell the person what you needed it for.",
-      }
-    `);
+        {
+          "error": "../closed/secret.txt: Permission denied
+        "<root>/closed/secret.txt" is marked Not allowed in Settings › Permissions. Only they can change that setting. Don't look for another way in.",
+        }
+      `);
   });
 
   it.each([

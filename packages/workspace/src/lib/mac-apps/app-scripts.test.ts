@@ -154,7 +154,7 @@ describe("a Mac app's scripts as tools", () => {
       expect(result).toMatchObject({
         content: [
           {
-            text: "Tickmark answered list_counters in a form that can't be read. Tell the person what you couldn't do.",
+            text: "Tickmark answered list_counters in a form that can't be read.",
           },
         ],
         isError: true,

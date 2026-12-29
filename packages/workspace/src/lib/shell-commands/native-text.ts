@@ -17,7 +17,7 @@ import { DATA_TOOLS_DIR } from "../data-tools";
 import { shellSpelledOutput } from "../filter-shell-output";
 import { inheritedEnv } from "../native-env";
 import { isAtOrUnder } from "../path-containment";
-import { macosRefusalNote } from "../chat/asks";
+import { macosRefusedNote } from "../permissions/macos";
 import { reachOf } from "../permissions/rules";
 import { ruleRefusal } from "../permissions/rules-fs";
 import { runtimeLayout } from "../runtime-dir";
@@ -883,7 +883,7 @@ export function quietRefusedFolders(
       return false;
     }
     if (platform === "darwin" && refused.why === "Operation not permitted") {
-      macos.push(spell(refused.path));
+      macos.push(refused.path);
       return false;
     }
     return true;
@@ -893,7 +893,10 @@ export function quietRefusedFolders(
   }
   const rest = kept.join("\n");
   const notes = [
-    ...macos.map((shown) => `find: ${macosRefusalNote(JSON.stringify(shown))}`),
+    ...macos.map(
+      (hostPath) =>
+        `find: ${macosRefusedNote(hostPath, JSON.stringify(spell(hostPath)))}`,
+    ),
     ...(left === 0
       ? []
       : [
@@ -912,7 +915,7 @@ export function isUnopenedFolder(line: string): boolean {
   return (
     FIND_REFUSED.test(line) ||
     // oxlint-disable-next-line studio/no-word-matching -- the lines quietRefusedFolders writes; find exits 1 for these as for any other error
-    /^find: (?:left out \d+|macOS itself refused) /.test(line)
+    /^find: (?:left out \d+|macOS itself refused|macOS keeps) /.test(line)
   );
 }
 

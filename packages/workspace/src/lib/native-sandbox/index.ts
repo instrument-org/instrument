@@ -127,7 +127,7 @@ export function nativeCommandsSandboxed(): boolean {
 export class NativeSandboxUnavailableError extends Error {
   constructor(file: string) {
     super(
-      `${path.basename(file)} did not run: no sandbox holds programs to the permission settings on this computer, and Instrument runs none without one unless the person allows it. Settings › Permissions says why and has the switch; tell them, and don't look for another way to run it. The shell's own commands and your file tools still work.`,
+      `${path.basename(file)} did not run: no sandbox holds programs to the permission settings on this computer, and Instrument runs none without one unless the person allows it. Settings › Permissions says why and has the switch, which only they can turn on. Don't look for another way to run it. The shell's own commands and your file tools still work.`,
     );
     this.name = "NativeSandboxUnavailableError";
   }

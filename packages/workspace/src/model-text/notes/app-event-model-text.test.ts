@@ -93,7 +93,7 @@ describe("the note an app event wakes the chat with", () => {
       "
       <instrument-system-note>
       An app changed:
-      - The user declined to sign in to their Grok subscription, which X (x) searches on. Do not ask again unless they bring it up; say in a line that searching X needs it, and carry on with what you can.
+      - The user declined to sign in to their Grok subscription, which X (x) searches on. Searching X needs it. Do not ask again unless they bring it up; carry on with what you can.
       Every app on your sign-in card is answered, and this is the one note it sends: connected: Linear (linear); skipped by the user: the Grok subscription for X (x). Answer it in one message: which apps are connected, as which account where it is named, and which the user skipped.
       Nobody typed anything; this note is why you are awake. Tell the user in one line where things stand, and finish what they asked for if it was waiting on this.
       </instrument-system-note>"
@@ -364,7 +364,7 @@ describe("the note an app event wakes the chat with", () => {
         events: [{ event: "declined", name: "Outlook", slug: "outlook" }],
       }).split("\n")[3],
     ).toMatchInlineSnapshot(
-      `"- The user declined to connect Outlook (outlook). Do not ask again unless they bring it up; say what you cannot do without it, in a line, and carry on with what you can."`,
+      `"- The user declined to connect Outlook (outlook). Do not ask again unless they bring it up; carry on with what you can."`,
     );
   });
 
@@ -409,7 +409,7 @@ describe("the note an app event wakes the chat with", () => {
       Apps changed:
       - The user signed in to Gmail (gmail). It is connected. Use it now: \`instrument app tools gmail\`, then \`instrument app call\`. It is signed in as you@example.com.
       - The user signed in to Google Drive (drive). It is connected. Use it now: \`instrument app tools drive\`, then \`instrument app call\`. It is signed in as you@example.com.
-      - The user declined to connect Google Slides (slides). Do not ask again unless they bring it up; say what you cannot do without it, in a line, and carry on with what you can.
+      - The user declined to connect Google Slides (slides). Do not ask again unless they bring it up; carry on with what you can.
       Every app on your sign-in card is answered, and this is the one note it sends: connected: Google Drive (drive) as you@example.com, Gmail (gmail) as you@example.com; skipped by the user: Google Slides (slides). Answer it in one message: which apps are connected, as which account where it is named, and which the user skipped.
       Nobody typed anything; this note is why you are awake. Tell the user in one line where things stand, and finish what they asked for if it was waiting on this.
       </instrument-system-note>"
@@ -472,7 +472,7 @@ describe("the note an app event wakes the chat with", () => {
       <instrument-system-note>
       Apps changed:
       - The user signed in to Gmail (gmail). It is connected. Use it now: \`instrument app tools gmail\`, then \`instrument app call\`. It is signed in as you@example.com.
-      - The user declined to connect Google Slides (slides). Do not ask again unless they bring it up; say what you cannot do without it, in a line, and carry on with what you can.
+      - The user declined to connect Google Slides (slides). Do not ask again unless they bring it up; carry on with what you can.
       Every app on your sign-in card is answered, and this is the one note it sends: connected: Gmail (gmail) as you@example.com; skipped by the user: Google Slides (slides). Answer it in one message: which apps are connected, as which account where it is named, and which the user skipped.
       Never on the card, so not connected: an app your connect_app call named that could not be asked for:
       - google-docs: No app is "google-docs": no APP.md in Apps/ gives that as its id. Write the app's folder first (\`instrument app new\`), then ask.

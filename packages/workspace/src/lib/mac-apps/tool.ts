@@ -265,9 +265,7 @@ export async function runHelper<T extends z.ZodType>(
   schema: T,
 ): Promise<z.output<T>> {
   if (backend.helper === undefined) {
-    throw new ToolRefusal(
-      `this build has no way into ${app.name}. Tell the person what you couldn't do.`,
-    );
+    throw new ToolRefusal(`this build has no way into ${app.name}.`);
   }
   const result = await backend.helper(args, signal);
   if (result.exitCode === 2) {

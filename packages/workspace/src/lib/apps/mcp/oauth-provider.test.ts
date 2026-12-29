@@ -971,6 +971,50 @@ describe("Slack's sign-in, refreshed at our API", () => {
       "MCP token refresh refused: api.example HTTP 200 (invalid_refresh_token)",
     );
   });
+
+  it("refreshes at our API with the client it was made with once the directory gives none", async () => {
+    const tokens = (n: number) => ({
+      access_token: `at-${n}`,
+      ok: true,
+      refresh_token: `kept-${n}`,
+      token_type: "Bearer",
+    });
+    const refreshed = serveSlack([tokens(2), tokens(3)]);
+    const store = inMemoryStore();
+    await store.saveTokens("slack", {
+      origin,
+      value: tokens(1),
+    });
+    const refresh = () =>
+      auth(
+        createMcpOAuthProvider({
+          ...mcpSignInClient({
+            loopbackRedirectUrl: "http://127.0.0.1:49200/auth/callback/app",
+            relayRedirectUrl: (service) =>
+              `https://api.example/oauth/${service}/callback`,
+            relayTokenUrl: (service) =>
+              `https://api.example/oauth/${service}/token`,
+            serverUrl,
+          }),
+          openAuthorization: vi.fn(),
+          origin,
+          slug: "slack",
+          store,
+        }),
+        { fetchFn: fetchForMcp, serverUrl },
+      );
+    expect(await refresh()).toBe("AUTHORIZED");
+
+    resetServedAppCatalog();
+    expect(await refresh()).toBe("AUTHORIZED");
+    expect(refreshed).toEqual(["kept-1", "kept-2"]);
+    const last = vi
+      .mocked(globalThis.fetch)
+      .mock.calls.findLast(([, init]) => init?.method === "POST")?.[1]?.body;
+    expect(last instanceof URLSearchParams && last.get("client_id")).toBe(
+      "slack-client",
+    );
+  });
 });
 
 describe("cameBackFrom", () => {

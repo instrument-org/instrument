@@ -24,6 +24,10 @@ vi.mock(import("./finder-trash"), async (importOriginal) => ({
   ...(await importOriginal()),
   trashWithFinder: (at: string) => mac.finder(at),
 }));
+const logged = vi.hoisted(() => ({ warn: vi.fn() }));
+vi.mock(import("./electron-logger"), () => ({
+  createScopedLogger: () => logged as never,
+}));
 vi.mock(import("electron"), () => ({
   shell: { trashItem: vi.fn() } as never,
 }));
@@ -35,6 +39,7 @@ describe("trashAndLocate", () => {
     mac.native.mockReset();
     mac.recycle.mockReset();
     mac.finder.mockReset();
+    logged.warn.mockReset();
   });
 
   it("recycles through NSWorkspace when the Mac's own call refuses for want of permission, and answers where it landed", async () => {
@@ -88,20 +93,32 @@ describe("trashAndLocate", () => {
     expect(mac.finder).not.toHaveBeenCalled();
   });
 
-  it("throws the first refusal when NSWorkspace and Finder refuse too", async () => {
+  it("throws the first refusal when NSWorkspace and Finder refuse too, and logs both of theirs", async () => {
     mac.native.mockRejectedValue(
       new TrashNoPermissionError("couldn’t be moved to the trash"),
     );
-    mac.recycle.mockRejectedValue(
-      new Error("You do not have permission to move the file to the trash."),
+    const recycleError = new Error(
+      "You do not have permission to move the file to the trash.",
     );
-    mac.finder.mockRejectedValue(
-      new Error("Not authorized to send Apple events to Finder. (-1743)"),
+    const finderError = new Error(
+      "Not authorized to send Apple events to Finder. (-1743)",
     );
+    mac.recycle.mockRejectedValue(recycleError);
+    mac.finder.mockRejectedValue(finderError);
 
     await expect(trashAndLocate("/Users/mac-user/a.md")).rejects.toThrow(
       "couldn’t be moved to the trash",
     );
+    expect(logged.warn.mock.calls.map(([, error]: unknown[]) => error)).toEqual(
+      [recycleError, finderError],
+    );
+  });
+});
+
+describe("Finder's delete script", () => {
+  // It compiles with a variable of this name, then fails with -1728 when run.
+  it("has no variable named as a property of Finder's", () => {
+    expect(FINDER_DELETE).not.toMatch(/\btarget\b/);
   });
 });
 

@@ -121,6 +121,7 @@ import { webSearchLabel, webSearchUrl } from "@/shared/resolve-url-or-search";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { typedAddress } from "@/client/lib/typed-address";
+import { afterNextPaint } from "@/client/lib/tab-view-state";
 import { cn } from "@/client/lib/utils";
 import {
   bareAddress,
@@ -998,6 +999,15 @@ export function useCommandMenuRows({
   // A path still being looked for, once the look has gone on long enough
   // to say so.
   const [looking, setLooking] = useState<string>();
+  // The path Return was pressed on, until it opens. Other words, or the menu
+  // closing, call it off.
+  const pathPressed = useRef<string>(undefined);
+  useEffect(
+    () => () => {
+      pathPressed.current = undefined;
+    },
+    [active, typed],
+  );
   const missed =
     typedPath !== undefined && missedAt?.typed === typedPath.typed
       ? missedAt.outcome
@@ -1011,15 +1021,20 @@ export function useCommandMenuRows({
     if (!typedPath) {
       return;
     }
-    if (looking === typedPath.typed) {
+    if (pathPressed.current === typedPath.typed) {
       return;
     }
+    pathPressed.current = typedPath.typed;
     const located = await locateTypedPath(typedPath, {
       onSlow: () => {
         setLooking(typedPath.typed);
       },
     });
     setLooking(undefined);
+    if (pathPressed.current !== typedPath.typed) {
+      return;
+    }
+    pathPressed.current = undefined;
     if (
       located.kind === "failed" ||
       (located.kind === "missing" && typedPath.alsoSearch)
@@ -2087,6 +2102,12 @@ function useSelection({
   const runPicked = (place: PickPlace) => {
     runItem(pickedItem, place, { by: "key", isSwitch: isSwitchKeyed });
   };
+  // Other words, or the menu closing, call off a Return still waiting.
+  useEffect(() => {
+    if (!active || returnFor.current?.words !== typed) {
+      returnFor.current = undefined;
+    }
+  }, [active, typed]);
   const runWaiting = useEffectEvent(() => {
     if (returnFor.current?.words === words) {
       const { place } = returnFor.current;
@@ -2481,10 +2502,13 @@ function CommandMenuBody({
   const { isBang, rows, selection, words } = useCommandMenuRows({
     active: open,
     closeGroups,
-    // A row's action, run once the menu is out of the way.
+    // A row's action, run once the menu has started to fade, which drawing
+    // what the row opens would otherwise hold up.
     done: (run) => (place) => {
       close();
-      run(place);
+      void afterNextPaint().then(() => {
+        run(place);
+      });
     },
     openPage: (url, place = "here") => {
       openPage(url, place);
@@ -2500,8 +2524,8 @@ function CommandMenuBody({
     (row) => row.type === "item" && row.id === selection.id,
   );
 
-  return (
-    <div className="flex size-full flex-col overflow-hidden bg-popover text-popover-foreground">
+  const shown = (
+    <>
       {allTabs ? (
         <AllTabsMenu
           back={() => {
@@ -2552,8 +2576,40 @@ function CommandMenuBody({
           />
         </>
       )}
+    </>
+  );
+  return (
+    <div
+      className="flex size-full flex-col overflow-hidden bg-popover text-popover-foreground"
+      // The field has the keyboard until the menu is gone.
+      onKeyDownCapture={(event) => {
+        if (!open && event.key === "Enter") {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
+    >
+      <StillWhileClosing open={open}>{shown}</StillWhileClosing>
     </div>
   );
+}
+
+/**
+ * What the menu showed as it closed, kept while it fades out: its rows answer
+ * to the tab in front, which a pick has changed by then.
+ */
+function StillWhileClosing({
+  children,
+  open,
+}: {
+  children: ReactNode;
+  open: boolean;
+}) {
+  const [last, setLast] = useState(children);
+  if (open && last !== children) {
+    setLast(children);
+  }
+  return open ? children : last;
 }
 
 /**

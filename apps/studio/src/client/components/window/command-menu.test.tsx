@@ -246,6 +246,24 @@ describe("a path the command menu found nothing at", () => {
   });
 });
 
+describe("a path the command menu is still looking for", () => {
+  it.each([
+    ["opens once found", "/Users/nowhere/x.md", 1],
+    ["is called off by other words", "/Users/nowhere/y.md", 0],
+  ])("%s", async (_what, next, opens) => {
+    const openScreen = vi.fn<(href: string) => void>();
+    const { rerender } = renderWithProviders(
+      <MenuRows openScreen={openScreen} words="/Users/nowhere/x.md" />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "/Users/nowhere/x.md" }),
+    );
+    rerender(<MenuRows openScreen={openScreen} words={next} />);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(openScreen).toHaveBeenCalledTimes(opens);
+  });
+});
+
 // Folders are the Files sidebar's, found by name; a page bookmarked is
 // listed once, as a bookmark, however often it was visited.
 describe("folders and bookmarks in the command menu", () => {

@@ -1289,7 +1289,9 @@ export class ChatRecords {
         }
         turn().parts.set(part.metadata.id, part);
         this.#liveChanged(chatId, sessionId, part.metadata.messageId);
-        this.#wordsArriving(chatId).changed();
+        if (isWords(part)) {
+          this.#wordsArriving(chatId).changed();
+        }
       },
       settle: (part) =>
         this.#with(chatId, (chat) => {

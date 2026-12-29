@@ -1,9 +1,17 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
-import { type ChatId } from "../schemas/chat-id";
+import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { type SessionMessage } from "../schemas/session/message";
 import { SessionMessagePart } from "../schemas/session/message-part";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
@@ -36,7 +44,8 @@ import {
 import { settingsFileName } from "./records/file-names";
 import { recordLine } from "./records/record";
 import { DEVICE_B } from "./records/test-records";
-import { forgetChatFolders } from "./record-folders";
+import { ChatRecords, installChatRecords } from "./records/chat-records";
+import { forgetChatFolders, recordsDir } from "./record-folders";
 import { usePlaces } from "../test/helpers/use-places";
 
 /**
@@ -391,6 +400,43 @@ describe("a chat written through its records", () => {
     expect(
       liveView(settled, sessionId).flatMap((message) => message.parts),
     ).toEqual([streaming]);
+  });
+
+  it("holds a shell call's facts for a chat that is gone, since they are not words to keep", async () => {
+    const messageId = StoreId.newMessageId();
+    const sessionId = StoreId.newSessionId();
+    // Folders found as the app finds them, which has none for an unknown id.
+    const service = new ChatRecords({
+      app: "0.0.0-test",
+      device: DEVICE_B,
+      dirOf: recordsDir,
+      fsync: false,
+    });
+    installChatRecords(service);
+    onTestFinished(async () => {
+      await service.dispose();
+    });
+    const saved = await ChatWrites.savePart(
+      {
+        data: {
+          apps: [],
+          counts: [],
+          files: [],
+          hosts: ["www.example.com"],
+          settled: false,
+          step: StoreId.newPartId(),
+        },
+        metadata: {
+          createdAt: NOW,
+          id: StoreId.newPartId(),
+          messageId,
+          sessionId,
+        },
+        type: "data-stepFacts",
+      },
+      ChatIdSchema.parse("no-such-chat"),
+    );
+    expect(saved.isOk()).toBe(true);
   });
 
   it("writes a preliminary output only once the call has its own", async () => {

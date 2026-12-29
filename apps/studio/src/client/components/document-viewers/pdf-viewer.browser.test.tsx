@@ -31,6 +31,23 @@ function pdfOf(pages: number): string {
       `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
     );
   }
+  return pdfUrl(objects);
+}
+
+/** A one-page PDF whose only content is a text field, drawn as a red box. */
+function pdfWithFilledField(): string {
+  const look = "1 0 0 rg 0 0 400 200 re f";
+  return pdfUrl([
+    "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] >> >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [4 0 R] >>",
+    "<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /V (Rowan) /F 4 /P 3 0 R /Rect [100 500 500 700] /AP << /N 5 0 R >> >>",
+    `<< /Type /XObject /Subtype /Form /BBox [0 0 400 200] /Length ${look.length} >>\nstream\n${look}\nendstream`,
+  ]);
+}
+
+/** The address of a PDF of `objects`, numbered from 1, the first its catalog. */
+function pdfUrl(objects: string[]): string {
   let body = "%PDF-1.4\n";
   const offsets = objects.map((object, index) => {
     const offset = body.length;
@@ -127,4 +144,37 @@ it("scrolls to the current search match", async () => {
   await vi.waitFor(() => {
     expect(viewport.scrollTop).toBeGreaterThan(pageHeight / 2);
   });
+});
+
+it("shows what a form's fields have in them", async () => {
+  await renderInBrowser(
+    <div className="relative flex flex-col" style={{ height: 400, width: 500 }}>
+      <PdfViewer filename="form.pdf" url={pdfWithFilledField()} />
+    </div>,
+  );
+  await vi.waitFor(
+    async () => {
+      const picture = document.querySelector<HTMLImageElement>(
+        "[data-file-scroller] img",
+      );
+      if (!picture) {
+        throw new Error("the page has no picture yet");
+      }
+      await picture.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = picture.naturalWidth;
+      canvas.height = picture.naturalHeight;
+      const context = canvas.getContext("2d");
+      context?.drawImage(picture, 0, 0);
+      // The middle of the field: 300 of 612 across, 192 of 792 down.
+      const pixel = context?.getImageData(
+        Math.round((canvas.width * 300) / 612),
+        Math.round((canvas.height * 192) / 792),
+        1,
+        1,
+      ).data;
+      expect([...(pixel ?? [])]).toEqual([255, 0, 0, 255]);
+    },
+    { timeout: 10_000 },
+  );
 });

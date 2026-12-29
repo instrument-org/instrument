@@ -72,7 +72,9 @@ export function buildExceptionEvent(
       message: scrub.text(crumb.message),
     })),
     context: eventContext(context, scrub.text),
-    contexts,
+    contexts: context.process
+      ? { ...contexts, process: context.process }
+      : contexts,
     count: 1,
     ...(context.data && {
       data: toRecord(scrub.deep(normalize(context.data))),

@@ -1,6 +1,9 @@
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import { APP_FLAVOR } from "@instrument-org/shared";
-import { type EventContexts } from "@instrument-org/shared/exceptions";
+import {
+  type EventContexts,
+  processContext,
+} from "@instrument-org/shared/exceptions";
 import { app } from "electron";
 
 /**
@@ -28,10 +31,7 @@ export function eventContexts(): EventContexts {
       platform: process.platform,
       version: process.getSystemVersion(),
     },
-    process: {
-      rssMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
-      uptimeMs: Math.round(process.uptime() * 1000),
-    },
+    process: processContext(),
     runtime: {
       chrome: process.versions.chrome,
       electron: process.versions.electron,

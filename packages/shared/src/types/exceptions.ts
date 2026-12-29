@@ -1,4 +1,4 @@
-import type { Breadcrumb } from "../exceptions/schema";
+import type { Breadcrumb, EventContexts } from "../exceptions/schema";
 
 /**
  * What the code capturing an exception knows about it, beyond the error
@@ -28,6 +28,11 @@ export type CaptureContext = {
   mechanism?: string;
   messageId?: string;
   modelId?: string;
+  /**
+   * The process the error was thrown in, where that is not the one building
+   * the event (`processContext`).
+   */
+  process?: EventContexts["process"];
   providerId?: string;
   /** The RPC procedure that threw, dotted: `chats.send`. */
   rpcPath?: string;

@@ -6,6 +6,7 @@ import {
   ExceptionProcessSchema,
   ForwardedException,
   normalize,
+  processContext,
   SerializedErrorSchema,
 } from "@instrument-org/shared/exceptions";
 import { z } from "zod";
@@ -17,15 +18,18 @@ import { type TelemetryService } from "../protocol";
 import { type FromMain } from "./from-main";
 
 /**
- * `context` as it crosses: its `data` copied as the exception's event keeps
- * it (`normalize`), since a value there may be one no message carries.
+ * `context` as it crosses: with this process's name, memory and age, where
+ * it does not say another threw the error, and its `data` copied as the
+ * exception's event keeps it (`normalize`), since a value there may be one
+ * no message carries.
  */
-function contextAsItCrosses(context: CaptureContext): CaptureContext {
-  if (context.data === undefined) {
-    return context;
-  }
-  const data = normalize(context.data);
-  return { ...context, data: isRecord(data) ? data : { data } };
+function contextAsItCrosses(context: CaptureContext = {}): CaptureContext {
+  const data = context.data && normalize(context.data);
+  return {
+    ...context,
+    ...(data !== undefined && { data: isRecord(data) ? data : { data } }),
+    process: context.process ?? processContext("workspace-host"),
+  };
 }
 
 /** A `ForwardedException` as it crosses: its own two fields. */
@@ -59,12 +63,12 @@ export function telemetryFromMain({
     captureException: (error, context) => {
       void rows.captureException(
         errorAsItCrosses(error),
-        context && contextAsItCrosses(context),
+        contextAsItCrosses(context),
       );
     },
     reportUnseenError: (error, { context, shown }) => {
       void rows.reportUnseenError(errorAsItCrosses(error), {
-        context: context && contextAsItCrosses(context),
+        context: contextAsItCrosses(context),
         shown,
       });
     },

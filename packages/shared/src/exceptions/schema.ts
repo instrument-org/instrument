@@ -94,7 +94,17 @@ export const EventContextsSchema = z.object({
   }),
   culture: z.object({ locale: z.string(), timeZone: z.string() }),
   os: z.object({ arch: z.string(), platform: z.string(), version: z.string() }),
-  process: z.object({ rssMb: z.number(), uptimeMs: z.number() }),
+  /** The process that threw it, its memory and age. */
+  process: z.object({
+    /**
+     * Which process, where it is not main or a window: `workspace-host`,
+     * `bash-worker`. Apart from the event's own `process`, whose values
+     * every build and the reports service read as a closed list.
+     */
+    name: z.string().optional(),
+    rssMb: z.number(),
+    uptimeMs: z.number(),
+  }),
   runtime: z.object({
     chrome: z.string(),
     electron: z.string(),

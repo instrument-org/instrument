@@ -70,13 +70,6 @@
       }
     },
     {
-      // Its lines say "the agent" from before the rule covered this folder.
-      "files": ["src/shared/sandbox-off.ts"],
-      "rules": {
-        "studio/settled-terms": "off"
-      }
-    },
-    {
       // Files that list a menu's rows as data.
       "files": [
         "src/client/components/window/command-menu-commands.tsx",

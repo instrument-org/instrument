@@ -3314,12 +3314,17 @@ const AVOIDED_PHRASES: readonly { say: string; wrong: RegExp }[] = [
   },
   {
     say: "“connects to” or “sends”",
-    wrong: /\b(?:talks|speaks) (?:directly |straight )?to\b/iu,
+    wrong: /\b(?:(?:talks|speaks) (?:directly |straight )?to|talk to its)\b/iu,
   },
   {
     say: "“has”, “lists” or “shows”",
     wrong: /\b(?:Instrument|the app|it) (?:already )?knows\b/iu,
   },
+  {
+    say: "what is deleted: “The saved key will be deleted.”",
+    wrong: /\bforgets?\b/iu,
+  },
+  { say: "“Couldn’t …”", wrong: /^(?:Error|Failed to|Unable to) \w+/u },
 ];
 
 /** Names of the props and fields that hold words a person reads. */
@@ -3353,15 +3358,68 @@ function isRead(node: ESTree.Node): boolean {
     case "Property": {
       return (
         holder.value === carried &&
-        holder.key.type === "Identifier" &&
-        READ_KEYS.test(holder.key.name)
+        ((holder.key.type === "Identifier" &&
+          READ_KEYS.test(holder.key.name)) ||
+          isInWordsTable(holder))
       );
     }
+    case "ReturnStatement": {
+      return READ_FUNCTION.test(functionNameAround(holder));
+    }
     default: {
-      return false;
+      return isInWordsTable(carried);
     }
   }
 }
+
+/** A table of words a person reads, by its name: `PERMISSION_LINES`, `FEATURE_WORDS`. */
+const WORDS_TABLE = /_(?:COPY|LABELS|LINES|TITLES|WORDS)$/;
+
+/** A function that answers words a person reads, by its name: `readyLine`. */
+const READ_FUNCTION = /(?:Label|Line|Sentence|Title|Words)$/;
+
+/** Whether `node` is in the arrays and objects of a table of words. */
+function isInWordsTable(node: ESTree.Node): boolean {
+  let at: ESTree.Node | null = node.parent;
+  while (
+    at?.type === "ArrayExpression" ||
+    at?.type === "ObjectExpression" ||
+    at?.type === "Property" ||
+    at?.type === "TSAsExpression" ||
+    at?.type === "TSSatisfiesExpression"
+  ) {
+    at = at.parent;
+  }
+  return (
+    at?.type === "VariableDeclarator" &&
+    at.id.type === "Identifier" &&
+    WORDS_TABLE.test(at.id.name)
+  );
+}
+
+/** The name of the function declaration `node` is in, or none. */
+function functionNameAround(node: ESTree.Node): string {
+  let at: ESTree.Node | null = node;
+  while (at && at.type !== "FunctionDeclaration") {
+    if (
+      at.type === "ArrowFunctionExpression" ||
+      at.type === "FunctionExpression"
+    ) {
+      return "";
+    }
+    at = at.parent;
+  }
+  return at?.id?.name ?? "";
+}
+
+/** What stands in for a value whose words the rule can't read, so a phrase never matches across it. */
+const UNKNOWN = "\u0000";
+
+/** A piece of a line as it reads, the product's name filled in. */
+const saidBy = (node: ESTree.Node | undefined): string =>
+  node?.type === "Identifier" && node.name === "APP_NAME"
+    ? "Instrument"
+    : UNKNOWN;
 
 const settledTerms = defineRule({
   create(context) {
@@ -3381,8 +3439,25 @@ const settledTerms = defineRule({
       }
     };
     return {
-      JSXText(node) {
-        check(node, node.value);
+      // An element's words and a template's are read whole, so a phrase
+      // around the product's name ({APP_NAME}’s models) is one.
+      "JSXElement, JSXFragment"(node: ESTree.JSXElement | ESTree.JSXFragment) {
+        const { children } = node;
+        const first = children.find((child) => child.type === "JSXText");
+        if (first) {
+          check(
+            first,
+            children
+              .map((child) =>
+                child.type === "JSXText"
+                  ? child.value
+                  : child.type === "JSXExpressionContainer"
+                    ? saidBy(child.expression)
+                    : UNKNOWN,
+              )
+              .join(""),
+          );
+        }
       },
       Literal(node) {
         if (typeof node.value === "string" && isRead(node)) {
@@ -3391,9 +3466,18 @@ const settledTerms = defineRule({
       },
       TemplateLiteral(node) {
         if (isRead(node)) {
-          for (const { value } of node.quasis) {
-            check(node, value.cooked ?? value.raw);
-          }
+          check(
+            node,
+            node.quasis
+              .map(
+                ({ value }, index) =>
+                  (value.cooked ?? value.raw) +
+                  (index < node.expressions.length
+                    ? saidBy(node.expressions[index])
+                    : ""),
+              )
+              .join(""),
+          );
         }
       },
     };

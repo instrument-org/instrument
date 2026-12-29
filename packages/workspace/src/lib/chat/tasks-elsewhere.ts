@@ -491,7 +491,10 @@ export function watchAsks(chatId: ChatId): void {
   chatsWithAsks.add(chatId);
 }
 
-/** The chats whose asks the clock checks, each dropped once none of its asks is open. */
+/**
+ * The chats whose asks the clock checks, each dropped once none of its asks
+ * is open and none of its tasks is still to be done.
+ */
 export function watchedAsks(): ChatId[] {
   return [...chatsWithAsks];
 }
@@ -530,8 +533,8 @@ const reportedStops = new Set<string>();
  * chat has not heard of, an ask not started a few minutes on, one taken
  * after it was taken back, one refused or not answered by the give-up time,
  * which this takes back, and what came of a stop asked of one. Has the
- * clock check the chat while any of its asks waits on time, and stops once
- * none does.
+ * clock check the chat while any of its asks waits on time or any of its
+ * tasks is still to be done (`tasksOutOf`), and stops once none is.
  */
 export async function newsOfAsks(
   id: ChatId,
@@ -622,7 +625,9 @@ export async function newsOfAsks(
       });
     }
   }
-  if (!open) {
+  // An ask taken back is not open, but one taken all the same still holds the
+  // chat at work, until the clock sees its computer go to sleep.
+  if (!open && (await tasksOutOf(chatId, chatSessionId)).length === 0) {
     unwatchAsks(chatId);
   }
   return news;
@@ -800,8 +805,9 @@ const OPEN_ASKS_LOOK_BACK_MS = ms("1 day");
 
 /**
  * Has the clock check again the chats with asks this computer made that
- * were open when the app last closed, found among the chats this computer
- * wrote to within `OPEN_ASKS_LOOK_BACK_MS`.
+ * were open, or whose tasks were still to be done, when the app last closed,
+ * found among the chats this computer wrote to within
+ * `OPEN_ASKS_LOOK_BACK_MS`.
  */
 export async function watchAsksLeftOpen(now = getCurrentDate()): Promise<void> {
   // The device the records name this computer's files by.
@@ -819,7 +825,7 @@ export async function watchAsksLeftOpen(now = getCurrentDate()): Promise<void> {
       continue;
     }
     const open = (await asksMadeHere(chatId)).some((ask) => !ask.withdrawn);
-    if (open) {
+    if (open || (await tasksOutOf(chatId, chatSessionId)).length > 0) {
       watchAsks(chatId);
     }
   }

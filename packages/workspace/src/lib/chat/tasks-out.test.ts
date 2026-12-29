@@ -21,10 +21,17 @@ import { ChatReads } from "../chat-reads";
 import { setChatModel } from "../chat-settings";
 import { ChatWrites } from "../chat-writes";
 import { forgetChatFolders } from "../record-folders";
+import { type DeviceId } from "../records/device-id";
+import { chatRecords } from "../records/chat-records";
 import { DEVICE_B } from "../records/test-records";
 import { workspacePlaces } from "../workspace-places";
 import { askActionsFor } from "./ask-actions";
-import { watchAsksLeftOpen } from "./tasks-elsewhere";
+import {
+  newsOfAsks,
+  unwatchAsks,
+  watchAsksLeftOpen,
+  watchedAsks,
+} from "./tasks-elsewhere";
 import { startChatWake } from "./wake";
 import {
   chatById,
@@ -35,6 +42,8 @@ import {
 
 /** How the computer the tasks are asked of says it stands. */
 const other = vi.hoisted(() => ({
+  /** `DEVICE_B` where a test names no other. */
+  device: undefined as DeviceId | undefined,
   launchedAt: new Date(0),
   state: "awake" as "asleep" | "awake" | "closed",
 }));
@@ -64,7 +73,7 @@ vi.mock(import("../computers"), async (importOriginal) => ({
   listComputers: () =>
     Promise.resolve([
       {
-        device: DEVICE_B,
+        device: other.device ?? DEVICE_B,
         here: false,
         launchedAt: other.launchedAt,
         name: "Other",
@@ -111,6 +120,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  other.device = undefined;
   other.launchedAt = new Date(0);
   other.state = "awake";
 });
@@ -133,7 +143,7 @@ async function chatWithTaskOut() {
     ask: `ask-${task}`,
     at: new Date(),
     brief: "Read the report.",
-    device: DEVICE_B,
+    device: other.device ?? DEVICE_B,
     forkedAt,
     from: workspacePlaces().deviceId,
     handle: "t1",
@@ -153,7 +163,7 @@ async function chatWithTaskOut() {
       )
     )._unsafeUnwrap();
   };
-  return { chatId, sessionId, task, withdraw };
+  return { ask: asked.ask, chatId, sessionId, task, withdraw };
 }
 
 async function begins(chatId: ChatId, task: StoreId.Session) {
@@ -255,4 +265,28 @@ it("stays at work from its task's end until the wake that end brings starts a tu
   await vi.waitFor(() => {
     expect(turnsStarted).toEqual([{ chatId, settled: false }]);
   }, 10_000);
+});
+
+// The clock is what sees the other computer go to sleep, so a chat it stops
+// checking while a task holds it at work would stay at work for good.
+it("is checked by the clock while a task taken after it was withdrawn runs, a launch later too", async () => {
+  // An answer counts only from the device asked, which is the one these
+  // records write as.
+  other.device = chatRecords().device;
+  const { ask, chatId, sessionId, withdraw } = await chatWithTaskOut();
+  await withdraw();
+  await newsOfAsks(chatId);
+  expect(watchedAsks()).not.toContain(chatId);
+
+  (
+    await ChatWrites.deviceAnswer(chatId, sessionId, { ask, result: "taken" })
+  )._unsafeUnwrap();
+  await newsOfAsks(chatId);
+  expect(await chatIsWorking(workspace, chatId)).toBe(true);
+  expect(watchedAsks()).toContain(chatId);
+
+  // A launch begins with none watched.
+  unwatchAsks(chatId);
+  await watchAsksLeftOpen();
+  expect(watchedAsks()).toContain(chatId);
 });

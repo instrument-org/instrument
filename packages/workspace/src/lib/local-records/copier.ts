@@ -164,14 +164,14 @@ export function runCopier(
   const isKept =
     options.isKeptByNameOnly ??
     ((_file: string, stats: fs.Stats) => keptByNameOnly(stats));
+  const { downloader } = start;
   const download =
     options.download ??
-    (start.downloader
-      ? requestDownload(start.downloader, isKept)
+    (downloader
+      ? requestDownload((file) => run(downloader, ["download", file]), isKept)
       : async (file: string) => {
           await fs.promises.readFile(file);
         });
-  const { downloader } = start;
   const downloadListing =
     options.downloadListing ??
     (downloader
@@ -796,17 +796,20 @@ const run = promisify(execFile);
 
 /**
  * Downloads a file kept by name only without reading it: asks the sync
- * service for it through the launcher, then waits for it to be here, a
- * stat at a time. One not here in time is held up, and asked for again by
- * a later look.
+ * service for it with `request`, then waits for it to be here, a stat at a
+ * time. One that came and changed again between two stats is by name only
+ * at another size or time, and is requested again, since nothing else asks
+ * for what it changed to. One not here in time is held up, and asked for
+ * again by a later look.
  */
-function requestDownload(
-  downloader: string,
+export function requestDownload(
+  request: (file: string) => Promise<unknown>,
   isKept: (file: string, stats: fs.Stats) => boolean,
 ): (file: string) => Promise<void> {
   return async (file) => {
-    await run(downloader, ["download", file]);
+    await request(file);
     const until = Date.now() + DOWNLOAD_WAIT_MS;
+    let requestedAt: fs.Stats | undefined;
     for (;;) {
       const stats = await fs.promises.stat(file).catch(() => undefined);
       const here = stats
@@ -818,6 +821,15 @@ function requestDownload(
       if (Date.now() >= until) {
         throw new FolderHeldUpError(file);
       }
+      if (
+        stats &&
+        requestedAt &&
+        (stats.size !== requestedAt.size ||
+          stats.mtimeMs !== requestedAt.mtimeMs)
+      ) {
+        await request(file);
+      }
+      requestedAt = stats ?? requestedAt;
       await new Promise((resolve) => setTimeout(resolve, DOWNLOAD_POLL_MS));
     }
   };

@@ -43,7 +43,12 @@ import { realClearTimeout, realSetTimeout } from "./real-timers";
  *   the local copy has none (the first launch, a new computer), into the
  *   local copy, whole lines only. A file kept by name only is not read where
  *   it is: it is downloaded in the background, one at a time, and taken in
- *   once it is here.
+ *   once it is here. One that was here at the size and time it was taken in
+ *   at, and is now by name only at the same ones, may have changed: iCloud
+ *   Drive shows a file another device changed so until its new bytes are
+ *   downloaded, which it can take a minute or more to do unasked. It shows
+ *   one it evicted the same way, so such a file is asked for once
+ *   (`#mayHaveChanged`).
  *
  * Both run one file operation at a time, in the background, so a read or
  * write the sync service holds up waits on one thread and never on a path a
@@ -409,6 +414,12 @@ export class RecordsCopy implements DevicesCopy {
   readonly #ownSlotWaiters: (() => void)[] = [];
   /** Each other file as last taken in, by path in the devices folder. */
   readonly #takenIn: TakenInFiles;
+  /**
+   * Other devices' files whose bytes were here in this run at the size and
+   * time each was taken in at, and whether each was asked for since for
+   * being by name only at them ({@link #mayHaveChanged}).
+   */
+  readonly #seenHere = rowsInMemory<{ asked: boolean }>();
   readonly #toSend = new Set<string>();
   readonly #stopGate: () => void;
   readonly #removedDir: string | undefined;
@@ -791,8 +802,7 @@ export class RecordsCopy implements DevicesCopy {
       await this.#inFolder(dir, () =>
         fs.promises.rm(dir, { force: true, recursive: true }),
       );
-      this.#positions.deleteUnder(`${group}/`);
-      this.#takenIn.deleteUnder(`${group}/`);
+      this.#forgetFiles(group);
       for (const [file, position] of keptOwn) {
         this.#positions.set(file, position);
       }
@@ -866,8 +876,7 @@ export class RecordsCopy implements DevicesCopy {
       await this.#inFolder(dir, () =>
         fs.promises.rm(dir, { force: true, recursive: true }),
       );
-      this.#positions.deleteUnder(`${group}/`);
-      this.#takenIn.deleteUnder(`${group}/`);
+      this.#forgetFiles(group);
       this.#forgetNotDownloaded(group);
       await this.#forgetUnlisted(group);
       return "gone";
@@ -1031,6 +1040,7 @@ export class RecordsCopy implements DevicesCopy {
         // The folder has none of it, whatever was sent or taken in before.
         this.#positions.delete(file);
         this.#takenIn.delete(file);
+        this.#seenHere.delete(file);
       }
     }
     await this.#sendOthers(group);
@@ -1083,8 +1093,7 @@ export class RecordsCopy implements DevicesCopy {
     }
     if (names.length > 0) {
       // The folder has none of the group: every file of it is sent anew.
-      this.#positions.deleteUnder(`${group}/`);
-      this.#takenIn.deleteUnder(`${group}/`);
+      this.#forgetFiles(group);
     }
     await this.#sendOthers(group);
     await this.#listOwn([group]);
@@ -1551,6 +1560,43 @@ export class RecordsCopy implements DevicesCopy {
       return false;
     }
     return this.#isKept(this.folderPath(file), stats);
+  }
+
+  /**
+   * Whether another device's file, at the size and time it was taken in at,
+   * may have a version the service has not brought: its bytes were here at
+   * them in this run and are not now. Asks for it, once at each size and
+   * time, since one the service evicted reads the same and would be
+   * downloaded each time it was evicted. One not seen here in this run was
+   * most likely evicted before it, and is left. Told by the file itself and
+   * not by `#keptNow`: one downloaded a moment ago can have changed again.
+   * A placeholder gives the size the file has now, so one at the size it was
+   * taken in at is only evicted. Deleting reads none of this (`#hadHere`).
+   */
+  #mayHaveChanged(file: string, stats: fs.Stats): boolean {
+    const from = this.folderPath(file);
+    if (this.#placeholders.has(from)) {
+      return false;
+    }
+    const seen = this.#seenHere.get(file);
+    if (!this.#isKept(from, stats)) {
+      if (!seen) {
+        this.#seenHere.set(file, { asked: false });
+      }
+      return false;
+    }
+    if (seen?.asked === false) {
+      this.#seenHere.set(file, { asked: true });
+      void this.#fetch(file);
+    }
+    return this.#downloads.has(file);
+  }
+
+  /** Forgets what was sent and taken in of a group. */
+  #forgetFiles(group: string): void {
+    this.#positions.deleteUnder(`${group}/`);
+    this.#takenIn.deleteUnder(`${group}/`);
+    this.#seenHere.deleteUnder(`${group}/`);
   }
 
   /** A file's kind, its name as the kind names it, and its group, from its path in the copied folder. */
@@ -2045,8 +2091,7 @@ export class RecordsCopy implements DevicesCopy {
         await fs.promises.utimes(to, now, now);
       }
     }
-    this.#positions.deleteUnder(`${group}/`);
-    this.#takenIn.deleteUnder(`${group}/`);
+    this.#forgetFiles(group);
   }
 
   /**
@@ -2130,6 +2175,7 @@ export class RecordsCopy implements DevicesCopy {
       }
       await fs.promises.rm(this.localPath(file), { force: true });
       this.#takenIn.delete(file);
+      this.#seenHere.delete(file);
       gone.push(file);
     }
     return gone;
@@ -2183,7 +2229,7 @@ export class RecordsCopy implements DevicesCopy {
       last.mtimeMs === stats.mtimeMs &&
       (await exists(to))
     ) {
-      return "same";
+      return this.#mayHaveChanged(file, stats) ? "later" : "same";
     }
     if (this.#keptNow(file, stats)) {
       void this.#fetch(file);
@@ -2192,6 +2238,7 @@ export class RecordsCopy implements DevicesCopy {
     const how = await this.#cloneOver(from, to);
     this.#wroteFile(file, "taken-in", how === "cloned" ? 0 : stats.size);
     this.#takenIn.set(file, { mtimeMs: stats.mtimeMs, size: stats.size });
+    this.#seenHere.set(file, { asked: false });
     return "changed";
   }
 
@@ -2490,7 +2537,7 @@ export class RecordsCopy implements DevicesCopy {
       last.mtimeMs === stats.mtimeMs &&
       (await exists(to))
     ) {
-      return "same";
+      return this.#mayHaveChanged(file, stats) ? "later" : "same";
     }
     if (this.#keptNow(file, stats)) {
       void this.#fetch(file);
@@ -2524,6 +2571,7 @@ export class RecordsCopy implements DevicesCopy {
       }
     }
     this.#takenIn.set(file, { mtimeMs: stats.mtimeMs, size: stats.size });
+    this.#seenHere.set(file, { asked: false });
     return result;
   }
 

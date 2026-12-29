@@ -1,6 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { DatabaseSync } from "node:sqlite";
 import ms from "ms";
@@ -15,7 +23,12 @@ import { recordLine } from "../records/record";
 import { DEVICE_A, DEVICE_B, header, sessionId } from "../records/test-records";
 import { openSyncedStore } from "../synced-store/synced-store";
 import { syncedLine } from "../synced-store/synced-record";
-import { type Copier, type CopierOptions, runCopier } from "./copier";
+import {
+  type Copier,
+  type CopierOptions,
+  requestDownload,
+  runCopier,
+} from "./copier";
 import { type CopierConnection, CopierClient } from "./copier-client";
 import {
   channelPair,
@@ -214,6 +227,42 @@ describe("the copier's messages", () => {
       expect(ToCopierSchema.safeParse(garbage).success).toBe(false);
       expect(FromCopierSchema.safeParse(garbage).success).toBe(false);
     }
+  });
+});
+
+describe("requesting a download", () => {
+  it("requests a file again that came and changed again before it was seen here", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const file = path.join(dir.path, "log.jsonl");
+    write(file, "one\n");
+    let isHere = false;
+    const request = vi.fn(() => {
+      if (request.mock.calls.length === 1) {
+        // What the first request brings changes again before the next stat.
+        setTimeout(() => {
+          write(file, "one\ntwo\n");
+        }, 100);
+      } else {
+        isHere = true;
+      }
+      return Promise.resolve();
+    });
+    let isDone = false;
+    const downloading = requestDownload(
+      request,
+      () => !isHere,
+    )(file).then(() => {
+      isDone = true;
+    });
+    await vi.waitFor(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+      expect(isDone).toBe(true);
+    });
+    await downloading;
+    expect(request).toHaveBeenCalledTimes(2);
   });
 });
 

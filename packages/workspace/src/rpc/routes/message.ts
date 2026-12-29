@@ -48,7 +48,7 @@ import { cutOffElsewhereNote } from "../../model-text/notes/cut-off-elsewhere-mo
 import { type ListedModelRef } from "../../lib/chat/tasks-elsewhere";
 import { pathIsWithin } from "../../lib/path-is-within";
 import { attendChatArrivals } from "../../lib/records/take-arrivals";
-import { setChatProject } from "../../lib/chat/chats";
+import { markChatRead, setChatProject } from "../../lib/chat/chats";
 import { setChatComputer } from "../../lib/chat-settings";
 import { noteWindowSend } from "../../lib/chat/window-sends";
 import { computerName, dismissAsk, thisDevice } from "../../lib/chat/asks";
@@ -194,8 +194,8 @@ const create = base
         viewing,
         whenDone,
       },
-    }) =>
-      sendsInOrder(id, async () => {
+    }) => {
+      const sent = await sendsInOrder(id, async () => {
         const chatId = id;
 
         // One turn at a time: while the chat's own turn waits for or runs
@@ -590,7 +590,11 @@ const create = base
           },
         });
         return { sessionId: message.metadata.sessionId };
-      }),
+      });
+      // Someone who writes in a chat is done with what they marked it for.
+      await markChatRead(id);
+      return sent;
+    },
   );
 
 /**

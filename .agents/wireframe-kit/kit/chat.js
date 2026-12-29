@@ -82,14 +82,14 @@ const turnMeta = ({
 /**
  * What the person sent (user-message.tsx): 15px words in a bubble at the right in the
  * brand's pale tint, its corner nearest the reply squared off. `hover` shows the row's
- * buttons beside it (Edit message, or Undo send while queued, then Copy message), 22px
+ * buttons beside it (Edit message and Copy message, or Undo send and Stop and send while queued), 22px
  * each. `queued` is a message sent with Return while the agent works, a steer the agent
  * takes at its next step (turn-view.tsx): the bubble faded until then, and "Queued"
  * under the last one waiting (`label`). A message sent to go once the agent is done is
  * `whenDone`.
  */
 const you = (text, { queued = false, label = queued, hover = false } = {}) => {
-  const tools = `<span class="flex shrink-0 items-center pb-2 ${hover ? "" : "opacity-0"}">${queued ? footTool("arrow-u-up-left") : footTool("pencil-simple")}${footTool("copy")}</span>`;
+  const tools = `<span class="flex shrink-0 items-center pb-2 ${hover ? "" : "opacity-0"}">${queued ? footTool("arrow-u-up-left") + footTool("arrow-up") : footTool("pencil-simple") + footTool("copy")}</span>`;
   return `<div data-row="message" class="flex flex-col gap-1"><div class="flex w-full items-end justify-end gap-1">${tools}<div class="max-w-[80%] rounded-2xl rounded-br-md bg-[light-dark(oklch(from_var(--color-brand-500)_0.85_0.05_h),oklch(from_var(--color-brand-500)_0.36_0.06_h))] px-3.5 py-2 text-[15px] leading-5.5 text-foreground ${queued ? "opacity-60" : ""}">${text}</div></div>${label ? `<p class="pr-1 text-right text-xs text-muted-foreground">Queued</p>` : ""}</div>`;
 };
 

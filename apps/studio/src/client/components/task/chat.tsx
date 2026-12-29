@@ -576,6 +576,9 @@ export function ChatConversation({
   const { mutate: undoSendMessage } = useMutation(
     rpcClient.workspace.session.undoSend.mutationOptions(),
   );
+  const { mutate: sendQueuedNow } = useMutation(
+    rpcClient.workspace.session.sendQueuedNow.mutationOptions(),
+  );
   const { mutate: editWhenDone } = useMutation(
     rpcClient.workspace.session.editWhenDone.mutationOptions(),
   );
@@ -1619,6 +1622,20 @@ export function ChatConversation({
     );
   };
 
+  /** Stop and send on a queued message, which the agent may have read as the press landed. */
+  const sendQueued = (messageId: StoreId.Message) => {
+    sendQueuedNow(
+      { id, messageId },
+      {
+        onSuccess: ({ sent }) => {
+          if (sent) {
+            toast.info("That message was already sent");
+          }
+        },
+      },
+    );
+  };
+
   /**
    * What the messages waiting for the agent to be done offer. Removing one
    * throws its draft away, as it never goes; one that went meanwhile stays
@@ -2260,6 +2277,11 @@ export function ChatConversation({
                                       : (options) => {
                                           handleRunAgain(undefined, options);
                                         }
+                                  }
+                                  onSendQueued={
+                                    draftKey.scope === "chat" && !isLookingBack
+                                      ? sendQueued
+                                      : undefined
                                   }
                                   onUndoSend={
                                     draftKey.scope === "chat" && !isLookingBack

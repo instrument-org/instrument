@@ -57,7 +57,11 @@ import { SentFolderChips } from "../sent-folder-chips";
 import { TaskEventNote } from "../task-event-note";
 import { useReleaseAutoScroll } from "../transcript-scroll-context";
 import { MessageScrollerItem, ScrollPin } from "../ui/message-scroller";
-import { MessageBubble, UndoSendButton, UserMessage } from "../user-message";
+import {
+  MessageBubble,
+  UserMessage,
+  WaitingMessageButtons,
+} from "../user-message";
 import { formatElapsed } from "@/client/lib/format-time";
 import { cn } from "@/client/lib/utils";
 import { EditMessageBox } from "./edit-message-box";
@@ -446,7 +450,9 @@ function OpenerView({
 }) {
   const { chips, files, folders, fromChat, notes, picked, text } = opener;
   const editing = use(MessageEditingContext);
-  const { onUndoSend, waitingElsewhere } = use(TranscriptActionsContext);
+  const { onSendQueued, onUndoSend, waitingElsewhere } = use(
+    TranscriptActionsContext,
+  );
   const { message } = opener;
   if (editing?.editing === message.id) {
     return <EditMessageBox chatId={chatId} editing={editing} opener={opener} />;
@@ -472,6 +478,12 @@ function OpenerView({
     );
   const canEdit =
     editing && !editing.isSending && !editing.shown && !isWaiting && !fromChat;
+  const sendNow =
+    isQueued && onSendQueued !== undefined && !fromChat
+      ? () => {
+          onSendQueued(message.id);
+        }
+      : undefined;
   // Only a message sent from a draft has one to give back.
   const undoSend =
     (isQueued || waitingElsewhere === message.id) &&
@@ -491,9 +503,12 @@ function OpenerView({
           data-slot="sent-with-message"
         >
           {/* Beside the words where there are any. */}
-          {undoSend && !text && (
+          {(undoSend || sendNow) && !text && (
             <div className="flex shrink-0 items-center opacity-0 group-hover/sent-row:opacity-100 focus-within:opacity-100">
-              <UndoSendButton onUndoSend={undoSend} />
+              <WaitingMessageButtons
+                onSendNow={sendNow}
+                onUndoSend={undoSend}
+              />
             </div>
           )}
           <SentChips chatId={chatId} chips={chips} />
@@ -512,6 +527,7 @@ function OpenerView({
                 }
               : undefined
           }
+          onSendNow={sendNow}
           onUndoSend={undoSend}
           part={text}
         />

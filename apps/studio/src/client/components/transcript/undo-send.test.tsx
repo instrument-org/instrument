@@ -1,5 +1,4 @@
-// Undo send on a message the agent has yet to read, through the real
-// transcript.
+// What a message the agent has yet to read offers, through the real transcript.
 import { buildFrames } from "@/client/routes/debug/-transcript/frames";
 import { prose, user } from "@/client/routes/debug/-transcript/script";
 import { renderWithProviders } from "@/tests/render";
@@ -26,7 +25,12 @@ vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({}, {}),
 }));
 
-it("takes back a queued message that is only a folder", () => {
+/** A chat at work with one message queued: `parts` of it, given its ids. */
+function renderQueued(
+  partOf: (
+    metadata: TranscriptMessage["parts"][number]["metadata"],
+  ) => TranscriptMessage["parts"][number],
+) {
   // The turn at work: its reply has begun and not ended.
   const frame = buildFrames(
     [user("Plan the garden."), prose("Looking at the beds first.")],
@@ -45,22 +49,11 @@ it("takes back a queued message that is only a folder", () => {
     id,
     metadata: { createdAt, fromDraft: "draft-1", sessionId },
     parts: [
-      {
-        data: {
-          files: [],
-          folders: [{ path: "/Users/mac-user/Garden" }],
-        },
-        metadata: {
-          createdAt,
-          id: StoreId.newPartId(),
-          messageId: id,
-          sessionId,
-        },
-        type: "data-attachments",
-      },
+      partOf({ createdAt, id: StoreId.newPartId(), messageId: id, sessionId }),
     ],
     role: "user",
   };
+  const onSendQueued = vi.fn();
   const onUndoSend = vi.fn();
   renderWithProviders(
     <TranscriptRecordsContext value={transcriptRecords({})}>
@@ -73,6 +66,7 @@ it("takes back a queued message that is only a folder", () => {
                 isRunning
                 messages={[...working, queued]}
                 onRetry={() => undefined}
+                onSendQueued={onSendQueued}
                 onUndoSend={onUndoSend}
                 sessionId={sessionId}
               />
@@ -82,6 +76,33 @@ it("takes back a queued message that is only a folder", () => {
       </MessageScrollerProvider>
     </TranscriptRecordsContext>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Undo send" }));
-  expect(onUndoSend).toHaveBeenCalledExactlyOnceWith(id);
-});
+  return { id, onSendQueued, onUndoSend };
+}
+
+it.each([
+  {
+    of: "words",
+    partOf: (metadata) => ({ metadata, text: "Add tomatoes.", type: "text" }),
+  },
+  {
+    of: "only a folder",
+    partOf: (metadata) => ({
+      data: { files: [], folders: [{ path: "/Users/mac-user/Garden" }] },
+      metadata,
+      type: "data-attachments",
+    }),
+  },
+] satisfies { of: string; partOf: Parameters<typeof renderQueued>[0] }[])(
+  "offers Undo send and Stop and send on a queued message of $of",
+  ({ partOf }) => {
+    const { id, onSendQueued, onUndoSend } = renderQueued(partOf);
+    fireEvent.click(screen.getByRole("button", { name: "Undo send" }));
+    expect(onUndoSend).toHaveBeenCalledExactlyOnceWith(id);
+    fireEvent.click(screen.getByRole("button", { name: "Stop and send" }));
+    expect(onSendQueued).toHaveBeenCalledExactlyOnceWith(id);
+    // The sent message above it alone can be copied.
+    expect(
+      screen.getAllByRole("button", { name: "Copy message" }),
+    ).toHaveLength(1);
+  },
+);

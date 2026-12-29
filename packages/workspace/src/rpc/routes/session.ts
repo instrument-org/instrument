@@ -21,6 +21,7 @@ import { enqueueWake, saveNote } from "../../lib/chat/wake-queue";
 import { chatPageTabs } from "../../lib/chat/chat-page-tabs";
 import {
   editWhenDone,
+  stopAndSendQueued,
   stopAndSendWhenDone,
   takeWhenDone,
 } from "../../lib/chat/when-done-sends";
@@ -274,6 +275,23 @@ const stopAndSend = base
       workspaceRef: context.workspaceRef,
     });
   });
+
+/**
+ * Stop and send on a queued message (`stopAndSendQueued`). `sent` once the
+ * agent has it, which leaves its turn alone.
+ */
+const sendQueuedNow = base
+  .input(z.object({ id: ChatIdSchema, messageId: StoreId.MessageSchema }))
+  .output(type<{ sent?: true }>())
+  .handler(({ context, input }) =>
+    stopAndSendQueued({
+      chatId: input.id,
+      messageId: input.messageId,
+      workspaceRef: context.workspaceRef,
+    })
+      ? {}
+      : { sent: true },
+  );
 
 /** How long Take over waits for the stopped turn to wind down before it writes its note. */
 const STOP_SETTLE_MS = 3000;
@@ -602,6 +620,7 @@ export const session = {
   live,
   removeWhenDone,
   run,
+  sendQueuedNow,
   sendWhenDoneNow,
   stop,
   stopAndSend,

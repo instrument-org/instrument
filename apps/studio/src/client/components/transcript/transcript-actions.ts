@@ -16,6 +16,8 @@ export interface TranscriptActions {
   onModelChange?: (modelURI: AIGatewayModelURI.Type) => void;
   onRetry: (prompt: string) => void;
   onRunAgain?: RunAgain;
+  /** Stops the step in flight and sends a queued message; only a chat's own transcript can. */
+  onSendQueued?: (messageId: StoreId.Message) => void;
   /** Takes a queued message back into the reply box; only a chat's own transcript can. */
   onUndoSend?: (messageId: StoreId.Message) => void;
   /** The message waiting for another computer to answer, which Undo send takes back too. */

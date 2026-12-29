@@ -4,7 +4,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { type ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { AppMenuButton } from "./app-menu";
+import { AppContextMenu, AppMenuButton } from "./app-menu";
 
 /** What each mutation the menu ran was sent, by route. */
 const calls = vi.hoisted(() => ({ mutated: vi.fn() }));
@@ -134,6 +134,28 @@ describe("Rename App…", () => {
       name: "Hacker News",
       slug: "ycombinator",
     });
+  });
+});
+
+describe("a tile that stands for several accounts", () => {
+  it("offers nothing that acts on one of them", async () => {
+    const app = { ...SITE, name: "Gmail", service: "gmail", slug: "gmail" };
+    renderWithProviders(
+      <AppContextMenu
+        app={app}
+        name={app.name}
+        onManage={() => undefined}
+        opens={[]}
+        scope="service"
+      >
+        <button type="button">Gmail</button>
+      </AppContextMenu>,
+    );
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Gmail" }));
+    await settle();
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["Manage", "Connect Another Account"]);
   });
 });
 

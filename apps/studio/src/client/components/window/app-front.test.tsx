@@ -185,6 +185,7 @@ describe("a service with several accounts", () => {
     expect(await screen.findByText("sam@acme.co")).toBeTruthy();
     expect(screen.getByText("sam.lee@gmail.com")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open Gmail" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More for Gmail" })).toBeNull();
     const opens = screen.getAllByRole("button", { name: "Open" });
     expect(opens).toHaveLength(2);
 

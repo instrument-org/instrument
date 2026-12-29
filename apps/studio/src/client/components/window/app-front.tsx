@@ -541,7 +541,9 @@ export function AppFront({
                 Open {name}
               </Button>
             ) : null}
-            {app ? (
+            {/* Of several accounts, each has its own menu on its row, and
+              this one would act on the first alone. */}
+            {app && !isSeveral ? (
               <AppMenuButton
                 app={app}
                 name={name}

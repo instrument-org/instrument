@@ -4,9 +4,16 @@ import {
   PopoverContent,
 } from "@/client/components/ui/popover";
 import { Button } from "@/client/components/ui/button";
+import { cn } from "@/client/lib/utils";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 
 /** A box on screen, in on-screen px, as `getBoundingClientRect` reads it. */
@@ -76,21 +83,25 @@ export function CoachRing({ box }: { box: Box }) {
 
 /**
  * How long a coach mark waits for what it points at before it goes on as
- * its button would: a step with nothing on screen to point at (an
- * extension's side panel in place of the app's, say) has no button to press.
+ * its button would, or as `onMissing` says: a step with nothing on screen to
+ * point at (an extension's side panel in place of the app's, say) has no
+ * button to press.
  */
 const MISSING_TARGET_MS = 2000;
 
 /**
  * One step of an upgrade introduction: an even teal ring around part of the
  * window, the window left as it is under it, and a card beside it with a
- * picture, what the part is for, and the one way on. Neither Escape nor a
- * click elsewhere puts it away.
+ * picture where it has one, what the part is for, and the way on. Neither
+ * Escape nor a click elsewhere puts it away.
  */
 export function CoachMark({
   action,
   children,
+  dismiss,
   find,
+  keepsCaret = false,
+  onMissing,
   picture,
   side,
   step,
@@ -99,24 +110,52 @@ export function CoachMark({
   /** The button that goes on, and what it does. */
   action: { label: string; onClick: () => void };
   children: ReactNode;
+  /** The quieter button beside `action`, for one that does more than go on. */
+  dismiss?: { label: string; onClick: () => void };
   /** What the mark points at, found fresh each frame. */
   find: () => Box | undefined;
-  picture: ReactNode;
+  /** Leaves the caret where it is, for a mark that can come up while the person types. */
+  keepsCaret?: boolean;
+  /**
+   * What happens in place of `action` once there has been nothing to point
+   * at for `MISSING_TARGET_MS`, and whether the mark was on screen before.
+   */
+  onMissing?: (wasShown: boolean) => void;
+  picture?: ReactNode;
   side: "left" | "right";
-  /** Which step this is of how many. */
-  step: { at: number; of: number };
+  /** Which step this is of how many, for one of several. */
+  step?: { at: number; of: number };
   title: string;
 }) {
   const box = useTargetBox(find);
   const isMissing = box === undefined;
-  const goOn = useEffectEvent(action.onClick);
+  const wasShown = useRef(false);
+  const goOn = useEffectEvent(() => {
+    if (onMissing) {
+      onMissing(wasShown.current);
+    } else {
+      action.onClick();
+    }
+  });
   useEffect(() => {
     if (!isMissing) {
+      wasShown.current = true;
       return;
     }
-    const timer = setTimeout(goOn, MISSING_TARGET_MS);
+    // Timed only while the window is in sight: hidden, it draws no frames,
+    // so what the mark points at can't be found.
+    let timer: number | undefined;
+    const time = () => {
+      window.clearTimeout(timer);
+      if (document.visibilityState === "visible") {
+        timer = window.setTimeout(goOn, MISSING_TARGET_MS);
+      }
+    };
+    time();
+    document.addEventListener("visibilitychange", time);
     return () => {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", time);
     };
   }, [isMissing]);
   if (!box) {
@@ -150,6 +189,11 @@ export function CoachMark({
           onInteractOutside={(event) => {
             event.preventDefault();
           }}
+          onOpenAutoFocus={(event) => {
+            if (keepsCaret) {
+              event.preventDefault();
+            }
+          }}
           side={side}
           sideOffset={14}
           updatePositionStrategy="always"
@@ -173,18 +217,36 @@ export function CoachMark({
             </svg>
           </PopoverPrimitive.Arrow>
           <div className="pointer-events-none absolute inset-x-0 top-0 h-44 rounded-t-2xl bg-[radial-gradient(ellipse_70%_70%_at_50%_0%,var(--color-setup-glow)_0%,transparent_74%)]" />
-          <div className="relative flex justify-center pt-7 pb-6">
-            {picture}
-          </div>
-          <div className="relative px-4 pb-4">
+          {picture !== undefined && (
+            <div className="relative flex justify-center pt-7 pb-6">
+              {picture}
+            </div>
+          )}
+          <div
+            className={cn(
+              "relative px-4 pb-4",
+              picture === undefined && "pt-4",
+            )}
+          >
             <h2 className="text-[15px] leading-6 font-semibold">{title}</h2>
             <p className="mt-1 text-[13px] leading-5 text-pretty text-muted-foreground">
               {children}
             </p>
-            <div className="mt-4 flex items-center">
-              <span className="flex-1 text-xs text-muted-foreground tabular-nums">
-                {step.at} of {step.of}
-              </span>
+            <div className="mt-4 flex items-center justify-end gap-2">
+              {step && (
+                <span className="flex-1 text-xs text-muted-foreground tabular-nums">
+                  {step.at} of {step.of}
+                </span>
+              )}
+              {dismiss && (
+                <Button
+                  onClick={dismiss.onClick}
+                  size="sm"
+                  variant="ghost-muted"
+                >
+                  {dismiss.label}
+                </Button>
+              )}
               <Button onClick={action.onClick} size="sm" variant="brand">
                 {action.label}
               </Button>

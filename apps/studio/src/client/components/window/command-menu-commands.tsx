@@ -9,6 +9,7 @@ import { getGuest } from "@/client/lib/browser-pool";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { STOP_CHAT } from "@/shared/shortcut-guide";
+import { type UpgradeIntroId } from "@/shared/upgrade-intros";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { browserTargetOf } from "@instrument-org/workspace/client";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
@@ -33,6 +34,7 @@ import { ExportIcon } from "@phosphor-icons/react/Export";
 import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
 import { useSidePanel } from "./side-panel-state";
 import { SquareSplitHorizontalIcon } from "@phosphor-icons/react/SquareSplitHorizontal";
+import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { StopIcon } from "@phosphor-icons/react/Stop";
 import { XIcon } from "@phosphor-icons/react/X";
 import { XSquareIcon } from "@phosphor-icons/react/XSquare";
@@ -73,6 +75,12 @@ export type ScopedCommand = TabAction & {
 };
 
 const ICON = "size-4";
+
+function replayIntro(id: UpgradeIntroId) {
+  rpcClient.upgradeIntros.replay.call({ id }).catch((error: unknown) => {
+    toast.error("Couldn’t show the introduction", { cause: error });
+  });
+}
 
 /**
  * The commands the tab strip, the sidebar's group menu, a page's ⋮ and the
@@ -205,7 +213,7 @@ export function useMenuCommands({
           },
         ]
       : []),
-    // The introduction someone coming from 2.0 sees, again, in this window.
+    // The introductions someone coming from 2.0 and from 3.1 sees, again, in this window.
     ...(developerMode
       ? [
           {
@@ -213,13 +221,15 @@ export function useMenuCommands({
             id: "show-upgrade-introduction",
             label: "Show Upgrade Introduction",
             run: () => {
-              rpcClient.upgradeIntros.replay
-                .call({ id: "tab-groups" })
-                .catch((error: unknown) => {
-                  toast.error("Couldn’t show the upgrade introduction", {
-                    cause: error,
-                  });
-                });
+              replayIntro("tab-groups");
+            },
+          },
+          {
+            icon: <ClockIcon className={ICON} />,
+            id: "show-scheduled-chats-introduction",
+            label: "Show Scheduled Chats Introduction",
+            run: () => {
+              replayIntro("scheduled-chats");
             },
           },
         ]

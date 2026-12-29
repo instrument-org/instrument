@@ -2662,8 +2662,9 @@ function madeImage(part: TranscriptPart) {
 }
 
 /**
- * The button to the end, with a question mark for a question the chat waits
- * on, an exclamation mark for a reply that stopped short, or a green dot for a reply that landed since the reader was last there.
+ * The button to the end, with the chat's dot in its edge: for a question the
+ * chat waits on, a reply that stopped short, or a reply that landed since the
+ * reader was last there.
  * It spins while the chat works or one of its tasks does, whose card or line
  * is at the end.
  */
@@ -2687,11 +2688,10 @@ function JumpToLatest({
   });
   return (
     <MessageScrollerButton
-      badge={badge}
       busy={busy || isTaskWorking}
       // A slide counts as room left to scroll while it runs.
       className="pointer-events-auto group-data-sliding/message-scroller:opacity-0"
-      unseen={hasUnseen}
+      dot={badge ?? (hasUnseen ? "unread" : undefined)}
     />
   );
 }

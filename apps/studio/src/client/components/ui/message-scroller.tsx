@@ -1,6 +1,5 @@
-import { type ChatBadge } from "@/shared/chat-need";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
-import { useDotArrival } from "@/client/hooks/use-dot-arrival";
+import { type DotTone, IconDot } from "@/client/components/icons/icon-with-dot";
 import { cn } from "@/client/lib/utils";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import * as React from "react";
@@ -225,50 +224,34 @@ function MessageScroller({
 // self-disables (inert, hidden) when there is nothing to scroll toward. `busy`
 // rings the button with a spinner, so a reader scrolled away from the end can
 // see that content is still arriving there; the caret stays put underneath it,
-// since the button does the same thing either way. `badge` puts an amber
-// question mark on its corner, for a question down there that the work is
-// stopped on, or a red exclamation mark, for a reply down there that stopped
-// short. `unseen` puts the green dot of an unread chat there, for a reply
-// that landed out of view; the badge goes over it.
+// since the button does the same thing either way. `dot` puts a chat's own dot
+// in its edge, in the color the chat's icon has it.
 function MessageScrollerButton({
-  badge,
   busy = false,
   children,
   className,
   direction = "end",
+  dot,
   onClick,
-  unseen = false,
   ...props
 }: React.ComponentProps<typeof Button> & {
-  badge?: ChatBadge | undefined;
   busy?: boolean;
   direction?: "end" | "start";
-  unseen?: boolean;
+  dot?: DotTone | undefined;
 }) {
   const owner = useScrollOwner();
   const scrollable = useMessageScrollerScrollable();
   const isActive = direction === "start" ? scrollable.start : scrollable.end;
-  // Springs in the badge as its question or its stop arrives, and the dot as
-  // its reply does.
-  const { dotRef } = useDotArrival(badge !== undefined);
-  const { dotRef: unseenRef } = useDotArrival(unseen && badge === undefined);
   return (
     <Button
       className={cn(
-        "relative rounded-full bg-background hover:bg-background/90 data-[active=false]:pointer-events-none data-[active=false]:opacity-0",
-        // Opaque in dark too, over the secondary variant's translucent fill
-        // and its inner hairline: the transcript scrolls under this button.
-        "dark:bg-gray-800 dark:inset-ring-0 dark:hover:bg-gray-800",
+        // Its fill and hairline are `ButtonOutline`'s, which has room for the
+        // dot, so the variant's own are off.
+        "relative rounded-full bg-transparent bg-none! inset-ring-0 data-[active=false]:pointer-events-none data-[active=false]:opacity-0 dark:bg-transparent dark:inset-ring-0",
         // Spelled as a variable so `cn` knows it for a shadow and drops the
         // button's own `shadow-xs`, whose translucent rings would otherwise
-        // sit outside the edge below.
-        "shadow-(--shadow-lg-soft)",
-        // The elevation hairline, mixed to an opaque color rather than drawn
-        // translucent: the button floats over the transcript, and a see-through
-        // edge shows every line scrolling under it. The busy spinner draws
-        // over this same pixel, so its faint track and the fading tail of its
-        // arc land on the hairline rather than on the transcript.
-        "ring-1 ring-[color-mix(in_oklab,var(--foreground)_6%,var(--background))] dark:ring-[color-mix(in_oklab,var(--foreground)_11%,var(--background))]",
+        // sit outside the edge. It falls below the button, clear of the notch.
+        "shadow-(--shadow-lg-soft) dark:shadow-(--shadow-lg-soft)",
         className,
       )}
       data-active={isActive ? "true" : "false"}
@@ -292,50 +275,95 @@ function MessageScrollerButton({
       variant="secondary"
       {...props}
     >
+      <ButtonOutline isNotched={dot !== undefined} />
       {children ?? (
         <>
           <CaretDownIcon
-            className={cn("size-3", direction === "start" && "rotate-180")}
+            className={cn(
+              "relative size-3",
+              direction === "start" && "rotate-180",
+            )}
             weight="bold"
           />
           {busy ? (
             // The ring's outer edge is its box's edge, so overhanging the
             // button by the hairline's 1px lands it exactly where the
-            // elevation ring sits at rest.
-            <Spinner
-              className="pointer-events-none absolute -inset-px size-auto text-muted-foreground"
-              delay={0}
-              thickness={1.5}
-            />
-          ) : null}
-          {badge ? (
-            // Its edge is as wide as the button's own, and the shadow lifts it
-            // off the button, whose fill is the color of that edge.
+            // elevation ring sits at rest. It passes behind a dot, with the
+            // notch's gap around it.
             <span
-              aria-hidden
-              className={cn(
-                "pointer-events-none absolute -top-1 -right-1 grid size-4 place-items-center rounded-full text-[10px] leading-none font-bold text-white shadow-(--shadow-badge) ring-1 ring-background",
-                badge === "asking" ? "bg-warning-500" : "bg-destructive",
-              )}
-              data-scroll-badge={badge}
-              ref={dotRef}
+              className="pointer-events-none absolute -inset-px"
+              style={dot && { maskImage: NOTCH_CLEARING }}
             >
-              {badge === "asking" ? "?" : "!"}
+              <Spinner
+                className="size-full text-muted-foreground"
+                delay={0}
+                thickness={1.5}
+              />
             </span>
-          ) : unseen ? (
-            <span
-              aria-hidden
-              className="pointer-events-none absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-brand-500 shadow-(--shadow-badge) ring-1 ring-background"
-              data-unseen-reply=""
-              ref={unseenRef}
-            />
           ) : null}
+          <span className="pointer-events-none absolute top-[1.6px] left-3 size-[18px]">
+            <IconDot dot={dot} />
+          </span>
           <span className="sr-only">
             {direction === "end" ? "Scroll to latest" : "Scroll to start"}
           </span>
         </>
       )}
     </Button>
+  );
+}
+
+/**
+ * The scroll button's outline, in its own px: a circle on its hairline, and
+ * the same circle with a notch around the dot, 2px clear of it. Both have the
+ * same commands, so the browser can ease one into the other.
+ */
+const OUTLINE = {
+  notched:
+    "M31.85,11.41A16.5,16.5,0,1,1,20.59,0.15C21.44,0.4,21.85,1.35,21.44,2.14C20.2,4.55,20.66,7.5,22.58,9.42C24.5,11.34,27.45,11.8,29.86,10.56C30.65,10.15,31.6,10.56,31.85,11.41Z",
+  whole:
+    "M31.85,11.41A16.5,16.5,0,1,1,20.59,0.15C21.39,0.38,22.17,0.67,22.92,1.02C24.69,1.84,26.29,2.96,27.67,4.33C29.04,5.71,30.16,7.31,30.98,9.08C31.33,9.83,31.62,10.61,31.85,11.41Z",
+};
+
+/** The notch in the busy ring, whose box is 1px larger than the button. */
+const NOTCH_CLEARING =
+  "radial-gradient(circle at 28px 6px, transparent 6px, black 6.5px)";
+
+/**
+ * The button's fill and its elevation hairline, drawn rather than styled so
+ * its edge can make room for a dot. Both are opaque, as the transcript scrolls
+ * under the button. A second path is the veil a hover or a press puts over it
+ * (`button-press`).
+ */
+function ButtonOutline({ isNotched }: { isNotched: boolean }) {
+  const d = isNotched ? OUTLINE.notched : OUTLINE.whole;
+  const ease =
+    "transition-[d] duration-300 ease-out motion-reduce:transition-none";
+  return (
+    <svg
+      aria-hidden
+      className="absolute inset-0 size-full overflow-visible"
+      viewBox="0 0 32 32"
+    >
+      {/* The page's color in the gap around the dot, so no words show there. */}
+      <circle
+        className={cn(
+          "fill-background transition-[r] duration-300 ease-out motion-reduce:transition-none",
+          isNotched ? "[r:6px]" : "[r:0]",
+        )}
+        cx="27"
+        cy="5"
+      />
+      <path
+        className={cn(
+          "fill-background stroke-[color-mix(in_oklab,var(--foreground)_6%,var(--background))] dark:fill-gray-800 dark:stroke-[color-mix(in_oklab,var(--foreground)_11%,var(--background))]",
+          ease,
+        )}
+        d={d}
+        strokeWidth="1"
+      />
+      <path className={cn("fill-(--button-veil,transparent)", ease)} d={d} />
+    </svg>
   );
 }
 

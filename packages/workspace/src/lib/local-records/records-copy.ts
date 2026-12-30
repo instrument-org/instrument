@@ -154,6 +154,12 @@ export interface CopiedLayout {
    * groups at once (`unlistedDir`).
    */
   followsRemoval?: boolean;
+  /**
+   * Whether lines of one of this device's files that the folder was never
+   * sent, given with the file's first line, keep a group the folder no
+   * longer lists: the group is then sent again whole.
+   */
+  staysFor?(name: string, first: Uint8Array, unsent: Uint8Array): boolean;
 }
 
 /** A folder per device, this device's own the one it writes in: `.instrument/devices/`. */
@@ -1990,8 +1996,46 @@ export class RecordsCopy implements DevicesCopy {
       return;
     }
     for (const group of gone) {
-      await this.#moveAside(group);
+      if (await this.#staysForUnsent(group)) {
+        await this.#putBackRemoved(group);
+        await this.#sendLacking(group);
+      } else {
+        await this.#moveAside(group);
+      }
     }
+  }
+
+  /** Whether a group in the local copy has a line this device never sent that keeps it (`staysFor`). */
+  async #staysForUnsent(group: string): Promise<boolean> {
+    if (!this.#layout.staysFor) {
+      return false;
+    }
+    for (const name of (await filesUnder(path.join(this.localDir, group))) ??
+      []) {
+      const file = path.posix.join(group, name);
+      const found = this.#kindOf(file);
+      if (
+        !found ||
+        (found.kind.mode ?? "lines") !== "lines" ||
+        !this.#isOwnFile(found.group, found.kind, found.name)
+      ) {
+        continue;
+      }
+      const mine = await readIfThere(path.join(this.localDir, file));
+      if (mine === undefined) {
+        continue;
+      }
+      const lines = wholeLines(mine);
+      const unsent = lines.subarray(this.#positions.get(file)?.size ?? 0);
+      const first = lines.subarray(0, lines.indexOf(NEWLINE) + 1);
+      if (
+        unsent.length > 0 &&
+        this.#layout.staysFor(found.name, first, unsent)
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Whether the folder stopped listing a group along with most of the others, and has not listed it since. */

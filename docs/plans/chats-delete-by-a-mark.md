@@ -145,7 +145,7 @@ A list of purged ids alone, or one that forgets after a year, would lose a reply
 An older build cannot be taught, so while one is in use:
 
 - **It replies in a deleted chat while offline and comes back after the removal.** It follows the folder's absence and moves its copy, reply included, to its own `removed/`, which it empties after 30 days. Updating it within that time brings the chat back (Migration). Otherwise the reply is lost.
-- **It deletes its own way**, by taking the folder out, which says nothing about what it had read. A newer build follows that as today, moving its copy to `removed/`. Where the copy is also deleted by a mark that had read all of it, as when both computers delete the chat at about the same time, the newer build removes it from there for good (`removeSetAside`), with its work folder.
+- **It deletes its own way**, by taking the folder out, which says nothing about what it had read. A newer build follows that, moving its copy to `removed/`, unless it has a message or an undo it never sent, which sends the chat whole again. Where the copy is also deleted by a mark that had read all of it, as when both computers delete the chat at about the same time, the newer build removes it from there for good (`removeSetAside`), with its work folder.
 
 These hold for every build:
 
@@ -156,9 +156,9 @@ These hold for every build:
 
 ## A folder an older build took away
 
-Not built. Replaces `removed/` and the copier's following of absences. A chat this computer had in step whose folder is gone, with no `purged` entry, is a delete made by an older build, with nothing said of what it had read.
+Only the first rule below is built. The rest replaces `removed/` and the copier's following of absences. A chat this computer had in step whose folder is gone, with no `purged` entry, is a delete made by an older build, with nothing said of what it had read.
 
-- Where the local copy has a message or an undo never sent, the copier sends the chat whole instead.
+- **Built.** Where the local copy has a message of the person's or an undo never sent, in the chat's own session, the copier sends the chat whole instead (`staysFor` in `chat-files.ts`).
 - Otherwise the chat leaves the lists at once and is kept for 30 days, in case the older build's own Undo or Finder's Put Back brings the folder back, and then goes by `removeChatFolders`. No `purged` entry is written: with one, that Put Back would be cleared away again.
 - A workspace folder that is missing or not signed in is not a chat gone, as the copier already tells apart.
 

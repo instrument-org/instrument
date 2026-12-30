@@ -20,7 +20,15 @@ import { openWorkspaceDb } from "../workspace-db";
 import { settingsFileName } from "../records/file-names";
 import { foldChatInFolder } from "../records/fold-folder";
 import { recordLine } from "../records/record";
-import { DEVICE_A, DEVICE_B, header, sessionId } from "../records/test-records";
+import {
+  DEVICE_A,
+  DEVICE_B,
+  header,
+  messageId,
+  messageRecord,
+  sessionId,
+  userMessage,
+} from "../records/test-records";
 import { openSyncedStore } from "../synced-store/synced-store";
 import { syncedLine } from "../synced-store/synced-record";
 import {
@@ -1103,6 +1111,71 @@ describe("the copier, through main's client", () => {
     write(dataDir("chats", CHAT, theirs), theirLine);
     await copier()?.chats.takeIn(chatKinds(DEVICE_A));
     expect(read(path.join(local().chatsDir, CHAT, theirs))).toBe(theirLine);
+  });
+
+  it("sends a chat whole again where another device took it out of the folder before a message written here was sent", async () => {
+    const mine = `${sessionId(1)}.${DEVICE_A}.jsonl`;
+    const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;
+    const theirLine = recordLine(
+      header(0, { device: DEVICE_B, id: sessionId(2) }),
+    );
+    const reply = recordLine(
+      messageRecord(
+        1,
+        userMessage(sessionId(1), messageId(1), new Date(T0 + 1000)),
+      ),
+    );
+    write(dataDir("chats", CHAT, theirs), theirLine);
+    write(dataDir("chats", "2026-12-01-another-chat-2abc", theirs), theirLine);
+    write(path.join(local().chatsDir, CHAT, mine), logLine(0));
+    const { client, copier } = copierAndClient();
+    await client.settled();
+
+    fs.appendFileSync(path.join(local().chatsDir, CHAT, mine), reply);
+    fs.rmSync(dataDir("chats", CHAT), { recursive: true });
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    await client.settled();
+
+    expect(read(path.join(local().chatsDir, CHAT, mine))).toBe(
+      logLine(0) + reply,
+    );
+    expect(read(dataDir("chats", CHAT, mine))).toBe(logLine(0) + reply);
+    expect(read(dataDir("chats", CHAT, theirs))).toBe(theirLine);
+  });
+
+  it("follows another device's trash of a chat whose only unsent message is one its task was given", async () => {
+    const task = `${sessionId(3)}.${DEVICE_A}.jsonl`;
+    const begun = recordLine(
+      header(0, {
+        device: DEVICE_A,
+        id: sessionId(3),
+        parent: sessionId(1),
+      }),
+    );
+    write(dataDir("chats", "2026-12-01-another-chat-2abc", task), begun);
+    write(
+      path.join(local().chatsDir, CHAT, `${sessionId(1)}.${DEVICE_A}.jsonl`),
+      logLine(0),
+    );
+    write(path.join(local().chatsDir, CHAT, task), begun);
+    const { client, copier } = copierAndClient();
+    await client.settled();
+
+    fs.appendFileSync(
+      path.join(local().chatsDir, CHAT, task),
+      recordLine(
+        messageRecord(
+          1,
+          userMessage(sessionId(3), messageId(1), new Date(T0 + 1000)),
+        ),
+      ),
+    );
+    fs.rmSync(dataDir("chats", CHAT), { recursive: true });
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    await client.settled();
+
+    expect(fs.existsSync(path.join(local().chatsDir, CHAT))).toBe(false);
+    expect(fs.existsSync(dataDir("chats", CHAT))).toBe(false);
   });
 
   it("keeps the lines this device had not sent of a chat another device trashed, and sends them once it is put back", async () => {

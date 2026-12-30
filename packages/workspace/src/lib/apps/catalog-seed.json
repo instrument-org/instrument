@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-28T23:11:15.000Z",
-  "entriesHash": "8b85419fd70be56e",
+  "revision": "2026-12-30T14:37:08.000Z",
+  "entriesHash": "b69f2d73cfe43d9c",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -35134,7 +35134,7 @@
         "com.tinyspeck.slackmacgap"
       ],
       "docsUrl": "https://docs.slack.dev",
-      "home": "https://app.slack.com",
+      "home": "https://app.slack.com/client",
       "category": "mail",
       "tier": "featured",
       "rank": 3,

@@ -117,7 +117,7 @@ export function launchWithChannel(
           file: "/bin/sh",
         }
       : launch,
-    spawnEnv: spawned.kind === "mxc" ? env : launchEnv,
+    spawnEnv: spawned.kind === "mxc" ? env : launch.env,
     stderrJoined,
     ...(handOver?.tokenLine && { tokenLine: handOver.tokenLine }),
   };

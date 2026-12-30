@@ -64,7 +64,7 @@ export function execaNodeForChat<
     ...options,
     cwd: workingDir,
     extendEnv: false,
-    env,
+    env: launch.env,
     stdin: options.input === undefined ? (options.stdin ?? "ignore") : "pipe",
     // Ensures callers can use stderr and stdout without null check
   } as unknown as OptionsType & {

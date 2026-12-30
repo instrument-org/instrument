@@ -59,6 +59,7 @@ import {
   tabNewsNote,
 } from "./agent-browser-tab-news";
 import { report } from "../reporter";
+import { browserStartEnv } from "../startup-variables";
 import {
   hostPathOf,
   type ReachedPath,
@@ -1306,7 +1307,7 @@ export function createAgentBrowserCommand({
     const agentBrowserStateDir = screenshotDir;
 
     const spawnEnv = {
-      ...env,
+      ...browserStartEnv(env),
       // Null out env-var equivalents of harness-owned and connection flags so
       // the user shell can't bypass flag policy. Connection targeting must
       // arrive as CLI flags, where they are refused.

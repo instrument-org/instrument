@@ -817,11 +817,16 @@ describe("launchNative", () => {
           args: ["-p", "x", "/bin/ls"],
           file: "/usr/bin/sandbox-exec",
           kind: "sandboxed",
+          programAt: 2,
           reach,
         },
-        { env: {} },
+        { env: { TZ: "UTC" } },
       ),
-    ).toEqual({ args: ["-p", "x", "/bin/ls"], file: "/usr/bin/sandbox-exec" });
+    ).toEqual({
+      args: ["-p", "x", "/bin/ls"],
+      env: { TZ: "UTC" },
+      file: "/usr/bin/sandbox-exec",
+    });
   });
 
   it("hands the launcher the request with the working folder and environment", () => {

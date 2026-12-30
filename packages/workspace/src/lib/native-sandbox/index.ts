@@ -13,6 +13,7 @@ import { holdInPlace, movablePlaces } from "./held-folders";
 import { type MxcCommand, mxcLaunch, mxcPolicyFor, mxcState } from "./mxc";
 import { recordProgramStart } from "../shell-commands/command-runs";
 import { PERMISSIONS_UNREAD } from "../permissions/permissions-file";
+import { splitStartupVariables } from "../startup-variables";
 import { currentReach, type NativeReach } from "./reach";
 import { seatbeltAvailable, seatbeltCommand, seatbeltState } from "./seatbelt";
 
@@ -149,7 +150,14 @@ export type WrappedCommand =
        */
       unheld?: NativeReach;
     }
-  | { args: string[]; file: string; kind: "sandboxed"; reach: NativeReach }
+  | {
+      args: string[];
+      file: string;
+      kind: "sandboxed";
+      /** Where in `args` the program is, its own arguments after it. */
+      programAt: number;
+      reach: NativeReach;
+    }
   | (MxcCommand & { kind: "mxc"; reach: NativeReach });
 
 /**
@@ -207,7 +215,7 @@ function wrap(
   }
   const seatbelt = seatbeltState();
   if (seatbelt === "works") {
-    return { ...seatbeltCommand(reach, file, args), kind: "sandboxed", reach };
+    return sandboxed(seatbeltCommand(reach, file, args), args, reach);
   }
   const bwrap = bwrapState();
   const mxc = mxcState();
@@ -232,11 +240,7 @@ function wrap(
     };
   }
   if (bwrap === "works") {
-    return {
-      ...bwrapCommand(reach, file, args, passFd),
-      kind: "sandboxed",
-      reach,
-    };
+    return sandboxed(bwrapCommand(reach, file, args, passFd), args, reach);
   }
   if (!runsAnyway) {
     throw new NativeSandboxUnavailableError(file);
@@ -244,8 +248,46 @@ function wrap(
   return unwrapped;
 }
 
+/** A command held by its arguments, which end in the program and `args`. */
+function sandboxed(
+  command: { args: string[]; file: string },
+  args: readonly string[],
+  reach: NativeReach,
+): WrappedCommand {
+  return {
+    ...command,
+    kind: "sandboxed",
+    programAt: command.args.length - args.length - 1,
+    reach,
+  };
+}
+
 /**
- * The program and arguments to spawn for what `wrapNativeCommand` returned:
+ * Starts Seatbelt's or bubblewrap's launcher without the variables that
+ * change how a program starts (`startup-variables.ts`), since it runs before
+ * there is a sandbox, and has `env` give them to the program inside it.
+ */
+function launchSandboxed(
+  { args, file, programAt }: WrappedCommand & { kind: "sandboxed" },
+  env: Record<string, string | undefined>,
+) {
+  const { held, rest } = splitStartupVariables(env);
+  const given = Object.entries(held).map(([name, value]) => `${name}=${value}`);
+  return {
+    args:
+      given.length === 0 ||
+      // `env` reads a leading `NAME=VALUE` as a variable, not a program.
+      args[programAt]?.includes("=")
+        ? args
+        : args.toSpliced(programAt, 0, "/usr/bin/env", ...given),
+    env: rest,
+    file,
+  };
+}
+
+/**
+ * The program, arguments and environment to spawn for what
+ * `wrapNativeCommand` returned:
  * for a command held under MXC, the launcher with its request, built now
  * that the working folder and environment are known. Every caller that
  * spawns what `wrapNativeCommand` returned goes through this.
@@ -259,10 +301,21 @@ export function launchNative(
     privateRequest?: true;
     windowsVerbatimArguments?: boolean;
   },
-): { args: string[]; file: string; request?: string } {
-  return spawned.kind === "mxc"
-    ? mxcLaunch(spawned, context)
-    : { args: spawned.args, file: spawned.file };
+): {
+  args: string[];
+  env: Record<string, string | undefined>;
+  file: string;
+  request?: string;
+} {
+  if (spawned.kind === "sandboxed") {
+    return launchSandboxed(spawned, context.env);
+  }
+  return {
+    ...(spawned.kind === "mxc"
+      ? mxcLaunch(spawned, context)
+      : { args: spawned.args, file: spawned.file }),
+    env: context.env,
+  };
 }
 
 /**

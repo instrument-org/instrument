@@ -889,6 +889,36 @@ describe.runIf(bwrapAvailable())("a wrapped command on this Linux", () => {
   );
 });
 
+it.runIf(seatbeltAvailable() || bwrapAvailable())(
+  "gives a program, and not the launcher, what changes how a program starts",
+  async () => {
+    const held = {
+      BASH_ENV: "/dummy",
+      LD_LIBRARY_PATH: "/dummy a=b",
+      PS4: "+ ",
+    };
+    const spawned = wrapNativeCommand(
+      "/usr/bin/env",
+      [],
+      reachOver(os.homedir(), []),
+    );
+    const launch = launchNative(spawned, {
+      env: { ...held, PATH: "/usr/bin:/bin", PROJECT: "jam" },
+    });
+    expect(launch.env).toEqual({ PATH: "/usr/bin:/bin", PROJECT: "jam" });
+    const { stdout } = await execa(launch.file, launch.args, {
+      env: launch.env,
+      extendEnv: false,
+    });
+    expect(stdout.split("\n")).toEqual(
+      expect.arrayContaining([
+        ...Object.entries(held).map(([name, value]) => `${name}=${value}`),
+        "PROJECT=jam",
+      ]),
+    );
+  },
+);
+
 describe.skipIf(onWindows)("bwrapCommand", () => {
   // bash sources ~/.bashrc for `-c` when stdin is a socket and SHLVL is
   // unset, as under the app, and `-p` does not stop it: every git call on

@@ -2389,6 +2389,30 @@ describe("agent-browser routing", () => {
     expect(await ranOnSession()).toStrictEqual([args]);
   });
 
+  it("starts without the variables that load code into a program", async () => {
+    const { env } = await spawnedWith(
+      ["open", "https://example.com"],
+      [
+        ["NODE_OPTIONS", "--title=dummy"],
+        ["LD_LIBRARY_PATH", "/dummy"],
+        ["DYLD_LIBRARY_PATH", "/dummy"],
+        ["BASH_ENV", "/dummy"],
+        ["HTTPS_PROXY", "http://127.0.0.1:9"],
+        ["PROJECT", "jam"],
+      ],
+    );
+
+    expect(Object.keys(env)).not.toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^(NODE_|LD_|DYLD_|BASH_ENV)/),
+      ]),
+    );
+    expect(env).toMatchObject({
+      HTTPS_PROXY: "http://127.0.0.1:9",
+      PROJECT: "jam",
+    });
+  });
+
   it("ignores connection env the agent exported into its shell", async () => {
     const { args, env } = await spawnedWith(
       ["open", "https://example.com"],

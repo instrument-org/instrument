@@ -241,7 +241,7 @@ beforeEach(() => {
 describe("an app with one connection and nothing to add", () => {
   it("reads as one with its site beside it", async () => {
     open(asana);
-    expect(await account()).toEqual(["Direct connection", "[More for Asana]"]);
+    expect(await account()).toEqual(["Connected", "[More for Asana]"]);
     await openConnections();
     expect(await said("Direct connection")).toEqual(["Connected · 42 tools"]);
     expect(await said("Website")).toEqual([
@@ -305,7 +305,7 @@ describe("an app with several connections", () => {
     ],
     [
       "the key saved on another computer alone",
-      ["Direct connection", "[More for Asana]"],
+      ["Connected", "[More for Asana]"],
       asana,
       {
         ...key,
@@ -324,7 +324,7 @@ describe("an app with several connections", () => {
     ],
     [
       "a key the person disconnected",
-      ["Direct connection", "[More for Asana]"],
+      ["Connected", "[More for Asana]"],
       asana,
       {
         ...key,
@@ -354,7 +354,7 @@ describe("an app with several connections", () => {
     ],
     [
       "a first key that never worked",
-      ["Direct connection", "[More for Asana]"],
+      ["Connected", "[More for Asana]"],
       asana,
       {
         ...key,

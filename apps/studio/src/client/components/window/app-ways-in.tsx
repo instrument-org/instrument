@@ -57,6 +57,14 @@ export function siteSignInHome(app: App): string | undefined {
 }
 
 /**
+ * Whether an account that connects directly has a site beside it with no
+ * sign-in recorded on this computer.
+ */
+export function hasSiteToSignInTo(app: App): boolean {
+  return hasSiteBeside(app) && siteSignInHome(app) !== undefined;
+}
+
+/**
  * An account's connections, each with what is believed of it on this
  * computer: its direct connection and its site, and where it has several or
  * one to add, a row for each (`AppConnections`). It closes for whatever a

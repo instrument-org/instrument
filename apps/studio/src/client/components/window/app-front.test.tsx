@@ -366,6 +366,154 @@ describe("a service with several accounts", () => {
   });
 });
 
+describe("a direct connection with the service's site beside it", () => {
+  const direct = {
+    ...gmail,
+    account: "sam@acme.co",
+    authKind: "oauth",
+    endpoint: "https://mcp.example.com/gmail",
+    type: "mcp",
+  };
+  const withSite = {
+    ...direct,
+    connection: {
+      ...direct.connection,
+      site: { at: 2, by: "person", state: "signed-in" },
+    },
+  };
+  const other = {
+    ...direct,
+    account: "sam.lee@gmail.com",
+    home: personal.home,
+    slug: "gmail-2",
+  };
+  const show = (apps: object[]) => {
+    const { onToApps, openPage, wrap } = setUp(apps);
+    const { queryClient, store } = renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+    return { openPage, queryClient, store };
+  };
+  const offer = () =>
+    screen.findByRole("button", { name: /^Sign in to the website/ });
+
+  it("reads as connected, with the site opened from the menu and offered at the foot", async () => {
+    const { openPage } = show([direct]);
+
+    expect((await offer()).textContent).toBe(
+      "Sign in to the websiteOptional, to open Gmail in Instrument",
+    );
+    expect(screen.getByText("Connected")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open Gmail" })).toBeNull();
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "More for Gmail" }), {
+      key: "Enter",
+    });
+    await screen.findByRole("menuitem", { name: "Open Gmail" });
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["Open Gmail", "Check Connection", "Remove…"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Open Gmail" }));
+    expect(openPage).toHaveBeenCalledWith(direct.home);
+  });
+
+  it("opens the site beside the page from the offer", async () => {
+    const { openPage } = show([direct]);
+
+    fireEvent.click(await offer());
+    expect(openPage).toHaveBeenCalledWith(direct.home, {
+      from: { kind: "besideTab", tab: PAGE_TAB },
+    });
+  });
+
+  it("waits on the row while the site is signed in to, until Cancel", async () => {
+    const { store } = show([direct]);
+    await offer();
+    act(() => {
+      store.set(seedWindowTabsAtom, {
+        activeByGroup: { g: "tab-site" },
+        groups: {},
+        tabs: [
+          {
+            group: "g",
+            id: "tab-site",
+            kind: "page",
+            openedAt: 1,
+            signIn: { slug: "gmail" },
+          },
+        ],
+      });
+    });
+
+    expect(
+      await screen.findByText("Sign in on the Gmail page that opened"),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: /^Sign in to the website/ }),
+    ).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await offer()).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+  });
+
+  it("has Open in the head once the site is signed in to", async () => {
+    const { queryClient } = show([direct]);
+    await offer();
+
+    setApps(queryClient, [withSite]);
+
+    expect(
+      await screen.findByRole("button", { name: "Open Gmail" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Direct connection and website")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: /^Sign in to the website/ }),
+    ).toBeNull();
+  });
+
+  it("opens only the account signed in to the site, and names the other in the offer", async () => {
+    const { openPage } = show([withSite, other]);
+
+    expect((await offer()).textContent).toBe(
+      "Sign in to the websiteFor sam.lee@gmail.com",
+    );
+    const opens = screen.getAllByRole("button", { name: "Open" });
+    expect(opens).toHaveLength(1);
+    fireEvent.click(opens[0] as HTMLElement);
+    expect(openPage).toHaveBeenCalledWith(withSite.home);
+  });
+
+  it("asks which account's site, with several to sign in to", async () => {
+    const { openPage } = show([direct, other]);
+
+    fireEvent.keyDown(await offer(), { key: "Enter" });
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: /sam\.lee@gmail\.com$/ }),
+    );
+    expect(openPage).toHaveBeenCalledWith(other.home, {
+      from: { kind: "besideTab", tab: PAGE_TAB },
+    });
+  });
+
+  it("offers no site while the direct connection is signed out", async () => {
+    show([
+      {
+        ...direct,
+        connection: { status: "needs-sign-in", updatedAt: 1 },
+        status: "needs-sign-in",
+      },
+      { ...withSite, slug: "gmail-2", account: other.account },
+    ]);
+
+    expect(await screen.findByText("Signed out")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: /^Sign in to the website/ }),
+    ).toBeNull();
+  });
+});
+
 describe("a service's command line", () => {
   const commandLine = {
     ...gmail,

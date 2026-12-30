@@ -7,7 +7,7 @@ import { isToolPart } from "../is-tool-part";
 import { type DeviceId } from "./device-id";
 import {
   type Places,
-  turnDuring,
+  turnFinder,
   type TurnFound,
   type TurnSources,
 } from "./recorded-turns";
@@ -49,6 +49,7 @@ export function inferredTurns(
       sentKey(device, messages[places.get(message) ?? -1]),
     ),
   );
+  const turnDuring = turnFinder(recorded);
   // The devices whose newest turn so far is a recorded one.
   const onRecorded = new Set<DeviceId>();
   for (const [index, message] of messages.entries()) {
@@ -58,7 +59,7 @@ export function inferredTurns(
     }
     if (
       openers.has(sentKey(device, message)) ||
-      turnDuring(recorded, { at: message.metadata.createdAt, device })
+      turnDuring({ at: message.metadata.createdAt, device })
     ) {
       onRecorded.add(device);
       continue;

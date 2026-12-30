@@ -119,7 +119,7 @@ const askedTo = (id: string, device: string, n: number): Written => ({
   t: "deviceAsk",
 });
 
-function turnsIn(logs: { a?: Written[]; b?: Written[] }): SessionTurn[] {
+function foldOf(logs: { a?: Written[]; b?: Written[] }) {
   const files = [
     { device: DEVICE_A, written: logs.a ?? [] },
     { device: DEVICE_B, written: logs.b ?? [] },
@@ -134,11 +134,15 @@ function turnsIn(logs: { a?: Written[]; b?: Written[] }): SessionTurn[] {
     ),
     name: logFileName(SESSION, device),
   }));
-  return sessionTurns(foldChat(files), SESSION);
+  return foldChat(files);
+}
+
+function turnsIn(logs: Parameters<typeof foldOf>[0]): SessionTurn[] {
+  return sessionTurns(foldOf(logs), SESSION);
 }
 
 /** Each turn on a line: whose, of which message, where it stands, how it ended, how many replies. */
-function read(logs: Parameters<typeof turnsIn>[0]): string[] {
+function read(logs: Parameters<typeof foldOf>[0]): string[] {
   return turnsIn(logs).map(
     ({ device, ended: end, message, replies, standing }) =>
       [
@@ -206,6 +210,66 @@ describe("turns their devices wrote down", () => {
         b: [sent(3, 3), began(3, 4), replied(4, 5), ended(3, 7, "finished")],
       }),
     ).toEqual(["a 1 atWork +2", "b 3 over finished +1"]);
+  });
+
+  it("take a reply by the last begun by then, where the device's clock was set back", () => {
+    expect(
+      read({
+        a: [
+          sent(1, 60),
+          began(1, 61),
+          sent(2, 10),
+          began(2, 11),
+          replied(3, 90),
+          ended(2, 95, "finished"),
+        ],
+      }),
+    ).toEqual(["a 1 over cutOff +0", "a 2 over finished +1"]);
+  });
+
+  // Every record written reads every turn again, so a look at when
+  // each turn began for each message grows with the square of a chat's length.
+  it("have when they began read no more for more messages", () => {
+    let reads = 0;
+    class CountedDate extends Date {
+      override getTime() {
+        reads += 1;
+        return super.getTime();
+      }
+      override valueOf() {
+        reads += 1;
+        return super.valueOf();
+      }
+    }
+    const readsFor = (replies: number) => {
+      const turns = [1, 2, 3, 4];
+      const chat = foldOf({
+        a: turns.flatMap((n) => [
+          sent(n * 100, n * 100),
+          began(n * 100, n * 100 + 1),
+          ...Array.from({ length: replies }, (_, reply) =>
+            replied(n * 100 + reply + 1, n * 100 + reply + 2),
+          ),
+          ended(n * 100, n * 100 + 99, "finished"),
+        ]),
+      });
+      const counted = {
+        sessions: chat.sessions.map((session) => ({
+          ...session,
+          turnRecords: session.turnRecords?.map((record) =>
+            record.t === "turnBegan"
+              ? { ...record, at: new CountedDate(record.at) }
+              : record,
+          ),
+        })),
+      };
+      reads = 0;
+      expect(
+        sessionTurns(counted, SESSION).map((turn) => turn.replies.length),
+      ).toEqual(turns.map(() => replies));
+      return reads;
+    };
+    expect(readsFor(20)).toBe(readsFor(1));
   });
 
   it("are closed by the device's next one, where a crash left one open", () => {

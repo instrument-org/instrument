@@ -30,7 +30,9 @@ import {
   diskSizeText,
   type DiskSpace,
   diskSpaceOf,
+  driveOf,
   isLowOnSpace,
+  isNearlyOutOfSpace,
   isOutOfSpace,
 } from "@instrument-org/workspace/disk-space";
 import { type SandboxOff } from "@instrument-org/workspace/permissions";
@@ -349,7 +351,7 @@ export async function listNotices(now = Date.now()): Promise<BellNotice[]> {
     all.push(
       diskLow.full === undefined
         ? diskLowNotice(diskLow)
-        : diskFullNotice(diskLow.full.at),
+        : diskFullNotice(diskLow.full.at, diskLow.drive),
     );
   }
   if (startedOver) {
@@ -653,31 +655,39 @@ function startedOverNotice({
   };
 }
 
+/** What to call a disk: its drive on Windows, where there is often more than one. */
+function diskName(drive: string | undefined) {
+  return drive ? `${drive} drive` : "disk";
+}
+
 /**
- * A disk the app writes to is low on space. Only a dot on the ?, never a
- * toast: it says so once each time the disk runs low, and goes by itself once
- * there is room again. Its id carries when it ran low, so dismissing it holds
- * until then.
+ * A disk the app writes to is low on space. Only a dot on the ? until it is
+ * nearly full (`isNearlyOutOfSpace`), when it is a new notice that toasts, so
+ * having dismissed the first does not hide it. Each says so once each time the
+ * disk runs low, and goes by itself once there is room again: the id carries
+ * when it began, so dismissing it holds until then.
  */
 function diskLowNotice({
   at,
+  drive,
   free,
+  nearlyFull,
   total,
 }: NonNullable<NoticesStore["diskLow"]>): Omit<BellNotice, "seen"> {
   const storage = osConventionsFor(process.platform).storageSettings;
+  const since = nearlyFull ?? at;
   return {
     ...(storage && { action: storage }),
     ask: {
       label: "Find what’s taking up space",
-      prompt:
-        "My disk is almost full. Find what's taking up the most space on this computer and suggest what I could safely remove.",
+      prompt: `My ${diskName(drive)} is almost full. Find what's taking up the most space on ${drive ? "it" : "this computer"} and suggest what I could safely remove.`,
     },
     body: `${diskSizeText(free)} of ${diskSizeText(total)} is free. Chats can fail to save files until you free up space.`,
-    id: `disk-low-${at}`,
-    kind: "announcement",
-    publishedAt: new Date(at).toISOString(),
-    severity: "info",
-    title: "Your disk is almost full",
+    id: `${nearlyFull === undefined ? "disk-low" : "disk-nearly-full"}-${since}`,
+    kind: "disk",
+    publishedAt: new Date(since).toISOString(),
+    severity: nearlyFull === undefined ? "info" : "important",
+    title: `Your ${diskName(drive)} is almost full`,
   };
 }
 
@@ -687,16 +697,19 @@ function diskLowNotice({
  * toasts, stays until closed, and goes once there is room. It offers no chat
  * to find what is taking up space, since that chat could not be saved.
  */
-function diskFullNotice(fullAt: number): Omit<BellNotice, "seen"> {
+function diskFullNotice(
+  fullAt: number,
+  drive: string | undefined,
+): Omit<BellNotice, "seen"> {
   const storage = osConventionsFor(process.platform).storageSettings;
   return {
     ...(storage && { action: storage }),
     body: `${APP_NAME} can’t save your work until you free up space. If you quit before then, you could lose what you just wrote.`,
     id: `disk-full-${fullAt}`,
-    kind: "announcement",
+    kind: "disk",
     publishedAt: new Date(fullAt).toISOString(),
     severity: "critical",
-    title: "Your disk is full",
+    title: `Your ${diskName(drive)} is full`,
   };
 }
 
@@ -704,7 +717,8 @@ function diskFullNotice(fullAt: number): Omit<BellNotice, "seen"> {
  * Records the disks the app writes to as just measured: the lowest one that
  * is low on space, or none once every one has room again. A disk counted
  * low stays low until it has twice the line free (`isLowOnSpace`), and one
- * counted full until it has clearly more than then (`isOutOfSpace`). With
+ * counted full until it has clearly more than then (`isOutOfSpace`); once
+ * nearly full, it counts as that for as long as it is low. With
  * `saveFailed`, the first disk, the one a save just failed on, is full
  * whatever it says.
  */
@@ -729,17 +743,25 @@ export function noteDiskSpace(
   const full = isFull
     ? (held?.full ?? { at: Date.now(), free: low.free })
     : undefined;
+  const nearlyFull =
+    held?.nearlyFull ??
+    (isFull || isNearlyOutOfSpace(low) ? Date.now() : undefined);
+  const drive = driveOf(low);
   if (
     held?.free === low.free &&
     held.total === low.total &&
-    held.full?.at === full?.at
+    held.drive === drive &&
+    held.full?.at === full?.at &&
+    held.nearlyFull === nearlyFull
   ) {
     return;
   }
   getNoticesStore().set("diskLow", {
     at: held?.at ?? Date.now(),
+    ...(drive && { drive }),
     free: low.free,
     ...(full && { full }),
+    ...(nearlyFull !== undefined && { nearlyFull }),
     total: low.total,
   });
 }
@@ -825,7 +847,8 @@ export function markNoticesSeen(ids: string[]) {
 /**
  * Whether the window may toast this notice now: it is loud enough, has never
  * been toasted or dismissed, and nothing else has been toasted this launch,
- * which a critical one goes ahead of. The notices the app makes itself count
+ * which a critical one goes ahead of, as does a disk nearly full, since it
+ * can't wait for the next launch. The notices the app makes itself count
  * as the service's do. Saying yes records it, so each notice toasts once,
  * ever.
  */
@@ -835,7 +858,9 @@ export async function claimNoticeToast(id: string): Promise<boolean> {
   if (
     !notice ||
     notice.severity === "info" ||
-    (toastedThisLaunch && notice.severity !== "critical") ||
+    (toastedThisLaunch &&
+      notice.severity !== "critical" &&
+      notice.kind !== "disk") ||
     marks[id]?.toastedAt ||
     marks[id]?.dismissedAt
   ) {

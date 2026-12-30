@@ -84,8 +84,21 @@ export function NoticeToasts() {
     rpcClient.notices.live.list.experimental_liveOptions(),
   );
   const act = useNoticeAction();
+  const { ask } = useWindow();
+  const markSeen = useMutation(rpcClient.notices.markSeen.mutationOptions());
   const helpOnScreen = useAtomValue(helpPagesOnScreenAtom) > 0;
-  useToastLoudNotices(notices, act, helpOnScreen);
+  useToastLoudNotices(
+    notices,
+    (notice) => {
+      if (!notice.ask) {
+        act(notice);
+        return;
+      }
+      markSeen.mutate({ ids: [notice.id] });
+      ask(notice.ask.prompt);
+    },
+    helpOnScreen,
+  );
   return null;
 }
 
@@ -166,13 +179,15 @@ function useToastLoudNotices(
  * narrower, its icon tinted by how urgent it is: one that warns as a warning,
  * and a critical one staying until closed, kept as newer toasts come and go
  * as a loading one is. Closing it leaves the notice in Help; its action
- * closes it and does what it says.
+ * closes it and does what it says. There is room for one: the request it
+ * offers the agent, where it has one, and its other action waits in Help.
  */
 export function showNoticeToast(notice: BellNotice, onAction: () => void) {
   const show = warns(notice) ? toast.warning : toast;
+  const button = notice.ask ?? notice.action;
   show(notice.title, {
-    action: notice.action && {
-      label: notice.action.label,
+    action: button && {
+      label: button.label,
       onClick: () => {
         toast.dismiss(notice.id);
         onAction();
@@ -215,19 +230,21 @@ function openNoticeLink(notice: BellNotice) {
 }
 
 /**
- * Whether a notice warns, drawn with the warning shield and toasted as a
- * warning: a critical one, and a security one loud enough to toast.
+ * Whether a notice warns, tinted and toasted as a warning: a critical one,
+ * and one about security or the disk loud enough to toast.
  */
 function warns(notice: BellNotice): boolean {
   return (
     notice.severity === "critical" ||
-    (notice.kind === "security" && notice.severity === "important")
+    ((notice.kind === "security" || notice.kind === "disk") &&
+      notice.severity === "important")
   );
 }
 
 const NOTICE_ICON = {
   account: UserCircleIcon,
   announcement: MegaphoneSimpleIcon,
+  disk: WarningIcon,
   security: ShieldCheckIcon,
   slowdown: WarningIcon,
   update: SparkleIcon,

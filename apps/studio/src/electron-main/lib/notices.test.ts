@@ -622,7 +622,53 @@ describe("notices", () => {
     expect((await notices.listNotices())[0]?.id).not.toBe(low?.id);
   });
 
-  it("warns loudly while a disk is full, and goes quiet once there is room to save", async () => {
+  it("toasts once as a low disk nears full, whatever else has toasted", async () => {
+    const MB = 1024 ** 2;
+    const disk = (free: number) => ({
+      folder: "/workspace",
+      free: free * MB,
+      total: 500 * 1024 * MB,
+    });
+    const notices = await load();
+    answer([notice({ id: "loud", severity: "important" })]);
+    await notices.fetchNotices();
+    expect(await notices.claimNoticeToast("loud")).toBe(true);
+    notices.dismissNotice("loud");
+
+    // Dismissed while it was only low: nearing full still says so.
+    notices.noteDiskSpace([disk(3000)]);
+    notices.dismissNotice((await notices.listNotices())[0]?.id ?? "");
+    notices.noteDiskSpace([disk(820)]);
+    const [near] = await notices.listNotices();
+    expect(near).toMatchObject({
+      ask: { label: "Find what’s taking up space" },
+      body: expect.stringContaining("820 MB of 500 GB is free."),
+      severity: "important",
+      title: "Your disk is almost full",
+    });
+    expect(await notices.claimNoticeToast(near?.id ?? "")).toBe(true);
+
+    // Up over the line and back while it is still low: the same notice,
+    // which has had its toast.
+    notices.noteDiskSpace([disk(4000)]);
+    notices.noteDiskSpace([disk(500)]);
+    expect(await notices.listNotices()).toMatchObject([{ id: near?.id }]);
+    expect(await notices.claimNoticeToast(near?.id ?? "")).toBe(false);
+
+    notices.noteDiskSpace([disk(12_000)]);
+    expect(await notices.listNotices()).toEqual([]);
+  });
+
+  it("takes a small disk as nearly full by its size", async () => {
+    const MB = 1024 ** 2;
+    const notices = await load();
+    notices.noteDiskSpace([
+      { folder: "/workspace", free: 820 * MB, total: 32 * 1024 * MB },
+    ]);
+    expect(await notices.listNotices()).toMatchObject([{ severity: "info" }]);
+  });
+
+  it("warns loudly while a disk is full, and more quietly once there is room to save", async () => {
     const MB = 1024 ** 2;
     const disk = (free: number) => ({
       folder: "/workspace",
@@ -647,7 +693,9 @@ describe("notices", () => {
     expect(await notices.listNotices()).toMatchObject([{ id: full?.id }]);
 
     notices.noteDiskSpace([disk(900)]);
-    expect(await notices.listNotices()).toEqual([]);
+    expect(await notices.listNotices()).toMatchObject([
+      { severity: "important", title: "Your disk is almost full" },
+    ]);
 
     // A save the system refused with space still shown as free.
     notices.noteDiskSpace([disk(900)], { saveFailed: true });
@@ -659,7 +707,9 @@ describe("notices", () => {
       { title: "Your disk is full" },
     ]);
     notices.noteDiskSpace([disk(1100)]);
-    expect(await notices.listNotices()).toEqual([]);
+    expect(await notices.listNotices()).toMatchObject([
+      { severity: "important", title: "Your disk is almost full" },
+    ]);
   });
 
   it("warns loudly while the agent's programs have no sandbox, and comes back with the next build", async () => {

@@ -49,8 +49,9 @@ export const NoticesResponseSchema = z.object({
  * app makes itself, an action that opens a page in the app or a page of
  * Settings (lighting one row of it, by its setting name) or restarts the
  * app, a request it offers to start a chat with (`ask`), the `account` kind,
- * for an account that was signed out, and the `slowdown` kind, for a run that
- * stays slow, or runs no chat, until the app restarts.
+ * for an account that was signed out, the `slowdown` kind, for a run that
+ * stays slow, or runs no chat, until the app restarts, and the `disk` kind,
+ * for a disk running out of space.
  */
 export type BellNotice = Omit<Notice, "action" | "kind"> & {
   action?:
@@ -65,7 +66,7 @@ export type BellNotice = Omit<Notice, "action" | "kind"> & {
   /** A request of the agent's that helps with it: its button, and the words a new chat opens with. */
   ask?: { label: string; prompt: string };
   fromTeam?: boolean;
-  kind: "slowdown" | Notice["kind"];
+  kind: "disk" | "slowdown" | Notice["kind"];
   seen: boolean;
 };
 

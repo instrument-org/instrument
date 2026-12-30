@@ -59,7 +59,7 @@ The services Instrument works in for you, and connecting another.
 What Instrument remembers about you, one file per memory, which you can search, open, delete or add to from another AI.
 
 - **Import from another AI** (`memory-import`): Bring in what another AI knows about you.
-- **Update memories every week** (`memory-weekly-updates`): Read recent chats once a week and save what’s worth remembering, or run it now.
+- **Update memories every week** (`memory-weekly-updates`): Read recent chats once a week and save what’s worth remembering.
 - **Memory folder** (`memory-folder`): Open the folder of your memories, where each one is a file you can read or change.
 
 ### Skills (`skills`)

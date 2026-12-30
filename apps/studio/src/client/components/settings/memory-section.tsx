@@ -938,7 +938,7 @@ function CleanUpOffer({
 /**
  * The switch for the chat that updates the memories once a week, which reads
  * as that chat stands: on while it is scheduled, unpaused and not archived.
- * Run Now starts a run and opens the chat, where it has a schedule to run.
+ * Open chat, after its words, goes to the chat wherever there is one.
  */
 function WeeklyUpdates() {
   const appWindow = useContext(WindowContext);
@@ -965,13 +965,6 @@ function WeeklyUpdates() {
       },
     }),
   );
-  const { mutate: runNow } = useMutation(
-    rpcClient.workspace.chats.runScheduleNow.mutationOptions({
-      onError: (error) => {
-        toast.error("Couldn’t start the run", { cause: error });
-      },
-    }),
-  );
   if (!isSuccess) {
     return null;
   }
@@ -979,21 +972,28 @@ function WeeklyUpdates() {
   return (
     <SettingsCard>
       <SettingsRow
-        description="Read recent chats once a week and save what’s worth remembering."
+        description={
+          <>
+            Read recent chats once a week and save what’s worth remembering.
+            {chat && appWindow && (
+              <>
+                {" "}
+                <button
+                  className="whitespace-nowrap underline underline-offset-2 hover:text-foreground"
+                  onClick={() => {
+                    appWindow.openScreen(chatHref(chat.id));
+                  }}
+                  type="button"
+                >
+                  Open chat
+                </button>
+              </>
+            )}
+          </>
+        }
         title="Update memories every week"
         {...settingAnchor("memory-weekly-updates")}
       >
-        {chat && schedule && appWindow && (
-          <Button
-            onClick={() => {
-              runNow({ id: chat.id });
-              appWindow.openScreen(chatHref(chat.id));
-            }}
-            size="sm"
-          >
-            Run Now
-          </Button>
-        )}
         <Switch
           aria-label="Update memories every week"
           checked={

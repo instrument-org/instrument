@@ -260,8 +260,7 @@ export const SETTINGS_INDEX = [
     title: "Import from another AI",
   },
   {
-    detail:
-      "Read recent chats once a week and save what’s worth remembering, or run it now.",
+    detail: "Read recent chats once a week and save what’s worth remembering.",
     id: "memory-weekly-updates",
     tab: "Memory",
     title: "Update memories every week",

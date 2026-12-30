@@ -216,23 +216,23 @@ describe("the weekly update", () => {
     (
       await screen.findByRole("switch", { name: "Update memories every week" })
     ).getAttribute("aria-checked");
-  const runNow = () => screen.queryByRole("button", { name: "Run Now" });
+  const openChat = () => screen.queryByRole("button", { name: "Open chat" });
 
   it.each([
     ["scheduled", { schedule: { paused: false } }, "true", true],
     ["paused", { schedule: { paused: true } }, "false", true],
-    ["stopped", {}, "false", false],
+    ["stopped", {}, "false", true],
     [
       "archived",
       { archived: true, schedule: { paused: false } },
       "false",
-      false,
+      true,
     ],
     ["deleted or never made", undefined, "false", false],
-  ])("with its chat %s", async (_state, chat, on, runs) => {
+  ])("with its chat %s", async (_state, chat, on, opens) => {
     page(chat);
     expect(await isOn()).toBe(on);
-    expect(runNow() !== null).toBe(runs);
+    expect(openChat() !== null).toBe(opens);
   });
 
   it("asks for the other state on a press of the switch", async () => {
@@ -247,16 +247,12 @@ describe("the weekly update", () => {
     });
   });
 
-  it("starts a run and opens the chat on Run Now, leaving the switch alone", async () => {
+  it("goes to the chat on Open chat, changing nothing", async () => {
     asked.mockClear();
     page({ schedule: { paused: true } });
     await isOn();
-    fireEvent.click(runNow()!);
-    await waitFor(() => {
-      expect(asked.mock.calls).toEqual([
-        ["workspace.chats.runScheduleNow", { id: CHAT }],
-      ]);
-    });
+    fireEvent.click(openChat()!);
     expect(openScreen).toHaveBeenCalledWith(chatHref(CHAT));
+    expect(asked).not.toHaveBeenCalled();
   });
 });

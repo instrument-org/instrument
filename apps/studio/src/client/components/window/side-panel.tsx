@@ -81,7 +81,6 @@ import { WINDOW_CARD_GAP, windowCardTop } from "@/shared/constants";
 import {
   type BrowserTargetId,
   type ChatId,
-  nextRunTimes,
   type Schedule,
 } from "@instrument-org/workspace/client";
 import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
@@ -134,7 +133,11 @@ import {
 } from "./bookmark-menu";
 import { bookmarkName, hostOf } from "./bookmark-edits";
 import { chatListOptions } from "./chat-list-query";
-import { shortRunTime, waitingCaption } from "@/client/lib/schedule-times";
+import {
+  comingRuns,
+  shortRunTime,
+  waitingCaption,
+} from "@/client/lib/schedule-times";
 import { type RowDensity, sidePanelRowDensityAtom } from "./chat-list-view";
 import { RecentChatRow } from "./chats-mark";
 import {
@@ -1649,17 +1652,20 @@ const SCHEDULED_CLOCK_MS = 60_000;
  * panel's Scheduled section shows, which its Chats section leaves out.
  */
 function useScheduledRows(group: string) {
-  const { data } = useQuery(chatListOptions());
+  const { data } = useQuery({
+    ...chatListOptions(),
+    select: (list) => list.filter((chat) => chat.schedule && !chat.archived),
+  });
   const isAll = useAtomValue(sidePanelScheduledWholeAtom(group));
   const isFolded = useAtomValue(keptFoldedSectionsAtom).includes("scheduled");
   const now = useNow(SCHEDULED_CLOCK_MS);
   const scheduled = (data ?? [])
     .flatMap((chat) => {
       const { schedule } = chat;
-      if (!schedule || chat.archived) {
+      if (!schedule) {
         return [];
       }
-      const runs = nextRunTimes(schedule.rule, now, 2);
+      const runs = comingRuns(schedule.rule, now, 2);
       const [next] = runs;
       return next === undefined
         ? []

@@ -28,7 +28,10 @@ const cardEditKey = ({ bcc, body, card, cc, subject, to }: EditedMessage) =>
   JSON.stringify([messageCardKey(card), to, cc, bcc, subject, body]);
 
 /** Each edit the next message is the first to tell of, the cards ahead of the ticks. */
-export function editsOf({ cards, ticks }: UntoldEdits): UntoldEdit[] {
+export function editsOf({
+  cards,
+  ticks,
+}: Pick<UntoldEdits, "cards" | "ticks">): UntoldEdit[] {
   return [
     ...cards.map((card) => ({
       card,

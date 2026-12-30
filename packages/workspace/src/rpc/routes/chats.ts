@@ -1315,7 +1315,7 @@ const liveUntoldEditsRoute = base
           }),
         ],
         read: async () => {
-          const nothing: UntoldEdits = { cards: [], ticks: [] };
+          const nothing: UntoldEdits = { cards: [], taken: [], ticks: [] };
           const sessionId = sessionOfChat(input.id);
           if (!sessionId) {
             return nothing;

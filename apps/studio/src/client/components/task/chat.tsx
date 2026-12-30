@@ -1427,10 +1427,14 @@ export function ChatConversation({
   for (const press of pressesIn(newest?.parts ?? [])) {
     markBeingDone(press);
   }
-  // An edit a press already took is in the message that carries it.
+  // An edit a press already took is in the message that carries it. The
+  // window has only the last turns, so an older press is read from `taken`.
+  const takenCards = new Set(untoldNow?.taken.map(messageCardKey));
   const standingCardEdits = (cardEdits ?? []).filter((edited) => {
     const pressed = lastPresses.get(messageCardKey(edited.card));
-    return !(pressed && isSameMessage(pressed, edited));
+    return pressed
+      ? !isSameMessage(pressed, edited)
+      : !takenCards.has(messageCardKey(edited.card));
   });
   const untold = untoldNow ? editsOf(untoldNow) : [];
   // Kept only while the agent has yet to be told, so the same change made

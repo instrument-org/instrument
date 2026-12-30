@@ -13,6 +13,8 @@ vi.mock("../atoms/settings-modal", () => ({ openSettings: vi.fn() }));
 const openReportDialog = vi.hoisted(() => vi.fn());
 vi.mock("../atoms/report-dialog", () => ({ openReportDialog }));
 
+const openExternalLink = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+
 const signInAgain = vi.hoisted(() => vi.fn());
 const waitingIn = vi.hoisted(() => ({
   current: undefined as "app" | "external" | undefined,
@@ -107,7 +109,7 @@ vi.mock("@/client/rpc/client", async () => ({
       },
       openExternalLink: {
         mutationOptions: (options: object) => ({
-          mutationFn: () => Promise.resolve(),
+          mutationFn: openExternalLink,
           ...options,
         }),
       },
@@ -502,6 +504,19 @@ describe("MessageError", () => {
     expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
   });
 
+  it("opens the system's storage settings for a full disk, and takes no report", async () => {
+    renderError({ error: { kind: "disk-full", message: "ENOSPC" } });
+
+    expect(screen.queryByRole("button", { name: "Send a report" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Manage Storage" }));
+    await vi.waitFor(() => {
+      expect(openExternalLink).toHaveBeenCalledWith(
+        { url: "x-apple.systempreferences:com.apple.settings.Storage" },
+        expect.anything(),
+      );
+    });
+  });
+
   it("sends a report with the chat and what the provider said", () => {
     renderError({
       error: {
@@ -696,7 +711,7 @@ describe("MessageError", () => {
           "auth": "Change model, Try again, Edit AI providers",
           "content policy": "Try again, Change model",
           "context overflow": "Change model, Try again",
-          "disk full": "Try again",
+          "disk full": "Try again, Manage Storage",
           "rate limit": "Change model, Try again",
           "repetition": "Change model, Try again",
           "stopped": "Try again",

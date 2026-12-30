@@ -191,7 +191,8 @@ export function startWorkspace(): Promise<void> {
       openDrafts(deviceId, {
         onClaimsLeft: (only) =>
           void settleSendsOf(deviceId, recordsCopier, { only }),
-        onDiskFull: () => void checkDisks({ saveFailed: true }),
+        onDiskFull: () =>
+          void checkDisks({ saveFailedIn: getWorkspaceFolder() }),
       });
     });
     startOnce("settleLaunchSends", () =>

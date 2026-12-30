@@ -35,6 +35,7 @@ import {
   type OnlineRetry,
   useRetryWhenOnline,
 } from "../hooks/use-retry-when-online";
+import { useOpenExternalLink } from "../hooks/use-open-external-link";
 import { type PlanProvider } from "../hooks/use-connected-plans";
 import { SignInButton, SignInWaitingLine } from "./window/sign-in-button";
 import { usePlanConnect } from "./window/use-plan-connect";
@@ -46,7 +47,7 @@ import {
 import { readModelStatus } from "../lib/model-status";
 import { feedbackReport } from "../lib/problem-reports";
 import { planAccountStop, planAccountStopLine } from "../lib/plan-account-stop";
-import { cn } from "../lib/utils";
+import { cn, osConventions } from "../lib/utils";
 import { rpcClient } from "../rpc/client";
 import {
   ChatBox,
@@ -133,6 +134,7 @@ export function MessageError({
   const [expandedPast, setExpandedPast] = useState(false);
   const [reportSent, setReportSent] = useState(false);
   const openSettings = useOpenSettings();
+  const openExternalLink = useOpenExternalLink();
   const planConnect = usePlanConnect();
   const { data: hasToken } = useQuery(
     rpcClient.auth.live.hasToken.experimental_liveOptions(),
@@ -286,6 +288,7 @@ export function MessageError({
     kind: error.kind,
     onModelChange,
     onRunAgain,
+    openExternalLink,
     openSettings,
     provider,
     replaceKey: failedConnection?.maskedApiKey
@@ -334,12 +337,13 @@ export function MessageError({
       ? actions.filter((action) => action !== SIGN_IN)
       : [];
 
-  // A sign-in or a limit of their own account has its fix on the card already;
-  // anything else may be ours to fix.
+  // A sign-in, a limit of their own account or a full disk is theirs to fix;
+  // anything else may be ours.
   const reportable =
     classification !== "auth" &&
     classification !== "usage-limit" &&
-    error.kind !== "api-key";
+    error.kind !== "api-key" &&
+    error.kind !== "disk-full";
   const sendReport = () => {
     openReportDialog(
       feedbackReport({
@@ -613,6 +617,7 @@ function errorActions({
   logIn,
   onModelChange,
   onRunAgain,
+  openExternalLink,
   openSettings,
   provider,
   replaceKey,
@@ -629,6 +634,7 @@ function errorActions({
   kind: MessageErrorData["kind"];
   onModelChange: ((modelURI: AIGatewayModelURI.Type) => void) | undefined;
   onRunAgain: (() => void) | undefined;
+  openExternalLink: ReturnType<typeof useOpenExternalLink>;
   openSettings: ReturnType<typeof useOpenSettings>;
   provider: string | undefined;
   /** Opens the saved key the turn ran on, with the field for a new one ready. */
@@ -665,6 +671,22 @@ function errorActions({
   const changeModel = chooseModel
     ? [{ label: "Change model", onClick: chooseModel }]
     : [];
+  if (kind === "disk-full") {
+    const storage = osConventions().storageSettings;
+    return [
+      ...(storage
+        ? [
+            {
+              label: storage.label,
+              onClick: () => {
+                openExternalLink(storage.url);
+              },
+            },
+          ]
+        : []),
+      ...tryAgain,
+    ];
+  }
   if (classification === "usage-limit") {
     return [...changeModel, ...tryAgain, providerSettings];
   }

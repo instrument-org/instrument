@@ -89,7 +89,7 @@ On Instrument's models, as shown here, a card offers Send a report; on any other
 - Repeating a step: **Model got stuck repeating itself** The model got stuck repeating the same step, so Instrument stopped it. Try again, or switch to another model. [Send a report, Change model, Try again]
 - Thinking with no reply: **Model got stuck thinking** The model kept thinking without replying, so Instrument stopped it. Try again, or switch to another model. [Send a report, Change model, Try again]
 - Bad tool call: **Invalid model request** The model asked for a tool that does not exist. Try again. [Send a report, Change model, Try again]
-- Disk full: **Disk is full** Your disk is full, so Instrument can’t save its work. Free up some space, then try again. [Send a report, Try again]
+- Disk full: **Disk is full** Your disk is full, so Instrument can’t save its work. Free up some space, then try again. [Try again, Manage Storage]
 - Model no longer offered: **<model> isn’t available** Instrument doesn’t offer <model> anymore. [Send a report, Switch to Auto]
 - Model not on the plan: **<model> isn’t available** Your plan doesn’t include <model>. [Send a report, Switch to Auto]
 - Usage check down: **Usage check unavailable** Instrument couldn’t check your usage just now. Try again in a moment. [Send a report, Change model, Try again]

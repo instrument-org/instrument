@@ -1310,9 +1310,14 @@ function createBrowserViewManager(): BrowserViewManager {
       // is its agent's.
       const place = agentPopupPlace?.(targetId, { byAgent: agentLast });
       const byAgent = place !== undefined || agentLast;
+      // Every `file://` document shares one origin, so a popup that kept its
+      // opener could read whatever file a local page then took its own tab
+      // to. By origin, which a `blob:` page the file made has as well.
+      const isLocalPage = guest.mainFrame.origin === "file://";
       // A popup is a tab of the page's group, its page drawn in a view of the
       // window rather than a window of its own (`adoptPopup`).
       if (
+        !isLocalPage &&
         guestWindowOpenHandler(details, { byScript }).action === "allow" &&
         (isBlankPopup(details, { byScript }) || mayOpenFromPage(details.url))
       ) {

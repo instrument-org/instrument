@@ -1046,6 +1046,43 @@ describe("getBrowserViewManager", () => {
       expect(opensInFront()).toBe(true);
     });
 
+    it.each([
+      { action: "deny", from: "file:///home/person/notes/page.html" },
+      { action: "allow", from: "https://shop.example/cart" },
+    ])(
+      "answers a popup that keeps its opener with $action from $from",
+      ({ action, from }) => {
+        const hostId = action === "deny" ? 1252 : 1253;
+        const host = Object.assign(hostWith(hostId), {
+          isDestroyed: () => true,
+          isFocused: () => false,
+        });
+        const targetId = browserTargetOf(StoreId.newTabId());
+        void getBrowserViewManager()
+          .browser.createTarget(targetId, partition, { webContentsId: hostId })
+          .catch(() => undefined);
+        const { guest } = attachGuest(host, targetId, hostId * 10);
+        guests.track(guest as unknown as WebContents, "webview");
+        // What Chromium reports for a page at the address.
+        guest.mainFrame.origin = from.startsWith("file:")
+          ? "file://"
+          : new URL(from).origin;
+        const [openFromPage] = guest.setWindowOpenHandler.mock.calls[0] ?? [];
+        const actionFor = (url: string): unknown =>
+          openFromPage({
+            disposition: "new-window",
+            features: "width=500,height=600",
+            frameName: "popup",
+            url,
+          }).action;
+
+        expect(actionFor("about:blank")).toBe(action);
+        expect(actionFor("https://accounts.example.com/authorize")).toBe(
+          action,
+        );
+      },
+    );
+
     /** A popup shown as a tab, taken from the window that opened it by another. */
     const popupInAnotherWindow = (openedIn: number, takenBy: number) => {
       const windowOf = (hostId: number) => {

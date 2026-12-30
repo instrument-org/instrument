@@ -108,13 +108,13 @@ const facts = (
   facts: {
     atWork: { chats: [], pages: [], ...atWork },
     connections: CONNECTIONS,
-    schedules: { any: false, underWay: [], ...schedules },
+    schedules: { any: false, here: false, underWay: [], ...schedules },
   },
   type: "facts",
 });
 const AT_WORK = facts(
   { chats: [{ id: CHAT, title: "Flights" }], pages: [PAGE] },
-  { any: true, underWay: [{ chatId: CHAT }] },
+  { any: true, here: true, underWay: [{ chatId: CHAT }] },
 );
 const answered = (id: string): AgentWord => ({
   news: {
@@ -240,7 +240,7 @@ describe("following what the workspace tells main", () => {
       {
         atWork: { chats: [{ id: CHAT, title: "Flights" }], pages: [PAGE] },
         connections: CONNECTIONS,
-        schedules: { any: true, underWay: [{ chatId: CHAT }] },
+        schedules: { any: true, here: true, underWay: [{ chatId: CHAT }] },
       },
       expect.objectContaining({ cutOff: true }),
     );

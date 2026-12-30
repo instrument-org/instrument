@@ -674,7 +674,7 @@ function watchWindow(window: BrowserWindow) {
  * chats at work and the scheduled ones, brings the app back and quits it,
  * and keeps the app running with its windows gone: Cmd+Q on a Mac puts them
  * away, and closing the last one leaves the app running everywhere. Up
- * while Keep running is on and the workspace has a scheduled chat
+ * while Keep running is on and this computer has a scheduled chat to run
  * (`keepsRunning`), following both, so turning the setting off or the last
  * scheduled chat going takes the icon away, once a window is up, and brings
  * back what Quit put away (`applyKeepsRunning`). Called once the workspace

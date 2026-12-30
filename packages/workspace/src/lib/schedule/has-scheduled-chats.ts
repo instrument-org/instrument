@@ -1,5 +1,6 @@
 import { type Chat } from "../chat/chats";
 import { nextRunTimes } from "./run-times";
+import { type DeviceId } from "../../schemas/device-id";
 
 /**
  * Whether a chat is scheduled: not archived, with a schedule that is paused
@@ -14,8 +15,15 @@ function isScheduled(chat: Chat, now: number): boolean {
   );
 }
 
-/** Whether any of `chats` is scheduled, paused ones included. */
-export function hasScheduledChat(chats: readonly Chat[]): boolean {
+/** Whether any of `chats` is scheduled, paused ones included, and whether any is on the computer `here`. */
+export function hasScheduledChat(
+  chats: readonly Chat[],
+  here: DeviceId,
+): { any: boolean; here: boolean } {
   const now = Date.now();
-  return chats.some((chat) => isScheduled(chat, now));
+  const scheduled = chats.filter((chat) => isScheduled(chat, now));
+  return {
+    any: scheduled.length > 0,
+    here: scheduled.some(({ schedule }) => schedule?.runsOn === here),
+  };
 }

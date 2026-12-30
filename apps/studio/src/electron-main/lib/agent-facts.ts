@@ -23,7 +23,7 @@ export interface KnownFacts {
 
 const NONE_YET: KnownFacts = {
   atWork: { chats: [], pages: [] },
-  schedules: { any: "not read", underWay: [] },
+  schedules: { any: "not read", here: "not read", underWay: [] },
 };
 
 let known = NONE_YET;
@@ -47,6 +47,8 @@ export function takeAgentFacts({
     connections,
     schedules: {
       any: schedules.any === "not read" ? known.schedules.any : schedules.any,
+      here:
+        schedules.here === "not read" ? known.schedules.here : schedules.here,
       underWay: schedules.underWay,
     },
   };
@@ -75,7 +77,7 @@ export function endAgentWork(): KnownFacts {
   known = {
     ...was,
     atWork: NONE_YET.atWork,
-    schedules: { any: was.schedules.any, underWay: [] },
+    schedules: { ...was.schedules, underWay: [] },
   };
   return was;
 }

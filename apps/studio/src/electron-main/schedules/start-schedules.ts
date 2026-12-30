@@ -80,8 +80,8 @@ let closedOn: RunUnderWay[] = [];
  * ended with; keeps the runs under way for the next launch, whose first
  * scheduler tells the person of those the app closed on and takes up none;
  * lists the chat of a run that ended waiting on them in the sidebar; and
- * notes whether the workspace has a scheduled chat or a scheduled run under
- * way, which the app runs in the background for (`noteScheduledChats`).
+ * notes whether this computer has a scheduled chat to run or a scheduled run
+ * under way, which the app runs in the background for (`noteScheduledChats`).
  * Tells the scheduler when the computer wakes.
  */
 export function startSchedules({
@@ -90,8 +90,16 @@ export function startSchedules({
   deviceId: DeviceId;
 }): AgentReader {
   here = deviceId;
-  let anyScheduled: boolean | undefined;
-  let last: KnownFacts["schedules"] = { any: "not read", underWay: [] };
+  /** Whether anything was scheduled on any computer, and here, as last noted. */
+  const noted: Record<"any" | "here", boolean | undefined> = {
+    any: undefined,
+    here: undefined,
+  };
+  let last: KnownFacts["schedules"] = {
+    any: "not read",
+    here: "not read",
+    underWay: [],
+  };
   closedOn = readScheduledRunsUnderWay();
   let kept = closedOn;
 
@@ -112,14 +120,17 @@ export function startSchedules({
     // A one-off has no run to come from the moment its only one starts, and
     // a run the last host process ended with is taken up by this one.
     const isRunning = last.underWay.length > 0 || cutOff.size > 0;
-    if (last.any === "not read" && !isRunning) {
-      return;
+    const known = (has: "not read" | boolean) =>
+      isRunning || (has === "not read" ? undefined : has);
+    const hasHere = known(last.here);
+    if (hasHere !== undefined && hasHere !== noted.here) {
+      noted.here = hasHere;
+      noteScheduledChats(hasHere);
     }
-    const has = isRunning || last.any === true;
-    if (has !== anyScheduled) {
-      anyScheduled = has;
-      noteScheduledChats(has);
-      noteScheduledForIntros(has);
+    const hasAny = known(last.any);
+    if (hasAny !== undefined && hasAny !== noted.any) {
+      noted.any = hasAny;
+      noteScheduledForIntros(hasAny);
     }
   };
 

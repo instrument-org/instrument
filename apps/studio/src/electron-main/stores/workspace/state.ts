@@ -81,8 +81,8 @@ export const WorkspaceStateSchema = z.object({
    */
   setup: SetupRecordSchema.catch({ answered: {} }),
   /**
-   * Whether the workspace had a scheduled chat, paused ones included, when
-   * its chats were last read (`tray/keeps-running.ts`), so a launch knows
+   * Whether this computer had a scheduled chat to run, paused ones included,
+   * when its chats were last read (`tray/keeps-running.ts`), so a launch knows
    * before it reads them whether the app runs in the background.
    */
   hasScheduledChats: z.boolean().catch(false),
@@ -230,12 +230,12 @@ export function noteFieldPick(pick: { picked: string; typed: string }): void {
   );
 }
 
-/** Whether the workspace had a scheduled chat when its chats were last read. */
+/** Whether this computer had a scheduled chat to run when its chats were last read. */
 export function readHasScheduledChats(): boolean {
   return getWorkspaceState().get("hasScheduledChats");
 }
 
-/** Remembers whether the workspace has a scheduled chat, as its chats are read. */
+/** Remembers whether this computer has a scheduled chat to run, as its chats are read. */
 export function writeHasScheduledChats(has: boolean): void {
   getWorkspaceState().set("hasScheduledChats", has);
 }
@@ -276,7 +276,7 @@ export function writeCloudWaitSince(since: null | number): void {
   getWorkspaceState().set("cloudWaitSince", since);
 }
 
-/** Calls `listener` each time whether the workspace has a scheduled chat changes. */
+/** Calls `listener` each time whether this computer has a scheduled chat to run changes. */
 export function onHasScheduledChatsChange(listener: () => void): void {
   getWorkspaceState().onDidChange("hasScheduledChats", listener);
 }

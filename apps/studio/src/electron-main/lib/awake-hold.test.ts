@@ -29,6 +29,7 @@ const facts = (chats: string[], runs: string[] = []): KnownFacts => ({
   },
   schedules: {
     any: true,
+    here: true,
     underWay: runs.map((chatId) => ({ chatId: chatId as ChatId })),
   },
 });

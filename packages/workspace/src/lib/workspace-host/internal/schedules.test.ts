@@ -7,6 +7,7 @@ import { chatFor } from "../../../test/helpers/chat-record";
 import { archiveChat, listChats } from "../../chat/chats";
 import { setChatSchedule } from "../../chat-settings";
 import { runsUnderWay } from "../../schedule/runs-under-way";
+import { DEVICE_B } from "../../records/test-records";
 import { loadModelPicks } from "../../settings/model-picks";
 import { workspacePlaces } from "../../workspace-places";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
@@ -79,7 +80,7 @@ it("starts the scheduler, which the window's Run Now starts a run with", async (
   );
 });
 
-it("tells main whether anything is scheduled, paused included, as schedules come and go", async () => {
+it("tells main whether anything is scheduled, here and on any computer, paused included, as schedules come and go", async () => {
   await loadModelPicks(workspacePlaces());
   const { deviceId } = workspacePlaces();
   for (const chat of await listChats(workspace)) {
@@ -108,14 +109,15 @@ it("tells main whether anything is scheduled, paused included, as schedules come
   };
   const follow = async (signal: AbortSignal) =>
     await host().internal.events.agent(undefined, { signal });
-  /** Whether anything is scheduled, once main is told a word it was not. */
+  /** Whether anything is scheduled on any computer, or `on` this one, once main is told a word it was not. */
   const nextAny = async (
     words: Awaited<ReturnType<typeof follow>>,
     was: boolean | "not read" = "not read",
+    on: "any" | "here" = "any",
   ) => {
     for (;;) {
       const { value: word } = await words.next();
-      const any = word?.type === "facts" ? word.facts.schedules.any : was;
+      const any = word?.type === "facts" ? word.facts.schedules[on] : was;
       if (any !== was) {
         return any;
       }
@@ -133,12 +135,24 @@ it("tells main whether anything is scheduled, paused included, as schedules come
     (await setChatSchedule(chatId, daily))._unsafeUnwrap();
     expect(await nextAny(live, false)).toBe(true);
 
+    // One another computer runs is scheduled, though not here.
+    (
+      await setChatSchedule(chatId, { ...daily, runsOn: DEVICE_B })
+    )._unsafeUnwrap();
+    expect(await nextAny(live, true, "here")).toBe(false);
+    const elsewhere = new AbortController();
+    try {
+      expect(await nextAny(await follow(elsewhere.signal))).toBe(true);
+    } finally {
+      elsewhere.abort();
+    }
+
     // Paused, even with no run left, it is still scheduled.
     (await setChatSchedule(chatId, { ...ended, paused: true }))._unsafeUnwrap();
     const again = new AbortController();
     try {
       const pausedOnly = await follow(again.signal);
-      expect(await nextAny(pausedOnly)).toBe(true);
+      expect(await nextAny(pausedOnly, "not read", "here")).toBe(true);
     } finally {
       again.abort();
     }

@@ -183,7 +183,7 @@ describe("the quit question, with the workspace in its host process", () => {
         pages: [],
       },
       connections: {} as never,
-      schedules: { any: false, underWay: [] },
+      schedules: { any: false, here: false, underWay: [] },
     });
     const run = heldRun(1, answers);
     void host.bindHostRun(run.bind);

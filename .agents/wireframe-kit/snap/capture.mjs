@@ -308,7 +308,7 @@ export const STATES = {
     themes: ["light"],
     run: async (h) => {
       await h.go(`/chats/${h.chats.pricing}`, 1200);
-      await h.app.click({ selector: 'button[aria-label="Add to this prompt"]' });
+      await h.app.click({ selector: 'button[aria-label="Add to this message"]' });
     },
   },
   "chat-view-options": {

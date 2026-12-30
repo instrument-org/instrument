@@ -149,7 +149,7 @@ export function ComposerAddMenu({
     >
       <DropdownMenuTrigger asChild>
         <Button
-          aria-label="Add to this prompt"
+          aria-label="Add to this message"
           // A filled rest state rather than a ghost one, so the way in is
           // visible before it is pointed at. Its hover has to darken in one
           // theme and lighten in the other, which no single token does.

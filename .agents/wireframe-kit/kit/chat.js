@@ -291,7 +291,7 @@ const optionsTable = (head, rows, { pick = -1, stacked = false } = {}) => {
     .join("")}</tbody></table>`;
 };
 
-/** The plus that opens the composer's menu ("Add to this prompt", composer-add-menu.tsx): a 28px round on the muted ground. */
+/** The plus that opens the composer's menu ("Add to this message", composer-add-menu.tsx): a 28px round on the muted ground. */
 const plusButton = `<span class="grid size-7 shrink-0 place-items-center rounded-full bg-[light-dark(var(--color-muted),rgb(255_255_255/0.08))]"><i class="ph ph-regular ph-plus text-[20px] text-foreground/60"></i></span>`;
 
 /** The microphone at the composer's end (dictation-controls.tsx): a 32px muted ghost round with an 18px glyph. */
@@ -500,7 +500,7 @@ const messageToSend = ({ kind = "email", to = "Dana", address = "dana@example.co
   const quiet = (label, icon) => button(label, { tone: "secondary", size: "compact", icon });
   return cardBox({
     icon: prompt ? "chat-circle" : "envelope-simple",
-    title: `<span class="block text-[13px] font-normal text-muted-foreground">${prompt ? "Prompt for" : "Email to"} <span class="font-medium text-foreground">${who}</span></span>`,
+    title: `<span class="block text-[13px] font-normal text-muted-foreground">${prompt ? "Message for" : "Email to"} <span class="font-medium text-foreground">${who}</span></span>`,
     body: `${prompt || !subject ? "" : `<p class="mt-2 ml-7.5 text-sm/5.5"><span class="mr-1 text-muted-foreground">Subject</span><span class="font-medium">${subject}</span></p>`}<p class="mt-2 ml-7.5 text-sm/5.5 whitespace-pre-wrap">${body}</p>`,
     start: sent ? `<span class="text-xs ${FAINT_INK}">Sent ${sent}</span>` : "",
     buttons: sent ? quiet("Copy", "copy") + quiet(openLabel, openMark) : quiet("Edit", "pencil-simple") + quiet("Copy", "copy") + button("Send", { tone: "brand", size: "compact", caret: !prompt }),

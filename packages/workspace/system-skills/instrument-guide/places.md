@@ -50,7 +50,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 - Its menu, on the caret after the title or a right-click on its tab: Stop; Mark as Unread (⇧⌘U / Alt+Shift+U), Add to Bookmarks; Rename, Schedule…, Project › [No project, <project>, New Project…]; Export as Markdown…, Copy › [Work Folder Path; For an Agent]; Send Feedback…; Archive (⌃⌘A / Alt+Shift+A); Delete Chat
 - On a message of yours, pointing at it: Edit message, Copy message
 - Under a reply: Branch from here
-- Reply box: Add to this prompt, Model, Dictate, Send; Stop while it works
+- Reply box: Add to this message, Model, Dictate, Send; Stop while it works
 - Reply box's +: Browser, <this computer>; Attach files, Attach photos (Mac only), Add a folder; Apps (@), Skills (/)
 - Reply box's + › Skills: Skills, <skill>; New Skill…
 - A command that needs an administrator, a card over the reply box: Copy command, Don’t allow, Run as administrator, What does this do?, Try without administrator, I’ll run it myself

@@ -697,7 +697,7 @@ export function MessageCard({
               // The recipients become a field where they stand.
               <span className="flex min-w-0 items-baseline gap-1">
                 <span className="shrink-0">
-                  {headLabel === undefined ? "Prompt for" : `${headLabel} to`}
+                  {headLabel === undefined ? "Message for" : `${headLabel} to`}
                 </span>
                 <InlineField
                   className="font-medium text-foreground"
@@ -1234,7 +1234,7 @@ function PromptFor({ to }: { to?: string }) {
   const project = useProjectsById().get(projectId ?? "");
   return (
     <>
-      {"Prompt for "}
+      {"Message for "}
       <span className="font-medium text-foreground">{to ?? "a new chat"}</span>
       {to === undefined && project && (
         <>

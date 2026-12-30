@@ -10,6 +10,7 @@ const defaultFeatures: Features = {
   context_ring: false,
   frame_profiler: false,
   other_computers: false,
+  outside_links: false,
 };
 
 async function listen(

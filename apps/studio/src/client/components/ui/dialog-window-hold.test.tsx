@@ -56,6 +56,7 @@ function Commands({
       newTab,
       openFile: vi.fn(),
       openGroup: vi.fn(),
+      openOutsideLink: vi.fn(),
       openScreen: vi.fn(),
       reopenClosed: vi.fn(),
       reopenTab: vi.fn(),

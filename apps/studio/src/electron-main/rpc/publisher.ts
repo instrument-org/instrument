@@ -244,6 +244,8 @@ interface PublisherEvents {
   // The network status the window's corner shows changed.
   "network.status.updated": null;
   "preferences.updated": null;
+  // What links from outside opened, as the side panel lists it, changed.
+  "outsideLinks.updated": null;
   "provider-config.updated": null;
   "session.apiBearerToken.updated": null;
   "updates.status": { status: AppUpdaterStatus };

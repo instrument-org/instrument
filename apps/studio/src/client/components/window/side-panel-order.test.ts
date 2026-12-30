@@ -11,7 +11,15 @@ describe("panelOrderOf", () => {
   it("keeps the person's order, with a section it does not name after the one it follows by default", () => {
     expect(
       panelOrderOf(["files", "chats", "bookmarks", "web", "apps"]),
-    ).toEqual(["files", "chats", "bookmarks", "web", "apps", "scheduled"]);
+    ).toEqual([
+      "files",
+      "chats",
+      "bookmarks",
+      "web",
+      "apps",
+      "outsideLinks",
+      "scheduled",
+    ]);
   });
 
   it("shows every section once whatever was kept", () => {

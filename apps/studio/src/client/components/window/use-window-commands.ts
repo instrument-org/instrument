@@ -168,6 +168,8 @@ export function useWindowCommands(
     openFile: (hostPath: string, place?: string) => void;
     /** A screen by its route, from outside the app, so in no tab yet. */
     openScreen: (href: string) => void;
+    /** What a link opened, where such links are listed: in the tab showing it, or in the group for links of the project. */
+    openOutsideLink: (href: string, project?: string) => void;
     /** Puts up what a link or files from outside the app asked for (`put`), bringing it in as such. */
     fromOutside: (put: () => void) => void;
     /** Files, folders and pages from outside the app, as one new tab group of a tab each, the first up, with any a link put on a side there, or into the group with the name a link gave. */
@@ -832,6 +834,7 @@ type AskHandlers = {
   newChatFromLink: (words: string, projectId?: string) => void;
   openFile: (hostPath: string, place?: string) => void;
   openGroup: (ask: GroupAsk) => void;
+  openOutsideLink: (href: string, project?: string) => void;
   openScreen: (href: string) => void;
   reopenClosed: (
     entry: string,
@@ -842,7 +845,14 @@ type AskHandlers = {
 /** The asks that open something a person pressed: a link, a file, a notification, New Chat in a menu. */
 const OPENED_BY_PERSON: ReadonlySet<
   RPCOutput["window"]["takePending"][number]["type"]
-> = new Set(["newChat", "openFile", "openGroup", "openNewChat", "openScreen"]);
+> = new Set([
+  "newChat",
+  "openFile",
+  "openGroup",
+  "openNewChat",
+  "openOutsideLink",
+  "openScreen",
+]);
 
 /**
  * Puts up what something outside the window asked for (`put`), through
@@ -867,7 +877,7 @@ function answer(
   }
 }
 
-/** Puts up a file, a screen by its route, a new tab group of files, files left unopened, a page or a link not opened said, a new chat's words, a new chat, a close on its closed list reopened, or runs a check for updates a link asked for. */
+/** Puts up a file, a screen by its route, what a listed link opened, a new tab group of files, files left unopened, a page or a link not opened said, a new chat's words, a new chat, a close on its closed list reopened, or runs a check for updates a link asked for. */
 function put(
   handlers: AskHandlers,
   ask: RPCOutput["window"]["takePending"][number],
@@ -903,6 +913,10 @@ function put(
     }
     case "openScreen": {
       handlers.openScreen(ask.href);
+      break;
+    }
+    case "openOutsideLink": {
+      handlers.openOutsideLink(ask.href, ask.project);
       break;
     }
     case "openGroup": {

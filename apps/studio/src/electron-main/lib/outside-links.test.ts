@@ -12,6 +12,7 @@ import {
   createArrivalOrder,
   createLinkGate,
   openOutsideLink,
+  readOutsideLink,
 } from "./outside-links";
 
 // A link from outside can come from any site the person visits, so it puts
@@ -1509,5 +1510,101 @@ describe("arrival order", () => {
     await expect(failed).rejects.toThrow("gone");
     await next;
     expect(shown).toEqual(["next"]);
+  });
+});
+
+describe("a link where what links open is listed", () => {
+  const checks = {
+    home: "/Users/mac-user",
+    hostPaths: path.posix,
+    isDownloaded: allowed,
+    isRefused: allowed,
+    placeOf: aFile,
+  };
+  const FILES =
+    "instrument://files?path=~/a.md&path=https%3A%2F%2Fexample.com%2F&path=~/b.md&group=Bread";
+  const listedLinks = [
+    { url: "file:///Users/mac-user/a.md" },
+    { url: "https://example.com/" },
+    { url: "file:///Users/mac-user/b.md" },
+  ];
+
+  it("lists everything it names and opens only the first", async () => {
+    expect((await readOutsideLink(FILES, checks)).listed).toEqual({
+      asks: [
+        { href: fileHref("/Users/mac-user/a.md"), type: "openOutsideLink" },
+      ],
+      links: listedLinks,
+      topic: "Bread",
+    });
+  });
+
+  it.each([
+    ["puts a tab on a side", `${FILES}&right=~/c.md`],
+    ["names a chat", `${FILES}&path=instrument%3A%2F%2Fchat%2Fses_01J9`],
+  ])(
+    "opens the group a link that %s asks for, and lists it too",
+    async (_what, url) => {
+      const read = await readOutsideLink(url, checks);
+      expect(read.listed?.asks).toEqual(read.asks);
+      expect(read.asks).toMatchObject([{ group: "Bread", type: "openGroup" }]);
+      expect(read.listed?.links.slice(0, 3)).toEqual(listedLinks);
+    },
+  );
+
+  it("lists a page marked as downloaded as itself, and opens its folder", async () => {
+    const { asks, listed } = await readOutsideLink(
+      "instrument://file/Users/mac-user/Downloads/page.html",
+      { ...checks, isDownloaded: marked },
+    );
+    expect(listed?.links).toEqual([
+      { url: "file:///Users/mac-user/Downloads/page.html" },
+    ]);
+    expect(listed?.asks[0]).toMatchObject({
+      href: asks[0]?.type === "openScreen" ? asks[0].href : "none",
+    });
+  });
+
+  it("lists nothing for a path the app refuses, or a link to a chat", async () => {
+    for (const url of [
+      "instrument://files?path=~/a.md",
+      "instrument://chat/ses_01J9",
+    ]) {
+      const { listed } = await readOutsideLink(url, {
+        ...checks,
+        isRefused: marked,
+      });
+      expect(listed).toBeUndefined();
+    }
+  });
+
+  it("opens as listed only while links are listed", async () => {
+    const run = async (isListed: boolean) => {
+      const added: unknown[] = [];
+      const asked: string[] = [];
+      await openOutsideLink(FILES, {
+        ask: (asks) => {
+          asked.push(...asks.map((ask) => ask.type));
+        },
+        checks,
+        comeForward: () => undefined,
+        gate: () => true,
+        inOrder: createArrivalOrder(),
+        list: () =>
+          isListed
+            ? (links, topic) => {
+                added.push({ links, topic });
+              }
+            : undefined,
+        log: () => undefined,
+        waiting: () => 0,
+      });
+      return { added, asked };
+    };
+    expect(await run(true)).toEqual({
+      added: [{ links: listedLinks, topic: "Bread" }],
+      asked: ["openOutsideLink"],
+    });
+    expect(await run(false)).toEqual({ added: [], asked: ["openGroup"] });
   });
 });

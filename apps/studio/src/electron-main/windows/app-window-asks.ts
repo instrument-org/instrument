@@ -40,6 +40,18 @@ export type AppWindowAsk =
       right?: string[];
       type: "openGroup";
     }
+  /**
+   * What a link opens where such links are listed (`outside_links`), by the
+   * address of a screen or a web page: a tab already showing it comes up,
+   * and otherwise it takes the place of the tab up in the one group for
+   * links of its `project`, which is made where there is none.
+   */
+  | {
+      fromOutside?: true;
+      href: string;
+      project?: string;
+      type: "openOutsideLink";
+    }
   /** How many paths past its cap a link to several files left unopened, said. */
   | { count: number; type: "notOpened" }
   /**
@@ -88,6 +100,7 @@ export function tabHrefOfAsk(ask: AppWindowAsk): string | undefined {
     case "openFile": {
       return fileHrefOfAsk(ask);
     }
+    case "openOutsideLink":
     case "openScreen": {
       return ask.href;
     }
@@ -110,6 +123,7 @@ export function markedFromOutside(ask: AppWindowAsk): AppWindowAsk {
     case "newChat":
     case "openFile":
     case "openGroup":
+    case "openOutsideLink":
     case "openScreen": {
       return { ...ask, fromOutside: true };
     }

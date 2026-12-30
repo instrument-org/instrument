@@ -66,6 +66,7 @@ const handlers = {
   newTab: vi.fn(),
   openFile: vi.fn(),
   openGroup: vi.fn(),
+  openOutsideLink: vi.fn(),
   openScreen: vi.fn(),
   reopenClosed: vi.fn(),
   reopenTab: vi.fn(),

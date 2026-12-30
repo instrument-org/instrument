@@ -1,3 +1,4 @@
+import { OUTSIDE_LINKS_LABELS } from "@/shared/outside-links-list";
 import { type TabId, type TabsModel } from "@/shared/tabs";
 import { rpcClient } from "@/client/rpc/client";
 import { mainClient } from "@/client/rpc/main-client";
@@ -206,6 +207,9 @@ export function useReopenClosed({
           windowTabs.setGroupOwn(group, {
             name: reopening.name,
             ...(entry.namedByLink === true ? { namedByLink: true } : {}),
+            ...(entry.forOutsideLinks === true
+              ? { forOutsideLinks: true, name: OUTSIDE_LINKS_LABELS.group }
+              : {}),
             ...(entry.namedForDraft === undefined
               ? {}
               : { namedForDraft: entry.namedForDraft }),

@@ -209,6 +209,7 @@ export const TabGroupMemberSchema = z.object({
   linkGroup: z.string().optional(),
   name: z.string().optional(),
   namedByLink: z.literal(true).optional().catch(undefined),
+  forOutsideLinks: z.literal(true).optional().catch(undefined),
   namedForDraft: z.string().optional().catch(undefined),
   pinned: z.boolean().optional(),
   project: z.string().optional(),

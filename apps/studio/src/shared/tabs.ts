@@ -54,7 +54,7 @@ export type Tab = z.output<typeof TabSchema>;
  * (`project`), none for the root, whether it was `pinned`, whether its side
  * panel was open (`sidePanel`), how wide the person dragged its split
  * (`share`, `sideWidth`), and the `name`
- * it was given, with whether a link gave it (`namedByLink`) or it stood for
+ * it was given, with whether a link gave it (`namedByLink`), it is the group for links from outside (`forOutsideLinks`) or it stood for
  * the id of a draft (`namedForDraft`); one side of a group closed holds
  * that side's tabs the same way, with which side it was (`side`), as
  * `index` the place among them of the tab it had up, and whether it had the
@@ -70,6 +70,7 @@ const ClosedTabSchema = TabSchema.extend({
   index: z.number().optional(),
   name: z.string().optional(),
   namedByLink: z.literal(true).optional().catch(undefined),
+  forOutsideLinks: z.literal(true).optional().catch(undefined),
   namedForDraft: z.string().optional().catch(undefined),
   pinned: z.boolean().optional(),
   project: z.string().optional(),

@@ -1,4 +1,5 @@
 import { moveBookmarks } from "../bookmarks/serve-bookmarks";
+import { moveOutsideLinks } from "../outside-links/serve-outside-links";
 import { moveDownloads } from "../browser-view/download-list";
 import { moveDraftPaths } from "../drafts/serve-drafts";
 import { getHistoryStore } from "../browser-view/history-store";
@@ -15,8 +16,8 @@ import { type AgentReader } from "./follow-agent";
 /**
  * What the app keeps by path, carried along with the files and folders one
  * action renamed or moved while the app runs, in the stores as they are open:
- * the recents, downloads, Favorites, drafts and bookmarks, each written once
- * however many moved, and every window's tabs. A move made at launch, before
+ * the recents, downloads, Favorites, drafts, bookmarks and links from
+ * outside, each written once however many moved, and every window's tabs. A move made at launch, before
  * they open, is written into their files instead (`registerAppStoredPaths`).
  * The files have moved by now, so a store that fails is logged and the rest
  * still follow.
@@ -53,6 +54,9 @@ export function followMove(
   });
   follow("bookmarks", () => {
     void moveBookmarks(moves);
+  });
+  void moveOutsideLinks(where).catch((error: unknown) => {
+    couldNotFollow("links opened from outside", error);
   });
   follow("tabs", () => {
     // Ahead of the tabs: a window reads a file tab's address back from the

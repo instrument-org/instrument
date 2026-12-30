@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { OUTSIDE_LINKS_LABELS } from "@/shared/outside-links-list";
+
 import { joinTabGroups, splitTabGroups } from "./tab-members";
 
 const member = (own: Record<string, unknown>) =>
@@ -42,6 +44,20 @@ describe("a tab group's name as it is kept", () => {
     });
     expect(splitTabGroups(joined).get("group_a")).toMatchObject({
       namedByLink: true,
+    });
+  });
+});
+
+describe("the group links from outside open in, as it is kept", () => {
+  it("comes back as that group, under the name this build has for it", () => {
+    const joined = joinTabGroups(
+      member({ forOutsideLinks: true, name: "An earlier name" }),
+    );
+    expect(joined.groups).toEqual({
+      group_a: { forOutsideLinks: true, name: OUTSIDE_LINKS_LABELS.group },
+    });
+    expect(splitTabGroups(joined).get("group_a")).toMatchObject({
+      forOutsideLinks: true,
     });
   });
 });

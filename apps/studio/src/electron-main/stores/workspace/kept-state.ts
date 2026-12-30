@@ -1270,15 +1270,39 @@ export const KeptTabGroupSchema = z.object({
 
 /**
  * What main reads of a kept tab group's own: its name, whether a link gave
- * it, and when it last came up. A build that only took names from links kept
+ * it, whether links from outside open in it, its project, and when it last
+ * came up. A build that only took names from links kept
  * the name as `linkGroup`.
  */
 const KeptGroupOwnSchema = z.object({
+  forOutsideLinks: z.literal(true).optional().catch(undefined),
   linkGroup: z.string().optional(),
   name: z.string().optional(),
   namedByLink: z.literal(true).optional().catch(undefined),
+  project: z.string().optional(),
   shownAt: z.number().optional(),
 });
+
+/** Every kept tab group links from outside open in, with its project and when it last came up. */
+export function keptOutsideLinkGroups() {
+  const prefix = `${WINDOW_TABS_KEY}/`;
+  return Object.entries(getStore().snapshot().groups ?? {}).flatMap(
+    ([key, value]) => {
+      const own = key.startsWith(prefix)
+        ? KeptGroupOwnSchema.safeParse(value).data
+        : undefined;
+      return own?.forOutsideLinks
+        ? [
+            {
+              group: key.slice(prefix.length),
+              project: own.project,
+              shownAt: own.shownAt ?? 0,
+            },
+          ]
+        : [];
+    },
+  );
+}
 
 /**
  * Every kept tab group a link named (`isNamedByLink`), with the name and when

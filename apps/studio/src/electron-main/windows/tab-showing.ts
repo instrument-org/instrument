@@ -101,8 +101,18 @@ export function windowWithGroupNamed<W>(
   windows: readonly { listed: readonly string[]; window: W }[],
   named: readonly { group: string; name: string; shownAt?: number }[],
 ): W | null {
-  const [last] = named
-    .filter((each) => isSameGroupName(each.name, name))
+  return windowListingLastUp(
+    named.filter((each) => isSameGroupName(each.name, name)),
+    windows,
+  );
+}
+
+/** Of the windows in the order given, the one listing whichever of some tab groups came up last (`shownAt`). */
+export function windowListingLastUp<W>(
+  groups: readonly { group: string; shownAt?: number }[],
+  windows: readonly { listed: readonly string[]; window: W }[],
+): W | null {
+  const [last] = groups
     .flatMap(({ group, shownAt }) => {
       const holder = windows.find(({ listed }) => listed.includes(group));
       return holder ? [{ shownAt: shownAt ?? 0, window: holder.window }] : [];

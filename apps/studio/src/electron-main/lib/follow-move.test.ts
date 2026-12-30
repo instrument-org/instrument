@@ -16,6 +16,11 @@ import {
   openBookmarks,
 } from "../bookmarks/serve-bookmarks";
 import { allDownloads } from "../browser-view/download-list";
+import {
+  addOutsideLinks,
+  openOutsideLinks,
+  outsideLinks,
+} from "../outside-links/serve-outside-links";
 import { openDrafts } from "../drafts/serve-drafts";
 import { getHistoryStore } from "../browser-view/history-store";
 import { getMachinePreferences } from "../stores/machine/preferences";
@@ -56,6 +61,17 @@ vi.mock("../stores/machine/preferences", () => {
   };
 });
 
+vi.mock(import("../stores/workspace/preferences"), async (importOriginal) => {
+  const real = await importOriginal();
+  return {
+    ...real,
+    getWorkspaceFeatures: () => ({
+      ...real.getWorkspaceFeatures(),
+      outside_links: true,
+    }),
+  };
+});
+
 // The pages stand in guests, which need Electron; the manager's own tests move one.
 const movePages = vi.hoisted(() => vi.fn());
 vi.mock("../browser-view/manager", () => ({
@@ -69,6 +85,7 @@ beforeAll(async () => {
   main.machineDir = path.join(main.folder, "machine");
   fs.mkdirSync(path.join(main.machineDir, "browser"), { recursive: true });
   await openBookmarks(newDeviceId());
+  await openOutsideLinks(newDeviceId());
 });
 
 afterAll(() => {
@@ -130,6 +147,8 @@ Is there room for peas?
     },
   ]);
 
+  await addOutsideLinks([{ url: fileAddressOf(was) }]);
+
   fs.renameSync(from, to);
   void projectFolderReader.news?.({ from, to, type: "projectFolderMoved" });
 
@@ -142,6 +161,7 @@ Is there room for peas?
   expect(movePages).toHaveBeenCalledOnce();
   await vi.waitFor(() => {
     expect(bookmarkedUrls()).toEqual([fileAddressOf(is)]);
+    expect(outsideLinks()).toMatchObject([{ url: fileAddressOf(is) }]);
   });
   await vi.waitFor(() => {
     const text = fs.readFileSync(draft, "utf8");

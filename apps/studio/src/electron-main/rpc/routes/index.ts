@@ -27,6 +27,7 @@ import { mac } from "./mac";
 import { missedRuns } from "./missed-runs";
 import { network } from "./network";
 import { notices } from "./notices";
+import { outsideLinks } from "./outside-links";
 import { planSignIn } from "./plan-sign-in";
 import { signInLink } from "./sign-in-link";
 import { preferences } from "./preferences";
@@ -70,6 +71,7 @@ export const router = {
   missedRuns,
   network,
   notices,
+  outsideLinks,
   planSignIn,
   preferences,
   problems,

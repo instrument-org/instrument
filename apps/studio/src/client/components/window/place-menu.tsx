@@ -1,7 +1,11 @@
 import { shownName } from "@instrument-org/shared";
 import { leavingFirst } from "@/client/components/file-actions-menu";
 import { OpenInAppMenuItems } from "@/client/components/open-in-app";
-import { ContextMenuContent } from "@/client/components/ui/context-menu";
+import {
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+} from "@/client/components/ui/context-menu";
 import { contextMenuComponents } from "@/client/components/ui/menu-components";
 import {
   destinationsOf,
@@ -19,6 +23,7 @@ import { fileHref, folderHref } from "@/shared/computer-href";
 import { NO_FAVORITE_CHANGES, favoritePlaces } from "@/shared/favorite-places";
 import { FILE_SURFACES, linkMenuRows } from "@/shared/link-menu";
 import { MinusCircleIcon } from "@phosphor-icons/react/MinusCircle";
+import { XCircleIcon } from "@phosphor-icons/react/XCircle";
 import { useQuery } from "@tanstack/react-query";
 
 import { useWindow } from "./context";
@@ -38,6 +43,7 @@ export function PlaceMenu({
   kind = "folder",
   onLeave,
   onOpen,
+  removal,
 }: {
   /** Adding it to Favorites, or removing it; left out where neither is offered. */
   favorite?: { isFavorite: boolean; onToggle: () => void } | undefined;
@@ -47,6 +53,8 @@ export function PlaceMenu({
   onLeave?: (() => void) | undefined;
   /** Opens it where a press does, or, given options, in the place a row picked. */
   onOpen: (options?: OpenAsk) => void;
+  /** Takes it off the list its row is in, as the menu's last row says; left out where it cannot be. */
+  removal?: { label: string; run: () => void };
 }) {
   const placesOf = useWindowPlaces();
   const bookmarkRow = useBookmarkRow();
@@ -131,6 +139,15 @@ export function PlaceMenu({
           ),
         }}
       />
+      {removal && (
+        <>
+          <ContextMenuSeparator />
+          <ContextMenuItem onClick={removal.run}>
+            <XCircleIcon className="size-4" />
+            <span>{removal.label}</span>
+          </ContextMenuItem>
+        </>
+      )}
     </ContextMenuContent>
   );
 }

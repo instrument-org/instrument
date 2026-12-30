@@ -41,6 +41,7 @@ describe("the feature flags in a workspace's preferences", () => {
     expect(WorkspacePreferencesSchema.parse({ features }).features).toEqual({
       context_ring: true,
       frame_profiler: false,
+      outside_links: false,
       other_computers: false,
       chat_files: false,
       chat_times: false,
@@ -57,6 +58,7 @@ describe("the feature flags in a workspace's preferences", () => {
     expect(read.features).toEqual({
       context_ring: true,
       frame_profiler: false,
+      outside_links: false,
       guides: true,
       other_computers: false,
       chat_files: false,
@@ -74,6 +76,7 @@ describe("the feature flags in a workspace's preferences", () => {
     expect(getWorkspaceFeatures()).toEqual({
       context_ring: true,
       frame_profiler: false,
+      outside_links: false,
       other_computers: false,
       chat_files: false,
       chat_times: true,
@@ -87,6 +90,7 @@ describe("the feature flags in a workspace's preferences", () => {
     ).toEqual({
       context_ring: false,
       frame_profiler: false,
+      outside_links: false,
       other_computers: false,
       chat_files: false,
       chat_times: false,
@@ -97,6 +101,7 @@ describe("the feature flags in a workspace's preferences", () => {
     expect(WorkspacePreferencesSchema.parse({}).features).toEqual({
       context_ring: false,
       frame_profiler: false,
+      outside_links: false,
       other_computers: false,
       chat_files: false,
       chat_times: false,

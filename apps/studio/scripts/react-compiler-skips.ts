@@ -31,7 +31,7 @@ const SKIPPED: Record<string, string> = {
   "components/model-picker.tsx#VirtualRows": "IncompatibleLibrary",
   "components/setup/steps/model.tsx#useModelLines": "IncompatibleLibrary",
   "components/window/command-menu.tsx#ResultRows": "IncompatibleLibrary",
-  "components/window/side-panel.tsx#useVirtualLines": "IncompatibleLibrary",
+  "components/window/panel-lines.tsx#useVirtualLines": "IncompatibleLibrary",
   "components/window/use-window-commands.ts#useWindowCommands": "Todo",
   "hooks/use-steady-callbacks.ts#useSteadyCallbacks": "Refs",
 };

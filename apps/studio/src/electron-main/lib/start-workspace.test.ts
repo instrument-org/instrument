@@ -57,6 +57,9 @@ vi.mock("../browser-view/page-guides", () => ({
 vi.mock("../bookmarks/serve-bookmarks", () => ({
   openBookmarks: counted("openBookmarks", () => Promise.resolve()),
 }));
+vi.mock("../outside-links/serve-outside-links", () => ({
+  openOutsideLinks: counted("openOutsideLinks", () => Promise.resolve()),
+}));
 vi.mock("../browser-view/extensions", () => ({
   openExtensionList: counted("openExtensionList", () => Promise.resolve()),
 }));
@@ -289,6 +292,7 @@ describe("the workspace's start in main", () => {
       openBookmarks: 1,
       openDrafts: 1,
       openExtensionList: 1,
+      openOutsideLinks: 1,
       followAgent: 1,
       settleSends: 1,
       startAgentCompletionNotifications: 1,

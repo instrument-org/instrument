@@ -138,6 +138,7 @@ function showPage({
       context_ring: false,
       frame_profiler: false,
       other_computers: flag,
+      outside_links: false,
       chat_files: false,
       chat_times: false,
     });

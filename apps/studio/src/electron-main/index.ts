@@ -126,6 +126,10 @@ import { servePageHost } from "./windows/page-host";
 import { serveSetupState } from "./lib/serve-setup-state";
 import { adoptSystemSidebarOnce } from "./lib/system-sidebar";
 import { serveBookmarks } from "./bookmarks/serve-bookmarks";
+import {
+  addOutsideLinks,
+  addsOutsideLinks,
+} from "./outside-links/serve-outside-links";
 import { serveRendererExceptions } from "./lib/renderer-exceptions";
 import { serveWindowActions } from "./lib/actions";
 import {
@@ -841,6 +845,12 @@ function openLink(
     comeForward: launch.comeForward,
     failed: captureServerException,
     ...(gate && { gate }),
+    list: () =>
+      addsOutsideLinks()
+        ? (links, topic) => {
+            addOutsideLinks(links, topic).catch(captureServerException);
+          }
+        : undefined,
     log: (line) => {
       // Scoped here, not at the top: a launch's own link comes through
       // before the module has finished evaluating.

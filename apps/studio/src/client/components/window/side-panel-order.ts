@@ -3,6 +3,7 @@ import { keptAtom } from "@/client/lib/kept-state";
 /** The sections of the side panel, in the order they stand until the person moves one. */
 export const PANEL_SECTIONS = [
   "apps",
+  "outsideLinks",
   "scheduled",
   "chats",
   "files",

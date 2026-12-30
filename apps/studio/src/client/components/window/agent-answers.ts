@@ -108,6 +108,7 @@ export const WINDOW_CHANGE_ANSWERS = {
   "group.lead": FOLLOWING,
   "group.name": "nameGroup",
   "group.namedByLink": FOLLOWING,
+  "group.forOutsideLinks": FOLLOWING,
   "group.namedForDraft": FOLLOWING,
   "group.pinned": "pinGroup",
   "group.project": "setGroupProject",

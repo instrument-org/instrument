@@ -13,7 +13,10 @@ import os from "node:os";
 import path from "node:path";
 
 import { type listProjects } from "@instrument-org/workspace/chats";
-import { folderHref, missingPathHref } from "@/shared/computer-href";
+import { addressOfTab, fileAddressOf } from "@/shared/bookmark-address";
+import { fileHref, folderHref, missingPathHref } from "@/shared/computer-href";
+
+import { type AddedLink } from "../outside-links/outside-link-store";
 
 import {
   type AppWindowAsk,
@@ -119,8 +122,33 @@ type PathChecks = {
   projects?: typeof listProjects;
 };
 
+/** What a link comes to: what it asks of the window, and what it adds to the list of links. */
+export interface OutsideLinkRead {
+  /** What it asks of the window, in order. */
+  asks: AppWindowAsk[];
+  /**
+   * For a link to files, folders and web pages, how it opens where those are
+   * listed (`outside_links`): what it asks of the window then, each thing it
+   * names for the list, and the `group` it named, which the list has as the
+   * topic.
+   */
+  listed?: {
+    asks: AppWindowAsk[];
+    links: AddedLink[];
+    topic?: string;
+  };
+}
+
+/** What a link asks of the window, in order, where what it opens is not listed. */
+export async function asksOfOutsideLink(
+  url: string,
+  checks: PathChecks = {},
+): Promise<AppWindowAsk[]> {
+  return (await readOutsideLink(url, checks)).asks;
+}
+
 /**
- * What a link asks of the window, in order. A link that is not one the app
+ * Reads a link. A link that is not one the app
  * knows (a noun it has no screen for, a shape a noun refuses, or not the
  * app's scheme at all) asks the window to say so, in fixed words that carry
  * nothing of the link, and says whether it leads with a noun this build
@@ -128,84 +156,181 @@ type PathChecks = {
  * files asks for each just as a link to one does, once each however many
  * ways it is written, and then says how many it left past the cap.
  */
-export async function asksOfOutsideLink(
+export async function readOutsideLink(
   url: string,
   checks: PathChecks = {},
-): Promise<AppWindowAsk[]> {
+): Promise<OutsideLinkRead> {
   const link = outsideLinkOf(url);
   switch (link?.kind) {
     case undefined: {
-      return [
-        {
-          shape: linkShapeOf(url),
-          type: "linkNotOpened",
-          unknownNoun: isInstrumentAddress(url) && leadsWithUnknownNoun(url),
-        },
-      ];
+      return {
+        asks: [
+          {
+            shape: linkShapeOf(url),
+            type: "linkNotOpened",
+            unknownNoun: isInstrumentAddress(url) && leadsWithUnknownNoun(url),
+          },
+        ],
+      };
     }
     case "screen": {
-      return [{ href: link.href, type: "openScreen" }];
+      return { asks: [{ href: link.href, type: "openScreen" }] };
     }
     case "new": {
-      return [
-        {
-          ...(link.project === undefined ? {} : { project: link.project }),
-          type: "newChat",
-          words: link.words,
-        },
-      ];
+      return {
+        asks: [
+          {
+            ...(link.project === undefined ? {} : { project: link.project }),
+            type: "newChat",
+            words: link.words,
+          },
+        ],
+      };
     }
     case "file": {
-      const ask = await askOfPath(link, checks);
-      return ask ? [ask] : [];
+      const found = await askOfPath(link, checks);
+      return found
+        ? {
+            asks: [found.ask],
+            listed: listedRead([{ ...found, tab: { ...link, kind: "path" } }]),
+          }
+        : { asks: [] };
     }
     case "files": {
       const project = await projectOfFilesLink(link, checks);
+      const read = await Promise.all(
+        link.tabs.map(
+          async (tab): Promise<ReadTab> => ({
+            tab,
+            ...(tab.kind === "path" ? await askOfPath(tab, checks) : {}),
+          }),
+        ),
+      );
+      const notOpened: AppWindowAsk[] =
+        link.notOpened > 0
+          ? [{ count: link.notOpened, type: "notOpened" }]
+          : [];
+      // A link that puts something on a side, or names a screen of the app,
+      // a chat's included, opens the tab group it asks for wherever its
+      // files are listed.
+      const makesGroup = link.tabs.some(
+        (tab) => tab.side !== undefined || tab.kind === "screen",
+      );
       if (
         link.tabs.some((tab) => tab.kind !== "path" || tab.side !== undefined)
       ) {
-        return outsideOpensOf(
-          [
-            await groupOfTabs(link.tabs, checks),
-            ...(link.notOpened > 0
-              ? [{ count: link.notOpened, type: "notOpened" } as const]
-              : []),
-          ],
+        const asks = outsideOpensOf(
+          [groupOfTabs(read), ...notOpened],
           link.group,
           project,
         );
+        const listed = listedRead(read, {
+          notOpened,
+          project,
+          topic: link.group,
+        });
+        return {
+          asks,
+          listed: listed && makesGroup ? { ...listed, asks } : listed,
+        };
       }
       const asks = new Map<string, AppWindowAsk>();
-      for (const ask of await Promise.all(
-        link.tabs.flatMap((tab) =>
-          tab.kind === "path" ? [askOfPath(tab, checks)] : [],
-        ),
-      )) {
+      for (const { ask } of read) {
         // Two spellings of one path ask for the same thing.
         if (ask) {
           asks.set(JSON.stringify(ask), ask);
         }
       }
-      const all = [...asks.values()];
-      if (link.notOpened > 0) {
-        all.push({ count: link.notOpened, type: "notOpened" });
-      }
-      return link.group === undefined && project === undefined
-        ? all
-        : outsideOpensOf(all, link.group, project);
+      const all = [...asks.values(), ...notOpened];
+      return {
+        asks:
+          link.group === undefined && project === undefined
+            ? all
+            : outsideOpensOf(all, link.group, project),
+        listed: listedRead(read, { notOpened, project, topic: link.group }),
+      };
     }
     case "page": {
-      return [await askOfPage(link, checks)];
+      const ask = await askOfPage(link, checks);
+      return {
+        asks: [ask],
+        ...(ask.type === "openFile"
+          ? {
+              listed: {
+                asks: [
+                  { href: fileHref(ask.hostPath), type: "openOutsideLink" },
+                ],
+                links: [{ hosted: true, url: fileAddressOf(ask.hostPath) }],
+              },
+            }
+          : {}),
+      };
     }
     case "update": {
-      return [
-        {
-          type: "checkForUpdates",
-          ...(link.version === undefined ? {} : { version: link.version }),
-        },
-      ];
+      return {
+        asks: [
+          {
+            type: "checkForUpdates",
+            ...(link.version === undefined ? {} : { version: link.version }),
+          },
+        ],
+      };
     }
   }
+}
+
+/** One tab a link names, with what its path comes to where it is a path. */
+type ReadTab = { tab: OutsideTab } & Partial<ReadPath>;
+
+/** The address a tab of a link opens at: none for a path that opens nothing. */
+function hrefOfReadTab({ ask, tab }: ReadTab): string | undefined {
+  return tab.kind === "path"
+    ? ask && tabHrefOfAsk(ask)
+    : tab.kind === "web"
+      ? tab.url
+      : tab.href;
+}
+
+/**
+ * How a link opens where what links open is listed: the first thing it names
+ * comes up in the tab group for links, and every file, folder and web page
+ * of it goes on the list. Nothing for a link none of whose tabs is one.
+ */
+function listedRead(
+  read: readonly ReadTab[],
+  {
+    notOpened = [],
+    project,
+    topic,
+  }: {
+    notOpened?: readonly AppWindowAsk[];
+    project?: string | undefined;
+    topic?: string | undefined;
+  } = {},
+): OutsideLinkRead["listed"] {
+  const links = read.flatMap(({ tab, url }): AddedLink[] =>
+    tab.kind === "web"
+      ? [{ url: tab.url }]
+      : url === undefined
+        ? []
+        : [{ url }],
+  );
+  const [first] = read.flatMap((each) => hrefOfReadTab(each) ?? []);
+  if (first === undefined || links.length === 0) {
+    return undefined;
+  }
+  return {
+    asks: [
+      {
+        href: first,
+        ...(project === undefined ? {} : { project }),
+        type: "openOutsideLink",
+      },
+      ...notOpened,
+    ],
+    links,
+    ...(topic === undefined ? {} : { topic }),
+  };
 }
 
 /**
@@ -274,26 +399,14 @@ async function projectOfFilesLink(
 
 /**
  * The tab group a link with a side named, a web page or a screen of the app
- * opens: each tab at its address, on the side the link put it, with paths
- * judged as `askOfPath` judges them and left out where it opens nothing.
+ * opens: each tab at its address, on the side the link put it, with a path
+ * `askOfPath` opens nothing for left out.
  */
-async function groupOfTabs(
-  tabs: readonly OutsideTab[],
-  checks: PathChecks,
-): Promise<AppWindowAsk> {
-  const placed = await Promise.all(
-    tabs.map(async (tab) => {
-      const href =
-        tab.kind === "path"
-          ? await askOfPath(tab, checks).then((ask) =>
-              ask === undefined ? undefined : tabHrefOfAsk(ask),
-            )
-          : tab.kind === "web"
-            ? tab.url
-            : tab.href;
-      return { href, side: tab.side };
-    }),
-  );
+function groupOfTabs(read: readonly ReadTab[]): AppWindowAsk {
+  const placed = read.map((each) => ({
+    href: hrefOfReadTab(each),
+    side: each.tab.side,
+  }));
   const on = (side: OutsideTab["side"]) =>
     placed.flatMap((tab) =>
       tab.side === side && tab.href !== undefined ? [tab.href] : [],
@@ -334,6 +447,12 @@ async function askOfPage(
   }
 }
 
+/** What a path from a link comes to: what it asks of the window, and the address the list of links keeps it by. */
+interface ReadPath {
+  ask: AppWindowAsk;
+  url: string;
+}
+
 /**
  * What a path from a link asks of the window, or nothing for a path that is
  * not plainly one on this computer (a step up, a network share, a relative
@@ -352,7 +471,7 @@ async function askOfPath(
     isRefused = isRefusedFile,
     placeOf = placeOnDisk,
   }: PathChecks,
-): Promise<AppWindowAsk | undefined> {
+): Promise<ReadPath | undefined> {
   const hostPath = hostPathOfUrlPath(
     fromHome(linkPath, home, hostPaths),
     hostPaths,
@@ -368,7 +487,10 @@ async function askOfPath(
   }
   const place = await placeOf(hostPath);
   if (place === "folder") {
-    return { href: folderHref(hostPath), type: "openScreen" };
+    return {
+      ask: { href: folderHref(hostPath), type: "openScreen" },
+      url: fileAddressOf(hostPath, { isFolder: true }),
+    };
   }
   // A tab at the path, which says it can't find it and shows it once it is
   // there, as a tab whose file went missing does. A page that lands there
@@ -376,26 +498,34 @@ async function askOfPath(
   // (`fromLink`), so a page a site puts there later is never run from the
   // link.
   if (place === "missing") {
+    const href = missingPathHref(hostPath, linkPath, {
+      fromLink: true,
+      ...(inPage === undefined ? {} : { place: inPage }),
+    });
     return {
-      href: missingPathHref(hostPath, linkPath, {
-        fromLink: true,
-        ...(inPage === undefined ? {} : { place: inPage }),
-      }),
-      type: "openScreen",
+      ask: { href, type: "openScreen" },
+      url: addressOfTab({ href, kind: "screen" }) ?? fileAddressOf(hostPath),
     };
   }
+  const url = fileAddressOf(hostPath);
   if (PAGE.test(hostPath) && (await isDownloaded(hostPath))) {
     return {
-      href: folderHref(hostPaths.dirname(hostPath), {
-        select: hostPaths.basename(hostPath),
-      }),
-      type: "openScreen",
+      ask: {
+        href: folderHref(hostPaths.dirname(hostPath), {
+          select: hostPaths.basename(hostPath),
+        }),
+        type: "openScreen",
+      },
+      url,
     };
   }
   return {
-    hostPath,
-    ...(inPage === undefined ? {} : { place: inPage }),
-    type: "openFile",
+    ask: {
+      hostPath,
+      ...(inPage === undefined ? {} : { place: inPage }),
+      type: "openFile",
+    },
+    url,
   };
 }
 
@@ -444,6 +574,7 @@ export async function openOutsideLink(
     failed = () => undefined,
     gate = processGate,
     inOrder = inArrivalOrder,
+    list,
     log,
     waiting,
   }: {
@@ -456,6 +587,14 @@ export async function openOutsideLink(
     gate?: (url: string) => boolean;
     /** Holds what the link asks for until every earlier hand-over is up (`createArrivalOrder`). */
     inOrder?: ReturnType<typeof createArrivalOrder>;
+    /**
+     * Adds what a link names to the list of links, or nothing where links
+     * are not listed now (the `outside_links` flag, Save history). Asked as
+     * each link is shown.
+     */
+    list?: () =>
+      | ((links: readonly AddedLink[], topic: string | undefined) => void)
+      | undefined;
     log: (line: string) => void;
     /** How many asks wait for the window now. */
     waiting: () => number;
@@ -479,16 +618,27 @@ export async function openOutsideLink(
   }
   // A link that fails to read still asks the window to say it did not open,
   // so a person who followed it sees something.
-  const reading = asksOfOutsideLink(url, checks).catch(
-    (error: unknown): AppWindowAsk[] => {
+  const reading = readOutsideLink(url, checks).catch(
+    (error: unknown): OutsideLinkRead => {
       log(`A ${noun} link failed to read`);
       failed(error);
-      return [
-        { shape: linkShapeOf(url), type: "linkNotOpened", unknownNoun: false },
-      ];
+      return {
+        asks: [
+          {
+            shape: linkShapeOf(url),
+            type: "linkNotOpened",
+            unknownNoun: false,
+          },
+        ],
+      };
     },
   );
-  await inOrder(reading, (asked) => {
+  await inOrder(reading, ({ asks, listed }) => {
+    const add = listed === undefined ? undefined : list?.();
+    if (listed && add) {
+      add(listed.links, listed.topic);
+    }
+    const asked = listed && add ? listed.asks : asks;
     if (asked.length === 0) {
       log(
         `A ${noun} link opens nothing: it names a path that is not plainly this computer's or that the app refuses`,

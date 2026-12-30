@@ -144,6 +144,7 @@ export function closeGroupTab(
 export function closeTabGroup(
   model: TabsModel,
   {
+    forOutsideLinks,
     id,
     name,
     namedByLink,
@@ -158,6 +159,7 @@ export function closeTabGroup(
     tabs,
     ups,
   }: {
+    forOutsideLinks?: true;
     id: TabId;
     name?: string;
     namedByLink?: true;
@@ -182,6 +184,7 @@ export function closeTabGroup(
         id,
         ...(name === undefined ? {} : { name }),
         ...(namedByLink === undefined ? {} : { namedByLink }),
+        ...(forOutsideLinks === undefined ? {} : { forOutsideLinks }),
         ...(namedForDraft === undefined ? {} : { namedForDraft }),
         pathname,
         pinned,

@@ -513,6 +513,7 @@ export function WindowShell({
     groups,
     isReady: opened !== undefined,
     names,
+    openPage,
     openScreen,
     projects,
     reopenClosed,

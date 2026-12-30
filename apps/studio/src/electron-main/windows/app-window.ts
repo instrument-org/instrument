@@ -39,6 +39,7 @@ import {
   getWindowKeptState,
   keptGroupedTabs,
   keptLinkGroupNames,
+  keptOutsideLinkGroups,
   KeptTabGroupSchema,
   listCarriedGroup,
   listStrandedTabGroups,
@@ -139,6 +140,7 @@ import {
   windowListingAny,
   windowListingGroup,
   windowWithGroupTabShowing,
+  windowListingLastUp,
   windowWithGroupNamed,
 } from "@/electron-main/windows/tab-showing";
 import { windowsMayOpen } from "@/electron-main/windows/launch";
@@ -754,7 +756,8 @@ export function showFromOutside(
  * The window with a tab already showing what an ask puts up (`tabHrefOfAsk`):
  * in its strip, or in a tab group it lists (`windowWithGroupTabShowing`).
  * For a group a link names, the window listing the group a link gave that
- * name (`windowWithGroupNamed`).
+ * name (`windowWithGroupNamed`). For what a listed link opens that no tab
+ * shows, the window with the group for links of its project.
  *
  * With no window up, none holds anything, and the kept state is left
  * unread: on a launch from outside, this runs before the workspace's
@@ -783,7 +786,15 @@ function windowHolding(ask: AppWindowAsk) {
       groupListsOf(among),
       keptGroupedTabs(),
       homedir(),
-    )
+    ) ??
+    (ask.type === "openOutsideLink"
+      ? windowListingLastUp(
+          keptOutsideLinkGroups().filter(
+            (group) => group.project === ask.project,
+          ),
+          groupListsOf(among),
+        )
+      : null)
   );
 }
 

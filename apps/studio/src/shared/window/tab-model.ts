@@ -97,6 +97,12 @@ export interface GroupOwn {
    */
   namedByLink?: true;
   /**
+   * Whether it is the group links from outside open in, one per project
+   * (`outsideLinksGroupIn`), which goes by the list of links' name. Naming
+   * the group any other way takes it off.
+   */
+  forOutsideLinks?: true;
+  /**
    * The draft its name stands for, as Getting started names its groups:
    * once the group shows a chat, the draft's own or another opened beside it,
    * the name goes and the row goes by the chat (`useDraftNameUpkeep`). Naming the group any other way takes it off.
@@ -137,6 +143,9 @@ export function withGroupOwn(
     ...("name" in change && !("namedByLink" in change)
       ? { namedByLink: undefined }
       : {}),
+    ...("name" in change && !("forOutsideLinks" in change)
+      ? { forOutsideLinks: undefined }
+      : {}),
   };
   const own: GroupOwn = {
     ...(merged.chatSide === undefined ? {} : { chatSide: merged.chatSide }),
@@ -145,6 +154,7 @@ export function withGroupOwn(
     ...(merged.namedByLink === true && merged.name !== undefined
       ? { namedByLink: true }
       : {}),
+    ...(merged.forOutsideLinks ? { forOutsideLinks: true } : {}),
     ...(merged.namedForDraft === undefined
       ? {}
       : { namedForDraft: merged.namedForDraft }),
@@ -175,6 +185,29 @@ export function linkJoins(own: GroupOwn | undefined, name: string) {
     own.name !== undefined &&
     isSameGroupName(own.name, name)
   );
+}
+
+/**
+ * The group links from outside open in, of some groups: the one marked so in
+ * the project, or in none, that came up last. A web page (`isWebPage`) never
+ * goes in a group with a chat in it, whose agent would have it in front of it.
+ */
+export function outsideLinksGroupIn(
+  state: WindowTabs,
+  groups: readonly string[],
+  { isWebPage, project }: { isWebPage: boolean; project: string | undefined },
+): string | undefined {
+  const shownAt = (group: string) => state.groups?.[group]?.shownAt ?? 0;
+  return groups
+    .filter((group) => {
+      const own = state.groups?.[group];
+      return (
+        own?.forOutsideLinks === true &&
+        own.project === project &&
+        !(isWebPage && tabsIn(state, group).some(isChatTab))
+      );
+    })
+    .toSorted((a, b) => shownAt(b) - shownAt(a))[0];
 }
 
 /** One side of a group: its tabs in strip order, and the one up. */

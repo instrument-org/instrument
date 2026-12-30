@@ -68,6 +68,22 @@ A `files` link may say which project a group it makes is in, so an agent working
 
 The project is main's to read, since only main lists the projects with their folders here, and goes to the window as the id on the `openGroup` ask. A group the link makes is in it, and a link joining a group by name picks one of that name in the project before one elsewhere; a group joined is never moved. A link that opens one thing alone with no group makes no group and files nothing.
 
+## The list of links
+
+With the `outside_links` flag on, a link is something saved in a list, as a bookmark is, and a tab is only where the person looks at it. Everything above still holds with the flag off, when nothing is listed.
+
+`readOutsideLink` in [`outside-links.ts`](../../apps/studio/src/electron-main/lib/outside-links.ts) reads a link once and answers both ways: the `asks` it opens with the flag off, and `listed`, the files, folders and pages it names, its `group` as their topic, and the asks to open instead. A chat, an app, a task or a screen is never listed. `openOutsideLink` takes the second only while the list takes links (`addsOutsideLinks`), which is never while Save history is off, since the list is a record of what the person opened. Where it is kept and how it syncs is in [synced-stores.md](synced-stores.md#links-opened-from-outside). A file the OS hands over (Open With, a drop on the Dock icon) and a link clicked inside the app are not links from outside, and neither is listed.
+
+What a listed link opens is one ask, `openOutsideLink`, with the first thing it names:
+
+- **A tab already showing it comes up**, in any window, as one thing alone does (above). A web page is looked for only in the group below.
+- **Else it opens in the group for links**, in the place of the page in the tab up there, where Back returns to that page. There is one such group for each project, and one for links in none (`GroupOwn.forOutsideLinks`, `outsideLinksGroupIn` in [`tab-model.ts`](../../apps/studio/src/shared/window/tab-model.ts)); a link makes it where it isn't open. Its name is read from `OUTSIDE_LINKS_LABELS` rather than from what was kept, and a group the person renames is theirs and takes no more links.
+- **Beside a chat that is all the group shows**, it opens across, and each later link takes that side's place (`panelPickBeside`), the rule a pick from the side panel follows. A web page never goes in a group with a chat in it, for the reason below: it goes in another group for links.
+
+A link with a `left` or `right`, or with a chat, an app or a screen among its tabs, is a layout to open, so it opens its own group as with the flag off, and its files, folders and pages are listed too.
+
+The side panel's section shows the newest few and See all opens the whole list ([`outside-links-list.tsx`](../../apps/studio/src/client/components/window/outside-links-list.tsx)). A row opens as a bookmark's does, by the same code (`side-panel.tsx`). Its pictures are the thumbnails Files shows, asked for only while the row is drawn and with nothing captured for them, so a folder macOS guards shows only the pictures already made.
+
 ## Tabs on a side, web pages and chats
 
 A `files` link is how an agent, the app's own or one outside it, lays out a tab group for the person to open with a click, so its values are more than paths (`filesOf` in [`instrument-link.ts`](../../packages/shared/src/instrument-link.ts)). Each `path`, `left` or `right` parameter is one tab: a path, which goes through everything a `file/` link's does; an `http` or `https` address, a page in the app's browser; or the address of a chat, an app, a task or a `screen/`, the screen a tab stands at for it. An `instrument://file/` address is its path, with its query and fragment the place in its page (below). A tab group's or a tab's address, Settings, a skill, a memory and a project open outside the tabs, so none of them is a tab and each counts for nothing.

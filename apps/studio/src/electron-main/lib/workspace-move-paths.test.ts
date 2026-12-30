@@ -243,6 +243,7 @@ const SYNCED: Record<SyncedDomain, string | (() => unknown[])> = {
   guides: "steps, by the guide's address",
   memory: "what to remember, in words",
   onboarding: "answers",
+  outsidelinks: "links, a file in the Instrument folder by its place there",
   projects: "a folder from the workspace's top level",
   purged: "chat ids",
   settings: "choices, none of them a place",

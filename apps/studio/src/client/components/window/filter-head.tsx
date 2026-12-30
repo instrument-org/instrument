@@ -39,7 +39,7 @@ export const TAGS: SearchToken<ChatTag>[] = [
 ];
 
 /** A square control at the head's height, its glyph in the muted ink. */
-const HEAD_ICON_BUTTON =
+export const HEAD_ICON_BUTTON =
   "grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground/70 hover:bg-foreground/5 hover:text-foreground data-[state=open]:bg-foreground/6 data-[state=open]:text-foreground";
 
 /** The row densities as the view menu offers them. */
@@ -57,6 +57,44 @@ const DENSITIES: {
   },
   { icon: OneLineIcon, id: "one", label: "One line", note: "Just the titles" },
 ];
+
+/** One of a list's view choices, checked while it is the one in use. */
+export function ViewOption({
+  icon: Icon,
+  isOn,
+  label,
+  note,
+  onPick,
+}: {
+  icon: ComponentType<{ className?: string }>;
+  isOn: boolean;
+  label: string;
+  note?: string;
+  onPick: () => void;
+}) {
+  return (
+    <button
+      aria-checked={isOn}
+      className={cn(
+        "flex items-start gap-2.5 rounded-lg px-2.5 text-left",
+        note === undefined ? "py-1.5" : "py-2",
+        isOn ? "bg-foreground/6" : "hover:bg-foreground/4",
+      )}
+      onClick={onPick}
+      role="radio"
+      type="button"
+    >
+      <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm">{label}</span>
+        {note !== undefined && (
+          <span className="block text-xs text-muted-foreground">{note}</span>
+        )}
+      </span>
+      {isOn && <CheckIcon className="mt-0.5 size-3.5 shrink-0" />}
+    </button>
+  );
+}
 
 /**
  * The view button at the search's end, wearing the density the rows are
@@ -101,28 +139,16 @@ export function ViewButton({
           {DENSITIES.map((entry) => {
             const isOn = entry.id === density;
             return (
-              <button
-                aria-checked={isOn}
-                className={cn(
-                  "flex items-start gap-2.5 rounded-lg px-2.5 py-2 text-left",
-                  isOn ? "bg-foreground/6" : "hover:bg-foreground/4",
-                )}
+              <ViewOption
+                icon={entry.icon}
+                isOn={isOn}
                 key={entry.id}
-                onClick={() => {
+                label={entry.label}
+                note={entry.note}
+                onPick={() => {
                   setDensity(entry.id);
                 }}
-                role="radio"
-                type="button"
-              >
-                <entry.icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm">{entry.label}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {entry.note}
-                  </span>
-                </span>
-                {isOn && <CheckIcon className="mt-0.5 size-3.5 shrink-0" />}
-              </button>
+              />
             );
           })}
         </div>

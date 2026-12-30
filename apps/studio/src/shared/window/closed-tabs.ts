@@ -117,6 +117,7 @@ export function closedOwnOf(own: GroupOwn | undefined) {
   return {
     name: own?.name,
     namedByLink: own?.namedByLink,
+    forOutsideLinks: own?.forOutsideLinks,
     namedForDraft: own?.namedForDraft,
     ...(own?.pinned === true ? { pinned: true } : {}),
     ...(own?.share === undefined ? {} : { share: own.share }),
@@ -133,6 +134,7 @@ export function withGroupClosed(
   place: EntryPlace & {
     name?: string | undefined;
     namedByLink?: true | undefined;
+    forOutsideLinks?: true | undefined;
     namedForDraft?: string | undefined;
     pinned?: boolean;
     project?: string | undefined;
@@ -141,13 +143,21 @@ export function withGroupClosed(
     sideWidth?: SideWidth;
   },
 ): TabsModel {
-  const { name, namedByLink, namedForDraft, project, ...rest } = place;
+  const {
+    forOutsideLinks,
+    name,
+    namedByLink,
+    namedForDraft,
+    project,
+    ...rest
+  } = place;
   return kept.length === 0
     ? closed
     : closeTabGroup(closed, {
         ...rest,
         ...(name === undefined ? {} : { name }),
         ...(namedByLink === undefined ? {} : { namedByLink }),
+        ...(forOutsideLinks === undefined ? {} : { forOutsideLinks }),
         ...(namedForDraft === undefined ? {} : { namedForDraft }),
         ...(project === undefined ? {} : { project }),
         tabs: kept,

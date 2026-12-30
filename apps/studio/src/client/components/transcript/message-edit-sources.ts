@@ -25,10 +25,10 @@ export const MessageEditSourcesContext = createContext<
 /**
  * The messages whose cards a card in a later turn replaces, by
  * `revisedMessageKey`: a later message of the same kind, sent the same way to
- * the same recipient, whatever its words; or, for a message with no
- * recipient, one made from it (`findMessageEdit`). A later message may say the
- * very same words, so the key says which reply wrote it. Empty outside a
- * transcript.
+ * the same recipient, made from its words (`findMessageEdit`) or repeating
+ * them. One that shares only the recipient is a message of its own. A later
+ * message may say the very same words, so the key says which reply wrote it.
+ * Empty outside a transcript.
  */
 export const RevisedMessagesContext = createContext<ReadonlySet<string>>(
   new Set(),
@@ -103,6 +103,14 @@ function messagesIn(text: string): MessageDraft[] {
   );
 }
 
+/** Whether a message's body is an earlier one's, repeated or reworked. */
+function isMadeFrom(body: string, earlier: string): boolean {
+  return (
+    body.trim() === earlier.trim() ||
+    findMessageEdit(body, [{ from: "draft", text: earlier }]) !== undefined
+  );
+}
+
 // What a turn's messages replace, kept while the sources they were found
 // among stay the same array (`keptEditSources`).
 const revisedByTurn = new WeakMap<
@@ -131,22 +139,17 @@ export function keptRevisedMessages(
       const found =
         known?.sources === theirs
           ? known.keys
-          : messages.flatMap(({ message }) => {
-              const original =
-                message.to === undefined
-                  ? findMessageEdit(message.body, theirs)?.original
-                  : undefined;
-              return earlier
+          : messages.flatMap(({ message }) =>
+              earlier
                 .filter(
                   ({ message: each }) =>
                     each.kind === message.kind &&
                     each.to === message.to &&
                     each.via === message.via &&
-                    (message.to !== undefined ||
-                      each.body.trim() === original?.body),
+                    isMadeFrom(message.body, each.body),
                 )
-                .map((each) => revisedMessageKey(each.partId, each.message));
-            });
+                .map((each) => revisedMessageKey(each.partId, each.message)),
+            );
       revisedByTurn.set(turn, { keys: found, sources: theirs });
       for (const key of found) {
         keys.add(key);

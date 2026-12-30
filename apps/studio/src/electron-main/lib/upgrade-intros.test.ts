@@ -59,7 +59,7 @@ describe("the introduction due", () => {
   it.each([
     ["3.1.18", "scheduled-chats"],
     ["3.2.0-alpha.9", "scheduled-chats"],
-    ["3.2.0-beta.1", "scheduled-chats"],
+    ["3.2.0-beta.1", undefined],
     ["3.2.0", undefined],
   ])("for someone coming from %s", (previous, id) => {
     noteUpgradeIntros(previous);

@@ -131,7 +131,7 @@ export function shortRunTime(at: number, now: number): string {
 }
 
 /** "a", "a and b", "a, b and c". */
-function listed(items: readonly string[]): string {
+export function listed(items: readonly string[]): string {
   return items.length <= 1
     ? (items[0] ?? "")
     : `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`;

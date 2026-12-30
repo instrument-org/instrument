@@ -8,7 +8,12 @@ import { type ProjectDeleteChoice } from "@/client/components/window/use-delete-
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import { osConventions } from "@/client/lib/utils";
 import { type RPCOutput, rpcClient } from "@/client/rpc/client";
-import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
+import {
+  ChatIdSchema,
+  DeviceIdSchema,
+  type Schedule,
+  StoreId,
+} from "@instrument-org/workspace/client";
 import { getDefaultStore } from "jotai";
 import { expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -46,8 +51,9 @@ function chat(
   project: string,
   {
     archived = false,
+    schedule,
     working = false,
-  }: { archived?: boolean; working?: boolean } = {},
+  }: { archived?: boolean; schedule?: Schedule; working?: boolean } = {},
 ): Chat {
   return {
     archived,
@@ -57,6 +63,7 @@ function chat(
     lastUserMessageAt: 1,
     messageCount: 0,
     project,
+    ...(schedule && { schedule }),
     sessionId: StoreId.newSessionId(),
     starred: false,
     status: "idle",
@@ -250,6 +257,77 @@ it("hands the chats at work to the delete with the rest, which stops them as it 
         { id: "2026-12-03-oslo", title: "oslo" },
       ],
       folderName: undefined,
+      pauses: [],
     },
   );
+});
+
+/** Every day at 8:00 AM, on some computer. */
+function daily({ paused = false }: { paused?: boolean } = {}): Schedule {
+  return {
+    name: "Every day",
+    paused,
+    rule: {
+      recurrenceRules: [{ frequency: "daily" }],
+      start: "2026-12-01T08:00:00",
+      timeZone: "UTC",
+    },
+    runsOn: DeviceIdSchema.parse("dev_MAC00000"),
+  };
+}
+
+it("offers to pause the chats that run on a schedule, by name, and says what one left on does once the folder goes", async () => {
+  deleteNow.mockClear();
+  const sheet = await sheetFor(TRAVEL);
+  sharedQueryClient.setQueryData(chatListOptions().queryKey, [
+    chat("lisbon", "travel", { schedule: daily() }),
+    chat("tokyo", "travel", { schedule: daily() }),
+    chat("oslo", "travel", { archived: true, schedule: daily() }),
+    chat("cairo", "travel", { schedule: daily({ paused: true }) }),
+    chat("roses", "garden", { schedule: daily() }),
+  ]);
+  const pause = sheet.getByRole("checkbox", {
+    name: "Also pause its 2 scheduled chats",
+  });
+  await expect.element(pause).toBeChecked();
+  await expect.element(sheet.getByText("lisbon and tokyo")).toBeVisible();
+
+  // Deleting the chats takes the box away and counts them in its own.
+  await userEvent.click(
+    sheet.getByRole("checkbox", {
+      name: "Also delete its 4 chats, including 1 archived",
+    }),
+  );
+  await expect.element(pause).not.toBeInTheDocument();
+  await userEvent.click(
+    sheet.getByRole("checkbox", {
+      name: "Also delete its 4 chats, including 2 scheduled and 1 archived",
+    }),
+  );
+
+  await userEvent.click(
+    sheet.getByRole("checkbox", {
+      name: `Also move “Travel” to the ${osConventions().trash}`,
+    }),
+  );
+  await expect.element(sheet.getByText("lisbon and tokyo")).toBeVisible();
+  await userEvent.click(pause);
+  await expect
+    .element(
+      sheet.getByText("They’ll keep running without the project’s folder."),
+    )
+    .toBeVisible();
+  await userEvent.click(pause);
+  await userEvent.click(confirmButton());
+  await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
+  expect(deleteNow.mock.calls.map(([, choice]) => choice)).toEqual([
+    {
+      chats: [],
+      folderName: "Travel",
+      pauses: [
+        { id: "2026-12-03-lisbon", title: "lisbon" },
+        { id: "2026-12-03-tokyo", title: "tokyo" },
+      ],
+    },
+  ]);
 });

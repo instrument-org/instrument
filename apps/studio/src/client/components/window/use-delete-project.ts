@@ -44,13 +44,16 @@ export interface ProjectDeleteChoice {
   chats: readonly ChatToDelete[];
   /** Its primary folder's name, to move it to the Trash; nothing to leave it. */
   folderName?: string | undefined;
+  /** The scheduled chats to pause, of the ones staying. */
+  pauses: readonly ChatToDelete[];
 }
 
 /**
- * Deletes a project as its sheet was answered: it is retired, its folder
- * goes to the Trash, and the chats picked are deleted. The toast after it
- * offers one Undo, which puts the project back in the menus, the folder back
- * where it was and the chats back in the lists.
+ * Deletes a project as its sheet was answered: its scheduled chats are
+ * paused, it is retired, its folder goes to the Trash, and the chats picked
+ * are deleted. The toast after it offers one Undo, which puts the project
+ * back in the menus, the folder back where it was and the chats back in the
+ * lists, and resumes the schedules the delete paused.
  */
 export function useDeleteProjectNow(): (
   project: ProjectToDelete,
@@ -77,7 +80,9 @@ export function useDeleteProjectNow(): (
 /**
  * The delete itself, awaited rather than given a mutation's callbacks: the
  * sheet that asks goes as the delete starts, and those callbacks would go
- * with it. The chats' rows and tabs go with the toast, at the press, and the
+ * with it. The schedules are paused before anything is deleted, and one that
+ * can't be stops the delete there, so none is left running in a project that
+ * is gone. The chats' rows and tabs go with the toast, at the press, and the
  * folder after them, once nothing in it is being worked on.
  */
 async function deleteProject(
@@ -96,15 +101,35 @@ async function deleteProject(
       line: project.name,
     });
   };
+  const pausing = await pauseSchedules(choice.pauses);
+  const { paused } = pausing;
+  if (pausing.failed.length > 0) {
+    await resumeSchedules(paused);
+    toast.error("Couldn’t delete the project", {
+      cause: pausing.error,
+      description:
+        pausing.failed.length === 1
+          ? `“${pausing.failed[0]?.title ?? ""}” couldn’t be paused.`
+          : `${pausing.failed.length.toLocaleString(displayLocale)} scheduled chats couldn’t be paused.`,
+      line: project.name,
+    });
+    return;
+  }
   deletedHere.add(project.id);
   try {
     await mutations.retire({ projectId: project.id });
   } catch (error) {
     deletedHere.delete(project.id);
+    await resumeSchedules(paused);
     couldNot("Couldn’t delete the project", error);
     return;
   }
   const deleting = deleteChats(queryClient, choice.chats);
+  // A chat that stayed is paused too, so it doesn't run in a project that is
+  // gone.
+  const pausingLeft = deleting.answered.then(({ failed }) =>
+    pauseSchedules(failed),
+  );
   // The folder's journal entry, once it is in the Trash.
   let trashing: Promise<null | string> = Promise.resolve(null);
   deleting.offerUndo(
@@ -119,9 +144,15 @@ async function deleteProject(
       },
       undoToo: () => {
         deletedHere.delete(project.id);
-        mutations.restore({ projectId: project.id }).catch((error: unknown) => {
-          couldNot("Couldn’t restore the project", error);
-        });
+        void mutations.restore({ projectId: project.id }).then(
+          async () => {
+            const left = await pausingLeft;
+            await resumeSchedules([...paused, ...left.paused]);
+          },
+          (error: unknown) => {
+            couldNot("Couldn’t restore the project", error);
+          },
+        );
         void trashing.then((journalId) =>
           restoreFolder(journalId, choice.folderName),
         );
@@ -139,6 +170,58 @@ async function deleteProject(
         cause: error,
         line: firstAndMore(failed.map(({ title }) => title)),
       },
+    );
+  }
+}
+
+/**
+ * Pauses the chats' schedules, as Pause in each chat does: the setting is
+ * synced, so one that another computer runs stops there once the change
+ * reaches it. Answers which this paused, none of them one with no schedule or
+ * one paused before, and which couldn't be.
+ */
+async function pauseSchedules(chats: readonly ChatToDelete[]) {
+  const answers = await Promise.allSettled(
+    chats.map(({ id }) =>
+      rpcClient.workspace.chats.changeSchedule.call({
+        change: { kind: "pause" },
+        id,
+      }),
+    ),
+  );
+  const paused = chats.filter((_, index) => {
+    const answer = answers[index];
+    return (
+      answer?.status === "fulfilled" && answer.value.before?.paused === false
+    );
+  });
+  const failed = chats.filter(
+    (_, index) => answers[index]?.status === "rejected",
+  );
+  const refused = answers.find((answer) => answer.status === "rejected");
+  const error: unknown = refused?.reason;
+  return { error, failed, paused };
+}
+
+/** Resumes the schedules a delete paused, saying which could not be. */
+async function resumeSchedules(chats: readonly ChatToDelete[]) {
+  const answers = await Promise.allSettled(
+    chats.map(({ id }) =>
+      rpcClient.workspace.chats.changeSchedule.call({
+        change: { kind: "resume" },
+        id,
+      }),
+    ),
+  );
+  const failed = chats.filter(
+    (_, index) => answers[index]?.status === "rejected",
+  );
+  if (failed.length > 0) {
+    toast.error(
+      failed.length === 1
+        ? "Couldn’t resume a scheduled chat"
+        : `Couldn’t resume ${failed.length.toLocaleString(displayLocale)} scheduled chats`,
+      { line: firstAndMore(failed.map(({ title }) => title)) },
     );
   }
 }

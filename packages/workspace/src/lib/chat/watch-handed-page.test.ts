@@ -16,6 +16,8 @@ import {
 
 let page: string | undefined;
 let isTouched = true;
+let isAsleep = false;
+let reads = 0;
 
 vi.mock("./asks", () => ({ chatAskStates: vi.fn() }));
 vi.mock("./drive-asks", () => ({ closePageCard: vi.fn() }));
@@ -23,12 +25,15 @@ vi.mock("./page-finished", () => ({ pageShowsFinished: vi.fn() }));
 
 const browser = {
   ...createStubBrowserConfig(),
-  pageStanding: () =>
-    Promise.resolve(
+  isGuestAsleep: () => isAsleep,
+  pageStanding: () => {
+    reads += 1;
+    return Promise.resolve(
       page === undefined
         ? undefined
         : { document: "1", mark: page, words: page },
-    ),
+    );
+  },
   personInputAt: () => (isTouched ? Date.now() : undefined),
 };
 
@@ -62,6 +67,7 @@ beforeEach(() => {
   cardIsUp(true);
   page = "sign in";
   isTouched = true;
+  isAsleep = false;
   vi.mocked(pageShowsFinished).mockImplementation((_models, _chat, { now }) =>
     Promise.resolve(now === "orders"),
   );
@@ -148,6 +154,18 @@ describe("closeOncePageFinished", () => {
     }
     await watching;
     expect(pageShowsFinished).toHaveBeenCalledTimes(LOOKS_MAX);
+  });
+
+  it("reads a page asleep, less often than one awake", async () => {
+    isAsleep = true;
+    const watching = watch();
+    await turnTo("sign in", 6000);
+    const readsBefore = reads;
+    await turnTo("sign in", 20_000);
+    expect(reads - readsBefore).toBe(4);
+    await turnTo("orders", 15_000);
+    await watching;
+    expect(closePageCard).toHaveBeenCalledOnce();
   });
 
   it("stops once the person has answered the card", async () => {

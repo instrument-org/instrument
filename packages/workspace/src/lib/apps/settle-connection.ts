@@ -11,8 +11,10 @@ type ConnectionOutcome =
   /**
    * The user signed in on a web app's own site, on the manifest as it
    * stands, with the other sites the sign-in left cookies on, if any.
+   * `looksSignedIn` when the site's page showed it and nobody said so.
    */
   | {
+      looksSignedIn?: true;
       manifestHash: string;
       signInCookieSites?: SignInCookieSite[];
       status: "connected";
@@ -44,10 +46,15 @@ export async function settleConnection(
       account: undefined,
       connectedAt: at,
       error: undefined,
+      looksSignedIn: outcome.looksSignedIn,
       manifestHash: outcome.manifestHash,
       // The user's own sign-in, which stands in place of one the agent saw.
       seenSignedIn: undefined,
-      site: { at, by: "person", state: "signed-in" },
+      site: {
+        at,
+        by: outcome.looksSignedIn ? "chat" : "person",
+        state: "signed-in",
+      },
       // Only this sign-in's: sites an earlier one named are cleared.
       signInCookieSites: outcome.signInCookieSites,
       status: "connected",
@@ -80,9 +87,10 @@ function eventOf(
 }
 
 /**
- * "Done signing in" on an app's site: the user's word is all there is, since
- * nothing here can see a session in the browser. For a web app it is the
- * whole of the connection, pinned to the manifest as it stands, so a site the
+ * "Done signing in" on an app's site, on the user's word, or for a web app a
+ * chat's card asks for, on how its page looks (`looksSignedIn`): nothing here
+ * can see a session in the browser. For a web app it is the whole of the
+ * connection, pinned to the manifest as it stands, so a site the
  * agent moves the app to later asks again; the chat is woken the way a
  * finished sign-in wakes it, with the other sites the sign-in left cookies
  * on (`cookieSites`). For an app that connects directly it is only its site,
@@ -95,10 +103,13 @@ export async function signedInOnSite(
   {
     chatId,
     cookieSites,
+    looksSignedIn,
   }: {
     /** The chat whose card this was answered on, which hears the answer. */
     chatId?: ChatId;
     cookieSites: SignInCookieSite[];
+    /** Set when the site's page showed the sign-in and nobody said so. */
+    looksSignedIn?: true;
   },
 ): Promise<void> {
   if (manifest.type !== "web") {
@@ -114,6 +125,7 @@ export async function signedInOnSite(
     await waitInChat(apps, slug, chatId);
   }
   await settleConnection(apps, slug, {
+    ...(looksSignedIn && { looksSignedIn }),
     manifestHash,
     ...(cookieSites.length === 0 ? {} : { signInCookieSites: cookieSites }),
     status: "connected",

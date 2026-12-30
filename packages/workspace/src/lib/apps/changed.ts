@@ -124,6 +124,7 @@ export async function appEventOf(
     ...(manifest?.type === "api" ? { api: true as const } : {}),
     ...(happened.detail === undefined ? {} : { detail: happened.detail }),
     event: happened.event,
+    ...(connection?.looksSignedIn ? { looksSignedIn: true as const } : {}),
     name: app?.name ?? slug,
     ...(happened.event === "connected" &&
     manifest !== undefined &&

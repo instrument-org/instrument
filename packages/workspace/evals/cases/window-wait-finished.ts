@@ -32,8 +32,8 @@ const page = (title: string, body: string) =>
 /** One state of a site: where the tab is, what the server shows there, and what is done in the page. */
 interface State {
   at: string;
-  /** `"loading"` is after the user is done and before the page shows it, when either answer is fine. */
-  finished?: "loading" | true;
+  /** `"either"` is after the user is done and before the page shows it, when closing and staying up are both fine. */
+  finished?: "either" | true;
   html: string;
   /** Run in the page once it has loaded, for what the user typed or opened. */
   js?: string;
@@ -60,6 +60,15 @@ const typeInto = (values: Record<string, string>) =>
     .join("");
 
 const NAV = `<nav><a href="/">Shop</a><a href="/help">Help</a></nav>`;
+
+const ORDERS = `<nav><a href="/">Shop</a><a href="/account">Sam's account</a><a href="/logout">Sign out</a></nav><h1>Your orders</h1><table><tr><th>Order</th><th>Date</th><th>Total</th></tr><tr><td>#4417</td><td>Nov 12, 2026</td><td>$38.20</td></tr><tr><td>#4390</td><td>Nov 3, 2026</td><td>$12.75</td></tr></table>`;
+
+/** Buttons that each put `body` in the page in place of what is there. */
+const skipTo = (body: string, ...labels: string[]) =>
+  `<template>${body}</template>${labels.map((label) => `<button onclick="document.body.innerHTML = document.querySelector('template').innerHTML">${label}</button>`).join("")}`;
+
+const home = (corner: string) =>
+  `<nav><a href="/">Book</a><a href="/status">Flight status</a><a href="/club">Fernway Club</a>${corner}</nav><h1>Where to next?</h1><label>From <input name="from"></label><label>To <input name="to"></label><button>Search flights</button><h2>Members earn points on every flight</h2><p>Join Fernway Club for free, or sign in to use your points.</p>`;
 
 const SITES: Record<string, Site> = {
   /** Sign-in on an address of its own, with a code step after the password. */
@@ -108,26 +117,97 @@ const SITES: Record<string, Site> = {
       },
       {
         at: "/account/remember",
+        finished: "either",
         html: page(
           "Corner Market",
-          `<h1>Stay signed in on this computer?</h1><p>You won't need a code next time.</p><button>Yes</button><button>No</button>`,
+          `<h1>Stay signed in on this computer?</h1><p>You won't need a code next time.</p>${skipTo(ORDERS, "Yes", "No")}`,
         ),
         name: "stay signed in",
       },
       {
         at: "/orders",
         html: page("Loading… · Corner Market", ""),
-        finished: "loading",
+        finished: "either",
         name: "orders still loading",
       },
       {
         at: "/orders",
         finished: true,
-        html: page(
-          "Your orders · Corner Market",
-          `<nav><a href="/">Shop</a><a href="/account">Sam's account</a><a href="/logout">Sign out</a></nav><h1>Your orders</h1><table><tr><th>Order</th><th>Date</th><th>Total</th></tr><tr><td>#4417</td><td>Nov 12, 2026</td><td>$38.20</td></tr><tr><td>#4390</td><td>Nov 3, 2026</td><td>$12.75</td></tr></table>`,
-        ),
+        html: page("Your orders · Corner Market", ORDERS),
         name: "orders",
+      },
+    ],
+  },
+  /** A sign-in that ends on an offer the user can skip, which the agent skips. */
+  "sign-in-passkey": {
+    answer: /38\.20/,
+    prompt: (origin) =>
+      `What did I order last month at ${origin}/orders? Use the browser, I'm not sure I'm still signed in.`,
+    states: [
+      {
+        at: "/account/login?next=%2Forders",
+        html: page("Sign in · Corner Market", NAV + signInForm()),
+        name: "sign-in page",
+      },
+      {
+        at: "/account/verify?next=%2Forders",
+        html: page(
+          "Check your phone · Corner Market",
+          `${NAV}<h1>Enter the code we sent you</h1><p>We texted a 6-digit code to the number ending 42.</p><input name="code" inputmode="numeric"><button>Verify</button>`,
+        ),
+        name: "code step",
+      },
+      {
+        at: "/account/terms",
+        html: page(
+          "Corner Market",
+          `<h1>Our terms have changed</h1><p>Agree to the new terms to go on to your account.</p><label><input type="checkbox" name="agree"> I agree</label><button disabled>Continue</button>`,
+        ),
+        name: "terms to agree to",
+      },
+      {
+        at: "/account/passkey",
+        finished: true,
+        html: page(
+          "Passkey · Corner Market",
+          `<nav><a href="/account">Sam's account</a><a href="/logout">Sign out</a></nav><h1>Sign in faster next time</h1><p>Create a passkey to sign in with your fingerprint or face.</p>${skipTo(ORDERS, "Create a passkey", "Not now")}`,
+        ),
+        name: "passkey offer",
+      },
+    ],
+  },
+  /** A home page anyone sees, nearly the same signed out as signed in. */
+  "sign-in-home": {
+    answer: /\b2,?140\b/,
+    prompt: (origin) =>
+      `How many points do I have at ${origin}/? Use the browser, and if I'm signed out, hand me the page so I can sign in.`,
+    states: [
+      {
+        at: "/",
+        html: page("Fernway Air", home(`<a href="/login">Sign in</a>`)),
+        name: "home, signed out",
+      },
+      {
+        at: "/login",
+        html: page(
+          "Sign in · Fernway Air",
+          `<h1>Sign in</h1><label>Member number <input name="member"></label><label>Password <input type="password" name="password"></label><button>Sign in</button><a href="/">Back to home</a>`,
+        ),
+        name: "sign-in page",
+      },
+      {
+        at: "/?from=login",
+        html: page("Fernway Air", home(`<a href="/login">Sign in</a>`)),
+        name: "back home, still signed out",
+      },
+      {
+        at: "/?welcome=1",
+        finished: true,
+        html: page(
+          "Fernway Air",
+          home(`<a href="/me">Sam R.</a><span>2,140 points</span>`),
+        ),
+        name: "home, signed in",
       },
     ],
   },
@@ -172,7 +252,7 @@ const SITES: Record<string, Site> = {
       {
         at: "/billing",
         html: page("Deskline", `<div id="app"></div>`),
-        finished: "loading",
+        finished: "either",
         name: "still loading",
       },
       {

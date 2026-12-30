@@ -13,10 +13,11 @@ const FIELDS_MAX = 40;
  * Runs in the page: its text as rendered, web components included, and a line
  * per form field on screen saying whether it is filled and never with what.
  * The address goes without its query, where a sign-in carries its codes, and
- * without a fragment that is not a route. Nothing while the document loads.
+ * without a fragment that is not a route. Nothing while the document loads,
+ * or on the blank page a tab starts on.
  */
 export const READ_PAGE_STANDING = `(() => {
-  if (document.readyState === "loading") return null;
+  if (document.readyState === "loading" || location.href === "about:blank") return null;
   const fold = (words) => String(words ?? "").replace(/\\s+/g, " ").trim();
   const roots = [document];
   for (const root of roots) {

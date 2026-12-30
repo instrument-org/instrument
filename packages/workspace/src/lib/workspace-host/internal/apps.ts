@@ -7,6 +7,7 @@ import { type AppSlug } from "../../apps/manifest";
 import { signedInOnSite } from "../../apps/settle-connection";
 import { markSignedOutOfSite } from "../../apps/signed-out-of-site";
 import { loadApp } from "../../apps/store";
+import { siteSignInFinished } from "../../chat/watch-site-sign-in";
 
 /**
  * `signal`, aborting too once `timeoutMs` passes: a call over a port always
@@ -55,7 +56,7 @@ export const apps = {
     .handler(({ context, input }) =>
       markSignedOutOfSite(context.services.apps, input.site),
     ),
-  /** The person said they signed in on the app's site, whose sign-in left cookies on `cookieSites` (`signedInOnSite`). */
+  /** The person signed in on the app's site, whose sign-in left cookies on `cookieSites` (`signedInOnSite`). */
   signedInOnSite: base
     .input(type<Parameters<typeof signedInOnSite>[2] & { slug: string }>())
     .handler(async ({ context, errors, input: { slug, ...signedIn } }) => {
@@ -65,4 +66,14 @@ export const apps = {
       }
       await signedInOnSite(context.services.apps, loaded.value, signedIn);
     }),
+  /**
+   * Whether the person has signed in on a web app's site for a chat's card,
+   * answered once its page shows it or nothing is left to watch
+   * (`siteSignInFinished`), so it can be as long as the sign-in takes.
+   */
+  siteSignInFinished: base
+    .input(type<Parameters<typeof siteSignInFinished>[1]>())
+    .handler(({ context, input }) =>
+      siteSignInFinished(context.services, input),
+    ),
 };

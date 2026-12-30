@@ -155,7 +155,12 @@ describe("the bar over a sign-in page", () => {
 
     await waitFor(() => {
       expect(mocks.startWebSignIn.mock.calls.map(([input]) => input)).toEqual([
-        { loadsSignIn: false, slug: "notes", tab: "tab-1" },
+        {
+          chatId: "chat-1",
+          loadsSignIn: false,
+          slug: "notes",
+          tab: "tab-1",
+        },
       ]);
     });
   });
@@ -364,6 +369,7 @@ describe("opening a site's sign-in", () => {
     expect(marked(store).map((tab) => tab.id)).toEqual(["tab-2"]);
     await waitFor(() => {
       expect(mocks.startWebSignIn.mock.calls[0]?.[0]).toEqual({
+        chatId: "chat-1",
         loadsSignIn: false,
         slug: "notes",
         tab: "tab-2",
@@ -387,7 +393,12 @@ describe("opening a site's sign-in", () => {
     expect(showTab).toHaveBeenCalledWith("tab-2");
     await waitFor(() => {
       expect(mocks.startWebSignIn.mock.calls.map(([input]) => input)).toEqual([
-        { loadsSignIn: false, slug: "notes", tab: "tab-2" },
+        {
+          chatId: "chat-1",
+          loadsSignIn: false,
+          slug: "notes",
+          tab: "tab-2",
+        },
       ]);
     });
   });
@@ -420,6 +431,7 @@ describe("opening a site's sign-in", () => {
     expect(showTab).not.toHaveBeenCalled();
     await waitFor(() => {
       expect(mocks.startWebSignIn.mock.calls[0]?.[0]).toEqual({
+        chatId: "chat-1",
         loadsSignIn: true,
         slug: "notes",
         tab: "tab-new",

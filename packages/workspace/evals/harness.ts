@@ -701,6 +701,11 @@ export interface EvalCase {
    * the wake carries them.
    */
   signInCookieSites?: SignInCookieSite[];
+  /**
+   * That a connected answer is the app closing the card because the site's
+   * page looked signed in, rather than the user pressing Done.
+   */
+  signInsLookedFinished?: true;
   files?: FileUpload.Type[];
   /**
    * How many folder cards the user allows in this chat, in the order they
@@ -2289,6 +2294,7 @@ export async function runEvals(
               ...(evalCase.signInCookieSites && {
                 cookieSites: evalCase.signInCookieSites,
               }),
+              ...(evalCase.signInsLookedFinished && { looksSignedIn: true }),
             });
           }
           signInCards.clear();

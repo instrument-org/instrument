@@ -1789,6 +1789,11 @@ export namespace SessionMessageDataPart {
            * addresses of its service, never the app's connection.
            */
           hosts: z.array(z.string()).optional(),
+          /**
+           * For a web app that connected, that its page looked signed in,
+           * which closed its card with nobody pressing Done.
+           */
+          looksSignedIn: z.literal(true).optional(),
           name: z.string(),
           /**
            * For an app that connected with no account of a service to name:

@@ -23,8 +23,8 @@ export type SignInOpensIn = z.output<typeof SignInOpensInSchema>;
 /**
  * What was last seen of the app's site in this computer's browser: signed in
  * or signed out, when, and whether the person said so (Connect on its page,
- * Done on its sign-in bar) or a chat opened the site and saw it. Nothing in
- * the app sees a session, so this is the last word anyone gave, not a check.
+ * Done on its sign-in bar) or a chat saw its page. Nothing in the app sees a
+ * session, so this is the last word anyone gave, not a check.
  */
 const SiteSeenSchema = z.object({
   at: z.number(),
@@ -70,6 +70,11 @@ export const AppConnectionSchema = z.object({
    * way, each with how many: the sites alone, never a cookie.
    */
   signInCookieSites: z.array(SignInCookieSiteSchema).optional(),
+  /**
+   * For a web app, that the last sign-in on its site was taken from how its
+   * page looked, with nobody saying so.
+   */
+  looksSignedIn: z.literal(true).optional(),
   /**
    * The manifest that passed. A manifest edited since is not the one that was
    * tested, and a call refuses until it is tested again: this is what keeps

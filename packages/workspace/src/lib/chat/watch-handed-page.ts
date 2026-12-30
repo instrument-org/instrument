@@ -12,6 +12,9 @@ import { pageShowsFinished } from "./page-finished";
 
 const READ_EVERY_MS = 1000;
 
+/** How often a page asleep is read, which has no frames drawn for it to keep up with. */
+const READ_ASLEEP_EVERY_MS = 5000;
+
 /** How long a page stays as it is before it is looked at, so a step on the way to another is passed over. */
 const SETTLED_MS = 2000;
 
@@ -40,12 +43,8 @@ const GAP_PER_LOOK_MS = 2000;
 
 /**
  * Closes a card that hands the person a page (`instrument window wait`) once
- * the page shows they have done what it asks, as Done would. The chat's model
- * is asked each time the page has changed and settled, and once more if it
- * then stays as it is, `LOOKS_MAX` times at most (`UNTOUCHED_LOOKS_MAX` of a
- * page nobody touches). Settles when the card is closed, by this or by an
- * answer, or the looks run out. Watches for as long as the workspace's process
- * runs; a card still up after a restart is answered by its buttons.
+ * the page shows they have done what it asks, as Done would. A card still up
+ * after the workspace's process restarted is answered by its buttons.
  */
 export async function closeOncePageFinished(
   {
@@ -56,12 +55,54 @@ export async function closeOncePageFinished(
     tabHost,
   }: ChatTabsOptions & {
     askId: string;
-    browser: Pick<BrowserConfig, "pageStanding" | "personInputAt">;
+    browser: WatchedBrowser;
     models: ModelAccess;
   },
   targetId: BrowserTargetId,
   asked: { reason: string; title: string },
 ): Promise<void> {
+  const isUp = async () => (await openCard(chatId, askId)) !== undefined;
+  if (
+    await untilPageFinished({ asked, browser, chatId, isUp, models, targetId })
+  ) {
+    const card = await openCard(chatId, askId);
+    if (card) {
+      await closePageCard({ browser, chatId, tabHost }, card, {
+        pageFinished: true,
+      });
+    }
+  }
+}
+
+/** What a watch reads of the browser. */
+type WatchedBrowser = Pick<
+  BrowserConfig,
+  "isGuestAsleep" | "pageStanding" | "personInputAt"
+>;
+
+/**
+ * Watches a page the person was asked to do something in, asleep or on
+ * screen, until it shows they have. The chat's model is asked each time the
+ * page has changed and settled, and once more if it then stays as it is,
+ * `LOOKS_MAX` times at most (`UNTOUCHED_LOOKS_MAX` of a page nobody
+ * touches). False once the card asking is no longer up (`isUp`) or the looks
+ * run out.
+ */
+export async function untilPageFinished({
+  asked,
+  browser,
+  chatId,
+  isUp,
+  models,
+  targetId,
+}: {
+  asked: { reason: string; title: string };
+  browser: WatchedBrowser;
+  chatId: ChatId;
+  isUp: () => Promise<boolean>;
+  models: ModelAccess;
+  targetId: BrowserTargetId;
+}): Promise<boolean> {
   // A guest that went away mid-read shows nothing.
   const read = async () =>
     browser.pageStanding?.(targetId).catch(() => undefined);
@@ -76,9 +117,11 @@ export async function closeOncePageFinished(
   let changedAt = 0;
   let stillSince = 0;
   while (looks < LOOKS_MAX) {
-    await sleep(READ_EVERY_MS);
-    if (!(await openCard(chatId, askId))) {
-      return;
+    await sleep(
+      browser.isGuestAsleep(targetId) ? READ_ASLEEP_EVERY_MS : READ_EVERY_MS,
+    );
+    if (!(await isUp())) {
+      return false;
     }
     const now = await read();
     if (!now) {
@@ -131,15 +174,10 @@ export async function closeOncePageFinished(
     });
     // The page may have moved on while the model read it.
     if (isFinished && (await read())?.mark === now.mark) {
-      const card = await openCard(chatId, askId);
-      if (card) {
-        await closePageCard({ browser, chatId, tabHost }, card, {
-          pageFinished: true,
-        });
-      }
-      return;
+      return true;
     }
   }
+  return false;
 }
 
 /** The page card by its id, while it waits on the person. */

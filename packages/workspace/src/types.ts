@@ -149,8 +149,9 @@ export interface BrowserConfig {
   ) => Promise<boolean>;
   /**
    * Where the page in the target stands (`PageStanding`), with nothing the
-   * person typed into a field. Undefined for a page that is loading, asleep
-   * or gone, and unset where there is no page to read.
+   * person typed into a field. Reading a page asleep leaves it asleep.
+   * Undefined for a page that is loading or gone, and unset where there is no
+   * page to read.
    */
   pageStanding?: (
     targetId: BrowserTargetId,

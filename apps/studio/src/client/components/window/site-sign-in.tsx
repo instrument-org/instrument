@@ -48,6 +48,11 @@ export function useSiteSignIns(): ReadonlyMap<string, SiteSignIn> {
   );
 }
 
+/** The chat whose card asked for a sign-in, as the calls about it name it. */
+function asker(chatId: ChatId | undefined): { chatId?: ChatId } {
+  return chatId === undefined ? {} : { chatId };
+}
+
 function useApp(slug: string | undefined) {
   const apps = useQuery(
     rpcClient.workspace.apps.live.list.experimental_liveOptions(),
@@ -145,7 +150,7 @@ export function useSiteSignIn({
       slug,
     });
     if (readsCookies) {
-      start.mutate({ loadsSignIn, slug, tab });
+      start.mutate({ ...asker(askedIn), loadsSignIn, slug, tab });
     }
   };
   return {
@@ -178,7 +183,12 @@ export function useSiteSignIn({
         // The tab's mark outlives a relaunch and main's cookies read as the
         // sign-in started do not: main reads them now if it has none.
         if (readsCookies) {
-          start.mutate({ loadsSignIn: false, slug, tab: started.tab });
+          start.mutate({
+            ...asker(askedIn),
+            loadsSignIn: false,
+            slug,
+            tab: started.tab,
+          });
         }
         return;
       }
@@ -338,15 +348,16 @@ export function SiteSignInBar({ tabId }: { tabId: string }) {
   );
   const isSignedIn = app !== undefined && signedInOnSite(app, started?.from);
   const readsCookies = app?.type === "web" && !isSignedIn;
+  const chatId = started?.chatId;
   const isReduced = useReducedMotion() === true;
   // The tab's mark outlives a relaunch and main's cookies read as the
   // sign-in started do not, so a web app's sign-in shown here has main read
   // them now if it has none, and Done finds the cookies set from then on.
   useEffect(() => {
     if (slug !== undefined && readsCookies) {
-      start({ loadsSignIn: false, slug, tab: tabId });
+      start({ ...asker(chatId), loadsSignIn: false, slug, tab: tabId });
     }
-  }, [readsCookies, slug, start, tabId]);
+  }, [chatId, readsCookies, slug, start, tabId]);
   // One a chat asked for is the agent's to name and give a picture.
   const offer = started?.chatId === undefined ? accountOffer(drawn) : undefined;
   const bar =

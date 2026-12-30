@@ -22,7 +22,7 @@ import {
 } from "@instrument-org/workspace/apps";
 import { cloudServiceFolders } from "@instrument-org/workspace/files";
 import { liveRead } from "@instrument-org/workspace/rpc";
-import { ChatIdSchema } from "@instrument-org/workspace/schemas";
+import { type ChatId, ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { openExternal } from "@/electron-main/lib/open-external";
@@ -38,6 +38,7 @@ import { captureServerException } from "@/electron-main/lib/capture-server-excep
 import {
   againOnNextRun,
   hostClient,
+  isWorkspaceNotStarted,
 } from "@/electron-main/lib/workspace-host-client";
 import { base } from "@/electron-main/rpc/base";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
@@ -421,11 +422,14 @@ async function catalogIconFor(
  * A web app's site opened in a tab of the window's browser for its sign-in,
  * or that tab shown again: the browser's cookies are read now, unless the
  * sign-in in that tab already read them, so the sign-in's end can name the
- * other sites it left cookies on.
+ * other sites it left cookies on. For the chat whose card asked, the page is
+ * watched from here on, and the app connects once it looks signed in.
  */
 const startWebSignIn = base
   .input(
     z.object({
+      /** The chat whose card asked for the sign-in, if one did. */
+      chatId: ChatIdSchema.optional(),
       /** Whether the window is loading the app's sign-in page in the tab; false for a tab already on its site. */
       loadsSignIn: z.boolean(),
       slug: AppSlugSchema,
@@ -433,10 +437,62 @@ const startWebSignIn = base
     }),
   )
   .handler(({ input }) => {
-    startSignInCookies(input.slug, input.tab, {
-      loadsSignIn: input.loadsSignIn,
-    });
+    const { chatId, loadsSignIn, slug, tab } = input;
+    startSignInCookies(slug, tab, { loadsSignIn });
+    if (chatId !== undefined) {
+      connectOnceSignedIn({ chatId, slug, tab }).catch((error: unknown) => {
+        // The workspace quit or stopped for good, and the card keeps Done.
+        if (!isWorkspaceNotStarted(error)) {
+          captureServerException(error);
+        }
+      });
+    }
   });
+
+/** Connects a web app as Done would once its page in `tab` looks signed in, for the card in `chatId`. */
+async function connectOnceSignedIn(signIn: {
+  chatId: ChatId;
+  slug: z.output<typeof AppSlugSchema>;
+  tab: string;
+}): Promise<void> {
+  const { slug } = signIn;
+  // Watched afresh by the next run where the workspace's process ends.
+  const isFinished = await againOnNextRun(() =>
+    hostClient().internal.apps.siteSignInFinished(signIn),
+  );
+  if (!isFinished) {
+    return;
+  }
+  const { app } = await againOnNextRun(() =>
+    hostClient().internal.appStore.loadApp({ slug }),
+  );
+  if (app !== undefined) {
+    await hostClient().internal.apps.signedInOnSite({
+      cookieSites: await cookieSitesOf(slug, app.manifest),
+      looksSignedIn: true,
+      slug,
+    });
+  }
+}
+
+/** The other sites a web app's sign-in left cookies on, its sign-in now over; none for an app that connects directly. */
+async function cookieSitesOf(
+  slug: string,
+  manifest: Parameters<typeof catalogEntryForApp>[1] & { signIn?: string },
+) {
+  if (manifest.type !== "web") {
+    return [];
+  }
+  // The directory's addresses too, for an app set up before it named a
+  // sign-in page.
+  const entry = catalogEntryForApp(slug, manifest);
+  return finishSignInCookies(
+    slug,
+    [manifest.url, manifest.signIn, entry?.home, entry?.signIn].filter(
+      (address) => address !== undefined,
+    ),
+  );
+}
 
 /**
  * A web app's sign-in in the window's browser ended without connecting, as
@@ -468,19 +524,7 @@ const markWebSignedIn = base
     if (loaded.app === undefined) {
       throw errors.NOT_FOUND({ message: loaded.error.message });
     }
-    const { manifest } = loaded.app;
-    // The directory's addresses too, for an app set up before it named a
-    // sign-in page.
-    const entry = catalogEntryForApp(input.slug, manifest);
-    const cookieSites =
-      manifest.type === "web"
-        ? await finishSignInCookies(
-            input.slug,
-            [manifest.url, manifest.signIn, entry?.home, entry?.signIn].filter(
-              (address) => address !== undefined,
-            ),
-          )
-        : [];
+    const cookieSites = await cookieSitesOf(input.slug, loaded.app.manifest);
     await hostClient().internal.apps.signedInOnSite({ ...input, cookieSites });
   });
 

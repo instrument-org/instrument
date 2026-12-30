@@ -3245,9 +3245,7 @@ function createBrowserViewManager(): BrowserViewManager {
       );
     },
     pageStanding: async (targetId) => {
-      const guest = entries.get(targetId)?.asleep
-        ? null
-        : liveGuestOf(targetId);
+      const guest = liveGuestOf(targetId);
       return guest
         ? pageStandingOf(await readEveryFrame(guest, READ_PAGE_STANDING))
         : undefined;

@@ -44,6 +44,22 @@ describe("signedInOnSite", () => {
     expect(connection?.account).toBeUndefined();
   });
 
+  it("says a sign-in read from the page was, until the next one the person says", async () => {
+    const app = await seeded("grok", { type: "web", url: "https://grok.com" });
+
+    await signedInOnSite(apps, app, { cookieSites: [], looksSignedIn: true });
+    expect(await apps.connections.get("grok")).toMatchObject({
+      looksSignedIn: true,
+      site: { by: "chat", state: "signed-in" },
+      status: "connected",
+    });
+
+    await signedInOnSite(apps, app, { cookieSites: [] });
+    const said = await apps.connections.get("grok");
+    expect(said?.looksSignedIn).toBeUndefined();
+    expect(said?.site?.by).toBe("person");
+  });
+
   it("records only the site of an app that connects directly, signed in by the person", async () => {
     const app = await seeded("chat", {
       auth: { kind: "oauth" },

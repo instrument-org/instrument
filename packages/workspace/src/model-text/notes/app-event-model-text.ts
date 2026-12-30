@@ -18,6 +18,7 @@ import {
   signInProgressLine,
   signInsSettled,
 } from "./sign-in-progress-model-text";
+import { SKIP_SIGN_IN_OFFERS } from "./sign-in-offers-model-text";
 import { suggestAppLine } from "./suggest-app-model-text";
 import { systemNote } from "./system-note";
 
@@ -58,6 +59,9 @@ export function appEventModelNote(
           event.suggest && !data.carried ? ` ${suggestAppLine(each)}` : "";
         if (event.plan !== undefined) {
           return `- The user signed in to their Grok subscription on this computer, which ${event.name} (${event.slug}) searches on: \`${APP_COMMAND.name} tools ${event.slug}\` lists its tools, \`${APP_COMMAND.name} call ${event.slug} search '{"query": "..."}'\` runs one. Signing in to ${event.web ?? "x.com"} itself is separate, in ${APP_NAME}'s browser.`;
+        }
+        if (event.web !== undefined && event.looksSignedIn) {
+          return `- The page where the user was signing in to ${event.name} (${event.slug}) looks signed in, so its card closed by itself; they pressed nothing. It is connected on that alone, so look first: open ${event.web} in ${APP_NAME}'s browser, or use a tab already open there. Signed out there, run \`${APP_COMMAND.name} site ${event.slug} signed-out\` and ask again with ${TOOL_NAMES.connectApp}. Signed in, work it there. ${SKIP_SIGN_IN_OFFERS} No \`${APP_COMMAND.name}\` call reaches it.${nameIt(event)}${nameSiblings(event)}${suggest}${cookies}`;
         }
         if (event.web !== undefined) {
           return `- The user says they are signed in to ${event.name} (${event.slug}) on the web, in ${APP_NAME}'s browser. It is connected. Work it there: open ${event.web} in a tab, where the sign-in holds, or use a tab already open there. No \`${APP_COMMAND.name}\` call reaches it.${nameIt(event)}${nameSiblings(event)}${suggest}${cookies}`;

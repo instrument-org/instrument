@@ -9,8 +9,9 @@ const pickedAt = new Map<string, number>();
 /**
  * Keeps the tab a window's change of the tabs picked for the person, which an
  * agent's page then leaves up (`isFollowedTo`): one they brought up in its
- * strip or by a shortcut (`pickTab`), one a link of theirs opened or brought
- * up beside its chat, or the tab up on a side they moved the keyboard to or
+ * strip or by a shortcut (`pickTab`), one they came to another way with the
+ * keyboard (`arriveAt`), one a link of theirs opened or brought up beside its
+ * chat, or the tab up on a side they moved the keyboard to or
  * from (`focusSide`), as a press on the tab already up does. A page an agent
  * opens is main's own change, never a window's. `upIn` answers the tab up on
  * each side of a group.
@@ -21,13 +22,19 @@ export function notePersonPick(
   upIn: (group: string) => readonly string[],
   now: number = Date.now(),
 ): void {
-  const [first] = args;
+  const [first, second] = args;
   if (op === "focusSide" && typeof first === "string") {
     for (const tab of upIn(first)) {
       keep(tab, now);
     }
   } else if (op === "pickTab" && typeof first === "string") {
     keep(first, now);
+  } else if (op === "arriveAt" && typeof first === "string") {
+    // Cast: a change's arguments are untyped until its op is known.
+    const options = second as { keepsKeyboard?: boolean } | undefined;
+    if (options?.keepsKeyboard !== true) {
+      keep(first, now);
+    }
   } else if (op === "openPageBesideChat") {
     // Cast: a change's answer is untyped until its op is known.
     const opened = value as TabOpValue<"openPageBesideChat">;

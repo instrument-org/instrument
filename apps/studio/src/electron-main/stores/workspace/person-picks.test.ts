@@ -21,6 +21,20 @@ it("counts the tab a link brought up beside its chat, not one it opened behind",
   expect(wasPickedSince("behind", 100)).toBe(false);
 });
 
+it("counts a tab the person arrived at with the keyboard, not one raised where it is", () => {
+  const op = "arriveAt";
+  notePersonPick({ args: ["arrived", {}], op }, undefined, noneUp, 100);
+  notePersonPick(
+    { args: ["kept", { keepsKeyboard: true }], op },
+    undefined,
+    noneUp,
+    100,
+  );
+
+  expect(wasPickedSince("arrived", 100)).toBe(true);
+  expect(wasPickedSince("kept", 100)).toBe(false);
+});
+
 it("counts no change the person did not pick a tab with", () => {
   notePersonPick({ args: ["raised"], op: "raiseTab" }, undefined, noneUp, 100);
 

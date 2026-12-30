@@ -47,6 +47,7 @@ const ZONES = [
   "Africa/Nairobi",
   "Asia/Dhaka",
   "Asia/Tokyo",
+  "Australia/Brisbane",
   "Pacific/Auckland",
   "Pacific/Honolulu",
 ];

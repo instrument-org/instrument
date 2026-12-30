@@ -1,7 +1,16 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { StatementSync } from "node:sqlite";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { TASKS_DIR_NAME } from "../constants";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
@@ -101,6 +110,42 @@ describe("findMessages", () => {
     expect(find("bakers lamp")).toEqual([
       ["other", "[Bakers] near the harbor, by [lamp] light"],
     ]);
+  });
+
+  // Each statement over the words runs the whole match again.
+  it("reads every chat's excerpt in as many statements as one chat's", () => {
+    const third = ChatIdSchema.parse("2026-10-03-third");
+    indexMessages(third, [
+      { at: 0, id: "d", markdown: "A harbor at low tide" },
+    ]);
+    const all = vi.spyOn(StatementSync.prototype, "all");
+    const get = vi.spyOn(StatementSync.prototype, "get");
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    const found = (chats: ChatId[]) => {
+      all.mockClear();
+      get.mockClear();
+      const matches = findMessages("harbor", {
+        chatIds: new Set(chats),
+        limit: 5,
+      });
+      return {
+        said: matches.map(({ chatId: chat, excerpt }) => [
+          chat,
+          excerpt.map(({ text }) => text).join(""),
+        ]),
+        statements: all.mock.calls.length + get.mock.calls.length,
+      };
+    };
+    const one = found([OTHER]);
+    const every = found([third, chatId, OTHER]);
+    expect(every.said).toEqual([
+      [OTHER, "Bakers near the harbor, by lamp light"],
+      [chatId, "No reply from HarborLightBakers yet"],
+      [third, "A harbor at low tide"],
+    ]);
+    expect(every.statements).toBe(one.statements);
   });
 
   it("takes punctuation as typed, never as a query", () => {

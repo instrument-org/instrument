@@ -453,10 +453,11 @@ export function findMessages(
       const rows = database.prepare(
         `SELECT row, chat, at FROM ${MESSAGES_TABLE} WHERE row IN (SELECT rowid FROM ${MESSAGES_TABLE}_words WHERE ${MESSAGES_TABLE}_words MATCH ?) ORDER BY at DESC`,
       );
-      // Cast, since a number is bound as a float, for which FTS5 passes over
-      // the rowid and answers with every match.
-      const excerpt = database.prepare(
-        `SELECT snippet(${MESSAGES_TABLE}_words, 0, ?, ?, '…', ?) AS text FROM ${MESSAGES_TABLE}_words WHERE ${MESSAGES_TABLE}_words MATCH ? AND rowid = CAST(? AS INTEGER)`,
+      // One statement for every excerpt, since each runs the match again.
+      // `+` keeps the rowids from FTS5, which would seek each of them and
+      // cost what a statement for each does.
+      const excerpts = database.prepare(
+        `SELECT rowid AS row, snippet(${MESSAGES_TABLE}_words, 0, ?, ?, '…', ?) AS text FROM ${MESSAGES_TABLE}_words WHERE ${MESSAGES_TABLE}_words MATCH ? AND +rowid IN (SELECT value FROM json_each(?))`,
       );
       for (const query of typed.length > 1 ? [phrase, apart] : [phrase]) {
         const newest = new Map<string, { at: number; row: number }>();
@@ -469,15 +470,20 @@ export function findMessages(
           }
         }
         if (newest.size > 0) {
+          const marked = new Map(
+            excerpts
+              .all(
+                ...MATCH_MARKS,
+                EXCERPT_WORDS,
+                query,
+                JSON.stringify([...newest.values()].map(({ row }) => row)),
+              )
+              .map(({ row, text }) => [Number(row), String(text)]),
+          );
           return [...newest].map(([chat, { at, row }]) => ({
             at,
             chatId: ChatIdSchema.parse(chat),
-            excerpt: excerptPieces(
-              String(
-                excerpt.get(...MATCH_MARKS, EXCERPT_WORDS, query, row)?.text ??
-                  "",
-              ),
-            ),
+            excerpt: excerptPieces(marked.get(row) ?? ""),
           }));
         }
       }

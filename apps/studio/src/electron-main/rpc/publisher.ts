@@ -118,10 +118,12 @@ interface PublisherEvents {
   // app window opens it in a tab of its own, behind
   // the one up when `background`.
   "browser.open-in-new-tab": {
+    /** With `asBookmark` and `byAgent`, the tab it opens after for a page with no tab of its own: its chat's. */
+    after?: string;
     /** A file's, a folder's or the app's own address an extension asked for, which opens as its bookmark would. */
     asBookmark?: boolean;
     background: boolean;
-    /** A popup an agent's click opened, which is no link the person followed and never makes a group. */
+    /** A popup an agent's click opened, which is no link the person followed and never makes a group; with `asBookmark`, a link into the app it pressed, which only ever waits behind. */
     byAgent?: boolean;
     /** With `asBookmark`, an app link's Open Link from the page's menu: in the page's own tab. */
     here?: boolean;

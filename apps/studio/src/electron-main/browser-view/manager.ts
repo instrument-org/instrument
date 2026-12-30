@@ -1,5 +1,10 @@
 import path from "node:path";
-import { AGENT_PAGE_LAYOUT_WIDTH } from "@instrument-org/shared";
+import {
+  AGENT_PAGE_LAYOUT_WIDTH,
+  instrumentLinkOf,
+  isInstrumentAddress,
+} from "@instrument-org/shared";
+import { opensBehindForAgent } from "@/shared/agent-app-link";
 import {
   pageTextOfFrames,
   READ_PAGE_TEXT,
@@ -121,6 +126,7 @@ import {
   forgetWindowInput,
   noteUserInput,
   noteWindowInput,
+  personJustUsedTab,
   USER_INPUT_WINDOW_MS,
 } from "./external-app-links";
 import { resyncPagesAfterFullScreen } from "./full-screen-exit";
@@ -199,6 +205,7 @@ import { checkWheel, noteWheelOnHiddenPage } from "./wheel-check";
 import {
   agentDownloadsFolderNamed,
   followAgentDownloadsFolders,
+  notePageFollowedLink,
   notePageOpenedTab,
   notePersonUsedTab,
 } from "./workspace-browser";
@@ -416,12 +423,15 @@ export interface BrowserViewManager {
   // Has `placeOf` asked, as a page opens another, where what it opens goes
   // when main places it, which is always an agent's: the manager hands it
   // there in place of the window's word of it. `byAgent` is whether an agent
-  // was the last to use the page.
+  // was the last to use the page. `screenPlaceOf` says the same for a screen of
+  // the app its page links to: the tab it opens after when the page has none of
+  // its own, and nothing when no window can open it.
   whenAgentPageOpens: (
     placeOf: (
       opener: BrowserTargetId,
       use: { byAgent: boolean },
     ) => PopupPlace | undefined,
+    screenPlaceOf?: (opener: BrowserTargetId) => undefined | { after?: string },
   ) => void;
   // Whether a person has used any of these pages.
   isPageUsed: (targets: readonly BrowserTargetId[]) => boolean;
@@ -780,6 +790,8 @@ function createBrowserViewManager(): BrowserViewManager {
   let agentPopupPlace:
     | Parameters<BrowserViewManager["whenAgentPageOpens"]>[0]
     | undefined;
+  // Where a screen of the app an agent's page links to goes (`whenAgentPageOpens`).
+  let agentScreenPlace: Parameters<BrowserViewManager["whenAgentPageOpens"]>[1];
   // Called as a page on a window out of sight changes (`whenHiddenPageChanges`).
   let hiddenPageChanged:
     | Parameters<BrowserViewManager["whenHiddenPageChanges"]>[0]
@@ -1208,6 +1220,66 @@ function createBrowserViewManager(): BrowserViewManager {
         lastAgentCommandAt: entry.lastAgentCommandAt,
         userInputAt: guests.get(guest.id)?.userInputAt ?? 0,
       });
+    // The command whose press last opened a link into the app, so a page
+    // following links on its own after one opens a single tab.
+    let openedForCommandAt = 0;
+    const takeAppLink = (
+      url: string,
+      from: string | undefined,
+      { background = false, here = false } = {},
+    ): boolean => {
+      // Only a page on this computer opens the app's own screens: a website
+      // asks as it does for any other app.
+      const page = pageDocument();
+      const isFromFile =
+        page !== undefined &&
+        isFileUrl(page) &&
+        from !== undefined &&
+        isFileUrl(from);
+      if (personJustUsedTab(guests.get(guest.id))) {
+        if (!isFromFile || instrumentLinkOf(url) === undefined) {
+          return false;
+        }
+        publisher.publish("browser.open-in-new-tab", {
+          asBookmark: true,
+          background,
+          ...(here ? { here: true } : {}),
+          targetId,
+          url,
+        });
+        return true;
+      }
+      const { lastAgentCommandAt } = entry;
+      if (
+        !isAgentLast() ||
+        Date.now() - lastAgentCommandAt > USER_INPUT_WINDOW_MS
+      ) {
+        return false;
+      }
+      const place = agentScreenPlace?.(targetId);
+      const opened =
+        isFromFile && opensBehindForAgent(url) && place !== undefined;
+      log.info(
+        `link to an app ${opened ? "opened behind" : "refused"} for agent scheme=${URL.parse(url)?.protocol ?? "none"} targetId=${targetId}`,
+      );
+      if (opened) {
+        if (openedForCommandAt === lastAgentCommandAt) {
+          return true;
+        }
+        openedForCommandAt = lastAgentCommandAt;
+        publisher.publish("browser.open-in-new-tab", {
+          ...place,
+          asBookmark: true,
+          background: true,
+          byAgent: true,
+          targetId,
+          url,
+        });
+      }
+      notePageFollowedLink(targetId, { opened, url });
+      return true;
+    };
+    entry.takeAppLink = (url, from) => takeAppLink(url, from, { here: true });
     const scriptOpens = followScriptOpens(guest, (name) => {
       // The tab the page last opened under that name comes up for the person,
       // as a browser brings it up.
@@ -1224,6 +1296,14 @@ function createBrowserViewManager(): BrowserViewManager {
       // A link to a file in the app's own scheme opens as the page's link to
       // that file would, rather than going to the system.
       const details = { ...asked, url: pageAddressOfLink(asked.url) };
+      if (
+        isInstrumentAddress(details.url) &&
+        takeAppLink(details.url, pageDocument(), {
+          background: details.disposition === "background-tab",
+        })
+      ) {
+        return { action: "deny" };
+      }
       const agentLast = isAgentLast();
       // No person has a page with no tab in front of them, so what it opens
       // is its agent's.
@@ -3611,8 +3691,9 @@ function createBrowserViewManager(): BrowserViewManager {
     whenNoHost: (open) => {
       openHost = open;
     },
-    whenAgentPageOpens: (placeOf) => {
+    whenAgentPageOpens: (placeOf, screenPlaceOf) => {
       agentPopupPlace = placeOf;
+      agentScreenPlace = screenPlaceOf;
     },
     whenHiddenPageChanges: (changed) => {
       hiddenPageChanged = changed;

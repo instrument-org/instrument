@@ -237,6 +237,10 @@ export function configureGuestSession(profileDir: string): Session {
       const externalURL =
         "externalURL" in details ? (details.externalURL ?? "") : "";
       const record = guests.get(wc.id);
+      if (record?.entry?.takeAppLink?.(externalURL, details.requestingUrl)) {
+        callback(false);
+        return;
+      }
       const windowInputAt = lastWindowInputAt(hostOfGuest(wc)?.id);
       if (!mayOpenInAnotherApp(record, windowInputAt)) {
         const now = Date.now();

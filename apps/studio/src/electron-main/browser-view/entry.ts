@@ -153,6 +153,13 @@ export interface BrowserEntry {
   // until there is a window to ask.
   hostId: null | number;
   phase: EntryPhase;
+  /**
+   * Answers a link its page followed that no web page answers (`slack://`,
+   * the app's own `instrument://`), asked for by the document at `from`:
+   * true once it has opened the link or refused it for an agent, and false
+   * where the person is to be asked. Set as a guest attaches.
+   */
+  takeAppLink?: (url: string, from: string | undefined) => boolean;
   // Whether its tab was closed (`closeTarget`), so its guest going before it
   // attached is no failure.
   closeAsked: boolean;

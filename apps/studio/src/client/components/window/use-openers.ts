@@ -1,5 +1,6 @@
 import { ownerOfDrawnPage } from "@/shared/kept-state";
 import { openAddressBy } from "@/client/bookmarks/open-address";
+import { targetOfAddress } from "@/shared/bookmark-address";
 import { openAddBookmark } from "@/client/atoms/add-bookmark-modal";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { takeKeyboardOnArrival } from "@/client/lib/page-keyboard";
@@ -941,6 +942,33 @@ export function useOpeners({
   };
 
   /**
+   * A link into the app an agent pressed on a page (`opensBehindForAgent`):
+   * a tab of its own after `beside` in its group, behind whatever is up. A
+   * chat there is none of opens nothing.
+   */
+  const openBehindForAgent = (url: string, beside: WindowTab | undefined) => {
+    const target = targetOfAddress(url);
+    if (target?.kind !== "screen" || beside?.group === undefined) {
+      return;
+    }
+    const screen = matchScreen(target.href);
+    const chats = queryClient.getQueryData(chatListOptions().queryKey);
+    if (
+      screen.kind === "chat" &&
+      chats !== undefined &&
+      !names.chatTitles.has(screen.chat)
+    ) {
+      return;
+    }
+    windowTabs.openScreenInNewTab(
+      screen.kind === "setting"
+        ? settingsHrefOf({ setting: screen.name })
+        : target.href,
+      { behind: true, from: beside.id, group: beside.group },
+    );
+  };
+
+  /**
    * A tab a page asked for (a `target=_blank` link, a sign-in button, a
    * middle-, Cmd- or Shift-click, the page's menu) opens right after the page
    * that asked, on its side of its group, so a sign-in started there stays
@@ -948,6 +976,7 @@ export function useOpeners({
    * makes a group.
    */
   const openFromPage = ({
+    after,
     asBookmark = false,
     background,
     byAgent = false,
@@ -958,6 +987,7 @@ export function useOpeners({
     targetId,
     url,
   }: {
+    after?: string;
     asBookmark?: boolean;
     background: boolean;
     byAgent?: boolean;
@@ -973,6 +1003,15 @@ export function useOpeners({
     // An address the app opens itself, as a bookmark of it opens: in a tab
     // of its own for an extension, and where a page's menu picked for a
     // link into the app, its Open Link in the page's own tab.
+    if (asBookmark && byAgent) {
+      openBehindForAgent(
+        url,
+        asking?.group === undefined
+          ? windowTabs.allTabs.find((tab) => tab.id === after)
+          : asking,
+      );
+      return;
+    }
     if (asBookmark) {
       openAddressBy(
         url,

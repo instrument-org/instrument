@@ -154,6 +154,7 @@ import { recordProgramStart } from "./command-runs";
 import { hostPathArgs, resolveCommandContext, subprocessStdin } from "./utils";
 import { openOwnWorkFileToWrite, readOwnWorkFile, workDir } from "../work-dir";
 import { pageDownloadsNote } from "../chat/page-downloads";
+import { pageFollowedLinksNote } from "../chat/page-followed-links";
 import { pageRefusedPickersNote } from "../chat/page-pickers";
 import { shellPath } from "../shell-path";
 import { type WorkspaceServices } from "../workspace-services";
@@ -1862,7 +1863,7 @@ export function createAgentBrowserCommand({
     // Who else acted in the tabs this command drove since this session's
     // last command there: every session of a chat drives every tab of it.
     // And the popups its pages opened, each a new tab of the chat, and the
-    // pickers they were refused. And,
+    // pickers they were refused, and the links to apps they followed. And,
     // after a command that changed or read the page, whether it asks for a
     // check only the user can complete, whether the app zoomed it out to
     // the desktop width, whether the app has a guide to its site, and whether
@@ -1876,6 +1877,7 @@ export function createAgentBrowserCommand({
             pageOpenedTabsNote({ sessionId }),
             pageDownloadsNote({ sessionId }),
             pageRefusedPickersNote({ sessionId }),
+            await pageFollowedLinksNote({ sessionId }),
             await tabNewsNote({ chatId, sessionId }),
             await closedTabsNote({ chatId, sessionId }),
             await tabSoundNote({ browser, chatId, tabHost }),

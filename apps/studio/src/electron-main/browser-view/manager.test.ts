@@ -47,6 +47,7 @@ import { TAB_SESSION_STORAGE_FILE } from "./tab-session-storage";
 import { lastAgentWork } from "./agent-work";
 import {
   agentDownloadsFolderNamed,
+  notePageFollowedLink,
   notePersonUsedTab,
 } from "./workspace-browser";
 import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
@@ -112,6 +113,7 @@ vi.mock(import("./workspace-browser"), async (importOriginal) => ({
   ...(await importOriginal()),
   // The downloads folder of the chat whose session last acted in each tab.
   agentDownloadsFolderNamed: vi.fn(() => undefined),
+  notePageFollowedLink: vi.fn(),
   notePersonUsedTab: vi.fn(),
 }));
 // Which chat's agent opened each tab, as the tabs are kept.
@@ -1457,6 +1459,120 @@ describe("getBrowserViewManager", () => {
         ]);
       }
     });
+
+    it.each([
+      {
+        case: "an agent's press on a file's page",
+        by: "agent",
+        opens: { asBookmark: true, background: true, byAgent: true },
+        page: "file:///Users/mac-user/report.html",
+        tells: true,
+        url: "instrument://settings/apps",
+      },
+      {
+        case: "an agent's press on a page with no tab",
+        by: "agent",
+        opens: {
+          after: "chat-tab",
+          asBookmark: true,
+          background: true,
+          byAgent: true,
+        },
+        page: "file:///Users/mac-user/report.html",
+        place: { after: "chat-tab" },
+        tells: true,
+        url: "instrument://settings/apps",
+      },
+      {
+        case: "an agent's press on a link that opens over the window",
+        by: "agent",
+        page: "file:///Users/mac-user/report.html",
+        tells: false,
+        url: "instrument://project/garden",
+      },
+      {
+        case: "an agent's press on a website's page",
+        by: "agent",
+        page: "https://example.com/",
+        tells: false,
+        url: "instrument://settings/apps",
+      },
+      {
+        case: "a person's click on a file's page",
+        by: "person",
+        opens: { asBookmark: true, background: false },
+        page: "file:///Users/mac-user/report.html",
+        url: "instrument://settings/apps",
+      },
+      {
+        case: "a person's click on a website's page",
+        by: "person",
+        page: "https://example.com/",
+        url: "instrument://settings/apps",
+      },
+      {
+        case: "a person's click on a link that starts a chat",
+        by: "person",
+        page: "file:///Users/mac-user/report.html",
+        url: "instrument://new?text=hello",
+      },
+    ])(
+      "follows a link into the app that asks for a tab: $case",
+      async ({ by, opens, page, place = {}, tells, url }) => {
+        const host = Object.assign(hostWith(1261), {
+          isDestroyed: () => true,
+          isFocused: () => false,
+        });
+        const manager = getBrowserViewManager();
+        const { browser } = manager;
+        manager.whenAgentPageOpens(
+          () => undefined,
+          () => place,
+        );
+        onTestFinished(() => {
+          manager.whenAgentPageOpens(() => undefined);
+        });
+        const targetId = browserTargetOf(StoreId.newTabId());
+        void browser
+          .createTarget(targetId, partition, { webContentsId: 1261 })
+          .catch(() => undefined);
+        const { guest } = attachGuest(host, targetId, 12610);
+        guests.track(guest as unknown as WebContents, "webview");
+        const shows = vi.spyOn(guests, "documentOf").mockReturnValue(page);
+        onTestFinished(() => {
+          shows.mockRestore();
+        });
+        vi.mocked(publisher.publish).mockClear();
+        vi.mocked(notePageFollowedLink).mockClear();
+        if (by === "agent") {
+          void browser
+            .sendCommand(targetId, "DOM.focus", {})
+            .catch(() => undefined);
+          await vi.advanceTimersByTimeAsync(100);
+        } else {
+          guest.emit("before-mouse-event", {}, { type: "mouseDown" });
+        }
+
+        const [openFromPage] = guest.setWindowOpenHandler.mock.calls[0] ?? [];
+        expect(
+          openFromPage({
+            disposition: "foreground-tab",
+            features: "",
+            frameName: "",
+            url,
+          }),
+        ).toEqual({ action: "deny" });
+        expect(
+          vi
+            .mocked(publisher.publish)
+            .mock.calls.filter(([event]) => event === "browser.open-in-new-tab")
+            .map(([, sent]) => sent),
+        ).toEqual(opens === undefined ? [] : [{ ...opens, targetId, url }]);
+        expect(vi.mocked(notePageFollowedLink).mock.calls).toEqual(
+          tells === undefined ? [] : [[targetId, { opened: tells, url }]],
+        );
+      },
+    );
 
     it("hands what a page with no tab opens to its place, as its session's, though no agent has used the page yet", () => {
       const host = Object.assign(hostWith(1257), {

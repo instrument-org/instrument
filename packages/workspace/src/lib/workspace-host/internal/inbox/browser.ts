@@ -2,6 +2,7 @@ import { type StoreId } from "../../../../schemas/store-id";
 import { type AgentSession, type BrowserTargetId } from "../../../../types";
 import { notePageKept } from "../../../chat/open-tabless-page";
 import { notePageDownload } from "../../../chat/page-downloads";
+import { notePageFollowedLink } from "../../../chat/page-followed-links";
 import {
   notePageRefusedPicker,
   type PagePicker,
@@ -11,7 +12,7 @@ import { notePageOpenedTab } from "../../../chat/popup-tabs";
 import { type WorkspaceRPCContext } from "../../../../rpc/base";
 import { type InboxHandlers } from "./handlers";
 
-/** What main tells the host of the in-app browser: tabs the person used or a page opened, downloads, and refused pickers. */
+/** What main tells the host of the in-app browser: tabs the person used or a page opened, downloads, links to apps, and refused pickers. */
 export const browserInbox = {
   /** A download a page an agent drives started or ended (`notePageDownload`). */
   notePageDownload: ({
@@ -23,6 +24,18 @@ export const browserInbox = {
     id: string;
   }) => {
     notePageDownload(from, id, download);
+  },
+  /** A page an agent drove followed a link to an app (`notePageFollowedLink`). */
+  notePageFollowedLink: ({
+    from,
+    opened,
+    url,
+  }: {
+    from: BrowserTargetId;
+    opened: boolean;
+    url: string;
+  }) => {
+    notePageFollowedLink(from, { opened, url });
   },
   /** A blank page opened for a session is the chat's from its first address (`notePageKept`). */
   notePageKept: (

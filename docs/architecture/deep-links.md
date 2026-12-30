@@ -80,7 +80,7 @@ instrument://files?group=Pricing%20check&left=~%2FPricing%2F&right=https%3A%2F%2
 
 A link that names a group joins it as before, each tab on the side it names, and the rest at the end of the right side or the one side. A link with a web page in it never joins a group with a chat in it: the chat's agent is told what its group's tabs are, so a page a site chose would be in front of it unasked. Its tabs make a new group under the name instead.
 
-A link clicked in a reply or a document goes the same road. The window opens a link naming one thing itself, but one naming several tabs is main's to read (`window.openLink`, which reads it with `asksOfOutsideLink` and puts it up in the window it was clicked in), and a reply's Markdown keeps a `files` link's address for it.
+A link clicked in a reply or a document goes the same road. The window opens a link naming one thing itself, but one naming several tabs is main's to read (`window.openLink`, which reads it with `asksOfOutsideLink` and puts it up in the window it was clicked in), and a reply's Markdown keeps a `files` link's address for it. A link on a page in the app's browser is followed as [in-app-browser.md](in-app-browser.md#policy-split-the-panel-may-do-things-the-agent-may-not) says.
 
 ## A file that isn't there
 

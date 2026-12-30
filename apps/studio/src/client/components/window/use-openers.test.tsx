@@ -17,9 +17,10 @@ import {
   RIGHT_UP,
   seedSplitWindow,
   type SplitWindow,
+  WINDOW_TAB,
 } from "@/tests/split-window";
 
-import { appTabsAtom } from "./app-tabs";
+import { appTabsAtom, seedAppTabsAtom } from "./app-tabs";
 import { useAppTabs } from "./use-app-tabs";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import { askedFromChat, type OpenAsk, pickAskOf } from "./open-ask";
@@ -137,6 +138,8 @@ vi.mock("@/client/hooks/use-files-start-href", () => ({
 }));
 
 const PAGES_CHAT = ChatIdSchema.parse("2026-11-30-sign-in");
+/** A page an agent opened with no tab. */
+const TABLESS_PAGE = StoreId.newTabId();
 
 /** A window on two sides (`seedSplitWindow`), with the openers its screens ask. */
 function windowOnTwoSides({
@@ -556,6 +559,50 @@ describe("a bookmark opened in a new tab", () => {
       });
     });
   });
+
+  it.each([
+    { from: { targetId: RIGHT_UP }, onScreen: GROUP, page: "in a tab" },
+    { from: { targetId: RIGHT_UP }, onScreen: OTHER_GROUP, page: "in a tab" },
+    {
+      from: { after: RIGHT_UP, targetId: TABLESS_PAGE },
+      onScreen: GROUP,
+      page: "with no tab, after its chat's",
+    },
+  ])(
+    "of the app's own an agent presses on a page $page waits behind in its group, with $onScreen on screen",
+    async ({ from, onScreen }) => {
+      const { store } = windowOnTwoSides({
+        noGroup: [{ id: TABLESS_PAGE, openedBy: PAGES_CHAT }],
+      });
+      act(() => {
+        store.set(seedAppTabsAtom, {
+          recentlyClosed: [],
+          selectedId: WINDOW_TAB,
+          tabs: [{ id: WINDOW_TAB, pathname: groupHref(onScreen) }],
+        });
+      });
+      const before = store.get(windowTabsAtom);
+      newTabAsks.send({
+        ...from,
+        asBookmark: true,
+        background: true,
+        byAgent: true,
+        url: "instrument://settings/apps",
+      });
+      await waitFor(() => {
+        expect(store.get(windowTabsAtom).tabs).toHaveLength(
+          before.tabs.length + 1,
+        );
+      });
+      const after = store.get(windowTabsAtom);
+      const ids = after.tabs.map(({ id }) => id);
+      const opened = after.tabs[ids.indexOf(RIGHT_UP) + 1];
+      expect(before.tabs.map(({ id }) => id)).not.toContain(opened?.id);
+      expect(opened).toMatchObject({ group: GROUP, href: "/settings/apps" });
+      expect(after.activeByGroup).toEqual(before.activeByGroup);
+      expect(after.besideByGroup).toEqual(before.besideByGroup);
+    },
+  );
 
   it("of a site from the side without the keyboard goes on that side", () => {
     const open = vi.fn(() => StoreId.newTabId());

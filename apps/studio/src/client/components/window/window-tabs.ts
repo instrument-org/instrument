@@ -872,9 +872,9 @@ export function useWindowTabs() {
       });
     },
     /**
-     * A screen of its own right after the tab the group on screen has up,
-     * as a link opened in a new tab lands: up at once, or waiting behind
-     * when asked.
+     * A screen of its own right after the tab a group (the one on screen,
+     * unless one is named) has up, as a link opened in a new tab lands: up at
+     * once, or waiting behind when asked.
      */
     openScreenInNewTab: (
       to: string,
@@ -882,12 +882,14 @@ export function useWindowTabs() {
         atEnd = false,
         behind = false,
         from,
+        group,
       }: {
         /** At the end of the side of the tab `from` names, else of the side with the keyboard: a bookmark's (`OpenFrom` `bookmark`). */
         atEnd?: boolean;
         behind?: boolean;
         /** The tab it was asked from, which it opens right after; left out, it was asked of the window, and opens after the tab up. */
         from?: string;
+        group?: string;
       } = {},
     ): string | undefined => {
       const href = openLinkAddress(to);
@@ -898,6 +900,7 @@ export function useWindowTabs() {
         atEnd,
         behind,
         from,
+        ...(group === undefined ? {} : { group }),
         href,
         id: newScreenId(),
       });

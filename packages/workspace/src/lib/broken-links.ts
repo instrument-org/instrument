@@ -209,6 +209,17 @@ async function whyNothingOpens(
   return written.endsWith("/") ? "no folder there" : "no file there";
 }
 
+/**
+ * Why an `instrument://` address naming one thing opens nothing, or undefined
+ * when it opens, cannot be told, or is any other address.
+ */
+export async function whyAppAddressOpensNothing(
+  url: string,
+): Promise<string | undefined> {
+  const link = instrumentLinkOf(url);
+  return link && missingThing({ name: link.name, noun: link.kind });
+}
+
 /** Why an app address opens nothing, or undefined when it does or cannot be told. */
 async function missingThing({
   name,

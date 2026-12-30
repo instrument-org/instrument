@@ -273,6 +273,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `mainStateChanged` | wait | covered |
 | `noteConnection` | wait | again |
 | `notePageDownload` | untilStarted | once |
+| `notePageFollowedLink` | drop | once |
 | `notePageKept` | drop | once |
 | `notePageOpenedTab` | untilStarted | once |
 | `notePageRefusedPicker` | drop | once |

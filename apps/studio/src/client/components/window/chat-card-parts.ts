@@ -7,7 +7,7 @@ import { isDrawnAsItself } from "@/client/components/extend/file-system-row-glyp
 import { type rpcClient } from "@/client/rpc/client";
 import { registrableDomainOf } from "@/shared/registrable-domain";
 
-import { type AppsBySlug, isSiteOf } from "./apps-by-slug";
+import { appOfHost, type AppsBySlug } from "./apps-by-slug";
 
 type Answer =
   Awaited<
@@ -146,12 +146,9 @@ export function cardAppsOf({
 
 function placeOfHost(host: string, appsBySlug: AppsBySlug): CardPlace {
   const bare = withoutWww(host);
-  // docs.google.com is Google Docs before it is anything on google.com.
-  const [app] = [...appsBySlug]
-    .filter(([, each]) => isSiteOf(bare, each))
-    .toSorted(([, a], [, b]) => (b.site?.length ?? 0) - (a.site?.length ?? 0));
-  return app
-    ? { app: app[0], name: app[1].name }
+  const at = appOfHost(bare, appsBySlug);
+  return at
+    ? { app: at.slug, name: at.app.name }
     : { host: bare, name: registrableDomainOf(bare) };
 }
 

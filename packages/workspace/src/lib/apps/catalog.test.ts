@@ -10,6 +10,7 @@ import {
   catalogKeyHelp,
   builtInAppCatalogRevision,
   catalogEntryAt,
+  catalogEntryFinder,
   catalogEntryForApp,
   catalogEntryIconApp,
   catalogInterfaceLacksClient,
@@ -23,6 +24,7 @@ import {
   searchAppCatalog,
   applyServedAppCatalog,
   setAppCatalogCountry,
+  type AppCatalogEntry,
 } from "./catalog";
 import seed from "@instrument-org/directory/catalog-seed.json";
 import { catalogWayIn } from "./way-in";
@@ -41,6 +43,58 @@ describe("catalogEntryAt", () => {
     ["https://example.invalid/", undefined],
   ])("finds %s as %s", (address, slug) => {
     expect(catalogEntryAt(address)?.slug).toBe(slug);
+  });
+});
+
+describe("catalogEntryFinder", () => {
+  const entry = (slug: string, addresses: string[]): AppCatalogEntry => ({
+    addresses,
+    authMethods: [],
+    category: "tasks",
+    description: "",
+    domain: `${slug}.example`,
+    interfaces: [],
+    name: slug,
+    slug,
+    tagline: "",
+    tier: "listed",
+  });
+
+  it("finds a service by its known addresses, reading none of them again for a page", () => {
+    const entryAt = catalogEntryFinder([
+      entry("board", ["https://*.boards.example", "https://*.shared.example"]),
+      entry("desk", ["https://*.shared.example"]),
+      entry("house", ["http://house.local:8123"]),
+    ]);
+    const pages = [
+      "https://team.boards.example/plan",
+      "https://a.team.boards.example/",
+      "https://boards.example/",
+      "http://team.boards.example/",
+      "https://team.boards.example:8443/",
+      "https://team.shared.example/",
+      "http://house.local:8123/lights",
+      "http://house.local:3000/",
+      "https://unknown.example/",
+    ].map((address) => new URL(address));
+
+    const parsed = vi.spyOn(URL, "parse");
+    const found = pages.map((page) => entryAt(page)?.slug);
+    const parses = parsed.mock.calls.length;
+    parsed.mockRestore();
+
+    expect(found).toEqual([
+      "board",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      "house",
+      undefined,
+      undefined,
+    ]);
+    expect(parses).toBe(0);
   });
 });
 

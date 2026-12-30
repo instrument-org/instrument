@@ -1370,10 +1370,12 @@ export function knownAddressAt(
 export function catalogEntryFinder(
   catalog: readonly AppCatalogEntry[],
 ): (url: URL) => AppCatalogEntry | undefined {
-  // Each host's web apps, the longest path first, and its entries by their
-  // domain or their web app.
+  // Each host's web apps, the longest path first, its entries by their
+  // domain or their web app, and the entries known at each address
+  // (`knownAddressAt`).
   const appsOn = new Map<string, { entry: AppCatalogEntry; path: string }[]>();
   const entriesOn = new Map<string, Set<AppCatalogEntry>>();
+  const knownAt = new Map<string, Set<AppCatalogEntry>>();
   const onHost = (host: string, entry: AppCatalogEntry) => {
     const entries = entriesOn.get(host) ?? new Set();
     entriesOn.set(host, entries.add(entry));
@@ -1391,15 +1393,18 @@ export function catalogEntryFinder(
     // An address on a host another service has a web app on is still this
     // service's, outside that app's path.
     for (const address of entry.addresses ?? []) {
-      const host = URL.parse(address)?.host;
-      if (host !== undefined && !host.startsWith("*.") && host !== home?.host) {
+      const at = URL.parse(address);
+      if (at === null) {
+        continue;
+      }
+      const { host } = at;
+      if (!host.startsWith("*.") && host !== home?.host) {
         appsOn.set(host, [...(appsOn.get(host) ?? []), { entry, path: "/" }]);
       }
+      const known = addressKey(at, at.hostname);
+      knownAt.set(known, (knownAt.get(known) ?? new Set()).add(entry));
     }
   }
-  const withAddresses = catalog.filter(
-    (entry) => entry.addresses !== undefined,
-  );
   for (const apps of appsOn.values()) {
     apps.sort((a, b) => b.path.length - a.path.length);
   }
@@ -1410,12 +1415,20 @@ export function catalogEntryFinder(
     if (app !== undefined) {
       return app.entry;
     }
-    const onItsHost = entriesOn.get(url.host);
-    const entries = onItsHost
-      ? [...onItsHost]
-      : withAddresses.filter((entry) => knownAddressAt(entry, url.href));
-    return entries.length === 1 ? entries[0] : undefined;
+    const parent = url.hostname.slice(url.hostname.indexOf("."));
+    const entries =
+      entriesOn.get(url.host) ??
+      new Set([
+        ...(knownAt.get(addressKey(url, url.hostname)) ?? []),
+        ...(knownAt.get(addressKey(url, `*${parent}`)) ?? []),
+      ]);
+    return entries.size === 1 ? [...entries][0] : undefined;
   };
+}
+
+/** A key of all that `knownAddressAt` compares: an address's protocol and port, and `hostname`. */
+function addressKey({ port, protocol }: URL, hostname: string): string {
+  return `${protocol}//${hostname}:${port}`;
 }
 
 /**

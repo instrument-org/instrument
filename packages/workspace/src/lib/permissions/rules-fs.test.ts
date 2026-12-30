@@ -421,6 +421,74 @@ it("checks a hard link's source as a change, since writing the link writes it", 
   await expect(fs.link("/repo/notes.md", "/repo/n")).resolves.toBeUndefined();
 });
 
+describe("a folder copied or moved onto another", () => {
+  /** A home where `Documents/Taxes` and hidden entries of `Documents` are closed. */
+  const setUp = (backup: string[]) => {
+    const home = homeWith("Documents", "Backup");
+    const files = ["Documents/Taxes/2025.txt", "Documents/plan.txt"];
+    for (const file of [...files, ...backup]) {
+      const full = nodePath.join(home, file);
+      mkdirSync(nodePath.dirname(full), { recursive: true });
+      nodeFs.writeFileSync(full, file);
+    }
+    const documents = nodePath.join(home, "Documents");
+    const fs = rulesFs({
+      delegate: new ReadWriteFs({ root: home }),
+      hostRoot: home,
+      rules: {
+        dangerouslyAllowEveryFolder: false,
+        home,
+        rules: [
+          { level: "allow", path: home, source: "folder" },
+          {
+            level: "never",
+            path: nodePath.join(documents, "Taxes"),
+            source: "place",
+          },
+          {
+            level: "never",
+            path: nodePath.join(home, "New", "Taxes"),
+            source: "place",
+          },
+          { dotEntries: true, level: "ask", path: documents, source: "place" },
+        ],
+      },
+      spell: (hostPath) => hostPath,
+    });
+    const read = (file: string) =>
+      nodeFs.existsSync(nodePath.join(home, file))
+        ? nodeFs.readFileSync(nodePath.join(home, file), "utf8")
+        : undefined;
+    return { fs, read };
+  };
+
+  it.each([
+    ["a closed folder there", "Backup/Taxes/2025.txt", "/Documents"],
+    ["a closed folder not made yet", "Backup/Taxes/2025.txt", "/New"],
+    ["a hidden entry closed there", "Backup/.env", "/Documents"],
+  ])("is refused whole when it would land in %s", async (_, file, target) => {
+    const { fs, read } = setUp(["Backup/plan.txt", file]);
+    await expect(fs.cp("/Backup", target, { recursive: true })).rejects.toThrow(
+      /EACCES/,
+    );
+    expect(read("Documents/Taxes/2025.txt")).toBe("Documents/Taxes/2025.txt");
+    expect(read("Documents/plan.txt")).toBe("Documents/plan.txt");
+    expect(read("Documents/.env")).toBeUndefined();
+    if (target === "/New") {
+      await expect(fs.mv("/Backup", target)).rejects.toThrow(/EACCES/);
+      expect(read("New/Taxes/2025.txt")).toBeUndefined();
+    }
+  });
+
+  it("goes through when nothing in it lands in a closed place", async () => {
+    const { fs, read } = setUp(["Backup/plan.txt", "Backup/old/Taxes/a.txt"]);
+    await fs.cp("/Backup", "/Documents", { recursive: true });
+    expect(read("Documents/plan.txt")).toBe("Backup/plan.txt");
+    expect(read("Documents/old/Taxes/a.txt")).toBe("Backup/old/Taxes/a.txt");
+    expect(read("Documents/Taxes/2025.txt")).toBe("Documents/Taxes/2025.txt");
+  });
+});
+
 it("says why each kind of closed path is closed", () => {
   const rules: [string, Rule | undefined][] = [
     [

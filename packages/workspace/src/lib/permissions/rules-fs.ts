@@ -478,6 +478,28 @@ export function rulesFs({
     openFolder(rules, folder);
     return isAll ? "all" : "start";
   };
+  /** Refuses `syscall` on `shown` when the rules keep `heldPath`, inside it, from `op`. */
+  const refuseKept = (
+    op: "read" | "write",
+    syscall: string,
+    heldPath: string,
+    shown: string,
+  ) => {
+    const refusal = ruleRefusal({
+      asks: false,
+      hostPath: heldPath,
+      op,
+      rules,
+      spell,
+    });
+    if (refusal) {
+      onRefusal?.(refusal);
+      throw Object.assign(
+        new Error(`EACCES: permission denied, ${syscall} '${shown}'`),
+        { code: "EACCES" },
+      );
+    }
+  };
   /**
    * Refuses a delete, move or copy of a folder when something in it is
    * kept from the agent (the workspace's `.instrument/`, a folder closed in
@@ -502,20 +524,39 @@ export function rulesFs({
             ? [rule.path]
             : [];
         for (const heldPath of held) {
-          const refusal = ruleRefusal({
-            asks: false,
-            hostPath: heldPath,
-            op,
-            rules,
-            spell,
-          });
-          if (refusal) {
-            onRefusal?.(refusal);
-            throw Object.assign(
-              new Error(`EACCES: permission denied, ${syscall} '${shown}'`),
-              { code: "EACCES" },
-            );
-          }
+          refuseKept(op, syscall, heldPath, shown);
+        }
+      }
+    }
+  };
+  /**
+   * Refuses a copy or move of the folder `source` onto `target` when
+   * something in it would land in a place inside `target` that is kept from
+   * the agent, there yet or not: the delegate writes the whole tree without
+   * asking the rules about anything inside it.
+   */
+  const checkNothingLandsKept = async (
+    syscall: string,
+    source: string,
+    target: string,
+  ) => {
+    const shown = spell(given(target));
+    for (const hostTarget of hostsOf(target)) {
+      for (const rule of rules.rules) {
+        const inside = hostPathWithin(hostTarget, rule.path);
+        if (inside === null || (inside === "/" && !rule.dotEntries)) {
+          continue;
+        }
+        const from = nodePath.join(given(source), inside);
+        const landing = rule.dotEntries
+          ? (await hiddenEntriesIn(from)).map((entry) =>
+              nodePath.join(rule.path, nodePath.basename(entry)),
+            )
+          : existsSync(from)
+            ? [rule.path]
+            : [];
+        for (const heldPath of landing) {
+          refuseKept("write", syscall, heldPath, shown);
         }
       }
     }
@@ -671,7 +712,8 @@ export function rulesFs({
             );
           }
           // Either walks the whole tree on disk past these checks, so a
-          // folder with anything kept from the agent inside is refused whole.
+          // folder with anything kept from the agent inside is refused whole,
+          // and so is one that would land in a kept place, below.
           if (key === "mv" || key === "cp") {
             await checkNothingKeptWithin(
               key === "mv" ? "write" : "read",
@@ -680,6 +722,9 @@ export function rulesFs({
             );
           }
           check("write", key, second ?? "");
+          if (key === "mv" || key === "cp") {
+            await checkNothingLandsKept(key, first ?? "", second ?? "");
+          }
           return call(...args);
         };
       }

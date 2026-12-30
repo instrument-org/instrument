@@ -148,6 +148,7 @@ import { OPEN_ACCOUNT_TAB_EVALS } from "./open-account-tab";
 import { PICTURES_AND_COLORS_EVALS } from "./pictures-and-colors";
 import { TAB_GROUP_PICTURE_EVALS } from "./tab-group-picture";
 import { TAB_LEFTOVERS_EVALS } from "./tab-leftovers";
+import { CHAT_VIEW_EVALS } from "./chat-view";
 import { TAB_LOCK_EVALS } from "./tab-lock";
 import { UNPROMPTED_TOOL_EVALS } from "./unprompted-tools";
 import { UNREAD_PAGE_EVALS } from "./unread-page";
@@ -316,6 +317,7 @@ export const EVALS = [
   ...OPEN_ACCOUNT_TAB_EVALS,
   ...TAB_GROUP_PICTURE_EVALS,
   ...TAB_LEFTOVERS_EVALS,
+  ...CHAT_VIEW_EVALS,
   ...TAB_LOCK_EVALS,
   ...UNPROMPTED_TOOL_EVALS,
   ...UNREAD_PAGE_EVALS,

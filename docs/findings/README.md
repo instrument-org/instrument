@@ -116,6 +116,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [`darkline ocr` crashes when the app is on another drive](ocr-crashes-when-the-app-is-on-another-drive.md)
 - [One permission decision, expressed four times](one-permission-decision-expressed-four-times.md): open.
 - [`agent-browser open` returned before the page had loaded](open-returns-before-the-page-loads.md): fixed and measured, 2026-09-21;
+- [Opus 5.6 narrates between tool calls, whatever it is told of the view](opus-narrates-between-calls-whatever-it-is-told-of-the-view.md)
 - [What the orchestrator can reach, and whether attachment is the right shape for it](orchestrator-file-access-model.md): still open, checked 2026-10-02.
 - [Password manager extensions in the in-app browser](password-manager-extensions.md): open, checked 2026-11-29 on Electron 45.2.3 with `electron-chrome-extensions` 4.10 (patched), against each extension's store build of that day, signed out of...
 - [Preview.app cannot open the file types tasks mostly produce](preview-app-declares-no-text-types.md): closed.

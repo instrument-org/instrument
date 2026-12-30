@@ -4,6 +4,7 @@ import { SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { type StoreId } from "../schemas/store-id";
 import { isToolPart } from "./is-tool-part";
+import { isTypedByUser } from "./typed-by-user";
 import {
   sanitizeSurrogates,
   truncateWithoutSplitting,
@@ -25,9 +26,11 @@ import {
  * and buys two things worth more at this point. The transcript stops growing,
  * and a history with no tool calls in it cannot orphan a tool result, so the
  * pairing that every provider rejects is impossible here rather than defended
- * against. The one exception is the boundary's own step when it ended on
- * results (`carriedStep`), carried whole: a tool part holds its call and its
- * result together, so carrying the part never splits the pair.
+ * against. Two steps are the exception, each carried whole, since a tool part
+ * holds its call and its result together and carrying the part never splits
+ * the pair: the boundary's own when it ended on results (`carriedStep`), and,
+ * where a run of the chat's schedule starts fresh, the last run's
+ * (`lastRunSteps`).
  *
  * Applied as a view over messages that all remain on disk. Nothing is deleted,
  * so a boundary can be read, shown, or undone later.
@@ -51,6 +54,12 @@ const RETAINED_USER_TEXT_CHARACTERS = 40_000;
 
 /** The most characters of the model's own replies carried across a rollover. */
 const RETAINED_REPLY_CHARACTERS = 20_000;
+
+/**
+ * Characters of that budget the line that dates a run is counted as, so a
+ * chat of many short runs is not carried mostly as dates.
+ */
+const RUN_DATE_CHARACTERS = 200;
 
 /**
  * The share of a window its carried replies may take, at four characters a
@@ -90,15 +99,19 @@ export function carriedReplyCharacters(usable: number | undefined): number {
 const MIN_ASSISTANT_TURNS_TO_RECLAIM = 4;
 
 export function applyContextRollover({
+  freshStart = false,
   messages,
   replyCharacters,
   rolledOverAfterMessageId,
 }: {
+  /** Whether a boundary being drawn, before it has a mark, is a fresh start's. */
+  freshStart?: boolean;
   messages: readonly SessionMessage.WithParts[];
   /**
    * What `carriedReplyCharacters` allows a boundary being drawn, before it has
-   * a mark. A drawn one's is read from its mark, so a window stays as it was
-   * first sent whatever a later build would carry.
+   * a mark. A drawn one's is read from its mark, and so is whether it dates
+   * its runs, so a window stays as it was first sent whatever a later build
+   * would carry.
    */
   replyCharacters?: number;
   rolledOverAfterMessageId: StoreId.Message | undefined;
@@ -125,22 +138,33 @@ export function applyContextRollover({
   const stepIndex = carriedStepIndex(messages, boundary);
   const step =
     stepIndex === undefined ? undefined : carriedStep(messages[stepIndex]);
-  const replies = retainNewestReplies({
-    budget: replyCharacters ?? markedReplyCharacters(messages[boundary]) ?? 0,
+  const mark = markOn(messages[boundary]);
+  const budget = replyCharacters ?? mark?.carriedReplyCharacters ?? 0;
+  const { replies, runs } = retainNewestReplies({
+    budget,
+    datesRuns: replyCharacters !== undefined || mark?.datesRuns === true,
     // A reply with no user message before it answers something no longer
     // there, and some providers refuse a request that opens on one.
     messages: beforeCut.filter(
-      (message) => retained[0] !== undefined && message.id > retained[0].id,
+      (message) => retained[0] !== undefined && message.id >= retained[0].id,
     ),
   });
+  const lastRun =
+    freshStart || mark?.freshStart ? lastRunSteps(beforeCut, budget) : [];
 
   // Each where it stood in the conversation. The step comes last, so it is
-  // sent whole in place of its words alone.
+  // sent whole in place of its words alone, as the newest user message is in
+  // place of the date it started a run on.
+  const newest = retained.at(-1);
   const kept = new Map(
-    [...retained, ...replies, ...(step ? [step] : [])].map((message) => [
-      message.id,
-      message,
-    ]),
+    [
+      ...retained,
+      ...replies,
+      ...runs,
+      ...lastRun,
+      ...(newest ? [newest] : []),
+      ...(step ? [step] : []),
+    ].map((message) => [message.id, message]),
   );
   return [
     ...beforeCut.flatMap((message) => kept.get(message.id) ?? []),
@@ -305,16 +329,92 @@ function carriedReply(
   return parts.length === 0 ? undefined : { ...message, metadata, parts };
 }
 
-/** What the mark on a boundary's message says it carries of the replies. */
-function markedReplyCharacters(
+/** What the mark on a boundary's message says of the window it leaves. */
+function markOn(
   boundary: SessionMessage.WithParts | undefined,
-): number | undefined {
-  const mark = boundary?.parts.findLast(
+): SessionMessageDataPart.ContextRolloverDataPart | undefined {
+  return boundary?.parts.findLast(
     (part) => part.type === "data-contextRollover",
+  )?.data;
+}
+
+/**
+ * The message a run of the chat's schedule began with as a rollover carries
+ * it above the replies it carries of that run: when it started alone, without
+ * what it was told to do. Undefined for any other message, a nudge included.
+ */
+function datedRun(
+  message: SessionMessage.WithParts,
+): SessionMessage.UserWithParts | undefined {
+  const run = message.parts.find((part) => part.type === "data-scheduledRun");
+  return message.role !== "user" || !run || run.data.nudge !== undefined
+    ? undefined
+    : {
+        ...message,
+        parts: [
+          ...typedOnly(message).parts,
+          { ...run, data: { ...run.data, dateOnly: true } },
+        ],
+      };
+}
+
+/**
+ * The newest steps of the last run before the one the boundary is at, as many
+ * as fit `budget` characters, after the line that dates it: what it read and
+ * how it did the job. A run that
+ * watches for changes has what it saw last to compare with, and a reply with
+ * no work in sight is one the model doubts it did.
+ */
+function lastRunSteps(
+  beforeCut: readonly SessionMessage.WithParts[],
+  budget: number,
+): SessionMessage.WithParts[] {
+  const earlier = beforeCut.slice(0, -1);
+  const start = earlier.findLastIndex(
+    (message) => datedRun(message) !== undefined,
   );
-  return mark?.type === "data-contextRollover"
-    ? mark.data.carriedReplyCharacters
-    : undefined;
+  const run = earlier[start] && datedRun(earlier[start]);
+  if (run === undefined) {
+    return [];
+  }
+  const after = earlier.slice(start + 1);
+  const end = after.findIndex(
+    (message) => message.role === "user" && isTypedByUser(message),
+  );
+  const steps: SessionMessage.WithParts[] = [];
+  let left = budget;
+  for (const message of after
+    .slice(0, end === -1 ? undefined : end)
+    .toReversed()) {
+    const step = carriedStep(message);
+    if (step === undefined) {
+      continue;
+    }
+    left -= JSON.stringify(step.parts).length;
+    if (left < 0) {
+      break;
+    }
+    steps.unshift(step);
+  }
+  return steps.length === 0 ? [] : [run, ...steps];
+}
+
+/** The run each reply came in, by the reply's id: the newest begun before it, unless the user wrote since. */
+function runsByReply(
+  messages: readonly SessionMessage.WithParts[],
+): Map<StoreId.Message, SessionMessage.UserWithParts> {
+  const runs = new Map<StoreId.Message, SessionMessage.UserWithParts>();
+  let run: SessionMessage.UserWithParts | undefined;
+  for (const message of messages) {
+    if (message.role === "assistant") {
+      if (run !== undefined) {
+        runs.set(message.id, run);
+      }
+    } else {
+      run = datedRun(message) ?? (isTypedByUser(message) ? undefined : run);
+    }
+  }
+  return runs;
 }
 
 /**
@@ -546,16 +646,22 @@ function retainNewestUserMessages(
 /**
  * The model's replies from the reset portion (`carriedReply`), oldest first,
  * newest kept first, as the user's messages are: one that no longer fits ends
- * the walk, unless it is the newest, which is cut to the budget.
+ * the walk, unless it is the newest, which is cut to the budget. With them,
+ * where the window dates its runs, the start of each run they came in
+ * (`datedRun`), counted against the same budget.
  */
 function retainNewestReplies({
   budget,
+  datesRuns,
   messages,
 }: {
   budget: number;
+  datesRuns: boolean;
   messages: readonly SessionMessage.WithParts[];
-}): SessionMessage.WithParts[] {
+}): { replies: SessionMessage.WithParts[]; runs: SessionMessage.WithParts[] } {
   const retained: SessionMessage.WithParts[] = [];
+  const runOf = datesRuns ? runsByReply(messages) : undefined;
+  const runs = new Set<SessionMessage.WithParts>();
   let left = budget;
   for (const message of messages.toReversed()) {
     const reply =
@@ -563,20 +669,29 @@ function retainNewestReplies({
     if (reply === undefined) {
       continue;
     }
-    const size = textLength(reply);
+    const run = runOf?.get(message.id);
+    const size =
+      textLength(reply) +
+      (run === undefined || runs.has(run) ? 0 : RUN_DATE_CHARACTERS);
     if (size > left) {
       if (retained.length === 0 && left > 0) {
         retained.unshift({
           ...reply,
           parts: cutTextToBudget(reply, left, "your"),
         });
+        if (run !== undefined) {
+          runs.add(run);
+        }
       }
       break;
     }
     left -= size;
     retained.unshift(reply);
+    if (run !== undefined) {
+      runs.add(run);
+    }
   }
-  return retained;
+  return { replies: retained, runs: [...runs] };
 }
 
 /**

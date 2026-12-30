@@ -29,6 +29,11 @@ const STAND_IN_WINDOW = 1;
 export interface StartsOnRun {
   /** What the chat did with the message that scheduled it. */
   answered: Omit<SeededTurn, "ask">;
+  /**
+   * The turns between that one and the run before, oldest first, each written
+   * at its own time: the chat's earlier runs, and what the person wrote.
+   */
+  earlier?: readonly (SeededTurn & { at: number })[];
   /** The run before this one, and how it went. */
   before?: Omit<SeededTurn, "ask"> & {
     run: SessionMessageDataPart.ScheduledRunDataPart;
@@ -37,8 +42,8 @@ export interface StartsOnRun {
   run: SessionMessageDataPart.ScheduledRunDataPart;
   /**
    * When the chat was scheduled, in epoch ms: its first turn is written then
-   * and the run before at its due time, for a job that goes by what happened
-   * since its last run. Both are written now when absent.
+   * and the later ones at their own, for a job that goes by what happened
+   * since its last run. All are written now when absent.
    */
   scheduledAt?: number;
   /** What happened outside the chat between that reply and the run. */
@@ -147,11 +152,12 @@ export async function startRun(
 
   if (startsOnRun) {
     (await setChatModel(chatId, uri))._unsafeUnwrap();
-    const { answered, before } = startsOnRun;
+    const { answered, before, earlier = [] } = startsOnRun;
     const seedTurn = (turn: SeededTurn, at: number | undefined) => {
       const write = () =>
         seedChatHistory({
           chatId,
+          ...(earlier.length > 0 && { modelId: model.canonicalId }),
           modelURI: uri,
           services,
           sessionId,
@@ -163,6 +169,9 @@ export async function startRun(
         : writtenAt(at, write);
     };
     await seedTurn({ ask: prompt, ...answered }, scheduledAt);
+    for (const { at, ...turn } of earlier) {
+      await seedTurn(turn, at);
+    }
     if (before) {
       await seedTurn({ ...before, ask: before.run }, before.run.due);
     }

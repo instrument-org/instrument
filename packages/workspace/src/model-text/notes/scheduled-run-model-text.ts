@@ -54,11 +54,13 @@ export function lateRunNote({
  * under way in the chat most often, but also low memory, a queue of other
  * runs, or a chat unarchived since. Never a quit,
  * since a run missed while the app was closed starts only when the person
- * asks. A nudge says the run stopped before it finished.
+ * asks. A nudge says the run stopped before it finished, and a run whose
+ * replies alone a rollover carried says when it started.
  */
 export function scheduledRunModelNote(
   {
     by,
+    dateOnly,
     due,
     instructions,
     name,
@@ -69,6 +71,9 @@ export function scheduledRunModelNote(
   /** When the run started, which is when its note was written. */
   startedAt: Date,
 ): string {
+  if (dateOnly) {
+    return systemNote`A run of this chat's schedule ("${name}") started ${when(startedAt.getTime(), timeZone)}. What you told the user in it:`;
+  }
   if (nudge !== undefined) {
     return systemNote`This scheduled run ("${name}") ended without finishing what the schedule is for (nudge ${nudge.toString()} of ${SCHEDULED_RUN_NUDGES.toString()}). Carry on with it, or say why you can't.`;
   }

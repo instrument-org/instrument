@@ -75,7 +75,7 @@ export async function lateRunNoteDue({
 }
 
 /** What a scheduled run a message started was started with; none for a nudge of one. */
-function runStartedBy(message: SessionMessage.WithParts) {
+export function runStartedBy(message: SessionMessage.WithParts) {
   const run = message.parts.find((part) => part.type === "data-scheduledRun");
   return run?.data.nudge === undefined ? run?.data : undefined;
 }

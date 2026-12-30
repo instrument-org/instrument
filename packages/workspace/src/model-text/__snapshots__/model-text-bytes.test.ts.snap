@@ -3830,6 +3830,47 @@ Sample words.
 
 exports[`the rollover notice > pins each shape it takes 1`] = `
 {
+  "freshStart": "<instrument-system-note>
+This run starts in a fresh window, because the chat had grown long and sat idle for hours. To the user it is still one chat.
+
+The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to look up rather than something that never existed. What they asked for or corrected along the way still holds.
+
+Your newest replies, and your work in the last run, are above too, each run's after a line saying when it started. The user has read those replies, so what one of them reported is not news in this run. Each says how things were that day. Files, pages and figures change between runs, so where one differs from what you find now, it changed since. What the last run read is from that run: read its source again before you answer.
+
+Your older replies and the rest of your work are not above. All of it is in this chat's record, word for word, in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT". The moment this run needs something you do not see above (a file an earlier run read is gone, or you are missing an instruction, a name, a number, what something said last time or whether you reported it), search the record, as \`rg -o '.{0,200}<words>.{0,200}' "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT"\` does: an earlier run most likely had it. Do that before you look elsewhere on the computer, leave it blank, guess, ask the user, or say you do not have it.
+
+Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost and could not find is fine.
+</instrument-system-note>",
+  "freshStartRepliesOnly": "<instrument-system-note>
+This run starts in a fresh window, because the chat had grown long and sat idle for hours. To the user it is still one chat.
+
+The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to look up rather than something that never existed. What they asked for or corrected along the way still holds.
+
+Your newest replies are above too, each run's after a line saying when it started. The user has read those replies, so what one of them reported is not news in this run. Each says how things were that day. Files, pages and figures change between runs, so where one differs from what you find now, it changed since.
+
+Your older replies and the rest of your work are not above. All of it is in this chat's record, word for word, in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT". The moment this run needs something you do not see above (a file an earlier run read is gone, or you are missing an instruction, a name, a number, what something said last time or whether you reported it), search the record, as \`rg -o '.{0,200}<words>.{0,200}' "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT"\` does: an earlier run most likely had it. Do that before you look elsewhere on the computer, leave it blank, guess, ask the user, or say you do not have it.
+
+Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost and could not find is fine.
+</instrument-system-note>",
+  "freshStartSummaryAndNotes": "<instrument-system-note>
+This run starts in a fresh window, because the chat had grown long and sat idle for hours. To the user it is still one chat.
+
+The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to look up rather than something that never existed. What they asked for or corrected along the way still holds.
+
+The summary below covers an earlier part of the chat, as you wrote it then: anything above it is newer, and wins where the two differ.
+
+Your older replies and the rest of your work are not above. All of it is in this chat's record, word for word, in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT". The moment this run needs something you do not see above (a file an earlier run read is gone, or you are missing an instruction, a name, a number, what something said last time or whether you reported it), search the record, as \`rg -o '.{0,200}<words>.{0,200}' "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT"\` does: an earlier run most likely had it. Do that before you look elsewhere on the computer, leave it blank, guess, ask the user, or say you do not have it.
+
+<summary>
+An earlier summary.
+</summary>
+
+These are the handoff notes you left at \`/Users/mac-user/.instrument/chats/c/notes/ses_01JB2W0000000000000000000A.dev_AAAAAAAA.md\`. They are your own account of the work above, so treat what they say about the task as established rather than something to rediscover:
+
+Notes.
+
+Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost and could not find is fine.
+</instrument-system-note>",
   "noNotes": "<instrument-system-note>
 This conversation ran out of context and continued in a fresh window. The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to look up rather than something that never existed. Your own earlier turns have not been carried across at all: the work you did, what you read, and anything you worked out before the cut are no longer in front of you.
 

@@ -573,16 +573,27 @@ export namespace SessionMessageDataPart {
    * window is sent beside them (`carriedReply`). Absent on a mark from a build
    * that carried none, whose window goes on without them.
    *
+   * `datesRuns` is whether the window says when each run of the chat's
+   * schedule started, before the replies it carries of it. Absent on a mark
+   * from a build that dated none, whose window stays as it was first sent.
+   *
+   * `freshStart` marks one drawn as a run of the chat's schedule began, for a
+   * chat grown long that sat idle (`runStartsFresh`), rather than for room.
+   * Its window has the last run's newest steps too (`lastRunSteps`).
+   *
    * `summary` is the model's own account of the conversation before the
    * boundary, on a rollover taken to keep a request under its model's price
    * step (`summarizeBeforePriceStep`): sent with the handoff notes on every
    * request after it, and `summaryUsage` what writing it took, its charge in
    * `raw` as the provider reported it. Both absent on a rollover taken
-   * because the window was full.
+   * because the window was full. A fresh start hands on the summary of the
+   * window it replaces, with no usage of its own.
    */
   const ContextRolloverDataPartSchema = z.object({
     carriedReplyCharacters: z.number().int().nonnegative().optional(),
+    datesRuns: z.literal(true).optional(),
     droppedMessages: z.number().int().nonnegative(),
+    freshStart: z.literal(true).optional(),
     retainedUserMessages: z.number().int().nonnegative(),
     summary: z.string().optional(),
     summaryUsage: z
@@ -2045,6 +2056,11 @@ export namespace SessionMessageDataPart {
   export const ScheduledRunDataPartSchema = z.object({
     /** Who started it: the schedule's own time, or the person's Run Now. */
     by: z.enum(["schedule", "person"]),
+    /**
+     * Set only in the window a rollover leaves, never stored: the note says
+     * when the run started and nothing else, above the replies carried of it.
+     */
+    dateOnly: z.literal(true).optional(),
     /** The run time it was for, in epoch ms; absent for one the person started. */
     due: z.number().optional(),
     /** What the schedule says each run is to do, as it said then. */

@@ -71,3 +71,18 @@ it("tells a run whose first request went out late the same, after its note", () 
     </instrument-system-note>"
   `);
 });
+
+it("says only when a run started above the replies a rollover carried of it", () => {
+  expect(
+    read(DUE + 17 * HOUR, {
+      dateOnly: true,
+      instructions: "Turn it on.",
+      skipped: [DUE - 24 * HOUR],
+    }),
+  ).toMatchInlineSnapshot(`
+    "
+    <instrument-system-note>
+    A run of this chat's schedule ("Turn on the heater") started Sun, Dec 6, 8:00 AM CST. What you told the user in it:
+    </instrument-system-note>"
+  `);
+});

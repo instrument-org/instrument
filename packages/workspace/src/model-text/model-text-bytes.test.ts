@@ -494,6 +494,22 @@ describe.skipIf(WINDOWS)("the rollover notice", () => {
         step: true,
       }),
       withNotes: contextRolloverNotice("Notes.", notesPath),
+      freshStart: contextRolloverNotice(
+        undefined,
+        notesPath,
+        { freshStart: true },
+        { lastRun: true, replies: true, step: false },
+      ),
+      freshStartRepliesOnly: contextRolloverNotice(
+        undefined,
+        notesPath,
+        { freshStart: true },
+        { replies: true, step: false },
+      ),
+      freshStartSummaryAndNotes: contextRolloverNotice("Notes.", notesPath, {
+        freshStart: true,
+        summary: "An earlier summary.",
+      }),
     }).toMatchSnapshot();
   });
 });

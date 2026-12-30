@@ -25,6 +25,8 @@ export interface SeededTurn {
   ask: SessionMessageDataPart.ScheduledRunDataPart | string;
   /** The commands the reply ran first, and what each printed. */
   calls?: readonly { command: string; output: string }[];
+  /** The input tokens the reply's request reported; none when absent. */
+  inputTokens?: number;
   /** The reply the chat gave. */
   reply: string;
   /** What the window showed as the message was sent. */
@@ -96,6 +98,7 @@ function runMessage(
 
 export async function seedChatHistory({
   chatId,
+  modelId = "seeded",
   modelURI,
   rolloverEvery,
   services,
@@ -104,6 +107,8 @@ export async function seedChatHistory({
   turns,
 }: {
   chatId: ChatId;
+  /** The model the replies are from; one of its own when absent, so the next turn tells of a switch. */
+  modelId?: string;
   modelURI: AIGatewayModelURI.Type;
   /** A rollover after every this many turns; none when absent. */
   rolloverEvery?: number;
@@ -140,24 +145,43 @@ export async function seedChatHistory({
     }
     await pause();
 
-    const replyId = StoreId.newMessageId();
     const createdAt = new Date(
       (typeof ask === "string" ? undefined : ask.due) ?? Date.now(),
     );
+    const metadata = {
+      createdAt,
+      finishedAt: createdAt,
+      modelId,
+      providerId: "seeded",
+      sessionId,
+    };
+    // A message for each step, as a turn stores them.
+    for (const { command, output } of turn.calls ?? []) {
+      const id = StoreId.newMessageId();
+      (
+        await ChatWrites.saveMessageWithParts(
+          {
+            id,
+            metadata: { ...metadata, finishReason: "tool-calls" },
+            parts: [bashCall(id, sessionId, createdAt, command, output)],
+            role: "assistant",
+          },
+          chatId,
+        )
+      )._unsafeUnwrap();
+      await pause();
+    }
+    const replyId = StoreId.newMessageId();
     const reply: SessionMessage.WithParts = {
       id: replyId,
       metadata: {
-        createdAt,
+        ...metadata,
         finishReason: "stop",
-        finishedAt: createdAt,
-        modelId: "seeded",
-        providerId: "seeded",
-        sessionId,
+        ...(turn.inputTokens !== undefined && {
+          usage: usageOf(turn.inputTokens),
+        }),
       },
       parts: [
-        ...(turn.calls ?? []).map(({ command, output }) =>
-          bashCall(replyId, sessionId, createdAt, command, output),
-        ),
         {
           metadata: {
             createdAt,
@@ -234,6 +258,20 @@ export async function drawRollover({
       windows: undefined,
     })
   )._unsafeUnwrap();
+}
+
+function usageOf(inputTokens: number) {
+  return {
+    inputTokenDetails: {
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      noCacheTokens: inputTokens,
+    },
+    inputTokens,
+    outputTokenDetails: { reasoningTokens: 0, textTokens: 0 },
+    outputTokens: 0,
+    totalTokens: inputTokens,
+  };
 }
 
 function pause() {

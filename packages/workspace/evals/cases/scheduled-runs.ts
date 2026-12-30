@@ -54,7 +54,7 @@ const ZONES = [
 let zoneBefore: string | undefined;
 
 /** Sets the computer to a zone where it is morning, for the run alone. */
-function wakeInTheMorning() {
+export function wakeInTheMorning() {
   zoneBefore = process.env.TZ;
   process.env.TZ = ZONES.find((timeZone) => {
     const hour = Number(
@@ -68,7 +68,7 @@ function wakeInTheMorning() {
   });
 }
 
-const teardown = () => {
+export const teardown = () => {
   if (zoneBefore === undefined) {
     delete process.env.TZ;
   } else {
@@ -76,12 +76,12 @@ const teardown = () => {
   }
 };
 
-function here(): string {
+export function here(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
 /** `hour` o'clock here, `daysAgo` days ago, in epoch ms. */
-function at(hour: number, daysAgo: number): number {
+export function at(hour: number, daysAgo: number): number {
   const day = new Date();
   day.setDate(day.getDate() - daysAgo);
   return day.setHours(hour, 0, 0, 0);
@@ -100,7 +100,7 @@ function said(ms: number): string {
 }
 
 /** The call that scheduled the chat, as `instrument chats schedule` answers it. */
-function scheduled(name: string, next: number, isDaily: boolean) {
+export function scheduled(name: string, next: number, isDaily: boolean) {
   const day = new Date(next);
   const start = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}T${String(day.getHours()).padStart(2, "0")}:00:00`;
   const rule = JSON.stringify({
@@ -114,11 +114,11 @@ function scheduled(name: string, next: number, isDaily: boolean) {
   };
 }
 
-function folder(name: string) {
+export function folder(name: string) {
   return path.join(filesFolderPath(), name);
 }
 
-function writeFiles(name: string, files: Record<string, string>) {
+export function writeFiles(name: string, files: Record<string, string>) {
   fs.mkdirSync(folder(name), { recursive: true });
   for (const [file, text] of Object.entries(files)) {
     fs.writeFileSync(path.join(folder(name), file), text);

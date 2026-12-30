@@ -40,15 +40,13 @@ import {
   useOpenInFiles,
 } from "@/client/lib/show-in-files";
 import { ShowInFolderIcon } from "@/client/components/icons/reveal-in-folder";
-import { joinHostPath } from "@/shared/window/host-path";
-import { useWorkspaceFolder } from "@/client/lib/output-folder";
-import { SKILLS_FOLDER_NAME } from "@instrument-org/workspace/client";
 import { folderHref } from "@/shared/computer-href";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { safe } from "@orpc/client";
 import { useContext } from "react";
 import { NEW_SKILL_ASK } from "@/client/lib/new-skill-ask";
 import { skillMentionToken } from "@instrument-org/shared/skill-mention";
@@ -74,7 +72,6 @@ export function SkillsSection() {
   const rowsOf = useSkillRows();
   const showOpenMenu = useShowOpenMenu();
   const appWindow = useContext(WindowContext);
-  const workspaceFolder = useWorkspaceFolder();
   const newSkill = ask
     ? () => {
         ask(NEW_SKILL_ASK);
@@ -101,16 +98,7 @@ export function SkillsSection() {
         one.
       </SettingsPageHead>
       <SkillList
-        empty={
-          <NoSkills
-            onNewSkill={newSkill}
-            skillsFolder={
-              workspaceFolder === undefined
-                ? undefined
-                : joinHostPath(workspaceFolder, SKILLS_FOLDER_NAME)
-            }
-          />
-        }
+        empty={<NoSkills onNewSkill={newSkill} />}
         menu={(skill) =>
           isProvidedSource(skill.source) ? null : (
             <SkillMenu rows={rowsOf(skill)} skill={skill} />
@@ -144,13 +132,16 @@ export function SkillsSection() {
 }
 
 /** Where the person's own skills would be listed while they have none. */
-function NoSkills({
-  onNewSkill,
-  skillsFolder,
-}: {
-  onNewSkill: (() => void) | undefined;
-  skillsFolder: string | undefined;
-}) {
+function NoSkills({ onNewSkill }: { onNewSkill: (() => void) | undefined }) {
+  // The folder is not there until something is put in it, so opening it makes it.
+  const showSkillsFolder = async () => {
+    const [error, folder] = await safe(rpcClient.workspace.skill.folder.call());
+    if (error) {
+      toast.error("Couldn’t open the folder", { cause: error });
+      return;
+    }
+    await showInFolder(folder.path, { kind: "folder" });
+  };
   return (
     <SettingsEmpty
       description="Skills you make, or add to your Skills folder, show here."
@@ -162,17 +153,15 @@ function NoSkills({
           New skill
         </Button>
       ) : null}
-      {skillsFolder === undefined ? null : (
-        <Button
-          onClick={() => {
-            void showInFolder(skillsFolder, { kind: "folder" });
-          }}
-          size="sm"
-        >
-          <ShowInFolderIcon kind="folder" />
-          {showInFolderLabel()}
-        </Button>
-      )}
+      <Button
+        onClick={() => {
+          void showSkillsFolder();
+        }}
+        size="sm"
+      >
+        <ShowInFolderIcon kind="folder" />
+        {showInFolderLabel()}
+      </Button>
     </SettingsEmpty>
   );
 }

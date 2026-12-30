@@ -9,6 +9,7 @@ import {
   howOftenWords,
   missedAtWords,
   missedCaption,
+  missedElsewhereCaption,
   runCaption,
   shortRunTime,
   waitingCaption,
@@ -65,6 +66,15 @@ describe("howOftenWords", () => {
         timeZone: "UTC",
       }),
     ).toBe(words);
+  });
+});
+
+describe("missedElsewhereCaption", () => {
+  it.each([
+    ["Sam’s iMac", 4, "Sam’s iMac missed the last 4 runs"],
+    ["another computer", 1, "Another computer missed the last run"],
+  ])("says of %s, %i missed", (computer, missed, said) => {
+    expect(missedElsewhereCaption(computer, missed)).toBe(said);
   });
 });
 

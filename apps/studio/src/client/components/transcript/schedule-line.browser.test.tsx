@@ -42,6 +42,8 @@ const state = vi.hoisted(() => ({
   called: [] as string[],
   /** What each change to the schedule asked for. */
   changes: [] as unknown[],
+  /** How many runs the other computer missed. */
+  missedElsewhere: 0,
   /** The chats that missed a run while the app was closed. */
   missed: [] as unknown[],
   /** Whether the system opens the app at login. */
@@ -56,6 +58,9 @@ function answerOf(route: string): unknown {
   switch (route) {
     case "workspace.chats.computer": {
       return state.computer;
+    }
+    case "workspace.chats.missedElsewhere": {
+      return { missed: state.missedElsewhere };
     }
     case "workspace.chats.live.missedRuns": {
       return state.missed;
@@ -119,7 +124,9 @@ function showLine({ toasts = false } = {}) {
 beforeEach(() => {
   state.called = [];
   state.changes = [];
+  state.computer = { here: true, name: "this computer" };
   state.missed = [];
+  state.missedElsewhere = 0;
   state.openAtLogin = true;
   state.preferences = { openAtLoginOffered: false };
   state.schedule = GAME;
@@ -252,6 +259,39 @@ describe("the runs missed while the app was closed", () => {
     expect(page.getByRole("button", { name: "Run Now" }).elements()).toEqual(
       [],
     );
+  });
+});
+
+describe("the runs another computer missed", () => {
+  it("are counted in one line, with Move here", async () => {
+    state.computer = { here: false, name: "Studio Mac" };
+    state.missedElsewhere = 4;
+    await showLine();
+    await expect
+      .element(page.getByText("Studio Mac missed the last 4 runs"))
+      .toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "Move here" }));
+    await expect.poll(() => state.changes).toEqual([{ kind: "move" }]);
+  });
+
+  it("offer to run here where the schedule has no run left to move", async () => {
+    state.computer = { here: false, name: "Studio Mac" };
+    state.missedElsewhere = 1;
+    state.schedule = {
+      ...GAME,
+      rule: {
+        ...GAME.rule,
+        recurrenceOverrides: {},
+        start: "2020-01-03T09:00:00",
+      },
+    };
+    await showLine();
+    await userEvent.click(
+      page.getByRole("button", { name: "Run Once on This Computer" }),
+    );
+    await expect
+      .poll(() => state.called)
+      .toEqual(["workspace.chats.runScheduleNow"]);
   });
 });
 

@@ -1,7 +1,7 @@
 import ms from "ms";
 
 import { type ScheduleRule } from "../../schemas/schedule";
-import { lastRunTimeBetween, nextRunTimes } from "./run-times";
+import { lastRunTimeBetween, nextRunTimes, runTimes } from "./run-times";
 
 /** The run times a chat missed while the app was closed, by the first and the last of them, in epoch ms. */
 export interface MissedRuns {
@@ -48,4 +48,37 @@ export function missedRuns({
     }
   }
   return { first, last: first };
+}
+
+/**
+ * How long after a run time another computer has to start the run, and the
+ * start to reach this one through the folder's sync, before it counts as
+ * missed.
+ */
+const LATE_AFTER_MS = ms("15 minutes");
+
+/** The most missed runs counted, so a frequent schedule left for months stays quick to read. */
+const MOST_COUNTED = 99;
+
+/**
+ * How many run times passed with no run after `after`, when the schedule was
+ * last set or last ran, by the records of a chat another computer runs.
+ */
+export function missedElsewhereCount({
+  after,
+  now,
+  rule,
+}: {
+  after: number;
+  now: number;
+  rule: ScheduleRule;
+}): number {
+  let missed = 0;
+  for (const time of runTimes(rule, after)) {
+    if (time > now - LATE_AFTER_MS || missed === MOST_COUNTED) {
+      break;
+    }
+    missed += 1;
+  }
+  return missed;
 }

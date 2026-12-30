@@ -73,6 +73,7 @@ import {
 import {
   chatsWithMissedRuns,
   runMissedRuns,
+  runsMissedElsewhere,
   runScheduledChatNow,
 } from "../../lib/schedule/run-schedules";
 import { ScheduleSchema } from "../../schemas/schedule";
@@ -709,14 +710,30 @@ const runMissedRoute = base
   .output(z.void())
   .handler(({ input }) => runMissedRuns(input.ids));
 
-/** A computer a chat's records name by its device: whether it is this one, and the name it goes by. */
+/** How many runs the other computer a chat's schedule runs on has missed since the chat last ran (`runsMissedElsewhere`). */
+const missedElsewhereRoute = base
+  .input(z.object({ id: ChatIdSchema }))
+  .output(z.object({ missed: z.number() }))
+  .handler(async ({ input }) => {
+    const chatId = resolveChat(input.id);
+    return { missed: chatId ? await runsMissedElsewhere(chatId) : 0 };
+  });
+
+/**
+ * A computer a chat's records name by its device: whether it is this one, and
+ * the name it goes by. One with this computer's own name, as a computer set up
+ * from its backup may have, is "another computer", since the name would read
+ * as this one.
+ */
 const computerRoute = base
   .input(z.object({ device: DeviceIdSchema }))
   .output(z.object({ here: z.boolean(), name: z.string() }))
-  .handler(async ({ input }) => ({
-    here: input.device === thisDevice(),
-    name: await computerName(input.device),
-  }));
+  .handler(async ({ input }) => {
+    const here = input.device === thisDevice();
+    const name = await computerName(input.device);
+    const isNamedAsThis = !here && name === (await computerName(thisDevice()));
+    return { here, name: isNamedAsThis ? "another computer" : name };
+  });
 
 /** Files a chat under a project, or under none with `null`. */
 const setChatProjectRoute = base
@@ -1705,6 +1722,7 @@ export const chats = {
     untoldEdits: liveUntoldEditsRoute,
   },
   changeSchedule: changeScheduleRoute,
+  missedElsewhere: missedElsewhereRoute,
   runMissed: runMissedRoute,
   runScheduleNow: runScheduleNowRoute,
   scheduledModels: scheduledModelsRoute,

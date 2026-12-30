@@ -116,6 +116,18 @@ export function missedCaption(
   return `Didn’t run ${when}. ${APP_NAME} was closed.`;
 }
 
+/** The line in a chat whose runs another computer missed, by how many. */
+export function missedElsewhereCaption(
+  computer: string,
+  missed: number,
+): string {
+  // The words for a computer with no name of its own open the line.
+  const name = computer.replace(/^another/, "Another");
+  return missed === 1
+    ? `${name} missed the last run`
+    : `${name} missed the last ${missed.toString()} runs`;
+}
+
 /** A run time in a panel row's narrow date column: "8:00 AM" today, "Tomorrow", "Thu", "Dec 24". */
 export function shortRunTime(at: number, now: number): string {
   const ahead = daysAhead(at, now);

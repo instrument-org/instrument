@@ -1,7 +1,7 @@
 import { Temporal } from "temporal-polyfill";
 import { expect, it } from "vitest";
 
-import { missedRuns } from "./missed-runs";
+import { missedElsewhereCount, missedRuns } from "./missed-runs";
 
 // Electron's V8 has Temporal; the Node that runs the tests has none.
 if (!("Temporal" in globalThis)) Object.assign(globalThis, { Temporal });
@@ -33,4 +33,27 @@ it("counts a run time at the very moment the app opened, which the scheduler lea
     last: start,
   });
   expect(missedRuns({ after: 0, launchedAt: start - 1, rule })).toBeUndefined();
+});
+
+it.each([
+  ["each run time since the last run", {}, 4],
+  [
+    "none its computer may still tell of",
+    { now: at("2026-12-08T08:10:00") },
+    0,
+  ],
+  ["no more than 99", { now: at("2027-12-01T12:00:00") }, 99],
+])("counts %s as missed on another computer", (_case, given, missed) => {
+  expect(
+    missedElsewhereCount({
+      after: at("2026-12-07T08:05:00"),
+      now: at("2026-12-11T12:00:00"),
+      rule: {
+        recurrenceRules: [{ frequency: "daily" }],
+        start: "2026-12-01T08:00:00",
+        timeZone: "America/New_York",
+      },
+      ...given,
+    }),
+  ).toBe(missed);
 });

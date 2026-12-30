@@ -732,6 +732,20 @@ describe("the scheduler", () => {
     expect(awake.held).toBe(0);
   });
 
+  it("says the folder may be behind for a minute after a launch and after a sleep", async () => {
+    vi.setSystemTime(at("08:30:00"));
+    const { scheduler } = harness({ syncWaitMs: ms("1 minute") });
+    await scheduler.start();
+    expect(scheduler.maySyncBeBehind()).toBe(true);
+    await vi.advanceTimersByTimeAsync(ms("1 minute"));
+    expect(scheduler.maySyncBeBehind()).toBe(false);
+    // The wall clock goes on through a sleep, and no timer fires in it.
+    vi.setSystemTime(at("18:30:00"));
+    expect(scheduler.maySyncBeBehind()).toBe(true);
+    await vi.advanceTimersByTimeAsync(ms("1 minute"));
+    expect(scheduler.maySyncBeBehind()).toBe(false);
+  });
+
   it("runs once when asked where another computer runs the schedule, and none of its run times", async () => {
     vi.setSystemTime(at("07:59:30"));
     const { runs, scheduler } = harness({

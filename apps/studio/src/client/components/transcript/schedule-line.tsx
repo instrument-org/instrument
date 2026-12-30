@@ -9,10 +9,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
+import { useRefreshWhileShown } from "@/client/hooks/use-active-tab";
 import { useNow } from "@/client/hooks/use-now";
 import {
   comingRuns,
+  hasRunLeft,
   missedCaption,
+  missedElsewhereCaption,
   waitingCaption,
 } from "@/client/lib/schedule-times";
 import { toast } from "@/client/lib/toast";
@@ -93,12 +96,13 @@ function useMoveHere(chatId: ChatId): () => void {
 
 /**
  * What waits at a scheduled chat's end once nothing runs: the runs it missed
- * while the app was closed, then its next one.
+ * while the app was closed or its other computer let pass, then its next one.
  */
 export function ScheduleLine({ chatId }: { chatId: ChatId }) {
   return (
     <>
       <MissedRunsLine chatId={chatId} />
+      <MissedElsewhereLine chatId={chatId} />
       <NextRun chatId={chatId} />
     </>
   );
@@ -141,6 +145,63 @@ function MissedRunsLine({ chatId }: { chatId: ChatId }) {
   );
 }
 
+/** The chat's schedule, unless the chat is archived, which runs nothing. */
+function useSchedule(chatId: ChatId) {
+  const { data } = useQuery({
+    ...chatListOptions(),
+    select: (list) =>
+      list.find((chat) => chat.id === chatId && !chat.archived)?.schedule,
+  });
+  return data;
+}
+
+/**
+ * How many runs the other computer the chat's schedule runs on missed, with
+ * Move here beside it, or Run Once on This Computer where none is left to
+ * move. Gone once the chat runs.
+ */
+function MissedElsewhereLine({ chatId }: { chatId: ChatId }) {
+  const schedule = useSchedule(chatId);
+  const computer = useOtherComputer(schedule?.runsOn);
+  const refresh = useRefreshWhileShown(CLOCK_MS);
+  const { data: { missed } = { missed: 0 } } = useQuery(
+    rpcClient.workspace.chats.missedElsewhere.queryOptions({
+      input: computer === undefined ? skipToken : { id: chatId },
+      ...refresh,
+    }),
+  );
+  const now = useNow(CLOCK_MS);
+  const move = useMoveHere(chatId);
+  const runNow = useMutation(
+    rpcClient.workspace.chats.runScheduleNow.mutationOptions(),
+  );
+  if (!schedule || computer === undefined || missed === 0) {
+    return null;
+  }
+  return (
+    <MessageScrollerItem
+      className="flex items-center justify-center gap-2 py-1 text-xs text-muted-foreground"
+      style={{ marginTop: gapBetween("foot", "line") - TURN_GAP }}
+    >
+      <span>{missedElsewhereCaption(computer, missed)}</span>
+      {hasRunLeft(schedule, now) ? (
+        <Button onClick={move} variant="inline-link">
+          Move here
+        </Button>
+      ) : (
+        <Button
+          onClick={() => {
+            runNow.mutate({ id: chatId });
+          }}
+          variant="inline-link"
+        >
+          Run Once on This Computer
+        </Button>
+      )}
+    </MessageScrollerItem>
+  );
+}
+
 /**
  * The chat's next run once nothing runs, waiting at its end the way a
  * message set to send later does: its bubble dashed, named for that run,
@@ -152,11 +213,7 @@ function MissedRunsLine({ chatId }: { chatId: ChatId }) {
  * runs it), Pause or Resume, Change Schedule… and Stop Scheduling.
  */
 function NextRun({ chatId }: { chatId: ChatId }) {
-  const { data: schedule } = useQuery({
-    ...chatListOptions(),
-    select: (list) =>
-      list.find((chat) => chat.id === chatId && !chat.archived)?.schedule,
-  });
+  const schedule = useSchedule(chatId);
   const now = useNow(CLOCK_MS);
   const change = useMutation(
     rpcClient.workspace.chats.changeSchedule.mutationOptions(),

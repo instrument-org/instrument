@@ -891,6 +891,14 @@ export function createScheduler(deps: SchedulerDeps) {
       deps.missedRunsChanged();
       void drain();
     },
+    /**
+     * Whether the workspace's folder may still be catching up with other
+     * computers after a launch or a sleep ({@link SYNC_WAIT_MS}).
+     */
+    maySyncBeBehind() {
+      noticeSleep();
+      return performance.now() < startsAfter;
+    },
     /** Whether a run of the chat is under way, from its start to its settling. */
     isRunning(chatId: ChatId) {
       return running.has(chatId);

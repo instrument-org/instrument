@@ -12,6 +12,7 @@ import { recordChanges } from "../record-changes";
 import { sessionOfChat } from "../record-folders";
 import { tellApp, tellAppOnceListening } from "../agent-news";
 import { report } from "../reporter";
+import { workspacePlaces } from "../workspace-places";
 import {
   lastScheduledRunDue,
   lastScheduledRunOver,
@@ -19,6 +20,7 @@ import {
   scheduledRunAtClose,
 } from "./last-run";
 import { whileReplyChecked } from "../chat/reply-under-check";
+import { missedElsewhereCount } from "./missed-runs";
 import { scheduledRunEnd } from "./run-verdict";
 import { noteRunUnderWay } from "./runs-under-way";
 import {
@@ -217,6 +219,33 @@ export async function runScheduledChatNow(chatId: ChatId): Promise<boolean> {
 /** Every chat that missed a run while the app was closed (`Scheduler.missedRuns`); none before the scheduler starts. */
 export async function chatsWithMissedRuns(): Promise<MissedChatRuns[]> {
   return (await scheduler?.missedRuns()) ?? [];
+}
+
+/**
+ * How many runs the computer that runs the chat's schedule has missed since
+ * the chat last ran anywhere, by the records here (`missedElsewhereCount`).
+ * None for a schedule this computer runs, one paused, nor while the folder
+ * may be behind, since runs that happened may be on their way.
+ */
+export async function runsMissedElsewhere(chatId: ChatId): Promise<number> {
+  if (!scheduler || scheduler.maySyncBeBehind()) {
+    return 0;
+  }
+  const read = await chatSchedule(chatId);
+  if (
+    !read ||
+    read.archived ||
+    read.schedule.paused ||
+    read.schedule.runsOn === workspacePlaces().deviceId
+  ) {
+    return 0;
+  }
+  const lastRunOver = await lastScheduledRunOver(chatId);
+  return missedElsewhereCount({
+    after: Math.max(read.at.getTime(), lastRunOver ?? 0),
+    now: Date.now(),
+    rule: read.schedule.rule,
+  });
 }
 
 /** Runs what these chats missed while the app was closed, as the person asked (`Scheduler.runMissed`). */

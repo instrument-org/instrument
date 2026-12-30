@@ -373,6 +373,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.live.usageSummary` | stream |
 | `workspace.chats.live.videosInTheMaking` | stream |
 | `workspace.chats.markdown` | call |
+| `workspace.chats.missedElsewhere` | call |
 | `workspace.chats.moveTurn` | call |
 | `workspace.chats.ofSession` | call |
 | `workspace.chats.rateReply` | call |

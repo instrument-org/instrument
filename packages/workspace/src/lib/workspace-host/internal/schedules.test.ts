@@ -1,14 +1,20 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+
 import { Temporal } from "temporal-polyfill";
 import { expect, it, vi } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { StoreId } from "../../../schemas/store-id";
 import { chatFor } from "../../../test/helpers/chat-record";
+import { thisDevice } from "../../chat/asks";
 import { archiveChat, listChats } from "../../chat/chats";
 import { setChatSchedule } from "../../chat-settings";
 import { runsUnderWay } from "../../schedule/runs-under-way";
-import { DEVICE_B } from "../../records/test-records";
+import { DEVICE_B, DEVICE_C } from "../../records/test-records";
 import { loadModelPicks } from "../../settings/model-picks";
+import { DEVICE_FILE_NAME } from "../../workspace-layout";
+import { localRecordsLayout } from "../../local-records/local-layout";
 import { workspacePlaces } from "../../workspace-places";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
@@ -162,4 +168,71 @@ it("tells main whether anything is scheduled, here and on any computer, paused i
   } finally {
     stop.abort();
   }
+});
+
+it("counts the runs another computer missed since the chat was scheduled, and none for one scheduled here", async () => {
+  const hourly = {
+    name: "Flour prices",
+    paused: false,
+    rule: {
+      recurrenceRules: [{ frequency: "hourly" as const }],
+      start: "2026-01-01T00:00:00",
+      timeZone: "America/New_York",
+    },
+    runsOn: DEVICE_B,
+  };
+  const missed = async (schedule: typeof hourly) => {
+    const id = await chatFor(StoreId.newSessionId());
+    (await setChatSchedule(id, schedule))._unsafeUnwrap();
+    // Four hours on, and past the minute after the scheduler started.
+    const now = Date.now() + 4 * 60 * 60_000;
+    const mono = performance.now() + 120_000;
+    vi.spyOn(Date, "now").mockReturnValue(now);
+    vi.spyOn(performance, "now").mockReturnValue(mono);
+    // The clock's own jump reads as a sleep, which holds the count a minute.
+    await host().workspace.chats.missedElsewhere({ id });
+    vi.mocked(performance.now).mockReturnValue(mono + 120_000);
+    try {
+      return (await host().workspace.chats.missedElsewhere({ id })).missed;
+    } finally {
+      vi.restoreAllMocks();
+    }
+  };
+  expect(await missed(hourly)).toBeGreaterThanOrEqual(3);
+  expect(await missed({ ...hourly, paused: true })).toBe(0);
+  expect(await missed({ ...hourly, runsOn: workspacePlaces().deviceId })).toBe(
+    0,
+  );
+});
+
+it("names another computer that has this one's own name as another computer", async () => {
+  const { devicesDir } = localRecordsLayout(
+    workspacePlaces().workspaceMachineDir,
+  );
+  const names = [
+    [thisDevice(), "Nora’s MacBook"],
+    [DEVICE_B, "Nora’s MacBook"],
+    [DEVICE_C, "Studio Mac"],
+  ] as const;
+  for (const [device, name] of names) {
+    await fs.mkdir(path.join(devicesDir, device), { recursive: true });
+    await fs.writeFile(
+      path.join(devicesDir, device, DEVICE_FILE_NAME),
+      JSON.stringify({
+        device,
+        format: 1,
+        name,
+        platform: "darwin",
+        seenAt: new Date().toISOString(),
+      }),
+    );
+  }
+  const named = await Promise.all(
+    names.map(([device]) => host().workspace.chats.computer({ device })),
+  );
+  expect(named).toEqual([
+    { here: true, name: "Nora’s MacBook" },
+    { here: false, name: "another computer" },
+    { here: false, name: "Studio Mac" },
+  ]);
 });

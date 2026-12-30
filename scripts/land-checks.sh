@@ -317,6 +317,8 @@ case "$mode" in
   types) check_types ;;
   moved) moved_checks "${@:3}" ;;
   ci) ci_checks ;;
-  after-push) node scripts/ci-state.ts "$target" --after "${3:?after-push needs the pushed sha}" ;;
+  # exec: bash reads a script as it runs, and this one waits long enough for a
+  # commit to the primary checkout to change the file under it.
+  after-push) exec node scripts/ci-state.ts "$target" --after "${3:?after-push needs the pushed sha}" ;;
   *) fail "unknown check $mode; preview, all, types, moved, ci or after-push" ;;
 esac

@@ -162,7 +162,6 @@ function build(archs: string[], headersPackage: string) {
       "Security",
       path.join(helperDir, "addon/addon.m"),
       path.join(helperDir, "cloudkit/notice.m"),
-      path.join(helperDir, "key-value-store/watch.m"),
       "-o",
       path.join(outDir, "instrument-mac.node"),
     ],

@@ -159,8 +159,6 @@ type MacModule = MacAsyncCalls & {
   /** Missing from a module built before it had the call. */
   setWakeOnlyAreas?: (windowNumber: number, sides: number[]) => boolean;
   /** Missing from a module built before it had the call. */
-  watchKeyValueStore?: (heard: (json: string) => void) => boolean;
-  /** Missing from a module built before it had the call. */
   watchPresses?: (heard: (json: string) => void) => boolean;
 };
 
@@ -1159,26 +1157,4 @@ export function watchPresses(
       heard(press.data);
     }
   });
-}
-
-const KeyValueStoreNewsSchema = z.object({
-  /** `held` once, with everything in the store, then `changed` with what another device set. */
-  kind: z.enum(["changed", "held"]),
-  values: z.record(z.string(), z.unknown()),
-});
-
-/**
- * Hears what the app's iCloud key-value store holds, then each change another
- * of the person's devices makes to it, for as long as the app runs. Answers
- * whether it does: false, hearing nothing, off macOS and in a build not signed
- * for the store, a development run or a preview.
- */
-export function watchKeyValueStore(
-  heard: (news: z.output<typeof KeyValueStoreNewsSchema>) => void,
-): boolean {
-  return (
-    loadModule()?.watchKeyValueStore?.((json) => {
-      heard(KeyValueStoreNewsSchema.parse(JSON.parse(json)));
-    }) ?? false
-  );
 }

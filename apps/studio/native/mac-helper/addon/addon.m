@@ -7,8 +7,7 @@
 //
 // Every function but `isDataless`, a single stat answered at once,
 // `isOnActiveSpace` and `setWakeOnlyAreas`, which AppKit answers at once, and
-// `watchKeyValueStore` and `watchPresses`, which call back for as long as the
-// app runs, returns a
+// `watchPresses`, which calls back for as long as the app runs, returns a
 // Promise of JSON text, built by `answer`. Adding one
 // is a block in `FUNCTIONS` that calls `done` with a dictionary (or an
 // `error` string); main parses it in mac-native.ts, which is where its type
@@ -18,7 +17,6 @@
 #import <Foundation/Foundation.h>
 #import <UserNotifications/UserNotifications.h>
 #include "../cloudkit/notice.h"
-#include "../key-value-store/watch.h"
 #include <math.h>
 #include <node_api.h>
 #include <objc/message.h>
@@ -1175,50 +1173,6 @@ static void tell(napi_env env, napi_value js_callback, void *context, void *data
   free(json);
 }
 
-/// Removes a watch's observer as the JS environment goes, when the function
-/// it calls goes too.
-static void endWatch(napi_env env, void *data, void *hint) {
-  NSArray *observers = CFBridgingRelease(data);
-  for (id observer in observers) {
-    [NSNotificationCenter.defaultCenter removeObserver:observer];
-  }
-}
-
-/// Calls the function it is given with what the app's iCloud key-value store
-/// holds, then with each change another device makes to it, as JSON text.
-/// Answers at once whether it watches: false in a build not signed for the
-/// store.
-static napi_value watchKeyValueStore(napi_env env, napi_callback_info info) {
-  napi_value argv[1];
-  size_t argc = 1;
-  napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
-  napi_valuetype type = napi_undefined;
-  if (argc > 0) {
-    napi_typeof(env, argv[0], &type);
-  }
-  BOOL watches = type == napi_function && InstrumentMayUseKeyValueStore();
-  if (watches) {
-    NSMutableArray *observers = [NSMutableArray array];
-    napi_value name;
-    napi_create_string_utf8(env, "instrument-mac-watch", NAPI_AUTO_LENGTH, &name);
-    napi_threadsafe_function tsfn;
-    napi_create_threadsafe_function(env, argv[0], NULL, name, 0, 1,
-                                    (void *)CFBridgingRetain(observers), endWatch, NULL, tell,
-                                    &tsfn);
-    // The watch alone never keeps the process running.
-    napi_unref_threadsafe_function(env, tsfn);
-    [observers addObject:InstrumentWatchKeyValueStore(^(NSString *kind, NSDictionary *values) {
-                 char *text = jsonText(@{@"kind" : kind, @"values" : values});
-                 if (text != NULL) {
-                   napi_call_threadsafe_function(tsfn, text, napi_tsfn_blocking);
-                 }
-               })];
-  }
-  napi_value result;
-  napi_get_boolean(env, watches, &result);
-  return result;
-}
-
 /// Puts a notification in Notification Center from its id, the id of the
 /// chat whose notifications the system stacks together, its title, subtitle
 /// and body, as a passive one: macOS lists it with no banner and no sound,
@@ -1364,7 +1318,6 @@ static const struct {
     {"bundleIdentifier", bundleIdentifier},
     {"saveNotice", saveNotice},
     {"deleteNotice", deleteNotice},
-    {"watchKeyValueStore", watchKeyValueStore},
     {"watchPresses", watchPresses},
 };
 

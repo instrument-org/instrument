@@ -312,8 +312,8 @@ async function answers(chat: { chatId: ChatId; sessionId: StoreId.Session }) {
   }));
 }
 
-/** Writes the file of the device `askedHere` asks from, which says what it is. */
-async function askerRuns(platform: "darwin" | "ios") {
+/** Writes the file of the device `askedHere` asks from, which says it is a phone. */
+async function askerIsPhone() {
   const { devicesDir } = runningDevicesFolder();
   await fs.mkdir(path.join(devicesDir, DEVICE_B), { recursive: true });
   await fs.writeFile(
@@ -322,7 +322,7 @@ async function askerRuns(platform: "darwin" | "ios") {
       device: DEVICE_B,
       format: 1,
       name: "Another device",
-      platform,
+      platform: "ios",
     }),
   );
 }
@@ -351,7 +351,7 @@ describe("a turn asked of this computer", () => {
       ask,
       result: "taken",
     });
-    await askerRuns("ios");
+    await askerIsPhone();
     expect(await endsTurnAskedByPhone(chat.chatId)).toBe(true);
     expect(await endsTurnAskedByPhone(chat.chatId)).toBe(false);
   });
@@ -360,7 +360,7 @@ describe("a turn asked of this computer", () => {
     const chat = await chatWithMessage();
     const ask = await askedHere(chat);
     await taken(chat, ask);
-    await askerRuns("ios");
+    await askerIsPhone();
     const begin = async (after: StoreId.Message) => {
       const began = await ChatWrites.turnBegan(chat.chatId, chat.sessionId, {
         after,
@@ -375,36 +375,6 @@ describe("a turn asked of this computer", () => {
     await begin(await chatWithMessageIn(chat));
     expect(await cutOffTurnAskedByPhone(chat.chatId)).toBe(false);
   });
-
-  it.runIf(process.platform === "darwin")(
-    "is logged once when a phone asked, as it is first read",
-    async () => {
-      const lines = vi.spyOn(console, "info").mockImplementation(() => {});
-      const { actions } = actionsFor();
-      await askerRuns("darwin");
-      const fromComputer = await chatWithMessage();
-      await askedHere(fromComputer);
-      await answerAsksHere(workspace, fromComputer.chatId, actions);
-      await askerRuns("ios");
-      // Its file has not arrived, so it is read again before it is answered.
-      const chat = await chatWithMessage("attachments/m1/notes.txt");
-      const at = new Date();
-      await askedHere(chat, at);
-
-      await answerAsksHere(workspace, chat.chatId, actions);
-      await answerAsksHere(workspace, chat.chatId, actions);
-
-      await vi.waitFor(() => {
-        expect(lines.mock.calls).toEqual([
-          [
-            expect.stringContaining(
-              `Phone request ${chat.messageId} by folder: asked ${at.toISOString()}, arrived `,
-            ),
-          ],
-        ]);
-      });
-    },
-  );
 
   it("is refused when this computer cannot run its model", async () => {
     const chat = await chatWithMessage();

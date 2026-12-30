@@ -48,7 +48,6 @@ import {
   whenOtherDeviceUsesWorkspace,
   whenPhoneUsesWorkspace,
 } from "./device-status";
-import { startPhoneRequestTiming } from "./phone-request-timing";
 import { captureServerException } from "./capture-server-exception";
 import { logger } from "./electron-logger";
 import { type AgentReader, followAgent } from "./follow-agent";
@@ -275,9 +274,6 @@ export function startWorkspace(): Promise<void> {
           whenPhone: whenPhoneUsesWorkspace,
         }),
       ),
-    );
-    startOnce("startPhoneRequestTiming", () =>
-      startPhoneRequestTiming({ whenPhone: whenPhoneUsesWorkspace }),
     );
     startStepOnce("startAppIconAttention", () => {
       startAppIconAttention({ appWindow: getAppWindow });

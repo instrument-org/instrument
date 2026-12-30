@@ -167,9 +167,6 @@ vi.mock("./electron-logger", () => ({
 }));
 vi.mock("./notices", () => ({ checkDisks: vi.fn() }));
 vi.mock("./feedback-question", () => ({ askOnceChatFinished: vi.fn() }));
-vi.mock("./phone-request-timing", () => ({
-  startPhoneRequestTiming: vi.fn(),
-}));
 vi.mock("./follow-agent", () => ({
   followAgent: (readers: { what: string }[]) => {
     calls.push("followAgent");

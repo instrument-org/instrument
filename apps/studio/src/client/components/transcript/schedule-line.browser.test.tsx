@@ -15,6 +15,7 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from "../ui/message-scroller";
+import { Toaster } from "../ui/toaster";
 import { ScheduleLine } from "./schedule-line";
 
 const CHAT = ChatIdSchema.parse("2026-12-07-panthers-games");
@@ -39,6 +40,8 @@ const state = vi.hoisted(() => ({
   computer: { here: true, name: "this computer" },
   /** The mutations called, by route. */
   called: [] as string[],
+  /** What each change to the schedule asked for. */
+  changes: [] as unknown[],
   /** The chats that missed a run while the app was closed. */
   missed: [] as unknown[],
   /** Whether the system opens the app at login. */
@@ -73,8 +76,12 @@ vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
     {},
     {
-      mutate: (route) => {
+      mutate: (route, input) => {
         state.called.push(route);
+        if (route === "workspace.chats.changeSchedule") {
+          state.changes.push((input as { change: unknown }).change);
+          return { before: state.schedule };
+        }
         return true;
       },
       query: answerOf,
@@ -90,24 +97,28 @@ vi.mock("../window/chat-list-query", () => ({
     }),
 }));
 
-function showLine() {
+function showLine({ toasts = false } = {}) {
   const store = createStore();
   return renderInBrowser(
-    <MessageScrollerProvider>
-      <MessageScroller style={{ height: 400 }}>
-        <MessageScrollerViewport>
-          <MessageScrollerContent>
-            <ScheduleLine chatId={CHAT} />
-          </MessageScrollerContent>
-        </MessageScrollerViewport>
-      </MessageScroller>
-    </MessageScrollerProvider>,
+    <>
+      {toasts && <Toaster />}
+      <MessageScrollerProvider>
+        <MessageScroller style={{ height: 400 }}>
+          <MessageScrollerViewport>
+            <MessageScrollerContent>
+              <ScheduleLine chatId={CHAT} />
+            </MessageScrollerContent>
+          </MessageScrollerViewport>
+        </MessageScroller>
+      </MessageScrollerProvider>
+    </>,
     { store },
   );
 }
 
 beforeEach(() => {
   state.called = [];
+  state.changes = [];
   state.missed = [];
   state.openAtLogin = true;
   state.preferences = { openAtLoginOffered: false };
@@ -144,6 +155,19 @@ describe("the waiting bubble", () => {
       ).toBe(here ? "Run Now" : "Run Once on This Computer");
     },
   );
+
+  it("moves a schedule another computer runs here, with Undo that moves it back", async () => {
+    state.computer = { here: false, name: "Studio Mac" };
+    await showLine({ toasts: true });
+    await userEvent.click(page.getByRole("button", { name: "vs. Tampa Bay" }));
+    await userEvent.click(
+      page.getByRole("menuitem", { name: "Move to This Computer" }),
+    );
+    await userEvent.click(page.getByRole("button", { name: /^Undo/ }));
+    await expect
+      .poll(() => state.changes)
+      .toEqual([{ kind: "move" }, { kind: "move", to: GAME.runsOn }]);
+  });
 
   it("shows Skip in place of a coming run's time under the pointer", async () => {
     state.computer = { here: true, name: "this computer" };

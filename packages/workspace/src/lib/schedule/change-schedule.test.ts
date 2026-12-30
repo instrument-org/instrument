@@ -10,6 +10,7 @@ import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
+import { workspacePlaces } from "../workspace-places";
 import { changedSchedule, keepScheduleStop } from "./change-schedule";
 import { nextRunTimes } from "./run-times";
 import { usePlaces } from "../../test/helpers/use-places";
@@ -49,6 +50,16 @@ describe("changedSchedule", () => {
       "2026-12-09T13:00:00.000Z",
       "2026-12-10T13:00:00.000Z",
     ]);
+  });
+
+  it("moves a schedule here and back, with nothing else about it changed", () => {
+    const paused = { ...schedule, paused: true };
+    const here = changedSchedule(paused, { kind: "move" });
+    expect(here).toEqual({ ...paused, runsOn: workspacePlaces().deviceId });
+    expect(
+      changedSchedule(here, { kind: "move", to: schedule.runsOn }),
+    ).toEqual(paused);
+    expect(changedSchedule(null, { kind: "move" })).toBeNull();
   });
 
   it("puts back a stopped schedule only while the chat has none", () => {

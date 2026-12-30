@@ -640,7 +640,7 @@ const undoChatChangesRoute = base
 
 /**
  * The person's change to a chat's schedule from its line or its row, which
- * answers with the schedule before it, for a Stop's Undo.
+ * answers with the schedule before it, for the Undo of a Stop or a move.
  */
 const changeScheduleRoute = base
   .input(z.object({ change: ScheduleChangeSchema, id: ChatIdSchema }))

@@ -776,6 +776,18 @@ describe("the scheduler", () => {
     },
   );
 
+  it("runs only the run times after the move once another computer's schedule moves here", async () => {
+    vi.setSystemTime(at("10:20:00"));
+    const chats = [ELSEWHERE];
+    // The other computer ran 7:00 and missed 8:00 to 10:00.
+    const { runs, scheduler } = harness({ chats, lastRunDue: at("07:00:00") });
+    await scheduler.start();
+    chats[0] = { chatId: NEWS, schedule: HOURLY, setAt: Date.now() };
+    await scheduler.scheduleChanged(NEWS);
+    await vi.advanceTimersByTimeAsync(ms("45 minutes"));
+    expect(runs().map(({ due }) => due)).toEqual(["2026-12-07T16:00:00.000Z"]);
+  });
+
   it("tells the person of a run they started here of another computer's schedule that the app closed on", async () => {
     vi.setSystemTime(at("08:10:00"));
     const { deps, scheduler } = harness({ chats: [ELSEWHERE] });

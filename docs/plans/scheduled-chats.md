@@ -91,7 +91,7 @@ A trigger with no known date ("when it rains", "when the playoffs are set") isn'
 
 The schedule is a chat setting (`schedule`, folded newest-wins like the chat's title and model): the JSCalendar rule, the schedule's name, which the agent writes, `paused`, and `runsOn`, naming the one computer that runs it, as a phone's draft names the computer that sends it. Every device shows it; only the named one runs it, by default the computer it was set on. A run's line and a skipped slot are records in the chat like any other turn. Last run and next run are computed, not stored.
 
-More than one computer is still new ground and needs its own review before a schedule can move between computers or one can take over for another that has been gone.
+More than one computer is still new ground and needs its own review before one can take over by itself for another that has been gone. The person moves a schedule themselves.
 
 ## What the agent is told
 

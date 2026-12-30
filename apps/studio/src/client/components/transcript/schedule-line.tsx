@@ -15,6 +15,8 @@ import {
   missedCaption,
   waitingCaption,
 } from "@/client/lib/schedule-times";
+import { toast } from "@/client/lib/toast";
+import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { rpcClient } from "@/client/rpc/client";
 import { clockTime, dayWords } from "@/shared/run-time-words";
 import {
@@ -54,6 +56,39 @@ function useOtherComputer(device: string | undefined): string | undefined {
     }),
   );
   return data?.here === false ? data.name : undefined;
+}
+
+/**
+ * Moves the chat's schedule to this computer, and says so with an Undo that
+ * moves it back to the computer it ran on.
+ */
+function useMoveHere(chatId: ChatId): () => void {
+  const change = useMutation(
+    rpcClient.workspace.chats.changeSchedule.mutationOptions(),
+  );
+  return () => {
+    change.mutate(
+      { change: { kind: "move" }, id: chatId },
+      {
+        onSuccess: ({ before }) => {
+          if (before === null) {
+            return;
+          }
+          toast("Schedule moved to this computer", {
+            action: {
+              label: UNDO_LABEL,
+              onClick: () => {
+                change.mutate({
+                  change: { kind: "move", to: before.runsOn },
+                  id: chatId,
+                });
+              },
+            },
+          });
+        },
+      },
+    );
+  };
 }
 
 /**
@@ -113,8 +148,8 @@ function MissedRunsLine({ chatId }: { chatId: ChatId }) {
  * the schedule has no run left, since its last run's bubble shows it ran, nor
  * where none will come: the chat archived. Pressing it
  * opens the schedule in words, the next run times with Skip, then Run Now
- * (Run Once on This Computer where another computer runs it), Pause or
- * Resume, Change Schedule… and Stop Scheduling.
+ * (Run Once on This Computer and Move to This Computer where another computer
+ * runs it), Pause or Resume, Change Schedule… and Stop Scheduling.
  */
 function NextRun({ chatId }: { chatId: ChatId }) {
   const { data: schedule } = useQuery({
@@ -129,6 +164,7 @@ function NextRun({ chatId }: { chatId: ChatId }) {
   const runNow = useMutation(
     rpcClient.workspace.chats.runScheduleNow.mutationOptions(),
   );
+  const move = useMoveHere(chatId);
   const putInBox = useSetAtom(appendToPromptAtom);
   const computer = useOtherComputer(schedule?.runsOn);
   const runs = schedule ? comingRuns(schedule.rule, now, RUNS_LISTED) : [];
@@ -227,6 +263,14 @@ function NextRun({ chatId }: { chatId: ChatId }) {
             >
               {computer === undefined ? "Run Now" : "Run Once on This Computer"}
             </DropdownMenuItem>
+            {computer !== undefined && (
+              <>
+                <DropdownMenuItem onSelect={move}>
+                  Move to This Computer
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            )}
             <DropdownMenuItem
               onSelect={() => {
                 change.mutate({

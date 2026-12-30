@@ -125,7 +125,7 @@ import {
   useState,
   type RefObject,
 } from "react";
-import { toast } from "@/client/lib/toast";
+import { spokenMessage, toast } from "@/client/lib/toast";
 import { type SentFrom, sentSpots, suggestionSpot } from "@/client/lib/carry";
 import { useArrivalFromNewTab } from "./use-arrival-from-new-tab";
 
@@ -493,7 +493,10 @@ export function ChatConversation({
     createMessageInOrderOptions({
       claimAgain,
       onError: (error) => {
-        toast.error("Couldn’t send your message", { cause: error });
+        toast.error("Couldn’t send your message", {
+          cause: error,
+          description: spokenMessage(error, ["FILE_NOT_FOUND"]),
+        });
       },
     }),
   );

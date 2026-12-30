@@ -209,7 +209,7 @@ export function wakeScheduler(): void {
   void scheduler?.woke();
 }
 
-/** The person's Run Now, which says whether a run started; none before the scheduler starts. */
+/** The person's Run Now, or Run Once on This Computer, which says whether a run started; none before the scheduler starts. */
 export async function runScheduledChatNow(chatId: ChatId): Promise<boolean> {
   return (await scheduler?.runNow(chatId)) ?? false;
 }

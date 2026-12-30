@@ -113,8 +113,8 @@ function MissedRunsLine({ chatId }: { chatId: ChatId }) {
  * the schedule has no run left, since its last run's bubble shows it ran, nor
  * where none will come: the chat archived. Pressing it
  * opens the schedule in words, the next run times with Skip, then Run Now
- * (only on the computer that runs it), Pause or Resume, Change Schedule…
- * and Stop Scheduling.
+ * (Run Once on This Computer where another computer runs it), Pause or
+ * Resume, Change Schedule… and Stop Scheduling.
  */
 function NextRun({ chatId }: { chatId: ChatId }) {
   const { data: schedule } = useQuery({
@@ -220,15 +220,13 @@ function NextRun({ chatId }: { chatId: ChatId }) {
                 <DropdownMenuSeparator />
               </>
             )}
-            {computer === undefined && (
-              <DropdownMenuItem
-                onSelect={() => {
-                  runNow.mutate({ id: chatId });
-                }}
-              >
-                Run Now
-              </DropdownMenuItem>
-            )}
+            <DropdownMenuItem
+              onSelect={() => {
+                runNow.mutate({ id: chatId });
+              }}
+            >
+              {computer === undefined ? "Run Now" : "Run Once on This Computer"}
+            </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() => {
                 change.mutate({

@@ -678,6 +678,19 @@ export function createScheduler(deps: SchedulerDeps) {
   }
 
   /**
+   * Whether a run that was under way here is still this computer's to see to:
+   * its schedule runs here, or the person started it (for no run time), here
+   * whichever computer the schedule runs on.
+   */
+  function isOwnRun({ chatId, due }: Pick<RunUnderWay, "chatId" | "due">) {
+    const chat = chats.get(chatId);
+    return (
+      chat !== undefined &&
+      (due === undefined || chat.schedule.runsOn === deps.deviceId)
+    );
+  }
+
+  /**
    * What comes of a run that was under way as the app closed: the person is
    * told once where it stopped short, and nothing starts it again. Whether
    * one whose last reply is whole was done, or left tasks or commands at
@@ -685,9 +698,7 @@ export function createScheduler(deps: SchedulerDeps) {
    */
   async function settleClosedOn(run: RunUnderWay) {
     const { chatId } = run;
-    const isOver = () =>
-      chats.get(chatId)?.schedule.runsOn !== deps.deviceId ||
-      deps.isTrashed(chatId);
+    const isOver = () => !isOwnRun(run) || deps.isTrashed(chatId);
     if (isOver()) {
       return;
     }
@@ -732,14 +743,12 @@ export function createScheduler(deps: SchedulerDeps) {
       }
       const takenUp = await Promise.all(
         cutOff.map(async ({ chatId, cutOffBefore, due }) => {
-          const chat = chats.get(chatId);
-          const part =
-            chat?.schedule.runsOn === deps.deviceId
-              ? await deps.lastRunPart(chatId).catch((error: unknown) => {
-                  deps.log(`Could not read ${chatId}'s run: ${String(error)}`);
-                  return undefined;
-                })
-              : undefined;
+          const part = isOwnRun({ chatId, due })
+            ? await deps.lastRunPart(chatId).catch((error: unknown) => {
+                deps.log(`Could not read ${chatId}'s run: ${String(error)}`);
+                return undefined;
+              })
+            : undefined;
           if (!part || part.due !== due || running.has(chatId)) {
             return undefined;
           }
@@ -830,15 +839,16 @@ export function createScheduler(deps: SchedulerDeps) {
       return tick();
     },
     /**
-     * The person's Run Now: starts a run at once, past the queue, unless
-     * the chat is working, is being trashed, or its schedule runs on another
-     * computer. Leaves the next run time as it was.
+     * The person's Run Now, or Run Once on This Computer where the schedule
+     * runs on another: starts a run here at once, past the queue, unless the
+     * chat is working or being trashed. It is for no run time, so the
+     * computer that runs the schedule neither skips one for it nor runs one
+     * again.
      */
     async runNow(chatId: ChatId) {
       const chat = chats.get(chatId) ?? (await deps.readSchedule(chatId));
       if (
         !chat ||
-        chat.schedule.runsOn !== deps.deviceId ||
         deps.isTrashed(chatId) ||
         running.has(chatId) ||
         (await deps.isWorking(chatId))

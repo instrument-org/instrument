@@ -39,6 +39,13 @@ const HOURLY: Schedule = {
 /** A time on Dec 7 in New York (UTC-5), as epoch ms. */
 const at = (time: string) => Date.parse(`2026-12-07T${time}-05:00`);
 
+/** A chat another computer runs on the same schedule. */
+const ELSEWHERE: ScheduledChat = {
+  chatId: NEWS,
+  schedule: { ...HOURLY, runsOn: "dev_3B8N6P2R" as DeviceId },
+  setAt: at("00:00:00"),
+};
+
 const iso = (time: number) => new Date(time).toISOString();
 
 function harness({
@@ -725,15 +732,56 @@ describe("the scheduler", () => {
     expect(awake.held).toBe(0);
   });
 
-  it("refuses Run Now for a schedule another computer runs", async () => {
-    vi.setSystemTime(at("08:30:00"));
-    const elsewhere = { ...HOURLY, runsOn: "dev_3B8N6P2R" as DeviceId };
+  it("runs once when asked where another computer runs the schedule, and none of its run times", async () => {
+    vi.setSystemTime(at("07:59:30"));
     const { runs, scheduler } = harness({
-      chats: [{ chatId: NEWS, schedule: elsewhere, setAt: at("00:00:00") }],
+      chats: [ELSEWHERE],
+      lastRunDue: at("07:00:00"),
     });
     await scheduler.start();
-    expect(await scheduler.runNow(NEWS)).toBe(false);
-    expect(runs()).toEqual([]);
+    expect(await scheduler.runNow(NEWS)).toBe(true);
+    await scheduler.settled(NEWS);
+    await vi.advanceTimersByTimeAsync(ms("2 hours"));
+    // For no run time, so the computer that runs it still runs each of its own.
+    expect(runs()).toEqual([
+      {
+        by: "person",
+        chatId: NEWS,
+        name: "Every hour",
+        timeZone: "America/New_York",
+      },
+    ]);
+  });
+
+  it.each([
+    { due: undefined, nudged: [1] },
+    { due: at("08:00:00"), nudged: [] },
+  ])(
+    "nudges on a run of another computer's schedule that a host process that ended cut off, only where the person started it here (due: $due)",
+    async ({ due, nudged }) => {
+      vi.setSystemTime(at("08:10:00"));
+      const { runs, scheduler, state } = harness({ chats: [ELSEWHERE] });
+      state.verdict = "stalled";
+      state.lastRunPart = {
+        by: due === undefined ? "person" : "schedule",
+        ...(due !== undefined && { due }),
+        name: "Every hour",
+        timeZone: "America/New_York",
+      };
+      await scheduler.start([
+        { chatId: NEWS, ...(due !== undefined && { due }) },
+      ]);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(runs().map((run) => run.nudge)).toEqual(nudged);
+    },
+  );
+
+  it("tells the person of a run they started here of another computer's schedule that the app closed on", async () => {
+    vi.setSystemTime(at("08:10:00"));
+    const { deps, scheduler } = harness({ chats: [ELSEWHERE] });
+    await scheduler.start([], [{ chatId: NEWS }]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(deps.notifyCutOffByClosing).toHaveBeenCalledExactlyOnceWith(NEWS);
   });
 
   it("drops a queued start once its schedule moved to another computer", async () => {

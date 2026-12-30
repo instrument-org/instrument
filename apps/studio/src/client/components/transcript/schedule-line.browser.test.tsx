@@ -116,7 +116,7 @@ beforeEach(() => {
 
 describe("the waiting bubble", () => {
   it.each([true, false])(
-    "names the run's date, and offers Run Now only on the schedule's computer (here: %s)",
+    "names the run's date, and offers to run it here by the words for where it runs (here: %s)",
     async (here) => {
       state.computer = { here, name: "Studio Mac" };
       await showLine();
@@ -140,8 +140,8 @@ describe("the waiting bubble", () => {
         )
         .toBeVisible();
       expect(
-        page.getByRole("menuitem", { name: "Run Now" }).elements(),
-      ).toHaveLength(here ? 1 : 0);
+        page.getByRole("menuitem", { name: /^Run/ }).element().textContent,
+      ).toBe(here ? "Run Now" : "Run Once on This Computer");
     },
   );
 

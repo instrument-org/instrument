@@ -664,9 +664,9 @@ const changeScheduleRoute = base
   });
 
 /**
- * The person's Run Now on a scheduled chat (`runScheduledChatNow`): a run
- * starts at once unless the chat is working, and the next run time stays as
- * it was.
+ * The person's Run Now on a scheduled chat, or Run Once on This Computer on
+ * one another computer runs (`runScheduledChatNow`): a run starts here at once
+ * unless the chat is working, and the next run time stays as it was.
  */
 const runScheduleNowRoute = base
   .input(z.object({ id: ChatIdSchema }))

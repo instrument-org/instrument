@@ -1816,15 +1816,15 @@ function ScheduledSection({
             </TooltipContent>
           </Tooltip>
           <ContextMenuContent>
-            {elsewhere(schedule) === undefined && (
-              <ContextMenuItem
-                onSelect={() => {
-                  runNow.mutate({ id: chat.id });
-                }}
-              >
-                Run Now
-              </ContextMenuItem>
-            )}
+            <ContextMenuItem
+              onSelect={() => {
+                runNow.mutate({ id: chat.id });
+              }}
+            >
+              {elsewhere(schedule) === undefined
+                ? "Run Now"
+                : "Run Once on This Computer"}
+            </ContextMenuItem>
             <ContextMenuItem
               onSelect={() => {
                 change.mutate({

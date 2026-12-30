@@ -9,8 +9,11 @@ const RECENT_LIMIT = 12;
 const HOST_LIMIT = 2;
 const FREQUENT_LIMIT = 6;
 
-/** A directory service as Frequently visited names a site by it. */
-type StartService = { home: string; name: string };
+/** A directory service as Frequently visited names a site by it; one with no home names none. */
+type StartService = { home?: string | undefined; name: string };
+
+/** A service's home as a full address and as a path with no `/` at its end. */
+type ServiceHome = { home: string; name: string; path: string };
 
 /**
  * What Frequently visited names sites by: the directory's services, and
@@ -148,7 +151,7 @@ export function readStartPages(
   const stored = database.prepare(
     "SELECT url, title, favicon, last_visit, visit_count, typed_count FROM urls WHERE url = ? AND hidden = 0",
   );
-  const chosen: { host: string; page: HistoryPage; service?: StartService }[] =
+  const chosen: { host: string; page: HistoryPage; service?: ServiceHome }[] =
     [];
   const ranked = [...hosts.entries()]
     .filter(
@@ -161,6 +164,7 @@ export function readStartPages(
         b.at - a.at ||
         hostA.localeCompare(hostB),
     );
+  const homesOn = serviceHomesByHost(services);
   for (const [host, site] of ranked) {
     const [best] = [...site.pages.values()].toSorted(
       (a, b) =>
@@ -172,7 +176,7 @@ export function readStartPages(
     if (!best) {
       continue;
     }
-    const service = serviceOn(host, site, services);
+    const service = serviceOn(site, homesOn.get(host) ?? []);
     const returnedTo =
       best.days.size >= 3 &&
       best.days.size >= RETURN_SHARE * site.days.size &&
@@ -231,29 +235,57 @@ type Site = {
   searchRows: number;
 };
 
+const serviceHomes = new WeakMap<
+  readonly StartService[],
+  ReadonlyMap<string, readonly ServiceHome[]>
+>();
+
+/** Each host's services by where their homes are, in the order given, read once for each list of services. */
+function serviceHomesByHost(services: readonly StartService[]) {
+  const known = serviceHomes.get(services);
+  if (known !== undefined) {
+    return known;
+  }
+  const byHost = new Map<string, ServiceHome[]>();
+  for (const { home: address, name } of services) {
+    const home = address === undefined ? null : URL.parse(address);
+    const host = home === null ? undefined : siteKeyOf(hostnameOf(home.href));
+    if (home === null || host === undefined) {
+      continue;
+    }
+    const homes = byHost.get(host) ?? [];
+    byHost.set(host, homes);
+    homes.push({
+      home: home.href,
+      name,
+      path: home.pathname.replace(/\/+$/, ""),
+    });
+  }
+  serviceHomes.set(services, byHost);
+  return byHost;
+}
+
 /**
- * The service whose home is on `host` exactly, when its home is the host's
- * root or the person visited a page under it, so a home deep in a shared
- * host (a map under a search engine's host) names that host only for
- * someone who uses it. The one the person visited most under wins, the
- * deeper home on a tie. Its home as a full address.
+ * Of the services whose home is on a site's host exactly (`homes`), the one
+ * whose home is the host's root or which the person visited a page under, so
+ * a home deep in a shared host (a map under a search engine's host) names
+ * that host only for someone who uses it. The one the person visited most
+ * under wins, the deeper home on a tie.
  */
 function serviceOn(
-  host: string,
   site: Site,
-  services: readonly StartService[],
-): StartService | undefined {
+  homes: readonly ServiceHome[],
+): ServiceHome | undefined {
+  if (homes.length === 0) {
+    return undefined;
+  }
   const visited = [...site.pages.values()].flatMap((each) => {
     const address = URL.parse(each.page.url);
     return address ? [{ days: each.days, path: address.pathname }] : [];
   });
-  const [chosen] = services
+  const [chosen] = homes
     .flatMap((service) => {
-      const home = URL.parse(service.home);
-      if (!home || siteKeyOf(hostnameOf(home.href)) !== host) {
-        return [];
-      }
-      const path = home.pathname.replace(/\/+$/, "");
+      const { path } = service;
       const days = new Set(
         visited
           .filter(
@@ -261,12 +293,13 @@ function serviceOn(
           )
           .flatMap((each) => [...each.days]),
       );
-      return path === "" || days.size > 0
-        ? [{ days: days.size, home: home.href, name: service.name, path }]
-        : [];
+      return path === "" || days.size > 0 ? [{ days: days.size, service }] : [];
     })
-    .toSorted((a, b) => b.days - a.days || b.path.length - a.path.length);
-  return chosen && { home: chosen.home, name: chosen.name };
+    .toSorted(
+      (a, b) =>
+        b.days - a.days || b.service.path.length - a.service.path.length,
+    );
+  return chosen?.service;
 }
 
 /** Every stored title of a page on each of `hosts`, www, mobile hosts and scheme folded. */

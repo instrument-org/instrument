@@ -243,9 +243,7 @@ const live = {
           read: () =>
             store.startPages(input.excludedUrls, Date.now(), input.appSites, {
               nameSite: siteNameOfTitles,
-              services: getAppCatalog().flatMap(({ home, name }) =>
-                home === undefined ? [] : [{ home, name }],
-              ),
+              services: getAppCatalog(),
             }),
         }),
       );

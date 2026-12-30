@@ -67,6 +67,10 @@ describe("reachWorkspaceRecord", () => {
       kind: "lost",
       reason: "cloud",
     });
+    // A busy computer's folder check can outlast the first ask's wait.
+    await vi.waitFor(() => {
+      expect(readFile).toHaveBeenCalled();
+    });
     const again = reachWorkspaceRecord(dir, { timeoutMs: 1000 });
     finish();
     expect(await again).toEqual({ kind: "ready" });

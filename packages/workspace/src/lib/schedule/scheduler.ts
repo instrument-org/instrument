@@ -106,7 +106,8 @@ export interface SchedulerDeps {
   holdAwake: (run: RunUnderWay) => () => void;
   /**
    * Stops a run's turn that has written nothing for {@link HUNG_MS}, as the
-   * app: its chat's settling is never published, so the run ends here.
+   * app, and leaves its chat unread: its chat's settling is never published,
+   * so the run ends here.
    */
   interrupt: (chatId: ChatId) => void;
   isDarkWake: () => Promise<boolean>;
@@ -168,7 +169,7 @@ export interface SchedulerDeps {
    * start: the chat has no model, or its model can't be reached.
    */
   notifyNotStarted: (chatId: ChatId) => void;
-  /** Tells the person a run stopped short and is nudged no more. */
+  /** Tells the person a run stopped short and is nudged no more, or was interrupted. */
   notifyStalled: (chatId: ChatId) => void;
   /** Lists the chat's tab group in the sidebar: its run ended waiting on the person. */
   showChat: (chatId: ChatId) => void;
@@ -379,6 +380,7 @@ export function createScheduler(deps: SchedulerDeps) {
         deps.log(`Interrupting ${chatId}: nothing written for too long`);
         finish(chatId);
         deps.interrupt(chatId);
+        deps.notifyStalled(chatId);
       }
     }
     const now = Date.now();

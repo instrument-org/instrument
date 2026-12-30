@@ -1022,13 +1022,13 @@ export function startAgentCompletionNotifications({
 
   /**
    * Tells the person a chat's scheduled run stopped short of what its
-   * schedule is for: nudging it on didn't help, the host process ended under
-   * it twice, the app closed on it, or a turn of it could not start
-   * (`notStarted`). It is told with the app in front too, and in place of the
-   * words the run's last turn ended on. Where only chats that need the person
-   * are told of, a turn that could not start is left to the chat's settling,
-   * which tells of it here as of any turn that broke off (`needsYouNotice`),
-   * and has no words for their other devices.
+   * schedule is for: nudging it on didn't help, it wrote nothing for too long,
+   * the host process ended under it twice, the app closed on it, or a turn of
+   * it could not start (`notStarted`). It is told with the app in front too,
+   * and in place of the words the run's last turn ended on. Where only chats
+   * that need the person are told of, a turn that could not start is left to
+   * the chat's settling, which tells of it here as of any turn that broke off
+   * (`needsYouNotice`), and has no words for their other devices.
    */
   async function notifyRunStopped({
     chatId: id,

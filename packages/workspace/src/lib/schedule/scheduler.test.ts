@@ -652,6 +652,7 @@ describe("the scheduler", () => {
     expect(deps.interrupt).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(2 * 60_000);
     expect(deps.interrupt).toHaveBeenCalledWith(NEWS);
+    expect(deps.notifyStalled).toHaveBeenCalledExactlyOnceWith(NEWS);
   });
 
   it("ends a Run Now that writes nothing, with no run time left to set the timer", async () => {

@@ -91,6 +91,7 @@ function followedScheduler({
         id: chatId,
         notice: { by: "app", wakesChat: false },
       });
+      void markChatUnread(chatId, { byUser: false }).catch(report);
     },
     isDarkWake: async () => (await readDarkWake()) === true,
     isTrashed: (chatId) =>

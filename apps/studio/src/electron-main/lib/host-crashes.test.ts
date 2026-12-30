@@ -83,6 +83,9 @@ vi.mock("./electron-logger", () => {
   return { createScopedLogger: () => quiet, logger: quiet };
 });
 vi.mock("./mac-native", () => ({}));
+vi.mock("./upgrade-intros", () => ({
+  noteScheduledForIntros: () => undefined,
+}));
 vi.mock("./trash-journaled", () => ({
   trashAndLocate: () => Promise.resolve(),
 }));

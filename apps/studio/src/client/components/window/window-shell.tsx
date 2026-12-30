@@ -54,7 +54,7 @@ import { tabTitle, useTabNames } from "./tab-title";
 import { BrowserTabs, type BrowserTabsHandle } from "./browser-tabs";
 import { ChatsStopped } from "./chats-stopped";
 import { type WindowContextValue as Screens } from "./context";
-import { tabNamed } from "@/shared/window/tab-model";
+import { isNewChatTab, tabNamed } from "@/shared/window/tab-model";
 import { closedTabsOf } from "@/shared/window/closed-entry";
 import { MenuBarActions } from "./menu-bar-actions";
 import { pickAskOf } from "./open-ask";
@@ -750,7 +750,13 @@ export function WindowShell({
                 open={groupList.open}
                 projects={projectsQuery.data}
               />
-              <UpgradeIntro groupUp={groupUp} />
+              <UpgradeIntro
+                groupUp={groupUp}
+                isNewChatUp={
+                  windowTabs.active !== undefined &&
+                  isNewChatTab(windowTabs.active)
+                }
+              />
               <SidebarHiddenHint />
               <UpdateCheckToast />
               <BookmarkAllTabs

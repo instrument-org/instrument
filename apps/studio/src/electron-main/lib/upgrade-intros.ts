@@ -55,13 +55,46 @@ export function noteUpgradeIntros(previous: string | undefined): void {
 /** The last introduction Developer mode's command replayed this launch. */
 let replayed: DueUpgradeIntro | undefined;
 
-/** The introduction to show next: the one replayed, else the first still due in the order they were added. */
+/**
+ * Whether the workspace has a scheduled chat or run, as this launch has read
+ * its chats; undefined until every one has been, since one still being read
+ * may be the scheduled one.
+ */
+let hasScheduled: boolean | undefined;
+
+/**
+ * Notes whether anything is scheduled, once this launch knows and at every
+ * change. Someone with a chat scheduled has no need of its introduction,
+ * which counts as seen.
+ */
+export function noteScheduledForIntros(has: boolean): void {
+  hasScheduled = has;
+  const states = getMachineState().get("upgradeIntros") ?? {};
+  if (
+    has &&
+    states["scheduled-chats"] === "due" &&
+    replayed?.id !== "scheduled-chats"
+  ) {
+    setIntro("scheduled-chats", "seen");
+  } else {
+    publisher.publish("upgradeIntros.updated", null);
+  }
+}
+
+/**
+ * The introduction to show next: the one replayed, else the first still due
+ * in the order they were added. Scheduled chats' waits for this launch to
+ * know that nothing is scheduled.
+ */
 export function dueUpgradeIntro(): DueUpgradeIntro | null {
   const states = getMachineState().get("upgradeIntros") ?? {};
   if (replayed && states[replayed.id] === "due") {
     return replayed;
   }
   const intro = UPGRADE_INTROS.find((each) => states[each.id] === "due");
+  if (intro?.id === "scheduled-chats" && hasScheduled !== false) {
+    return null;
+  }
   return intro ? { id: intro.id, replay: 0 } : null;
 }
 

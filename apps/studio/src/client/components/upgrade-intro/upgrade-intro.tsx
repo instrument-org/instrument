@@ -1,6 +1,4 @@
 import { DefaultButton } from "@/client/components/ui/answer-buttons";
-import { chatListOptions } from "@/client/components/window/chat-list-query";
-import { type Chat } from "@/client/components/window/chats";
 import { useWindow } from "@/client/components/window/context";
 import { sidebarOpenAtom } from "@/client/atoms/tab-groups";
 import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
@@ -30,25 +28,25 @@ import {
 } from "./tab-groups-pictures";
 import { TextSizeIntro } from "./text-size-intro";
 
-const hasScheduledChat = (chats: readonly Chat[]) =>
-  chats.some((chat) => chat.schedule !== undefined);
-
 /**
  * The introduction this computer still owes the person after a big upgrade
  * (`shared/upgrade-intros.ts`), shown once, in the first window that asks
- * for it, after setup if setup is up. Scheduled chats' waits for the chat
- * list too, since someone with a chat scheduled is never shown it.
+ * for it, after setup if setup is up. Scheduled chats' is asked for and
+ * shown only while a new chat is up, and goes for good once main says it is
+ * no longer due: a chat was scheduled.
  */
-export function UpgradeIntro({ groupUp }: { groupUp: string | undefined }) {
+export function UpgradeIntro({
+  groupUp,
+  isNewChatUp,
+}: {
+  groupUp: string | undefined;
+  /** Whether the tab in front is a new chat. */
+  isNewChatUp: boolean;
+}) {
   const { data: due } = useQuery(
     rpcClient.upgradeIntros.live.due.experimental_liveOptions(),
   );
   const isSetupUp = useIsSetupUp();
-  // Undefined until the workspace has sent the list, however long it takes to start.
-  const { data: hasScheduled } = useQuery({
-    ...chatListOptions(),
-    select: hasScheduledChat,
-  });
   const [shown, setShown] = useState<DueUpgradeIntro>();
   const asked = useRef<DueUpgradeIntro>(undefined);
   const { mutate: claim } = useMutation(
@@ -65,15 +63,8 @@ export function UpgradeIntro({ groupUp }: { groupUp: string | undefined }) {
     ) {
       return;
     }
-    if (due.id === "scheduled-chats") {
-      if (hasScheduled === undefined || groupUp === undefined) {
-        return;
-      }
-      if (hasScheduled && due.replay === 0) {
-        asked.current = due;
-        finish({ id: due.id });
-        return;
-      }
+    if (due.id === "scheduled-chats" && !isNewChatUp) {
+      return;
     }
     asked.current = due;
     claim(
@@ -86,7 +77,7 @@ export function UpgradeIntro({ groupUp }: { groupUp: string | undefined }) {
         },
       },
     );
-  }, [claim, due, finish, groupUp, hasScheduled, isSetupUp]);
+  }, [claim, due, isNewChatUp, isSetupUp]);
   // Setup can come back over an intro already claimed (a notification
   // answer that lands late), and the intro waits under it.
   if (shown === undefined || isSetupUp) {
@@ -110,14 +101,13 @@ export function UpgradeIntro({ groupUp }: { groupUp: string | undefined }) {
     );
   }
   if (shown.id === "scheduled-chats") {
-    return (
+    return isNewChatUp && due?.id === shown.id ? (
       <ScheduledChatsIntro
         groupUp={groupUp}
-        isNeeded={!hasScheduled || shown.replay > 0}
         onDone={done}
         onNeverShown={hide}
       />
-    );
+    ) : null;
   }
   return <TabGroupsIntro groupUp={groupUp} onDone={done} />;
 }
@@ -128,13 +118,10 @@ export function UpgradeIntro({ groupUp }: { groupUp: string | undefined }) {
  */
 function ScheduledChatsIntro({
   groupUp,
-  isNeeded,
   onDone,
   onNeverShown,
 }: {
   groupUp: string | undefined;
-  /** False once a chat is scheduled while the mark is up, which takes it down. */
-  isNeeded: boolean;
   onDone: () => void;
   /** Puts the introduction off to the next launch, for a panel with no Scheduled section on screen. */
   onNeverShown: () => void;
@@ -147,17 +134,9 @@ function ScheduledChatsIntro({
     setPanelView("home");
     sidePanel.setOpen(true);
   });
-  const takeDown = useEffectEvent(onDone);
   useEffect(() => {
-    if (isNeeded) {
-      openPanel();
-    } else {
-      takeDown();
-    }
-  }, [isNeeded]);
-  if (!isNeeded) {
-    return null;
-  }
+    openPanel();
+  }, []);
   return (
     <CoachMark
       action={{

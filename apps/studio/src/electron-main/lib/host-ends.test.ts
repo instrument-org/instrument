@@ -120,6 +120,9 @@ vi.mock("./kept-notifications", () => ({
   putNotificationsBack: () => Promise.resolve(),
 }));
 vi.mock("./mac-native", () => ({}));
+vi.mock("./upgrade-intros", () => ({
+  noteScheduledForIntros: () => undefined,
+}));
 vi.mock("./trash-journaled", () => ({
   trashAndLocate: () => Promise.resolve(),
 }));

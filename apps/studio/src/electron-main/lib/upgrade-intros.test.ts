@@ -15,6 +15,7 @@ const {
   dueUpgradeIntro,
   finishUpgradeIntro,
   introsAfterLaunch,
+  noteScheduledForIntros,
   noteUpgradeIntros,
   replayUpgradeIntro,
 } = await import("./upgrade-intros");
@@ -41,9 +42,21 @@ describe("introsAfterLaunch", () => {
   });
 });
 
+describe("scheduled chats' introduction", () => {
+  it("waits until this launch has read every chat", () => {
+    state.clear();
+    noteUpgradeIntros("3.1.20");
+    expect(dueUpgradeIntro()).toBeNull();
+    expect(claimUpgradeIntro("scheduled-chats")).toBe(false);
+    noteScheduledForIntros(false);
+    expect(dueUpgradeIntro()?.id).toBe("scheduled-chats");
+  });
+});
+
 describe("the introduction due", () => {
   beforeEach(() => {
     state.clear();
+    noteScheduledForIntros(false);
   });
 
   it("comes one a launch, in order, to someone who skipped several versions", () => {
@@ -64,6 +77,14 @@ describe("the introduction due", () => {
   ])("for someone coming from %s", (previous, id) => {
     noteUpgradeIntros(previous);
     expect(dueUpgradeIntro()?.id).toBe(id);
+  });
+
+  it("is not scheduled chats' for someone with one, even with that chat read late", () => {
+    noteUpgradeIntros("3.1.20");
+    noteScheduledForIntros(true);
+    expect(dueUpgradeIntro()).toBeNull();
+    noteScheduledForIntros(false);
+    expect(dueUpgradeIntro()).toBeNull();
   });
 
   it("is the one replayed ahead of one an upgrade owes, and each replay is told apart", () => {

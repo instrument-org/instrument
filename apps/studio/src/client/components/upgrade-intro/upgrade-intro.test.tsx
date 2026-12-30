@@ -1,4 +1,3 @@
-import { type Chat } from "@/client/components/window/chats";
 import { renderWithProviders } from "@/tests/render";
 import { type DueUpgradeIntro } from "@/shared/upgrade-intros";
 import { act, fireEvent, screen } from "@testing-library/react";
@@ -32,12 +31,6 @@ vi.mock("@/client/rpc/client", async () => ({
     },
   }),
 }));
-vi.mock("@/client/components/window/chat-list-query", () => ({
-  chatListOptions: () => ({
-    queryFn: () => new Promise(() => {}),
-    queryKey: ["chat-list"],
-  }),
-}));
 vi.mock("@/client/components/window/context", async (original) => ({
   ...(await original<object>()),
   useWindow: () => ({ ask: app.ask }),
@@ -48,10 +41,6 @@ vi.mock("@/client/components/window/side-panel-state", async (original) => ({
 }));
 
 const owed: DueUpgradeIntro = { id: "scheduled-chats", replay: 0 };
-
-// `as`: the introduction reads nothing of a chat but whether it has a schedule.
-const plainChat = {} as Chat;
-const scheduledChat = { schedule: {} } as Chat;
 
 /** The app's side panel with its Scheduled section, where the panel shows its sections. */
 function addPanel() {
@@ -73,20 +62,26 @@ async function settle(ms = 100) {
   await act(() => vi.advanceTimersByTimeAsync(ms));
 }
 
-async function showIntro(due: DueUpgradeIntro, chats?: Chat[]) {
+async function showIntro(due: DueUpgradeIntro, isNewChatUp = true) {
   app.due = due;
-  const { queryClient } = renderWithProviders(<UpgradeIntro groupUp="group" />);
-  const setChats = async (next: Chat[]) => {
-    act(() => {
-      queryClient.setQueryData(["chat-list"], next);
-    });
-    await settle();
-  };
+  const { queryClient, rerender } = renderWithProviders(
+    <UpgradeIntro groupUp="group" isNewChatUp={isNewChatUp} />,
+  );
   await settle();
-  if (chats) {
-    await setChats(chats);
-  }
-  return { setChats };
+  return {
+    goTo: async (page: "chat" | "new chat") => {
+      rerender(
+        <UpgradeIntro groupUp="group" isNewChatUp={page === "new chat"} />,
+      );
+      await settle();
+    },
+    setDue: async (next: DueUpgradeIntro | null) => {
+      act(() => {
+        queryClient.setQueryData(["due"], next);
+      });
+      await settle();
+    },
+  };
 }
 
 const mark = () => screen.queryByRole("dialog");
@@ -102,40 +97,36 @@ describe("UpgradeIntro for scheduled chats", () => {
     vi.useRealTimers();
   });
 
-  it("waits for the chat list, then opens the side panel and shows", async () => {
+  it("waits for a new chat to be up, then opens the side panel and shows", async () => {
     addPanel();
-    const { setChats } = await showIntro(owed);
+    const { goTo } = await showIntro(owed, false);
     await settle(60_000);
     expect(app.claim).not.toHaveBeenCalled();
-    expect(app.finish).not.toHaveBeenCalled();
-    await setChats([plainChat]);
+    expect(app.setOpen).not.toHaveBeenCalled();
+    await goTo("new chat");
     expect(app.setOpen).toHaveBeenCalledWith(true);
     expect(mark()).not.toBeNull();
     expect(app.finish).not.toHaveBeenCalled();
   });
 
-  it("is recorded as seen, unshown and unclaimed, for someone with a chat scheduled", async () => {
+  it("goes while another page is up, still due, and comes back with a new chat", async () => {
     addPanel();
-    await showIntro(owed, [plainChat, scheduledChat]);
-    expect(app.finish).toHaveBeenCalledOnce();
-    expect(app.claim).not.toHaveBeenCalled();
-    expect(app.setOpen).not.toHaveBeenCalled();
+    const { goTo } = await showIntro(owed);
+    await goTo("chat");
     expect(mark()).toBeNull();
-  });
-
-  it("goes once a chat is scheduled while it is up", async () => {
-    addPanel();
-    const { setChats } = await showIntro(owed, [plainChat]);
-    await setChats([plainChat, scheduledChat]);
-    expect(mark()).toBeNull();
-    expect(app.finish).toHaveBeenCalledOnce();
-    expect(app.ask).not.toHaveBeenCalled();
-  });
-
-  it("shows when replayed to someone with a chat scheduled", async () => {
-    addPanel();
-    await showIntro({ ...owed, replay: 1 }, [scheduledChat]);
+    await settle(60_000);
+    expect(app.finish).not.toHaveBeenCalled();
+    await goTo("new chat");
     expect(mark()).not.toBeNull();
+    expect(app.claim).toHaveBeenCalledOnce();
+  });
+
+  it("goes once it is no longer due, as when a chat is scheduled while it is up", async () => {
+    addPanel();
+    const { setDue } = await showIntro(owed);
+    await setDue(null);
+    expect(mark()).toBeNull();
+    expect(app.ask).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -143,7 +134,7 @@ describe("UpgradeIntro for scheduled chats", () => {
     ["Got it", 0],
   ])("is done with %s, asking for a chat %i times", async (name, asks) => {
     addPanel();
-    await showIntro(owed, [plainChat]);
+    await showIntro(owed);
     fireEvent.click(screen.getByRole("button", { name }));
     await settle();
     expect(mark()).toBeNull();
@@ -152,7 +143,7 @@ describe("UpgradeIntro for scheduled chats", () => {
   });
 
   it("stays due, starting nothing, when the panel never shows the section", async () => {
-    await showIntro(owed, [plainChat]);
+    await showIntro(owed);
     await settle(3000);
     addPanel();
     await settle();
@@ -164,7 +155,7 @@ describe("UpgradeIntro for scheduled chats", () => {
 
   it("is done, starting nothing, when the panel is closed under it", async () => {
     const panel = addPanel();
-    await showIntro(owed, [plainChat]);
+    await showIntro(owed);
     expect(mark()).not.toBeNull();
     panel.remove();
     await settle();
@@ -178,7 +169,7 @@ describe("UpgradeIntro for scheduled chats", () => {
     const box = document.createElement("textarea");
     document.body.append(box);
     box.focus();
-    await showIntro(owed, [plainChat]);
+    await showIntro(owed);
     expect(mark()).not.toBeNull();
     expect(document.activeElement).toBe(box);
     box.remove();

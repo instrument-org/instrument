@@ -1,4 +1,5 @@
-import { act, render } from "@testing-library/react";
+import { renderWithProviders } from "@/tests/render";
+import { act } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CoachMark } from "./coach-mark";
@@ -12,7 +13,7 @@ describe("CoachMark", () => {
   it("goes on as its button would when what it points at never shows", () => {
     vi.useFakeTimers();
     const onClick = vi.fn();
-    render(
+    renderWithProviders(
       <CoachMark
         action={{ label: "Got it", onClick }}
         find={() => undefined}
@@ -40,7 +41,7 @@ describe("CoachMark", () => {
       .spyOn(document, "visibilityState", "get")
       .mockReturnValue("hidden");
     const onMissing = vi.fn();
-    render(
+    renderWithProviders(
       <CoachMark
         action={{ label: "Got it", onClick: vi.fn() }}
         find={() => undefined}

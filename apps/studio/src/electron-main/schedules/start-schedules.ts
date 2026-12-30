@@ -15,6 +15,7 @@ import {
   hostClientNow,
   isWorkspaceNotStarted,
 } from "../lib/workspace-host-client";
+import { noteScheduledForIntros } from "../lib/upgrade-intros";
 import { noteScheduledChats } from "../tray/keeps-running";
 import { listChatFromPhone } from "../windows/app-window";
 import { countScheduledHere } from "./scheduled-here";
@@ -98,6 +99,7 @@ export function startSchedules({
     if (has !== anyScheduled) {
       anyScheduled = has;
       noteScheduledChats(has);
+      noteScheduledForIntros(has);
     }
   };
 

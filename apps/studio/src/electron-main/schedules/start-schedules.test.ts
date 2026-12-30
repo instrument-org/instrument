@@ -40,6 +40,7 @@ vi.mock("../tray/keeps-running", () => ({
     noted.push(has);
   },
 }));
+vi.mock("../lib/upgrade-intros", () => ({ noteScheduledForIntros: vi.fn() }));
 vi.mock("../windows/app-window", () => ({ listChatFromPhone: vi.fn() }));
 
 const startedAs: DeviceId[] = [];

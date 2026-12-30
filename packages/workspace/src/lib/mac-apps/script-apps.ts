@@ -580,7 +580,7 @@ export const MAIL_APP: MacAppDefinition = {
           fields.slice(MESSAGE_FIELDS);
         const text =
           textFrom === "source"
-            ? context.backend.mailSource.textOfSource(said)
+            ? (await context.backend.mailSource()).textOfSource(said)
             : said;
         // The source of one Mail hasn't downloaded stops after the headers.
         const missed =

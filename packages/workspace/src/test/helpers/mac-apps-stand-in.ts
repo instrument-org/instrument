@@ -29,7 +29,6 @@ import { macAppNamed } from "../../lib/mac-apps/bundled-apps";
 import { type RunResult } from "../../lib/mac-apps/backend";
 import * as callList from "../../lib/mac-apps/call-list";
 import * as mailAttachments from "../../lib/mac-apps/mail-attachments";
-import * as mailSource from "../../lib/mac-apps/mail-source";
 import * as messagesHistory from "../../lib/mac-apps/messages-history";
 import * as safari from "../../lib/mac-apps/safari-library";
 import * as voiceMemos from "../../lib/mac-apps/voice-memos-library";
@@ -1183,7 +1182,7 @@ const server = createMacAppServer(app, {
   ),
   callList,
   mailAttachments,
-  mailSource,
+  mailSource: () => import("../../lib/mac-apps/mail-source"),
   messagesDatabase: path.join(
     path.dirname(stateFile),
     "Library/Messages/chat.db",

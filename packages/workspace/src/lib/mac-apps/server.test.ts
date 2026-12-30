@@ -12,7 +12,6 @@ import { type MacAppBackend, type RunResult } from "./backend";
 import * as callList from "./call-list";
 import * as safari from "./safari-library";
 import * as mailAttachments from "./mail-attachments";
-import * as mailSource from "./mail-source";
 import * as messagesHistory from "./messages-history";
 import * as voiceMemos from "./voice-memos-library";
 import { noteHtml } from "./records";
@@ -43,7 +42,7 @@ function recording(answer: RunResult) {
     safari,
     safariFolder: "/nonexistent/Safari",
     mailAttachments,
-    mailSource,
+    mailSource: () => import("./mail-source"),
     messagesDatabase: NO_HISTORY,
     messagesHistory,
     voiceMemos,
@@ -477,7 +476,7 @@ describe("Photos", () => {
       safari,
       safariFolder: "/nonexistent/Safari",
       mailAttachments,
-      mailSource,
+      mailSource: () => import("./mail-source"),
       messagesDatabase: NO_HISTORY,
       messagesHistory,
       voiceMemos,
@@ -974,7 +973,7 @@ describe("a stopped call", () => {
       safari,
       safariFolder: "/nonexistent/Safari",
       mailAttachments,
-      mailSource,
+      mailSource: () => import("./mail-source"),
       messagesDatabase: NO_HISTORY,
       messagesHistory,
       voiceMemos,
@@ -1259,7 +1258,7 @@ describe("the scripted apps' values", () => {
       safari,
       safariFolder: "/nonexistent/Safari",
       mailAttachments,
-      mailSource,
+      mailSource: () => import("./mail-source"),
       messagesDatabase: NO_HISTORY,
       messagesHistory,
       voiceMemos,
@@ -1700,7 +1699,7 @@ describe("macOS refusing the app", () => {
       safari,
       safariFolder: "/nonexistent/Safari",
       mailAttachments,
-      mailSource,
+      mailSource: () => import("./mail-source"),
       messagesDatabase: NO_HISTORY,
       messagesHistory,
       voiceMemos,

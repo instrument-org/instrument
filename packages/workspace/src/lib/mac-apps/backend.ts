@@ -3,7 +3,7 @@ import os from "node:os";
 
 import * as callList from "./call-list";
 import * as mailAttachments from "./mail-attachments";
-import * as mailSource from "./mail-source";
+import type * as mailSource from "./mail-source";
 import * as messagesHistory from "./messages-history";
 import * as safariLibrary from "./safari-library";
 import * as voiceMemosLibrary from "./voice-memos-library";
@@ -37,10 +37,10 @@ export interface MacAppBackend {
    */
   mailAttachments: typeof mailAttachments;
   /**
-   * The text of a message's source, taken from here because its HTML parser
-   * would load with the app through the tools' definitions.
+   * The reader of a message's source, loaded when a message needs it: its HTML
+   * parser stays out of what the app loads to start (`check-startup-bundle.ts`).
    */
-  mailSource: typeof mailSource;
+  mailSource: () => Promise<typeof mailSource>;
   /** Messages' history database, which Messages' tools read directly. */
   messagesDatabase: string;
   /**
@@ -163,7 +163,7 @@ export function systemBackend(
       helper: (args, signal) => run(helperPath, args, signal, timeoutMs),
     }),
     mailAttachments,
-    mailSource,
+    mailSource: () => import("./mail-source"),
     messagesDatabase: messagesHistory.MESSAGES_DATABASE,
     messagesHistory,
     safari: safariLibrary,

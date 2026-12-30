@@ -486,6 +486,64 @@ it("finds the chat that opened a file's tab by its page's id", async () => {
   expect(keptOpenerOfTab("someone-elses")).toBeUndefined();
 });
 
+it("reads the drawn pages once to find who opened a file's tab, however many tabs there are", async () => {
+  fs.mkdirSync(path.join(dir, "windows"));
+  const drawnFor = (tab: string, page: string) => ({
+    [`${WINDOW_TABS_KEY}/page:${tab}`]: {
+      focused: 0,
+      sides: [{ tabs: [{ id: page, kind: "page" }] }],
+    },
+  });
+  fs.writeFileSync(
+    path.join(dir, "windows/open.json"),
+    JSON.stringify({
+      [TAB_GROUPS_KEY]: ["group:a"],
+      ...drawnFor("file-a", "page-a"),
+      ...drawnFor("file-b", "page-b"),
+    }),
+  );
+  fs.writeFileSync(
+    path.join(dir, "groups.json"),
+    JSON.stringify({
+      [`${WINDOW_TABS_KEY}/group:a`]: {
+        focused: 0,
+        sides: [
+          {
+            tabs: [
+              { id: "one", kind: "screen" },
+              { id: "two", kind: "screen" },
+              { id: "file-a", kind: "screen", openedBy: "chat-a" },
+              { id: "file-b", kind: "screen", openedBy: "chat-b" },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  const pageRead = vi.fn();
+  vi.doMock("@/shared/kept-state", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("@/shared/kept-state")>();
+    return {
+      ...actual,
+      drawnInOfMember: (member: string, kept: unknown) => {
+        const drawnIn = actual.drawnInOfMember(member, kept);
+        if (drawnIn !== undefined) {
+          pageRead();
+        }
+        return drawnIn;
+      },
+    };
+  });
+  try {
+    const { keptOpenerOfTab } = await launch();
+    pageRead.mockClear();
+    expect(keptOpenerOfTab("page-b")).toBe("chat-b");
+    expect(pageRead).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.doUnmock("@/shared/kept-state");
+  }
+});
+
 // An earlier build kept a page that became its file's tab under the file
 // screen's id, with the id agents held as `agentId`, and the page the tab
 // draws in a group named for that screen in the window's own file.

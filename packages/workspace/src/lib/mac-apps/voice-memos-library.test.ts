@@ -13,6 +13,7 @@ import {
   transcriptJson,
   writeVoiceMemosRecordings,
 } from "../../test/helpers/voice-memos-recordings";
+import * as callList from "./call-list";
 import * as messagesHistory from "./messages-history";
 import { macosRefusalIn } from "./refusal";
 import { createMacAppServer } from "./server";
@@ -97,6 +98,8 @@ async function call(
 ) {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await createMacAppServer(VOICE_MEMOS_APP, {
+    callHistoryDatabase: "/nonexistent/CallHistory.storedata",
+    callList,
     messagesDatabase: "/nonexistent/chat.db",
     messagesHistory,
     script: () => Promise.reject(new Error("no scripts here")),

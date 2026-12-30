@@ -106,7 +106,7 @@ Not checked: a transcript Voice Memos wrote into a `.qta`.
 
 ## F. What a pick opens of Apple's other data
 
-Checked 2026-12-29 on clean VMs running 27.3 and 15.8.4, with invented data and no Apple Account, reading as a signed preview build in a process of its own. Nothing in Instrument reads any of this. It is the list to choose from.
+Checked 2026-12-29 on clean VMs running 27.3 and 15.8.4, with invented data and no Apple Account, reading as a signed preview build in a process of its own. Instrument reads one of these, the call list (its Phone app). The rest is the list to choose from.
 
 On 27.3 every folder below but Wallet's answered `EPERM` before a pick, without a prompt, though a “Data Access Blocked” notice went up during the checks. One pick in Instrument's folder panel opened each, rows still in the write-ahead log included, and each was still open after Instrument quit and after the Mac restarted. The table is in order of what a chat would gain. Paths are under `~/Library`.
 

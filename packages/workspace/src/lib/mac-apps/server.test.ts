@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { callMcpTool } from "../apps/mcp/client";
 import { macAppNamed } from "./bundled-apps";
 import { type MacAppBackend, type RunResult } from "./backend";
+import * as callList from "./call-list";
 import * as messagesHistory from "./messages-history";
 import * as voiceMemos from "./voice-memos-library";
 import { noteHtml } from "./records";
@@ -30,6 +31,8 @@ function recording(answer: RunResult) {
       helper.push(args);
       return Promise.resolve(answer);
     },
+    callHistoryDatabase: "/nonexistent/CallHistory.storedata",
+    callList,
     messagesDatabase: NO_HISTORY,
     messagesHistory,
     voiceMemos,
@@ -458,6 +461,8 @@ describe("Photos", () => {
         helper.push(args);
         return Promise.resolve(ok("[]"));
       },
+      callHistoryDatabase: "/nonexistent/CallHistory.storedata",
+      callList,
       messagesDatabase: NO_HISTORY,
       messagesHistory,
       voiceMemos,
@@ -830,6 +835,8 @@ describe("a stopped call", () => {
         started();
         return new Promise(() => {});
       },
+      callHistoryDatabase: "/nonexistent/CallHistory.storedata",
+      callList,
       messagesDatabase: NO_HISTORY,
       messagesHistory,
       voiceMemos,
@@ -1109,6 +1116,8 @@ describe("the scripted apps' values", () => {
   ) {
     const asked: string[][] = [];
     const backend: MacAppBackend = {
+      callHistoryDatabase: "/nonexistent/CallHistory.storedata",
+      callList,
       messagesDatabase: NO_HISTORY,
       messagesHistory,
       voiceMemos,
@@ -1517,6 +1526,8 @@ describe("macOS refusing the app", () => {
 
   it("says a build without the helper has no way in", async () => {
     const client = await connect("apple-contacts", {
+      callHistoryDatabase: "/nonexistent/CallHistory.storedata",
+      callList,
       messagesDatabase: NO_HISTORY,
       messagesHistory,
       voiceMemos,

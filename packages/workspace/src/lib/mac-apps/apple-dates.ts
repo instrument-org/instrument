@@ -11,9 +11,12 @@ export function isoWithOffset(date: Date): string {
   return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}T${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}${sign}${two(Math.trunc(offset / 60))}:${two(offset % 60)}`;
 }
 
+/** A date on its own, `2026-10-06`, as its year, month and day. */
+const BARE_DAY = /^(\d{4})-(\d\d)-(\d\d)$/;
+
 /** An agent's date, `2026-10-06` as local midnight or a full ISO time, as whole seconds since 2001. */
 export function appleSeconds(text: string, name: string): number {
-  const day = /^(\d{4})-(\d\d)-(\d\d)$/.exec(text);
+  const day = BARE_DAY.exec(text);
   const date = day
     ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]))
     : new Date(text);
@@ -23,4 +26,14 @@ export function appleSeconds(text: string, name: string): number {
     );
   }
   return Math.round(date.getTime() / 1000 - APPLE_EPOCH);
+}
+
+/** The day after a bare date, so a last day given is included whole, or the time itself, as seconds since 2001. */
+export function appleSecondsThrough(text: string, name: string): number {
+  const day = BARE_DAY.exec(text);
+  if (day === null) {
+    return appleSeconds(text, name);
+  }
+  const next = new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]) + 1);
+  return next.getTime() / 1000 - APPLE_EPOCH;
 }

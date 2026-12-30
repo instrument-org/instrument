@@ -19,6 +19,7 @@ import {
 } from "../../test/helpers/messages-database";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { type RunResult } from "./backend";
+import * as callList from "./call-list";
 import * as messagesHistory from "./messages-history";
 import * as voiceMemos from "./voice-memos-library";
 import { appleDate, linksIn, sentMessageStatus } from "./messages-history";
@@ -181,6 +182,8 @@ async function call(
           ? ok(JSON.stringify({ kind: "contacts", status: contacts }))
           : ok(JSON.stringify(CONTACTS)),
       ),
+    callHistoryDatabase: "/nonexistent/CallHistory.storedata",
+    callList,
     messagesDatabase: file,
     messagesHistory,
     voiceMemos,
@@ -662,6 +665,8 @@ describe("a message just sent", () => {
     sentValues = [];
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     await createMacAppServer(MESSAGES_APP, {
+      callHistoryDatabase: "/nonexistent/CallHistory.storedata",
+      callList,
       messagesDatabase: file,
       messagesHistory,
       voiceMemos,

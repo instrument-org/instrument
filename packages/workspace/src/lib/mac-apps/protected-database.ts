@@ -71,3 +71,16 @@ export function openProtectedDatabase(
     throw refused();
   }
 }
+
+/** The columns a table has here, none where there is no such table: Apple documents none of them and adds and drops some between versions. */
+export function tableColumns(
+  database: DatabaseSync,
+  table: string,
+): Set<string> {
+  return new Set(
+    database
+      .prepare("SELECT name FROM pragma_table_info(?)")
+      .all(table)
+      .map((row) => String(row.name)),
+  );
+}

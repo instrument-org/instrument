@@ -10,6 +10,7 @@ import {
   type ScriptLanguage,
   systemBackend,
 } from "./backend";
+import * as callList from "./call-list";
 import * as messagesHistory from "./messages-history";
 import * as voiceMemos from "./voice-memos-library";
 import { macosRefusalIn } from "./refusal";
@@ -29,6 +30,8 @@ function recording(answer: RunResult) {
     values: string[];
   }[] = [];
   const backend: MacAppBackend = {
+    callHistoryDatabase: "/nonexistent/CallHistory.storedata",
+    callList,
     messagesDatabase: "/nonexistent/chat.db",
     messagesHistory,
     voiceMemos,

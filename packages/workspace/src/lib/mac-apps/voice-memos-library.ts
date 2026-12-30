@@ -1,14 +1,22 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { type DatabaseSync } from "node:sqlite";
 
 import { foldText } from "@instrument-org/shared/name-match";
 import { cluster } from "radashi";
 
-import { APPLE_EPOCH, appleSeconds, isoWithOffset } from "./apple-dates";
+import {
+  APPLE_EPOCH,
+  appleSeconds,
+  appleSecondsThrough,
+  isoWithOffset,
+} from "./apple-dates";
 import { VOICE_MEMOS_FOLDER } from "../permissions/ask-target";
 import { checkCopiesFolder, codeOf, copyNamed } from "./copy-out";
-import { expandHome, openProtectedDatabase } from "./protected-database";
+import {
+  expandHome,
+  openProtectedDatabase,
+  tableColumns,
+} from "./protected-database";
 import { FolderRefused, ToolRefusal } from "./tool";
 import {
   atomAt,
@@ -92,15 +100,6 @@ function textColumn(columns: Set<string>, table: string, name: string) {
     : "NULL";
 }
 
-function columnsOf(database: DatabaseSync, table: string): Set<string> {
-  return new Set(
-    database
-      .prepare("SELECT name FROM pragma_table_info(?)")
-      .all(table)
-      .map((row) => String(row.name)),
-  );
-}
-
 /** Every recording but those in Recently Deleted, newest first. */
 function listRecordings(folder: string): Listed[] {
   const database = openProtectedDatabase(path.join(folder, DATABASE_NAME), {
@@ -112,8 +111,8 @@ function listRecordings(folder: string): Listed[] {
     table: "ZCLOUDRECORDING",
   });
   try {
-    const recording = columnsOf(database, "ZCLOUDRECORDING");
-    const folders = columnsOf(database, "ZFOLDER");
+    const recording = tableColumns(database, "ZCLOUDRECORDING");
+    const folders = tableColumns(database, "ZFOLDER");
     const inFolders = recording.has("ZFOLDER") && folders.has("Z_PK");
     const number = (name: string) =>
       recording.has(name) ? `r.${name}` : "NULL";
@@ -248,16 +247,6 @@ function recordingOf(
   };
 }
 
-/** The day after a bare date, so a last day given is included whole, or the time itself. */
-function endOf(to: string): number {
-  const day = /^(\d{4})-(\d\d)-(\d\d)$/.exec(to);
-  if (day === null) {
-    return appleSeconds(to, "to");
-  }
-  const next = new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]) + 1);
-  return next.getTime() / 1000 - APPLE_EPOCH;
-}
-
 /**
  * The recordings that match, newest first, at most `take` of them, and how
  * many of those looked through for `words` had no transcript to look in.
@@ -286,7 +275,8 @@ export async function findRecordings(
   }
   const from =
     search.from === undefined ? -Infinity : appleSeconds(search.from, "from");
-  const to = search.to === undefined ? Infinity : endOf(search.to);
+  const to =
+    search.to === undefined ? Infinity : appleSecondsThrough(search.to, "to");
   const candidates = inFolder.filter(
     ({ madeAt }) =>
       (search.from === undefined && search.to === undefined) ||

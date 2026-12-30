@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import os from "node:os";
 
+import * as callList from "./call-list";
 import * as messagesHistory from "./messages-history";
 import * as voiceMemosLibrary from "./voice-memos-library";
 
@@ -20,6 +21,10 @@ export type ScriptLanguage = "AppleScript" | "JavaScript";
  * Notes and Messages. A test or an eval hands the server one of its own.
  */
 export interface MacAppBackend {
+  /** The Mac's call list, which Phone's tools read directly. */
+  callHistoryDatabase: string;
+  /** The reads of that list, taken from here as Messages' are. */
+  callList: typeof callList;
   /** One helper command, or undefined in a build without the helper. */
   helper?: (args: string[], signal?: AbortSignal) => Promise<RunResult>;
   /** Messages' history database, which Messages' tools read directly. */
@@ -134,6 +139,8 @@ export function systemBackend(
   timeoutMs = RUN_TIMEOUT_MS,
 ): MacAppBackend {
   return {
+    callHistoryDatabase: callList.CALL_HISTORY_DATABASE,
+    callList,
     ...(helperPath !== undefined && {
       helper: (args, signal) => run(helperPath, args, signal, timeoutMs),
     }),

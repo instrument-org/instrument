@@ -27,6 +27,7 @@ import { z } from "zod";
 import { AppScriptsSchema, scriptedApp } from "../../lib/mac-apps/app-scripts";
 import { macAppNamed } from "../../lib/mac-apps/bundled-apps";
 import { type RunResult } from "../../lib/mac-apps/backend";
+import * as callList from "../../lib/mac-apps/call-list";
 import * as messagesHistory from "../../lib/mac-apps/messages-history";
 import * as voiceMemos from "../../lib/mac-apps/voice-memos-library";
 import { MUSIC_SCRIPTS } from "../../lib/mac-apps/music-app";
@@ -1078,6 +1079,11 @@ const PHOTOS_CHANGES = new Set([
 ]);
 
 const server = createMacAppServer(app, {
+  callHistoryDatabase: path.join(
+    path.dirname(stateFile),
+    "CallHistoryDB/CallHistory.storedata",
+  ),
+  callList,
   messagesDatabase: path.join(
     path.dirname(stateFile),
     "Library/Messages/chat.db",

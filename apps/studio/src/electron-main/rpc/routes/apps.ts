@@ -73,14 +73,25 @@ import {
   startSignInCookies,
 } from "@/electron-main/browser-view/sign-in-cookies";
 
-/** The icon of the Mac app an entry is drawn as (`catalogEntryIconApp`), where it is installed. */
+/**
+ * The icon of the Mac app an entry is drawn as (`catalogEntryIconApp`), or
+ * where that isn't installed, of the first other app the entry names that is:
+ * FaceTime's for the call list on a macOS with no Phone app.
+ */
 async function macAppIconFor(
   entry: ReturnType<typeof getAppCatalog>[number],
 ): Promise<string | undefined> {
   const bundleId = catalogEntryIconApp(entry);
-  return bundleId
-    ? ((await getMacAppIconUrl(bundleId).catch(() => null)) ?? undefined)
-    : undefined;
+  if (bundleId === undefined) {
+    return undefined;
+  }
+  for (const id of new Set([bundleId, ...(entry.macBundleIds ?? [])])) {
+    const icon = await getMacAppIconUrl(id).catch(() => null);
+    if (icon) {
+      return icon;
+    }
+  }
+  return undefined;
 }
 
 /** Fires each time macOS restyles its apps' icons, until `signal` aborts. */

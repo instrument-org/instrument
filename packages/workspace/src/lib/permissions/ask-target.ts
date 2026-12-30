@@ -13,13 +13,15 @@ const MESSAGES_ATTACHMENTS_FOLDER = `${MESSAGES_FOLDER}/Attachments`;
 export const VOICE_MEMOS_FOLDER =
   "Library/Group Containers/group.com.apple.VoiceMemos.shared";
 
+export const CALL_HISTORY_FOLDER = "Library/Application Support/CallHistoryDB";
+
 /**
  * The folders of Apple's own apps, from the home folder, that the app's
  * tools read, each with the bundled server that reads it and what is in it,
  * as the person is told. macOS refuses them to every app with no prompt, and
  * opens one to an app for good when the person chooses it in that app's
- * folder panel. System Settings has no switch for either, and adding Voice
- * Memos' there opens nothing.
+ * folder panel. System Settings has no switch for any of them, and adding
+ * Voice Memos' there opens nothing.
  */
 const APPLE_APP_FOLDERS = [
   {
@@ -28,6 +30,13 @@ const APPLE_APP_FOLDERS = [
     holds: "messages",
     name: "Messages",
     server: "apple-messages",
+  },
+  {
+    bundleId: "com.apple.mobilephone",
+    folder: CALL_HISTORY_FOLDER,
+    holds: "call list",
+    name: "Phone",
+    server: "apple-phone",
   },
   {
     bundleId: "com.apple.VoiceMemos",

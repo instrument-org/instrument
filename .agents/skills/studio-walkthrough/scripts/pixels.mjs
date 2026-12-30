@@ -74,7 +74,8 @@ export async function extractPixels(take) {
   const pixels = readPixels(take);
   if (!pixels) return null;
   const dir = framesDir();
-  await run(["-i", path.join(take, "recording", "pixels.mp4"), "-fps_mode", "passthrough", "-q:v", "2", path.join(dir, "%05d.jpg")]);
+  // Frames closer together than the video's guessed frame rate share a timestamp in its time base, which the encoder refuses.
+  await run(["-i", path.join(take, "recording", "pixels.mp4"), "-fps_mode", "passthrough", "-enc_time_base", "demux", "-q:v", "2", path.join(dir, "%05d.jpg")]);
   const files = readdirSync(dir).filter((f) => f.endsWith(".jpg")).sort();
   if (files.length !== pixels.frames.length) {
     rmSync(dir, { force: true, recursive: true });

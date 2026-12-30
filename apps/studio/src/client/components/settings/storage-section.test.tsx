@@ -1,3 +1,8 @@
+import {
+  type WindowContextValue,
+  WindowContext,
+} from "@/client/components/window/context";
+import { folderHref } from "@/shared/computer-href";
 import { renderWithProviders } from "@/tests/render";
 import { APP_NAME, HOME_FOLDERS } from "@instrument-org/shared";
 import { fireEvent, screen } from "@testing-library/react";
@@ -49,6 +54,39 @@ async function pickNotes() {
   renderWithProviders(<StorageSection />);
   fireEvent.click(await screen.findByRole("button", { name: "Move…" }));
 }
+
+describe("Working files", () => {
+  // Through the screen's own opener, which gives the next row's folder the
+  // place of the last one's (`CLICK_PLACES.list`).
+  it("opens a pressed row's folder where the page's plain clicks open", async () => {
+    const path = "/Users/sam/.instrument/work/default/2026-10-01-roofer";
+    data.set("workspace.storage.workingFiles.list", [
+      {
+        bytes: 2048,
+        chatId: "2026-10-01-roofer",
+        files: 2,
+        lastMessageAt: 0,
+        path,
+        title: "Roofer quotes",
+      },
+    ]);
+    const openScreen = vi.fn();
+    const appWindow = {
+      ask: vi.fn(),
+      browser: null,
+      openPage: vi.fn(),
+      openPath: vi.fn(),
+      openScreen,
+    } satisfies WindowContextValue;
+    renderWithProviders(
+      <WindowContext value={appWindow}>
+        <StorageSection />
+      </WindowContext>,
+    );
+    fireEvent.click(await screen.findByTitle("Roofer quotes"));
+    expect(openScreen.mock.calls).toEqual([[folderHref(path)]]);
+  });
+});
 
 describe("InstrumentFolder", () => {
   it("asks before making a folder in a pick with other files, then moves into the one it makes", async () => {

@@ -37,6 +37,7 @@ import {
   fileRowWords,
   showInFolder,
   showInFolderLabel,
+  useOpenInFiles,
 } from "@/client/lib/show-in-files";
 import { ShowInFolderIcon } from "@/client/components/icons/reveal-in-folder";
 import { joinHostPath } from "@/shared/window/host-path";
@@ -261,6 +262,7 @@ const BROKEN_SKILL_PROBLEMS: Record<BrokenSkill["problem"], string> = {
  */
 function BrokenSkills({ ask }: { ask: ((words: string) => void) | undefined }) {
   const broken = useQuery(rpcClient.workspace.skill.broken.queryOptions());
+  const openInFiles = useOpenInFiles();
   if (!broken.data?.length) {
     return null;
   }
@@ -295,7 +297,7 @@ function BrokenSkills({ ask }: { ask: ((words: string) => void) | undefined }) {
               </SettingsRowIcon>
             }
             onOpen={() => {
-              void showInFolder(skill.folder, { kind: "folder" });
+              openInFiles(skill.folder, { kind: "folder" });
             }}
             path={skill.folder}
             variant="settings"

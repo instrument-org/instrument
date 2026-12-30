@@ -2,6 +2,7 @@ import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import { reactCompilerPreset } from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,6 +25,35 @@ import { FlakyReporter } from "./src/tests/flaky-reporter.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
+
+/**
+ * Whether to compile the whole app window before the browser tests start, which
+ * helps only a run where one file renders it while others wait on the browser.
+ * One file alone never needs it, nor do several named in full that leave the
+ * window's helper alone.
+ */
+function warmsAppWindow() {
+  if (process.env.CI) {
+    return true;
+  }
+  const named = process.argv
+    .slice(2)
+    .filter((arg) => !arg.startsWith("-") && arg.includes("/"))
+    .map((arg) => path.resolve(__dirname, arg));
+  if (
+    named.length === 0 ||
+    !named.every((file) => /\.test\.tsx?$/.test(file) && existsSync(file))
+  ) {
+    return true;
+  }
+  const files = named.filter((file) => file.endsWith(".browser.test.tsx"));
+  return (
+    files.length > 1 &&
+    files.some((file) =>
+      readFileSync(file, "utf8").includes("@/tests/app-window"),
+    )
+  );
+}
 
 /** The files a landing's CI run changes, by absolute path; empty on any other run. */
 const changedByLanding = new Set(
@@ -174,7 +204,13 @@ export default defineConfig({
         // runner, and tests in other files time out on a hover or on an
         // `expect.element` of something long on screen. Warmed at the start,
         // each module is served from Vite's cache when a file asks for it.
-        server: { warmup: { clientFiles: ["./src/tests/app-window.tsx"] } },
+        // It holds the browser's own connection meanwhile, 45 s or more, so
+        // a run that gains nothing from it goes without.
+        server: {
+          warmup: {
+            clientFiles: warmsAppWindow() ? ["./src/tests/app-window.tsx"] : [],
+          },
+        },
         test: {
           browser: {
             // Playwright can serialize an accessibility tree, hold a press
@@ -188,6 +224,10 @@ export default defineConfig({
               pointerRelease,
               waitForTestFrame,
             },
+            // On a Mac busy with other sessions, compiling the window can hold
+            // the browser's connection past the default minute, and the run
+            // then fails with no test run.
+            connectTimeout: process.env.CI ? undefined : 180_000,
             enabled: true,
             headless: true,
             // Module mocks come from an import map in the tester page. The

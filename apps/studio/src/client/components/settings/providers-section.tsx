@@ -310,20 +310,56 @@ function DefaultModelRow() {
           }}
           onChange={(chats) => {
             setConfirming(undefined);
-            void saveDefault({
-              choice: confirming.choice,
-              modelURI: confirming.uri,
-            }).then(
-              () => setChatModels(chats, confirming),
-              // The save says so itself, and the chats stay as they are.
-              () => undefined,
-            );
+            void (async () => {
+              const left = confirming.chats.filter(
+                (each) => !chats.includes(each),
+              );
+              if (!(await keepChatModels(left))) {
+                return;
+              }
+              try {
+                await saveDefault({
+                  choice: confirming.choice,
+                  modelURI: confirming.uri,
+                });
+              } catch {
+                // The save says so itself, and the chats stay as they are.
+                return;
+              }
+              await setChatModels(chats, confirming);
+            })();
           }}
           to={confirming.uri}
         />
       )}
     </SettingsRow>
   );
+}
+
+/**
+ * Has the chats the person left out of a new default stay on the models they
+ * were shown on: one whose model was chosen on another computer and isn't
+ * reached here runs on the default, and would change with it. Says so and
+ * answers false where one can't be kept, and the default is then not to change.
+ */
+async function keepChatModels(chats: readonly ScheduledChat[]) {
+  const following = chats.filter(({ isChosenHere }) => !isChosenHere);
+  const answers = await Promise.allSettled(
+    following.map(({ chat, modelURI }) =>
+      rpcClient.workspace.chats.setModel.call({ id: chat.id, modelURI }),
+    ),
+  );
+  const failed = following.filter(
+    (_, index) => answers[index]?.status === "rejected",
+  );
+  const refused = answers.find((answer) => answer.status === "rejected");
+  if (refused) {
+    toast.error("Couldn’t change the default model", {
+      cause: refused.reason,
+      line: firstAndMore(failed.map(({ chat }) => chat.title)),
+    });
+  }
+  return refused === undefined;
 }
 
 /** Sets the scheduled chats' model to the default just saved, saying which would not change. */

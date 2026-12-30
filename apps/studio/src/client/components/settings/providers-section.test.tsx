@@ -10,9 +10,15 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { type ComponentProps } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-const { answers, saved } = vi.hoisted(() => ({
+const { answers, saved, toastError } = vi.hoisted(() => ({
   answers: new Map<string, (input: unknown) => unknown>(),
   saved: [] as unknown[],
+  toastError: vi.fn(),
+}));
+
+vi.mock("@/client/lib/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/client/lib/toast")>()),
+  toast: { error: toastError },
 }));
 
 vi.mock("@/client/hooks/use-is-workspace-up", () => ({
@@ -101,12 +107,18 @@ function modelList() {
   };
 }
 
-/** Settings › AI providers with Sol the default, and these scheduled chats, each on its model. */
-async function settingsWith(chats: Record<string, string>) {
+/**
+ * Settings › AI providers with Sol the default, and these scheduled chats,
+ * each on its model, chosen here but for those `chosenElsewhere`.
+ */
+async function settingsWith(
+  chats: Record<string, string>,
+  { chosenElsewhere = [] }: { chosenElsewhere?: string[] } = {},
+) {
   answers.set("workspace.chats.scheduledModels", () =>
     Object.entries(chats).map(([id, modelURI]) => ({
       id,
-      isChosenHere: true,
+      isChosenHere: !chosenElsewhere.includes(id),
       modelURI,
     })),
   );
@@ -140,6 +152,7 @@ async function settingsWith(chats: Record<string, string>) {
 
 beforeEach(() => {
   saved.length = 0;
+  toastError.mockClear();
   answers.clear();
   answers.set("workspace.models.live.list", modelList);
   answers.set("workspace.models.live.defaultModelURI", () => SOL);
@@ -177,6 +190,45 @@ it("asks about scheduled chats on another model, and Change saves the default an
       ["chat", { id: "Flour", modelChoice: null, modelURI: SONNET }],
     ]);
   });
+});
+
+it("keeps an unchecked chat that follows the default on the model shown, before the default changes", async () => {
+  const { pick } = await settingsWith(
+    { Flour: SOL, Rye: SOL, Sales: LUNA },
+    { chosenElsewhere: ["Flour", "Rye"] },
+  );
+  pick("Claude Sonnet 5.6");
+  for (const name of ["Rye", "Sales"]) {
+    fireEvent.click(await screen.findByRole("checkbox", { name }));
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Change" }));
+  await waitFor(() => {
+    expect(saved).toEqual([
+      ["chat", { id: "Rye", modelURI: SOL }],
+      ["default", { choice: undefined, modelURI: SONNET }],
+      ["chat", { id: "Flour", modelChoice: null, modelURI: SONNET }],
+    ]);
+  });
+});
+
+it("changes nothing, and says so, where an unchecked chat can't be kept on its model", async () => {
+  answers.set("workspace.chats.setModel", () => {
+    throw new Error("disk full");
+  });
+  const { pick } = await settingsWith(
+    { Flour: SOL, Rye: SOL },
+    { chosenElsewhere: ["Rye"] },
+  );
+  pick("Claude Sonnet 5.6");
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Rye" }));
+  fireEvent.click(screen.getByRole("button", { name: "Change" }));
+  await waitFor(() => {
+    expect(toastError).toHaveBeenCalledWith(
+      "Couldn’t change the default model",
+      expect.objectContaining({ line: { text: "Rye" } }),
+    );
+  });
+  expect(saved).toEqual([]);
 });
 
 it("saves nothing on Cancel", async () => {

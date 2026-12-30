@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   otherStripShowing,
   stripShowing,
+  windowListingAny,
   windowListingGroup,
   windowWithGroupTabShowing,
   windowWithGroupNamed,
@@ -110,6 +111,25 @@ describe("windowListingGroup", () => {
     ],
   ])("%s", (_label, windows, expected) => {
     expect(windowListingGroup("g", windows)).toBe(expected);
+  });
+});
+
+describe("windowListingAny", () => {
+  const windows = [
+    { listed: ["recipes"], window: "in front" },
+    { listed: ["beds", "seeds"], window: "behind it" },
+    { listed: ["seeds"], window: "last" },
+  ];
+
+  it.each([
+    [
+      "takes the one last in front of those listing any of the groups",
+      ["ferry", "seeds"],
+      "behind it",
+    ],
+    ["finds none where no window lists one", ["ferry"], null],
+  ])("%s", (_label, groups, expected) => {
+    expect(windowListingAny(groups, windows)).toBe(expected);
   });
 });
 

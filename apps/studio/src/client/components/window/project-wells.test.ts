@@ -14,6 +14,7 @@ import {
 import { type Project } from "./chats";
 import {
   groupsAround,
+  groupsElsewhereByProject,
   groupsInSidebarOrder,
   projectReadAs,
   rowShownProject,
@@ -312,6 +313,50 @@ describe("the sidebar's rows", () => {
 });
 
 // Close Other Tab Groups, Above and Below, from the sidebar's row and ⌘K.
+describe("a project's tab groups in other windows", () => {
+  /** What is counted for each project, with Travel and Garden pinned here and Plans an unpinned well. */
+  const counted = (elsewhere: TabGroup[], windows: string[][]) =>
+    Object.fromEntries(
+      groupsElsewhereByProject({
+        elsewhere,
+        projects: PROJECTS,
+        unpinnedWells: [{ id: "plans" }],
+        wells: [{ id: "travel" }, { folded: true, id: "garden" }],
+        windows,
+      }),
+    );
+
+  it("are those its well would have here, never one pinned on its own", () => {
+    expect(
+      counted(
+        [
+          group("beds", { project: "garden" }),
+          group("seeds", { project: "garden" }),
+          group("ferry", { project: "travel-2" }),
+          group("hotel", { pinned: true, project: "travel" }),
+          group("budget", { project: "plans" }),
+          group("recipes"),
+        ],
+        [["beds", "seeds", "ferry", "hotel", "budget", "recipes"]],
+      ),
+    ).toEqual({
+      garden: { groups: new Set(["beds", "seeds"]), windows: 1 },
+      plans: { groups: new Set(["budget"]), windows: 1 },
+      travel: { groups: new Set(["ferry"]), windows: 1 },
+    });
+  });
+
+  it("are counted once each, with how many windows have one", () => {
+    // Beds is moving from one window to the other, so both list it.
+    expect(
+      counted(
+        ["beds", "beds", "seeds"].map((id) => group(id, { project: "garden" })),
+        [["beds"], ["beds", "seeds"], ["recipes"]],
+      ),
+    ).toEqual({ garden: { groups: new Set(["beds", "seeds"]), windows: 2 } });
+  });
+});
+
 describe("the groups a row's menu closes around it", () => {
   const open = [
     group("pin", { pinned: true }),

@@ -209,7 +209,7 @@ export function useSidebarDrag(): {
 /**
  * A press on a well's head, which past the start lifts the well into the
  * pointer's hand, folded (`held`, but for the room it takes). A press on
- * its + or its pin is the button's.
+ * its number of groups in other windows, its + or its pin is the button's.
  */
 export function pressWellHead(
   held: Omit<Extract<WindowHeld, { kind: "well" }>, "height">,
@@ -217,7 +217,7 @@ export function pressWellHead(
 ) {
   if (
     event.target instanceof Element &&
-    event.target.closest("[data-well-end] button")
+    event.target.closest("[data-well-elsewhere], [data-well-end] button")
   ) {
     return;
   }

@@ -132,6 +132,7 @@ import {
   otherStripShowing,
   type StripOf,
   stripShowing,
+  windowListingAny,
   windowListingGroup,
   windowWithGroupTabShowing,
   windowWithGroupNamed,
@@ -487,13 +488,13 @@ function groupListsOf(among: readonly BrowserWindow[]) {
   });
 }
 
-/** The tab groups the open windows other than this one have open. */
-export function tabGroupsInOtherWindows(webContentsId: number): string[] {
+/** The tab groups the open windows other than this one have open, each window's by itself. */
+export function tabGroupsInOtherWindows(webContentsId: number): string[][] {
   return getAppWindows()
     .filter((window) => window.webContents.id !== webContentsId)
     .flatMap((window) => {
       const id = appWindowIdOfWindow(window);
-      return id === undefined ? [] : keptTabGroupsOfWindow(id);
+      return id === undefined ? [] : [keptTabGroupsOfWindow(id)];
     });
 }
 
@@ -832,6 +833,26 @@ function bringForward(window: BrowserWindow) {
       window.show();
     }
     window.focus();
+  }
+}
+
+/**
+ * Brings forward another open window with any of these tab groups open, for
+ * the window asking: the one last in front, as it stands, whichever group it
+ * has up. Nothing where none has one any more.
+ */
+export function bringForwardOtherWindow(
+  groups: readonly string[],
+  asking: number,
+) {
+  const window = windowListingAny(
+    groups,
+    groupListsOf(
+      getAppWindows().filter((each) => each.webContents.id !== asking),
+    ),
+  );
+  if (window) {
+    bringForward(window);
   }
 }
 

@@ -692,6 +692,7 @@ function sidebar(open: TabGroup[] = []) {
   const { store } = show(
     <GroupSidebar
       chatTitles={new Map()}
+      elsewhere={[]}
       groupUp={undefined}
       onClose={none}
       onCloseAll={none}

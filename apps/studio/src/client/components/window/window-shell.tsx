@@ -670,6 +670,7 @@ export function WindowShell({
                   <ShellContext value={shell}>
                     <GroupSidebar
                       chatTitles={chatTitles}
+                      elsewhere={groupList.elsewhere}
                       groupUp={groupUp}
                       onClose={sidebarWays.onClose}
                       onCloseAll={sidebarWays.onCloseAll}

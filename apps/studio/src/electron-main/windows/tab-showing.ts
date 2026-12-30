@@ -79,6 +79,17 @@ export function windowListingGroup<W>(
   return (listing.find(({ up }) => up === group) ?? listing[0])?.window ?? null;
 }
 
+/** Of the windows in the order given, the first listing any of these tab groups, up or behind. */
+export function windowListingAny<W>(
+  groups: readonly string[],
+  windows: readonly { listed: readonly string[]; window: W }[],
+): W | null {
+  return (
+    windows.find(({ listed }) => listed.some((group) => groups.includes(group)))
+      ?.window ?? null
+  );
+}
+
 /**
  * Of the windows in the order given, the one listing the tab group named as
  * a link's `group` names it (`isSameGroupName`), among `named`, the groups a

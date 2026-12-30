@@ -349,6 +349,62 @@ export function sidebarRows({
   return { loose, order, pinned, wells: wellRows };
 }
 
+/** A project's tab groups in other open windows, by key, and how many windows they are in. */
+export interface GroupsElsewhere {
+  groups: ReadonlySet<string>;
+  windows: number;
+}
+
+/**
+ * The tab groups the other open windows have in each well of this window's
+ * sidebar that has any there, by project: those its head would count if
+ * they were in this window (`sidebarRows`).
+ */
+export function groupsElsewhereByProject({
+  elsewhere,
+  projects,
+  unpinnedWells,
+  wells,
+  windows,
+}: {
+  /** The groups the other open windows have open. */
+  elsewhere: readonly TabGroup[];
+  projects: readonly Project[];
+  unpinnedWells: readonly ProjectWell[];
+  wells: null | readonly ProjectWell[];
+  /** Each other open window's groups, by key. */
+  windows: readonly (readonly string[])[];
+}): ReadonlyMap<string, GroupsElsewhere> {
+  const rows = sidebarRows({
+    groupUp: undefined,
+    open: elsewhere,
+    projects,
+    shownAt: () => undefined,
+    unpinnedWells,
+    wells,
+  });
+  const unpinned = rows.loose.flatMap((item) =>
+    item.kind === "well" ? [item.well] : [],
+  );
+  return new Map(
+    [...rows.wells, ...unpinned]
+      .filter((well) => well.groups.length > 0)
+      .map((well) => {
+        // A group moving between two windows is listed by both for a moment.
+        const groups = new Set(well.groups.map((entry) => entry.group));
+        return [
+          well.project.id,
+          {
+            groups,
+            windows: windows.filter((listed) =>
+              listed.some((group) => groups.has(group)),
+            ).length,
+          },
+        ];
+      }),
+  );
+}
+
 /**
  * Every group the sidebar lists, as one list in its order: the wells'
  * groups, a folded well's included, then the pinned rows, then the rows

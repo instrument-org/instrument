@@ -73,6 +73,7 @@ import { EmptySlot, ProjectsHeading, WellHead } from "./project-well-head";
 import {
   groupPinOf,
   groupsAround,
+  groupsElsewhereByProject,
   projectWellsAtom,
   rowShownProject,
   sidebarRows,
@@ -129,7 +130,11 @@ import {
   roomSnapsAtom,
   sidebarDropAtom,
 } from "./sidebar-drop";
-import { windowTabGroupsAtom } from "./open-groups";
+import {
+  bringForwardOtherWindow,
+  useTabGroupsByOtherWindow,
+  windowTabGroupsAtom,
+} from "./open-groups";
 import { type TabGroup } from "./tab-groups";
 import {
   useGroupLayout,
@@ -209,6 +214,7 @@ export function sidebarBounds({
  */
 export function GroupSidebar({
   chatTitles,
+  elsewhere,
   groupUp,
   onClose,
   onCloseAll,
@@ -223,6 +229,8 @@ export function GroupSidebar({
   projects,
 }: {
   chatTitles: Map<ChatId, string>;
+  /** The groups the other open windows have open. */
+  elsewhere: TabGroup[];
   /** The group this window shows. */
   groupUp: string | undefined;
   onClose: (group: string) => void;
@@ -252,6 +260,7 @@ export function GroupSidebar({
   const { groupOwn, setGroupOwn } = useWindowTabs();
   const [wellsKept, changeWells] = useAtom(projectWellsAtom);
   const [unpinnedKept, setUnpinnedKept] = useAtom(unpinnedWellsAtom);
+  const otherWindows = useTabGroupsByOtherWindow();
   const listGroup = useSetAtom(windowTabGroupsAtom);
   const deleteProject = useDeleteProject();
   const [starterNote, setStarterNote] = useAtom(starterNoteAtom);
@@ -280,6 +289,13 @@ export function GroupSidebar({
     shownAt: (group) => groupOwn[group]?.shownAt,
     unpinnedWells: unpinnedKept,
     wells: wellsKept,
+  });
+  const elsewhereByProject = groupsElsewhereByProject({
+    elsewhere,
+    projects,
+    unpinnedWells: unpinnedKept,
+    wells: wellsKept,
+    windows: otherWindows ?? [],
   });
   // A well let go among the wells is pinned there; one let go among the
   // rows under New is kept as a dashed well there, its groups moved together,
@@ -568,6 +584,7 @@ export function GroupSidebar({
   // window had groups in it, which is dashed and lighter, its pin unfilled.
   const wellItem = (well: WellRows, isPinned: boolean) => {
     const { id } = well.project;
+    const inOtherWindows = elsewhereByProject.get(id);
     const item = isPinned ? `well:${id}` : `unpinned:${id}`;
     const isMoved = shiftOf(item) !== 0;
     const stretch =
@@ -637,9 +654,11 @@ export function GroupSidebar({
                   : groupNumbers?.get(well.standsFor)
               }
               count={well.groups.length}
+              elsewhere={inOtherWindows}
               isDropInto={drop?.kind === "well" && drop.project === id}
               isFolded={well.folded}
               isPinned={isPinned}
+              onBringForward={bringForwardOtherWindow}
               onCloseGroups={() => {
                 onCloseAll(well.groups.map((entry) => entry.group));
               }}

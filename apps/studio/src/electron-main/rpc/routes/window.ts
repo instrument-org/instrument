@@ -20,6 +20,7 @@ import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { readTabGroupsOnOtherComputers } from "@/electron-main/windows/tab-groups-file";
 import {
   askWindow,
+  bringForwardOtherWindow,
   mergeAllWindows,
   openNewAppWindow,
   otherAppWindows,
@@ -198,7 +199,7 @@ const others = base.handler(async function* ({ context, signal }) {
   });
 });
 
-/** The tab groups the other open windows have open, as they change. */
+/** The tab groups the other open windows have open, each window's by itself, as they change. */
 const tabGroupsElsewhere = base.handler(async function* ({ context, signal }) {
   // Every tab change in any window says the groups changed; only a change to
   // which groups are open elsewhere goes out.
@@ -503,6 +504,13 @@ const bringForward = base.handler(({ context }) => {
   window.focus();
 });
 
+/** Another window with any of these tab groups open in front of the asking one, as it stands (`bringForwardOtherWindow`). */
+const bringForwardOther = base
+  .input(z.object({ groups: z.array(z.string()) }))
+  .handler(({ context, input }) => {
+    bringForwardOtherWindow(input.groups, context.webContentsId);
+  });
+
 /**
  * The window's menu as rows, for the menu bar the window draws for itself
  * where the system shows none, again each time main builds the menu. While
@@ -607,6 +615,7 @@ const takeRecentChats = base.output(z.boolean()).handler(() => {
 
 export const window = {
   bringForward,
+  bringForwardOther,
   canReopenClosed,
   chatOnScreen,
   endTabCarry,

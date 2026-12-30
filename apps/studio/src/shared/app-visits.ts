@@ -1,23 +1,4 @@
 import { withoutWww } from "@instrument-org/shared";
-/**
- * Whether a page is on an app's site: on the site's own host, or on one
- * under it, since a service's signed-in app lives at `app.asana.com` while
- * the directory names it `asana.com`. Never a host that merely ends in the
- * same letters. A site on plain http is on this computer or the local network
- * (`isWebAppAddress`), where each port is a service of its own, so only its
- * own origin is on it.
- */
-export function isOnSite(pageUrl: string, site: string): boolean {
-  if (URL.parse(site)?.protocol === "http:") {
-    return URL.parse(pageUrl)?.origin === URL.parse(site)?.origin;
-  }
-  const page = hostOf(pageUrl);
-  const host = hostOf(site);
-  if (page === undefined || host === undefined) {
-    return false;
-  }
-  return page === host || page.endsWith(`.${host}`);
-}
 
 /**
  * The apps a page is on the site of: those whose site names the page's host
@@ -29,29 +10,72 @@ export function appsOfPage<App extends { sites: readonly string[] }>(
   url: string,
   apps: readonly App[],
 ): App[] {
-  let best: { apps: App[]; length: number } | undefined;
-  for (const app of apps) {
-    const length = Math.max(
-      -1,
-      ...app.sites
-        .filter((site) => isOnSite(url, site))
-        .map((site) => withoutWww(new URL(site).hostname).length),
-    );
-    if (length < 0 || (best !== undefined && length < best.length)) {
-      continue;
-    }
-    best =
-      best === undefined || length > best.length
-        ? { apps: [app], length }
-        : { apps: [...best.apps, app], length };
-  }
-  return best?.apps ?? [];
+  return appsOfPageFinder(apps)(url);
 }
 
-/** The host an address is on, without a leading `www.`; nothing for words that are not an address. */
-function hostOf(url: string): string | undefined {
-  if (!URL.canParse(url)) {
-    return undefined;
+/** `appsOfPage` over a set of apps, for matching many pages: each app's sites are parsed once, and each page once. */
+export function appsOfPageFinder<App extends { sites: readonly string[] }>(
+  apps: readonly App[],
+): (url: string) => App[] {
+  const parsed = apps.map((app) => ({
+    app,
+    sites: app.sites.flatMap((site) => placeOf(site) ?? []),
+  }));
+  return (url) => {
+    const page = placeOf(url);
+    if (page === undefined) {
+      return [];
+    }
+    let best: { apps: App[]; length: number } | undefined;
+    for (const { app, sites } of parsed) {
+      const length = Math.max(
+        -1,
+        ...sites
+          .filter((site) => isOnSite(page, site))
+          .map((site) => site.host.length),
+      );
+      if (length < 0 || (best !== undefined && length < best.length)) {
+        continue;
+      }
+      best =
+        best === undefined || length > best.length
+          ? { apps: [app], length }
+          : { apps: [...best.apps, app], length };
+    }
+    return best?.apps ?? [];
+  };
+}
+
+/** What `isOnSite` compares of an address, its host without a leading `www.`. */
+type Place = { host: string; origin: string; protocol: string };
+
+/** An address's place; nothing for words that are not an address. */
+function placeOf(url: string): Place | undefined {
+  const parsed = URL.parse(url);
+  return parsed === null
+    ? undefined
+    : {
+        host: withoutWww(parsed.hostname),
+        origin: parsed.origin,
+        protocol: parsed.protocol,
+      };
+}
+
+/**
+ * Whether a page is on an app's site: on the site's own host, or on one
+ * under it, since a service's signed-in app lives at `app.asana.com` while
+ * the directory names it `asana.com`. Never a host that merely ends in the
+ * same letters. A site on plain http is on this computer or the local network
+ * (`isWebAppAddress`), where each port is a service of its own, so only its
+ * own origin is on it.
+ */
+function isOnSite(page: Place, site: Place): boolean {
+  if (site.protocol === "http:") {
+    return page.origin === site.origin;
   }
-  return withoutWww(new URL(url).hostname) || undefined;
+  return (
+    page.host !== "" &&
+    site.host !== "" &&
+    (page.host === site.host || page.host.endsWith(`.${site.host}`))
+  );
 }

@@ -203,7 +203,7 @@ import { fileUrlOf } from "@/shared/file-url";
 import { type PickPlace } from "@/client/components/window/open-ask";
 import { useOpenPageTab } from "@/client/components/window/open-page-tab";
 import { useOwnApps } from "@/client/components/window/use-own-apps";
-import { appsOfPage } from "@/shared/app-visits";
+import { appsOfPageFinder } from "@/shared/app-visits";
 import { sameAddress } from "@/shared/bookmark-address";
 import {
   pickPlaceOf,
@@ -366,6 +366,47 @@ type Row =
   | Item;
 
 /**
+ * Tabs by the one app whose site each is on: the pages in a tab group, other
+ * than the one in front.
+ */
+function tabsByAppOf(
+  tabs: readonly WindowTab[],
+  apps: ReturnType<typeof useOwnApps>,
+  front: string | undefined,
+) {
+  const appsOf = appsOfPageFinder(apps);
+  const byApp = new Map<string, WindowTab[]>();
+  for (const tab of tabs) {
+    if (
+      tab.kind !== "page" ||
+      tab.url === undefined ||
+      tab.group === undefined ||
+      tab.id === front
+    ) {
+      continue;
+    }
+    const [app, ...others] = appsOf(tab.url);
+    if (app !== undefined && others.length === 0) {
+      byApp.set(app.slug, [...(byApp.get(app.slug) ?? []), tab]);
+    }
+  }
+  return byApp;
+}
+
+/**
+ * `tabsByAppOf` this window's tabs. A hook of its own so it is worked out
+ * again only as the tabs or the apps change: called in `useCommandMenuRows`,
+ * the React Compiler leaves it to run on every render.
+ */
+function useTabsByApp(
+  allTabs: readonly WindowTab[],
+  front: string | undefined,
+) {
+  const apps = useOwnApps();
+  return tabsByAppOf(allTabs, apps, front);
+}
+
+/**
  * The menu's rows for the words typed: an address or a path the words are,
  * then what they find by name (`name-match.ts`) among this window's tab
  * groups and the tabs open in them, files and folders, chats, projects, the
@@ -485,7 +526,7 @@ export function useCommandMenuRows({
     };
   };
 
-  const ownApps = useOwnApps();
+  const tabsByApp = useTabsByApp(allTabs, sources.frontTab?.id);
   /**
    * The tab of this window, other than the one in front, on an app's website:
    * one at the address its row opens, else any on the site. None where other
@@ -493,18 +534,7 @@ export function useCommandMenuRows({
    * page says which it is.
    */
   const tabOnSiteOf = (slug: string, website: string) => {
-    const onSite = allTabs.filter((tab) => {
-      if (
-        tab.kind !== "page" ||
-        tab.url === undefined ||
-        tab.group === undefined ||
-        tab.id === frontTab?.id
-      ) {
-        return false;
-      }
-      const apps = appsOfPage(tab.url, ownApps);
-      return apps.length === 1 && apps[0]?.slug === slug;
-    });
+    const onSite = tabsByApp.get(slug) ?? [];
     return (
       onSite.find(
         (tab) =>

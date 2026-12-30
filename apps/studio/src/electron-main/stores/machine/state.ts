@@ -53,6 +53,19 @@ const MachineStateSchema = z.object({
   deviceId: z.string().optional(),
   hardwareId: z.string().optional(),
   /**
+   * How the last recordings read on this computer went, and what became of
+   * the offer to use the account for them (`dictation/account-offer.ts`):
+   * when it was shown, and whether it was answered, there or in Settings.
+   */
+  dictationAccountOffer: z
+    .object({
+      isAnswered: z.boolean().optional(),
+      recent: z.array(z.enum(["failed", "fine", "slow"])).optional(),
+      shownAt: z.array(z.number()).optional(),
+    })
+    .optional()
+    .catch(undefined),
+  /**
    * What running each speech model here has shown (`EngineMemory`), and the
    * build and processor it was shown on.
    */

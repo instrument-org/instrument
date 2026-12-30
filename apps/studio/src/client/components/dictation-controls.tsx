@@ -2,7 +2,7 @@ import { displayLocale } from "@/client/lib/display-locale";
 import { SettingsContextMenu } from "@/client/components/settings-context-menu";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import {
-  DictationDownloadPopover,
+  DictationPopover,
   useDictationModels,
   useOfferedDownload,
 } from "@/client/components/dictation-download";
@@ -100,9 +100,10 @@ function DictationButton({
     );
   }
 
-  const { isOpen } = dictation.download;
+  const isOpen =
+    dictation.download.isOpen || dictation.accountOffer.trouble !== undefined;
   return (
-    <DictationDownloadPopover dictation={dictation}>
+    <DictationPopover dictation={dictation}>
       <span className="relative flex shrink-0">
         <DownloadRing />
         <Tooltip>
@@ -141,7 +142,7 @@ function DictationButton({
           </TooltipContent>
         </Tooltip>
       </span>
-    </DictationDownloadPopover>
+    </DictationPopover>
   );
 }
 

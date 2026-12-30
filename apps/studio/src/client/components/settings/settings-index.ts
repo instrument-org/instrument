@@ -140,6 +140,12 @@ export const SETTINGS_INDEX = [
     title: "Dictation on this computer",
   },
   {
+    detail: `Transcribe what you dictate on this computer or with your ${APP_NAME} account.`,
+    id: "dictation-transcribe-with",
+    tab: "General",
+    title: "Transcribe dictation with",
+  },
+  {
     detail: "Pick the microphone you dictate into.",
     id: "dictation-microphone",
     tab: "General",

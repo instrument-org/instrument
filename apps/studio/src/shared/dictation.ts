@@ -162,11 +162,14 @@ export function dictationModelMb(model: SpeechModelId): number {
 export function dictationPlace({
   language,
   models,
+  usesAccount = false,
 }: {
   language: DictationLanguage | undefined;
   models: DictationModels | undefined;
+  /** The person picked the account, and it can be reached. */
+  usesAccount?: boolean;
 }): "account" | "here" {
-  return models?.[dictationModelFor(language)].kind === "ready"
+  return !usesAccount && models?.[dictationModelFor(language)].kind === "ready"
     ? "here"
     : "account";
 }
@@ -209,6 +212,8 @@ export type DictationHereState = {
 
 /** What a press of the microphone meets, read by main at the press. */
 export type DictationPress = {
+  /** The place is the account's by choice: this computer can read the take too. */
+  canReadHere?: true;
   /** What is picked in Settings, which the take is read in. */
   language?: DictationLanguage;
   /**
@@ -218,6 +223,9 @@ export type DictationPress = {
   offer?: { isDue: boolean };
   place: "account" | "here";
 };
+
+/** What keeps dictation on this computer from being any good, for which the account is offered. */
+export type DictationTrouble = "failed" | "slow";
 
 /**
  * What a take on this computer reports. `words` are the live ones, replaced

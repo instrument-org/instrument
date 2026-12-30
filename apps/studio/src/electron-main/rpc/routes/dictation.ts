@@ -5,6 +5,11 @@ import {
   listenForDictation,
 } from "@/electron-main/platform-api/dictation-stream";
 import {
+  dueAccountOffer,
+  noteAccountOfferShown,
+  setDictationUsesAccount,
+} from "@/electron-main/dictation/account-offer";
+import {
   cancelDictationDownload,
   dictateHere,
   declineDictationOffer,
@@ -102,6 +107,11 @@ const finish = base.input(z.object({ id: z.string() })).handler(({ input }) => {
  * has no way to the ones that upload.
  */
 const here = {
+  /** What is wrong with dictation here, when the account is to be offered for it now. */
+  accountOffer: base.handler(() => dueAccountOffer()),
+  accountOfferShown: base.handler(() => {
+    noteAccountOfferShown();
+  }),
   cancelDownload: base
     .input(z.object({ model: SpeechModelIdSchema }))
     .handler(({ input }) => cancelDictationDownload(input.model)),
@@ -176,6 +186,16 @@ const setLanguage = base
     }
   });
 
+/**
+ * Whether dictation uses the account where this computer could read it too,
+ * which also answers the offer of it.
+ */
+const setUsesAccount = base
+  .input(z.object({ on: z.boolean() }))
+  .handler(({ input }) => {
+    setDictationUsesAccount(input.on);
+  });
+
 /** Whether dictation plays a sound as it starts and stops. */
 const setSounds = base
   .input(z.object({ on: z.boolean() }))
@@ -222,5 +242,6 @@ export const dictation = {
   setLanguage,
   setMicrophone,
   setSounds,
+  setUsesAccount,
   transcribe,
 };

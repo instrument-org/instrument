@@ -6,6 +6,7 @@ import {
   downloadProgress,
   type OfferedDownload,
   stoppedWords,
+  useDictationAccount,
   useDictationDownload,
   useDictationModels,
   useOfferedDownload,
@@ -169,6 +170,7 @@ function DictationChoices() {
     : "System default";
   const language = preferences?.dictationLanguage;
   const models = useDictationModels();
+  const { usesAccount } = useDictationAccount();
   const options = [
     { language: undefined, name: "Auto-detect", value: AUTO_DETECT },
     ...DICTATION_LANGUAGES.map(({ code, name }) => ({
@@ -178,7 +180,7 @@ function DictationChoices() {
     })),
   ].map((option) => ({
     ...option,
-    place: dictationPlace({ language: option.language, models }),
+    place: dictationPlace({ language: option.language, models, usesAccount }),
   }));
   const optionsHere = options.filter(({ place }) => place === "here");
   const optionsByAccount = options.filter(({ place }) => place === "account");
@@ -314,6 +316,7 @@ function DictationHereRows() {
   );
   return (
     <>
+      {offered?.status.kind === "ready" && <TranscribeWithRow />}
       {offered && (runs === true || offered.status.kind === "ready") && (
         <DownloadRow
           {...offered}
@@ -338,6 +341,39 @@ function DictationHereRows() {
         );
       })}
     </>
+  );
+}
+
+/** Whether this computer or the account reads what this computer can. */
+function TranscribeWithRow() {
+  const { setUsesAccount, usesAccount } = useDictationAccount();
+  const thisComputer = "This computer";
+  const account = `${APP_NAME} account`;
+  return (
+    <SettingsRow
+      description={
+        usesAccount
+          ? "Your recordings are uploaded to be transcribed."
+          : "Your recordings stay on this computer."
+      }
+      title={<Label htmlFor="dictation-transcribe-with">Transcribe with</Label>}
+      {...settingAnchor("dictation-transcribe-with")}
+    >
+      <Select
+        onValueChange={(value) => {
+          setUsesAccount(value === "account");
+        }}
+        value={usesAccount ? "account" : "here"}
+      >
+        <SelectTrigger id="dictation-transcribe-with" size="sm">
+          {usesAccount ? account : thisComputer}
+        </SelectTrigger>
+        <SelectContent align="end" position="popper">
+          <SelectItem value="here">{thisComputer}</SelectItem>
+          <SelectItem value="account">{account}</SelectItem>
+        </SelectContent>
+      </Select>
+    </SettingsRow>
   );
 }
 
@@ -418,7 +454,7 @@ function DownloadRow({
       case "ready": {
         return {
           control: <RemoveButton model={model} />,
-          description: `${mb} MB · Your recordings stay on this computer.`,
+          description: `${mb} MB`,
         };
       }
       case "stopped": {

@@ -10,6 +10,7 @@ const dictation = (
   live: Dictation["live"],
 ): Dictation => ({
   cancel: () => undefined,
+  accountOffer: { close: () => undefined, trouble: undefined },
   download: {
     close: () => undefined,
     isOpen: false,

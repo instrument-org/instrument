@@ -3,8 +3,10 @@ import {
   type EngineStart,
 } from "@/dictation-engine/protocol";
 import { logger } from "@/electron-main/lib/electron-logger";
+import { getNetworkStatus } from "@/electron-main/lib/network-status";
 import { getResourcePath } from "@/electron-main/lib/resource-path";
 import { getRuntimeDir } from "@/electron-main/lib/runtime-dir";
+import { hasToken } from "@/electron-main/platform-api/utils";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import { getMachineState } from "@/electron-main/stores/machine/state";
@@ -27,6 +29,7 @@ import { app, utilityProcess } from "electron";
 import os from "node:os";
 import path from "node:path";
 
+import { noteDictation } from "./account-offer";
 import { killProcess } from "./kill-process";
 import {
   ModelDownload,
@@ -214,7 +217,17 @@ export async function dictationPress(): Promise<DictationPress> {
   const state = await dictationHereState();
   const model = dictationModelFor(offeredLanguage({ language, ...state }));
   const { kind } = state.models[model];
+  const prefersAccount = getMachinePreferences().get("dictationUsesAccount");
+  const readsHere =
+    dictationPlace({ language, models: state.models }) === "here";
+  const place = dictationPlace({
+    language,
+    models: state.models,
+    usesAccount:
+      prefersAccount && hasToken() && getNetworkStatus() === "online",
+  });
   return {
+    ...(readsHere && place === "account" && { canReadHere: true }),
     ...(language && { language }),
     ...(kind !== "ready" &&
       kind !== "unavailable" && {
@@ -222,12 +235,12 @@ export async function dictationPress(): Promise<DictationPress> {
           // One that was here is missed, so its recordings aren't uploaded
           // until the person says so.
           isDue:
-            state.kept.includes(model) ||
+            (state.kept.includes(model) && !prefersAccount) ||
             (kind === "absent" &&
               getMachineState().get("dictationOfferAnswered") !== true),
         },
       }),
-    place: dictationPlace({ language, models: state.models }),
+    place,
   };
 }
 
@@ -270,13 +283,15 @@ export function engineRunsHere(): Promise<boolean> {
  * the model is here it is loaded, since its first load on a Mac compiles for
  * the graphics chip for seconds, which the first recording would wait out. The
  * language it was offered for is picked, unless the person changed the
- * language meanwhile.
+ * language meanwhile. Asking for it is asking to dictate here, so an earlier
+ * pick of the account ends.
  */
 export async function downloadDictationModel(
   model: SpeechModelId,
 ): Promise<boolean> {
   getMachineState().set("dictationOfferAnswered", true);
   const preferences = getMachinePreferences();
+  preferences.delete("dictationUsesAccount");
   const language = preferences.get("dictationLanguage");
   const offered = offeredLanguage({
     language,
@@ -333,6 +348,8 @@ export async function removeDictationModel(
 
 /** The engine with the take of each id. */
 const enginesOfTakes = new Map<string, SpeechEngine>();
+/** When each take was finished, by its id, while its words are waited for. */
+const finishedAt = new Map<string, number>();
 
 /**
  * Turns one recording in `language`, or in whichever it turns out to be, into
@@ -368,6 +385,11 @@ export async function* dictateHere(
     while (!signal?.aborted) {
       const event = queue.shift();
       if (event) {
+        if (event.type === "text") {
+          noteDictation({ waitMs: waitOf(id) });
+        } else if (event.type === "failed") {
+          noteDictation("failed");
+        }
         yield event;
         if (event.type === "text" || event.type === "failed") {
           return;
@@ -379,11 +401,20 @@ export async function* dictateHere(
       });
       wake = undefined;
     }
+    if (finishedAt.has(id)) {
+      noteDictation({ isCanceled: true, waitMs: waitOf(id) });
+    }
   } finally {
     signal?.removeEventListener("abort", abort);
     engine.cancel(id);
     enginesOfTakes.delete(id);
+    finishedAt.delete(id);
   }
+}
+
+/** How long a take's words have been waited for. */
+function waitOf(id: string): number {
+  return performance.now() - (finishedAt.get(id) ?? performance.now());
 }
 
 /** The language as a model is told it, without its region; none has the model listen for it. */
@@ -401,6 +432,7 @@ export async function hearHere(id: string, samples: Blob): Promise<void> {
 }
 
 export function finishHere(id: string): void {
+  finishedAt.set(id, performance.now());
   enginesOfTakes.get(id)?.finish(id);
 }
 

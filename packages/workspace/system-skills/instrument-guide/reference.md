@@ -20,6 +20,7 @@ How Instrument looks, notifications, suggested messages and dictation: its micro
 - **Keep running in the menu bar** (`keep-running`): With a chat scheduled, keep Instrument running behind its icon in the menu bar or system tray with every window closed.
 - **Open at login** (`open-at-login`): Open Instrument when you log in to this computer.
 - **Dictation on this computer** (`dictation-here`): Download what it takes to dictate without an account or a connection, or remove it.
+- **Transcribe dictation with** (`dictation-transcribe-with`): Transcribe what you dictate on this computer or with your Instrument account.
 - **Dictation microphone** (`dictation-microphone`): Pick the microphone you dictate into. You can change it.
 - **Dictation language** (`dictation-language`): Pick the language you speak, or let dictation detect it. You can change it.
 - **Dictation sounds** (`dictation-sounds`): A sound when dictation starts and stops. You can change it.

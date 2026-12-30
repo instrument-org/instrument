@@ -33,6 +33,7 @@ import { rpcClient } from "@/client/rpc/client";
 import {
   type DictationStreamEvent,
   type DictationSurface,
+  type DictationTrouble,
 } from "@/shared/dictation";
 import { APP_NAME } from "@instrument-org/shared";
 import { safe } from "@orpc/client";
@@ -172,6 +173,11 @@ export type DictationPhase =
   | { here?: true; kind: "transcribing"; live?: true; sends?: true };
 
 export type Dictation = {
+  /**
+   * The microphone's popover that offers the account in place of this
+   * computer, and what for.
+   */
+  accountOffer: { close: () => void; trouble: DictationTrouble | undefined };
   /** Throws the recording away, while {@link canCancelDictation} says so. */
   cancel: () => void;
   /** The microphone's popover about dictating on this computer. */
@@ -264,6 +270,7 @@ export function useDictation({
   const [live, setLive] = useState<LiveText>();
   const [micStream, setMicStream] = useState<MediaStream>();
   const [isDownloadOpen, setIsDownloadOpen] = useState(false);
+  const [trouble, setTrouble] = useState<DictationTrouble>();
   // The press whose offer is open and not answered yet.
   const openOffer = useRef<Session>(undefined);
   // Each dictation's toasts are its own, so one box starting or landing never
@@ -543,6 +550,34 @@ export function useDictation({
     report(problem, retryKept);
   };
 
+  /** Whether billing's last status refuses dictation; one not read yet doesn't. */
+  const isPaused = () =>
+    featurePause(
+      queryClient.getQueryData(
+        rpcClient.billing.status.queryOptions().queryKey,
+      ),
+      "dictation",
+      new Date(),
+    ) !== undefined;
+
+  /**
+   * Offers the account once a take read here is over, when that is due. Only
+   * the composer does: signing in takes the place of a dialog another box
+   * sits in, and what was written there with it.
+   */
+  const offerAccount = async () => {
+    if (
+      surface !== "composer" ||
+      (latest.current.hasToken !== false && isPaused())
+    ) {
+      return;
+    }
+    const [, due] = await safe(rpcClient.dictation.here.accountOffer.call());
+    if (due && !session.current && !landingNow.current) {
+      setTrouble(due);
+    }
+  };
+
   /** The take being read on this computer after its Stop. */
   const reading = useRef<TakeHere>(undefined);
 
@@ -564,12 +599,14 @@ export function useDictation({
     if (text === undefined) {
       kept.current = { audio: take.heard, deliver };
       report({ kind: "failed-here" }, retryKept);
+      void offerAccount();
       return;
     }
     kept.current = undefined;
     dismissToast();
     if (finish(text, deliver)) {
       landing.onLanded?.();
+      void offerAccount();
     }
   };
 
@@ -900,6 +937,7 @@ export function useDictation({
       ended: false,
     };
     session.current = current;
+    setTrouble(undefined);
     const leave = () => {
       session.current = undefined;
       setPhase({ kind: "idle" });
@@ -913,7 +951,9 @@ export function useDictation({
       report({ kind: "capture-failed" });
       return;
     }
-    const isHere = press.place === "here";
+    // Billing's refusal is no reason to stop someone this computer can serve.
+    const isHere =
+      press.place === "here" || (press.canReadHere === true && isPaused());
     // Signed out, the download is the way to dictate, so a press always comes
     // to it. Signed in, only when it is due, and never on the way from Not now.
     const isOffered =
@@ -1149,6 +1189,12 @@ export function useDictation({
   );
 
   return {
+    accountOffer: {
+      close: () => {
+        setTrouble(undefined);
+      },
+      trouble,
+    },
     cancel,
     download: {
       close: () => {

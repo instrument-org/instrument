@@ -2,8 +2,8 @@
 
 A mic button turns speech into text in the reply box, the problem report, topic instructions and a question card's note. There are two ways a recording becomes words, and a press takes exactly one of them.
 
-- **On this computer**, once the speech model for the language picked is downloaded. It works signed out and offline and uses no plan.
-- **Through the API**, for a language whose model isn't downloaded or can't be used on this computer, Auto-detect among them. It needs an Instrument account. [The dictation plan](../plans/dictation.md) has its shape.
+- **On this computer**, once the speech model for the language picked is downloaded, unless the person picked the account. It works signed out and offline and uses no plan.
+- **Through the API**, for a language whose model isn't downloaded or can't be used on this computer, Auto-detect among them, and for every language once the account is picked. It needs an Instrument account. [The dictation plan](../plans/dictation.md) has its shape.
 
 `dictationPlace` in [`shared/dictation.ts`](../../apps/studio/src/shared/dictation.ts) is the one place that chooses, asked at each press through `dictation.press`. A model writes nonsense for a language it doesn't know without a sign that it did, so a recording reaches only the model `MODEL_FOR`, in the same file, pairs with the language picked. Nobody picks a model: the app offers the one for the language, and says the language.
 
@@ -14,6 +14,14 @@ A recording that belongs here is never uploaded. It has its own calls (`dictatio
 Someone signed in is offered the download at a press until they answer it with Not now or Download, on this computer alone (`dictationOfferAnswered` in the machine state). A download that stopped isn't brought up at a press either. Signed out, every press comes to the offer, since there is no other way to dictate.
 
 A model that has been here is remembered as kept (`dictationModelsKept`), until Remove. When its file is missing, as after an update that pins another, a press offers the download again whatever was answered before, so recordings don't start going to the account unannounced. Not now ends that too.
+
+## The account in place of this computer
+
+Settings › General has **Transcribe with** while the language's model is here: this computer, or the Instrument account (`dictationUsesAccount` in the machine preferences). The download stays either way. With the account picked, a press still comes to this computer while the account can't be used: signed out, offline, Instrument's server not answering, or a plan with no dictation left. Asking for a download picks this computer again.
+
+The microphone brings the account up by itself only for someone whose computer does badly. [`account-offer.ts`](../../apps/studio/src/electron-main/dictation/account-offer.ts) notes how each recording read here went, and the offer is due when the one that just ended took more than 5 seconds after Done, and so did another of the last three. Two of the last three with no words at all make it due too, in other words. A recording canceled after 5 seconds of waiting counts as slow. The offer comes up over the composer's microphone once the words are in, never at a press, while recording or while waiting. It isn't made offline, or to someone whose plan has no dictation left.
+
+An answer, there or in Settings, is for good: after Not now, dictation stays on this computer however slow it is. An offer closed without an answer is made once more, a week later at the earliest, and then never again. It counts as shown once it has been up for a second.
 
 ## The parts
 

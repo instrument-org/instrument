@@ -54,6 +54,9 @@ export const SETTING_ANSWERS = {
   "dictation-language": "dictation-language",
   "dictation-microphone": "dictation-microphone",
   "dictation-sounds": "dictation-sounds",
+  "dictation-transcribe-with": {
+    not: "whether the person’s recordings are uploaded, which is theirs to choose",
+  },
   "count-active-users": READ_ONLY,
   "diagnostic-log": NO_SWITCH,
   "grok-account": SIGN_IN,

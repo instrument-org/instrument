@@ -7,12 +7,13 @@ import { renderWithProviders } from "@/tests/render";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import {
-  DictationDownloadPopover,
-  DictationDownloadToast,
-} from "./dictation-download";
+import { DictationPopover, DictationDownloadToast } from "./dictation-download";
 
 const mocks = vi.hoisted(() => ({
+  accountOfferShown: vi.fn(),
+  hasToken: true,
+  openLogin: vi.fn(),
+  setUsesAccount: vi.fn(),
   dismiss: vi.fn(),
   download: vi.fn(),
   error: vi.fn(),
@@ -32,9 +33,15 @@ vi.mock(import("@/client/rpc/client"), async () => {
   });
   return {
     rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
-      auth: { live: { hasToken: live("token", () => true) } },
+      auth: { live: { hasToken: live("token", () => mocks.hasToken) } },
       dictation: {
         here: {
+          accountOfferShown: {
+            call: () => {
+              mocks.accountOfferShown();
+              return Promise.resolve();
+            },
+          },
           cancelDownload: { mutationOptions: () => ({}) },
           download: {
             mutationOptions: () => ({
@@ -45,6 +52,14 @@ vi.mock(import("@/client/rpc/client"), async () => {
             }),
           },
           live: { state: live("state", () => mocks.state) },
+        },
+        setUsesAccount: {
+          mutationOptions: () => ({
+            mutationFn: (input: unknown) => {
+              mocks.setUsesAccount(input);
+              return Promise.resolve();
+            },
+          }),
         },
       },
       preferences: {
@@ -62,6 +77,9 @@ vi.mock(import("@/client/lib/toast"), () => ({
     success: mocks.success,
   } as never,
 }));
+vi.mock(import("@/client/atoms/login-modal"), () => ({
+  openLogin: mocks.openLogin,
+}));
 vi.mock(import("@/client/atoms/settings-modal"), () => ({
   openSettings: mocks.openSettings,
 }));
@@ -76,7 +94,11 @@ const german = (european: DictationModelStatus): DictationHereState => ({
 
 beforeEach(() => {
   mocks.preferences = {};
+  mocks.hasToken = true;
   for (const mock of [
+    mocks.accountOfferShown,
+    mocks.openLogin,
+    mocks.setUsesAccount,
     mocks.dismiss,
     mocks.download,
     mocks.error,
@@ -114,12 +136,13 @@ it("closes the offer once the download is ready, so it can't come up by itself l
   const close = vi.fn();
   // `as`: the popover reads the offer alone.
   const dictation = {
+    accountOffer: {},
     download: { close, isOpen: true },
   } as unknown as Dictation;
   const { queryClient } = renderWithProviders(
-    <DictationDownloadPopover dictation={dictation}>
+    <DictationPopover dictation={dictation}>
       <button type="button">Dictate</button>
-    </DictationDownloadPopover>,
+    </DictationPopover>,
   );
   await screen.findByText("Downloading dictation");
   expect(close).not.toHaveBeenCalled();
@@ -137,12 +160,13 @@ it("says a download a quit cut short can be picked up, without blaming the conne
   mocks.state = german({ kind: "stopped", reason: "unfinished" });
   // `as`: the popover reads the offer alone.
   const dictation = {
+    accountOffer: {},
     download: { close: vi.fn(), isOpen: true },
   } as unknown as Dictation;
   renderWithProviders(
-    <DictationDownloadPopover dictation={dictation}>
+    <DictationPopover dictation={dictation}>
       <button type="button">Dictate</button>
-    </DictationDownloadPopover>,
+    </DictationPopover>,
   );
   await screen.findByText("Download didn’t finish");
   expect(
@@ -158,13 +182,14 @@ async function pressDownload() {
   const close = vi.fn();
   // `as`: the popover reads the offer alone.
   const dictation = {
+    accountOffer: {},
     download: { close, isOpen: true, onDownload: vi.fn() },
   } as unknown as Dictation;
   const { queryClient } = renderWithProviders(
     <>
-      <DictationDownloadPopover dictation={dictation}>
+      <DictationPopover dictation={dictation}>
         <button type="button">Dictate</button>
-      </DictationDownloadPopover>
+      </DictationPopover>
       <DictationDownloadToast />
     </>,
   );
@@ -244,4 +269,64 @@ it("leaves a download started elsewhere to where it was started", async () => {
     expect(mocks.success).toHaveBeenCalled();
   });
   expect(mocks.loading).not.toHaveBeenCalled();
+});
+
+/** The offer of the account, over a box the person is typing in. */
+async function renderAccountOffer() {
+  mocks.state = german(absent);
+  const close = vi.fn();
+  // `as`: the popover reads the offers alone.
+  const dictation = {
+    accountOffer: { close, trouble: "slow" },
+    download: { close: vi.fn(), isOpen: false },
+  } as unknown as Dictation;
+  const box = document.body.appendChild(document.createElement("textarea"));
+  box.focus();
+  const { queryClient } = renderWithProviders(
+    <DictationPopover dictation={dictation}>
+      <button type="button">Dictate</button>
+    </DictationPopover>,
+  );
+  await screen.findByText("Dictation is slow on this computer");
+  await waitFor(() => {
+    expect(queryClient.getQueryData(["token"])).toBeDefined();
+  });
+  return { box, close };
+}
+
+it("leaves the keyboard in the box when the account's offer comes up, and stays while the box takes it again", async () => {
+  const { box, close } = await renderAccountOffer();
+  expect(document.activeElement).toBe(box);
+  act(() => {
+    box.blur();
+    box.focus();
+  });
+  expect(close).not.toHaveBeenCalled();
+  box.remove();
+});
+
+it("uses the account only once the person has signed in", async () => {
+  mocks.hasToken = false;
+  const { box, close } = await renderAccountOffer();
+  fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
+  expect(close).toHaveBeenCalled();
+  expect(mocks.openLogin).toHaveBeenCalledOnce();
+  expect(mocks.setUsesAccount).not.toHaveBeenCalled();
+  act(() => {
+    mocks.openLogin.mock.calls[0]?.[1]();
+  });
+  await waitFor(() => {
+    expect(mocks.setUsesAccount).toHaveBeenCalledWith({ on: true });
+  });
+  box.remove();
+});
+
+it("stores Not now as staying on this computer", async () => {
+  const { box, close } = await renderAccountOffer();
+  fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+  expect(close).toHaveBeenCalled();
+  await waitFor(() => {
+    expect(mocks.setUsesAccount).toHaveBeenCalledWith({ on: false });
+  });
+  box.remove();
 });

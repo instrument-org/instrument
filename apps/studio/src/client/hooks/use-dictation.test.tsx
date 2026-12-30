@@ -21,6 +21,7 @@ import {
 } from "./use-dictation";
 
 const mocks = vi.hoisted(() => ({
+  accountOffer: vi.fn(),
   access: "granted" as string,
   askAccess: vi.fn(),
   billingStatus: {} as Record<string, unknown>,
@@ -81,6 +82,7 @@ vi.mock(import("@/client/rpc/client"), async () => ({
       feed: { call: mocks.feed },
       finish: { call: mocks.finish },
       here: {
+        accountOffer: { call: mocks.accountOffer },
         declineOffer: { call: mocks.declineOffer },
         feed: { call: mocks.here.feed },
         finish: { call: mocks.here.finish },
@@ -303,6 +305,7 @@ async function startRecording(result: {
 }
 
 beforeEach(() => {
+  mocks.accountOffer.mockResolvedValue(undefined);
   mocks.isMacOS = true;
   mocks.runs.mockResolvedValue(true);
   mocks.access = "granted";
@@ -1313,6 +1316,59 @@ describe("dictation on this computer", () => {
       { language: "fr" },
     ]);
     expect(mocks.transcribe).not.toHaveBeenCalled();
+  });
+
+  it("offers the account once the words have landed, until the next press", async () => {
+    mocks.accountOffer.mockResolvedValue("slow");
+    const { say } = hereMocks([{ text: "Hello there.", type: "text" }]);
+    const { onText, result } = setup();
+    await startRecording(result);
+    expect(mocks.accountOffer).not.toHaveBeenCalled();
+    act(() => {
+      say(new Float32Array([1]));
+      result.current.stop();
+    });
+    await waitFor(() => {
+      expect(result.current.accountOffer.trouble).toBe("slow");
+    });
+    expect(onText).toHaveBeenCalledWith("Hello there.");
+    act(() => {
+      result.current.start();
+    });
+    expect(result.current.accountOffer.trouble).toBeUndefined();
+  });
+
+  it("does not offer an account whose plan has no dictation left", async () => {
+    mocks.billingStatus = SPENT_PLAN.billingStatus;
+    const { say } = hereMocks([{ text: "Hello there.", type: "text" }]);
+    const { client, onText, result } = setup();
+    client.setQueryData(["status"], SPENT_PLAN.billingStatus);
+    await startRecording(result);
+    act(() => {
+      say(new Float32Array([1]));
+      result.current.stop();
+    });
+    await waitFor(() => {
+      expect(onText).toHaveBeenCalled();
+    });
+    await act(settled);
+    expect(mocks.accountOffer).not.toHaveBeenCalled();
+  });
+
+  it("reads a recording here while the account that was picked is out of dictation", async () => {
+    const { say } = hereMocks([{ text: "Hello there.", type: "text" }]);
+    mocks.press = { canReadHere: true, language: "en", place: "account" };
+    const { client, onText, result } = setup();
+    client.setQueryData(["status"], SPENT_PLAN.billingStatus);
+    await startRecording(result);
+    act(() => {
+      say(new Float32Array([1]));
+      result.current.stop();
+    });
+    await waitFor(() => {
+      expect(onText).toHaveBeenCalledWith("Hello there.");
+    });
+    expect(mocks.listen).not.toHaveBeenCalled();
   });
 
   it("offers the download on every press signed out", async () => {

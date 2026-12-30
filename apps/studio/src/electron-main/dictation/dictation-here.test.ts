@@ -10,7 +10,8 @@ const model = vi.hoisted(() => ({
   download: vi.fn(),
   remove: vi.fn(),
 }));
-const preferences = vi.hoisted(() => new Map<string, string>());
+const preferences = vi.hoisted(() => new Map<string, unknown>());
+const account = vi.hoisted(() => ({ hasToken: true, network: "online" }));
 const machine = vi.hoisted(() => new Map<string, unknown>());
 /** The models whose file is here. */
 const here = vi.hoisted(() => new Set<string>());
@@ -42,6 +43,12 @@ vi.mock("@/electron-main/stores/machine/preferences", () => ({
 }));
 vi.mock("@/electron-main/stores/machine/state", () => ({
   getMachineState: () => machine,
+}));
+vi.mock("@/electron-main/lib/network-status", () => ({
+  getNetworkStatus: () => account.network,
+}));
+vi.mock("@/electron-main/platform-api/utils", () => ({
+  hasToken: () => account.hasToken,
 }));
 vi.mock("@/electron-main/lib/resource-path", () => ({
   getResourcePath: (name: string) => name,
@@ -98,6 +105,8 @@ beforeEach(() => {
   preferences.clear();
   machine.clear();
   here.clear();
+  account.hasToken = true;
+  account.network = "online";
   model.download.mockReset().mockImplementation(
     () =>
       new Promise<boolean>((resolve) => {
@@ -210,6 +219,34 @@ describe("dictationPress", () => {
     expect(await press()).toMatchObject({ offer: { isDue: false } });
   });
 
+  it("goes to the account once that is picked, and stays here while it can't be reached", async () => {
+    here.add("english");
+    preferences.set("dictationLanguage", "en");
+    preferences.set("dictationUsesAccount", true);
+    const byAccount = { canReadHere: true, language: "en", place: "account" };
+    const byThisComputer = { language: "en", place: "here" };
+    expect(await press()).toEqual(byAccount);
+    account.network = "offline";
+    expect(await press()).toEqual(byThisComputer);
+    account.network = "online";
+    account.hasToken = false;
+    expect(await press()).toEqual(byThisComputer);
+  });
+
+  it("does not offer a missing model again to someone who picked the account", async () => {
+    machine.set("dictationModelsKept", ["european"]);
+    machine.set("dictationOfferAnswered", true);
+    preferences.set("dictationLanguage", "fr");
+    preferences.set("dictationUsesAccount", true);
+    expect(await press()).toMatchObject({ offer: { isDue: false } });
+  });
+
+  it("comes back here once a download is asked for", async () => {
+    preferences.set("dictationUsesAccount", true);
+    await start();
+    expect(preferences.has("dictationUsesAccount")).toBe(false);
+  });
+
   it("does not offer again what the person removed", async () => {
     machine.set("dictationModelsKept", ["european"]);
     machine.set("dictationOfferAnswered", true);
@@ -306,5 +343,41 @@ describe("a graphics chip that failed", () => {
     expect(machine.get("dictationEngine")).toMatchObject({
       chipFailures: { english: 1, multilingual: 2 },
     });
+  });
+});
+
+describe("the wait for a recording's words", () => {
+  /** Notes how a recording went whose Done was `waitMs` ago when `end` ends it. */
+  const recentAfter = async (
+    waitMs: number,
+    end: (take: string, abort: AbortController) => void,
+  ) => {
+    vi.resetModules();
+    const { dictateHere, finishHere } = await import("./dictation-here");
+    const abort = new AbortController();
+    const events = dictateHere("en", abort.signal);
+    const opened = await events.next();
+    const id = opened.value?.type === "open" ? opened.value.id : "";
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+    finishHere(id);
+    now.mockReturnValue(1000 + waitMs);
+    const last = events.next();
+    end(id, abort);
+    await last;
+    now.mockRestore();
+    await events.return(undefined);
+    return machine.get("dictationAccountOffer");
+  };
+
+  it("is noted as the words come, or as the person gives up on them", async () => {
+    const land = (take: string) => {
+      engine.say({ ms: 1, seconds: 1, take, text: "Hi.", type: "text" });
+    };
+    expect(await recentAfter(400, land)).toEqual({ recent: ["fine"] });
+    expect(
+      await recentAfter(6000, (_take, abort) => {
+        abort.abort();
+      }),
+    ).toEqual({ recent: ["fine", "slow"] });
   });
 });

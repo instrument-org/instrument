@@ -19,12 +19,15 @@ import {
   dictationModelFor,
   dictationModelMb,
   type DictationModelStatus,
+  type DictationTrouble,
   offeredLanguage,
 } from "@/shared/dictation";
 import {
   SPEECH_MODEL_IDS,
   type SpeechModelId,
 } from "@instrument-org/workspace/speech-model";
+import { APP_NAME } from "@instrument-org/shared";
+import { safe } from "@orpc/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useEffectEvent, useRef } from "react";
 
@@ -177,10 +180,13 @@ export function stoppedWords(
   }
 }
 
-/** The popover at the microphone that offers the download and follows it. */
-export function DictationDownloadPopover({
+/**
+ * The popover at the microphone: it offers the download and follows it, and
+ * offers the account where this computer reads recordings badly.
+ */
+export function DictationPopover({
   children,
-  dictation: { download: offer },
+  dictation: { accountOffer, download: offer },
 }: {
   /** The microphone, which it stands over. */
   children: ReactNode;
@@ -197,6 +203,37 @@ export function DictationDownloadPopover({
       close();
     }
   }, [isAnswered]);
+  const { trouble } = accountOffer;
+  if (trouble) {
+    return (
+      <Popover
+        onOpenChange={(open) => {
+          if (!open) {
+            accountOffer.close();
+          }
+        }}
+        open
+      >
+        <PopoverAnchor asChild>{children}</PopoverAnchor>
+        {/* It comes up by itself, over a box someone may be typing in: the
+            keyboard stays there, and coming back to the window doesn't close it. */}
+        <PopoverContent
+          align="end"
+          className="w-85"
+          onFocusOutside={(event) => {
+            event.preventDefault();
+          }}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+          }}
+          side="top"
+          sideOffset={8}
+        >
+          <AccountOffer close={accountOffer.close} trouble={trouble} />
+        </PopoverContent>
+      </Popover>
+    );
+  }
   return (
     <Popover
       onOpenChange={(open) => {
@@ -213,6 +250,99 @@ export function DictationDownloadPopover({
         {offered && <DownloadState offer={offer} offered={offered} />}
       </PopoverContent>
     </Popover>
+  );
+}
+
+/**
+ * Whether dictation goes to the account where this computer could read it
+ * too, and the way to change it. Picked signed out, the account is used once
+ * the person has signed in.
+ */
+export function useDictationAccount() {
+  const { data: hasToken } = useQuery(
+    rpcClient.auth.live.hasToken.experimental_liveOptions(),
+  );
+  const { data: preferences } = useQuery(
+    rpcClient.preferences.live.get.experimental_liveOptions(),
+  );
+  const setUsesAccount = useMutation(
+    rpcClient.dictation.setUsesAccount.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t change dictation", { cause: error });
+      },
+    }),
+  );
+  const isSignedOut = hasToken === false;
+  return {
+    isSignedOut,
+    setUsesAccount: (on: boolean) => {
+      if (on && isSignedOut) {
+        openLogin({ instrumentOnly: true, reason: "dictation" }, () => {
+          setUsesAccount.mutate({ on });
+        });
+      } else {
+        setUsesAccount.mutate({ on });
+      }
+    },
+    usesAccount: preferences?.dictationUsesAccount === true && !isSignedOut,
+  };
+}
+
+/** How long the account's offer is up before it counts as one the person saw. */
+const SEEN_MS = 1000;
+
+function AccountOffer({
+  close,
+  trouble,
+}: {
+  close: () => void;
+  trouble: DictationTrouble;
+}) {
+  const { isSignedOut, setUsesAccount } = useDictationAccount();
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void safe(rpcClient.dictation.here.accountOfferShown.call());
+    }, SEEN_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, []);
+  const answer = (on: boolean) => {
+    close();
+    setUsesAccount(on);
+  };
+  const isSlow = trouble === "slow";
+  const way = isSignedOut
+    ? `Sign in to ${APP_NAME}`
+    : `Use your ${APP_NAME} account`;
+  return (
+    <PopoverWords
+      line={`${way} ${isSlow ? "for faster dictation" : "to dictate"}. Your recordings will be uploaded to be transcribed.`}
+      title={
+        isSlow
+          ? "Dictation is slow on this computer"
+          : "Dictation isn’t working on this computer"
+      }
+    >
+      <Button
+        onClick={() => {
+          answer(false);
+        }}
+        size="sm"
+        variant="ghost-muted"
+      >
+        Not now
+      </Button>
+      <Button
+        onClick={() => {
+          answer(true);
+        }}
+        size="sm"
+        variant="brand"
+      >
+        {isSignedOut ? "Sign in" : "Use my account"}
+      </Button>
+    </PopoverWords>
   );
 }
 
@@ -235,7 +365,7 @@ function DownloadState({
     case "absent": {
       const isSignedOut = hasToken === false;
       return (
-        <DownloadWords
+        <PopoverWords
           line={`${dictateIn(language)} without ${isSignedOut ? "an account" : "a connection"}. Your recordings stay on this computer.`}
           title="Download dictation"
         >
@@ -265,12 +395,12 @@ function DownloadState({
           >
             {downloadLabel(mb)}
           </Button>
-        </DownloadWords>
+        </PopoverWords>
       );
     }
     case "downloading": {
       return (
-        <DownloadWords
+        <PopoverWords
           line={downloadProgress(status, mb).line}
           meter={<DownloadBar className="mt-3" mb={mb} status={status} />}
           title={DOWNLOADING}
@@ -278,7 +408,7 @@ function DownloadState({
           <Button onClick={cancelAndClose} size="sm" variant="outline">
             Cancel
           </Button>
-        </DownloadWords>
+        </PopoverWords>
       );
     }
     case "ready": {
@@ -286,7 +416,7 @@ function DownloadState({
     }
     case "stopped": {
       return (
-        <DownloadWords {...stoppedWords(status)}>
+        <PopoverWords {...stoppedWords(status)}>
           {status.reason !== "space" && (
             <Button onClick={cancelAndClose} size="sm" variant="ghost-muted">
               Cancel
@@ -301,13 +431,13 @@ function DownloadState({
           >
             Try again
           </Button>
-        </DownloadWords>
+        </PopoverWords>
       );
     }
   }
 }
 
-function DownloadWords({
+function PopoverWords({
   children,
   line,
   meter,

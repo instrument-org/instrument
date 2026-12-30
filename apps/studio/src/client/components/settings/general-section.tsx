@@ -6,7 +6,6 @@ import {
   SettingsPageBody,
   SettingsPageHead,
   SettingsRow,
-  SettingsRowIcon,
   SettingsSection,
   SettingsSwitchRow,
 } from "@/client/components/settings/settings-layout";
@@ -25,7 +24,6 @@ import { ZoomStepper } from "@/client/components/zoom-controls";
 import { isLinux, isMacOS, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
-import { BellSimpleIcon } from "@phosphor-icons/react/BellSimple";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import {
@@ -521,11 +519,6 @@ function NotificationsPermission({
   return (
     <SettingsRow
       description={detail}
-      lead={
-        <SettingsRowIcon>
-          <BellSimpleIcon />
-        </SettingsRowIcon>
-      }
       title="Notify when tasks finish"
       {...settingAnchor("notifications")}
     >

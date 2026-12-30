@@ -156,7 +156,7 @@ const settingsGeneral = ({ notify = false } = {}) =>
     settingsCard([
       notify
         ? settingsRow({ title: "Notify when tasks finish", line: `<span class="font-medium text-foreground underline decoration-foreground/25 underline-offset-2">Send a test notification</span>`, end: selectBox("Not focused", { sm: true }) })
-        : settingsRow({ icon: "bell-simple", title: "Notify when tasks finish", line: "Get a notification when a task finishes or needs you.", end: button("Allow", { size: "sm" }) }),
+        : settingsRow({ title: "Notify when tasks finish", line: "Get a notification when a task finishes or needs you.", end: button("Allow", { size: "sm" }) }),
       settingsRow({ title: "Alert when a chat needs you", line: "The Dock icon bounces when a chat asks you something while you’re in another app.", end: toggle(true) }),
       settingsRow({ title: "Badge the app icon", line: "The Dock icon shows how many chats are waiting for your answer.", end: toggle(true) }),
     ]),

@@ -8,6 +8,7 @@ import { z } from "zod";
 import { readJsonRecord, updateJsonRecord } from "../json-record-file";
 import { watchDevices } from "../synced-store/watch-devices";
 import { windowsPowerShell } from "../windows-system-program";
+import { DEVICE_FILE_NAME } from "../workspace-layout";
 import { type DeviceId, DeviceIdSchema } from "./device-id";
 
 /**
@@ -28,7 +29,7 @@ import { type DeviceId, DeviceIdSchema } from "./device-id";
  * starts as a new device.
  */
 
-export const DEVICE_FILE_NAME = "device.json";
+export { DEVICE_FILE_NAME };
 
 /**
  * What kind of computer a device is, for its icon: a laptop has a built-in

@@ -19,7 +19,6 @@ export {
 export {
   chooseLaunchDeviceId,
   type HeldDevice,
-  MACHINE_STATE_FILE_NAME,
 } from "./lib/launch/launch-device-id";
 export { pathKey, pathWithin, samePath } from "./lib/launch/path-identity";
 export { workspaceStartValues } from "./lib/launch/start-values";
@@ -37,6 +36,7 @@ export {
   isOldShape,
   liveHolderOf,
   LOCAL_ID_LENGTH,
+  MACHINE_STATE_FILE_NAME,
   machineDirOwnedBy,
   markNewWorkspace,
   markWorkspaceOpen,

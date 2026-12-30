@@ -50,6 +50,9 @@ export const WORKSPACE_DATA_ENTRIES = {
   setAside: ".pre-chats",
 } as const;
 
+/** The file in a device's folder that says which computer it is (`records/device-file.ts`). */
+export const DEVICE_FILE_NAME = "device.json";
+
 /**
  * What in a workspace's `.instrument/` is the person's own to look at, each
  * as the names below it, `*` standing for any one: what they attached to a

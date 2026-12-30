@@ -8,15 +8,7 @@ import {
   type StoredDevice,
 } from "../records/device-id";
 import { readMachineId } from "../records/machine-id";
-import { openElsewhereBy } from "./workspaces";
-
-/**
- * The file at the top of userData that keeps this install's device id
- * (`deviceId`) and the hash of the machine's id it was made on
- * (`hardwareId`), beside what the desktop app remembers about the computer
- * (its machine state, an electron-store of the same name).
- */
-export const MACHINE_STATE_FILE_NAME = "machine-state.json";
+import { MACHINE_STATE_FILE_NAME, openElsewhereBy } from "./workspaces";
 
 /** Where a launch reads the device id it keeps, and keeps a new one. */
 export interface HeldDevice {

@@ -1525,18 +1525,27 @@ describe("app new --runtime bundle", () => {
   const newApp = (...args: string[]) =>
     app("new", "2do", "--name", "2Do", "--runtime", "bundle", ...args);
 
-  it("writes the app the line in the directory gives", async () => {
-    const shown = await app("catalog", "2do");
-    const address = /--local (\S+) --runtime bundle/.exec(shown.stdout)?.[1];
-    const result = await newApp("--local", address ?? "", "--mac-app", TWO_DO);
-    expect(result.stderr).toBe("");
-    expect(await manifestOf("2do")).toMatchObject({
-      macApp: TWO_DO,
-      package: address,
-      runtime: "bundle",
-      type: "mcp-local",
-    });
-  });
+  // The directory offers a Mac app's download only on a Mac.
+  it.skipIf(process.platform !== "darwin")(
+    "writes the app the line in the directory gives",
+    async () => {
+      const shown = await app("catalog", "2do");
+      const address = /--local (\S+) --runtime bundle/.exec(shown.stdout)?.[1];
+      const result = await newApp(
+        "--local",
+        address ?? "",
+        "--mac-app",
+        TWO_DO,
+      );
+      expect(result.stderr).toBe("");
+      expect(await manifestOf("2do")).toMatchObject({
+        macApp: TWO_DO,
+        package: address,
+        runtime: "bundle",
+        type: "mcp-local",
+      });
+    },
+  );
 
   it.each([
     [

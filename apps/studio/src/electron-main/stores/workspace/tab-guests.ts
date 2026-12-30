@@ -100,8 +100,8 @@ export const NO_TAB_GUESTS: TabGuestsMemo = {
 };
 
 /**
- * The guests to end for the tabs kept now: every live guest of a tab that has
- * gone, this run or before, the tab no longer kept anywhere. A tab kept again
+ * The guests to end for the tabs kept now: every guest, live or gone with its
+ * history kept, of a tab that has gone, this run or before, the tab no longer kept anywhere. A tab kept again
  * (a step forward back onto a page) is no longer gone.
  */
 export function guestsToEnd({
@@ -155,7 +155,7 @@ export function followTabsWithGuests() {
     );
     const next = guestsToEnd({
       held: new Set([...up, ...steps]),
-      live,
+      live: new Set([...live, ...manager.keptPages()]),
       memo,
     });
     memo = next.memo;

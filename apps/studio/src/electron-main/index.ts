@@ -64,6 +64,7 @@ import {
   asksOfAppFiles,
   openAppWindow,
   openNewAppWindow,
+  reopenAppWindows,
   restoreAppWindows,
   showFromOutside,
   updateAppWindowBackgroundColor,
@@ -524,7 +525,7 @@ async function bootstrapPrimaryInstance() {
     createStudioAppUpdater({
       // Approving the install approves the quit it ends in, so before-quit and
       // the window close go ahead without asking again. An install that then
-      // fails takes the approval back.
+      // fails takes the approval back, and brings back the windows it closed.
       confirmQuit: requestQuitApproval,
       installsUnattended,
       simulatedInstall: simulateIdleRestart
@@ -533,7 +534,10 @@ async function bootstrapPrimaryInstance() {
             app.quit();
           }
         : undefined,
-      withdrawQuit: withdrawQuitApproval,
+      withdrawQuit: () => {
+        withdrawQuitApproval();
+        reopenAppWindows();
+      },
     }),
   );
   setRestartUpdater(updater);

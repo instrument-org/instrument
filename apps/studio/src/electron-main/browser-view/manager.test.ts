@@ -1304,7 +1304,7 @@ describe("getBrowserViewManager", () => {
       ["ended by a crash", 1289, "crash"],
     ])(
       "says a popup closed itself only where it did: %s",
-      (_label, openedIn, closing) => {
+      async (_label, openedIn, closing) => {
         const { close, end, manager, page, popupId, taking } =
           popupInAnotherWindow(openedIn, openedIn + 1);
         close.mockImplementation(end);
@@ -1313,7 +1313,7 @@ describe("getBrowserViewManager", () => {
         if (closing === "window") {
           taking.close();
         } else if (closing === "pages") {
-          void manager.closePagesOfWindow(openedIn + 1);
+          await manager.closePagesOfWindow(openedIn + 1);
         } else if (closing === "crash") {
           page.emit("render-process-gone");
         } else {
@@ -2013,9 +2013,8 @@ describe("getBrowserViewManager", () => {
       const closed = attachGuest(closing, inClosing, 6501, { live: true });
       const kept = attachGuest(staying, inStaying, 6502, { live: true });
 
-      const done = manager.closePagesOfWindow(651);
-      closed.guest.emit("destroyed");
-      await done;
+      closed.close.mockImplementation(() => closed.guest.emit("destroyed"));
+      await manager.closePagesOfWindow(651);
       expect(closed.close).toHaveBeenCalledWith({ waitForBeforeUnload: true });
       expect(kept.close).not.toHaveBeenCalled();
 
@@ -2027,6 +2026,31 @@ describe("getBrowserViewManager", () => {
         { partition: browserPartition(mountedLate), src: "about:blank" },
       );
       expect(preventDefault).toHaveBeenCalled();
+    });
+
+    it("brings a closed window's page back in the next one with the pages behind it, whatever the closing window asks for meanwhile", async () => {
+      const closing = hostWith(654);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      const open = (webContentsId: number) =>
+        manager.browser
+          .createTarget(targetId, partition, { webContentsId }, A_AND_B[1])
+          .catch((error: unknown) => error);
+      void open(654);
+      const { close, guest } = attachGuest(closing, targetId, 6541, {
+        ...visited,
+        live: true,
+      });
+      close.mockImplementation(() => guest.emit("destroyed"));
+      await manager.closePagesOfWindow(654);
+      expect(await open(654)).toBeInstanceOf(TargetClosedError);
+      expect(manager.keptPages()).toContain(targetId);
+      closing.emit("destroyed");
+
+      const next = hostWith(655);
+      void open(655);
+      const { restore } = attachGuest(next, targetId, 6551);
+      expect(restore.mock.calls).toEqual([[visited]]);
     });
 
     it("mounts no page again once a quit closes them", async () => {
@@ -2595,10 +2619,10 @@ describe("getBrowserViewManager", () => {
 
       it("starts none while switched off", async () => {
         spareKeeping.on = false;
-        windowWithPage(1201);
+        windowWithPage(1207);
         await vi.advanceTimersByTimeAsync(SPARE_DELAY_MS * 2);
 
-        expect(spareOf(1201)).toBeUndefined();
+        expect(spareOf(1207)).toBeUndefined();
         expect(vi.getTimerCount()).toBe(
           // The page's own attach deadline.
           1,
@@ -2737,17 +2761,17 @@ describe("getBrowserViewManager", () => {
       });
 
       it("lets a window's spare go with it", async () => {
-        const { host } = windowWithPage(1261);
-        hostWith(1262);
+        const { host } = windowWithPage(1267);
+        hostWith(1268);
         await vi.advanceTimersByTimeAsync(SPARE_DELAY_MS);
-        const id = spareOf(1261);
+        const id = spareOf(1267);
         expect(id).toBeDefined();
 
         host.emit("destroyed");
         await vi.advanceTimersByTimeAsync(SPARE_DELAY_MS);
 
-        expect(idsIn(1262)).not.toContain(id);
-        expect(spareOf(1262)).toBeUndefined();
+        expect(idsIn(1268)).not.toContain(id);
+        expect(spareOf(1268)).toBeUndefined();
       });
     });
 

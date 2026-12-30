@@ -16,6 +16,7 @@ import { loadWindowURL } from "@/electron-main/lib/load-window-url";
 import { openExternal } from "@/electron-main/lib/open-external";
 import {
   isQuitApproved,
+  isQuitTearingDown,
   isQuitUnderWay,
   quitsWithLastWindow,
   requestQuitApproval,
@@ -101,6 +102,7 @@ import {
   tabHrefOfAsk,
 } from "@/electron-main/windows/app-window-asks";
 import {
+  appWindowIdOf,
   FIRST_APP_WINDOW_ID,
   forgetAppWindowName,
   noteSpareAppWindow,
@@ -180,6 +182,8 @@ const emptied = new Set<BrowserWindow>();
 const askingToClose = new Set<BrowserWindow>();
 /** Windows that answered to close, so the close that follows goes ahead. */
 const agreedToClose = new Set<BrowserWindow>();
+/** Windows closing their pages before they close for a quit. */
+const leavingForQuit = new Set<BrowserWindow>();
 /** Last windows whose close waits on the desktop saying whether it has a tray host (`checkTrayHost`). */
 const askingHost = new Set<BrowserWindow>();
 /** Last windows whose close has that answer, so the close that follows goes on. */
@@ -920,9 +924,7 @@ export function tabShown(requestId: string, shown: boolean) {
 export function openAppWindow(): BrowserWindow {
   const front = getAppWindow();
   if (front) {
-    if (!isHeldOffScreen(front)) {
-      front.focus();
-    }
+    bringForward(front);
     return front;
   }
   const { closed, open } = rememberedWindowIds(FIRST_APP_WINDOW_ID);
@@ -951,12 +953,7 @@ export function restoreAppWindows({
   // whatever the person is doing.
   const takesFocus = !isComingBackAsLeft();
   expectRestoredWindows(ids.length);
-  // Each comes up as its page is ready, in no particular order, so the one
-  // that was in front goes back there once they all have (`settle`). One
-  // that closes first is done waiting for, and the early window came up
-  // before boot. On Linux a window is put on screen as it is made.
-  let waiting = ids.length;
-  let settle: (() => void) | null = null;
+  const comingUp = windowsComingUp(ids.length);
   // Ready to show is the window's first paint: past here a slow launch is
   // the renderer's.
   const windows = ids.map((id) => {
@@ -966,17 +963,7 @@ export function restoreAppWindows({
     if (early && personAsked && !isHeldOffScreen(early)) {
       early.focus();
     }
-    let up = false;
-    const cameUp = () => {
-      if (up) {
-        return;
-      }
-      up = true;
-      waiting -= 1;
-      if (waiting === 0) {
-        settle?.();
-      }
-    };
+    const cameUp = comingUp.next();
     const window = createAppWindow(id, {
       early,
       // When it comes up, or would: a driven instance holds it off screen.
@@ -1010,27 +997,81 @@ export function restoreAppWindows({
   dropEarlyWindow();
   const front = windows.at(-1);
   if (front && windows.length > 1) {
-    comingToFront = front;
-    settle = () => {
-      comingToFront = null;
-      if (takesFocus && !front.isDestroyed() && !isHeldOffScreen(front)) {
-        front.moveTop();
-        if (!is.dev) {
-          front.focus();
-        }
-      }
-      const focused = BrowserWindow.getFocusedWindow();
-      if (focused) {
-        goBackToFullScreen(focused);
-      }
-    };
-    if (waiting === 0) {
-      settle();
-    }
+    comingUp.putInFront(front, { takesFocus });
   } else if (front) {
     // Focused since before boot, where it came up early.
     goBackToFullScreen(front);
   }
+}
+
+/**
+ * Several windows coming up at once. Each comes up as its page is ready, in
+ * no particular order, and takes the focus as it does, so the one to be in
+ * front goes there once they all have. One that closes first is done waiting
+ * for, and one up before boot counts at once. On Linux a window is put on
+ * screen as it is made.
+ */
+function windowsComingUp(count: number) {
+  let waiting = count;
+  let settle: (() => void) | null = null;
+  return {
+    /** What to call as the next of them is up, or has gone; heard once. */
+    next: () => {
+      let up = false;
+      return () => {
+        if (up) {
+          return;
+        }
+        up = true;
+        waiting -= 1;
+        if (waiting === 0) {
+          settle?.();
+        }
+      };
+    },
+    /** The window to put in front once they are all up. */
+    putInFront: (
+      front: BrowserWindow,
+      { takesFocus }: { takesFocus: boolean },
+    ) => {
+      comingToFront = front;
+      settle = () => {
+        comingToFront = null;
+        if (takesFocus && !front.isDestroyed() && !isHeldOffScreen(front)) {
+          front.moveTop();
+          if (!is.dev) {
+            front.focus();
+          }
+        }
+        const focused = BrowserWindow.getFocusedWindow();
+        if (focused) {
+          goBackToFullScreen(focused);
+        }
+      };
+      if (waiting === 0) {
+        settle();
+      }
+    },
+  };
+}
+
+/**
+ * Brings back the windows a quit closed before it was called off, as an
+ * install that fails once every window is gone does. None where a window is
+ * still up, or where the person had closed them all.
+ */
+export function reopenAppWindows() {
+  // An installer can fail inside the last window's own close.
+  setImmediate(() => {
+    if (
+      getAppWindows().length === 0 &&
+      windowsMayOpen() &&
+      !isQuitUnderWay() &&
+      rememberedWindowIds(FIRST_APP_WINDOW_ID).open.length > 0
+    ) {
+      restoreAppWindows();
+    }
+  });
 }
 
 /**
@@ -1498,8 +1539,7 @@ function createAppWindow(
   // A window already open comes forward rather than opening twice.
   const open = openWindows.get(id);
   if (open && !open.isDestroyed()) {
-    inFront = [open, ...inFront.filter((each) => each !== open)];
-    rememberWindowInFront(id);
+    moveToFront(open);
     return open;
   }
   // Every way to a window waits for the launch to open them
@@ -1652,25 +1692,55 @@ function createAppWindow(
       }
     });
   });
+  // Its pages close as its tabs' would, running their unload, before the
+  // window takes them with it.
+  const closePagesThenWindow = async () => {
+    try {
+      await getBrowserViewManager().closePagesOfWindow(webContentsId);
+    } catch (error) {
+      logger.error("Could not close a window's pages before it", error);
+    }
+    if (!window.isDestroyed()) {
+      agreedToClose.add(window);
+      window.close();
+    }
+  };
   // A close that leaves the app running asks the window first, since it
   // stops the chats at work in its tab groups. A quit's close has asked
   // already, a spare has no chats, and a window whose tabs all went
   // elsewhere took its chats with them.
   window.on("close", (event) => {
+    const hasNothingToAsk =
+      Boolean(spareOf(webContentsId)) || emptied.has(window);
+    // A quit that closes its windows before its teardown, as an install does
+    // and the last window's close does where that quits. The window's pages
+    // have to go first, since destroyed with it they run no unload and leave
+    // nothing for their tabs to come back with. A teardown closes them itself.
+    const closesForQuit =
+      !hasNothingToAsk && isQuitUnderWay() && !isQuitTearingDown();
     if (
-      askingHost.has(window) ||
+      (askingHost.has(window) && !closesForQuit) ||
       closesWithoutAsking(
         window,
         agreedToClose,
-        isQuitApproved() ||
-          (quitsWithLastWindow() && !hasVisibleWindowOtherThan(window)) ||
-          Boolean(spareOf(webContentsId)) ||
-          emptied.has(window),
+        hasNothingToAsk ||
+          (!closesForQuit &&
+            (isQuitApproved() ||
+              (quitsWithLastWindow() && !hasVisibleWindowOtherThan(window)))),
       )
     ) {
       return;
     }
     event.preventDefault();
+    if (closesForQuit) {
+      if (!leavingForQuit.has(window)) {
+        leavingForQuit.add(window);
+        void closePagesThenWindow().finally(() => {
+          leavingForQuit.delete(window);
+        });
+      }
+      return;
+    }
     // A second close while the first is asked joins it.
     if (askingToClose.has(window)) {
       return;
@@ -1678,15 +1748,8 @@ function createAppWindow(
     askingToClose.add(window);
     void askBeforeClosing(window.webContents).then(async (isClosing) => {
       askingToClose.delete(window);
-      if (!isClosing || window.isDestroyed()) {
-        return;
-      }
-      // Its pages close as its tabs' would, running their unload, before
-      // the window takes them with it.
-      await getBrowserViewManager().closePagesOfWindow(webContentsId);
-      if (!window.isDestroyed()) {
-        agreedToClose.add(window);
-        window.close();
+      if (isClosing && !window.isDestroyed()) {
+        await closePagesThenWindow();
       }
     });
   });
@@ -1778,8 +1841,7 @@ function createAppWindow(
     if (spareOf(webContentsId)) {
       return;
     }
-    inFront = [window, ...inFront.filter((each) => each !== window)];
-    rememberWindowInFront(id);
+    moveToFront(window);
     publisher.publish("window.focus-changed", { webContentsId });
   });
 
@@ -1915,6 +1977,15 @@ export function takeLaunchSweep(webContentsId: number) {
   return true;
 }
 
+/** Counts a window as the one last in front, now and for the next launch. */
+function moveToFront(window: BrowserWindow) {
+  inFront = [window, ...inFront.filter((each) => each !== window)];
+  const id = appWindowIdOf(window.webContents.id);
+  if (id !== undefined) {
+    rememberWindowInFront(id);
+  }
+}
+
 let isWatchingSetup = false;
 
 /**
@@ -1932,8 +2003,16 @@ function watchSetup() {
     }
     const waiting = waitingForSetup;
     waitingForSetup = [];
+    // The window setup drew over is the one last in front, and stays it.
+    const front = getAppWindow();
+    const comingUp = windowsComingUp(waiting.length);
     for (const id of waiting) {
-      createAppWindow(id);
+      const cameUp = comingUp.next();
+      createAppWindow(id, { onScreen: cameUp }).once("closed", cameUp);
+    }
+    if (front && waiting.length > 0) {
+      moveToFront(front);
+      comingUp.putInFront(front, { takesFocus: true });
     }
     asks.release();
     waitingSpare.keepReady();
@@ -1954,9 +2033,7 @@ export function updateAppWindowBackgroundColor() {
 function askAppWindow(ask: AppWindowAsk) {
   const window = getAppWindow();
   if (window) {
-    if (!isHeldOffScreen(window)) {
-      window.focus();
-    }
+    bringForward(window);
     asks.ask(ask);
     return;
   }

@@ -204,7 +204,13 @@ export function AppRow({
     isLast ? "border-transparent" : "border-border",
   );
   return (
-    <div className="group/row -mx-2 flex h-15 items-center rounded-lg px-2 hover:bg-foreground/4 [&:hover_[data-row-edge]]:border-transparent">
+    <div
+      // A search can list over 1,700 of these. One out of view skips the styles
+      // and layout of what is in it, at the height every row has, and the
+      // clip margin leaves room for its focus ring. Nothing in it may be a size
+      // container (docs/follow-ups/electron-container-recalc-crash.md).
+      className="group/row -mx-2 flex h-15 items-center rounded-lg px-2 [contain-intrinsic-size:auto_--spacing(15)] [content-visibility:auto] [overflow-clip-margin:4px] hover:bg-foreground/4 [&:hover_[data-row-edge]]:border-transparent"
+    >
       <button
         aria-label={label}
         className="flex h-full min-w-0 flex-1 items-center gap-3 rounded-lg text-left"

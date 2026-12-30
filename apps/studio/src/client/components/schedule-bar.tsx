@@ -1,3 +1,4 @@
+import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { appendToPromptAtom } from "@/client/atoms/prompt-value";
 import { useNow } from "@/client/hooks/use-now";
 import { displayLocale } from "@/client/lib/display-locale";
@@ -7,9 +8,11 @@ import {
   missedTitle,
   skipLabel,
   startedLine,
+  stoppedTitle,
   waitingCaption,
 } from "@/client/lib/schedule-times";
 import { rpcClient } from "@/client/rpc/client";
+import { SCREENS } from "@/shared/instrument-screens";
 import {
   type ChatId,
   opensTurn,
@@ -38,6 +41,8 @@ import { type ComponentProps } from "react";
 
 import { ChatBox } from "./chat-box";
 import { ComposerDock } from "./composer-dock";
+import { IconWithDot } from "./icons/icon-with-dot";
+import { useAsks } from "./permission-asks";
 import { Button } from "./ui/button";
 import {
   DropdownMenu,
@@ -58,13 +63,16 @@ import { unfinishedRunsOptions } from "./window/unfinished-runs-query";
 /** How often the bar reads the clock again, so its next run moves on. */
 const CLOCK_MS = 30_000;
 
+/** Said once a run is asked for, while others the person asked for go first. */
+const WAITING_TO_RUN = "Waiting to run";
+
 /** What the bar over a scheduled chat's reply box shows. */
 interface ScheduleBarState {
   /** The computer the schedule runs on, by name, when it is another one. */
   computer?: string;
   /** What the schedule is doing, which the buttons go by. */
-  id: "missed" | "missedElsewhere" | "next" | "paused" | "running";
-  /** Whether the run asked for in place of the missed ones waits to start. */
+  id: "cutOff" | "missed" | "missedElsewhere" | "next" | "paused" | "running";
+  /** Whether the run asked for in place of the one that didn't finish waits to start. */
   isStarting?: boolean;
   line: string;
   /** The next run time, in epoch ms, where the schedule has a run left. */
@@ -95,9 +103,11 @@ function runStartedAt(
 
 /**
  * What the bar over the chat's reply box shows: the run under way, the runs
- * it or its other computer missed, Paused, or its next run. No state for a
- * chat with no schedule, an archived one, which runs nothing, or one with no
- * run left that missed none.
+ * it or its other computer missed, the run the app closed on, Paused, or its
+ * next run. A run its model refused or that failed isn't one of them, since
+ * the reply it ended on says so. No state for a chat with no schedule, an
+ * archived one, which runs nothing, or one with no run left and none that
+ * waits on the person.
  */
 export function useScheduleBar({
   chatId,
@@ -130,12 +140,16 @@ export function useScheduleBar({
   }
 
   const computer = computerOf(schedule);
-  // One under way since, or over with a question, waits on nothing here.
-  const waiting =
-    unfinished?.progress === undefined || unfinished.progress === "starting"
-      ? unfinished
-      : undefined;
-  const isStarting = waiting?.progress === "starting";
+  // The run asked for in its place takes over once its message is here.
+  const isTakenOver =
+    unfinished?.progress === "asking" ||
+    (unfinished?.progress === "running" &&
+      messages.some(
+        ({ metadata, role }) =>
+          role === "user" && metadata.createdAt.getTime() > unfinished.last,
+      ));
+  const waiting = isTakenOver ? undefined : unfinished;
+  const isStarting = waiting?.progress !== undefined;
   const [next, after] = comingRuns(schedule.rule, now, 2);
   const words = scheduleWords(schedule.rule, displayLocale, {
     at: next ?? now,
@@ -168,8 +182,22 @@ export function useScheduleBar({
         ...known,
         id: "missed",
         isStarting,
-        line: `${APP_NAME} was closed.`,
+        line: isStarting ? WAITING_TO_RUN : `${APP_NAME} was closed.`,
         title: missedTitle(waiting, now),
+      },
+    };
+  }
+  if (waiting?.reason === "cutOff") {
+    return {
+      isAnswered,
+      state: {
+        ...known,
+        id: "cutOff",
+        isStarting,
+        line: isStarting
+          ? WAITING_TO_RUN
+          : `${APP_NAME} closed before it finished.`,
+        title: stoppedTitle(waiting, now),
       },
     };
   }
@@ -218,20 +246,24 @@ export function useScheduleBar({
 export function ScheduleBar({
   bar: { isAnswered, state },
   chatId,
-  isHidden,
+  hasQuestion,
   isWorking,
   onStop,
 }: {
   bar: ReturnType<typeof useScheduleBar>;
   chatId: ChatId;
-  /** Whether a card is up in the bar's place. */
-  isHidden: boolean;
+  /** Whether a question the chat asked is up in the bar's place. */
+  hasQuestion: boolean;
   /** Whether the chat is on a turn, when no run can be started. */
   isWorking: boolean;
   onStop: () => void;
 }) {
+  const hasAsk = (useAsks(chatId)?.length ?? 0) > 0;
   return (
-    <ComposerDock first={isHidden ? undefined : state} isAnswered={isAnswered}>
+    <ComposerDock
+      first={hasQuestion || hasAsk ? undefined : state}
+      isAnswered={isAnswered}
+    >
       {(card) => {
         // The card is what it was as it came up; what it shows moves on.
         const shown = state?.id === card.id ? state : card;
@@ -286,6 +318,9 @@ function StateIcon({ id }: { id: ScheduleBarState["id"] }) {
   if (id === "running") {
     return <Spinner className="size-4" delay={0} thickness={1.5} />;
   }
+  if (id === "cutOff") {
+    return <IconWithDot dot="stopped" shape="scheduled" size={16} />;
+  }
   return id === "paused" ? (
     <PauseCircleIcon className="size-4" />
   ) : (
@@ -293,7 +328,10 @@ function StateIcon({ id }: { id: ScheduleBarState["id"] }) {
   );
 }
 
-/** The bar's buttons and its menu: only Stop while a run is under way. */
+/**
+ * The bar's buttons and its menu: only Stop while a run is under way, and
+ * Continue alone for one the app closed on.
+ */
 function BarActions({
   chatId,
   isWorking,
@@ -318,6 +356,23 @@ function BarActions({
   const { computer, id, next } = state;
   if (id === "running") {
     return <BarButton icon={StopIcon} label="Stop" onClick={onStop} />;
+  }
+  if (id === "cutOff") {
+    return (
+      <>
+        <BarButton
+          disabled={isWorking || state.isStarting}
+          icon={PlayIcon}
+          keepsWords
+          label="Continue"
+          onClick={() => {
+            runMissed.mutate({ ids: [chatId] });
+          }}
+          variant="brand"
+        />
+        <ScheduleMenu chatId={chatId} runOnce={undefined} state={state} />
+      </>
+    );
   }
   const runOnce = {
     label: "Run Once on This Computer",
@@ -483,6 +538,14 @@ function ScheduleMenu({
         >
           <PencilSimpleIcon />
           Change Schedule…
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() => {
+            openBuiltInPage(SCREENS.scheduled.href);
+          }}
+        >
+          <ClockIcon />
+          All Scheduled Chats
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem

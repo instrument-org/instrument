@@ -147,6 +147,7 @@ export function Transcript({
   onLoadOlder?: () => void;
   onModelChange?: (modelURI: AIGatewayModelURI.Type) => void;
   onRetry: (prompt: string) => void;
+  /** Runs again from a reply that stopped short, which offers no Continue or Try again without it. */
   onRunAgain?: RunAgain;
   /** Stops the step in flight and sends a queued message; given only for a chat's own conversation. */
   onSendQueued?: (messageId: StoreId.Message) => void;
@@ -655,6 +656,8 @@ function useStableActions(actions: TranscriptActions): TranscriptActions {
   const canBranch = actions.onBranch !== undefined;
   // Whether failed replies offer Change model, which needs a picker to open.
   const canChooseModel = actions.onChooseModel !== undefined;
+  // Whether a reply that stopped short offers to run again from it.
+  const canRunAgain = actions.onRunAgain !== undefined;
   // Whether a queued message offers Stop and send, which only a chat's own does.
   const canSendQueued = actions.onSendQueued !== undefined;
   // Whether a queued message offers Undo Send, which only a chat's box takes.
@@ -667,6 +670,7 @@ function useStableActions(actions: TranscriptActions): TranscriptActions {
       waitingElsewhere: actions.waitingElsewhere,
       ...(canBranch && { onBranch }),
       ...(canChooseModel && { onChooseModel }),
+      ...(!canRunAgain && { onRunAgain: undefined }),
       ...(canSendQueued && { onSendQueued }),
       ...(canUndoSend && { onUndoSend }),
     }),
@@ -676,6 +680,7 @@ function useStableActions(actions: TranscriptActions): TranscriptActions {
       actions.waitingElsewhere,
       canBranch,
       canChooseModel,
+      canRunAgain,
       canSendQueued,
       canUndoSend,
       handlers,

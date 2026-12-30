@@ -1,7 +1,6 @@
-import { displayLocale } from "@/client/lib/display-locale";
-import { missedTimesWords } from "@/client/lib/schedule-times";
+import { missedTitle, stoppedTitle } from "@/client/lib/schedule-times";
 import { isSignInAccountType, SIGN_IN_ACCOUNT_NAMES } from "@/shared/notices";
-import { daysAhead, runTimeWords } from "@/shared/run-time-words";
+import { daysAhead } from "@/shared/run-time-words";
 import { APP_NAME, OUR_PROVIDER_CONFIG } from "@instrument-org/shared";
 import {
   nextRunTimes,
@@ -66,10 +65,10 @@ export function unfinishedRunWords(
     now: number;
   },
 ): string {
-  const stopped = `Stopped ${run.partway ? "partway " : ""}${runTimeWords(run.last, now, displayLocale, { inSentence: true })}`;
+  const stopped = stoppedTitle(run, now);
   switch (run.reason) {
     case "appClosed": {
-      const missed = `Didn’t run ${missedTimesWords(run, now)}`;
+      const missed = missedTitle(run, now);
       return isOnce
         ? `${missed}. It was only set for ${daysAhead(run.last, now) === 0 ? "today" : "that day"}.`
         : missed;
@@ -81,12 +80,10 @@ export function unfinishedRunWords(
       return `${stopped}. It ran into a problem.`;
     }
     case "otherComputer": {
-      return `Didn’t run ${missedTimesWords(run, now)} on ${computer}`;
+      return `${missedTitle(run, now)} on ${computer}`;
     }
     case "refused": {
-      const what = run.partway
-        ? stopped
-        : `Didn’t run ${missedTimesWords(run, now)}`;
+      const what = run.partway ? stopped : missedTitle(run, now);
       if (run.refusal === "sign-in") {
         return isSignedIn ? what : `${what}. ${signedOutWords(run.provider)}`;
       }

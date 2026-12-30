@@ -83,7 +83,6 @@ import { cn, commandKeyHeld, osConventions } from "@/client/lib/utils";
 import { NotificationsOffer } from "@/client/components/notifications-offer";
 import {
   PermissionAsksFoot,
-  useAsks,
   type PickedSend,
 } from "@/client/components/permission-asks";
 import {
@@ -667,7 +666,6 @@ export function ChatConversation({
   );
   const [isBoxEmpty, setIsBoxEmpty] = useState(true);
   const questionDock = useQuestionDock(id);
-  const hasOpenAsk = (useAsks(id)?.length ?? 0) > 0;
   // Read here too, so turning it off takes a standing suggestion away at once.
   const { data: preferences } = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
@@ -2492,8 +2490,11 @@ export function ChatConversation({
                                       handleRunAgain(modelURI);
                                     }}
                                     onRetry={handleRetry}
+                                    // A run the app closed on goes on from the
+                                    // bar's Continue.
                                     onRunAgain={
-                                      isLookingBack
+                                      isLookingBack ||
+                                      scheduleBar.state?.id === "cutOff"
                                         ? undefined
                                         : (options) => {
                                             handleRunAgain(undefined, options);
@@ -2608,7 +2609,7 @@ export function ChatConversation({
                   <ScheduleBar
                     bar={scheduleBar}
                     chatId={id}
-                    isHidden={hasOpenAsk || questionDock.docked.length > 0}
+                    hasQuestion={questionDock.docked.length > 0}
                     isWorking={isChatRunning || isRunningElsewhere}
                     onStop={stop}
                   />

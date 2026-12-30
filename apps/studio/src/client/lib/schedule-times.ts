@@ -122,7 +122,7 @@ export function skipLabel({
  * The run times missed, in a sentence: the one, or the first and the last of
  * several, by the clock where they share a day.
  */
-export function missedTimesWords(
+function missedTimesWords(
   { first, last }: { first: number; last: number },
   now: number,
 ): string {
@@ -141,6 +141,14 @@ export function missedTitle(
   now: number,
 ): string {
   return `Didn’t run ${missedTimesWords(missed, now)}`;
+}
+
+/** What a chat says of a run that stopped before it finished: "partway" where it had answered or used a tool. */
+export function stoppedTitle(
+  { last, partway }: { last: number; partway?: boolean },
+  now: number,
+): string {
+  return `Stopped ${partway ? "partway " : ""}${runTimeWords(last, now, displayLocale, { inSentence: true })}`;
 }
 
 /** What a chat says of the runs another computer missed, by how many. */

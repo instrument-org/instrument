@@ -1,3 +1,4 @@
+import { pageRequestAtom } from "@/client/atoms/page-requests";
 import { renderInBrowser } from "@/tests/render-browser";
 import {
   ChatIdSchema,
@@ -6,8 +7,8 @@ import {
   type TranscriptMessage,
   type UnfinishedRun,
 } from "@instrument-org/workspace/client";
-import { queryOptions } from "@tanstack/react-query";
-import { createStore } from "jotai";
+import { type QueryClient, queryOptions } from "@tanstack/react-query";
+import { createStore, getDefaultStore } from "jotai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -32,6 +33,8 @@ const GAME: Schedule = {
 };
 
 const state = vi.hoisted(() => ({
+  /** The cards the chat waits on the person with. */
+  asks: [] as unknown[],
   /** What the schedule's computer route answers. */
   computer: { here: true, name: "this computer" },
   /** The mutations called, by route. */
@@ -47,9 +50,12 @@ const state = vi.hoisted(() => ({
   unfinished: [] as unknown[],
 }));
 
-/** What a query route answers: the computer, login and preferences from `state`, the rest nothing. */
+/** What a query route answers: the cards, computer, login and preferences from `state`, the rest nothing. */
 function answerOf(route: string): unknown {
   switch (route) {
+    case "workspace.chats.live.asks": {
+      return state.asks;
+    }
     case "workspace.chats.computer": {
       return state.computer;
     }
@@ -96,11 +102,11 @@ vi.mock("./window/chat-list-query", () => ({
 const stop = vi.fn();
 
 function Bar({
-  isHidden,
+  hasQuestion,
   isWorking,
   messages,
 }: {
-  isHidden: boolean;
+  hasQuestion: boolean;
   isWorking: boolean;
   messages: readonly TranscriptMessage[];
 }) {
@@ -109,7 +115,7 @@ function Bar({
     <ScheduleBar
       bar={bar}
       chatId={CHAT}
-      isHidden={isHidden}
+      hasQuestion={hasQuestion}
       isWorking={isWorking}
       onStop={stop}
     />
@@ -117,13 +123,13 @@ function Bar({
 }
 
 function showBar({
-  isHidden = false,
+  hasQuestion = false,
   isWorking = false,
   messages = [],
   toasts = false,
   width = 640,
 }: {
-  isHidden?: boolean;
+  hasQuestion?: boolean;
   isWorking?: boolean;
   messages?: readonly TranscriptMessage[];
   toasts?: boolean;
@@ -132,10 +138,27 @@ function showBar({
   return renderInBrowser(
     <div style={{ paddingTop: 260, width }}>
       {toasts && <Toaster />}
-      <Bar isHidden={isHidden} isWorking={isWorking} messages={messages} />
+      <Bar
+        hasQuestion={hasQuestion}
+        isWorking={isWorking}
+        messages={messages}
+      />
     </div>,
     { store: createStore() },
   );
+}
+
+/** Once every query has answered and the bar has drawn what they said. */
+async function settled(queryClient: QueryClient) {
+  await expect
+    .poll(
+      () =>
+        queryClient.isFetching() === 0 && queryClient.getQueryData(["chats"]),
+    )
+    .toBeTruthy();
+  for (let frame = 0; frame < 5; frame += 1) {
+    await new Promise(requestAnimationFrame);
+  }
 }
 
 /** Only what the bar reads of a message: who sent it, when, and its first part. */
@@ -166,6 +189,7 @@ const names = () =>
 
 beforeEach(() => {
   stop.mockClear();
+  state.asks = [];
   state.called = [];
   state.changes = [];
   state.computer = { here: true, name: "this computer" };
@@ -199,6 +223,7 @@ describe("the next run", () => {
     expect(names()).toEqual([
       "Skip Thu, Jan 3, 2036",
       "Change Schedule…",
+      "All Scheduled Chats",
       "Stop Scheduling",
     ]);
     await userEvent.click(page.getByRole("menuitem", { name: /^Skip/ }));
@@ -240,6 +265,17 @@ describe("the next run", () => {
       .toEqual([{ kind: "move" }, { kind: "move", to: GAME.runsOn }]);
   });
 
+  it("opens the Scheduled chats page from its menu", async () => {
+    await showBar();
+    await openMenu();
+    await userEvent.click(
+      page.getByRole("menuitem", { name: "All Scheduled Chats" }),
+    );
+    expect(getDefaultStore().get(pageRequestAtom)).toEqual({
+      href: "/scheduled",
+    });
+  });
+
   it("keeps its buttons' names where only their icons fit", async () => {
     await showBar({ width: 340 });
     await expect.element(button("Run Now")).toBeVisible();
@@ -253,7 +289,7 @@ describe("a chat with nothing to show", () => {
   it("has no bar once the schedule has no run left", async () => {
     state.schedule = OVER;
     const { container, queryClient } = await showBar();
-    await expect.poll(() => queryClient.getQueryData(["chats"])).toBeDefined();
+    await settled(queryClient);
     expect(container.textContent).toBe("");
   });
 
@@ -267,9 +303,13 @@ describe("a chat with nothing to show", () => {
     await expect.element(button("Pause")).not.toBeInTheDocument();
   });
 
-  it("has no bar while a card is up in its place", async () => {
-    const { container, queryClient } = await showBar({ isHidden: true });
-    await expect.poll(() => queryClient.getQueryData(["chats"])).toBeDefined();
+  it.each([
+    ["a question", { hasQuestion: true }, []],
+    ["a permission card", {}, [{ id: "ask", kind: "folder" }]],
+  ])("has no bar while %s is up in its place", async (_, shown, asks) => {
+    state.asks = asks;
+    const { container, queryClient } = await showBar(shown);
+    await settled(queryClient);
     expect(container.textContent).toBe("");
   });
 });
@@ -280,7 +320,11 @@ it("says Paused with the schedule in words, and Resume resumes it", async () => 
   await expect.element(page.getByText("Paused", { exact: true })).toBeVisible();
   await expect.element(page.getByText("Once, Jan 3 at 9:00 AM")).toBeVisible();
   await openMenu();
-  expect(names()).toEqual(["Change Schedule…", "Stop Scheduling"]);
+  expect(names()).toEqual([
+    "Change Schedule…",
+    "All Scheduled Chats",
+    "Stop Scheduling",
+  ]);
   await userEvent.keyboard("{Escape}");
   await userEvent.click(button("Resume"));
   await expect.poll(() => state.changes).toEqual([{ kind: "resume" }]);
@@ -339,8 +383,66 @@ describe("the runs missed while the app was closed", () => {
     state.unfinished = [{ ...missed, progress: "starting" }];
     await showBar();
     await expect.element(page.getByText(/^Didn’t run/)).toBeVisible();
+    await expect.element(page.getByText("Waiting to run")).toBeVisible();
     await expect.element(button("Run Now")).toBeDisabled();
   });
+});
+
+describe("a run the app closed on", () => {
+  const cutOff: UnfinishedRun = {
+    chatId: CHAT,
+    first: today(0).getTime(),
+    last: today(0).getTime(),
+    partway: true,
+    reason: "cutOff",
+  };
+
+  it("says when it stopped, and only Continue carries it on", async () => {
+    state.unfinished = [cutOff];
+    await showBar();
+    await expect
+      .element(page.getByText("Stopped partway today at 12:00 AM"))
+      .toBeVisible();
+    await expect
+      .element(page.getByText("Instrument closed before it finished."))
+      .toBeVisible();
+    expect(button("Run Now").elements()).toEqual([]);
+    expect(state.called).toEqual([]);
+    await userEvent.click(button("Continue"));
+    await expect
+      .poll(() => state.called)
+      .toEqual(["workspace.chats.runMissed"]);
+  });
+
+  it("is continued once", async () => {
+    state.unfinished = [{ ...cutOff, progress: "starting" }];
+    await showBar();
+    await expect.element(page.getByText("Waiting to run")).toBeVisible();
+    await expect.element(button("Continue")).toBeDisabled();
+  });
+
+  it("stays up until the run asked for has its message in the chat", async () => {
+    state.unfinished = [{ ...cutOff, progress: "running" }];
+    const before = await showBar({ messages: [run(today(0))] });
+    await expect.element(button("Continue")).toBeDisabled();
+    await before.unmount();
+    await showBar({ messages: [run(today(0)), run(new Date(), 1)] });
+    await expect.element(page.getByText(/^Last one /)).toBeVisible();
+  });
+
+  it("gives way to the next run once it is over with a question", async () => {
+    state.unfinished = [{ ...cutOff, progress: "asking" }];
+    await showBar();
+    await expect.element(page.getByText(/^Last one /)).toBeVisible();
+  });
+});
+
+it("shows the next run after one that failed, which its reply says", async () => {
+  state.unfinished = [
+    { chatId: CHAT, first: 0, last: 0, reason: "failed" },
+  ] satisfies UnfinishedRun[];
+  await showBar();
+  await expect.element(page.getByText(/^Last one /)).toBeVisible();
 });
 
 describe("the runs another computer missed", () => {
@@ -401,7 +503,8 @@ describe("the offer to open at login", () => {
   ])("shows nothing once %s", async (_, { offered, openAtLogin }) => {
     state.openAtLogin = openAtLogin;
     state.preferences = { openAtLoginOffered: offered };
-    await showBar();
+    const { queryClient } = await showBar();
+    await settled(queryClient);
     await expect.element(button("Pause")).toBeVisible();
     await expect.element(page.getByText(OFFER)).not.toBeInTheDocument();
   });

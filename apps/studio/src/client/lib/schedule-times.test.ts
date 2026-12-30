@@ -13,6 +13,7 @@ import {
   runCaption,
   shortRunTime,
   skipLabel,
+  stoppedTitle,
   waitingCaption,
 } from "./schedule-times";
 
@@ -33,6 +34,15 @@ describe("missedTitle", () => {
     ["several over days", day(3, 8), day(6, 8), "Thursday to yesterday"],
   ])("says %s", (_case, first, last, when) => {
     expect(missedTitle({ first, last }, now)).toBe(`Didn’t run ${when}`);
+  });
+});
+
+describe("stoppedTitle", () => {
+  it.each([
+    ["partway", true, "Stopped partway today at 8:00 AM"],
+    ["before it did anything", undefined, "Stopped today at 8:00 AM"],
+  ])("says when a run stopped %s", (_case, partway, said) => {
+    expect(stoppedTitle({ last: dec7(8), partway }, now)).toBe(said);
   });
 });
 

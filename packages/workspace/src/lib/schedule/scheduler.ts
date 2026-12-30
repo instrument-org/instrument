@@ -7,6 +7,7 @@ import { type Schedule } from "../../schemas/schedule";
 import { type Stopper } from "../../schemas/stop-notice";
 import { type RunAtClose } from "./last-run";
 import { type RunVerdict } from "./run-verdict";
+import { type MemoryLevel } from "../page-lifetime";
 import { missedRuns, type MissedRuns } from "./missed-runs";
 import { lastRunTimeBetween, nextRunTimes, runTimes } from "./run-times";
 import { runTitle } from "./schedule-words";
@@ -22,6 +23,12 @@ const START_GAP_MS = ms("60 seconds");
 
 /** How long the start queue waits before reading memory, or a dark wake, again. */
 const RECHECK_MS = ms("30 seconds");
+
+/**
+ * How long memory may read low before runs start all the same: a small
+ * computer can read low all day, and one run a minute is a load it can take.
+ */
+const LOW_MEMORY_HOLD_MS = ms("10 minutes");
 
 /**
  * How long nothing starts after a launch or a sleep: the person may have
@@ -142,7 +149,7 @@ export interface SchedulerDeps {
   /** Every chat that has a schedule, read once at start. */
   listSchedules: () => Promise<ScheduledChat[]>;
   log: (message: string) => void;
-  memoryLow: () => Promise<boolean>;
+  memoryLevel: () => Promise<MemoryLevel>;
   /**
    * How a run under way as the app closed was left; none where the chat's
    * latest run is another, as where this one never got its message written.
@@ -215,7 +222,7 @@ interface Start {
  * stored rule, catches up the latest one missed within {@link CATCH_UP_MS}
  * while the app was open, leaves the ones missed while it was closed to the
  * person (`missedRuns`), and starts runs one at a time through a queue that
- * waits out low memory and a dark wake, waits {@link SYNC_WAIT_MS} after a
+ * waits out critical memory, low memory for {@link LOW_MEMORY_HOLD_MS} and a dark wake, waits {@link SYNC_WAIT_MS} after a
  * launch or a sleep and keeps {@link START_GAP_MS} between starts. A run time that comes while the
  * chat works here is skipped and named by its next run. One that comes while
  * another computer works in the chat stays owed until that turn is over.
@@ -503,6 +510,9 @@ export function createScheduler(deps: SchedulerDeps) {
       return;
     }
     draining = true;
+    /** Since when, on the monotonic clock, memory has read low at every look, and since when it has held the queue. */
+    let lowSince: number | undefined;
+    let heldSince: number | undefined;
     try {
       while (queue.length > 0 && !stopped) {
         noticeSleep();
@@ -513,9 +523,26 @@ export function createScheduler(deps: SchedulerDeps) {
           await wait(held);
           continue;
         }
-        if (await deps.memoryLow()) {
+        const memory = await deps.memoryLevel();
+        const now = performance.now();
+        lowSince = memory === "low" ? (lowSince ?? now) : undefined;
+        if (
+          memory === "critical" ||
+          (lowSince !== undefined && now - lowSince < LOW_MEMORY_HOLD_MS)
+        ) {
+          if (heldSince === undefined) {
+            deps.log(`Holding scheduled runs: memory is ${memory}`);
+            heldSince = now;
+          }
           await wait(RECHECK_MS);
           continue;
+        }
+        if (heldSince !== undefined) {
+          const minutes = Math.round((now - heldSince) / ms("1 minute"));
+          deps.log(
+            `Starting scheduled runs again after ${minutes} minutes: memory is ${memory}`,
+          );
+          heldSince = undefined;
         }
         const sinceLast = performance.now() - lastStartAt;
         if (sinceLast < START_GAP_MS) {

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type ChatId } from "../../schemas/chat-id";
 import { type DeviceId } from "../../schemas/device-id";
 import { type Schedule } from "../../schemas/schedule";
+import { type MemoryLevel } from "../page-lifetime";
 import { type RunAtClose } from "./last-run";
 import { type RunVerdict } from "./run-verdict";
 import {
@@ -60,7 +61,7 @@ function harness({
     /** When each chat last ran, a run started here included. */
     lastRunOver: new Map<ChatId, number>(),
     lastRunPart: undefined as ScheduledRunPart | undefined,
-    memoryLow: false,
+    memory: "normal" as MemoryLevel,
     runAtClose: "cutOff" as RunAtClose | undefined,
     trashing: new Set<ChatId>(),
     verdict: "done" as RunVerdict | undefined,
@@ -90,7 +91,7 @@ function harness({
     launchedAt,
     listSchedules: () => Promise.resolve(chats),
     log: () => undefined,
-    memoryLow: () => Promise.resolve(state.memoryLow),
+    memoryLevel: () => Promise.resolve(state.memory),
     missedRunsChanged: vi.fn(),
     notifyCutOffByClosing: vi.fn(),
     notifyNotStarted: vi.fn(),
@@ -253,13 +254,13 @@ describe("the scheduler", () => {
       const { runs, scheduler, state } = harness({
         chats: [{ chatId: NEWS, schedule: once, setAt: at("00:00:00") }],
       });
-      state.memoryLow = isQueued;
+      state.memory = isQueued ? "low" : "normal";
       await scheduler.start();
       if (isQueued) {
         await vi.advanceTimersByTimeAsync(60_000);
       }
       state.workingElsewhere.add(NEWS);
-      state.memoryLow = false;
+      state.memory = "normal";
       await vi.advanceTimersByTimeAsync(7 * 60_000);
       expect(runs()).toEqual([]);
       state.workingElsewhere.delete(NEWS);
@@ -283,11 +284,11 @@ describe("the scheduler", () => {
     await scheduler.start();
     expect(runs()).toEqual([]);
     state.darkWake = false;
-    state.memoryLow = true;
+    state.memory = "low";
     await scheduler.woke();
     await vi.advanceTimersByTimeAsync(5 * 60_000);
     expect(runs()).toEqual([]);
-    state.memoryLow = false;
+    state.memory = "normal";
     await vi.advanceTimersByTimeAsync(30_000);
     expect(runs().map((run) => run.chatId)).toEqual([NEWS]);
     await vi.advanceTimersByTimeAsync(59_000);
@@ -296,15 +297,43 @@ describe("the scheduler", () => {
     expect(runs().map((run) => run.chatId)).toEqual([NEWS, PRICES]);
   });
 
+  it("starts runs one a minute once memory has been low for 10 minutes, and none while it is critical", async () => {
+    vi.setSystemTime(at("08:00:10"));
+    const { deps, runs, scheduler, state } = harness({
+      chats: [
+        { chatId: NEWS, schedule: HOURLY, setAt: at("00:00:00") },
+        { chatId: PRICES, schedule: HOURLY, setAt: at("00:00:00") },
+      ],
+      lastRunDue: at("07:00:00"),
+    });
+    const log = vi.spyOn(deps, "log");
+    state.memory = "critical";
+    await scheduler.start();
+    await vi.advanceTimersByTimeAsync(15 * 60_000);
+    expect(runs()).toEqual([]);
+
+    state.memory = "low";
+    await vi.advanceTimersByTimeAsync(9 * 60_000);
+    expect(runs()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(runs().map((run) => run.chatId)).toEqual([NEWS]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(runs().map((run) => run.chatId)).toEqual([NEWS, PRICES]);
+    expect(log.mock.calls.flat()).toEqual([
+      "Holding scheduled runs: memory is critical",
+      "Starting scheduled runs again after 26 minutes: memory is low",
+    ]);
+  });
+
   it("leaves a queued run whose chat another computer began working in for that chat's next run time, naming each it skips once", async () => {
     vi.setSystemTime(at("08:00:10"));
     const { runs, scheduler, state } = harness({ lastRunDue: at("06:00:00") });
-    state.memoryLow = true;
+    state.memory = "critical";
     await scheduler.start();
     // The 9:00 comes while the 8:00 is still queued.
     await vi.advanceTimersByTimeAsync(60 * 60_000);
     state.workingElsewhere.add(NEWS);
-    state.memoryLow = false;
+    state.memory = "normal";
     await vi.advanceTimersByTimeAsync(2 * 60_000);
     expect(runs()).toEqual([]);
     state.workingElsewhere.delete(NEWS);
@@ -676,12 +705,12 @@ describe("the scheduler", () => {
       chats,
       lastRunDue: at("07:00:00"),
     });
-    state.memoryLow = true;
+    state.memory = "low";
     await scheduler.start();
     const elsewhere = { ...HOURLY, runsOn: "dev_3B8N6P2R" as DeviceId };
     chats[0] = { chatId: NEWS, schedule: elsewhere, setAt: Date.now() };
     await scheduler.scheduleChanged(NEWS);
-    state.memoryLow = false;
+    state.memory = "normal";
     await vi.advanceTimersByTimeAsync(60_000);
     expect(runs()).toEqual([]);
   });
@@ -918,11 +947,11 @@ describe("the scheduler", () => {
         launchedAt: at("08:20:00"),
       });
       await scheduler.start();
-      state.memoryLow = true;
+      state.memory = "low";
       await scheduler.runMissed([NEWS]);
       await scheduler.runNow(NEWS);
       await scheduler.settled(NEWS);
-      state.memoryLow = false;
+      state.memory = "normal";
       await vi.advanceTimersByTimeAsync(ms("2 minutes"));
       expect(runs()).toHaveLength(1);
     });
@@ -934,10 +963,10 @@ describe("the scheduler", () => {
       lastRunDue: at("07:00:00"),
       syncWaitMs: 30_000,
     });
-    state.memoryLow = true;
+    state.memory = "low";
     await scheduler.start();
     await vi.advanceTimersByTimeAsync(ms("3 minutes"));
-    state.memoryLow = false;
+    state.memory = "normal";
     vi.setSystemTime(at("08:40:00"));
     // Past the queue's next look, which comes before the scheduler's own.
     await vi.advanceTimersByTimeAsync(45_000);

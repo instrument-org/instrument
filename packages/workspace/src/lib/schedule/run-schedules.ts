@@ -124,12 +124,9 @@ function followedScheduler({
         )
       ).filter((chat) => chat !== undefined),
     log,
-    memoryLow: async () => {
-      const level = await services.browser
-        .memoryLevel?.()
-        .catch(() => "normal" as const);
-      return level !== undefined && level !== "normal";
-    },
+    memoryLevel: async () =>
+      (await services.browser.memoryLevel?.().catch(() => "normal" as const)) ??
+      "normal",
     missedRunsChanged: () => {
       publisher.publish("schedule.missedRuns", null);
     },

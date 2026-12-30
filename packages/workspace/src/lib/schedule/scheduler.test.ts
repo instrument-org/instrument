@@ -1093,6 +1093,52 @@ describe("the scheduler", () => {
       ]);
     });
 
+    describe("a run time that comes while a run asked for waits its turn", () => {
+      /** The 8:00 run of NEWS, come while the run asked for in place of its 7:00 one is held. */
+      async function heldAtEight() {
+        vi.setSystemTime(at("07:59:00"));
+        const made = harness({
+          lastRunDue: at("06:00:00"),
+          launchedAt: at("07:59:00"),
+        });
+        await made.scheduler.start();
+        made.state.memory = "critical";
+        await made.scheduler.runMissed([NEWS]);
+        await vi.advanceTimersByTimeAsync(ms("2 minutes"));
+        return made;
+      }
+
+      it("runs once the one asked for is skipped", async () => {
+        const { runs, scheduler, state } = await heldAtEight();
+        await scheduler.skipUnfinished([NEWS]);
+        state.memory = "normal";
+        await vi.advanceTimersByTimeAsync(ms("2 minutes"));
+        expect(runs()).toEqual([
+          expect.objectContaining({
+            by: "schedule",
+            due: "2026-12-07T13:00:00.000Z",
+          }),
+        ]);
+      });
+
+      it("is skipped once the one asked for starts, however soon that ends", async () => {
+        const { runs, scheduler, state } = await heldAtEight();
+        state.memory = "normal";
+        while (runs().length === 0) {
+          await vi.advanceTimersByTimeAsync(ms("1 second"));
+        }
+        await scheduler.settled(NEWS);
+        await vi.advanceTimersByTimeAsync(ms("30 minutes"));
+        expect(runs().map(({ by }) => by)).toEqual(["person"]);
+        await vi.advanceTimersByTimeAsync(ms("30 minutes"));
+        expect(runs()[1]).toMatchObject({
+          by: "schedule",
+          due: "2026-12-07T14:00:00.000Z",
+          skipped: ["2026-12-07T13:00:00.000Z"],
+        });
+      });
+    });
+
     it("drops a run asked for whose chat ran while it waited its turn", async () => {
       vi.setSystemTime(at("08:20:00"));
       const { runs, scheduler, state } = harness({

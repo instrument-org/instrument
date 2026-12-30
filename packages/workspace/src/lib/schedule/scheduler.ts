@@ -551,9 +551,14 @@ export function createScheduler(deps: SchedulerDeps) {
       }
       // Owed behind its own last run, one that takes longer than the time
       // between two would start again the moment it ends.
-      const hasRun =
-        running.has(chatId) || queue.some((start) => start.chatId === chatId);
-      if (!hasRun && (isWorking || (await isBusyElsewhere(chatId)))) {
+      const starts = queue.filter((start) => start.chatId === chatId);
+      const hasRun = running.has(chatId) || starts.some(({ asked }) => !asked);
+      // One the person asked for can be skipped or dropped before it starts,
+      // so this one stays owed until it does.
+      if (
+        !hasRun &&
+        (starts.length > 0 || isWorking || (await isBusyElsewhere(chatId)))
+      ) {
         looksAgain = true;
         continue;
       }
@@ -783,6 +788,10 @@ export function createScheduler(deps: SchedulerDeps) {
         // Not waited for: one that waits holds up none of the others.
         void begin(chatId, part, unfinished);
         lastStartAt = performance.now();
+        if (asked) {
+          // Takes the place of a run time owed behind it, however soon it ends.
+          void tick();
+        }
       }
     } finally {
       draining = false;

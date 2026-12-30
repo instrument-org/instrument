@@ -49,6 +49,7 @@ import { loadChatGPTAccounts } from "../model-access/chatgpt-account";
 import { startDeviceModels } from "../model-access/device-models";
 import { loadGrokAccounts } from "../model-access/grok-account";
 import { setFirstMediaModels } from "../model-access/media-model";
+import { findProjectFoldersWith } from "../chat/moved-project-folders";
 import { followMovesAhead } from "../follow-moves";
 import { loadModelCaches } from "../model-access/model-caches";
 import { loadModelRoutes } from "../model-access/model-routes";
@@ -192,16 +193,18 @@ export async function startInHost(): Promise<void> {
     loadAppSignIns(keyFiles),
     loadModelRoutes(storedModelRoutesFromMain(main), console),
   ]);
+  const services = servicesFromMain({
+    main,
+    modelCaches,
+    start,
+    state: mainState,
+  });
+  findProjectFoldersWith(services.files.pathOfFileId);
   const started = await startWorkspace({
     aiGatewayApp,
     launchedAt: start.launchedAt,
     places: workspacePlaces(),
-    services: servicesFromMain({
-      main,
-      modelCaches,
-      start,
-      state: mainState,
-    }),
+    services,
   });
   setHostContext(started);
   const { apps, models } = started.services;

@@ -521,13 +521,14 @@ const browserRows = {
  */
 export type FilesService = Pick<
   HostFiles,
-  "driveNames" | "ensureOutputFolderIcon" | "macAppAccess"
+  "driveNames" | "ensureOutputFolderIcon" | "macAppAccess" | "pathOfFileId"
 >;
 
 const filesRows = {
   driveNames: "call",
   ensureOutputFolderIcon: "call",
   macAppAccess: "call",
+  pathOfFileId: "call",
 } as const satisfies RowTable<FilesService>;
 
 /**
@@ -885,12 +886,13 @@ export type MainRowPath = RowPath<typeof MAIN_ROWS>;
  *   workspace package does not carry: the Instrument folder's artwork,
  *   bundled with main, Windows' drive names by the PowerShell lookup main's
  *   Open With shares, and the installed Mac apps by the Mac bridge's
- *   Launch Services lookup, the address and anonymous headers our API's
+ *   Launch Services lookup, where a moved folder is by its file id, asked as
+ *   main's viewers ask it, the address and anonymous headers our API's
  *   sign-in setup is asked with, and Claude Code's sign-ins, whether main
  *   has read them yet this launch, and their usage, read by running the
  *   copy of Claude Code main downloads. Nothing else
  *   holds it in main, and each is asked rarely: a window's first open, a
- *   listing of the drives, a setup guide's check, a sign-in, an account
+ *   listing of the drives, a project's folder gone from its path, a setup guide's check, a sign-in, an account
  *   check. A host without the app goes without them.
  */
 export type WhyInMain =
@@ -942,6 +944,7 @@ export const WHY_IN_MAIN = {
   "services.files.driveNames": "studio-code",
   "services.files.ensureOutputFolderIcon": "studio-code",
   "services.files.macAppAccess": "person",
+  "services.files.pathOfFileId": "studio-code",
   "services.hostSetup.installedApps": "studio-code",
   "services.hostSetup.proxyRoute": "electron",
   "services.hostSetup.startValues": "electron",

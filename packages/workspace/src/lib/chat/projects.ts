@@ -17,11 +17,15 @@ import { movePermissionPaths } from "../permissions/move-permission-paths";
 import { validateFolderName } from "../project-folder-name";
 import { forgetMovesAhead, noteMovesAhead } from "../rewrite-stored-paths";
 import { replaceTextFile } from "../rewrite-file";
-import { type SyncedStore } from "../synced-store/synced-store";
+import {
+  type SyncedStore,
+  SyncedStoreBehindError,
+} from "../synced-store/synced-store";
 import { utcStamp } from "../utc-stamp";
 import { workspacePlaces } from "../workspace-places";
 import { tellApp } from "../agent-news";
 import { report } from "../reporter";
+import { movedProjectFolders } from "./moved-project-folders";
 import {
   parseProjectFile,
   PROJECT_FILE_NAME,
@@ -211,8 +215,12 @@ export async function createProject(
  * under its own id, retired, with `legacyId` naming the project, as its
  * record does, so a chat filed under it reads as that project and no menu
  * offers it twice.
+ *
+ * A folder moved outside the app, as in Finder, is followed first
+ * (`followMovedFolders`).
  */
 export async function listProjects(): Promise<ListedProject[]> {
+  await followMovedFolders();
   const store = await projectsStore();
   const projects = await namedProjects(store);
   const aliases = [...projectAliases(projectRecords(store))].flatMap(
@@ -1060,7 +1068,8 @@ async function updateProjectNow(
 
 /**
  * Keeps each project, retired ones included, on its folders on this computer
- * after moves made in Files, `where` answering where a path is now.
+ * after moves, made in Files or outside the app, `where` answering where a
+ * path is now.
  *
  * A folder in the workspace is every computer's, so its record's `home`
  * follows it, and goes once the folder leaves the workspace. One that comes
@@ -1143,6 +1152,36 @@ export async function moveProjectFolders(
       }),
     );
   });
+}
+
+/** The look for moved folders under way, which every list asked for meanwhile waits on. */
+let followingMoved: Promise<void> | undefined;
+
+/**
+ * Keeps each project on its folders where they were moved outside the app,
+ * as `moveProjectFolders` does for a move made in Files. Nothing else kept
+ * by path follows, the folder rules and the chats' grants above all. A look
+ * that fails leaves the folders as not found, for the next to try again.
+ */
+async function followMovedFolders(): Promise<void> {
+  followingMoved ??= (async () => {
+    try {
+      const moved = await movedProjectFolders();
+      if (moved.size > 0) {
+        // Before the folder lists are written: where the records can't be
+        // yet, a list that went ahead would leave `home` on the old place.
+        await (await projectsStore()).caughtUp();
+        await moveProjectFolders((hostPath) => moved.get(hostPath) ?? hostPath);
+      }
+    } catch (error) {
+      if (!(error instanceof SyncedStoreBehindError)) {
+        report(error);
+      }
+    } finally {
+      followingMoved = undefined;
+    }
+  })();
+  await followingMoved;
 }
 
 /**

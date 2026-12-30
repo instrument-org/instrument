@@ -106,6 +106,7 @@
         "src/lib/chat/legacy-projects.ts",
         "src/lib/chat/live-computer-folder.ts",
         "src/lib/chat/locate-computer-path.ts",
+        "src/lib/chat/moved-project-folders.ts",
         "src/lib/chat/projects.ts",
         "src/lib/chat/restore-project-names.ts",
         // Only whether a path is there or is a folder, to word a refusal or
@@ -236,6 +237,9 @@
             },
             "src/lib/chat/grants.ts": {
               "setMadeFolderForwarder": "Set only in the bash worker, whose commands ask the host's thread for it."
+            },
+            "src/lib/chat/moved-project-folders.ts": {
+              "findProjectFoldersWith": "How this computer finds a folder by its id, which only the app can ask."
             },
             "src/lib/chat/turn-originals.ts": {
               "setOriginalForwarder": "Set only in the bash worker, whose commands ask the host's thread for it."

@@ -72,7 +72,7 @@ export function rememberReplaced(replaced: FileId, by: FileId): void {
 export async function whereFileMoved(
   file: string,
   {
-    pathOf = pathOfIdHere,
+    pathOf = pathOfFileIdHere,
     staysAwayMs = STAYS_AWAY_MS,
   }: { pathOf?: PathOfId; staysAwayMs?: number } = {},
 ): Promise<string | undefined> {
@@ -100,10 +100,20 @@ type PathOfId = (
   fileId: string,
 ) => Promise<string | undefined> | string | undefined;
 
-const pathOfIdHere: PathOfId = (folder, fileId) =>
-  process.platform === "win32"
-    ? pathOfWindowsFileId(folder, fileId)
-    : pathOfFileId(folder, fileId);
+/**
+ * Where the file or folder with an id is now, on the disk `folder` is on, as
+ * this system answers. Undefined for one in the Trash or deleted.
+ */
+export async function pathOfFileIdHere(
+  folder: string,
+  fileId: string,
+): Promise<string | undefined> {
+  const found =
+    process.platform === "win32"
+      ? pathOfWindowsFileId(folder, fileId)
+      : await pathOfFileId(folder, fileId);
+  return found === undefined || isInTrash(found) ? undefined : found;
+}
 
 /** Where the file with an id is, outside the Trash; `folder` is one on its disk, or was. */
 async function pathOfId(

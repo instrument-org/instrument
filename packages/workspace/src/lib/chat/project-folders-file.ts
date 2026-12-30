@@ -1,5 +1,6 @@
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import path from "node:path";
+import { z } from "zod";
 
 import { AbsolutePathSchema } from "../../schemas/paths";
 import {
@@ -16,8 +17,11 @@ import { workspaceMachineDir } from "../workspace-machine-dir";
  * `project-folders.json`, by the project's id, the primary folder first:
  *
  * ```json
- * { "projects": { "prj_…": { "folders": [{ "path": "/…", "addedAt": "…" }] } } }
+ * { "projects": { "prj_…": { "folders": [{ "path": "/…", "addedAt": "…", "id": { "fileId": "…", "created": "…" } }] } } }
  * ```
+ *
+ * `id` is what finds the folder once it is moved outside the app
+ * (`moved-project-folders.ts`), kept where the system can find one by it.
  *
  * A path names a folder on this computer only, so the file is never synced,
  * and it is apart from `permissions.json`, which Reset Permissions replaces
@@ -32,6 +36,16 @@ import { workspaceMachineDir } from "../workspace-machine-dir";
 
 /** A folder as the file has it, every field it holds kept. */
 type FolderEntry = JsonRecord & { path: string };
+
+/** Which folder on this computer's disks one is, whatever its path. */
+const FolderIdSchema = z.object({
+  /** When it was made, in nanoseconds since 1970. */
+  created: z.string().regex(/^-?\d+$/),
+  /** Its number on its disk, as text, since a Windows disk's are past what a JSON number holds exactly. */
+  fileId: z.string().regex(/^\d+$/),
+});
+
+export type FolderId = z.output<typeof FolderIdSchema>;
 
 /** The file's `projects`, by project id, each folder list as written. */
 type FolderLists = Record<string, FolderEntry[]>;
@@ -50,6 +64,42 @@ export async function readProjectFolders(
 ): Promise<Map<string, string[]>> {
   const read = await readJsonRecord(projectFoldersFileIn(machineDir));
   return pathsOf(read.kind === "read" ? folderListsOf(read.record) : {});
+}
+
+/** Every folder of a project's on this computer by its path, each with its id where one is kept. */
+export async function readProjectFolderIds(): Promise<
+  Map<string, FolderId | undefined>
+> {
+  const read = await readJsonRecord(
+    projectFoldersFileIn(workspaceMachineDir()),
+  );
+  const lists = read.kind === "read" ? folderListsOf(read.record) : {};
+  return new Map(
+    Object.values(lists)
+      .flat()
+      .map((folder) => [folder.path, FolderIdSchema.safeParse(folder.id).data]),
+  );
+}
+
+/** Keeps the id of the folder at each path in `ids`, in every project that lists it. */
+export async function noteProjectFolderIds(
+  ids: ReadonlyMap<string, FolderId>,
+): Promise<void> {
+  await updateJsonRecord(
+    projectFoldersFileIn(workspaceMachineDir()),
+    (record) =>
+      changedLists(record, (lists) =>
+        Object.fromEntries(
+          Object.entries(lists).map(([projectId, folders]) => [
+            projectId,
+            folders.map((folder) => {
+              const id = ids.get(folder.path);
+              return id ? { ...folder, id } : folder;
+            }),
+          ]),
+        ),
+      ),
+  );
 }
 
 /** {@link readProjectFolders} for a launch step that cannot wait. */

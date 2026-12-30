@@ -188,6 +188,7 @@ export function filesFromMain(main: FromMain): HostFiles {
     ...(has.macosPromptOnScreen && {
       macosPromptOnScreen: promptOnScreenFrom(nativeModulePath),
     }),
+    ...(has.pathOfFileId && { pathOfFileId: rows.pathOfFileId }),
     ...(has.requestDownload && {
       requestDownload: downloadRequest(downloader),
     }),

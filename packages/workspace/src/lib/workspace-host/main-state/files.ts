@@ -21,6 +21,7 @@ type FileFunctionName =
   | "isDataless"
   | "macAppAccess"
   | "macosPromptOnScreen"
+  | "pathOfFileId"
   | "requestDownload"
   | "resolveAlias";
 
@@ -90,6 +91,7 @@ export function filesStateOf({ files }: { files: HostFiles }): FilesState {
         isDataless: files.isDataless !== undefined,
         macAppAccess: files.macAppAccess !== undefined,
         macosPromptOnScreen: files.macosPromptOnScreen !== undefined,
+        pathOfFileId: files.pathOfFileId !== undefined,
         requestDownload: files.requestDownload !== undefined,
         resolveAlias: files.resolveAlias !== undefined,
       },

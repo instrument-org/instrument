@@ -26,6 +26,16 @@ export interface HostFiles {
    */
   finderEntries?: (folder: string) => Promise<FinderEntry[]>;
   /**
+   * Where the file or folder with an id (its inode number, or its file id on
+   * Windows) is now, on the disk `folder` is on: the disk's own answer, with no
+   * search. Undefined for one deleted or in the Trash, and on a disk that
+   * finds none by id. Absent on Linux, which has no way to ask.
+   */
+  pathOfFileId?: (
+    folder: string,
+    fileId: string,
+  ) => Promise<string | undefined>;
+  /**
    * Where a Finder alias leads, for the file browser to follow one as it
    * follows a symbolic link; undefined for a path that is not an alias.
    * Absent off macOS and in builds without the Mac module.

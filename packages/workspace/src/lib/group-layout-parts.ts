@@ -8,7 +8,9 @@ import { type SessionMessageDataPart } from "../schemas/session/message-data-par
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { sessionRole } from "./chat/children";
+import { ChatReads } from "./chat-reads";
 import { layoutChanges } from "./group-layout";
+import { thisDevice } from "./chat/asks";
 
 type Placed = Pick<
   SessionMessagePart.DataPart["metadata"],
@@ -20,10 +22,11 @@ type Placed = Pick<
  * works in, when it differs from the last layout the session's log has
  * (`sameLayout`), and what changed since that one. Nothing for a task's session,
  * for no read (no window answered), and for a first layout that is the chat
- * alone, which has nothing to say. Read from the chat's own records, so
- * earlier parts are never rewritten.
+ * alone, which has nothing to say. A last layout another computer wrote is of
+ * a window there, so this one's goes whole, with nothing changed since it.
+ * Read from the chat's own records, so earlier parts are never rewritten.
  */
-export function layoutParts({
+export async function layoutParts({
   chatId,
   history,
   read,
@@ -34,20 +37,20 @@ export function layoutParts({
   history: SessionMessage.WithParts[];
   /** What the window read, at the send or when the wake asked. */
   read: LayoutRead | undefined;
-}): SessionMessagePart.DataPart[] {
+}): Promise<SessionMessagePart.DataPart[]> {
   if (read === undefined || sessionRole(chatId, placed.sessionId) !== "chat") {
     return [];
   }
-  const before = lastLayout(history);
+  const last = lastLayout(history);
   const now = read.layout;
-  if (before === undefined ? isChatAlone(now) : sameLayout(before, now)) {
+  if (last === undefined ? isChatAlone(now) : sameLayout(last.layout, now)) {
     return [];
   }
   const metadata = () => ({ ...placed, id: StoreId.newPartId() });
   const changes =
-    before === undefined
+    last === undefined || !(await isWrittenHere(chatId, last.messageId))
       ? []
-      : layoutChanges(before, now, {
+      : layoutChanges(last.layout, now, {
           movedIn: read.movedIn,
           movedOut: read.movedOut,
         });
@@ -69,16 +72,32 @@ export function layoutParts({
   ];
 }
 
-/** The last layout a session's log has, newest message first. */
-function lastLayout(
-  history: readonly SessionMessage.WithParts[],
-): SessionMessageDataPart.GroupLayoutDataPart | undefined {
+/** Whether this computer wrote a message; one no log is known to hold is its own. */
+async function isWrittenHere(
+  chatId: ChatId,
+  messageId: StoreId.Message,
+): Promise<boolean> {
+  const writers = await ChatReads.writers({ chatId });
+  const here = thisDevice();
+  return (
+    ((writers.isOk() ? writers.value.get(messageId) : undefined) ?? here) ===
+    here
+  );
+}
+
+/** The last layout a session's log has and the message it is on, newest message first. */
+function lastLayout(history: readonly SessionMessage.WithParts[]):
+  | {
+      layout: SessionMessageDataPart.GroupLayoutDataPart;
+      messageId: StoreId.Message;
+    }
+  | undefined {
   for (const message of history.toReversed()) {
     const part = message.parts.findLast(
       (each) => each.type === "data-groupLayout",
     );
     if (part?.type === "data-groupLayout") {
-      return part.data;
+      return { layout: part.data, messageId: message.id };
     }
   }
   return undefined;

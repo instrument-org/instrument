@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MEMORY_FOLDER_NAME } from "../constants";
 import { MountedFolder } from "../schemas/mounted-folder";
@@ -44,13 +44,26 @@ import { homeDataLayout, workspaceLayout } from "./workspace-layout";
 import { nativeReachFor } from "./permissions/chat-rules";
 import { ruleRefusal } from "./permissions/rules-fs";
 import { reachOf, type Rules, rulesFor } from "./permissions/rules";
+import { daemonAnswering } from "../test/helpers/agent-browser-daemon";
 import { usePlaces } from "../test/helpers/use-places";
+import { AGENT_BROWSER_SOCKET_DIR } from "./agent-browser";
 import { toolFs } from "./tool-fs";
 import {
   buildBashFs,
   buildWorkspaceFsLayout,
   shellPath,
 } from "./workspace-fs-layout";
+
+/** The daemons' socket folder, apart from a running app's. */
+const { socketRoot } = vi.hoisted(() => ({
+  socketRoot: `/tmp/.app-data-rules-${process.pid}`,
+}));
+
+vi.mock(import("./agent-browser"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  AGENT_BROWSER_SOCKET_DIR: `${socketRoot}/1`,
+  AGENT_BROWSER_SOCKET_ROOT: socketRoot,
+}));
 
 /**
  * The app's own data, laid out as on a person's computer: this computer's
@@ -1389,3 +1402,59 @@ describe("the app's own data in a temp folder, which a link leads to", () => {
     },
   );
 });
+
+describe.skipIf(process.platform === "win32")(
+  "the agent-browser daemons' sockets",
+  () => {
+    const paths = homeShaped(".config");
+    beforeEach(() => {
+      useApp(paths);
+      usePlaces({ tempFolders: undefined });
+      return () => {
+        rmSync(socketRoot, { force: true, recursive: true });
+      };
+    });
+
+    it("are in a closed folder, there before a command could need it closed", async () => {
+      const layout = layoutUnder(paths, { dangerouslyAllowEveryFolder: true });
+      await buildBashFs(layout, { maxFileReadSize: 1024 });
+
+      const reach = nativeReachFor(layout.rules, layout);
+      expect(bwrapArgs(reach).join(" ")).toContain(
+        `--perms 0000 --tmpfs ${realpathSync(socketRoot)}`,
+      );
+      expect(
+        reachOf(layout.rules, `${socketRoot}/1/a.sock`, "read").level,
+      ).toBe("never");
+    });
+
+    it.runIf(seatbeltAvailable())(
+      "take no connection from a program on this Mac",
+      async () => {
+        await daemonAnswering("ses", (_request, socket) => {
+          socket.end("{}\n");
+        });
+        const layout = layoutUnder(paths, {});
+        const connect = (socket: string) => {
+          const spawned = wrapNativeCommand(
+            "/usr/bin/nc",
+            ["-U", "-w", "1", socket],
+            nativeReachFor(layout.rules, layout),
+          );
+          return execa(spawned.file, launchNative(spawned, { env: {} }).args, {
+            input: "{}\n",
+            reject: false,
+          });
+        };
+        for (const folder of [
+          AGENT_BROWSER_SOCKET_DIR,
+          realpathSync(AGENT_BROWSER_SOCKET_DIR),
+        ]) {
+          const result = await connect(path.join(folder, "ses.sock"));
+          expect(result.stdout).toBe("");
+          expect(result.exitCode).not.toBe(0);
+        }
+      },
+    );
+  },
+);

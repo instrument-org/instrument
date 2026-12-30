@@ -37,6 +37,7 @@ import {
   type WorkDir,
 } from "../schemas/paths";
 import { absolutePathJoin } from "./absolute-path-join";
+import { AGENT_BROWSER_SOCKET_ROOT } from "./agent-browser";
 import { VERSIONS_FOLDERS } from "./chat/versions-folder";
 import {
   canonicalizeThroughMissing,
@@ -198,6 +199,14 @@ export async function buildBashFs(
   },
 ): Promise<IFileSystem> {
   const { rules } = layout;
+  // bubblewrap closes only a folder that is there, and this one is otherwise
+  // made by the first `agent-browser` command, after a program could be
+  // running that would then see it.
+  if (process.platform !== "win32") {
+    await mkdir(AGENT_BROWSER_SOCKET_ROOT, { recursive: true }).catch(
+      () => undefined,
+    );
+  }
   const outsideFolder = (path: string, op: "read" | "write") => {
     const refusal = outsideFolderRefusal(layout, path, op);
     if (refusal) {
@@ -958,8 +967,9 @@ const DELETED_CHATS_CLOSED = 100;
  * The app's own data is closed to every command, and refused plainly: this
  * computer's folder (each workspace's keys, browser profiles and folder
  * rules, and the runtime folder), the workspace's `.instrument/`, its
- * records, `~/.instrument/`, and the updater's downloads in the caches
- * (`appUpdateCaches`). The workspace's own folder around that is
+ * records, `~/.instrument/`, the updater's downloads in the caches
+ * (`appUpdateCaches`), and the sockets of the `agent-browser` daemons, which
+ * run outside the sandbox (not on Windows, where they listen on a port). The workspace's own folder around that is
  * the person's, and follows their rules like any folder: once they picked
  * it, it is the output folder. In the app's own data only these open: every
  * chat's work folder, in `~/.instrument/work/`, which chats share as they
@@ -1005,6 +1015,7 @@ function layoutRules(
     workspaceData,
     homeDataLayout(given.home).dataDir,
     ...appUpdateCaches(given.home),
+    ...(process.platform === "win32" ? [] : [AGENT_BROWSER_SOCKET_ROOT]),
   ].map((path) => ({
     appData: true,
     ...(path === workspaceData && { workspaceData: true }),

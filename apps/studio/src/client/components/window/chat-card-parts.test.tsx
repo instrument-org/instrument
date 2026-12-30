@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { type AppOfSlug, AppsBySlug } from "./apps-by-slug";
 import {
+  cardAppsOf,
   type CardFile,
   cardFilesOf,
   cardLinksOf,
@@ -145,6 +146,53 @@ describe("cardWebsitesOf", () => {
     expect(
       namesOf(["example.com", "example.org"], ["https://www.example.com/menu"]),
     ).toEqual(["example.org"]);
+  });
+});
+
+describe("cardAppsOf", () => {
+  const appsWithAccounts = new AppsBySlug([
+    ...appsBySlug,
+    ["gmail", { ...app("Gmail", "https://gmail.com"), title: "Gmail (Work)" }],
+    [
+      "gmail-2",
+      { ...app("Gmail", "https://gmail.com"), title: "Gmail (Home)" },
+    ],
+  ]);
+  const namesOf = (apps: string[], sites: string[] = []) =>
+    cardAppsOf({
+      apps,
+      appsBySlug: appsWithAccounts,
+      links: [],
+      websites: cardWebsitesOf({
+        appsBySlug: appsWithAccounts,
+        links: [],
+        sites,
+      }),
+    }).map(({ name }) => name);
+
+  it("lists each account by its title, and once however it was connected", () => {
+    expect(namesOf(["gmail", "gmail-2", "gmail.api"])).toEqual([
+      "Gmail (Work)",
+      "Gmail (Home)",
+    ]);
+  });
+
+  it("leaves out an app whose website is listed, and one nothing names", () => {
+    expect(
+      namesOf(["youtube", "google-drive", "gone"], ["www.youtube.com"]),
+    ).toEqual(["Google Drive"]);
+  });
+
+  it("leaves out an app a link is listed from", () => {
+    const links = cardLinksOf({
+      apps: ["youtube"],
+      appsBySlug,
+      links: [link("https://youtube.com/watch?v=1")],
+      sites: [],
+    });
+    expect(
+      cardAppsOf({ apps: ["youtube"], appsBySlug, links, websites: [] }),
+    ).toEqual([]);
   });
 });
 

@@ -21,14 +21,11 @@ export type CardFile = Answer["made"][number] & {
   isSent: boolean;
 };
 
-/** An app the directory knows by its website, or a website by its own domain. */
-export interface CardPlace {
-  /** The app's slug, where the website is one's. */
-  app?: string;
-  /** The host its icon is read from. */
-  host: string;
-  name: string;
-}
+/** An app, by its slug, or a website that is no app's, by the host its icon is read from. */
+export type CardPlace = { name: string } & (
+  | { app: string }
+  | { app?: undefined; host: string }
+);
 
 /** A web page a reply linked to, and where it is. */
 export type CardLink = Answer["links"][number] & { place: CardPlace };
@@ -39,7 +36,7 @@ export type CardPart = { files: CardFile[]; id: string } & (
   | { isNamed: boolean; kind: "files" }
 );
 
-/** How many links or websites are listed before the rest wait behind Show more. */
+/** How many links, websites or apps are listed before the rest wait behind Show more. */
 const LISTED_FIRST = 5;
 /** With more files in no folder than this beside folders, they go under a name of their own. */
 const LOOSE_UNNAMED = 2;
@@ -121,6 +118,32 @@ export function cardWebsitesOf({
   ).filter(({ name }) => !linked.has(name));
 }
 
+/** The apps a chat used, each account once, without those a link or website is listed from. */
+export function cardAppsOf({
+  apps,
+  appsBySlug,
+  links,
+  websites,
+}: {
+  apps: readonly string[];
+  appsBySlug: AppsBySlug;
+  links: readonly CardLink[];
+  websites: readonly CardPlace[];
+}): CardPlace[] {
+  const listed = new Set(
+    [...links.map(({ place }) => place), ...websites].map(({ name }) => name),
+  );
+  return unique(
+    apps.flatMap((slug) => {
+      const app = appsBySlug.get(slug);
+      return app && !listed.has(app.name)
+        ? [{ app: slug, name: app.title ?? app.name }]
+        : [];
+    }),
+    ({ name }) => name,
+  );
+}
+
 function placeOfHost(host: string, appsBySlug: AppsBySlug): CardPlace {
   const bare = withoutWww(host);
   // docs.google.com is Google Docs before it is anything on google.com.
@@ -128,7 +151,7 @@ function placeOfHost(host: string, appsBySlug: AppsBySlug): CardPlace {
     .filter(([, each]) => isSiteOf(bare, each))
     .toSorted(([, a], [, b]) => (b.site?.length ?? 0) - (a.site?.length ?? 0));
   return app
-    ? { app: app[0], host: bare, name: app[1].name }
+    ? { app: app[0], name: app[1].name }
     : { host: bare, name: registrableDomainOf(bare) };
 }
 
@@ -215,16 +238,18 @@ export function documentCount(files: readonly CardFile[]): number {
   return files.filter((file) => !isFolderPath(file.path)).length;
 }
 
-/** What is in the card, in words: 7 files, 2 links, 1 website. */
+/** What is in the card, in words: 7 files, 2 links, 1 website, 3 apps. */
 export function cardCounts(
   files: readonly CardFile[],
   links: readonly CardLink[],
-  websites: readonly CardPlace[],
+  websites: readonly CardPlace[] = [],
+  apps: readonly CardPlace[] = [],
 ): string {
   return [
     howMany(documentCount(files), "file"),
     ...(links.length > 0 ? [howMany(links.length, "link")] : []),
     ...(websites.length > 0 ? [howMany(websites.length, "website")] : []),
+    ...(apps.length > 0 ? [howMany(apps.length, "app")] : []),
   ].join(", ");
 }
 

@@ -45,6 +45,7 @@ import { AppIcon } from "./app-icon";
 import { useAppsBySlug } from "./apps-by-slug";
 import { type CardNews, useCardNews } from "./chat-card-news";
 import {
+  cardAppsOf,
   cardCounts,
   type CardFile,
   cardFilesOf,
@@ -114,25 +115,28 @@ function useCardContents(chatId: ChatId) {
   });
   const appsBySlug = useAppsBySlug();
   const linked = data?.links ?? [];
+  const usedApps = holds?.apps ?? [];
   const sites = holds?.sites ?? [];
   const links = cardLinksOf({
-    apps: holds?.apps ?? [],
+    apps: usedApps,
     appsBySlug,
     links: linked,
     sites,
   });
+  const websites = cardWebsitesOf({ appsBySlug, links, sites });
   return {
+    apps: cardAppsOf({ apps: usedApps, appsBySlug, links, websites }),
     files: cardFilesOf(data),
     isLoaded: data !== undefined,
     linked,
     links,
-    websites: cardWebsitesOf({ appsBySlug, links, sites }),
+    websites,
   };
 }
 
 /**
- * The files, links and websites of a chat, at the top right of its conversation.
- * Folded, it is two counts, and for a few seconds what a reply just added.
+ * The files, links, websites and apps of a chat, at the top right of its conversation.
+ * Folded, it is how many files and links, and for a few seconds what a reply just added.
  * Open, it lists them: beside the conversation, which makes room, and over it
  * where the pane is too narrow for both. Positioned in the conversation's pane.
  */
@@ -144,7 +148,8 @@ export function ChatCard({
   /** Told as the open card comes to be beside the conversation, and as it no longer is. */
   onBesideChange: (isBeside: boolean) => void;
 }) {
-  const { files, isLoaded, linked, links, websites } = useCardContents(chatId);
+  const { apps, files, isLoaded, linked, links, websites } =
+    useCardContents(chatId);
   const news = useCardNews({ files, isLoaded, linked, links });
   const [isOpenBeside, setOpenBeside] = useAtom(isOpenAtom);
   const [isOpenOver, setOpenOver] = useState(false);
@@ -184,7 +189,7 @@ export function ChatCard({
     };
   }, [isOver]);
 
-  const counts = cardCounts(files, links, websites);
+  const counts = cardCounts(files, links, websites, apps);
   return (
     <>
       <div
@@ -231,7 +236,8 @@ export function ChatCard({
               {isOpen ? (
                 <>
                   <FilesIcon className="mr-1.5 size-3.5 shrink-0 text-muted-foreground" />
-                  <span className="truncate">{counts}</span>
+                  {/* Each list below has its own title, and all four counts are wider than the card. */}
+                  <span className="truncate">{cardCounts(files, links)}</span>
                   <CaretUpIcon className="ml-auto size-3 shrink-0 text-muted-foreground" />
                 </>
               ) : (
@@ -249,6 +255,7 @@ export function ChatCard({
           {isOpen && (
             <div className="flex min-h-0 scrollbar-thin flex-col overflow-y-auto scroll-fade-y px-2 pb-2">
               <CardLists
+                apps={apps}
                 chatId={chatId}
                 files={files}
                 links={links}
@@ -358,14 +365,16 @@ function Widening({
   );
 }
 
-/** The files, the pages the replies linked to, then the other websites the work reached. */
+/** The files, the pages the replies linked to, then the other websites the work reached and apps it used. */
 function CardLists({
+  apps,
   chatId,
   files,
   links,
   onLeave,
   websites,
 }: {
+  apps: CardPlace[];
   chatId: ChatId;
   files: CardFile[];
   links: CardLink[];
@@ -376,13 +385,19 @@ function CardLists({
   const parts = cardPartsOf(files);
   const open = partsOpenAtFirst(
     parts,
-    rowsOfList(links.length) + rowsOfList(websites.length),
+    rowsOfList(links.length) +
+      rowsOfList(websites.length) +
+      rowsOfList(apps.length),
   );
   // The parts the person turned from how they started.
   const [turned, setTurned] = useState<ReadonlySet<string>>(new Set<string>());
   return (
     <>
-      <List title={links.length + websites.length > 0 ? "Files" : undefined}>
+      <List
+        title={
+          links.length + websites.length + apps.length > 0 ? "Files" : undefined
+        }
+      >
         {parts.map((part) => (
           <Part
             chatId={chatId}
@@ -407,16 +422,25 @@ function CardLists({
       </LongList>
       <LongList title="Websites">
         {websites.map((place) => (
-          <div
-            className="flex h-6.5 shrink-0 items-center gap-2 px-2 text-[13px] text-foreground/70"
-            key={place.name}
-          >
-            <PlaceIcon place={place} />
-            <span className={NAME}>{place.name}</span>
-          </div>
+          <PlaceRow key={place.name} place={place} />
+        ))}
+      </LongList>
+      <LongList title="Apps">
+        {apps.map((place) => (
+          <PlaceRow key={place.name} place={place} />
         ))}
       </LongList>
     </>
+  );
+}
+
+/** A website or app by name, which opens nothing. */
+function PlaceRow({ place }: { place: CardPlace }) {
+  return (
+    <div className="flex h-6.5 shrink-0 items-center gap-2 px-2 text-[13px] text-foreground/70">
+      <PlaceIcon place={place} />
+      <span className={NAME}>{place.name}</span>
+    </div>
   );
 }
 

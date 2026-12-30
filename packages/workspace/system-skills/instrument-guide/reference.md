@@ -121,7 +121,7 @@ Experimental features anyone can turn on before they’re released.
 
 The sidebar lists this page only when a feature is in Labs, though a link opens it either way.
 
-- **Chat files**: Show the files, links and websites of each chat in a card beside it.
+- **Chat files**: Show the files, links, websites and apps of each chat in a card beside it.
 - **Chat times**: Show how long each chat in the sidebar has been working or waiting for you.
 - **Context ring**: A ring in the message box shows how much context a chat has used.
 - **Guides**: Guide pages can type each step into the message box.

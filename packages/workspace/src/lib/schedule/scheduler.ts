@@ -227,6 +227,8 @@ interface Start {
   part: ScheduledRunPart;
   /** The `setAt` of the schedule it came from: a start from one since changed is dropped. */
   setAt: number;
+  /** When to try one the person asked for again, on the monotonic clock, once its chat was found at work. */
+  triedAgainAt?: number;
 }
 
 /**
@@ -620,7 +622,38 @@ export function createScheduler(deps: SchedulerDeps) {
     }
   }
 
-  /** Starts what the queue holds, first in first out, one at a time. */
+  /** Whether a start's schedule has since changed, been paused or moved, or its chat is gone. */
+  function isOff({ asked, chatId, setAt }: Start) {
+    const chat = chats.get(chatId);
+    return (
+      !chat ||
+      chat.setAt !== setAt ||
+      chat.schedule.paused ||
+      deps.isTrashed(chatId) ||
+      (!asked && chat.schedule.runsOn !== deps.deviceId)
+    );
+  }
+
+  /** Whether anything of the chat's is under way, here or on another computer, as in one that can't be read may be. */
+  async function isBusy(chatId: ChatId) {
+    return (
+      (await deps.isWorking(chatId).catch(() => true)) ||
+      (await isBusyElsewhere(chatId))
+    );
+  }
+
+  /** The first start in the queue that isn't waiting to be tried again. */
+  function nextStart() {
+    return queue.find(
+      ({ triedAgainAt = Number.NEGATIVE_INFINITY }) =>
+        triedAgainAt <= performance.now(),
+    );
+  }
+
+  /**
+   * Starts what the queue holds, first in first out, one at a time; one the
+   * person asked for whose chat is at work lets the others by until it is over.
+   */
   async function drain() {
     if (draining) {
       return;
@@ -632,9 +665,13 @@ export function createScheduler(deps: SchedulerDeps) {
     try {
       while (queue.length > 0 && !stopped) {
         noticeSleep();
+        const next = nextStart();
+        if (!next) {
+          await wait(RECHECK_MS);
+          continue;
+        }
         // The wait is for changes made elsewhere, and the person is here.
-        const held =
-          queue[0]?.asked === true ? 0 : startsAfter - performance.now();
+        const held = next.asked ? 0 : startsAfter - performance.now();
         if (held > 0) {
           await wait(held);
           continue;
@@ -669,50 +706,54 @@ export function createScheduler(deps: SchedulerDeps) {
           await wait(RECHECK_MS);
           continue;
         }
-        const start = queue.shift();
+        const start = nextStart();
         if (!start) {
-          break;
+          continue;
         }
-        const unfinished = start.asked
+        const { asked, chatId, part } = start;
+        if (
+          asked &&
+          !isOff(start) &&
+          !running.has(chatId) &&
+          (await isBusy(chatId))
+        ) {
+          start.triedAgainAt = performance.now() + RECHECK_MS;
+          continue;
+        }
+        const index = queue.indexOf(start);
+        if (index === -1) {
+          continue;
+        }
+        queue.splice(index, 1);
+        if (start.triedAgainAt !== undefined) {
+          // What was read while its chat was at work says no run stopped.
+          forgetLastRun(chatId);
+        }
+        const unfinished = asked
           ? await unfinishedOf(start, await readSkipped())
           : undefined;
-        const chat = chats.get(start.chatId);
+        const chat = chats.get(chatId);
         if (
           !chat ||
-          chat.setAt !== start.setAt ||
-          chat.schedule.paused ||
-          deps.isTrashed(start.chatId) ||
-          (start.asked
-            ? // It ran while this waited its turn.
-              unfinished === undefined
-            : chat.schedule.runsOn !== deps.deviceId)
+          isOff(start) ||
+          // It ran while this waited its turn, or the person took it up.
+          (asked && !unfinished)
         ) {
           deps.unfinishedRunsChanged();
           continue;
         }
-        // One that can't be read may be working.
-        const isWorking = await deps.isWorking(start.chatId).catch(() => true);
-        // One the person asked for waits for another computer's turn as it
-        // starts.
-        if (
-          !start.asked &&
-          !running.has(start.chatId) &&
-          (isWorking || (await isBusyElsewhere(start.chatId)))
-        ) {
-          owe(chat, start.part);
+        if (!asked && !running.has(chatId) && (await isBusy(chatId))) {
+          owe(chat, part);
           deps.unfinishedRunsChanged();
           continue;
         }
-        if (isWorking || running.has(start.chatId)) {
-          skip(
-            chat,
-            start.asked || start.part.due === undefined ? [] : [start.part.due],
-          );
+        if (running.has(chatId)) {
+          skip(chat, part.due === undefined ? [] : [part.due]);
           deps.unfinishedRunsChanged();
           continue;
         }
         // Not waited for: one that waits holds up none of the others.
-        void begin(start.chatId, start.part, unfinished);
+        void begin(chatId, part, unfinished);
         lastStartAt = performance.now();
       }
     } finally {

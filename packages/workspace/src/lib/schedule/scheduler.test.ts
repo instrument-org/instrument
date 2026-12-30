@@ -108,7 +108,10 @@ function harness({
     lastRun: (chatId) =>
       Promise.resolve({
         over: state.lastRunOver.get(chatId) ?? lastRunDue,
-        stopped: state.stopped.get(chatId),
+        // As `lastScheduledRun` has it, a chat at work has no run that stopped.
+        stopped: state.working.has(chatId)
+          ? undefined
+          : state.stopped.get(chatId),
       }),
     lastRunPart: () => Promise.resolve(state.lastRunPart),
     launchedAt,
@@ -1107,6 +1110,33 @@ describe("the scheduler", () => {
     });
   });
 
+  it.each(["working", "workingElsewhere"] as const)(
+    "waits to start a run the person asked for while its chat is %s, and starts the others meanwhile",
+    async (where) => {
+      vi.setSystemTime(at("08:20:00"));
+      const { runs, scheduler, state } = harness({
+        chats: [NEWS, PRICES].map((chatId) => ({
+          chatId,
+          schedule: HOURLY,
+          setAt: at("00:00:00"),
+        })),
+        lastRunDue: at("07:00:00"),
+        launchedAt: at("08:20:00"),
+      });
+      await scheduler.start();
+      state.memory = "critical";
+      await scheduler.runMissed([NEWS, PRICES]);
+      state[where].add(NEWS);
+      state.memory = "normal";
+      await vi.advanceTimersByTimeAsync(ms("3 minutes"));
+      expect(runs().map(({ chatId }) => chatId)).toEqual([PRICES]);
+
+      state[where].delete(NEWS);
+      await vi.advanceTimersByTimeAsync(ms("1 minute"));
+      expect(runs().map(({ chatId }) => chatId)).toEqual([PRICES, NEWS]);
+    },
+  );
+
   describe("a run that stopped short", () => {
     const STOPPED = at("08:02:00");
     /** The 8:00 run, cut off at 8:02 as the app closed, and the app open again at 8:20. */
@@ -1154,6 +1184,27 @@ describe("the scheduler", () => {
           nudge: 1,
         }),
       ]);
+    });
+
+    it.each([
+      { nudges: [1], turn: "a turn of its own" },
+      { nudges: [], turn: "a reply to the person" },
+    ])("starts $nudges after $turn", async ({ nudges, turn }) => {
+      const { runs, scheduler, state } = await cutOff();
+      state.memory = "critical";
+      await scheduler.runMissed([NEWS]);
+      state.working.add(NEWS);
+      scheduler.wrote(NEWS);
+      if (turn === "a reply to the person") {
+        state.stopped.delete(NEWS);
+      }
+      state.memory = "normal";
+      await vi.advanceTimersByTimeAsync(ms("1 minute"));
+      // The list read meanwhile finds a chat at work, with no run that stopped.
+      expect(await scheduler.unfinishedRuns()).toEqual([]);
+      state.working.delete(NEWS);
+      await vi.advanceTimersByTimeAsync(ms("2 minutes"));
+      expect(runs().map(({ nudge }) => nudge)).toEqual(nudges);
     });
 
     it("starts over where it did nothing before it was refused", async () => {

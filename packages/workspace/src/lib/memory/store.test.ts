@@ -11,6 +11,7 @@ import { writeWorkspaceRecord } from "../../test/helpers/workspace-record";
 import {
   forgetMemories,
   forgetMemory,
+  listDeletedMemories,
   putBackMemories,
   listMemories,
   listMemoriesAtHand,
@@ -379,6 +380,114 @@ describe("memoryDigests", () => {
 
     await forgetMemory(dir, "one", { trash: STUB_TRASH });
     expect(memoryDigests(await listMemories(dir))).toEqual({ two: first.two });
+  });
+});
+
+describe("listDeletedMemories", () => {
+  const forget = (name: string, by?: "run") =>
+    forgetMemory(dir, name, { by, trash: STUB_TRASH });
+  const names = async () =>
+    (await listDeletedMemories(dir)).map(({ name }) => name);
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("names what the person deleted and when, newest first, a file they wrote by hand included", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime("2026-12-01T09:00:00Z");
+    await saveMemory(dir, { name: "roofer", text: "Your roofer is Dave." });
+    await fs.writeFile(path.join(dir, "My sizes.md"), "Shoes are a 9.\n");
+    vi.setSystemTime("2026-12-02T09:00:00Z");
+    await forget("roofer");
+    vi.setSystemTime("2026-12-03T09:00:00Z");
+    await forget("My sizes");
+
+    expect(await listDeletedMemories(dir)).toEqual([
+      // Just after the record it is given first, having none.
+      { at: new Date("2026-12-03T09:00:00.001Z"), name: "My sizes" },
+      { at: new Date("2026-12-02T09:00:00Z"), name: "roofer" },
+    ]);
+  });
+
+  it("leaves out what a run forgot by itself, and still has what the person deleted before a run saved and forgot it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime("2026-12-01T09:00:00Z");
+    await saveMemory(dir, { name: "best-call-time", text: "Mornings." });
+    await saveMemory(dir, { name: "roofer", text: "Your roofer is Dave." });
+    vi.setSystemTime("2026-12-02T09:00:00Z");
+    await forget("roofer");
+    vi.setSystemTime("2026-12-03T09:00:00Z");
+    await forget("best-call-time", "run");
+    await saveMemory(dir, {
+      by: "run",
+      name: "roofer",
+      text: "Your roofer is Dave.",
+    });
+    expect(await names()).toEqual([]);
+    vi.setSystemTime("2026-12-04T09:00:00Z");
+    await forget("roofer", "run");
+
+    expect(await listDeletedMemories(dir)).toEqual([
+      { at: new Date("2026-12-02T09:00:00Z"), name: "roofer" },
+    ]);
+  });
+
+  it.each([
+    {
+      back: () =>
+        saveMemory(dir, { name: "roofer", text: "Your roofer is Sam." }),
+      how: "is saved again under its name",
+    },
+    {
+      back: () =>
+        putBackMemories(dir, [{ at: 0, name: "roofer", putBack: "roofer" }], {
+          trash: {
+            putBack: () =>
+              fs.writeFile(path.join(dir, "roofer.md"), "Your roofer is Dave."),
+          },
+        }),
+      how: "comes back with Undo",
+    },
+  ])(
+    "drops a memory that $how, for good where a run forgets it later",
+    async ({ back }) => {
+      await saveMemory(dir, { name: "roofer", text: "Your roofer is Dave." });
+      await forget("roofer");
+      expect(await names()).toEqual(["roofer"]);
+
+      await back();
+      expect(await names()).toEqual([]);
+      await forget("roofer", "run");
+      expect(await names()).toEqual([]);
+    },
+  );
+
+  it("leaves out a name the person has since written a file under", async () => {
+    await saveMemory(dir, { name: "roofer", text: "Your roofer is Dave." });
+    await forget("roofer");
+    await fs.writeFile(path.join(dir, "roofer.md"), "Sam does the roof.\n");
+
+    expect(await names()).toEqual([]);
+  });
+
+  it("has what was deleted on another computer, on a build that says nothing of who did", async () => {
+    await saveMemory(dir, { name: "roofer", text: "Your roofer is Dave." });
+    await fs.rm(path.join(dir, "roofer.md"));
+    const at = new Date(Date.now() + 60_000);
+    const devicesDir = workspaceLayout(root).devicesDir;
+    await fs.mkdir(path.join(devicesDir, "dev_BBBBBBBB"), { recursive: true });
+    await fs.writeFile(
+      path.join(devicesDir, "dev_BBBBBBBB", "memory.jsonl"),
+      `${JSON.stringify({ at, device: "dev_BBBBBBBB", key: "roofer.md", seq: 0, t: "del" })}\n`,
+    );
+    const store = await heldStore("memory", {
+      device: workspacePlaces().deviceId,
+      rootDir: root,
+    });
+    await store.look();
+
+    expect(await listDeletedMemories(dir)).toEqual([{ at, name: "roofer" }]);
   });
 });
 

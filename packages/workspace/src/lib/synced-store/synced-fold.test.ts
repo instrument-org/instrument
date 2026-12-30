@@ -1,5 +1,6 @@
 import { isEqual } from "radashi";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { type DeviceId } from "../records/device-id";
 import { planDeliveries } from "../records/fake-sync";
@@ -100,6 +101,45 @@ describe("synced lines", () => {
     expect(parseSyncedLine(line)).toBeUndefined();
   });
 
+  it("reads as a delete on a build that does not know what made it", () => {
+    const [set, deleted] = recordsFor(
+      [
+        { by: "run", key: "k", t: "set", value: 1 },
+        { by: "run", key: "k", t: "del" },
+      ],
+      () => undefined,
+      DEVICE_A,
+      T0,
+      isEqual,
+    );
+    // What a line was held to before `by`.
+    const before = {
+      at: z.iso.datetime({ offset: true }),
+      device: z.string(),
+      key: z.string().min(1),
+      seq: z.number().int().nonnegative(),
+    };
+    const Before = z.discriminatedUnion("t", [
+      z.object({ t: z.literal("set"), ...before, value: z.unknown() }),
+      z.object({ t: z.literal("del"), ...before }),
+    ]);
+    const line = { at: new Date(T0).toISOString(), device: DEVICE_A, key: "k" };
+    const read = [set, deleted].map((record, seq) =>
+      Before.parse(
+        JSON.parse(record ? syncedLine({ ...record, seq }) : "null"),
+      ),
+    );
+    expect(read).toEqual([
+      { ...line, seq: 0, t: "set", value: 1 },
+      {
+        ...line,
+        at: new Date(T0 + 1).toISOString(),
+        seq: 1,
+        t: "del",
+      },
+    ]);
+  });
+
   it.each([
     ["bookmarks.jsonl", true],
     ["bookmarks 2.jsonl", true],
@@ -157,6 +197,40 @@ describe("SyncedFold", () => {
     expect(early.deletions()).toEqual(
       new Map([["app/x", new Date(T0 + 1000)]]),
     );
+  });
+
+  it("says what the person deleted, whatever a run did to it since and whatever order the files come in", () => {
+    const a = new Device(DEVICE_A);
+    const b = new Device(DEVICE_B);
+    a.write([{ key: "x", t: "set", value: 1 }], T0);
+    a.write([{ key: "y", t: "set", value: 1 }], T0);
+    a.write([{ key: "z", t: "set", value: 1 }], T0);
+    a.write([{ key: "x", t: "del" }], T0 + 1000);
+    b.receive(a.file, a.bytes);
+    b.write([{ by: "run", key: "x", t: "set", value: 2 }], T0 + 2000);
+    b.write([{ by: "run", key: "x", t: "del" }], T0 + 3000);
+    b.write([{ by: "run", key: "y", t: "del" }], T0 + 3000);
+    b.write([{ key: "z", t: "del" }], T0 + 4000);
+
+    for (const order of [
+      [a, b],
+      [b, a],
+    ]) {
+      const reader = new SyncedFold();
+      for (const { bytes, file } of order) {
+        reader.add(file, bytes);
+      }
+      expect(reader.entries()).toEqual(new Map());
+      expect(reader.deletedByPerson()).toEqual(
+        new Map([
+          ["x", new Date(T0 + 1000)],
+          ["z", new Date(T0 + 4000)],
+        ]),
+      );
+    }
+
+    b.write([{ key: "x", t: "set", value: 3 }], T0 + 5000);
+    expect([...b.fold.deletedByPerson().keys()]).toEqual(["z"]);
   });
 
   it("writes nothing for a change that changes nothing", () => {

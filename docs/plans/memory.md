@@ -18,7 +18,7 @@ Why files and not rows: the surveyed harnesses that have memory at all keep it a
 
 ## The agent's side
 
-The conversation's agent has no tool that writes a file's contents, on purpose, so memory is a command in its shell rather than a file it edits: `memory list`, `memory save <name>` with the text on stdin through a quoted heredoc (or as one quoted argument), `memory show <name>`, `memory forget <name>`. Saving to a name that exists replaces what it held and says `Replaced` rather than `Saved`. The command names the chat it ran in on what it saves.
+The conversation's agent has no tool that writes a file's contents, on purpose, so memory is a command in its shell rather than a file it edits: `memory list`, `memory save <name>` with the text on stdin through a quoted heredoc (or as one quoted argument), `memory show <name>`, `memory forget <name>`. Saving to a name that exists replaces what it held and says `Replaced` rather than `Saved`. The command names the chat it ran in on what it saves. In a scheduled run with nothing typed since it began, `memory list` also names the memories the user deleted, each with when, and says not to save one again unless they said it again since; an ordinary chat never sees them.
 
 The prompt's Memory section says what to keep, when to save it (in the same reply, said in a few words), the slug and the second-person sentence, replacement under the same name, and the do-not-save list. It also names `memory` as a command in the bash tool and shows the save riding in the same command as a `task new`, both for the reason below. `SESSION_CONTEXT_VERSION` moved to 28 so chats with a stored baseline get the section.
 

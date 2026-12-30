@@ -57,6 +57,11 @@ export interface SyncedStore {
   close(): void;
   /** When a key was last deleted, on any device, whether or not it was set again since. */
   deletedAt(key: string): Date | undefined;
+  /**
+   * When the person deleted each key they have not set again since, on any
+   * device, whatever a scheduled run did to it by itself after.
+   */
+  deletedByPerson(): Map<string, Date>;
   /** When each key under `prefix` that was ever deleted last was, on any device, whether or not it was set again since. */
   deletions(prefix?: string): Map<string, Date>;
   /** Every key that has a value, under `prefix` when one is given. */
@@ -101,6 +106,7 @@ export interface SyncedStoreOptions {
   devicesDir: string;
   /** What the store is, and its file's name. */
   domain: SyncedDomain;
+  /** The clock, read at each change, so one set after the store opened counts. */
   now?: () => number;
   onError?: (error: unknown) => void;
   platform?: NodeJS.Platform;
@@ -143,7 +149,7 @@ export async function openSyncedStore({
   device,
   devicesDir,
   domain,
-  now = Date.now,
+  now = () => Date.now(),
   onError = () => undefined,
   platform = process.platform,
   settleMs,
@@ -371,6 +377,7 @@ export async function openSyncedStore({
       listeners.clear();
     },
     deletedAt: (key) => fold.deletedAt(key),
+    deletedByPerson: () => fold.deletedByPerson(),
     deletions: (prefix) => fold.deletions(prefix),
     entries: (prefix) => fold.entries(prefix),
     exclusive: (run) => {

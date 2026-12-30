@@ -15,6 +15,7 @@ import { chatIdNamedBy } from "@instrument-org/shared";
 
 import { workspacePlaces } from "../workspace-places";
 import { type WorkspaceTrash } from "../workspace-trash";
+import { type ChangeMaker } from "../synced-store/synced-record";
 import {
   FILE_EXTENSION,
   isMemoryFileName,
@@ -26,6 +27,7 @@ import {
 } from "./memory-files";
 import {
   type MemoryRecord,
+  readDeletedByPerson,
   readMemoryRecords,
   writeMemoryRecords,
 } from "./memory-records";
@@ -107,9 +109,15 @@ export async function forgetMemories(
   dir: AbsolutePath,
   names: readonly string[],
   {
+    by,
     onForgotten,
     trash,
-  }: { onForgotten?: (name: string) => void; trash: WorkspaceTrash },
+  }: {
+    /** What forgets them where it is not the person. */
+    by?: ChangeMaker;
+    onForgotten?: (name: string) => void;
+    trash: WorkspaceTrash;
+  },
 ): Promise<ForgottenMemory[]> {
   const found = await Promise.all(names.map((name) => readMemory(dir, name)));
   const memories = found.flatMap((memory) => (memory ? [memory] : []));
@@ -127,9 +135,11 @@ export async function forgetMemories(
   );
   await writeMemoryRecords(
     dir,
-    forgotten.map((memory) => ({
-      fileName: `${memory.name}${FILE_EXTENSION}`,
-      gone: true as const,
+    forgotten.map(({ at, chat, name }) => ({
+      by,
+      fileName: `${name}${FILE_EXTENSION}`,
+      gone: true,
+      record: { ...(chat ? { chat } : {}), updated: utcStamp(new Date(at)) },
     })),
   );
   publisher.publish("memory.changed", null);
@@ -194,10 +204,32 @@ export async function putBackMemories(
 export async function forgetMemory(
   dir: AbsolutePath,
   name: string,
-  { trash }: { trash: WorkspaceTrash },
+  options: { by?: ChangeMaker; trash: WorkspaceTrash },
 ): Promise<Memory | undefined> {
-  const [memory] = await forgetMemories(dir, [name], { trash });
+  const [memory] = await forgetMemories(dir, [name], options);
   return memory;
+}
+
+/**
+ * The memories the person deleted, newest first: each one's name and when,
+ * which is all that is stored of it. A name with a file in the folder is a
+ * memory again and not here.
+ */
+export async function listDeletedMemories(
+  dir: AbsolutePath,
+): Promise<{ at: Date; name: string }[]> {
+  const [deleted, fileNames] = await Promise.all([
+    readDeletedByPerson(dir),
+    memoryFileNames(dir),
+  ]);
+  const there = new Set(fileNames);
+  return [...deleted]
+    .filter(([fileName]) => isMemoryFileName(fileName) && !there.has(fileName))
+    .map(([fileName, at]) => ({
+      at,
+      name: fileName.slice(0, -FILE_EXTENSION.length),
+    }))
+    .sort((a, b) => b.at.getTime() - a.at.getTime());
 }
 
 /**
@@ -316,7 +348,18 @@ export async function readMemory(
  */
 export async function saveMemory(
   dir: AbsolutePath,
-  { chat, name, text }: { chat?: Memory["chat"]; name: string; text: string },
+  {
+    by,
+    chat,
+    name,
+    text,
+  }: {
+    /** What saves it where it is not the person's asking. */
+    by?: ChangeMaker;
+    chat?: Memory["chat"];
+    name: string;
+    text: string;
+  },
 ): Promise<{ memory: Memory; replaced: boolean }> {
   const fileName = fileNamed(name);
   if (!fileName) {
@@ -352,6 +395,7 @@ export async function saveMemory(
   });
   await writeMemoryRecords(dir, [
     {
+      by,
       fileName,
       record: { ...(chat ? { chat } : {}), updated: utcStamp(new Date(at)) },
     },

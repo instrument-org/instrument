@@ -105,6 +105,28 @@ export async function lastScheduledRunPart(
 }
 
 /**
+ * Whether the chat is at work on a scheduled run with nothing typed in it
+ * since the run began, so what it does is its own doing and not something
+ * the person just asked for. No, where the records can't be read.
+ */
+export async function isRunAlone(chatId: ChatId): Promise<boolean> {
+  const sessionId = sessionOfChat(chatId);
+  if (!sessionId) {
+    return false;
+  }
+  const messages = await ChatReads.transcript({ chatId, sessionId });
+  if (messages.isErr()) {
+    return false;
+  }
+  const isRun = ({ parts }: (typeof messages.value)[number]) =>
+    parts.some(({ type }) => type === "data-scheduledRun");
+  const latest = messages.value.findLast(
+    (each) => each.role === "user" && (isRun(each) || isTypedByUser(each)),
+  );
+  return latest !== undefined && isRun(latest);
+}
+
+/**
  * How the app's closing left a scheduled run: `answered` where the person
  * has written in the chat since, `cutOff` partway through a reply or before
  * its first, or `ended` where its last reply is whole.

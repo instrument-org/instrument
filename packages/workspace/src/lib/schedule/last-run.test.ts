@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { type SessionMessage } from "../../schemas/session/message";
+import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { StoreId } from "../../schemas/store-id";
 import { ensureChat } from "../chat/chat-records";
 import { ChatWrites } from "../chat-writes";
 import {
+  isRunAlone,
   lastScheduledRunDue,
   lastScheduledRunOver,
   lastScheduledRunPart,
@@ -25,6 +27,10 @@ function userMessage(
           timeZone: string;
         };
         type: "data-scheduledRun";
+      }
+    | {
+        data: SessionMessageDataPart.JobEventDataPart;
+        type: "data-jobEvent";
       }
     | { state: "done"; text: string; type: "text" },
 ): SessionMessage.WithParts {
@@ -140,6 +146,53 @@ describe("lastScheduledRunOver", () => {
       )
     )._unsafeUnwrap();
     expect(await lastScheduledRunOver(chatId)).toBe(finishedAt.getTime());
+  });
+});
+
+describe("isRunAlone", () => {
+  it("is so from a run's start until the person types, a command's end in between included", async () => {
+    const sessionId = StoreId.newSessionId();
+    const chatId = await ensureChat(sessionId, "Morning news");
+    const words = { state: "done", text: "Every day", type: "text" } as const;
+    const add = async (part: Parameters<typeof userMessage>[1]) => {
+      (
+        await ChatWrites.saveMessageWithParts(
+          userMessage(sessionId, part),
+          chatId,
+        )
+      )._unsafeUnwrap();
+      return isRunAlone(chatId);
+    };
+    expect(await isRunAlone(chatId)).toBe(false);
+    expect(await add(words)).toBe(false);
+    expect(
+      await add({
+        data: {
+          by: "schedule",
+          due: DUE,
+          name: "Morning news",
+          timeZone: "America/New_York",
+        },
+        type: "data-scheduledRun",
+      }),
+    ).toBe(true);
+    expect(
+      await add({
+        data: {
+          events: [
+            {
+              command: "sleep 1",
+              durationMs: 1000,
+              id: "bg_1",
+              logFilePath: "bg_1.log",
+              status: "exited",
+            },
+          ],
+        },
+        type: "data-jobEvent",
+      }),
+    ).toBe(true);
+    expect(await add(words)).toBe(false);
   });
 });
 

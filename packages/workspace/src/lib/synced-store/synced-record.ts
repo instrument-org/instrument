@@ -28,6 +28,11 @@ const DateSchema = z.iso
 
 const envelope = {
   at: DateSchema,
+  /**
+   * What made the change where it was not the person (`ChangeMaker`): any
+   * word, so a line a newer build marked with another reads as marked too.
+   */
+  by: z.string().optional(),
   /** The device whose file holds the line. */
   device: DeviceIdSchema,
   key: z.string().min(1),
@@ -45,13 +50,16 @@ const SyncedRecordSchema = z
 
 export type SyncedRecord = z.output<typeof SyncedRecordSchema>;
 
+/** What makes a change the person did not ask for: a scheduled run, by itself. */
+export type ChangeMaker = "run";
+
 /**
  * One change a store is asked for: a key set to a value, or deleted. `at`,
  * in ms, is for a change made before it reached the store (an import), which
  * is written as of then and outranked by anything newer; left out, the
- * change is made now.
+ * change is made now. `by` is left out for the person's own change.
  */
-export type SyncedOp = { at?: number; key: string } & (
+export type SyncedOp = { at?: number; by?: ChangeMaker; key: string } & (
   | { t: "del" }
   | { t: "set"; value: unknown }
 );
@@ -158,10 +166,16 @@ export function recordsFor(
       continue;
     }
     const at = new Date(op.at ?? Math.max(now, since));
+    const change = {
+      at,
+      ...(op.by === undefined ? {} : { by: op.by }),
+      device,
+      key: op.key,
+    };
     const record: Unsequenced<SyncedRecord> =
       op.t === "set"
-        ? { at, device, key: op.key, t: "set", value: op.value }
-        : { at, device, key: op.key, t: "del" };
+        ? { ...change, t: "set", value: op.value }
+        : { ...change, t: "del" };
     made.set(op.key, record);
     records.push(record);
   }

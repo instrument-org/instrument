@@ -43,8 +43,16 @@ const CallSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("settled") }),
   /** Takes in what the workspace folder has of one chat, by the purges as they are now. */
   z.object({ chat: z.string(), op: z.literal("lookAt") }),
-  /** Takes a chat with a `removing/` note out of the workspace folder for good; answers a `Removed`. */
-  z.object({ chat: z.string(), op: z.literal("removeForGood") }),
+  /**
+   * Takes a chat with a `removing/` note out of the workspace folder for good;
+   * answers a `Removed`. With `toTrash`, what only the workspace folder has of
+   * it is put in the local copy first.
+   */
+  z.object({
+    chat: z.string(),
+    op: z.literal("removeForGood"),
+    toTrash: z.boolean(),
+  }),
 ]);
 export type CopierCall = z.output<typeof CallSchema>;
 

@@ -2251,7 +2251,7 @@ describe("a chat being removed for good", () => {
       }
       return rm(target, options);
     });
-    await expect(client.removeForGood(CHAT)).rejects.toThrow();
+    await expect(client.removeForGood(CHAT, false)).rejects.toThrow();
     // Before anything of the chat went, for the other computers.
     expect(isPurgeSent).toBe(true);
     expect(fs.existsSync(dataDir("chats", CHAT, theirs))).toBe(true);
@@ -2259,7 +2259,7 @@ describe("a chat being removed for good", () => {
     await vi.waitFor(() => {
       expect(connects()).toBe(2);
     });
-    expect(await client.removeForGood(CHAT)).toBe("gone");
+    expect(await client.removeForGood(CHAT, false)).toBe("gone");
     expect(fs.existsSync(dataDir("chats", CHAT))).toBe(false);
   });
 
@@ -2270,9 +2270,9 @@ describe("a chat being removed for good", () => {
     const newer = logLine(1).replace(DEVICE_A, DEVICE_B);
     fs.appendFileSync(dataDir("chats", CHAT, theirs), newer);
     evicted.add(dataDir("chats", CHAT, theirs));
-    expect(await client.removeForGood(CHAT)).toBe("later");
+    expect(await client.removeForGood(CHAT, false)).toBe("later");
     evicted.clear();
-    expect(await client.removeForGood(CHAT)).toBe("changed");
+    expect(await client.removeForGood(CHAT, false)).toBe("changed");
     expect(read(dataDir("chats", CHAT, theirs))).toBe(theirLine + newer);
     expect(read(dataDir("chats", CHAT, own))).toBe(logLine(0));
   });
@@ -2284,13 +2284,13 @@ describe("a chat being removed for good", () => {
     const workspace = path.dirname(dataDir());
     const away = path.join(dir.path, "elsewhere");
     fs.renameSync(workspace, away);
-    expect(await client.removeForGood(CHAT)).toBe("later");
+    expect(await client.removeForGood(CHAT, false)).toBe("later");
     fs.mkdirSync(dataDir("chats"), { recursive: true });
-    expect(await client.removeForGood(CHAT)).toBe("later");
+    expect(await client.removeForGood(CHAT, false)).toBe("later");
 
     fs.rmSync(workspace, { recursive: true });
     fs.renameSync(away, workspace);
-    expect(await client.removeForGood(CHAT)).toBe("gone");
+    expect(await client.removeForGood(CHAT, false)).toBe("gone");
     expect(fs.existsSync(dataDir("chats", CHAT))).toBe(false);
   });
 
@@ -2299,7 +2299,7 @@ describe("a chat being removed for good", () => {
     const { client } = copierAndClient();
     await client.settled();
     write(path.join(local().devicesDir, DEVICE_A, "purged.jsonl"), '{"t":"s');
-    expect(await client.removeForGood(CHAT)).toBe("gone");
+    expect(await client.removeForGood(CHAT, false)).toBe("gone");
   });
 });
 

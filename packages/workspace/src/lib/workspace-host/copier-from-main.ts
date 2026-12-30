@@ -134,8 +134,8 @@ class CopierFromMain implements RecordsCopier {
     return this.#copier.ownReady(file, waitMs);
   }
 
-  removeForGood(chat: string): Promise<Removed> {
-    return this.#copier.removeForGood(chat);
+  removeForGood(chat: string, toTrash: boolean): Promise<Removed> {
+    return this.#copier.removeForGood(chat, toTrash);
   }
 
   settled(): Promise<void> {

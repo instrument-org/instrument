@@ -87,8 +87,12 @@ export interface RecordsCopier extends DevicesCopy {
   onHeldChats(listener: (chats: readonly string[]) => void): () => void;
   /** Hears each status the copier says; answers the stop. */
   onStatus(listener: (status: CopyStatus) => void): () => void;
-  /** Takes a chat with a `removing/` note out of the workspace folder for good. */
-  removeForGood(chat: string): Promise<Removed>;
+  /**
+   * Takes a chat with a `removing/` note out of the workspace folder for good.
+   * With `toTrash`, what only the workspace folder has of it is put in the
+   * local copy first, which goes to the Trash.
+   */
+  removeForGood(chat: string, toTrash: boolean): Promise<Removed>;
   /** Answers once the copier has nothing waiting; for tests. */
   settled(): Promise<void>;
 }
@@ -309,9 +313,9 @@ export class CopierClient implements RecordsCopier {
   }
 
   /** Takes a chat with a `removing/` note out of the workspace folder for good. */
-  async removeForGood(chat: string): Promise<Removed> {
+  async removeForGood(chat: string, toTrash: boolean): Promise<Removed> {
     const answer = await this.#call(
-      { chat, op: "removeForGood" },
+      { chat, op: "removeForGood", toTrash },
       this.#callWaitMs,
     );
     return RemovedSchema.catch("later").parse(answer);

@@ -666,7 +666,7 @@ export interface CopierService {
   chatFiles(signal: AbortSignal): Promise<AsyncIterable<string[]>>;
   ownReady(file: string, waitMs: number): Promise<void>;
   /** Takes a chat being removed out of the workspace folder for good (`removeForGood`). */
-  removeForGood(chat: string): Promise<Removed>;
+  removeForGood(chat: string, toTrash: boolean): Promise<Removed>;
   /** Answers once the copier has nothing waiting; for tests. */
   settled(): Promise<void>;
   /** The copier's status as it last said it, where it has, then each it says. */

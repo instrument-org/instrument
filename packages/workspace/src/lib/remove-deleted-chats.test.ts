@@ -715,4 +715,37 @@ describe("a chat that cannot be read", () => {
     expect(await listInvalidChatFolders(services.workspace)).toEqual([]);
     expect(await purged()).toBe(0);
   });
+
+  it("goes to the Trash with what only the workspace folder has of it", async () => {
+    const name = "2026-10-20-refused";
+    const files = {
+      "attachments/plan.png": "a picture",
+      "chat.db": "the conversation",
+    };
+    for (const [file, contents] of Object.entries(files)) {
+      await fs.mkdir(path.dirname(inDir(FOLDER, name, file)), {
+        recursive: true,
+      });
+      await fs.writeFile(inDir(FOLDER, name, file), contents);
+    }
+    await installedRecordsCopier()?.lookAt(name);
+    expect(await listInvalidChatFolders(services.workspace)).toMatchObject([
+      { name },
+    ]);
+    const inTrash: Record<string, string> = {};
+    services.trash.move = async (item) => {
+      for (const file of Object.keys(files)) {
+        inTrash[file] = await fs.readFile(path.join(item, file), "utf8");
+      }
+      await fs.rm(item, { recursive: true });
+      return null;
+    };
+
+    (
+      await trashInvalidChatFolder(services.workspace, name, services)
+    )._unsafeUnwrap();
+
+    expect(inTrash).toEqual(files);
+    await expect(fs.stat(inDir(FOLDER, name))).rejects.toThrow("ENOENT");
+  });
 });

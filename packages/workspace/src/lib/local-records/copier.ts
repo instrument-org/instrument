@@ -391,13 +391,16 @@ export function runCopier(
    * host removes. What this computer purged is sent before anything goes, so no
    * other computer finds the chat gone with nothing saying why.
    */
-  const removeForGood = async (chat: string): Promise<Removed> => {
+  const removeForGood = async (
+    chat: string,
+    toTrash: boolean,
+  ): Promise<Removed> => {
     await devices.sendChanged({ atOnce: true });
     if (!(await devices.isSent(ownPurges))) {
       return "later";
     }
     await chats.finishInterruptedMoves();
-    const removed = await chats.removeForGood(chat);
+    const removed = await chats.removeForGood(chat, { toTrash });
     if (removed === "gone") {
       for (const dir of [
         local.arrivingDir,
@@ -443,7 +446,7 @@ export function runCopier(
         await chats.takeInGroup(call.chat);
         return undefined;
       case "removeForGood":
-        return removeForGood(call.chat);
+        return removeForGood(call.chat, call.toTrash);
       case "settled":
         await started;
         // A chat whose removal waited on a download is taken out once it is here.

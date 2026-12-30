@@ -793,7 +793,11 @@ export class RecordsCopy implements DevicesCopy {
           keptOwn.set(file, position);
         }
       }
-      whole &&= await this.#keepLeftovers(group, new Set(names));
+      whole &&= await this.#keepLeftovers(
+        group,
+        new Set(names),
+        this.#keptDir(),
+      );
       if (!whole) {
         return false;
       }
@@ -821,9 +825,15 @@ export class RecordsCopy implements DevicesCopy {
    * the group still there, since what the line says may keep it: another
    * device's is taken in by the next look, and what another build of this
    * device's wrote is set aside here now, which only sending does otherwise.
-   * Anything else in the group's folder goes with it, unread.
+   * Anything else in the group's folder goes with it, unread, but for one
+   * going to the Trash (`toTrash`): all the local copy lacks is put in it
+   * first, for the Trash to have, or `later` where some of that is still to
+   * download.
    */
-  removeForGood(group: string): Promise<Removed> {
+  removeForGood(
+    group: string,
+    { toTrash }: { toTrash: boolean },
+  ): Promise<Removed> {
     return this.#enqueue(async () => {
       if (this.#gate.isShut) {
         return "later";
@@ -875,6 +885,18 @@ export class RecordsCopy implements DevicesCopy {
           return "changed";
         }
       }
+      if (toTrash && isListed) {
+        const local = path.join(this.localDir, group);
+        const here = (await exists(local)) ? await entriesUnder(local) : [];
+        const whole = await this.#keepLeftovers(
+          group,
+          new Set(here.map(({ name }) => name)),
+          this.localDir,
+        );
+        if (!whole) {
+          return "later";
+        }
+      }
       await this.#inFolder(dir, () =>
         fs.promises.rm(dir, { force: true, recursive: true }),
       );
@@ -923,8 +945,8 @@ export class RecordsCopy implements DevicesCopy {
   }
 
   /**
-   * Copies into what `removeGroup` keeps every entry of a group's folder in
-   * the workspace folder that is not one of `listed` (a system file, a
+   * Copies into `keptDir` every entry of a group's folder in the workspace
+   * folder that is not one of `listed` (a system file, a
    * link, a file of no kind), so removing the folder deletes nothing a
    * person put there; a link is copied as a link, and a temporary file is
    * left to go. Answers false where one is kept by name only, whose
@@ -933,6 +955,7 @@ export class RecordsCopy implements DevicesCopy {
   async #keepLeftovers(
     group: string,
     listed: ReadonlySet<string>,
+    keptDir: string,
   ): Promise<boolean> {
     const dir = this.folderPath(group);
     const entries = await this.#inFolder(dir, () => entriesUnder(dir));
@@ -943,7 +966,7 @@ export class RecordsCopy implements DevicesCopy {
       }
       const file = path.posix.join(group, name);
       const from = this.folderPath(file);
-      const to = path.join(this.#keptDir(), file);
+      const to = path.join(keptDir, file);
       if (link) {
         const target = await this.#inFolder(from, () =>
           fs.promises.readlink(from),

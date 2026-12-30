@@ -94,7 +94,7 @@ export function copierServiceOf(copier: () => CopierClient): CopierService {
         ),
       ),
     ownReady: (file, waitMs) => copier().ownReady(file, waitMs),
-    removeForGood: (chat) => copier().removeForGood(chat),
+    removeForGood: (chat, toTrash) => copier().removeForGood(chat, toTrash),
     settled: () => copier().settled(),
     statuses: (signal) =>
       Promise.resolve(

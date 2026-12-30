@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-30T22:17:23.000Z",
-  "entriesHash": "4676b96865d52975",
+  "revision": "2026-12-30T22:20:45.000Z",
+  "entriesHash": "56f9cd05339dea39",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -16061,7 +16061,7 @@
       "interfaces": [],
       "home": "https://www.goodrx.com",
       "signIn": "https://www.goodrx.com/signin",
-      "category": "life",
+      "category": "health",
       "tier": "listed",
       "examples": [
         "Which medications have I saved?",
@@ -27805,7 +27805,7 @@
       "authMethods": [],
       "interfaces": [],
       "home": "https://cloud.ouraring.com",
-      "category": "life",
+      "category": "health",
       "tier": "listed",
       "rank": 30,
       "examples": [
@@ -43570,7 +43570,7 @@
       "interfaces": [],
       "home": "https://healthmate.withings.com",
       "signIn": "https://account.withings.com/new_workflow/login",
-      "category": "life",
+      "category": "health",
       "aliases": [
         "health mate"
       ],

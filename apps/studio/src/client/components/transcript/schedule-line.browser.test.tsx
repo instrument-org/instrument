@@ -42,10 +42,8 @@ const state = vi.hoisted(() => ({
   called: [] as string[],
   /** What each change to the schedule asked for. */
   changes: [] as unknown[],
-  /** How many runs the other computer missed. */
-  missedElsewhere: 0,
-  /** The chats that missed a run while the app was closed. */
-  missed: [] as unknown[],
+  /** The scheduled chats with a run that didn't finish. */
+  unfinished: [] as unknown[],
   /** Whether the system opens the app at login. */
   openAtLogin: true,
   /** The machine preferences, as the live route has them. */
@@ -59,11 +57,8 @@ function answerOf(route: string): unknown {
     case "workspace.chats.computer": {
       return state.computer;
     }
-    case "workspace.chats.missedElsewhere": {
-      return { missed: state.missedElsewhere };
-    }
-    case "workspace.chats.live.missedRuns": {
-      return state.missed;
+    case "workspace.chats.live.unfinishedRuns": {
+      return state.unfinished;
     }
     case "preferences.openAtLogin": {
       return state.openAtLogin;
@@ -125,8 +120,7 @@ beforeEach(() => {
   state.called = [];
   state.changes = [];
   state.computer = { here: true, name: "this computer" };
-  state.missed = [];
-  state.missedElsewhere = 0;
+  state.unfinished = [];
   state.openAtLogin = true;
   state.preferences = { openAtLoginOffered: false };
   state.schedule = GAME;
@@ -226,7 +220,12 @@ describe("the waiting bubble", () => {
 describe("the runs missed while the app was closed", () => {
   const SAID = "Didn’t run Fri, Jan 3, 2020 at 9:00 AM. Instrument was closed.";
   const at = new Date(2020, 0, 3, 9).getTime();
-  const missed = { chatId: CHAT, first: at, isStarting: false, last: at };
+  const missed = {
+    chatId: CHAT,
+    first: at,
+    last: at,
+    reason: "appClosed",
+  };
 
   it("shows for a one-off whose only run was missed, and Run Now runs it", async () => {
     state.schedule = {
@@ -237,7 +236,7 @@ describe("the runs missed while the app was closed", () => {
         start: "2020-01-03T09:00:00",
       },
     };
-    state.missed = [missed];
+    state.unfinished = [missed];
     await showLine();
     await expect.element(page.getByText(SAID)).toBeVisible();
     await userEvent.click(page.getByRole("button", { name: "Run Now" }));
@@ -247,7 +246,7 @@ describe("the runs missed while the app was closed", () => {
   });
 
   it("stands above the next run, with no Run Now while its run waits to start", async () => {
-    state.missed = [{ ...missed, isStarting: true }];
+    state.unfinished = [{ ...missed, progress: "starting" }];
     await showLine();
     const line = page.getByText(SAID);
     const bubble = page.getByRole("button", { name: "vs. Tampa Bay" });
@@ -263,9 +262,17 @@ describe("the runs missed while the app was closed", () => {
 });
 
 describe("the runs another computer missed", () => {
+  const missed = (runs: number) => ({
+    chatId: CHAT,
+    first: 0,
+    last: 0,
+    missed: runs,
+    reason: "otherComputer",
+  });
+
   it("are counted in one line, with Move here", async () => {
     state.computer = { here: false, name: "Studio Mac" };
-    state.missedElsewhere = 4;
+    state.unfinished = [missed(4)];
     await showLine();
     await expect
       .element(page.getByText("Studio Mac missed the last 4 runs"))
@@ -276,7 +283,7 @@ describe("the runs another computer missed", () => {
 
   it("offer to run here where the schedule has no run left to move", async () => {
     state.computer = { here: false, name: "Studio Mac" };
-    state.missedElsewhere = 1;
+    state.unfinished = [missed(1)];
     state.schedule = {
       ...GAME,
       rule: {

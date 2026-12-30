@@ -57,6 +57,7 @@ export function tabIdentityOf(
     case "extensions":
     case "memory":
     case "projects":
+    case "scheduled":
     case "skills": {
       return second === undefined ? first : undefined;
     }

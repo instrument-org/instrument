@@ -32,7 +32,7 @@ vi.mock("@/client/rpc/client", async () => ({
       query: (route) =>
         route === "missedRuns.live.offer"
           ? state.offer
-          : route === "workspace.chats.live.missedRuns"
+          : route === "workspace.chats.live.unfinishedRuns"
             ? state.missed
             : undefined,
     },
@@ -49,8 +49,8 @@ vi.mock("./chat-list-query", () => ({
 const missed = (chatId: string, last = NOW - 2 * HOUR_MS) => ({
   chatId,
   first: last,
-  isStarting: false,
   last,
+  reason: "appClosed",
 });
 
 async function show() {

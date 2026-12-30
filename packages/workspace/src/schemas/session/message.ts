@@ -169,6 +169,8 @@ export namespace SessionMessage {
       classification: ClassificationSchema,
       kind: z.literal("unknown"),
       message: z.string(),
+      /** The turn never started: the chat has no model, or its model or the connection it is on isn't there. */
+      noModel: z.literal(true).optional(),
     }),
     z.object({
       /** The error's `cause` chain, as `describeErrorCause` says it. */

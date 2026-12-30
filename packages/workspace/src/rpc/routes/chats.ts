@@ -65,17 +65,19 @@ import {
 import { chatRow, ChatRowSchema } from "../../lib/chat/chat-row";
 import { liveChatRows, refreshChatRow } from "../../lib/chat/live-chat-list";
 import { retitleChat } from "../../lib/chat/retitle";
+import { changesTo } from "../../lib/live-changes";
 import {
   changeChatSchedule,
   keepScheduleStop,
   ScheduleChangeSchema,
 } from "../../lib/schedule/change-schedule";
 import {
-  chatsWithMissedRuns,
   runMissedRuns,
-  runsMissedElsewhere,
   runScheduledChatNow,
+  skipUnfinishedRuns,
+  unfinishedRuns,
 } from "../../lib/schedule/run-schedules";
+import { UnfinishedRunSchema } from "../../lib/schedule/unfinished-run";
 import { ScheduleSchema } from "../../schemas/schedule";
 import { TaskStatusKindSchema, taskStatus } from "../../lib/chat/task-status";
 import { answerQuestionAsk, declineSignInAsk } from "../../lib/chat/drive-asks";
@@ -677,47 +679,36 @@ const runScheduleNowRoute = base
   }));
 
 /**
- * The scheduled chats that missed a run while the app was closed and have had
- * none since, each with the first and the last run time missed, read again as
- * they run and their schedules change.
+ * The scheduled chats with a run that didn't finish, at most one each: missed,
+ * cut off, failed or refused, with where the run asked for since stands
+ * (`UnfinishedRun`). Read again as they run, are skipped on any computer, and
+ * their schedules change.
  */
-const liveMissedRunsRoute = base
-  .output(
-    eventIterator(
-      z.array(
-        z.object({
-          chatId: ChatIdSchema,
-          first: z.number(),
-          isStarting: z.boolean(),
-          last: z.number(),
-          reason: z.literal("appClosed"),
-        }),
-      ),
-    ),
-  )
+const liveUnfinishedRunsRoute = base
+  .output(eventIterator(z.array(UnfinishedRunSchema)))
   .handler(async function* ({ signal }) {
     yield* distinct(
       liveRead({
-        changes: [publisher.subscribe("schedule.missedRuns", { signal })],
-        read: () => chatsWithMissedRuns(),
+        changes: [
+          publisher.subscribe("schedule.unfinishedRuns", { signal }),
+          changesTo("dismissal.changed", signal),
+        ],
+        read: () => unfinishedRuns(),
       }),
     );
   });
 
-/** The person's yes to running what these chats missed while the app was closed, one run each. */
+/** The person's yes to running what these chats didn't finish, one run each, one after another. */
 const runMissedRoute = base
   .input(z.object({ ids: z.array(ChatIdSchema) }))
   .output(z.void())
   .handler(({ input }) => runMissedRuns(input.ids));
 
-/** How many runs the other computer a chat's schedule runs on has missed since the chat last ran (`runsMissedElsewhere`). */
-const missedElsewhereRoute = base
-  .input(z.object({ id: ChatIdSchema }))
-  .output(z.object({ missed: z.number() }))
-  .handler(async ({ input }) => {
-    const chatId = resolveChat(input.id);
-    return { missed: chatId ? await runsMissedElsewhere(chatId) : 0 };
-  });
+/** The person's no to it: these chats wait on them no more, and run at their next times. */
+const skipUnfinishedRoute = base
+  .input(z.object({ ids: z.array(ChatIdSchema) }))
+  .output(z.void())
+  .handler(({ input }) => skipUnfinishedRuns(input.ids));
 
 /**
  * A computer a chat's records name by its device: whether it is this one, and
@@ -1710,7 +1701,6 @@ export const chats = {
     asks: liveAsksRoute,
     cardEdits: liveCardEditsRoute,
     deletions: liveDeletionsRoute,
-    missedRuns: liveMissedRunsRoute,
     nextMessages: liveNextMessagesRoute,
     signIn: liveSignInRoute,
     rows: liveChatRowsRoute,
@@ -1719,13 +1709,14 @@ export const chats = {
     ticks: liveTicksRoute,
     turnElsewhere: turnElsewhereRoutes.liveTurnElsewhere,
     undoOffer: liveUndoOfferRoute,
+    unfinishedRuns: liveUnfinishedRunsRoute,
     untoldEdits: liveUntoldEditsRoute,
   },
   changeSchedule: changeScheduleRoute,
-  missedElsewhere: missedElsewhereRoute,
   runMissed: runMissedRoute,
   runScheduleNow: runScheduleNowRoute,
   scheduledModels: scheduledModelsRoute,
+  skipUnfinished: skipUnfinishedRoute,
   computer: computerRoute,
   ofSession: chatOfSessionRoute,
   read: readChatRoute,

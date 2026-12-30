@@ -57,7 +57,6 @@ import {
   noteTypedPage,
   useBrowserStartPages,
 } from "@/client/hooks/use-browser-history";
-import { useNow } from "@/client/hooks/use-now";
 import { useRecentFiles } from "@/client/hooks/use-recent-files";
 import { useWindowPlaces } from "@/client/hooks/use-open-target";
 import {
@@ -83,7 +82,6 @@ import { WINDOW_CARD_GAP, windowCardTop } from "@/shared/constants";
 import {
   type BrowserTargetId,
   type ChatId,
-  type Schedule,
 } from "@instrument-org/workspace/client";
 import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
@@ -96,7 +94,7 @@ import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
 import { XIcon } from "@phosphor-icons/react/X";
-import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { atom, useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -135,11 +133,8 @@ import {
 } from "./bookmark-menu";
 import { bookmarkName, hostOf } from "./bookmark-edits";
 import { chatListOptions } from "./chat-list-query";
-import {
-  comingRuns,
-  shortRunTime,
-  waitingCaption,
-} from "@/client/lib/schedule-times";
+import { shortRunTime, waitingCaption } from "@/client/lib/schedule-times";
+import { useOtherComputers, useScheduledChats } from "./scheduled-chats";
 import { type RowDensity, sidePanelRowDensityAtom } from "./chat-list-view";
 import { RecentChatRow } from "./chats-mark";
 import {
@@ -1646,38 +1641,14 @@ function useListedChats() {
 /** How many scheduled chats the panel lists until all are asked for. */
 const SCHEDULED_SHOWN = 4;
 
-/** How often the scheduled rows read the clock again, so "Tomorrow" moves on. */
-const SCHEDULED_CLOCK_MS = 60_000;
-
 /**
  * The chats whose schedule has a run left, soonest first, and the ones the
  * panel's Scheduled section shows, which its Chats section leaves out.
  */
 function useScheduledRows(group: string) {
-  const { data } = useQuery({
-    ...chatListOptions(),
-    select: (list) => list.filter((chat) => chat.schedule && !chat.archived),
-  });
   const isAll = useAtomValue(sidePanelScheduledWholeAtom(group));
   const isFolded = useAtomValue(keptFoldedSectionsAtom).includes("scheduled");
-  const now = useNow(SCHEDULED_CLOCK_MS);
-  const scheduled = (data ?? [])
-    .flatMap((chat) => {
-      const { schedule } = chat;
-      if (!schedule) {
-        return [];
-      }
-      const runs = comingRuns(schedule.rule, now, 2);
-      const [next] = runs;
-      return next === undefined
-        ? []
-        : [{ chat, isLast: runs.length === 1, next, schedule }];
-    })
-    .sort(
-      (a, b) =>
-        (a.schedule.paused ? Infinity : a.next) -
-        (b.schedule.paused ? Infinity : b.next),
-    );
+  const { now, scheduled } = useScheduledChats();
   return {
     now,
     scheduled,
@@ -1715,21 +1686,7 @@ function ScheduledSection({
   const runNow = useMutation(
     rpcClient.workspace.chats.runScheduleNow.mutationOptions(),
   );
-  const devices = [
-    ...new Set(scheduled.map(({ schedule }) => schedule.runsOn)),
-  ];
-  const computers = useQueries({
-    queries: devices.map((device) =>
-      rpcClient.workspace.chats.computer.queryOptions({
-        input: { device },
-      }),
-    ),
-  });
-  /** The computer the schedule runs on, when it is another one. */
-  const elsewhere = (schedule: Schedule) => {
-    const computer = computers[devices.indexOf(schedule.runsOn)]?.data;
-    return computer?.here === false ? computer.name : undefined;
-  };
+  const elsewhere = useOtherComputers(scheduled.map((row) => row.schedule));
   if (scheduled.length === 0) {
     return (
       <div className="flex shrink-0 flex-col">

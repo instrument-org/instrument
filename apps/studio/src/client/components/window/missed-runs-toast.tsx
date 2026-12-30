@@ -11,7 +11,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useEffectEvent } from "react";
 
 import { chatListOptions } from "./chat-list-query";
-import { missedRunsOptions } from "./missed-runs-query";
+import { unfinishedRunsOptions } from "./unfinished-runs-query";
 
 const TOAST_ID = "missed-runs";
 
@@ -31,7 +31,7 @@ export function MissedRunsToast() {
     }),
   );
   const { data: missed } = useQuery({
-    ...missedRunsOptions(),
+    ...unfinishedRunsOptions(),
     enabled: Boolean(offer),
   });
   const { data: titles } = useQuery({
@@ -52,8 +52,11 @@ export function MissedRunsToast() {
   const offered =
     offer && missed && titles
       ? missed.filter(
-          ({ chatId, isStarting, last }) =>
-            last > offer.after && !isStarting && titles.has(chatId),
+          ({ chatId, last, progress, reason }) =>
+            reason === "appClosed" &&
+            last > offer.after &&
+            progress === undefined &&
+            titles.has(chatId),
         )
       : [];
   const [only] = offered.length === 1 ? offered : [];

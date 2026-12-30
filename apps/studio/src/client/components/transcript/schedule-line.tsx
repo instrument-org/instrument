@@ -9,7 +9,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
-import { useRefreshWhileShown } from "@/client/hooks/use-active-tab";
 import { useNow } from "@/client/hooks/use-now";
 import {
   comingRuns,
@@ -39,7 +38,7 @@ import { useSetAtom } from "jotai";
 import { ScheduleBubble } from "../schedule-bubble";
 import { MessageScrollerItem } from "../ui/message-scroller";
 import { chatListOptions } from "../window/chat-list-query";
-import { missedRunsOptions } from "../window/missed-runs-query";
+import { unfinishedRunsOptions } from "../window/unfinished-runs-query";
 import { gapBetween, TURN_GAP } from "./row-gaps";
 
 /** How many coming run times the menu lists. */
@@ -115,14 +114,15 @@ export function ScheduleLine({ chatId }: { chatId: ChatId }) {
  */
 function MissedRunsLine({ chatId }: { chatId: ChatId }) {
   const { data: missed } = useQuery({
-    ...missedRunsOptions(),
-    select: (list) => list.find((chat) => chat.chatId === chatId),
+    ...unfinishedRunsOptions(),
+    select: (runs) =>
+      runs.find((run) => run.chatId === chatId && run.reason === "appClosed"),
   });
   const now = useNow(CLOCK_MS);
   const run = useMutation(
     rpcClient.workspace.chats.runMissed.mutationOptions(),
   );
-  if (!missed) {
+  if (!missed || missed.progress === "running") {
     return null;
   }
   return (
@@ -131,7 +131,7 @@ function MissedRunsLine({ chatId }: { chatId: ChatId }) {
       style={{ marginTop: gapBetween("foot", "line") - TURN_GAP }}
     >
       <span>{missedCaption(missed, now)}</span>
-      {!missed.isStarting && (
+      {missed.progress === undefined && (
         <Button
           onClick={() => {
             run.mutate({ ids: [chatId] });
@@ -163,13 +163,16 @@ function useSchedule(chatId: ChatId) {
 function MissedElsewhereLine({ chatId }: { chatId: ChatId }) {
   const schedule = useSchedule(chatId);
   const computer = useOtherComputer(schedule?.runsOn);
-  const refresh = useRefreshWhileShown(CLOCK_MS);
-  const { data: { missed } = { missed: 0 } } = useQuery(
-    rpcClient.workspace.chats.missedElsewhere.queryOptions({
-      input: computer === undefined ? skipToken : { id: chatId },
-      ...refresh,
-    }),
-  );
+  const { data: missed = 0 } = useQuery({
+    ...unfinishedRunsOptions(),
+    select: (runs) =>
+      runs.find(
+        (run) =>
+          run.chatId === chatId &&
+          run.reason === "otherComputer" &&
+          run.progress === undefined,
+      )?.missed,
+  });
   const now = useNow(CLOCK_MS);
   const move = useMoveHere(chatId);
   const runNow = useMutation(

@@ -63,6 +63,8 @@ export type Screen =
   | { kind: "project"; name: string }
   /** Help, or one of the pages inside it (What's new, Keyboard shortcuts, About). */
   | { kind: "help"; page?: HelpPage }
+  /** Every scheduled chat, as a page of its own. */
+  | { kind: "scheduled" }
   | { kind: "setting"; name: string }
   /** Settings, at one of its parts; none named is Settings wherever it stands. */
   | { kind: "settings"; section?: SettingsSection }
@@ -105,6 +107,7 @@ export const SCREEN_ROUTES = {
   projects: "/projects",
   inbox: "/chats/",
   releaseNotes: "/release-notes",
+  scheduled: "/scheduled",
   settings: "/settings/$section",
   settingsStart: "/settings/",
   task: "/tasks/$sessionId",
@@ -310,6 +313,9 @@ function readScreen(href: string): Screen {
   }
   if (at(SCREEN_ROUTES.projects)) {
     return { kind: "projects" };
+  }
+  if (at(SCREEN_ROUTES.scheduled)) {
+    return { kind: "scheduled" };
   }
   if (matchPath(SCREEN_ROUTES.debug, pathname, { under: true })) {
     return { kind: "debug", pathname };

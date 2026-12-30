@@ -154,7 +154,7 @@ export function newTabLines(
 
 /**
  * What a built-in page's second line says with no part of it open: the
- * place or view it starts at. Apps, Bookmarks, Extensions and Help, which
+ * place or view it starts at. Apps, Bookmarks, Extensions, Scheduled chats and Help, which
  * start at no part, count what they have or name the version instead
  * (`useRowLines`), and a page that is never a tab of its own (the pages
  * inside Help) says nothing.
@@ -171,6 +171,7 @@ export const PAGE_START_LINES = {
   help: "",
   projects: "",
   "release-notes": "",
+  scheduled: "",
   settings: "General",
   shortcuts: "",
 } as const satisfies Record<ScreenName, string>;

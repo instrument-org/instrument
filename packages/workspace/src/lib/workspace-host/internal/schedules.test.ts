@@ -170,7 +170,29 @@ it("tells main whether anything is scheduled, here and on any computer, paused i
   }
 });
 
-it("counts the runs another computer missed since the chat was scheduled, and none for one scheduled here", async () => {
+/** What waits on the person of a chat, as a window reads it. */
+async function unfinishedOf(id: string) {
+  const stop = new AbortController();
+  try {
+    const live = await host().workspace.chats.live.unfinishedRuns(undefined, {
+      signal: stop.signal,
+    });
+    const read = await live.next();
+    return read.done === true
+      ? undefined
+      : read.value.find(({ chatId }) => chatId === id);
+  } finally {
+    stop.abort();
+  }
+}
+
+it("offers the runs another computer missed since the chat was scheduled, until they are skipped", async () => {
+  const { deviceId } = workspacePlaces();
+  await host().internal.schedules.start({
+    closedOn: [],
+    cutOff: [],
+    deviceId,
+  });
   const hourly = {
     name: "Flour prices",
     paused: false,
@@ -181,28 +203,31 @@ it("counts the runs another computer missed since the chat was scheduled, and no
     },
     runsOn: DEVICE_B,
   };
-  const missed = async (schedule: typeof hourly) => {
+  const scheduled = async (schedule: typeof hourly) => {
     const id = await chatFor(StoreId.newSessionId());
     (await setChatSchedule(id, schedule))._unsafeUnwrap();
-    // Four hours on, and past the minute after the scheduler started.
-    const now = Date.now() + 4 * 60 * 60_000;
-    const mono = performance.now() + 120_000;
-    vi.spyOn(Date, "now").mockReturnValue(now);
-    vi.spyOn(performance, "now").mockReturnValue(mono);
-    // The clock's own jump reads as a sleep, which holds the count a minute.
-    await host().workspace.chats.missedElsewhere({ id });
-    vi.mocked(performance.now).mockReturnValue(mono + 120_000);
-    try {
-      return (await host().workspace.chats.missedElsewhere({ id })).missed;
-    } finally {
-      vi.restoreAllMocks();
-    }
+    return id;
   };
-  expect(await missed(hourly)).toBeGreaterThanOrEqual(3);
-  expect(await missed({ ...hourly, paused: true })).toBe(0);
-  expect(await missed({ ...hourly, runsOn: workspacePlaces().deviceId })).toBe(
-    0,
-  );
+  const elsewhere = await scheduled(hourly);
+  const paused = await scheduled({ ...hourly, paused: true });
+  // Four hours on, and past the minute after the scheduler started.
+  const now = Date.now() + 4 * 60 * 60_000;
+  const mono = performance.now() + 120_000;
+  vi.spyOn(Date, "now").mockReturnValue(now);
+  vi.spyOn(performance, "now").mockReturnValue(mono);
+  try {
+    // The clock's own jump reads as a sleep, which holds the count a minute.
+    await unfinishedOf(elsewhere);
+    vi.mocked(performance.now).mockReturnValue(mono + 120_000);
+    await expect
+      .poll(async () => (await unfinishedOf(elsewhere))?.missed)
+      .toBeGreaterThanOrEqual(3);
+    expect(await unfinishedOf(paused)).toBeUndefined();
+    await host().workspace.chats.skipUnfinished({ ids: [elsewhere] });
+    expect(await unfinishedOf(elsewhere)).toBeUndefined();
+  } finally {
+    vi.restoreAllMocks();
+  }
 });
 
 it("names another computer that has this one's own name as another computer", async () => {

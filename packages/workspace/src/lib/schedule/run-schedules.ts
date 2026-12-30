@@ -1,3 +1,5 @@
+import { readModelURI } from "@instrument-org/ai-gateway/client";
+
 import { publisher } from "../../rpc/publisher";
 import { type WorkspaceServices } from "../workspace-services";
 import { type ChatId } from "../../schemas/chat-id";
@@ -5,30 +7,26 @@ import { type DeviceId } from "../../schemas/device-id";
 import { chatIsWorking, listChats, markChatUnread } from "../chat/chats";
 import { hasAwakeTurnElsewhere } from "../chat/open-elsewhere";
 import { enqueueWake } from "../chat/wake-queue";
-import { chatSchedule } from "../chat-settings";
+import { openAsks } from "../chat/open-asks";
+import { chatModelURI, chatSchedule } from "../chat-settings";
 import { chatRecords } from "../records/chat-records";
 import { readDarkWake } from "../records/device-status-file";
 import { recordChanges } from "../record-changes";
 import { sessionOfChat } from "../record-folders";
 import { tellApp, tellAppOnceListening } from "../agent-news";
 import { report } from "../reporter";
-import { workspacePlaces } from "../workspace-places";
 import {
+  lastScheduledRun,
   lastScheduledRunDue,
-  lastScheduledRunOver,
   lastScheduledRunPart,
   scheduledRunAtClose,
 } from "./last-run";
 import { whileReplyChecked } from "../chat/reply-under-check";
-import { missedElsewhereCount } from "./missed-runs";
 import { scheduledRunEnd } from "./run-verdict";
 import { noteRunUnderWay } from "./runs-under-way";
-import {
-  createScheduler,
-  type MissedChatRuns,
-  type RunUnderWay,
-  type Scheduler,
-} from "./scheduler";
+import { createScheduler, type RunUnderWay, type Scheduler } from "./scheduler";
+import { keepSkippedRuns, skippedRuns } from "./skipped-runs";
+import { type UnfinishedRun } from "./unfinished-run";
 
 let scheduler: Scheduler | undefined;
 /** The scheduler's start, which has taken up the runs it was given once it settles; none after one that failed. */
@@ -95,6 +93,7 @@ function followedScheduler({
       });
       void markChatUnread(chatId, { byUser: false }).catch(report);
     },
+    isAsking: async (chatId) => (await openAsks(chatId)).length > 0,
     isDarkWake: async () => (await readDarkWake()) === true,
     isTrashed: (chatId) =>
       services.workspace.chatsBeingTrashed.includes(chatId),
@@ -106,8 +105,25 @@ function followedScheduler({
         (await hasAwakeTurnElsewhere(chatId, sessionId))
       );
     },
+    keepSkipped: async (through) => {
+      await keepSkippedRuns(through);
+      publisher.publish("dismissal.changed", null);
+    },
+    lastRun: async (chatId) => {
+      const lastRun = await lastScheduledRun(chatId, () =>
+        chatIsWorking(services.workspace, chatId),
+      );
+      const { stopped } = lastRun;
+      // No reply says what a run was to use that never reached its model.
+      const provider =
+        stopped?.refusal === "model"
+          ? await chatProvider(services, chatId)
+          : undefined;
+      return provider && stopped
+        ? { ...lastRun, stopped: { ...stopped, provider } }
+        : lastRun;
+    },
     lastRunDue: lastScheduledRunDue,
-    lastRunOver: lastScheduledRunOver,
     lastRunPart: lastScheduledRunPart,
     launchedAt: chatRecords().launchedAt?.getTime() ?? Date.now(),
     listSchedules: async () =>
@@ -131,9 +147,6 @@ function followedScheduler({
     memoryLevel: async () =>
       (await services.browser.memoryLevel?.().catch(() => "normal" as const)) ??
       "normal",
-    missedRunsChanged: () => {
-      publisher.publish("schedule.missedRuns", null);
-    },
     notifyCutOffByClosing: (chatId) => {
       void markChatUnread(chatId, { byUser: false }).catch(report);
       tellAppOnceListening({
@@ -158,6 +171,7 @@ function followedScheduler({
     showChat: (chatId) => {
       tellApp({ chatId, ended: "waiting", type: "scheduledRunEnded" });
     },
+    skipped: skippedRuns,
     startRun: (chatId, part) =>
       enqueueWake({
         chatId,
@@ -183,6 +197,9 @@ function followedScheduler({
         ? { verdict: "stalled" }
         : end;
     },
+    unfinishedRunsChanged: () => {
+      publisher.publish("schedule.unfinishedRuns", null);
+    },
   });
 
   void (async () => {
@@ -193,7 +210,7 @@ function followedScheduler({
         } else if (change.kind === "session" && change.live !== true) {
           void started.scheduleChanged(change.id);
         } else if (change.kind === "messages") {
-          started.wrote(change.id);
+          started.wrote(change.id, change.live === true);
         }
       }
     }
@@ -216,39 +233,26 @@ export async function runScheduledChatNow(chatId: ChatId): Promise<boolean> {
   return (await scheduler?.runNow(chatId)) ?? false;
 }
 
-/** Every chat that missed a run while the app was closed (`Scheduler.missedRuns`); none before the scheduler starts. */
-export async function chatsWithMissedRuns(): Promise<MissedChatRuns[]> {
-  return (await scheduler?.missedRuns()) ?? [];
+/** Every chat with a run that didn't finish and waits on the person (`Scheduler.unfinishedRuns`); none before the scheduler starts. */
+export async function unfinishedRuns(): Promise<UnfinishedRun[]> {
+  return (await scheduler?.unfinishedRuns()) ?? [];
 }
 
-/**
- * How many runs the computer that runs the chat's schedule has missed since
- * the chat last ran anywhere, by the records here (`missedElsewhereCount`).
- * None for a schedule this computer runs, one paused, nor while the folder
- * may be behind, since runs that happened may be on their way.
- */
-export async function runsMissedElsewhere(chatId: ChatId): Promise<number> {
-  if (!scheduler || scheduler.maySyncBeBehind()) {
-    return 0;
-  }
-  const read = await chatSchedule(chatId);
-  if (
-    !read ||
-    read.archived ||
-    read.schedule.paused ||
-    read.schedule.runsOn === workspacePlaces().deviceId
-  ) {
-    return 0;
-  }
-  const lastRunOver = await lastScheduledRunOver(chatId);
-  return missedElsewhereCount({
-    after: Math.max(read.at.getTime(), lastRunOver ?? 0),
-    now: Date.now(),
-    rule: read.schedule.rule,
-  });
-}
-
-/** Runs what these chats missed while the app was closed, as the person asked (`Scheduler.runMissed`). */
+/** Runs what these chats didn't finish, as the person asked (`Scheduler.runMissed`). */
 export async function runMissedRuns(chatIds: readonly ChatId[]): Promise<void> {
   await scheduler?.runMissed(chatIds);
+}
+
+/** Leaves what these chats didn't finish, as the person asked (`Scheduler.skipUnfinished`). */
+export async function skipUnfinishedRuns(
+  chatIds: readonly ChatId[],
+): Promise<void> {
+  await scheduler?.skipUnfinished(chatIds);
+}
+
+/** The connection the chat's model is on, by its address, whether or not it is there. */
+async function chatProvider(services: WorkspaceServices, chatId: ChatId) {
+  const uri = await chatModelURI(services.models, chatId);
+  const named = uri && readModelURI(uri);
+  return named && { id: named.providerConfigId, type: named.provider };
 }

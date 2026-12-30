@@ -359,7 +359,6 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.live.folders` | stream |
 | `workspace.chats.live.info` | stream |
 | `workspace.chats.live.leftOpen` | stream |
-| `workspace.chats.live.missedRuns` | stream |
 | `workspace.chats.live.nextMessages` | stream |
 | `workspace.chats.live.ratedReplies` | stream |
 | `workspace.chats.live.rows` | stream |
@@ -369,11 +368,11 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.live.ticks` | stream |
 | `workspace.chats.live.turnElsewhere` | stream |
 | `workspace.chats.live.undoOffer` | stream |
+| `workspace.chats.live.unfinishedRuns` | stream |
 | `workspace.chats.live.untoldEdits` | stream |
 | `workspace.chats.live.usageSummary` | stream |
 | `workspace.chats.live.videosInTheMaking` | stream |
 | `workspace.chats.markdown` | call |
-| `workspace.chats.missedElsewhere` | call |
 | `workspace.chats.moveTurn` | call |
 | `workspace.chats.ofSession` | call |
 | `workspace.chats.rateReply` | call |
@@ -392,6 +391,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.setProject` | call |
 | `workspace.chats.settleFeedbackOffer` | call |
 | `workspace.chats.settleRatingCard` | call |
+| `workspace.chats.skipUnfinished` | call |
 | `workspace.chats.star` | call |
 | `workspace.chats.startMovedTurn` | call |
 | `workspace.chats.state` | call |

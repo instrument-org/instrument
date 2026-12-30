@@ -1,4 +1,7 @@
-import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
+import {
+  AIGatewayModelURI,
+  AIGatewayTypedError,
+} from "@instrument-org/ai-gateway";
 import { SYNTHETIC_MODEL_ID } from "@instrument-org/shared";
 import ms from "ms";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -462,8 +465,10 @@ export async function saveNote(
         },
       )
     : undefined;
+  // A run the person has carry on may have stopped days before.
   const startsRun =
-    part.type === "data-scheduledRun" && part.data.nudge === undefined;
+    part.type === "data-scheduledRun" &&
+    (part.data.nudge === undefined || part.data.by === "person");
   const message: SessionMessage.UserWithParts = {
     id: messageId,
     metadata: { createdAt, sessionId },
@@ -618,6 +623,10 @@ export async function saveFailedTurn(
           kind: "unknown",
           message:
             error instanceof Error ? error.message : JSON.stringify(error),
+          ...((error instanceof AIGatewayTypedError.NotFound ||
+            error instanceof AIGatewayTypedError.NotListed) && {
+            noModel: true as const,
+          }),
         },
         finishedAt: now,
         finishReason: "error",
@@ -677,7 +686,10 @@ async function wakeModelURI(
   }
   const ranOn = await lastModelOf(chatId, sessionId);
   if (!ranOn) {
-    return { error: new Error("The chat has no model chosen"), ok: false };
+    return {
+      error: new AIGatewayTypedError.NotFound("The chat has no model chosen"),
+      ok: false,
+    };
   }
   report(
     new Error(

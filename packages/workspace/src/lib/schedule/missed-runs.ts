@@ -55,16 +55,17 @@ export function missedRuns({
  * start to reach this one through the folder's sync, before it counts as
  * missed.
  */
-const LATE_AFTER_MS = ms("15 minutes");
+export const LATE_AFTER_MS = ms("15 minutes");
 
 /** The most missed runs counted, so a frequent schedule left for months stays quick to read. */
 const MOST_COUNTED = 99;
 
 /**
- * How many run times passed with no run after `after`, when the schedule was
- * last set or last ran, by the records of a chat another computer runs.
+ * The run times that passed with no run after `after`, when the schedule was
+ * last set or last ran, by the records of a chat another computer runs, and
+ * how many they are; none when none did.
  */
-export function missedElsewhereCount({
+export function missedElsewhere({
   after,
   now,
   rule,
@@ -72,13 +73,17 @@ export function missedElsewhereCount({
   after: number;
   now: number;
   rule: ScheduleRule;
-}): number {
-  let missed = 0;
+}): (MissedRuns & { missed: number }) | undefined {
+  const times: number[] = [];
   for (const time of runTimes(rule, after)) {
-    if (time > now - LATE_AFTER_MS || missed === MOST_COUNTED) {
+    if (time > now - LATE_AFTER_MS || times.length === MOST_COUNTED) {
       break;
     }
-    missed += 1;
+    times.push(time);
   }
-  return missed;
+  const [first] = times;
+  const last = times.at(-1);
+  return first === undefined || last === undefined
+    ? undefined
+    : { first, last, missed: times.length };
 }

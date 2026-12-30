@@ -57,6 +57,12 @@ export const SCREENS = {
     href: "/projects",
     title: "Projects",
   },
+  scheduled: {
+    detail:
+      "Every scheduled chat, soonest first, with the runs that didn't finish: run, skip, pause or change one.",
+    href: "/scheduled",
+    title: "Scheduled chats",
+  },
   about: {
     detail:
       "The version running, checking for updates and the open source licenses.",

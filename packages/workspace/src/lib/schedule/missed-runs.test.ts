@@ -1,7 +1,7 @@
 import { Temporal } from "temporal-polyfill";
 import { expect, it } from "vitest";
 
-import { missedElsewhereCount, missedRuns } from "./missed-runs";
+import { missedElsewhere, missedRuns } from "./missed-runs";
 
 // Electron's V8 has Temporal; the Node that runs the tests has none.
 if (!("Temporal" in globalThis)) Object.assign(globalThis, { Temporal });
@@ -45,7 +45,7 @@ it.each([
   ["no more than 99", { now: at("2027-12-01T12:00:00") }, 99],
 ])("counts %s as missed on another computer", (_case, given, missed) => {
   expect(
-    missedElsewhereCount({
+    missedElsewhere({
       after: at("2026-12-07T08:05:00"),
       now: at("2026-12-11T12:00:00"),
       rule: {
@@ -54,6 +54,6 @@ it.each([
         timeZone: "America/New_York",
       },
       ...given,
-    }),
+    })?.missed ?? 0,
   ).toBe(missed);
 });

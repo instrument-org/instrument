@@ -62,6 +62,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether batched landings save more than their failures cost](landing-batches.md): open · Check after: 2027-01-05, after two more weeks of landings · Last checked: 2026-12-19
 - [Whether main stays green enough when CI runs after a landing](landing-ci.md): closed 2026-12-29: main was red 4% of hours, no break over 1.4 hours · Check after: 2026-12-30, after a week of landings that don't wait for CI · Last checke...
 - [What still moves by itself in the app's window on slower computers](layout-shifts.md): open · Check after: 2027-01-11, after two weeks on a release that logs the line · Last checked: never
+- [Whether agents use the list to answer where it helps, and only there](lists-to-answer.md): open · Check after: 2027-01-27, or once a build with it has been in use for two weeks · Last checked: never
 - [Which parts of the app write their log too fast](log-volume.md): resolved 2026-12-16: the warnings caught one flood in three weeks, and its cause is fixed (see Result) · Last checked: 2026-12-16
 - [Whether work with no step limit ends when it should](long-running-work.md): open · Check after: 2027-01-31 · Last checked: never
 - [How late the main thread runs under a quarter second](main-thread-delay.md): closed 2026-12-27: an agent working makes the thread late more often, but well under 1% of the time on both Macs · Last checked: 2026-12-27

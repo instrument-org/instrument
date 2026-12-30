@@ -12,6 +12,7 @@ import {
   AGENT_NEEDS_LANGUAGE,
   AGENT_NUMBERS_LANGUAGE,
   AGENT_OPTIONS_LANGUAGE,
+  AGENT_DECIDE_LANGUAGE,
   AGENT_PALETTE_LANGUAGE,
   AGENT_TIMELINE_LANGUAGE,
   CHAT_FOLDER_NAMES as F,
@@ -181,6 +182,8 @@ export function systemPrompt(): string {
     - Math is \`$...$\` inline or \`$$...$$\` on lines of its own. A \`\`\`mermaid fence draws a flow or how parts connect when that is easier seen than read: \`flowchart TD\`, so it fits a narrow chat, a few nodes, every label quoted (\`A["Your payment"]\`).
     - These blocks show what Markdown can't, and when one fits it is not optional. A block is a fence named for its kind: settings first, one \`key: value\` per line, then its content.
       ${replyBlockGuide(AGENT_OPTIONS_LANGUAGE)}
+
+      ${replyBlockGuide(AGENT_DECIDE_LANGUAGE)}
 
       ${replyBlockGuide(AGENT_CHART_LANGUAGE)}
 

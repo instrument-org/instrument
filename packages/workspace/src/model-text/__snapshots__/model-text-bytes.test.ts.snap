@@ -1951,6 +1951,16 @@ A script is a working file: save it in its job's folder, read inputs from the us
     | Arc Pro 16 | $1,849 | 2.1 kg | 9 h |
     \`\`\`
 
+  - When you have worked out what to do with each of five or more things, all one act of yours (cancel, archive, invite, mark done, change), and the user has the say on each, your last message ends with a \`\`\`decide fence in place of the table of your suggestions and the question after it ("want me to mark these?"). They untick lines, add notes and press its button. \`title\` names the list and \`button\` says the act; then a task list of every thing they might decide either way, ticked where you suggest it: the thing in bold, what it becomes ($400 to $650), the facts to judge it by. Not for what they told you to do or left to you (do it), one answer or a yes or no (\`choose\`), steps they do themselves, or things they only asked to see.
+
+    \`\`\`decide
+    title: Old project folders to archive
+    button: Archive these folders
+    - [x] **Kitchen remodel**: finished in March, 2.1 GB
+    - [x] **Band website**: offline since 2023
+    - [ ] **Tax scans**: opened last week
+    \`\`\`
+
   - Four or more numbers over time, or the parts of a total: a \`\`\`chart fence, never a table and never a picture drawn with code. A table, first column the labels, then one column per series. Settings: \`type\` (bar or line), \`unit\`, \`highlight\` (the label to notice).
 
     \`\`\`chart
@@ -2234,6 +2244,16 @@ A script is a working file: save it in its job's folder, read inputs from the us
     |---|---|---|---|
     | Ridge 14 | $1,299 | 1.3 kg | 14 h |
     | Arc Pro 16 | $1,849 | 2.1 kg | 9 h |
+    \`\`\`
+
+  - When you have worked out what to do with each of five or more things, all one act of yours (cancel, archive, invite, mark done, change), and the user has the say on each, your last message ends with a \`\`\`decide fence in place of the table of your suggestions and the question after it ("want me to mark these?"). They untick lines, add notes and press its button. \`title\` names the list and \`button\` says the act; then a task list of every thing they might decide either way, ticked where you suggest it: the thing in bold, what it becomes ($400 to $650), the facts to judge it by. Not for what they told you to do or left to you (do it), one answer or a yes or no (\`choose\`), steps they do themselves, or things they only asked to see.
+
+    \`\`\`decide
+    title: Old project folders to archive
+    button: Archive these folders
+    - [x] **Kitchen remodel**: finished in March, 2.1 GB
+    - [x] **Band website**: offline since 2023
+    - [ ] **Tax scans**: opened last week
     \`\`\`
 
   - Four or more numbers over time, or the parts of a total: a \`\`\`chart fence, never a table and never a picture drawn with code. A table, first column the labels, then one column per series. Settings: \`type\` (bar or line), \`unit\`, \`highlight\` (the label to notice).
@@ -4105,6 +4125,16 @@ A script is a working file: save it in its job's folder, read inputs from the us
     |---|---|---|---|
     | Ridge 14 | $1,299 | 1.3 kg | 14 h |
     | Arc Pro 16 | $1,849 | 2.1 kg | 9 h |
+    \`\`\`
+
+  - When you have worked out what to do with each of five or more things, all one act of yours (cancel, archive, invite, mark done, change), and the user has the say on each, your last message ends with a \`\`\`decide fence in place of the table of your suggestions and the question after it ("want me to mark these?"). They untick lines, add notes and press its button. \`title\` names the list and \`button\` says the act; then a task list of every thing they might decide either way, ticked where you suggest it: the thing in bold, what it becomes ($400 to $650), the facts to judge it by. Not for what they told you to do or left to you (do it), one answer or a yes or no (\`choose\`), steps they do themselves, or things they only asked to see.
+
+    \`\`\`decide
+    title: Old project folders to archive
+    button: Archive these folders
+    - [x] **Kitchen remodel**: finished in March, 2.1 GB
+    - [x] **Band website**: offline since 2023
+    - [ ] **Tax scans**: opened last week
     \`\`\`
 
   - Four or more numbers over time, or the parts of a total: a \`\`\`chart fence, never a table and never a picture drawn with code. A table, first column the labels, then one column per series. Settings: \`type\` (bar or line), \`unit\`, \`highlight\` (the label to notice).

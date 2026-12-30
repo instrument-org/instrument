@@ -591,6 +591,20 @@ const keepHistory = base
     }
   });
 
+// Closed tabs coming back, each page under an id of its own (`to`), which
+// takes what the page it had kept.
+const reopenPages = base
+  .input(
+    z.array(
+      z.object({ from: BrowserTargetIdSchema, to: BrowserTargetIdSchema }),
+    ),
+  )
+  .handler(({ input }) => {
+    for (const { from, to } of input) {
+      getBrowserViewManager().reopenPage(from, to);
+    }
+  });
+
 // A guest's history forgotten but for the page it is on.
 const clearHistory = base
   .input(z.object({ targetId: BrowserTargetIdSchema }))
@@ -1474,6 +1488,7 @@ export const browser = {
   rejoinSiteZoom,
   zoomsItself,
   keepHistory,
+  reopenPages,
   clearHistory,
   syncGuestSurface,
   returnsKeyboard,

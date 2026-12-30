@@ -489,7 +489,7 @@ let STORE: null | ReturnType<typeof createKeptStateStore> = null;
 
 const tabGroupsListeners = new Set<() => void>();
 
-/** Hears every change to a tab group or to the groups a window lists; answers what stops it. */
+/** Hears every change to a tab group, to the groups a window lists or to a window's own tabs, its closed list among them; answers what stops it. */
 export function onTabGroupsKept(listener: () => void): () => void {
   tabGroupsListeners.add(listener);
   return () => {
@@ -498,7 +498,11 @@ export function onTabGroupsKept(listener: () => void): () => void {
 }
 
 function tellTabGroupsKept(_file: KeptFile, key: string) {
-  if (key === TAB_GROUPS_KEY || key.startsWith(`${WINDOW_TABS_KEY}/`)) {
+  if (
+    key === TAB_GROUPS_KEY ||
+    key === APP_TABS_KEY ||
+    key.startsWith(`${WINDOW_TABS_KEY}/`)
+  ) {
     for (const listener of tabGroupsListeners) {
       listener();
     }

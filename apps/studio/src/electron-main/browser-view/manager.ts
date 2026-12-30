@@ -574,6 +574,16 @@ export interface BrowserViewManager {
     targetId: BrowserTargetId;
     url: string;
   }) => Promise<void>;
+  // Close a closed tab's page as `closeTarget` does, keeping its history and
+  // `sessionStorage` for a reopen of the tab (`reopenPage`).
+  closeForReopen: (targetId: BrowserTargetId) => Promise<void>;
+  // Hand what a closed tab's page kept to the page the reopened tab shows,
+  // which goes by an id of its own.
+  reopenPage: (from: BrowserTargetId, to: BrowserTargetId) => void;
+  // Forget what is kept of a page no tab can bring back: not saved from now,
+  // and gone once a reopen under way has had time to ask for it.
+  // Answers what calls it off, for a page a tab has again by then.
+  forgetKeptPage: (targetId: BrowserTargetId) => () => void;
   // Forget a guest's history but for the page it is on.
   clearHistoryOf: (targetId: BrowserTargetId) => void;
   // Load each page on a file `where` puts somewhere else from there. Its
@@ -669,6 +679,9 @@ export interface BrowserViewManager {
 }
 
 let managerInstance: BrowserViewManager | undefined;
+
+/** How long what is kept of a page outlives the last tab that could bring it back, for a reopen that takes the tab off the closed list first. */
+const REOPEN_ASK_MS = 5000;
 
 /** How long a closing tab's page gets to run its leave handlers before its guest goes anyway. */
 const PAGE_CLOSE_MS = 1000;
@@ -854,6 +867,8 @@ function createBrowserViewManager(): BrowserViewManager {
   const keptHistories = createKeptHistories<
     NonNullable<BrowserEntry["returnTo"]> & { url: string }
   >();
+  // Pages whose kept histories are about to be forgotten (`forgetKeptPage`).
+  const leavingPages = new Set<BrowserTargetId>();
   // The histories kept on this computer for the next launch: every live
   // guest's and every one kept above, read back into those as the first tab
   // comes back.
@@ -904,6 +919,9 @@ function createBrowserViewManager(): BrowserViewManager {
       }
     };
     for (const [targetId, history] of keptHistories.all()) {
+      if (leavingPages.has(targetId)) {
+        continue;
+      }
       save(targetId, history.entries[history.index]?.url, () => history);
     }
     for (const { returnTo, spare, targetId } of entries.values()) {
@@ -3085,12 +3103,15 @@ function createBrowserViewManager(): BrowserViewManager {
    * Ends a target's guest. With `unload`, a live page first closes as a tab's
    * close does, running its leave handlers (`closePageAfterAsking`), for at
    * most PAGE_CLOSE_MS; the entry then goes either way. Resolves once it has.
+   * What is kept of its page is forgotten, unless `keeps`.
    */
   function endTarget(
     targetId: BrowserTargetId,
-    { unload }: { unload: boolean },
+    { keeps = false, unload }: { keeps?: boolean; unload: boolean },
   ): Promise<void> {
-    keptHistories.forget(targetId);
+    if (!keeps) {
+      keptHistories.forget(targetId);
+    }
     saveHistoriesLater();
     const entry = entries.get(targetId);
     // Beside the sleep and wake lines, so a tab unloaded while hidden
@@ -3671,6 +3692,48 @@ function createBrowserViewManager(): BrowserViewManager {
 
   return {
     keepHistoryFor,
+    closeForReopen: async (targetId) => {
+      const entry = entries.get(targetId);
+      // Kept before the page is asked anything, for a reopen that comes at once.
+      const returnTo = entry && !hasGuest(entry) ? entry.returnTo : null;
+      const history =
+        historyOfGuest(targetId) ??
+        (returnTo && wholeHistory(returnTo.entries, returnTo.index));
+      if (history) {
+        keptHistories.keep(targetId, history);
+      }
+      if (entry) {
+        entry.closeAsked = true;
+      }
+      await readSessionStorageOf(targetId);
+      if (entries.get(targetId) === entry) {
+        await endTarget(targetId, { keeps: true, unload: true });
+      }
+    },
+    reopenPage: (from, to) => {
+      readSavedHistories();
+      if (!keptHistories.move(from, to)) {
+        // Reopened before its page was closed.
+        keptHistories.keep(to, historyOfGuest(from));
+      }
+      keptSessionStorage.move(from, to);
+      saveHistoriesLater();
+    },
+    forgetKeptPage: (targetId) => {
+      leavingPages.add(targetId);
+      saveHistoriesLater();
+      const timer = setTimeout(() => {
+        leavingPages.delete(targetId);
+        keptHistories.forget(targetId);
+        keptSessionStorage.forget(targetId);
+      }, REOPEN_ASK_MS);
+      timer.unref();
+      return () => {
+        clearTimeout(timer);
+        leavingPages.delete(targetId);
+        saveHistoriesLater();
+      };
+    },
     clearHistoryOf: (targetId) => {
       const guest = liveGuestOf(targetId);
       if (guest) {

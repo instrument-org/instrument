@@ -414,6 +414,14 @@ export function createKeptSessionStorage(fileOf: () => string) {
     forget: (targetId: BrowserTargetId) => {
       kept.delete(targetId);
     },
+    /** What is kept under one target, under another. */
+    move: (from: BrowserTargetId, to: BrowserTargetId) => {
+      const storage = kept.get(from);
+      if (storage) {
+        kept.delete(from);
+        kept.set(to, storage);
+      }
+    },
     /**
      * Drops the origins `isForgotten` names from every tab, and a tab left
      * with none, and removes the file for the next write to make afresh: one

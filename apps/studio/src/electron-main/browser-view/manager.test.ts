@@ -582,6 +582,45 @@ describe("getBrowserViewManager", () => {
       },
     );
 
+    it("gives a reopened tab, under an id of its own, the pages behind its closed one", async () => {
+      const host = hostWith(316);
+      const manager = getBrowserViewManager();
+      const closedId = browserTargetOf(StoreId.newTabId());
+      const reopenedId = browserTargetOf(StoreId.newTabId());
+      const open = (targetId: BrowserTargetId) =>
+        void manager.browser
+          .createTarget(targetId, partition, { webContentsId: 316 }, A_AND_B[1])
+          .catch(() => undefined);
+      open(closedId);
+      attachGuest(host, closedId, 3160, visited);
+      await manager.closeForReopen(closedId);
+      expect(manager.browser.getTargetMeta(closedId)).toBeNull();
+
+      // Off the closed list a moment before the reopen asks.
+      manager.forgetKeptPage(closedId);
+      await vi.advanceTimersByTimeAsync(1000);
+      manager.reopenPage(closedId, reopenedId);
+      open(reopenedId);
+      const { restore } = attachGuest(host, reopenedId, 3161);
+      expect(restore.mock.calls).toEqual([[visited]]);
+    });
+
+    it("forgets a closed tab's pages once nothing can bring it back", async () => {
+      const host = hostWith(317);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 317 })
+        .catch(() => undefined);
+      attachGuest(host, targetId, 3170, visited);
+      await manager.closeForReopen(targetId);
+      expect(manager.keptPages()).toContain(targetId);
+
+      manager.forgetKeptPage(targetId);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(manager.keptPages()).not.toContain(targetId);
+    });
+
     it("brings a let-go tab back once, where it stood with its history and scroll, for the app and an agent asking together while no host runs", async () => {
       const host = hostWith(315);
       const manager = getBrowserViewManager();

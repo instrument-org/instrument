@@ -156,15 +156,15 @@ These hold for every build:
 
 ## A folder an older build took away
 
-Only the first rule below is built. The rest replaces `removed/` and the copier's following of absences. A chat this computer had in step whose folder is gone, with no `purged` entry, is a delete made by an older build, with nothing said of what it had read.
+A chat this computer had in step whose folder is gone, with no `purged` entry, is a delete made by an older build, with nothing said of what it had read.
 
-- **Built.** Where the local copy has a message of the person's or an undo never sent, in the chat's own session, the copier sends the chat whole instead (`staysFor` in `chat-files.ts`).
-- Otherwise the chat leaves the lists at once and is kept for 30 days, in case the older build's own Undo or Finder's Put Back brings the folder back, and then goes by `removeChatFolders`. No `purged` entry is written: with one, that Put Back would be cleared away again.
+- Where the local copy has a message of the person's or an undo never sent, in the chat's own session, the copier sends the chat whole instead (`staysFor` in `chat-files.ts`).
+- Otherwise the chat leaves the lists at once, its copy moved whole to `removed/`, and is kept for 30 days (`TAKEN_OUT_KEPT_MS`), in case the older build's own Undo or Finder's Put Back brings the folder back, and then goes by `removeChatFolders`. No `purged` entry is written: with one, that Put Back would be cleared away again. The copy may be the last there is, so it stays while the workspace folder is missing, and where more chats went at once than are left here.
 - A workspace folder that is missing or not signed in is not a chat gone, as the copier already tells apart.
 
 ## Removed with it
 
-Not built. `putBackGroup`, `trashed/`, `trashed-from-folder/`, `removed/`, put-back asides and their merges, `finishInterruptedMoves`, and `chatTrashing`, `chatTrashed` and `chatPutBack` in the copier and its protocol. The sync simulation's `known-trash-races.ts` goes too, so a round may then end with nothing wrong.
+Not built. `putBackGroup`, `trashed/`, `trashed-from-folder/`, put-back asides and their merges, `finishInterruptedMoves`, and `chatTrashing`, `chatTrashed` and `chatPutBack` in the copier and its protocol. The sync simulation's `known-trash-races.ts` goes too, so a round may then end with nothing wrong.
 
 ## Migration
 
@@ -176,7 +176,7 @@ Not built. Once, in the copier before its first look, in this computer's machine
 | A note in `trashed/`, local copy gone | The removal from the workspace folder is finished as today (`removeTrashed` in the copier), what only that folder had going to `trashed-from-folder/`. Then the note goes. |
 | A note in `trashed/`, local copy still there | The app ended before the move. The note goes and the chat is listed again. |
 | `trashed-from-folder/` | Merged into the local copy where the chat is there. Otherwise its chat is in the system Trash: kept until its 30 days are up, and merged if the chat's folder comes back meanwhile. |
-| `removed/` | Moved back into the local copy. One with a message never sent is sent whole; any other gets the row above with the days it has left. |
+| `removed/` | Left there, with the days it has left. What was sent of it was forgotten as it was moved, so nothing says whether it has a message never sent. |
 | A put-back aside | Merged by `finishPutBackAsides`, as at launch today. |
 
 A computer that goes back to an older build finds nothing it needs in these folders and shows a marked chat under Archived. The code goes once no supported build writes them.

@@ -34,12 +34,7 @@ import { DEVICES_KINDS, kindOfDomain } from "./device-files";
 import { HeldChats } from "./held-chats";
 import { localRecordsLayout } from "./local-layout";
 import { isArrivingWords } from "../records/arriving-words";
-import {
-  type CopiedKind,
-  type CopyWrite,
-  GOING_MS,
-  RecordsCopy,
-} from "./records-copy";
+import { type CopiedKind, type CopyWrite, RecordsCopy } from "./records-copy";
 import { watchGroups } from "./watch-groups";
 import {
   rowsInDatabase,
@@ -117,9 +112,8 @@ const DOWNLOAD_WAIT_MS = ms("50 seconds");
 const DOWNLOAD_POLL_MS = ms("500 milliseconds");
 /**
  * How long what only the workspace folder had of a chat trashed here is
- * kept for its Put Back, and the local copy of a chat trashed on another
- * device for its: past the time Undo or a person puts a chat back, since
- * nothing tells the app when the Trash is emptied.
+ * kept for its Put Back: past the time Undo or a person puts a chat back,
+ * since nothing tells the app when the Trash is emptied.
  */
 const TRASHED_KEPT_MS = ms("30 days");
 /**
@@ -319,48 +313,18 @@ export function runCopier(
   /** Times in a row each trashed chat's removal from the folder failed. */
   const removalsFailed = new Map<string, number>();
 
-  /**
-   * Drops what was kept of each chat trashed here, and the local copy moved
-   * aside of each chat trashed on another device, once it has been in the
-   * Trash past `TRASHED_KEPT_MS`. One moved aside is this computer's last
-   * copy, so it stays while the workspace folder is missing, and where more
-   * chats were moved aside with it than are left here: a folder that lost
-   * them, which builds before `unlisted/` read as deletes.
-   */
+  /** Drops what was kept of each chat trashed here, once it has been in the Trash past `TRASHED_KEPT_MS`. */
   const forgetOldKept = async () => {
-    const chatsIn = (dir: string) => fs.promises.readdir(dir).catch(() => []);
-    for (const keptDir of [local.trashedFromFolderDir, local.removedDir]) {
-      const kept = (
-        await Promise.all(
-          (
-            await chatsIn(keptDir)
-          ).map(async (chat) => {
-            const dir = path.join(keptDir, chat);
-            const stats = await fs.promises.stat(dir).catch(() => undefined);
-            return stats ? [{ at: stats.mtimeMs, chat, dir }] : [];
-          }),
-        )
-      ).flat();
-      const old = kept.filter(
-        ({ at, chat }) =>
-          Date.now() - at > TRASHED_KEPT_MS &&
-          !fs.existsSync(path.join(local.chatsDir, chat)),
-      );
-      const isLastCopy = keptDir === local.removedDir;
+    const keptDir = local.trashedFromFolderDir;
+    for (const chat of await fs.promises.readdir(keptDir).catch(() => [])) {
+      const dir = path.join(keptDir, chat);
+      const stats = await fs.promises.stat(dir).catch(() => undefined);
       if (
-        old.length === 0 ||
-        (isLastCopy && !(await chats.isWorkspaceThere()))
+        stats &&
+        Date.now() - stats.mtimeMs > TRASHED_KEPT_MS &&
+        !fs.existsSync(path.join(local.chatsDir, chat))
       ) {
-        continue;
-      }
-      const left = (await chatsIn(local.chatsDir)).length;
-      for (const { at, dir } of old) {
-        const together = kept.filter(
-          (each) => Math.abs(each.at - at) < GOING_MS,
-        );
-        if (!isLastCopy || together.length <= left) {
-          await fs.promises.rm(dir, { force: true, recursive: true });
-        }
+        await fs.promises.rm(dir, { force: true, recursive: true });
       }
     }
   };

@@ -611,6 +611,48 @@ describe("a chat an older build took out of the workspace folder", () => {
     expect(await leftOf(chat)).not.toEqual([]);
     expect(await purged()).toBe(0);
   });
+
+  it("goes for good a month later, with its work folder and no entry", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await madeInWorkFolder();
+    await takenOut();
+    // Another chat, so this was not most of them.
+    await inFolder(await chatFor(StoreId.newSessionId()));
+
+    vi.setSystemTime(Date.now() + ms("29 days"));
+    await relaunch();
+    expect(await leftOf(chat)).not.toEqual([]);
+
+    vi.setSystemTime(Date.now() + ms("2 days"));
+    await relaunch();
+    expect(await leftOf(chat)).toEqual([]);
+    expect(await purged()).toBe(0);
+  });
+
+  it("stays past a month while the workspace folder is missing", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await takenOut();
+    await inFolder(await chatFor(StoreId.newSessionId()));
+    await fs.rm(inDir(".instrument"), { recursive: true });
+
+    vi.setSystemTime(Date.now() + ms("31 days"));
+    await startRemovals(services);
+    await removalsTried();
+
+    expect(await fs.readdir(inDir("machine", "records", "removed"))).toEqual([
+      chat,
+    ]);
+  });
+
+  it("stays past a month where more chats went with it than are left", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await takenOut();
+
+    vi.setSystemTime(Date.now() + ms("31 days"));
+    await relaunch();
+
+    expect(await leftOf(chat)).not.toEqual([]);
+  });
 });
 
 describe("a chat deleted on another computer", () => {

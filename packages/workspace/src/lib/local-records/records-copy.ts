@@ -583,11 +583,6 @@ export class RecordsCopy implements DevicesCopy {
     return this.#folderMissing;
   }
 
-  /** Whether the workspace folder is there now; undefined where it could not be told in time. */
-  isWorkspaceThere(): Promise<boolean | undefined> {
-    return this.#workspaceIsThere();
-  }
-
   /** The groups with a file being downloaded, or whose download failed and is asked for again at a later look. */
   get downloadingGroups(): Set<string> {
     return new Set(
@@ -839,7 +834,8 @@ export class RecordsCopy implements DevicesCopy {
         // Nothing to take it out of, unless it was there before.
         return there === false &&
           !this.#positions.hasUnder(`${group}/`) &&
-          !this.#takenIn.hasUnder(`${group}/`)
+          !this.#takenIn.hasUnder(`${group}/`) &&
+          !(await this.#wasRemoved(group))
           ? "gone"
           : "later";
       }

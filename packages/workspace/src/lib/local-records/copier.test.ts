@@ -1959,40 +1959,6 @@ describe("a workspace folder that goes missing or is emptied", () => {
     expect(read(dataDir("chats", chat, mine))).toBe(logLine(0));
     expect(read(dataDir("chats", chat, theirs))).toBe(theirLine);
   });
-
-  const longAgo = new Date(Date.now() - ms("31 days"));
-  const setAside = (chat: string, at = longAgo) => {
-    write(path.join(local().removedDir, chat, theirs), theirLine);
-    fs.utimesSync(path.join(local().removedDir, chat), at, at);
-  };
-
-  it.each([
-    { left: 2, swept: true, why: "one of three" },
-    { left: 0, swept: false, why: "the only one" },
-  ])(
-    "forgets a chat set aside a month ago only where it was not most of them: $why",
-    async ({ left, swept }) => {
-      for (const chat of chatsNamed(left)) {
-        write(localLog(chat), logLine(0));
-      }
-      setAside(chatNamed(8));
-      const { client } = copierAndClient();
-      await client.settled();
-      expect(fs.existsSync(path.join(local().removedDir, chatNamed(8)))).toBe(
-        !swept,
-      );
-    },
-  );
-
-  it("forgets no chat set aside while the folder is gone", async () => {
-    write(localLog(chatNamed(0)), logLine(0));
-    write(localLog(chatNamed(1)), logLine(0));
-    setAside(chatNamed(8));
-    fs.rmSync(workspace(), { recursive: true });
-    const { client } = copierAndClient();
-    await client.settled();
-    expect(fs.readdirSync(local().removedDir)).toEqual([chatNamed(8)]);
-  });
 });
 
 /**

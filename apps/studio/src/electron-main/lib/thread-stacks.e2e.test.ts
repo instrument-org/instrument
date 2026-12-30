@@ -73,22 +73,79 @@ worker.on("message", (message) => {
 });
 `;
 
-it("names the loop that holds the thread while it still runs", () => {
-  const printed = execFileSync(
-    electronExecutable(),
-    [
-      "-e",
-      LOOP,
-      pathToFileURL(require.resolve("@instrument-org/shared/thread-stacks"))
-        .href,
-    ],
-    {
-      encoding: "utf8",
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
-      timeout: 20_000,
-    },
+/**
+ * Asks an idle thread whose answer queues a promise callback, with the
+ * question held until the pause is asked for, so the pause lands in that
+ * callback and the answer waits behind it.
+ */
+const PAUSED_WHILE_ANSWERING = `
+const { Worker } = require("node:worker_threads");
+Error.prepareStackTrace = (error) => {
+  queueMicrotask(() => {});
+  return String(error);
+};
+const worker = new Worker(\`
+  const inspector = require("node:inspector");
+  const { parentPort, workerData } = require("node:worker_threads");
+  let pausedAt;
+  class Session extends inspector.Session {
+    post(method, ...rest) {
+      if (method === "Runtime.evaluate") {
+        this.ask = () => super.post(method, ...rest);
+        return;
+      }
+      super.post(method, ...rest);
+      if (method === "Debugger.pause") {
+        this.once("Debugger.paused", () => {
+          pausedAt = "while answering";
+        });
+        this.ask();
+      }
+    }
+  }
+  import(workerData).then(({ askThreadForStack }) => {
+    askThreadForStack({ Session }, (answer) => {
+      parentPort.postMessage({ answer, pausedAt });
+    });
+    // The question alone does not keep the worker running.
+    setInterval(() => {}, 1_000);
+  });
+\`, { eval: true, workerData: process.argv[1] });
+worker.on("message", (message) => {
+  console.log(JSON.stringify(message));
+  process.exit(0);
+});
+`;
+
+/** What `script` prints, run by the app's Electron with the sampler's module as its argument. */
+function printedBy(script: string): unknown {
+  return JSON.parse(
+    execFileSync(
+      electronExecutable(),
+      [
+        "-e",
+        script,
+        pathToFileURL(require.resolve("@instrument-org/shared/thread-stacks"))
+          .href,
+      ],
+      {
+        encoding: "utf8",
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+        timeout: 20_000,
+      },
+    ),
   );
-  const { answer, looping } = JSON.parse(printed) as {
+}
+
+it("lets go of a thread the pause stopped while it was answering", () => {
+  expect(printedBy(PAUSED_WHILE_ANSWERING)).toMatchObject({
+    answer: { frames: expect.any(Array) },
+    pausedAt: "while answering",
+  });
+});
+
+it("names the loop that holds the thread while it still runs", () => {
+  const { answer, looping } = printedBy(LOOP) as {
     answer: StackAnswer;
     looping: boolean;
   };

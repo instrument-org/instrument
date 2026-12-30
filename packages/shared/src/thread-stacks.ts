@@ -11,7 +11,7 @@
  * interrupt check, and the thread answers from the pause: the stack is the
  * code that was running.
  *
- * The pause lasts until the worker has the answer, a few milliseconds.
+ * The pause lasts until the worker hears of it, a few milliseconds.
  * Nothing is profiled or left enabled, and no debugger port opens: the
  * session exists from the question to its answer. One stack is asked for per
  * stall, and none while the thread keeps time.
@@ -185,14 +185,20 @@ export function askThreadForStack(
 ) {
   const asked = performance.now();
   let answered = false;
-  let paused = false;
   /** When the thread took its first message, before the time enabling the debugger takes it. */
   let reachedMs: number | undefined;
   try {
     const session = new inspector.Session();
     session.connectToMainThread();
-    session.once("Debugger.paused", () => {
-      paused = true;
+    // Resumed on the pause rather than on the answer: the pause can land in
+    // code the thread runs while answering (its queued promise callbacks), and
+    // the answer then waits for the resume. Where the pause came first, the
+    // question is ahead of the resume in the thread's queue. After the answer,
+    // disconnecting is what ends a pause.
+    session.on("Debugger.paused", () => {
+      if (!answered) {
+        session.post("Debugger.resume");
+      }
     });
     session.post(
       "Runtime.evaluate",
@@ -200,9 +206,6 @@ export function askThreadForStack(
       (error, reply) => {
         answered = true;
         const waitedMs = reachedMs ?? performance.now() - asked;
-        if (paused) {
-          session.post("Debugger.resume");
-        }
         session.disconnect();
         // `value` is whatever the expression gave, which a stack formatter
         // the app replaced could make something other than text.

@@ -127,6 +127,10 @@ async function resolvePlaces<Given extends string>({
   filePaths: readonly Given[];
   chatId: ChatId;
 }): Promise<Map<Given, { here: AbsolutePath | null; on?: string }>> {
+  if (filePaths.length === 0) {
+    // Nothing to place, so the chat's folders and rules go unread.
+    return new Map();
+  }
   const layout = await sessionLayout({ chatId });
   const history = await chatHistoryPaths(chatId, filePaths);
   const finished = await finishedWorkFolders(filePaths, chatId);

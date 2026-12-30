@@ -622,6 +622,35 @@ describe("taking in", () => {
     ).toEqual(['{"name":"two"}']);
   });
 
+  it.skipIf(process.platform === "win32")(
+    "sends no notes reached through a link, at the file or at their folder",
+    async () => {
+      const notes = `ses_1.${DEVICE_A}.md`;
+      const file = `${DEVICE_A}/notes/${notes}`;
+      const { copy } = computer({ kinds: chatKinds(DEVICE_A) });
+      write(path.join(dir.path, "closed", notes), "closed to the agent");
+      const send = async () => {
+        copy.wrote(file);
+        await copy.settled();
+      };
+
+      fs.mkdirSync(local(`${DEVICE_A}/notes`), { recursive: true });
+      fs.symlinkSync(path.join(dir.path, "closed", notes), local(file));
+      await send();
+      expect(fs.existsSync(folder(file))).toBe(false);
+
+      fs.rmSync(local(`${DEVICE_A}/notes`), { recursive: true });
+      fs.symlinkSync(path.join(dir.path, "closed"), local(`${DEVICE_A}/notes`));
+      await send();
+      expect(fs.existsSync(folder(file))).toBe(false);
+
+      fs.rmSync(local(`${DEVICE_A}/notes`));
+      write(local(file), "# Notes");
+      await send();
+      expect(read(folder(file))).toBe("# Notes");
+    },
+  );
+
   it("downloads only a few of this device's own evicted files at once", async () => {
     const evicted = new Set<string>();
     for (const month of ["01", "02", "03", "04", "05", "06"]) {

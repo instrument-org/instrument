@@ -4,6 +4,7 @@ import path from "node:path";
 import ms from "ms";
 
 import { cloneOrCopyFile } from "../clone-or-copy-file";
+import { openOwnFileToRead } from "../own-file";
 import { DEVICE_ID_PATTERN, type DeviceId } from "../records/device-id";
 import { highestSeqOn } from "../records/read-lines";
 import { tailHash } from "../records/record-writer";
@@ -3061,7 +3062,7 @@ export class RecordsCopy implements DevicesCopy {
    * was last sent, which never downloads the one it replaces.
    */
   async #sendWhole(file: string): Promise<void> {
-    const mine = await readIfThere(this.localPath(file));
+    const mine = await readUnlinked(this.localPath(file));
     if (mine === undefined) {
       return;
     }
@@ -3294,6 +3295,34 @@ async function readIfThere(file: string): Promise<Buffer | undefined> {
       return undefined;
     }
     throw error;
+  }
+}
+
+/**
+ * {@link readIfThere} for a file in a folder the agent may write, a chat's
+ * handoff notes: a link at the file or at its folder, or anything else that
+ * is not a file, reads as not there, since the copy goes to the workspace
+ * folder and a link could lead to a file the agent may not read.
+ */
+async function readUnlinked(file: string): Promise<Buffer | undefined> {
+  let handle: fs.promises.FileHandle;
+  try {
+    handle = await openOwnFileToRead({ file, folder: path.dirname(file) });
+  } catch (error) {
+    if (
+      isMissing(error) ||
+      (error instanceof Error &&
+        "code" in error &&
+        (error.code === "ELOOP" || error.code === "EISDIR"))
+    ) {
+      return undefined;
+    }
+    throw error;
+  }
+  try {
+    return await handle.readFile();
+  } finally {
+    await handle.close();
   }
 }
 

@@ -161,7 +161,7 @@ const settingsGeneral = ({ notify = false } = {}) =>
       settingsRow({ title: "Badge the app icon", line: "The Dock icon shows how many chats are waiting for your answer.", end: toggle(true) }),
     ]),
   ) +
-  settingsSection("Chats", settingsCard([settingsRow({ title: "Instructions", line: "Add context you want Instrument to read for each new chat. Instructions are stored in a plain text file in your Instrument folder.", end: button("Create", { size: "sm", icon: "plus" }) }), settingsRow({ title: "Suggest a next message", line: "After each reply, Instrument will suggest prompts you might want to send next. Adds a very small amount of AI usage.", end: toggle(true) })])) +
+  settingsSection("Chats", settingsCard([settingsRow({ title: "Instructions", line: "Add context you want Instrument to read for each new chat. Instructions are stored in a plain text file in your Instrument folder.", end: button("Create", { size: "sm", icon: "plus" }) }), settingsRow({ title: "Suggest a next message", line: "After each reply, Instrument will suggest messages you might want to send next. Adds a very small amount of AI usage.", end: toggle(true) })])) +
   settingsSection(
     "Dictation",
     settingsCard([

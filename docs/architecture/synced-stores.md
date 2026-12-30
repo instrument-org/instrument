@@ -80,6 +80,8 @@ The workspace's process reads, writes and announces `suggest-next-message` (`lib
 
 Builds before this kept it per computer, in the machine folder's `preferences.json`, whose value is the last one known while `agent-state.json` has none. An "off" there goes into the store dated at the epoch, so any choice made there stands; an "on" was also that file's default and goes nowhere. `agent-state.json` is written only once the store has answered, so a crash in between takes the old value again, and the old key stays where it was for an older build, whose later changes to it are not seen. Either file being unreadable is reported, tried again each minute and at each start, and never written over, and until then rule 2 does not hold.
 
+The key `update-memories`, whose value is an empty object, says the workspace's [Update memories chat](scheduled-chats.md#update-memories) was made once. It is only ever set.
+
 ### The models a computer uses
 
 Which model a new chat starts on, and which ones every chat makes images and videos with, are each computer's own, kept and answered by the workspace's process (`ModelPicks` in `lib/settings/model-picks.ts`). For each of the three kinds the machine folder's `agent-state.json` has up to three models, and the first there is the one in use:

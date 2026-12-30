@@ -39,7 +39,7 @@ import { workspaceInstructionsParts } from "../workspace-instructions";
  */
 type WakeName = Exclude<
   SessionMessageDataPart.NameWith<{ author: "app" }>,
-  "branchedFrom"
+  "branchedFrom" | "openedByApp"
 >;
 
 /** What a wake carries: the part that starts the session's turn. */

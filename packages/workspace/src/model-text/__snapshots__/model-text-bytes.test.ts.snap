@@ -3432,6 +3432,18 @@ Before you reply, check each against what just happened. If that settled it, so 
 ]
 `;
 
+exports[`the notes a stored data part renders > openedByApp 1`] = `
+[
+  [
+    "<user_message>",
+    "First",
+    "data-openedByApp",
+    "</user_message>",
+    "The app wrote the message above when it made this scheduled chat: it is what each run does. The user did not type it.",
+  ],
+]
+`;
+
 exports[`the notes a stored data part renders > outputLimit 1`] = `
 [
   [

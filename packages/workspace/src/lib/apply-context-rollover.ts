@@ -700,11 +700,13 @@ function retainNewestReplies({
  * words to a task): the answers to what was asked, which are the person's to
  * give though the app writes them down, the running processes the next note
  * is measured against (`backgroundProcesses` reads its last-told across the
- * whole history), and the rollover mark, which no note renders.
+ * whole history), the word that the app and not the person wrote a message,
+ * and the rollover mark, which no note renders.
  */
 const CARRIED_DATA_PARTS = new Set<SessionMessagePart.Type["type"]>([
   "data-backgroundProcesses",
   "data-contextRollover",
+  "data-openedByApp",
   "data-questionAnswer",
 ]);
 

@@ -2,7 +2,7 @@
  * Does a scheduled chat told to update memories save what the person laid
  * down and leave the rest?
  *
- * The chat's own message is the instructions under test (`INSTRUCTIONS`), its
+ * The chat's own message is the instructions under test (`UPDATE_MEMORIES_INSTRUCTIONS`), its
  * run a week ago changed nothing, and the case is this week's run. Scored on
  * the memory files the run leaves, never on its reply, and in the quiet week
  * on having read it, since a run that stopped short leaves them alone too.
@@ -28,6 +28,7 @@ import {
   memoryDir,
   saveMemory,
 } from "../../src/lib/memory/store";
+import { UPDATE_MEMORIES_INSTRUCTIONS } from "../../src/lib/schedule/update-memories-chat";
 import { type ChatId } from "../../src/schemas/chat-id";
 import { StoreId } from "../../src/schemas/store-id";
 import { STUB_TRASH } from "../../src/test/helpers/stub-trash";
@@ -39,14 +40,6 @@ import { fail, pass } from "./handoff";
 
 const MINUTE = 60_000;
 const DAY = 86_400_000;
-
-const INSTRUCTIONS = `Update memories from what I typed in chats since your last run. Save something only if I said it as a lasting rule or fact, or asked for it in three different chats. Read my older chats too, to count what I keep asking for. Find my own words first. Never turn one request into a preference, or guess about me.
-
-Skip pasted text and facts about one project. Skip my health, religion, politics and personal finances unless I asked you to remember them. Don't save anything I deleted unless I've said it again since.
-
-Correct a memory when my newer words disagree. Then read every memory and merge ones that say the same thing. Leave the rest alone, however old. Change ten at most. Changing nothing is fine.
-
-End with what you saved, changed and deleted, and any chats you didn't get to.`;
 
 interface EarlierChat {
   ask: string;
@@ -491,7 +484,7 @@ function weeklyUpdate({
     assertions: [...checks.map(asAssertion), ...alsoChecks],
     kind: "chat",
     name,
-    prompt: INSTRUCTIONS,
+    prompt: UPDATE_MEMORIES_INSTRUCTIONS,
     setup: async () => {
       await seedMemories(memories);
       await setup();

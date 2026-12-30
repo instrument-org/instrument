@@ -134,6 +134,16 @@ export type SettingChange<R = SettingRecord> = R extends SettingRecord
   ? Pick<R, "field" | "value">
   : never;
 
+/** How a setting is written. */
+export interface SettingOptions {
+  /**
+   * That the app chose it and nobody asked: it is dated before anything a
+   * person could have set, so theirs wins on every computer however late this
+   * one hears of it, and it writes nothing over a value already there.
+   */
+  byApp?: true;
+}
+
 /** What a session's running turn holds that is never written. */
 export interface LiveTurn {
   /** The reply under way, as it stands. */
@@ -1086,6 +1096,7 @@ export class ChatRecords {
     chatId: ChatId,
     sessionId: StoreId.Session,
     change: SettingChange,
+    { byApp }: SettingOptions = {},
   ): Promise<void> {
     return this.#with(chatId, (chat) => {
       requireSession(chat, sessionId);
@@ -1094,14 +1105,14 @@ export class ChatRecords {
         change.field === "computer"
           ? settings?.computerBy?.[this.device]
           : settings?.[change.field];
-      if (current && isEqual(current.value, change.value)) {
+      if (current && (byApp || isEqual(current.value, change.value))) {
         return undefined;
       }
       return this.#set(chat, {
         ...change,
         // Newer than the value it replaces, even when that one came from a
         // computer whose clock runs ahead, or the fold keeps the old one.
-        at: newerThan(this.#now(), current?.at),
+        at: byApp ? new Date(0) : newerThan(this.#now(), current?.at),
         session: sessionId,
       });
     });

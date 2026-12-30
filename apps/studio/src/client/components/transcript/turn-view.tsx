@@ -604,7 +604,13 @@ function OpenerView({
       editing.shown,
     );
   const canEdit =
-    editing && !editing.isSending && !editing.shown && !isWaiting && !fromChat;
+    editing &&
+    !editing.isSending &&
+    !editing.shown &&
+    !isWaiting &&
+    !fromChat &&
+    // The app's words, which an edit would have to say are the person's.
+    !message.parts.some((part) => part.type === "data-openedByApp");
   const sendNow =
     isQueued && onSendQueued !== undefined && !fromChat
       ? () => {

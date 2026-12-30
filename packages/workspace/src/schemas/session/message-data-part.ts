@@ -90,6 +90,7 @@ export namespace SessionMessageDataPart {
     "requestNote",
     "scheduledRun",
     "startedFromChat",
+    "openedByApp",
     "unknown",
     "viewContext",
     "replyQuestion",
@@ -209,6 +210,9 @@ export namespace SessionMessageDataPart {
     // the only record a pre-fence conversation has of what a turn produced, and
     // the person who wants that is the person whose task it is.
     fileChanges: { author: "any", cadence: "unwritten", shown: "always" },
+    // On the message the app opened a scheduled chat with, which says what its
+    // runs do: the agent's word that nobody typed it.
+    openedByApp: { author: "app", cadence: "event", shown: "dev" },
     // The files a reply handed over as its turn left them, which the reply's
     // cards are drawn from once a later turn changes one.
     fileVersions: { author: "any", cadence: "event", shown: "hidden" },
@@ -2095,6 +2099,11 @@ export namespace SessionMessageDataPart {
     typeof StartedFromChatDataPartSchema
   >;
 
+  /** On the message the app opened a chat with, which starts no turn: the chat's schedule runs it. */
+  export const OpenedByAppDataPartSchema = z.object({});
+
+  export type OpenedByAppDataPart = z.output<typeof OpenedByAppDataPartSchema>;
+
   /**
    * What the session waited on is connected: the person signed in to
    * Instrument for an image nothing connected could make, or connected a
@@ -2977,6 +2986,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.requestNote]: RequestNoteDataPartSchema,
     [NameSchema.enum.scheduledRun]: ScheduledRunDataPartSchema,
     [NameSchema.enum.startedFromChat]: StartedFromChatDataPartSchema,
+    [NameSchema.enum.openedByApp]: OpenedByAppDataPartSchema,
     [NameSchema.enum.contextRollover]: ContextRolloverDataPartSchema,
     [NameSchema.enum.dateChange]: DateChangeDataPartSchema,
     [NameSchema.enum.diskSpace]: DiskSpaceDataPartSchema,

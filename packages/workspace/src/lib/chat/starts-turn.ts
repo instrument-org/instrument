@@ -9,7 +9,7 @@ import { isQuietTaskNote, isStopNote } from "./wake-event";
  * the person took over or closed. Nor did a task's finish while others in
  * its box work on, or its turn's end on a folder card. Nor did the note a
  * branch is copied with, which ends the copy, or the message a chat was made
- * with to wait for its schedule.
+ * with to wait for its schedule, by another chat or the app.
  */
 export function startsTurn(message: SessionMessage.WithParts): boolean {
   return (
@@ -20,6 +20,7 @@ export function startsTurn(message: SessionMessage.WithParts): boolean {
     !message.parts.some(
       (part) =>
         part.type === "data-branchedFrom" ||
+        part.type === "data-openedByApp" ||
         (part.type === "data-startedFromChat" && part.data.waits === true) ||
         (part.type === "data-pageTakeover" &&
           (part.data.stage === "taken" || part.data.stage === "closed")),

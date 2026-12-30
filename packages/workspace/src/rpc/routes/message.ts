@@ -74,6 +74,7 @@ import {
   dismissAsk,
   thisDevice,
 } from "../../lib/chat/asks";
+import { makeUpdateMemoriesChatWhenReady } from "../../lib/schedule/update-memories";
 import { type WhenDoneSend } from "../../lib/chat/when-done";
 import { waitForTurnEnd } from "../../lib/chat/when-done-sends";
 
@@ -830,6 +831,7 @@ const create = base
       );
       // Someone who writes in a chat is done with what they marked it for.
       await markChatRead(id);
+      void makeUpdateMemoriesChatWhenReady(context.services).catch(report);
       return sent;
     },
   );

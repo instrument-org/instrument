@@ -124,6 +124,7 @@ export const DATA_PART_SAMPLES = {
     settings: "Office Laser · Letter · 1 copy · one-sided · true size",
   },
   project: { project: { instructions: "Sample words.", name: "Pricing" } },
+  openedByApp: {},
   startedFromChat: {
     chat: ChatIdSchema.parse("2026-11-08-help-desk-pricing-7k3q"),
     title: "Help desk pricing",

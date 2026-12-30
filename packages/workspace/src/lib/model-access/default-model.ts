@@ -133,7 +133,8 @@ export async function endDefaultModelStandIn(account: {
   }
 }
 
-function isInstrumentModel(modelURI: AIGatewayModelURI.Type): boolean {
+/** Whether a model is one of Instrument's own, which its account runs. */
+export function isInstrumentModel(modelURI: AIGatewayModelURI.Type): boolean {
   const parsed = AIGatewayModelURI.parse(modelURI);
   return parsed.ok && parsed.value.params.provider === OUR_PROVIDER_CONFIG.type;
 }

@@ -200,6 +200,7 @@ const READ_THOUGH_HIDDEN = new Set<SessionMessagePart.DataPart["type"]>([
   "data-messageAction",
   "data-messageSend",
   "data-movedFrom",
+  "data-openedByApp",
   "data-stepFacts",
   "data-summarizing",
   "data-viewContext",

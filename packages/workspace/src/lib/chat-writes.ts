@@ -17,6 +17,7 @@ import {
   type SessionCarried,
   type SessionStart,
   type SettingChange,
+  type SettingOptions,
   writingChatRecords,
 } from "./records/chat-records";
 import { type TurnOutcome } from "./records/recorded-turns";
@@ -242,12 +243,13 @@ export namespace ChatWrites {
     chatId: ChatId,
     sessionId: StoreId.Session,
     change: SettingChange,
+    options?: SettingOptions,
   ): ResultAsync<void, TypedError.Storage> {
     return records(chatId).andThen((writing) =>
       wrote(
         writing
           .catchUp(chatId)
-          .then(() => writing.setting(chatId, sessionId, change)),
+          .then(() => writing.setting(chatId, sessionId, change, options)),
         undefined,
       ),
     );

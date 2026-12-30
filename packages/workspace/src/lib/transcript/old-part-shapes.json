@@ -950,6 +950,12 @@
     "type": "data-startedFromChat"
   },
   {
+    "data": {},
+    "note": "as written on 2026-12-30",
+    "reads": "data-openedByApp",
+    "type": "data-openedByApp"
+  },
+  {
     "data": {
       "question": "Leave out the pretzels?"
     },

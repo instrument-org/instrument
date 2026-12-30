@@ -1,7 +1,8 @@
 import { type ChatId } from "../../schemas/chat-id";
 import { ChatReads } from "../chat-reads";
 import { sessionOfChat } from "../record-folders";
-import { type ScheduledRunPart } from "./scheduler";
+import { isTypedByUser } from "../typed-by-user";
+import { type RunUnderWay, type ScheduledRunPart } from "./scheduler";
 
 /**
  * The latest run time the chat's records say a scheduled run was for, in
@@ -101,4 +102,48 @@ export async function lastScheduledRunPart(
   return messages.value
     .flatMap((message) => message.parts)
     .findLast((part) => part.type === "data-scheduledRun")?.data;
+}
+
+/**
+ * How the app's closing left a scheduled run: `answered` where the person
+ * has written in the chat since, `cutOff` partway through a reply or before
+ * its first, or `ended` where its last reply is whole.
+ */
+export type RunAtClose = "answered" | "cutOff" | "ended";
+
+/**
+ * How a run under way as the app closed was left; none where the chat's
+ * latest run is another. Rejects when the records can't be read.
+ */
+export async function scheduledRunAtClose({
+  chatId,
+  due,
+}: RunUnderWay): Promise<RunAtClose | undefined> {
+  const sessionId = sessionOfChat(chatId);
+  if (!sessionId) {
+    return undefined;
+  }
+  const messages = await ChatReads.transcript({ chatId, sessionId });
+  if (messages.isErr()) {
+    throw messages.error;
+  }
+  const start = messages.value.findLastIndex(({ parts }) =>
+    parts.some(({ type }) => type === "data-scheduledRun"),
+  );
+  const run = messages.value[start]?.parts.find(
+    (part) => part.type === "data-scheduledRun",
+  );
+  if (!run || run.data.due !== due) {
+    return undefined;
+  }
+  const since = messages.value.slice(start + 1);
+  if (since.some((each) => each.role === "user" && isTypedByUser(each))) {
+    return "answered";
+  }
+  const reply = since.findLast(({ role }) => role === "assistant");
+  if (reply?.role !== "assistant" || !reply.metadata.finishedAt) {
+    return "cutOff";
+  }
+  const { error } = reply.metadata;
+  return error?.kind === "aborted" && error.appClosed ? "cutOff" : "ended";
 }

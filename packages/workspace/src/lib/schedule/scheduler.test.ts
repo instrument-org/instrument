@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type ChatId } from "../../schemas/chat-id";
 import { type DeviceId } from "../../schemas/device-id";
 import { type Schedule } from "../../schemas/schedule";
+import { type RunAtClose } from "./last-run";
 import { type RunVerdict } from "./run-verdict";
 import {
   createScheduler,
@@ -60,6 +61,7 @@ function harness({
     lastRunOver: new Map<ChatId, number>(),
     lastRunPart: undefined as ScheduledRunPart | undefined,
     memoryLow: false,
+    runAtClose: "cutOff" as RunAtClose | undefined,
     trashing: new Set<ChatId>(),
     verdict: "done" as RunVerdict | undefined,
     working: new Set<ChatId>(),
@@ -90,8 +92,10 @@ function harness({
     log: () => undefined,
     memoryLow: () => Promise.resolve(state.memoryLow),
     missedRunsChanged: vi.fn(),
+    notifyCutOffByClosing: vi.fn(),
     notifyNotStarted: vi.fn(),
     notifyStalled: vi.fn(),
+    runAtClose: () => Promise.resolve(state.runAtClose),
     showChat: vi.fn(),
     readSchedule: (chatId) =>
       Promise.resolve(chats.find((chat) => chat.chatId === chatId)),
@@ -548,6 +552,53 @@ describe("the scheduler", () => {
     await vi.advanceTimersByTimeAsync(0);
     await scheduler.settled(NEWS);
     expect(checks).toEqual([true, false]);
+  });
+
+  describe("a run under way as the app closed", () => {
+    const run = { chatId: NEWS, due: at("08:00:00") };
+    const launched = (chats?: ScheduledChat[]) => {
+      vi.setSystemTime(at("08:10:00"));
+      return harness({
+        ...(chats && { chats }),
+        lastRunDue: run.due,
+        launchedAt: at("08:10:00"),
+      });
+    };
+
+    it.each([
+      { left: "cutOff", tells: 1, verdict: "done" },
+      { left: "answered", tells: 0, verdict: "stalled" },
+      // Its reply is whole: the tasks it waited for ended with the app, or not.
+      { left: "ended", tells: 1, verdict: "stalled" },
+      { left: "ended", tells: 0, verdict: "done" },
+      // Its message was never written, so its run time is one that was missed.
+      { left: undefined, tells: 0, verdict: "stalled" },
+    ] as const)(
+      "left $left with a check of $verdict is told of $tells times, and starts nothing",
+      async ({ left, tells, verdict }) => {
+        const { deps, runs, scheduler, state } = launched();
+        state.runAtClose = left;
+        state.verdict = verdict;
+        await scheduler.start([], [run]);
+        await vi.advanceTimersByTimeAsync(10 * 60_000);
+        expect(deps.notifyCutOffByClosing).toHaveBeenCalledTimes(tells);
+        expect(scheduler.isRunning(NEWS)).toBe(false);
+        expect(runs()).toEqual([]);
+      },
+    );
+
+    it("isn't told of once another computer runs its schedule", async () => {
+      const { deps, scheduler } = launched([
+        {
+          chatId: NEWS,
+          schedule: { ...HOURLY, runsOn: "dev_ELSEWHERE" as DeviceId },
+          setAt: at("00:00:00"),
+        },
+      ]);
+      await scheduler.start([], [run]);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(deps.notifyCutOffByClosing).not.toHaveBeenCalled();
+    });
   });
 
   it("lists the chat in the sidebar only when its run ended waiting on the person", async () => {

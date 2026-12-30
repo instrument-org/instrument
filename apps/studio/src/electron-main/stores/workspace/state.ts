@@ -6,6 +6,8 @@ import {
 } from "@/shared/remembered-picks";
 import { type SetupRecord, SetupRecordSchema } from "@/shared/setup";
 import { type ModelRoutes } from "@instrument-org/ai-gateway/electron";
+import { type RunUnderWay } from "@instrument-org/workspace/chats";
+import { ChatIdSchema } from "@instrument-org/workspace/schemas";
 import { defineStore } from "@/electron-main/stores/store";
 import { z } from "zod";
 
@@ -23,6 +25,12 @@ const KeptNotificationSchema = z.object({
   subtitle: z.string().optional(),
   title: z.string(),
 });
+
+/** A scheduled run under way, by its chat and the run time it is for, as the workspace names it (`RunUnderWay`). */
+const RunUnderWaySchema = z.object({
+  chatId: ChatIdSchema,
+  due: z.number().optional(),
+}) satisfies z.ZodType<RunUnderWay>;
 
 export type KeptNotification = z.output<typeof KeptNotificationSchema>;
 
@@ -83,6 +91,10 @@ export const WorkspaceStateSchema = z.object({
   // (`lib/missed-runs-offer.ts`): the runs missed by then are never offered
   // again. What this computer's app was open for is this computer's alone.
   missedRunsClosedAt: z.number().catch(0),
+  // The scheduled runs under way, for the next launch to tell the person of
+  // the ones the app closed on, by a quit or a crash
+  // (`schedules/start-schedules.ts`). They run on this computer alone.
+  scheduledRunsUnderWay: z.array(RunUnderWaySchema).catch([]),
   // The chats' notifications to put back at the next launch, on macOS.
   // Notification Center is this computer's, so they stay here.
   keptNotifications: z.array(KeptNotificationSchema).catch([]),
@@ -231,6 +243,15 @@ export function readMissedRunsClosedAt(): number {
 
 export function writeMissedRunsClosedAt(launchedAt: number): void {
   getWorkspaceState().set("missedRunsClosedAt", launchedAt);
+}
+
+/** The scheduled runs under way as last kept: at a launch, those the app closed on. */
+export function readScheduledRunsUnderWay(): RunUnderWay[] {
+  return getWorkspaceState().get("scheduledRunsUnderWay");
+}
+
+export function writeScheduledRunsUnderWay(runs: RunUnderWay[]): void {
+  getWorkspaceState().set("scheduledRunsUnderWay", runs);
 }
 
 /** The chats' notifications the last quit kept, oldest first. */

@@ -40,12 +40,22 @@ vi.mock("../tray/keeps-running", () => ({
     noted.push(has);
   },
 }));
+/** The runs under way, as the workspace's state on this computer keeps them. */
+const kept = vi.hoisted(() => ({ runs: [] as unknown[] }));
+vi.mock("../stores/workspace/state", () => ({
+  readScheduledRunsUnderWay: () => kept.runs,
+  writeScheduledRunsUnderWay: (runs: unknown[]) => {
+    kept.runs = runs;
+  },
+}));
 vi.mock("../lib/upgrade-intros", () => ({ noteScheduledForIntros: vi.fn() }));
 vi.mock("../windows/app-window", () => ({ listChatFromPhone: vi.fn() }));
 
 const startedAs: DeviceId[] = [];
 /** The runs each start was told to take up. */
 const tookUp: RunUnderWay[][] = [];
+/** The runs each start was told the app closed on. */
+const toldOf: RunUnderWay[][] = [];
 /** Whether the next start of the scheduler fails. */
 const starts = { fail: undefined as Error | undefined };
 
@@ -69,14 +79,17 @@ const client = {
     schedules: {
       listChats: heldHost.internal.schedules.listChats,
       start: ({
+        closedOn,
         cutOff,
         deviceId,
       }: {
+        closedOn: RunUnderWay[];
         cutOff: RunUnderWay[];
         deviceId: DeviceId;
       }) => {
         startedAs.push(deviceId);
         tookUp.push(cutOff);
+        toldOf.push(closedOn);
         const { fail } = starts;
         starts.fail = undefined;
         return fail ? Promise.reject(fail) : Promise.resolve();
@@ -114,6 +127,7 @@ const settle = () => vi.advanceTimersByTimeAsync(0);
 beforeEach(() => {
   vi.useFakeTimers();
   hostRun.started = true;
+  kept.runs = [];
 });
 
 afterEach(() => {
@@ -166,6 +180,37 @@ describe("main's side of the scheduled runs", () => {
     await settle();
     const cutOff = [{ chatId: NEWS, due: EIGHT_AM }];
     expect(tookUp).toEqual([[], cutOff, cutOff, []]);
+  });
+
+  it("tells the next launch of the runs the app closed on, once, and has it take up none", async () => {
+    const run = { chatId: NEWS, due: EIGHT_AM };
+    kept.runs = [run];
+    toldOf.length = 0;
+    tookUp.length = 0;
+    const launched = start();
+    launched.facts?.(facts([]));
+    // A launch that ends before its scheduler starts leaves them for the next.
+    expect(kept.runs).toEqual([run]);
+    opened(launched);
+    await settle();
+    expect({ kept: kept.runs, toldOf, tookUp }).toEqual({
+      kept: [],
+      toldOf: [[run]],
+      tookUp: [[]],
+    });
+  });
+
+  it("keeps the runs under way until each is over, one a host process ended with included", async () => {
+    const run = { chatId: NEWS, due: EIGHT_AM };
+    const reader = start();
+    reader.facts?.(facts([run]));
+    expect(kept.runs).toEqual([run]);
+    reader.ended?.(facts([run]), CRASHED);
+    reader.facts?.(facts([]));
+    expect(kept.runs).toEqual([run]);
+    opened(reader);
+    await settle();
+    expect(kept.runs).toEqual([]);
   });
 
   it("starts the scheduler again a minute after a run still up failed to, with the runs it was to take up", async () => {

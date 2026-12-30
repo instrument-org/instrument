@@ -5,6 +5,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import { type DeviceId } from "../../schemas/device-id";
 import { type Schedule } from "../../schemas/schedule";
 import { type Stopper } from "../../schemas/stop-notice";
+import { type RunAtClose } from "./last-run";
 import { type RunVerdict } from "./run-verdict";
 import { missedRuns, type MissedRuns } from "./missed-runs";
 import { lastRunTimeBetween, nextRunTimes, runTimes } from "./run-times";
@@ -142,8 +143,19 @@ export interface SchedulerDeps {
   listSchedules: () => Promise<ScheduledChat[]>;
   log: (message: string) => void;
   memoryLow: () => Promise<boolean>;
+  /**
+   * How a run under way as the app closed was left; none where the chat's
+   * latest run is another, as where this one never got its message written.
+   * Rejects when the records can't be read.
+   */
+  runAtClose: (run: RunUnderWay) => Promise<RunAtClose | undefined>;
   /** Told whenever what `missedRuns` answers may have changed. */
   missedRunsChanged: () => void;
+  /**
+   * Tells the person a run stopped before it finished as the app closed, by
+   * a quit or a crash, and leaves its chat unread. Nothing starts it again.
+   */
+  notifyCutOffByClosing: (chatId: ChatId) => void;
   /**
    * Tells the person a run failed as its turn, or a nudge's, could not
    * start: the chat has no model, or its model can't be reached.
@@ -621,6 +633,39 @@ export function createScheduler(deps: SchedulerDeps) {
     await startTurn(run, chatId, { ...part, nudge: run.nudges });
   }
 
+  /**
+   * What comes of a run that was under way as the app closed: the person is
+   * told once where it stopped short, and nothing starts it again. Whether
+   * one whose last reply is whole was done, or left tasks or commands at
+   * work that ended with the app, is for its check to say.
+   */
+  async function settleClosedOn(run: RunUnderWay) {
+    const { chatId } = run;
+    const isOver = () =>
+      chats.get(chatId)?.schedule.runsOn !== deps.deviceId ||
+      deps.isTrashed(chatId);
+    if (isOver()) {
+      return;
+    }
+    const left = await deps.runAtClose(run);
+    if (left === undefined || left === "answered") {
+      return;
+    }
+    const verdict =
+      left === "cutOff"
+        ? "stalled"
+        : await deps.verdict(chatId, true).catch(() => undefined);
+    if (isOver()) {
+      return;
+    }
+    if (verdict === "stalled") {
+      deps.log(`${chatId}'s run was cut off as the app closed`);
+      deps.notifyCutOffByClosing(chatId);
+    } else if (verdict === "waiting") {
+      deps.showChat(chatId);
+    }
+  }
+
   return {
     /**
      * Starts timing every schedule there is, and takes up the runs of
@@ -630,9 +675,13 @@ export function createScheduler(deps: SchedulerDeps) {
      * that stopped short is nudged on, its nudges counted from where it
      * was, or ended if it was cut off before (`cutOffBefore`), and one that
      * finished is let go. One whose turn never began is owed, and caught up
-     * as any run time no run started for.
+     * as any run time no run started for. The runs of `closedOn`, under way
+     * as the app last closed, are told of and never taken up.
      */
-    async start(cutOff: readonly RunUnderWay[] = []) {
+    async start(
+      cutOff: readonly RunUnderWay[] = [],
+      closedOn: readonly RunUnderWay[] = [],
+    ) {
       startsAfter = performance.now() + syncWaitMs;
       for (const chat of await deps.listSchedules()) {
         chats.set(chat.chatId, { ...chat, skipped: [] });
@@ -669,6 +718,11 @@ export function createScheduler(deps: SchedulerDeps) {
             },
           );
         }
+      }
+      for (const run of closedOn) {
+        void settleClosedOn(run).catch((error: unknown) => {
+          deps.log(`Could not read ${run.chatId}'s run: ${String(error)}`);
+        });
       }
       deps.missedRunsChanged();
       await tick();

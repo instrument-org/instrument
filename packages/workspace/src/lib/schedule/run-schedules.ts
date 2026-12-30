@@ -2,7 +2,7 @@ import { publisher } from "../../rpc/publisher";
 import { type WorkspaceServices } from "../workspace-services";
 import { type ChatId } from "../../schemas/chat-id";
 import { type DeviceId } from "../../schemas/device-id";
-import { chatIsWorking, listChats } from "../chat/chats";
+import { chatIsWorking, listChats, markChatUnread } from "../chat/chats";
 import { hasAwakeTurnElsewhere } from "../chat/open-elsewhere";
 import { enqueueWake } from "../chat/wake-queue";
 import { chatSchedule } from "../chat-settings";
@@ -10,11 +10,13 @@ import { chatRecords } from "../records/chat-records";
 import { readDarkWake } from "../records/device-status-file";
 import { recordChanges } from "../record-changes";
 import { sessionOfChat } from "../record-folders";
-import { tellApp } from "../agent-news";
+import { tellApp, tellAppOnceListening } from "../agent-news";
+import { report } from "../reporter";
 import {
   lastScheduledRunDue,
   lastScheduledRunOver,
   lastScheduledRunPart,
+  scheduledRunAtClose,
 } from "./last-run";
 import { scheduledRunEnd } from "./run-verdict";
 import { noteRunUnderWay } from "./runs-under-way";
@@ -33,16 +35,19 @@ let starting: Promise<void> | undefined;
  * Starts running this computer's scheduled chats, as `deviceId`, for as
  * long as the workspace runs (`createScheduler`), once: every schedule read
  * at start, the runs of `cutOff` that a run of the host process that ended
- * had under way taken up, each chat's read again when its settings change, and each
+ * had under way taken up and those of `closedOn`, under way as the app last
+ * closed, told of, each chat's read again when its settings change, and each
  * run's turn started through the wake queue with a `scheduledRun` part.
  * Settles once those runs are taken up, which reads each one's chat. Fails
  * where the chats can't be read, and then starts when asked again.
  */
 export function startScheduler({
+  closedOn,
   cutOff,
   deviceId,
   services,
 }: {
+  closedOn: readonly RunUnderWay[];
   cutOff: readonly RunUnderWay[];
   deviceId: DeviceId;
   services: WorkspaceServices;
@@ -51,7 +56,7 @@ export function startScheduler({
     return starting;
   }
   scheduler ??= followedScheduler({ deviceId, services });
-  starting = scheduler.start(cutOff).catch((error: unknown) => {
+  starting = scheduler.start(cutOff, closedOn).catch((error: unknown) => {
     starting = undefined;
     throw error;
   });
@@ -128,6 +133,14 @@ function followedScheduler({
     missedRunsChanged: () => {
       publisher.publish("schedule.missedRuns", null);
     },
+    notifyCutOffByClosing: (chatId) => {
+      void markChatUnread(chatId, { byUser: false }).catch(report);
+      tellAppOnceListening({
+        chatId,
+        ended: "stalled",
+        type: "scheduledRunEnded",
+      });
+    },
     notifyNotStarted: (chatId) => {
       tellApp({ chatId, ended: "notStarted", type: "scheduledRunEnded" });
     },
@@ -135,6 +148,7 @@ function followedScheduler({
       tellApp({ chatId, ended: "stalled", type: "scheduledRunEnded" });
     },
     readSchedule,
+    runAtClose: scheduledRunAtClose,
     showChat: (chatId) => {
       tellApp({ chatId, ended: "waiting", type: "scheduledRunEnded" });
     },

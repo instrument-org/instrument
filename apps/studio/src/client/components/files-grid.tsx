@@ -15,7 +15,11 @@ import { CHAT_FOLDER_NAMES } from "@instrument-org/workspace/client";
 import { fork } from "radashi";
 
 import { type CardVersion, CardVersionContext } from "./card-version";
-import { FilePreviewCard, UnreachableFileRowCard } from "./file-preview-card";
+import {
+  FilePreviewCard,
+  PendingFileRowCard,
+  UnreachableFileRowCard,
+} from "./file-preview-card";
 import { FilePreviewListItem } from "./file-preview-list-item";
 import { MEDIA_CARD_ASPECT } from "./media-card-shape";
 import { MiddleOrOptionClickOpens } from "./middle-or-option-click-opens";
@@ -56,21 +60,18 @@ interface FilesGridProps {
   compact?: boolean;
   files: ViewerFile[];
   /**
-   * Paths still being typed, each drawn as an empty tile in the place its card
-   * will take.
+   * Paths with no card yet, each holding the place its card will take: one
+   * still being typed, which is laid out unseen, and one whose place on the
+   * computer is not known yet.
    *
    * The point is the box, not the file: a half-typed path resolves to nothing,
    * so nothing is resolved. What it buys is that the row is already the height
    * it settles at when the finished line replaces the tile -- which matters
    * because a fence's last line is withheld until its closing fence arrives.
    *
-   * Media reserves a tile, whose height follows from its width, and a file
-   * drawn as a row card reserves a row card's box, whose height is its padding
-   * around the thumbnail whatever the file. A file drawn any other way
-   * reserves nothing.
-   *
-   * A path that is whole but whose place on the computer is not known yet is
-   * held the same way.
+   * Media reserves an empty tile, whose height follows from its width, and a
+   * file drawn as a row card is that card already, less what only the file
+   * itself can say. A file drawn any other way reserves nothing.
    */
   pendingFilePaths?: readonly string[];
   // Takes the list as given instead of bucketing it by folder. For a set
@@ -297,11 +298,7 @@ export function FilesGrid({
             })}
             {pendingRowCards.map((file) => (
               <div data-slot="files-grid-card" key={pendingKey(file)}>
-                {/* A row card's box without its contents: its edge and its
-                    padding around the thumbnail, the tallest thing in it. */}
-                <Skeleton className="rounded-xl border border-transparent py-2.5">
-                  <div className="h-11.5" />
-                </Skeleton>
+                <PendingFileRowCard path={file.filename} />
               </div>
             ))}
           </div>

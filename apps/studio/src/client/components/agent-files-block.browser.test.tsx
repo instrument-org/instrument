@@ -11,16 +11,19 @@ import { ThemeProvider } from "./theme-provider";
 
 // Where the chat's files are, answered without a chat: every path under one
 // folder, so the fence has somewhere to read a file from, except one under
-// another computer's home, which has no place here.
+// another computer's home, which has no place here, and one still being asked
+// after, which has no answer.
 vi.mock("@/client/hooks/use-host-paths", () => ({
   useHostPaths: (_chatId: unknown, filePaths: readonly string[]) =>
     Object.fromEntries(
-      filePaths.map((filePath) => [
-        filePath,
-        filePath.startsWith("/Users/other-mac-user/")
-          ? null
-          : `/Users/casey/tasks/quarterly-numbers/${filePath}`,
-      ]),
+      filePaths
+        .filter((filePath) => !filePath.startsWith("unanswered/"))
+        .map((filePath) => [
+          filePath,
+          filePath.startsWith("/Users/other-mac-user/")
+            ? null
+            : `/Users/casey/tasks/quarterly-numbers/${filePath}`,
+        ]),
     ),
 }));
 // Of those, one on that computer's Desktop is a file only it has.
@@ -414,4 +417,18 @@ test("keeps a lone card with a long name inside the conversation's column", asyn
   expect(
     Math.round(card?.getBoundingClientRect().width ?? 0),
   ).toBeLessThanOrEqual(NARROW);
+});
+
+test("shows a file's name and kind before its place is known, in the box its card takes", async () => {
+  originAnswering(200);
+  const screen = await drawFence(
+    "unanswered/minutes.docx\noutput/minutes.docx",
+  );
+  const cards = screen.container.querySelectorAll<HTMLElement>(
+    '[data-slot="files-grid-card"]',
+  );
+  const [placed, pending] = cards;
+  expect(pending?.querySelector('[data-slot="pending-file"]')).not.toBe(null);
+  expect(pending?.innerText).toBe(placed?.innerText);
+  expect(pending?.offsetHeight).toBe(placed?.offsetHeight);
 });

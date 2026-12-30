@@ -287,7 +287,11 @@ let onGuideStep: () => void = () => undefined;
 /** Heard once the drafts are settled by what the run just started has. */
 let onSettled: () => void = () => undefined;
 
-const launchedAt = Date.now();
+/**
+ * Days ago, as for an app left open: a scheduled run passed while no host ran
+ * is caught up, where one from before the launch waits for the person.
+ */
+const launchedAt = Date.now() - 7 * 24 * 60 * 60 * 1000;
 let entry = "";
 let modelURI = "" as Awaited<ReturnType<typeof firstModel>>;
 let stub: Awaited<ReturnType<typeof startModelStub>>;

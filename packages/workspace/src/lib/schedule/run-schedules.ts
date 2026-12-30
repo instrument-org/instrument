@@ -6,14 +6,24 @@ import { chatIsWorking, listChats } from "../chat/chats";
 import { hasAwakeTurnElsewhere } from "../chat/open-elsewhere";
 import { enqueueWake } from "../chat/wake-queue";
 import { chatSchedule } from "../chat-settings";
+import { chatRecords } from "../records/chat-records";
 import { readDarkWake } from "../records/device-status-file";
 import { recordChanges } from "../record-changes";
 import { sessionOfChat } from "../record-folders";
 import { tellApp } from "../agent-news";
-import { lastScheduledRunDue, lastScheduledRunPart } from "./last-run";
+import {
+  lastScheduledRunDue,
+  lastScheduledRunOver,
+  lastScheduledRunPart,
+} from "./last-run";
 import { scheduledRunEnd } from "./run-verdict";
 import { noteRunUnderWay } from "./runs-under-way";
-import { createScheduler, type RunUnderWay, type Scheduler } from "./scheduler";
+import {
+  createScheduler,
+  type MissedChatRuns,
+  type RunUnderWay,
+  type Scheduler,
+} from "./scheduler";
 
 let scheduler: Scheduler | undefined;
 /** The scheduler's start, which has taken up the runs it was given once it settles; none after one that failed. */
@@ -88,7 +98,9 @@ function followedScheduler({
       );
     },
     lastRunDue: lastScheduledRunDue,
+    lastRunOver: lastScheduledRunOver,
     lastRunPart: lastScheduledRunPart,
+    launchedAt: chatRecords().launchedAt?.getTime() ?? Date.now(),
     listSchedules: async () =>
       (
         await Promise.all(
@@ -112,6 +124,9 @@ function followedScheduler({
         .memoryLevel?.()
         .catch(() => "normal" as const);
       return level !== undefined && level !== "normal";
+    },
+    missedRunsChanged: () => {
+      publisher.publish("schedule.missedRuns", null);
     },
     notifyNotStarted: (chatId) => {
       tellApp({ chatId, ended: "notStarted", type: "scheduledRunEnded" });
@@ -175,4 +190,14 @@ export function wakeScheduler(): void {
 /** The person's Run Now, which says whether a run started; none before the scheduler starts. */
 export async function runScheduledChatNow(chatId: ChatId): Promise<boolean> {
   return (await scheduler?.runNow(chatId)) ?? false;
+}
+
+/** Every chat that missed a run while the app was closed (`Scheduler.missedRuns`); none before the scheduler starts. */
+export async function chatsWithMissedRuns(): Promise<MissedChatRuns[]> {
+  return (await scheduler?.missedRuns()) ?? [];
+}
+
+/** Runs what these chats missed while the app was closed, as the person asked (`Scheduler.runMissed`). */
+export async function runMissedRuns(chatIds: readonly ChatId[]): Promise<void> {
+  await scheduler?.runMissed(chatIds);
 }

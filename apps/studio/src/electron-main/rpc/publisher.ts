@@ -25,6 +25,9 @@ interface PublisherEvents {
   // The notices from us changed: a fetch brought new ones, or one was seen,
   // dismissed or toasted.
   "notices.updated": null;
+  // The message about scheduled runs missed while the app was closed was
+  // answered, or the window that had it went.
+  "missedRuns.offer": null;
   // An upgrade introduction was finished, or made due again.
   "upgradeIntros.updated": null;
   // The problems from earlier sessions waiting in Help changed: one was

@@ -116,6 +116,12 @@ export const publisher = new EventPublisherWithDropAlarm<{
     id: ChatId;
   };
   /**
+   * The runs scheduled chats missed while the app was closed may have changed:
+   * one was run, or a schedule was. Carries no payload because every listener
+   * reads them again (`chatsWithMissedRuns`).
+   */
+  "schedule.missedRuns": null;
+  /**
    * An agent sent a command to a guest. One per command rather than a
    * start/stop pair: the agent's browser work arrives as separate tool calls
    * seconds apart, so where one stretch of it ends is a question for whoever

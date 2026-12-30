@@ -182,7 +182,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-73 procedures only main may call, and the 245 of the window port below.
+73 procedures only main may call, and the 247 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -285,7 +285,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-245 procedures, served to each window on a port of its own and to main on the host port.
+247 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -358,6 +358,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.live.folders` | stream |
 | `workspace.chats.live.info` | stream |
 | `workspace.chats.live.leftOpen` | stream |
+| `workspace.chats.live.missedRuns` | stream |
 | `workspace.chats.live.nextMessages` | stream |
 | `workspace.chats.live.ratedReplies` | stream |
 | `workspace.chats.live.rows` | stream |
@@ -379,6 +380,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.restoreFileVersion` | call |
 | `workspace.chats.retitle` | call |
 | `workspace.chats.runHere` | call |
+| `workspace.chats.runMissed` | call |
 | `workspace.chats.runScheduleNow` | call |
 | `workspace.chats.sendPrompt` | call |
 | `workspace.chats.session` | call |

@@ -4,7 +4,11 @@ import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { ensureChat } from "../chat/chat-records";
 import { ChatWrites } from "../chat-writes";
-import { lastScheduledRunDue, lastScheduledRunPart } from "./last-run";
+import {
+  lastScheduledRunDue,
+  lastScheduledRunOver,
+  lastScheduledRunPart,
+} from "./last-run";
 
 const DUE = Date.parse("2026-12-07T13:00:00Z");
 
@@ -86,5 +90,54 @@ describe("lastScheduledRunPart", () => {
       )._unsafeUnwrap();
     }
     expect(await lastScheduledRunPart(chatId)).toEqual({ ...run, nudge: 1 });
+  });
+});
+
+describe("lastScheduledRunOver", () => {
+  it("is a Run Now's own time, which names no run time, then the end of its reply", async () => {
+    const sessionId = StoreId.newSessionId();
+    const chatId = await ensureChat(sessionId, "Morning news");
+    const startedAt = new Date("2026-12-07T15:00:00Z");
+    const id = StoreId.newMessageId();
+    const metadata = { createdAt: startedAt, sessionId };
+    const run: SessionMessage.WithParts = {
+      id,
+      metadata,
+      parts: [
+        {
+          data: {
+            by: "person",
+            name: "Morning news",
+            timeZone: "America/New_York",
+          },
+          metadata: { ...metadata, id: StoreId.newPartId(), messageId: id },
+          type: "data-scheduledRun",
+        },
+      ],
+      role: "user",
+    };
+    (await ChatWrites.saveMessageWithParts(run, chatId))._unsafeUnwrap();
+    expect(await lastScheduledRunOver(chatId)).toBe(startedAt.getTime());
+
+    const finishedAt = new Date("2026-12-07T15:40:00Z");
+    (
+      await ChatWrites.saveMessageWithParts(
+        {
+          id: StoreId.newMessageId(),
+          metadata: {
+            createdAt: new Date("2026-12-07T15:01:00Z"),
+            finishedAt,
+            finishReason: "stop",
+            modelId: "test-model",
+            providerId: "test-provider",
+            sessionId,
+          },
+          parts: [],
+          role: "assistant",
+        },
+        chatId,
+      )
+    )._unsafeUnwrap();
+    expect(await lastScheduledRunOver(chatId)).toBe(finishedAt.getTime());
   });
 });

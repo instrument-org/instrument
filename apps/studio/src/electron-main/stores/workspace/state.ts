@@ -78,6 +78,11 @@ export const WorkspaceStateSchema = z.object({
    * before it reads them whether the app runs in the background.
    */
   hasScheduledChats: z.boolean().catch(false),
+  // When the app was opened, in epoch ms, on the launch whose message about
+  // scheduled runs missed while it was closed the person last closed
+  // (`lib/missed-runs-offer.ts`): the runs missed by then are never offered
+  // again. What this computer's app was open for is this computer's alone.
+  missedRunsClosedAt: z.number().catch(0),
   // The chats' notifications to put back at the next launch, on macOS.
   // Notification Center is this computer's, so they stay here.
   keptNotifications: z.array(KeptNotificationSchema).catch([]),
@@ -217,6 +222,15 @@ export function readHasScheduledChats(): boolean {
 /** Remembers whether the workspace has a scheduled chat, as its chats are read. */
 export function writeHasScheduledChats(has: boolean): void {
   getWorkspaceState().set("hasScheduledChats", has);
+}
+
+/** The launch, in epoch ms, whose message about missed scheduled runs the person last closed; 0 for none. */
+export function readMissedRunsClosedAt(): number {
+  return getWorkspaceState().get("missedRunsClosedAt");
+}
+
+export function writeMissedRunsClosedAt(launchedAt: number): void {
+  getWorkspaceState().set("missedRunsClosedAt", launchedAt);
 }
 
 /** The chats' notifications the last quit kept, oldest first. */

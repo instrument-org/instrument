@@ -761,6 +761,7 @@ describe("the scheduler", () => {
     expect(await scheduler.unfinishedRuns()).toHaveLength(1);
     // The wall clock goes on through a sleep, and no timer fires in it.
     vi.setSystemTime(at("18:30:00"));
+    await scheduler.woke();
     expect(await scheduler.unfinishedRuns()).toEqual([]);
     await vi.advanceTimersByTimeAsync(ms("1 minute"));
     expect(await scheduler.unfinishedRuns()).toHaveLength(1);
@@ -1226,7 +1227,7 @@ describe("the scheduler", () => {
 
   it("tells of a one-off another computer missed once its 15 minutes are up", async () => {
     vi.setSystemTime(at("07:59:00"));
-    const { deps, scheduler } = harness({
+    const { deps, scheduler, state } = harness({
       chats: [
         {
           ...ELSEWHERE,
@@ -1239,6 +1240,7 @@ describe("the scheduler", () => {
           },
         },
       ],
+      syncWaitMs: ms("1 minute"),
     });
     await scheduler.start();
     await vi.advanceTimersByTimeAsync(ms("15 minutes"));
@@ -1255,6 +1257,12 @@ describe("the scheduler", () => {
         reason: "otherComputer",
       },
     ]);
+
+    // No schedule has a run left, so nothing looks again, which is no sleep.
+    await vi.advanceTimersByTimeAsync(ms("10 minutes"));
+    expect(await scheduler.unfinishedRuns()).toHaveLength(1);
+    await scheduler.skipUnfinished([NEWS]);
+    expect(state.skipped.has(NEWS)).toBe(true);
   });
 
   it("waits for changes to arrive after a sleep that came while a start waited its turn", async () => {

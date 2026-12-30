@@ -427,7 +427,6 @@ export function createScheduler(deps: SchedulerDeps) {
 
   /** Whether the workspace's folder may still be catching up with other computers ({@link SYNC_WAIT_MS}). */
   function maySyncBeBehind() {
-    noticeSleep();
     return performance.now() < startsAfter;
   }
 

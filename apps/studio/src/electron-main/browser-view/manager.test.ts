@@ -64,6 +64,7 @@ const keyboard = vi.hoisted((): { in: unknown } => ({ in: null }));
 /** The window of each host that has one, by the host's id. */
 const windowsOfHosts = vi.hoisted(() => new Map<number, unknown>());
 vi.mock("electron", () => ({
+  app: { getApplicationNameForProtocol: () => "Another App" },
   BrowserWindow: {
     fromWebContents: ({ id }: { id: number }) => windowsOfHosts.get(id) ?? null,
   },
@@ -1507,18 +1508,20 @@ describe("getBrowserViewManager", () => {
       {
         case: "a person's click on a website's page",
         by: "person",
+        asks: true,
         page: "https://example.com/",
         url: "instrument://settings/apps",
       },
       {
         case: "a person's click on a link that starts a chat",
         by: "person",
+        asks: true,
         page: "file:///Users/mac-user/report.html",
         url: "instrument://new?text=hello",
       },
     ])(
       "follows a link into the app that asks for a tab: $case",
-      async ({ by, opens, page, place = {}, tells, url }) => {
+      async ({ asks = false, by, opens, page, place = {}, tells, url }) => {
         const host = Object.assign(hostWith(1261), {
           isDestroyed: () => true,
           isFocused: () => false,
@@ -1553,6 +1556,7 @@ describe("getBrowserViewManager", () => {
           guest.emit("before-mouse-event", {}, { type: "mouseDown" });
         }
 
+        guest.loadURL.mockClear();
         const [openFromPage] = guest.setWindowOpenHandler.mock.calls[0] ?? [];
         expect(
           openFromPage({
@@ -1571,6 +1575,9 @@ describe("getBrowserViewManager", () => {
         expect(vi.mocked(notePageFollowedLink).mock.calls).toEqual(
           tells === undefined ? [] : [[targetId, { opened: tells, url }]],
         );
+        // Its page following it in place is what asks the person.
+        await vi.advanceTimersByTimeAsync(0);
+        expect(guest.loadURL.mock.calls).toEqual(asks ? [[url]] : []);
       },
     );
 

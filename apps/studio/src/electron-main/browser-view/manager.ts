@@ -300,6 +300,7 @@ import {
   newTabOpenOf,
   newWindowOpenOf,
   pageAddressOfLink,
+  isForAnotherApp,
   sameTabNavigationUrl,
 } from "./window-open-policy";
 
@@ -1407,7 +1408,11 @@ function createBrowserViewManager(): BrowserViewManager {
       // this one page. Deferred because the handler runs inside Chromium's
       // decision for this navigation, and starting another from underneath it
       // is not something Electron promises to survive.
-      const url = sameTabNavigationUrl(details);
+      const url = isForAnotherApp(details.url, (link) =>
+        app.getApplicationNameForProtocol(link),
+      )
+        ? details.url
+        : sameTabNavigationUrl(details);
       if (url != null) {
         setImmediate(() => {
           if (!guest.isDestroyed()) {

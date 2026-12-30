@@ -21,7 +21,11 @@ import {
 } from "./host";
 import { probeSandbox, type ProbeResult } from "./probe";
 import { type NativeReach, reachesSshKeys } from "./reach";
-import { RUN_TAG_PLACEHOLDER, runTagFor } from "./seatbelt-refusals";
+import {
+  PREFERENCE_WRITE,
+  RUN_TAG_PLACEHOLDER,
+  runTagFor,
+} from "./seatbelt-refusals";
 
 const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
 
@@ -314,11 +318,18 @@ export function seatbeltProfile(
   // as an app's Apple Events are.
   const closedServices =
     reach.closedServices ?? REACHABLE_APPS.flatMap(({ services }) => services);
-  if (closedServices.length > 0) {
-    const filters = closedServices.map(
-      ({ kind, name }) => `(${kind} ${sbplString(name)})`,
-    );
-    texts.push(`(deny mach-lookup ${filters.join(" ")})`);
+  const lookups = closedServices.flatMap((service) =>
+    service.kind === "user-preference-write"
+      ? []
+      : [`(${service.kind} ${sbplString(service.name)})`],
+  );
+  if (lookups.length > 0) {
+    texts.push(`(deny mach-lookup ${lookups.join(" ")})`);
+  }
+  // Every program's preferences, which most of the Mac's settings are, go
+  // through cfprefsd rather than a file. Reading them stays open.
+  if (closedServices.some(({ kind }) => kind === "user-preference-write")) {
+    texts.push(`(deny ${PREFERENCE_WRITE})`);
   }
   // A program signals only what started inside this same command: its own
   // children, and itself. The person's other processes, and what an earlier
@@ -336,12 +347,13 @@ export function seatbeltProfile(
 }
 
 /**
- * A rule that refuses a file operation, with the message the kernel's report
- * of each refusal carries, which a run's own tag replaces
- * (`seatbelt-refusals.ts`).
+ * A rule that refuses a file operation or a change to a preference, with the
+ * message the kernel's report of each refusal carries, which a run's own tag
+ * replaces (`seatbelt-refusals.ts`).
  */
 function tagged(text: string): string {
-  return text.startsWith("(deny file-")
+  return text.startsWith("(deny file-") ||
+    text.startsWith(`(deny ${PREFERENCE_WRITE}`)
     ? `${text.slice(0, -1)} (with message "${RUN_TAG_PLACEHOLDER}"))`
     : text;
 }

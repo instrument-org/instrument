@@ -8,6 +8,7 @@ import { createLocalBashEnv } from "../create-bash-env";
 import { chatDir } from "../record-folders";
 import {
   createMockServices,
+  NO_APP,
   WHOLE_APP,
 } from "../../test/helpers/mock-services";
 
@@ -22,7 +23,7 @@ async function look(role: "chat" | "task", command = "instrument window look") {
   const bash = await createLocalBashEnv({
     chatId,
     role,
-    services: createMockServices(WHOLE_APP),
+    services: createMockServices({ ...NO_APP, ...WHOLE_APP }),
     sessionId: StoreId.newSessionId(),
   });
   return bash.exec(command);

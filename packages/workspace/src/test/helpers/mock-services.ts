@@ -1,4 +1,5 @@
 import { type AvailabilityServices } from "../../lib/capabilities/define";
+import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
 import { type WorkspaceServices } from "../../lib/workspace-services";
 import { PERSON_ALLOWS, PERSON_NOT_READ } from "./person-allows";
 
@@ -51,10 +52,12 @@ export function createMockServices(
 }
 
 /**
- * What a shell asks of this computer as it lists its commands
- * (`Where.available`), with no app behind the workspace to answer.
+ * What a shell asks of this computer as it is made: what its commands need
+ * (`Where.available`), with no app behind the workspace to answer, and which
+ * apps are connected, which is none.
  */
-export const NO_APP: AvailabilityServices = {
+export const NO_APP: AvailabilityServices & Pick<WorkspaceServices, "apps"> = {
+  apps: createMemoryAppsConfig(),
   personData: {},
   preferences: PERSON_NOT_READ,
   printing: undefined,

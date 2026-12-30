@@ -138,6 +138,7 @@ describe.skipIf(onWindows)("seatbeltProfile", () => {
           "(deny mach-lookup (global-name "com.apple.dt.CommandLineTools.installondemand"))",
           "(deny job-creation)",
           "(deny mach-lookup (global-name "com.apple.siri.VoiceShortcuts.xpc") (global-name "com.apple.siriactionsd.xpc") (global-name "com.apple.shortcuts.systemshortcutservice.runner") (xpc-service-name "com.apple.WorkflowKit.BackgroundShortcutRunner"))",
+          "(deny user-preference-write (with message "instrument-run-0000000000000000"))",
           "(deny signal)",
           "(allow signal (target same-sandbox))",
           "(allow signal (signal-number 0))",
@@ -299,6 +300,20 @@ describe.skipIf(onWindows)("Shortcuts in a profile", () => {
     `);
     expect(lines(false)).toEqual(lines());
     expect(lines(true)).toEqual([]);
+  });
+});
+
+describe.skipIf(onWindows)("System Settings in a profile", () => {
+  const lines = (closedServices?: NativeReach["closedServices"]) =>
+    seatbeltProfile({ ...reachOver("/nope/home", []), closedServices })
+      .split("\n")
+      .filter((line) => line.includes("preference"));
+
+  it("refuses changes to preferences, tagged, until it is allowed", () => {
+    expect(lines()).toEqual([
+      `(deny user-preference-write (with message "instrument-run-0000000000000000"))`,
+    ]);
+    expect(lines([])).toEqual([]);
   });
 });
 

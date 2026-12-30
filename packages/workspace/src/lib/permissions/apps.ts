@@ -81,11 +81,20 @@ export interface MacApp {
   name: string;
 }
 
-/** A service macOS runs an app's work in, as Seatbelt names it. */
-export interface AppService {
-  kind: "global-name" | "xpc-service-name";
-  name: string;
-}
+/**
+ * What an app's work goes through outside every sandbox, as Seatbelt names
+ * it: a service macOS runs it in, or changing the person's preferences,
+ * which macOS keeps for every program.
+ */
+export type AppService =
+  | { kind: "global-name" | "xpc-service-name"; name: string }
+  | { kind: "user-preference-write" };
+
+/** The Mac's settings, which a command changes by writing the preferences they are kept in. */
+export const SYSTEM_SETTINGS: MacApp = {
+  bundleId: "com.apple.systempreferences",
+  name: "System Settings",
+};
 
 /**
  * The person's apps that something other than our commands can reach: each
@@ -95,6 +104,11 @@ export interface AppService {
  */
 export const REACHABLE_APPS: readonly {
   app: MacApp;
+  /**
+   * That connecting the app opens its services to commands too: its tools
+   * change the same settings a command would.
+   */
+  connectedOpens?: true;
   programs: readonly string[];
   /** The Mac apps' server with tools for it, which do the programs' work once the person connects it. */
   server: string;
@@ -122,13 +136,34 @@ export const REACHABLE_APPS: readonly {
       },
     ],
   },
+  {
+    app: SYSTEM_SETTINGS,
+    connectedOpens: true,
+    // `defaults` reads as well, so it runs, and only its changes are refused.
+    programs: [],
+    server: "system-settings",
+    services: [{ kind: "user-preference-write" }],
+  },
 ];
 
-/** The services of every app in `REACHABLE_APPS` that `chatId` may not use. */
-export async function closedAppServices(chatId: ChatId): Promise<AppService[]> {
+/**
+ * The services of every app in `REACHABLE_APPS` that `chatId` may not use.
+ * `isConnected` answers whether the person connected the app a server name
+ * names.
+ */
+export async function closedAppServices(
+  chatId: ChatId,
+  isConnected: (server: string) => Promise<boolean>,
+): Promise<AppService[]> {
   const closed: AppService[] = [];
-  for (const { app, services } of REACHABLE_APPS) {
-    if (!(await appAllowed(chatId, app))) {
+  for (const { app, connectedOpens, server, services } of REACHABLE_APPS) {
+    const level = await appLevel(chatId, app);
+    const isOpen =
+      level === "allow" ||
+      (level === "ask" &&
+        connectedOpens === true &&
+        (await isConnected(server)));
+    if (!isOpen) {
       closed.push(...services);
     }
   }
@@ -139,11 +174,6 @@ export async function closedAppServices(chatId: ChatId): Promise<AppService[]> {
 export async function appLevel(chatId: ChatId, app: MacApp): Promise<Level> {
   const byName = await appReach(chatId, app.name);
   return byName === "ask" ? appReach(chatId, app.bundleId) : byName;
-}
-
-/** Whether the agent may use `app` in this chat without asking. */
-async function appAllowed(chatId: ChatId, app: MacApp): Promise<boolean> {
-  return (await appLevel(chatId, app)) === "allow";
 }
 
 /**

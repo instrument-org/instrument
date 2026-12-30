@@ -191,7 +191,9 @@ function limitsSection(): string {
       canRunAsAdmin(platform),
     ),
   );
-  const reachable = REACHABLE_APPS.map(({ app }) => app.name).join(", ");
+  const reachable = REACHABLE_APPS.filter(({ programs }) => programs.length > 0)
+    .map(({ app }) => app.name)
+    .join(", ");
   return [
     "## Limits",
     [

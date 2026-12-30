@@ -39,7 +39,8 @@ export type AskAppCommandGate = (
  * the app it belongs to is not connected, or the directory reaches a service
  * by it and no app is set up. Connecting the app is the person's go-ahead
  * for a chat to work in it, so the command waits on that. Undefined for any
- * other program, and for a connected app's that needs nothing more.
+ * other program, and for a connected app's that needs nothing more. A Mac
+ * app in `REACHABLE_APPS` is asked about by its server's name as well.
  */
 export async function appCommandGate(
   apps: Pick<WorkspaceAppsConfig, "connections">,
@@ -50,8 +51,10 @@ export async function appCommandGate(
     return signInGate(apps, signIn);
   }
   const { apps: present } = await listApps();
-  const reachable = REACHABLE_APPS.find(({ programs }) =>
-    programs.some((program) => nodePath.posix.basename(program) === name),
+  const reachable = REACHABLE_APPS.find(
+    ({ programs, server }) =>
+      server === name ||
+      programs.some((program) => nodePath.posix.basename(program) === name),
   );
   if (reachable !== undefined) {
     for (const { manifest, manifestHash, slug } of present) {

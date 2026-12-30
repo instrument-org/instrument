@@ -34,11 +34,14 @@ const READY_MS = 2000;
 /** How long a refusal made to check the log is waited on before another. */
 const PROBE_MS = 100;
 
+/** The operation that changes a program's preferences, `defaults write` among them. */
+export const PREFERENCE_WRITE = "user-preference-write";
+
 /** One refusal the sandbox reported. */
 export interface SeatbeltRefusal {
-  /** The operation, such as `file-read-data` or `file-write-create`. */
+  /** The operation, such as `file-read-data`, `file-write-create` or `PREFERENCE_WRITE`. */
   operation: string;
-  /** The real path refused. */
+  /** The real path refused, or for `PREFERENCE_WRITE` the preferences' domain. */
   path: string;
 }
 
@@ -186,9 +189,9 @@ export function runTagFor(program: string): string | undefined {
  * counts repeats (`3 duplicate reports for Sandbox: ...`) says nothing new.
  */
 const REPORT =
-  /^Sandbox: (?<process>.+?)\((?<pid>\d+)\) deny\(\d+\) (?<operation>file-[a-z-]+) (?<path>\/.*)\n(?<tag>instrument-run-[0-9a-f]{16})$/;
+  /^Sandbox: (?<process>.+?)\((?<pid>\d+)\) deny\(\d+\) (?<operation>file-[a-z-]+(?= \/)|user-preference-write) (?<path>.+)\n(?<tag>instrument-run-[0-9a-f]{16})$/;
 
-/** One report from the log, if it is a tagged file refusal. */
+/** One report from the log, if it is a tagged refusal of a file or a preference. */
 export function parseReport(
   eventMessage: string,
 ): (ProcessRefusal & { tag: string }) | undefined {

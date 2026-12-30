@@ -51,6 +51,18 @@ describe("parseReport", () => {
     });
   });
 
+  it("reads the domain of a tagged preference refusal", () => {
+    expect(
+      parseReport(
+        `Sandbox: defaults(4242) deny(1) user-preference-write com.apple.dock\n${TAG}`,
+      ),
+    ).toMatchObject({
+      operation: "user-preference-write",
+      path: "com.apple.dock",
+      tag: TAG,
+    });
+  });
+
   it.each([
     [
       "a count of repeats",

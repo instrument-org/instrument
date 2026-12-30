@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
-import { appRefusal, grantApp } from "./apps";
+import { appRefusal, closedAppServices, grantApp } from "./apps";
 import { setDenied } from "./denials";
 import { updatePermissionSettings } from "./rules";
 import { usePlaces } from "../../test/helpers/use-places";
@@ -73,5 +73,34 @@ describe("appRefusal", () => {
     expect(await appRefusal(chat, app, undefined)).toBe(
       "using Mail needs the person's yes first.",
     );
+  });
+});
+
+describe("closedAppServices", () => {
+  const preferencesClosed = async (connected: string[]) =>
+    (
+      await closedAppServices(chat, async (server) =>
+        connected.includes(server),
+      )
+    ).some(({ kind }) => kind === "user-preference-write");
+
+  it("opens preferences once System Settings is allowed or connected", async () => {
+    expect(await preferencesClosed([])).toBe(true);
+    expect(await preferencesClosed(["system-settings"])).toBe(false);
+    await grantApp(chat, "com.apple.systempreferences");
+    expect(await preferencesClosed([])).toBe(false);
+  });
+
+  it("keeps preferences closed where the person said not now, connected or not", async () => {
+    await setDenied(chat, "app", "System Settings", true);
+    expect(await preferencesClosed(["system-settings"])).toBe(true);
+  });
+
+  it("keeps Shortcuts' services closed to commands once it is connected", async () => {
+    const closed = await closedAppServices(chat, async () => true);
+    expect(closed).toContainEqual({
+      kind: "global-name",
+      name: "com.apple.siriactionsd.xpc",
+    });
   });
 });

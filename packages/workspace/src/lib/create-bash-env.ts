@@ -134,6 +134,7 @@ import {
 } from "./native-sandbox";
 import {
   pathsNamedIn,
+  preferenceRefusalNote,
   seatbeltRefusalNotes,
 } from "./permissions/sandbox-refusal-notes";
 import { SHELL_PATH, shellPath } from "./workspace-fs-layout";
@@ -1377,7 +1378,10 @@ export async function createLocalBashEnv({
     ...nativeReachFor(layout.rules, layout),
     closedServices:
       process.platform === "darwin"
-        ? await closedAppServices(chatId)
+        ? await closedAppServices(chatId, async (server) => {
+            const gate = await askAppCommandGate(server);
+            return gate !== undefined && "connectedAs" in gate;
+          })
         : undefined,
   };
   const exec = bash.exec.bind(bash);
@@ -1403,7 +1407,11 @@ export async function createLocalBashEnv({
       result = await (programRefusals
         ? withSeatbeltRefusals(programRefusals, run)
         : run());
-      if (result.exitCode !== 0 || failedHeldPrograms().length > 0) {
+      if (
+        result.exitCode !== 0 ||
+        failedHeldPrograms().length > 0 ||
+        ranDefaults()
+      ) {
         await programRefusals?.settle(settleCommand);
       }
     } catch (error) {
@@ -1468,6 +1476,19 @@ export async function createLocalBashEnv({
         }
       }
     }
+    // `defaults import` ends well though its change was refused, so what
+    // `defaults` was refused is told however it ended.
+    const preferenceNote = await preferenceRefusalNote(
+      programRefusals?.refused([
+        ...(ranDefaults() ? [DEFAULTS_PROGRAM] : []),
+        ...failedPrograms,
+      ]) ?? [],
+      chatId,
+      layout.rules.asker,
+    );
+    if (preferenceNote !== undefined) {
+      refusals.add(preferenceNote);
+    }
     // A write Windows' ransomware protection blocked fails as a missing
     // file, whatever wrote it: a call that failed while it blocks is asked
     // of Defender's own log for a block of one of its programs.
@@ -1505,6 +1526,16 @@ export async function createLocalBashEnv({
   };
 
   return bash;
+}
+
+/** The Mac's own program for reading and changing preferences. */
+const DEFAULTS_PROGRAM = "/usr/bin/defaults";
+
+/** Whether the calling bash call ran `defaults`. */
+function ranDefaults(): boolean {
+  return (currentCommandRuns()?.rows() ?? []).some(
+    ({ program }) => program === DEFAULTS_PROGRAM,
+  );
 }
 
 /** Whether a sandbox that refuses files held a run's program. */

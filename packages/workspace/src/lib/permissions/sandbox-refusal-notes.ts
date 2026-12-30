@@ -1,7 +1,13 @@
 import { statSync } from "node:fs";
 import path from "node:path";
 
-import { type SeatbeltRefusal } from "../native-sandbox/seatbelt-refusals";
+import {
+  PREFERENCE_WRITE,
+  type SeatbeltRefusal,
+} from "../native-sandbox/seatbelt-refusals";
+import { type ChatId } from "../../schemas/chat-id";
+import { type Asker } from "../chat/asks";
+import { appRefusal, SYSTEM_SETTINGS } from "./apps";
 import { type Rules } from "./rules";
 import { ruleRefusal } from "./rules-fs";
 
@@ -47,6 +53,23 @@ export function seatbeltRefusalNotes(
         `The sandbox refused ${more} more ${more === 1 ? "path" : "paths"} as well.`,
       ]
     : all;
+}
+
+/**
+ * The note for a program refused a change to a preference, which is how a
+ * command changes the Mac's settings: the app to ask for. Undefined where
+ * none was refused.
+ */
+export async function preferenceRefusalNote(
+  refused: readonly SeatbeltRefusal[],
+  chatId: ChatId,
+  asker: Asker | undefined,
+): Promise<string | undefined> {
+  if (!refused.some(({ operation }) => operation === PREFERENCE_WRITE)) {
+    return undefined;
+  }
+  const refusal = await appRefusal(chatId, SYSTEM_SETTINGS, asker);
+  return refusal && `This Mac's settings were not changed: ${refusal}`;
 }
 
 /**

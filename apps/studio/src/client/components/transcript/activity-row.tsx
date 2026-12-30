@@ -410,7 +410,7 @@ export function ActivityRowView({
   isLive,
   isSummarizing = false,
   row,
-  since = row.startedAt,
+  since,
   thought,
 }: {
   chatId: ChatId;
@@ -490,7 +490,11 @@ export function ActivityRowView({
             }
       }
       places={<Badges apps={rest} files={row.files} sites={row.sites} />}
-      right={isLive && <span>{formatElapsed(now - since.getTime())}</span>}
+      right={
+        isLive && (
+          <span>{formatElapsed(now - (since ?? row.startedAt).getTime())}</span>
+        )
+      }
       rollKey={isLive ? rollKey : undefined}
     >
       {/* Folds away as the work finishes, so what is under the row moves up

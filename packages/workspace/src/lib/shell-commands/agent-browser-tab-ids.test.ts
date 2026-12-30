@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   jsonWithTabIds,
-  listsTab,
   newTabLine,
   onlyTabToClose,
   pageOpenOf,
@@ -12,19 +11,14 @@ import {
   withTabLabel,
 } from "./agent-browser-tab-ids";
 
-const JSON_LIST = JSON.stringify({
-  data: {
-    tabs: [
-      { tabId: "t1", targetId: "tab_01M5Q29YA0CTZ3NQY76Z3JQWBF" },
-      {
-        active: true,
-        tabId: "t2",
-        targetId: "tab_01M5Q2CY3JB5G7KJVE1QA1HK0B",
-      },
-    ],
+const TABS = [
+  { tabId: "t1", targetId: "tab_01M5Q29YA0CTZ3NQY76Z3JQWBF" },
+  {
+    active: true,
+    tabId: "t2",
+    targetId: "tab_01M5Q2CY3JB5G7KJVE1QA1HK0B",
   },
-  success: true,
-});
+];
 
 describe("agent-browser's tab list", () => {
   it.each([
@@ -50,7 +44,7 @@ describe("agent-browser's tab list", () => {
     expect(
       withTabIds(
         "→ [t1] Amazon.com. Spend less. Smile more. - https://www.amazon.com/\n  [t2] Your Orders - https://www.amazon.com/gp/css/order-history\n  [t3] - about:blank\n",
-        JSON_LIST,
+        TABS,
       ),
     ).toMatchInlineSnapshot(`
       "→ [tab_01M5Q29YA0CTZ3NQY76Z3JQWBF] Amazon.com. Spend less. Smile more. - https://www.amazon.com/
@@ -60,14 +54,12 @@ describe("agent-browser's tab list", () => {
     `);
   });
 
-  it("leaves the list as it was when the JSON can't be read", () => {
-    expect(withTabIds("→ [t1]  - about:blank\n", "not json")).toBe(
-      "→ [t1]  - about:blank\n",
-    );
-  });
-
   it("gives the JSON list the window's id as each tab's tabId", () => {
-    expect(JSON.parse(jsonWithTabIds(JSON_LIST))).toEqual({
+    expect(
+      JSON.parse(
+        jsonWithTabIds(JSON.stringify({ data: { tabs: TABS }, success: true })),
+      ),
+    ).toEqual({
       data: {
         tabs: [
           {
@@ -86,14 +78,13 @@ describe("agent-browser's tab list", () => {
   });
 
   it("names the tab `tab new` opened, which is the active one, and counts the tabs open", () => {
-    expect(newTabLine(JSON_LIST)).toBe(
+    expect(newTabLine(TABS)).toBe(
       "Opened as tab tab_01M5Q2CY3JB5G7KJVE1QA1HK0B, one of 2 tabs open.\n",
     );
-    expect(newTabLine("not json")).toBe("");
   });
 
   it("names the tab a command left behind when it opened one", () => {
-    expect(newTabLine(JSON_LIST, "tab_01M5Q29YA0CTZ3NQY76Z3JQWBF"))
+    expect(newTabLine(TABS, "tab_01M5Q29YA0CTZ3NQY76Z3JQWBF"))
       .toMatchInlineSnapshot(`
       "Opened as tab tab_01M5Q2CY3JB5G7KJVE1QA1HK0B, one of 2 tabs open. Commands now act in it; tab tab_01M5Q29YA0CTZ3NQY76Z3JQWBF is still open behind it.
       "
@@ -116,26 +107,20 @@ describe("a tab named by the window's id", () => {
 
   it("is switched to by agent-browser's label for it", () => {
     expect(
-      withTabLabel(
-        ["tab", "close", "tab_01M5Q2CY3JB5G7KJVE1QA1HK0B"],
-        2,
-        JSON_LIST,
-      ),
+      withTabLabel(["tab", "close", "tab_01M5Q2CY3JB5G7KJVE1QA1HK0B"], 2, TABS),
     ).toEqual(["tab", "close", "t2"]);
   });
 
   it("is left as it was when the list does not name it", () => {
     expect(
-      withTabLabel(["tab", "tab_01M5Q2CY3JB5G7KJVE1QAZZZZZ"], 1, JSON_LIST),
+      withTabLabel(["tab", "tab_01M5Q2CY3JB5G7KJVE1QAZZZZZ"], 1, TABS),
     ).toEqual(["tab", "tab_01M5Q2CY3JB5G7KJVE1QAZZZZZ"]);
   });
 });
 
 describe("the only tab agent-browser has", () => {
   const ONLY = "tab_01M5Q29YA0CTZ3NQY76Z3JQWBF";
-  const ONE = JSON.stringify({
-    data: { tabs: [{ active: true, tabId: "t3", targetId: ONLY }] },
-  });
+  const ONE = [{ active: true, tabId: "t3", targetId: ONLY }];
 
   it.each([
     [["tab", "close", ONLY], ONE, ONLY],
@@ -146,28 +131,11 @@ describe("the only tab agent-browser has", () => {
     [["tab", "close", "tab_01M5Q2CY3JB5G7KJVE1QAZZZZZ"], ONE, undefined],
     [["tab", "close", "t1"], ONE, undefined],
     // One of several, which agent-browser closes.
-    [["tab", "close", ONLY], JSON_LIST, undefined],
-    [["tab", "close"], JSON_LIST, undefined],
+    [["tab", "close", ONLY], TABS, undefined],
+    [["tab", "close"], TABS, undefined],
     [["tab", ONLY], ONE, undefined],
-    [["tab", "close", ONLY], "not json", undefined],
-  ])("%j with the list %s closes %s", (args, json, tabId) => {
-    expect(onlyTabToClose(args, json)).toBe(tabId);
-  });
-});
-
-describe("listsTab", () => {
-  it.each([
-    ["tab_01M5Q2CY3JB5G7KJVE1QA1HK0B", JSON_LIST, true],
-    ["tab_01M5Q2CY3JB5G7KJVE1QAZZZZZ", JSON_LIST, false],
-    // The id only in some other field, or no list at all.
-    [
-      "tab_01M5Q2CY3JB5G7KJVE1QA1HK0B",
-      '{"note":"tab_01M5Q2CY3JB5G7KJVE1QA1HK0B"}',
-      false,
-    ],
-    ["tab_01M5Q2CY3JB5G7KJVE1QA1HK0B", "not json", false],
-  ])("finds %s in the list %s: %s", (id, json, listed) => {
-    expect(listsTab(json, id)).toBe(listed);
+  ])("%j with the list %j closes %s", (args, tabs, tabId) => {
+    expect(onlyTabToClose(args, tabs)).toBe(tabId);
   });
 });
 

@@ -2,7 +2,7 @@
 import { Script } from "node:vm";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { liveRegionsArgs } from "./agent-browser-follow-up";
+import { liveRegions } from "./agent-browser-follow-up";
 
 type Reading = {
   loadedAt: number;
@@ -12,7 +12,7 @@ type Reading = {
 
 /** Runs the live-region script in this page, as `eval` would in the browser. */
 async function readRegions(): Promise<Reading> {
-  const script = liveRegionsArgs({ settleMs: 0, since: 0 })[2] ?? "";
+  const script = liveRegions({ settleMs: 0, since: 0 }).args.at(-1) ?? "";
   // At the top level of this context, whose globals are the jsdom page's, as
   // the CLI's `eval` runs it in the browser's. Its value is the script's own
   // return, a plain object of known shape.

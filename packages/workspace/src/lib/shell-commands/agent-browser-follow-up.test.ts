@@ -7,11 +7,12 @@ import {
   changesWhatPageShows,
   failureLine,
   LIVE_REGION_SETTLE_MS,
-  liveRegionsArgs,
+  liveRegions,
   liveRegionText,
+  FOLLOW_UP_SNAPSHOT,
+  pageAfterSnapshot,
   pageAfterText,
   pageEffect,
-  parseFollowUpSnapshot,
   placesTab,
   readsLiveRegionsFirst,
   savedScreenshotPath,
@@ -19,25 +20,24 @@ import {
   tabPlaceText,
 } from "./agent-browser-follow-up";
 
-// Recorded from agent-browser 0.45.1 (`snapshot -i --delta`) against a local
-// fixture page.
-const FULL = [
-  '- heading "Form" [level=1, ref=e1]',
-  '- button "Add" [ref=e2]',
-  '- button "Remove me" [ref=e3]',
-  '- link "Next page" [ref=e4]',
-  '- checkbox "Agree" [checked=false, ref=e5]',
-  "",
-].join("\n");
-const UNCHANGED = "unchanged (revision 7)\n";
-const DELTA = `delta r2→r3
-@@ line 3
-- - button "Remove me" [ref=e3]
-+ - button "Confirm" [ref=e23]
-
-+ @e23
-removed: @e3
-`;
+const FULL = {
+  kind: "full" as const,
+  text: [
+    '- heading "Form" [level=1, ref=e1]',
+    '- button "Add" [ref=e2]',
+    '- button "Remove me" [ref=e3]',
+    '- link "Next page" [ref=e4]',
+    '- checkbox "Agree" [checked=false, ref=e5]',
+  ].join("\n"),
+};
+const UNCHANGED = { kind: "unchanged" as const };
+const DELTA = {
+  added: ['- button "Confirm" [ref=e23]'],
+  addedRefs: ["@e23"],
+  kind: "delta" as const,
+  removedRefs: ["@e3"],
+  renamed: [],
+};
 
 describe("pageEffect", () => {
   it.each([
@@ -240,7 +240,7 @@ describe("BrowserFollowUp", () => {
   it("reads only the page's messages after a call that read the controls itself", async () => {
     const followUp = new BrowserFollowUp();
     const read = vi.fn(() =>
-      Promise.resolve({ said: "Saved Ada as contact #1.", snapshot: "" }),
+      Promise.resolve({ said: "Saved Ada as contact #1." }),
     );
     followUp.note({ args: ["click", "@e11"], exitCode: 0, read, startedAt: 7 });
     followUp.note({ args: ["get", "url"], exitCode: 0, read, startedAt: 8 });
@@ -636,53 +636,70 @@ describe("failureLine", () => {
   });
 });
 
-describe("parseFollowUpSnapshot", () => {
-  it("keeps a full snapshot inside its markers", () => {
-    expect(parseFollowUpSnapshot(FULL, "open")).toEqual({
-      after: "open",
-      kind: "full",
-      text: FULL.trimEnd(),
+describe("FOLLOW_UP_SNAPSHOT", () => {
+  const read = (snapshot: object) =>
+    FOLLOW_UP_SNAPSHOT.answer.parse({ snapshot });
+
+  it("reads a delta's lines from its hunks, and what happened to each ref", () => {
+    expect(
+      read({
+        changes: [
+          { op: "add", ref: "@e9" },
+          { field: "name", op: "replace", ref: "@e4", value: "Page\u202E 2" },
+          { op: "remove", ref: "@e7" },
+        ],
+        hunks: [
+          { added: ["- link \u202E [ref=e4]"], removed: [], startLine: 1 },
+          { added: ["- button [ref=e9]"], removed: ["- x"], startLine: 8 },
+        ],
+        kind: "delta",
+        treeChange: { deleteCount: 1, lines: ["- every line"], startLine: 1 },
+      }),
+    ).toEqual({
+      // A character that reorders text shows as its code.
+      added: ["- link \\u{202e} [ref=e4]", "- button [ref=e9]"],
+      addedRefs: ["@e9"],
+      kind: "delta",
+      removedRefs: ["@e7"],
+      renamed: [{ field: "name", ref: "@e4", value: "Page\\u{202e} 2" }],
     });
   });
 
-  it("reads an unchanged page", () => {
-    expect(parseFollowUpSnapshot(UNCHANGED, "click")).toEqual({
-      after: "click",
-      kind: "unchanged",
-      text: "",
-    });
+  it("reads one changed region where a delta has no hunks", () => {
+    expect(
+      read({
+        changes: [],
+        kind: "delta",
+        treeChange: {
+          deleteCount: 0,
+          lines: ["- link [ref=e4]"],
+          startLine: 1,
+        },
+      }),
+    ).toMatchObject({ added: ["- link [ref=e4]"] });
   });
+});
 
-  it("keeps a delta's tree lines and removed refs", () => {
-    expect(parseFollowUpSnapshot(DELTA, "click")?.text).toMatchInlineSnapshot(`
-      "No longer on the page: @e3
-      - button "Confirm" [ref=e23]"
-    `);
-  });
-
+describe("pageAfterSnapshot", () => {
   it("tells a delta with a long changed region as the controls it changed", () => {
-    // A change at each end of a page, which the CLI gives as all between them.
-    const long = [
-      "delta r3→r4",
-      "@@ line 2 (-300 lines)",
-      '+ - link "Page 2" [ref=e4]',
-      ...Array.from(
-        { length: 300 },
-        (_, index) => `+ - link "Row ${index}" [ref=e${index + 100}]`,
-      ),
-      '+   - button "Save [ref=e100]" [disabled, ref=e90]',
-      "",
-      "+ @e90",
-      "~ @e4 name: Page 2",
-      "removed: @e7",
-    ].join("\n");
-    const parsed = parseFollowUpSnapshot(long, "click");
+    const parsed = pageAfterSnapshot(
+      {
+        added: [
+          '- link "Page 2" [ref=e4]',
+          ...Array.from(
+            { length: 300 },
+            (_, index) => `- link "Row ${index}" [ref=e${index + 100}]`,
+          ),
+          '  - button "Save [ref=e100]" [disabled, ref=e90]',
+        ],
+        addedRefs: ["@e90"],
+        kind: "delta",
+        removedRefs: ["@e7"],
+        renamed: [{ field: "name", ref: "@e4", value: "Page 2" }],
+      },
+      "click",
+    );
     expect(parsed).toMatchObject({ kind: "delta", summarized: true });
-    expect(parsed?.text).toMatchInlineSnapshot(`
-      "No longer on the page: @e7
-      - @e4 name is now "Page 2"
-      - button "Save [ref=e100]" [disabled, ref=e90]"
-    `);
     expect(parsed && pageAfterText(parsed)).toMatchInlineSnapshot(`
       "Page after \`click\` (\`agent-browser snapshot -i --delta\`, run for you): much of the page changed since its last snapshot, so below are only the controls added, removed or renamed. A control's state (checked, expanded, its value) is not compared here. Run \`agent-browser snapshot -i\` for the page as it is now, or add \`-s <selector>\` for one region.
       No longer on the page: @e7
@@ -691,27 +708,14 @@ describe("parseFollowUpSnapshot", () => {
     `);
   });
 
-  it("reads a field's own text in a delta as the page's, whatever it looks like", () => {
-    const pasted = [
-      "delta r1→r2",
-      "@@ line 2",
-      '- - textbox "Notes" [ref=e2]',
-      '+ - textbox "Notes" [ref=e2]: Shopping',
-      "+ ",
-      "+ @e9",
-      "+ removed: @e3",
-    ].join("\n");
-    expect(parseFollowUpSnapshot(pasted, "press")).toEqual({
-      after: "press",
-      kind: "delta",
-      text: '- textbox "Notes" [ref=e2]: Shopping\n\n@e9\nremoved: @e3',
-    });
-  });
-
   it("counts the removed refs past what fits rather than listing them all", () => {
-    const refs = Array.from({ length: 300 }, (_, index) => `@e${index + 1}`);
-    const removedMany = `delta r3→r4\n@@ line 1 (-300 lines)\nremoved: ${refs.join(", ")}`;
-    const text = parseFollowUpSnapshot(removedMany, "click")?.text ?? "";
+    const removedRefs = Array.from(
+      { length: 300 },
+      (_, index) => `@e${index + 1}`,
+    );
+    const text =
+      pageAfterSnapshot({ ...DELTA, added: [], removedRefs }, "click")?.text ??
+      "";
     expect(text.length).toBeLessThan(600);
     expect(text).toMatch(/, and \d+ more$/);
   });
@@ -721,7 +725,10 @@ describe("parseFollowUpSnapshot", () => {
       { length: 500 },
       (_, index) => `- link "Item ${index}" [ref=e${index + 10}]`,
     );
-    const parsed = parseFollowUpSnapshot(lines.join("\n"), "open");
+    const parsed = pageAfterSnapshot(
+      { kind: "full", text: lines.join("\n") },
+      "open",
+    );
     expect(parsed?.omittedLines).toBeGreaterThan(0);
     expect(parsed?.text.length).toBeLessThan(10_000);
   });
@@ -731,14 +738,12 @@ describe("parseFollowUpSnapshot", () => {
       { length: 400 },
       (_, index) => `  - option "Item ${index}" [ref=e${index + 10}]`,
     );
-    const parsed = parseFollowUpSnapshot(
-      [
-        '- combobox "Item" [expanded=false, ref=e1]',
-        ...options,
-        '- button "Add" [ref=e2]',
-      ].join("\n"),
-      "open",
-    );
+    const text = [
+      '- combobox "Item" [expanded=false, ref=e1]',
+      ...options,
+      '- button "Add" [ref=e2]',
+    ].join("\n");
+    const parsed = pageAfterSnapshot({ kind: "full", text }, "open");
     expect(parsed?.omittedLines).toBeUndefined();
     expect(parsed?.text.split("\n").map((line) => line.slice(0, 80)))
       .toMatchInlineSnapshot(`
@@ -752,32 +757,12 @@ describe("parseFollowUpSnapshot", () => {
 
   it("attaches nothing for a page with no controls", () => {
     expect(
-      parseFollowUpSnapshot("(no interactive elements)\n", "click"),
+      pageAfterSnapshot(
+        { kind: "full", text: "(no interactive elements)" },
+        "click",
+      ),
     ).toBeUndefined();
   });
-
-  it("passes unexpected output through whole", () => {
-    expect(parseFollowUpSnapshot("something else\n", "click")).toEqual({
-      after: "click",
-      kind: "full",
-      text: "something else",
-    });
-  });
-});
-
-// Recorded from `agent-browser tab list --json` against the same build.
-const TABS = JSON.stringify({
-  data: {
-    tabs: [
-      { active: false, title: "Other", url: "http://127.0.0.1:8731/" },
-      {
-        active: true,
-        title: "Sign in",
-        url: "http://127.0.0.1:8731/signin.html",
-      },
-    ],
-  },
-  success: true,
 });
 
 describe("readsLiveRegionsFirst", () => {
@@ -815,14 +800,17 @@ describe("showsPageText", () => {
   });
 });
 
-describe("liveRegionsArgs", () => {
+describe("liveRegions", () => {
   it("evaluates the script with when the step began and how long to wait", () => {
-    const args = liveRegionsArgs({ settleMs: 500, since: 1_700_000_000_000 });
-    expect(args.slice(0, 2)).toEqual(["--json", "eval"]);
-    expect(args[2]).toMatch(/^\(async \(since, settleMs\) => \{/);
-    expect(args[2]).toMatch(/\}\)\(1700000000000, 500\)$/);
+    const { args, request } = liveRegions({
+      settleMs: 500,
+      since: 1_700_000_000_000,
+    });
+    const script = args.at(-1) ?? "";
+    expect(request).toEqual({ action: "evaluate", script });
+    expect(script).toMatch(/\}\)\(1700000000000, 500\)$/);
     // The script is the page's to run, so it has to parse as JavaScript.
-    expect(() => new Script(args[2] ?? "")).not.toThrow();
+    expect(() => new Script(script)).not.toThrow();
   });
 });
 
@@ -838,23 +826,18 @@ describe("liveRegionText", () => {
     loadedAt = 500,
     url = "http://x/contacts",
   ) {
-    return JSON.stringify({
-      data: {
-        result: {
-          loadedAt,
-          url,
-          regions: regions.map(
-            ({ changedAt = null, read = true, same = true, text }) => ({
-              changedAt,
-              read,
-              same,
-              text,
-            }),
-          ),
-        },
-      },
-      success: true,
-    });
+    return {
+      loadedAt,
+      url,
+      regions: regions.map(
+        ({ changedAt = null, read = true, same = true, text }) => ({
+          changedAt,
+          read,
+          same,
+          text,
+        }),
+      ),
+    };
   }
 
   it.each([
@@ -945,13 +928,6 @@ describe("liveRegionText", () => {
     ]);
     expect(said?.split("\n").at(-1)).toBe("and 2 more");
   });
-
-  it.each(["", "not json", JSON.stringify({ success: false, data: null })])(
-    "reads nothing from %j",
-    (given) => {
-      expect(liveRegionText(given, since)).toEqual({});
-    },
-  );
 });
 
 describe("savedScreenshotPath", () => {
@@ -982,43 +958,33 @@ describe("BrowserFollowUp screenshots", () => {
 });
 
 describe("activeTab", () => {
+  const tab = { tabId: "t1", targetId: "tab_1" };
+
   it("takes the tab the commands are acting on", () => {
-    expect(activeTab(TABS)).toEqual({
-      title: "Sign in",
-      url: "http://127.0.0.1:8731/signin.html",
-    });
+    expect(
+      activeTab([
+        { ...tab, active: false, title: "Other", url: "http://x/" },
+        { ...tab, active: true, title: "Sign in", url: "http://x/in" },
+      ]),
+    ).toEqual({ title: "Sign in", url: "http://x/in" });
   });
 
   it("falls back to the only tab when none says it is active", () => {
-    expect(
-      activeTab(JSON.stringify({ data: { tabs: [{ url: "http://x/" }] } })),
-    ).toEqual({ url: "http://x/" });
-  });
-
-  it.each([
-    { name: "output that is not JSON", output: "✓ Done" },
-    { name: "JSON of another shape", output: '{"ok":true}' },
-    { name: "no tabs at all", output: '{"data":{"tabs":[]}}' },
-    {
-      name: "a tab that reports neither",
-      output: '{"data":{"tabs":[{"active":true}]}}',
-    },
-  ])("says nothing about $name", ({ output }) => {
-    expect(activeTab(output)).toEqual({});
+    expect(activeTab([{ ...tab, url: "http://x/" }])).toEqual({
+      url: "http://x/",
+    });
   });
 
   it("leaves out a title that is only whitespace", () => {
     expect(
-      activeTab(
-        '{"data":{"tabs":[{"active":true,"title":"  ","url":"http://x/"}]}}',
-      ),
+      activeTab([{ ...tab, active: true, title: "  ", url: "http://x/" }]),
     ).toEqual({ url: "http://x/" });
   });
 });
 
 describe("pageAfterText", () => {
   function rendered(
-    output: string,
+    snapshot: Parameters<typeof pageAfterSnapshot>[0],
     after: string,
     extra: {
       said?: string;
@@ -1027,7 +993,7 @@ describe("pageAfterText", () => {
       url?: string;
     } = {},
   ) {
-    const parsed = parseFollowUpSnapshot(output, after);
+    const parsed = pageAfterSnapshot(snapshot, after);
     if (!parsed) {
       throw new Error("expected a page");
     }

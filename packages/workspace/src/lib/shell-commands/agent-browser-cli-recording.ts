@@ -16,8 +16,10 @@ import { promisify } from "node:util";
 import { AGENT_BROWSER_SOCKET_DIR } from "../agent-browser";
 import { askDaemon } from "../agent-browser-socket";
 import { removeEntrySync } from "../move-entry";
-import { daemonRequest } from "./agent-browser-daemon";
-import { FOLLOW_UP_SNAPSHOT_ARGS } from "./agent-browser-follow-up";
+import { type PageCheck } from "./agent-browser-checks";
+import { FOLLOW_UP_SNAPSHOT, liveRegions } from "./agent-browser-follow-up";
+import { documentWait } from "./agent-browser-loading";
+import { TAB_LIST } from "./agent-browser-tab-ids";
 
 /** A page with every kind of select and listbox the fold decides about. */
 const SNAPSHOT_PAGE = `<!doctype html>
@@ -96,7 +98,7 @@ const FILE_COMMANDS = [
 export type FileCommand = (typeof FILE_COMMANDS)[number];
 
 /** A page whose buttons each change what a snapshot after them reports. */
-const DAEMON_PAGE = `<!doctype html>
+const CHECKED_PAGE = `<!doctype html>
 <title>Shop</title>
 <h1>Shop</h1>
 <button id="add" onclick="add()">Add</button>
@@ -104,6 +106,7 @@ const DAEMON_PAGE = `<!doctype html>
 <button id="offer" onclick="setTimeout(offer, 150)">Offer tools</button>
 <button id="withdraw" onclick="setTimeout(() => offered.abort(), 150)">Withdraw tools</button>
 <label>Name <input id="name" value="none"></label>
+<p role="status">Cart saved</p>
 <ul id="list">${Array.from({ length: 30 }, (_, index) => `<li><a href="#${index}">Item ${index}</a></li>`).join("")}</ul>
 <script>
   let added = 0;
@@ -130,25 +133,39 @@ const DAEMON_PAGE = `<!doctype html>
   }
 </script>`;
 
-/** What is pressed ahead of each snapshot: nothing for a full one and one of nothing changed, then changes side by side and apart, and tools offered and withdrawn. */
-const DAEMON_STEPS = [
-  undefined,
-  undefined,
-  "#add",
-  "#rename",
-  "#offer",
-  "#withdraw",
+/** The wrapper's own checks, by the name their answers are recorded under. */
+export const RECORDED_CHECKS = {
+  documentWait: documentWait({ timeoutMs: 5000 }),
+  liveRegions: liveRegions({ settleMs: 0, since: 0 }),
+  snapshot: FOLLOW_UP_SNAPSHOT,
+  tabList: TAB_LIST,
+} satisfies Record<string, PageCheck<unknown>>;
+
+type RecordedCheck = keyof typeof RECORDED_CHECKS;
+
+/** The checks run in turn, and what is pressed ahead of each: snapshots of a whole page and of nothing changed, then of changes side by side and apart, and of tools offered and withdrawn. */
+const CHECK_STEPS: { check: RecordedCheck; press?: string }[] = [
+  { check: "documentWait" },
+  { check: "liveRegions" },
+  { check: "tabList" },
+  { check: "snapshot" },
+  { check: "snapshot" },
+  { check: "snapshot", press: "#add" },
+  { check: "snapshot", press: "#rename" },
+  { check: "snapshot", press: "#offer" },
+  { check: "snapshot", press: "#withdraw" },
 ];
 
-/** What the CLI prints for a snapshot, and what the daemon answers for the same one. */
-interface DaemonSnapshot {
-  answer: string;
-  printed: string;
+/** What the CLI and the daemon's socket each answered to the same check of the same page. */
+interface CheckAnswers {
+  check: RecordedCheck;
+  cli: unknown;
+  daemon: unknown;
 }
 
 interface CliRecording {
+  checkAnswers: CheckAnswers[];
   commandHelp: Record<FileCommand, string>;
-  daemonSnapshots: DaemonSnapshot[];
   help: string;
   multiLineSnapshot: string;
   selectedValue: string;
@@ -161,7 +178,7 @@ export async function recordAgentBrowserOutput(
   binary: string,
   version: string,
 ): Promise<CliRecording> {
-  const daemonSnapshots = await recordDaemonSnapshots(binary);
+  const checkAnswers = await recordCheckAnswers(binary);
   const read = (args: string[]) =>
     execFileSync(binary, args, { encoding: "utf8", timeout: 30_000 });
   const help = read(["--help"]);
@@ -191,8 +208,8 @@ export async function recordAgentBrowserOutput(
     );
     const multiLineSnapshot = run("snapshot", "-i").trimEnd();
     return {
+      checkAnswers,
       commandHelp,
-      daemonSnapshots,
       help,
       multiLineSnapshot,
       selectedValue,
@@ -210,17 +227,15 @@ export async function recordAgentBrowserOutput(
 }
 
 /**
- * The same snapshots taken twice, of the same page in two sessions, since the
- * second one asked for in a session is told against the first: by the CLI in
- * one, and over the daemon's socket in the other.
+ * The same checks run twice, of the same page in two sessions, since a second
+ * snapshot in a session is told against the first: by the CLI in one, and over
+ * the daemon's socket in the other.
  */
-async function recordDaemonSnapshots(
-  binary: string,
-): Promise<DaemonSnapshot[]> {
+async function recordCheckAnswers(binary: string): Promise<CheckAnswers[]> {
   const server = http.createServer((_request, response) => {
     response
       .writeHead(200, { "content-type": "text/html; charset=utf-8" })
-      .end(DAEMON_PAGE);
+      .end(CHECKED_PAGE);
   });
   await new Promise<void>((resolve) => {
     server.listen(0, "127.0.0.1", resolve);
@@ -252,13 +267,21 @@ async function recordDaemonSnapshots(
     text
       .replaceAll(site, "shop.example")
       .replaceAll(/\b[0-9A-F]{32}\b/g, "FRAME")
-      .replaceAll(/nonce=\S+/g, "nonce=NONCE");
+      .replaceAll(/"loadedAt":[\d.]+/g, '"loadedAt":0');
+  // The reply's data whole, but for what the daemon says of itself.
+  const dataOf = (reply: string): unknown => {
+    const { data } = JSON.parse(settled(reply)) as {
+      data: { lifecycle?: unknown };
+    }; // The daemon's reply, as recorded.
+    delete data.lifecycle;
+    return data;
+  };
   try {
     for (const session of [printing, answering]) {
       await run(session, "open", `http://${site}/`);
     }
-    const snapshots: DaemonSnapshot[] = [];
-    for (const press of DAEMON_STEPS) {
+    const answers: CheckAnswers[] = [];
+    for (const { check, press } of CHECK_STEPS) {
       if (press !== undefined) {
         for (const session of [printing, answering]) {
           await run(session, "click", press);
@@ -266,23 +289,19 @@ async function recordDaemonSnapshots(
         // Past the page's own wait to offer or withdraw its tools.
         await new Promise((resolve) => setTimeout(resolve, 400));
       }
-      const printed = await run(printing, ...FOLLOW_UP_SNAPSHOT_ARGS);
+      const { args, request } = RECORDED_CHECKS[check];
+      const printed = await run(printing, ...args);
       const answer = await askDaemon({
-        request: daemonRequest(FOLLOW_UP_SNAPSHOT_ARGS) ?? {},
+        request,
         sessionName: answering,
         signal: undefined,
       });
       if (!answer) {
         throw new Error("agent-browser's daemon did not answer on its socket");
       }
-      const { data } = JSON.parse(answer) as { data: { lifecycle?: unknown } }; // The daemon's reply, recorded whole but for this.
-      delete data.lifecycle;
-      snapshots.push({
-        answer: settled(JSON.stringify(data)),
-        printed: settled(printed),
-      });
+      answers.push({ check, cli: dataOf(printed), daemon: dataOf(answer) });
     }
-    return snapshots;
+    return answers;
   } finally {
     for (const session of [printing, answering]) {
       await run(session, "close").catch(() => undefined);
@@ -303,7 +322,7 @@ export function generatedRecordingModule(recording: CliRecording): string {
     "",
     `export const AGENT_BROWSER_COMMAND_HELP = ${JSON.stringify(recording.commandHelp, null, 2)};`,
     "",
-    `export const AGENT_BROWSER_DAEMON_SNAPSHOTS = ${JSON.stringify(recording.daemonSnapshots, null, 2)};`,
+    `export const AGENT_BROWSER_CHECK_ANSWERS = ${JSON.stringify(recording.checkAnswers, null, 2)} as const;`,
     "",
     `export const AGENT_BROWSER_SNAPSHOT = ${JSON.stringify(recording.snapshot)};`,
     "",

@@ -1,6 +1,6 @@
 # Make a browser click start fewer programs
 
-Status: done. The checks and the follow-up snapshot go over the daemon's socket ([`agent-browser-daemon.ts`](../../packages/workspace/src/lib/shell-commands/agent-browser-daemon.ts)), and a click starts one program. Not measured on Windows. [What it came to](#what-it-came-to) has the numbers; what comes before it is the case for the change as it stood.
+Status: done. The checks and the follow-up snapshot go over the daemon's socket ([`agent-browser-checks.ts`](../../packages/workspace/src/lib/shell-commands/agent-browser-checks.ts)), and a click starts one program. Not measured on Windows. [What it came to](#what-it-came-to) has the numbers; what comes before it is the case for the change as it stood.
 
 ## Why
 

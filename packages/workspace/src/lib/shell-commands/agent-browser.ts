@@ -85,17 +85,15 @@ import {
   currentBrowserFollowUp,
   activeTab,
   failureLine,
-  FOLLOW_UP_SNAPSHOT_ARGS,
-  FOLLOW_UP_TABS_ARGS,
-  FOLLOW_UP_WAIT_ARGS,
+  FOLLOW_UP_SNAPSHOT,
   isInputAct,
   isScriptCall,
-  liveRegionDocument,
-  liveRegionsArgs,
+  liveRegions,
   liveRegionText,
   pageEffect,
   readsLiveRegionsFirst,
   savedScreenshotPath,
+  withSnapshotText,
 } from "./agent-browser-follow-up";
 import { siteGuideNote } from "../site-guides";
 import { signedOutAppSiteNote } from "../apps/signed-out-app-site";
@@ -103,13 +101,13 @@ import { type Role } from "../capabilities/define";
 import { humanCheckNote } from "./agent-browser-human-check";
 import { zoomOutNarrowPage } from "./agent-browser-narrow-page";
 import {
-  DOCUMENT_WAIT_ARGS,
   DOCUMENT_WAIT_TIMEOUT_MS,
+  documentWait,
   needsLoadedDocument,
   AFTER_ACTION_PAUSE_MS,
 } from "./agent-browser-loading";
 import { cutScreenshotNote } from "./agent-browser-screenshot-cut";
-import { runInDaemon } from "./agent-browser-daemon";
+import { type PageCheck, runCheck } from "./agent-browser-checks";
 import { downloadInTab, downloadsFolderPath } from "./agent-browser-download";
 import {
   jsonWithTabSound,
@@ -136,6 +134,7 @@ import {
   activeTabId,
   isTabClose,
   jsonWithTabIds,
+  type ListTabs,
   newTabLine,
   onlyTabToClose,
   opensNewTab,
@@ -143,6 +142,7 @@ import {
   tabClosedOutput,
   tabLetGoOutput,
   tabOutputOf,
+  TAB_LIST,
   tabToClose,
   windowTabIdArgIndex,
   withTabIds,
@@ -1378,19 +1378,26 @@ export function createAgentBrowserCommand({
       0,
       commandArgs.length - resolvedArgs.length,
     );
-    // One of the wrapper's own commands around the agent's, which goes to the
-    // session's daemon where one is running and is a run of the CLI where not.
-    const runOwn = async (
+    const runBeside = (
       ownArgs: readonly string[],
-      signal: AbortSignal | undefined = ctx.signal,
+      signal: AbortSignal | undefined,
     ) =>
-      (await runInDaemon({ args: ownArgs, sessionName: sessionId, signal })) ??
-      (await runAgentBrowser({
+      runAgentBrowser({
         ...spawnOptions,
         args: [...connectionArgs, ...ownArgs],
         cancelSignal: signal,
         input: undefined,
-      }));
+      });
+    const check = <Answer>(
+      asked: PageCheck<Answer>,
+      signal: AbortSignal | undefined = ctx.signal,
+    ) =>
+      runCheck(asked, {
+        runCli: (ownArgs) => runBeside(ownArgs, signal),
+        sessionName: sessionId,
+        signal,
+      });
+    const listTabs = () => check(TAB_LIST);
     // A tab's sound is the window's, so `mute` and `unmute` never reach the
     // CLI, which has neither.
     const soundMuted = drivesChatTabs
@@ -1401,13 +1408,8 @@ export function createAgentBrowserCommand({
         args: resolvedArgs,
         browser,
         chatId,
+        listTabs,
         muted: soundMuted,
-        run: (runArgs) =>
-          runOwn(runArgs).then(({ exitCode, stderr, stdout }) => ({
-            exitCode,
-            stderr,
-            stdout,
-          })),
         tabHost,
       });
       const news = await tabSoundNote({ browser, chatId, tabHost });
@@ -1417,7 +1419,6 @@ export function createAgentBrowserCommand({
         stdout: `${answer.stdout}${news ?? ""}`,
       };
     }
-    const listTabs = () => runOwn(FOLLOW_UP_TABS_ARGS);
     // A tab named by the window's id, which `tab <id>` and `tab close <id>`
     // take only as agent-browser's own label for it.
     const tabIdIndex =
@@ -1437,10 +1438,10 @@ export function createAgentBrowserCommand({
       // A tab named by its page's id, as earlier builds named a tab on an
       // HTML file, goes by the tab's own id from here on.
       if (
-        listed.exitCode === 0 &&
+        listed.isOk() &&
         tabIdIndex !== undefined &&
         named !== undefined &&
-        !listsTab(listed.stdout, named)
+        !listsTab(listed.value, named)
       ) {
         const tab = pageTabNamed(
           await chatPageTabs({ browser, chatId, tabHost }),
@@ -1452,9 +1453,9 @@ export function createAgentBrowserCommand({
         }
       }
       if (
-        listed.exitCode === 0 &&
+        listed.isOk() &&
         named !== undefined &&
-        !listsTab(listed.stdout, named) &&
+        !listsTab(listed.value, named) &&
         (await announceChatTab({ chatId, sessionId }, named))
       ) {
         listed = await listTabs();
@@ -1463,12 +1464,12 @@ export function createAgentBrowserCommand({
       // opened is closed in the window for it. Nothing is left to read after,
       // and agent-browser makes a blank tab when its next command comes.
       const only =
-        closesTab && listed.exitCode === 0
-          ? onlyTabToClose(resolvedArgs, listed.stdout)
+        closesTab && listed.isOk()
+          ? onlyTabToClose(resolvedArgs, listed.value)
           : undefined;
       closing =
-        closesTab && listed.exitCode === 0
-          ? tabToClose(resolvedArgs, listed.stdout)
+        closesTab && listed.isOk()
+          ? tabToClose(resolvedArgs, listed.value)
           : undefined;
       if (
         only !== undefined &&
@@ -1481,11 +1482,11 @@ export function createAgentBrowserCommand({
           stdout: tabClosedOutput(resolvedArgs, only),
         };
       }
-      if (listed.exitCode === 0 && tabIdIndex !== undefined) {
+      if (listed.isOk() && tabIdIndex !== undefined) {
         commandArgs.splice(
           connectionArgs.length,
           resolvedArgs.length,
-          ...withTabLabel(resolvedArgs, tabIdIndex, listed.stdout),
+          ...withTabLabel(resolvedArgs, tabIdIndex, listed.value),
         );
       }
     }
@@ -1495,7 +1496,7 @@ export function createAgentBrowserCommand({
     const earlierTab =
       drivesPage && opensNewTab(resolvedArgs)
         ? await listTabs().then((listed) =>
-            listed.exitCode === 0 ? activeTabId(listed.stdout) : undefined,
+            listed.isOk() ? activeTabId(listed.value) : undefined,
           )
         : undefined;
     // Ends with the agent's command, or once it has taken `timeoutMs`.
@@ -1506,8 +1507,8 @@ export function createAgentBrowserCommand({
       ]);
     // The agent's command runs whatever this comes to.
     const waitForDocument = () =>
-      runOwn(
-        DOCUMENT_WAIT_ARGS,
+      check(
+        documentWait({ timeoutMs: DOCUMENT_WAIT_TIMEOUT_MS }),
         within(DOCUMENT_WAIT_TIMEOUT_MS + DOCUMENT_WAIT_GRACE_MS),
       ).catch(() => undefined);
     if (drivesPage && needsLoadedDocument(resolvedArgs)) {
@@ -1548,13 +1549,13 @@ export function createAgentBrowserCommand({
     // leaves the follow-up without that reading, which it says.
     const before =
       followUp !== undefined && readsLiveRegionsFirst(resolvedArgs)
-        ? await runOwn(
-            liveRegionsArgs({ settleMs: 0, since: 0 }),
+        ? await check(
+            liveRegions({ settleMs: 0, since: 0 }),
             within(LIVE_REGION_READ_TIMEOUT_MS),
           ).then(
             (reading) =>
-              reading.exitCode === 0
-                ? liveRegionDocument(reading.stdout)
+              reading.isOk()
+                ? { loadedAt: reading.value.loadedAt, url: reading.value.url }
                 : undefined,
             () => undefined,
           )
@@ -1592,14 +1593,13 @@ export function createAgentBrowserCommand({
           args: resolvedArgs,
           browser,
           chatId,
+          click: (clickArgs) =>
+            runBeside(clickArgs, ctx.signal).then(
+              ({ exitCode, stderr, stdout }) => ({ exitCode, stderr, stdout }),
+            ),
           fileIndex: downloadFile,
           layout,
-          run: (runArgs) =>
-            runOwn(runArgs).then(({ exitCode, stderr, stdout }) => ({
-              exitCode,
-              stderr,
-              stdout,
-            })),
+          listTabs,
           signal: ctx.signal,
           tabHost,
         });
@@ -1724,9 +1724,8 @@ export function createAgentBrowserCommand({
         ...(drivesChatTabs
           ? {
               place: async (signal: AbortSignal) => {
-                const tabs = await runOwn(FOLLOW_UP_TABS_ARGS, signal);
-                const tab =
-                  tabs.exitCode === 0 ? activeTabId(tabs.stdout) : undefined;
+                const tabs = await check(TAB_LIST, signal);
+                const tab = tabs.isOk() ? activeTabId(tabs.value) : undefined;
                 const standing =
                   tab === undefined
                     ? undefined
@@ -1743,15 +1742,17 @@ export function createAgentBrowserCommand({
             }
           : {}),
         read: async (signal, { messages: reading, snapshot: snapshots }) => {
-          const run = (readArgs: string[]) => runOwn(readArgs, signal);
           const messages = async () => {
             if (reading === undefined) {
               return {};
             }
             const { settleMs, since } = reading;
-            const live = await run(liveRegionsArgs({ settleMs, since }));
+            const live = await check(liveRegions({ settleMs, since }), signal);
+            if (live.isErr()) {
+              return {};
+            }
             const { said, showing } = liveRegionText(
-              live.exitCode === 0 ? live.stdout : "",
+              live.value,
               since,
               reading.before,
             );
@@ -1761,12 +1762,12 @@ export function createAgentBrowserCommand({
             };
           };
           if (!snapshots) {
-            return { ...(await messages()), snapshot: "" };
+            return messages();
           }
           // A click returns before the page it navigated to has loaded, and a
           // snapshot of a loading document has no controls in it. Resolves at
           // once on a page that is already past loading.
-          await run(FOLLOW_UP_WAIT_ARGS);
+          await check(documentWait(), signal);
           const held = drivesChatTabs
             ? await holdReadForRequests({
                 browser,
@@ -1776,23 +1777,23 @@ export function createAgentBrowserCommand({
               })
             : undefined;
           if (held?.leftPage) {
-            await run(FOLLOW_UP_WAIT_ARGS);
+            await check(documentWait(), signal);
           }
-          const snapshot = await run(FOLLOW_UP_SNAPSHOT_ARGS);
+          const snapshot = await check(FOLLOW_UP_SNAPSHOT, signal);
           held?.notes();
-          if (snapshot.exitCode !== 0) {
+          if (snapshot.isErr()) {
             return undefined;
           }
           // Together, since neither decides whether there is an attachment
           // and one page's worth of either is a line of text.
           const [tabs, said] = await Promise.all([
-            run(FOLLOW_UP_TABS_ARGS),
+            check(TAB_LIST, signal),
             messages(),
           ]);
           return {
             ...said,
-            snapshot: scrub(snapshot.stdout),
-            ...activeTab(tabs.exitCode === 0 ? tabs.stdout : ""),
+            snapshot: withSnapshotText(snapshot.value, scrub),
+            ...(tabs.isOk() ? activeTab(tabs.value) : {}),
           };
         },
       });
@@ -1816,11 +1817,11 @@ export function createAgentBrowserCommand({
       }
     } else if (tabOutput !== undefined) {
       const listed = await listTabs();
-      if (listed.exitCode === 0) {
+      if (listed.isOk()) {
         stdout =
           tabOutput === "list"
-            ? withTabIds(stdout, listed.stdout)
-            : `${stdout}${stdout === "" || stdout.endsWith("\n") ? "" : "\n"}${newTabLine(listed.stdout, earlierTab)}`;
+            ? withTabIds(stdout, listed.value)
+            : `${stdout}${stdout === "" || stdout.endsWith("\n") ? "" : "\n"}${newTabLine(listed.value, earlierTab)}`;
       }
       if (tabOutput === "list" && drivesChatTabs) {
         stdout = await withTabSound(stdout, {
@@ -1946,30 +1947,32 @@ async function downloadThroughTab({
   args,
   browser,
   chatId,
+  click,
   fileIndex,
   layout,
-  run,
+  listTabs,
   signal,
   tabHost,
 }: ChatTabsOptions & {
   args: string[];
   browser: BrowserConfig;
-  fileIndex: number;
-  layout: WorkspaceFsLayout;
-  run: (args: string[]) => Promise<{
+  click: (args: string[]) => Promise<{
     exitCode: number | undefined;
     stderr: string;
     stdout: string;
   }>;
+  fileIndex: number;
+  layout: WorkspaceFsLayout;
+  listTabs: ListTabs;
   signal: AbortSignal | undefined;
 }) {
   const json = parseAgentBrowserArgs(args).globalFlags.some(
     ({ name, value }) => name === "--json" && value !== "false",
   );
-  const tabs = await run(FOLLOW_UP_TABS_ARGS);
+  const tabs = await listTabs();
   // The active tab by the id agents name it by; the page that saves is the
   // one the tab draws.
-  const active = tabs.exitCode === 0 ? activeTabId(tabs.stdout) : undefined;
+  const active = tabs.isOk() ? activeTabId(tabs.value) : undefined;
   const targetId =
     active === undefined
       ? null
@@ -1978,13 +1981,13 @@ async function downloadThroughTab({
             ?.targetId ?? active,
         );
   if (targetId === null) {
-    return tabs.exitCode === 0
+    return tabs.isOk()
       ? {
           exitCode: 1,
           stderr: "✗ No page is open to download from\n",
           stdout: "",
         }
-      : tabs;
+      : tabs.error;
   }
   const named = args[fileIndex] ?? "";
   const reached = reachedPath(layout, shellPath(named), "write");
@@ -1998,7 +2001,7 @@ async function downloadThroughTab({
   const savePath = reached.hostPath;
   return downloadInTab({
     browser,
-    click: () => run(downloadClickArgs(args, fileIndex)),
+    click: () => click(downloadClickArgs(args, fileIndex)),
     json,
     savePath,
     shownPath: shellPath(named),

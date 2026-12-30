@@ -1,3 +1,5 @@
+import { pageRequestAtom } from "@/client/atoms/page-requests";
+import { getDefaultStore } from "jotai";
 import { toastList } from "@/client/lib/toast-list";
 import {
   QueryClient,
@@ -46,12 +48,25 @@ vi.mock("./chat-list-query", () => ({
     queryOptions({ queryFn: () => state.chats, queryKey: ["chats"] }),
 }));
 
-const missed = (chatId: string, last = NOW - 2 * HOUR_MS) => ({
-  chatId,
-  first: last,
-  last,
-  reason: "appClosed",
-});
+const missed = (
+  chatId: string,
+  last = NOW - 2 * HOUR_MS,
+  reason = "appClosed",
+) => ({ chatId, first: last, last, reason });
+
+/** Presses the message's button. */
+async function press(
+  toast: Awaited<ReturnType<typeof show>>[number] | undefined,
+) {
+  const { action } = toast ?? {};
+  await act(async () => {
+    if (action && typeof action === "object" && "onClick" in action) {
+      // `as`: the press's event, which this action does not read.
+      action.onClick({} as never);
+    }
+    await vi.advanceTimersByTimeAsync(10);
+  });
+}
 
 async function show() {
   render(
@@ -89,28 +104,46 @@ it("names the one chat that missed its run, stays up, and runs it", async () => 
     duration: Number.POSITIVE_INFINITY,
     title: "Flour prices didn’t run",
   });
-  const { action } = toast ?? {};
-  await act(async () => {
-    if (action && typeof action === "object" && "onClick" in action) {
-      // `as`: the press's event, which this action does not read.
-      action.onClick({} as never);
-    }
-    await vi.advanceTimersByTimeAsync(10);
-  });
+  await press(toast);
   expect(state.called).toEqual([
     ["missedRuns.answer", { answer: "run" }],
     ["workspace.chats.runMissed", { ids: [FLOUR] }],
   ]);
 });
 
-it("counts several in one message, and says so when it is closed", async () => {
-  state.missed = [missed(FLOUR), missed(ORDERS)];
+it("counts several in one message, whatever stopped each, and opens the page to choose", async () => {
+  state.missed = [missed(FLOUR), missed(ORDERS, NOW - 2 * HOUR_MS, "refused")];
+  const [toast] = await show();
+  expect(toast?.title).toBe("2 scheduled chats didn’t finish");
+  await press(toast);
+  expect(state.called).toEqual([["missedRuns.answer", { answer: "close" }]]);
+  expect(getDefaultStore().get(pageRequestAtom)).toEqual({
+    href: "/scheduled",
+  });
+});
+
+it.each([
+  ["cutOff", 0],
+  ["refused", 0],
+  ["otherComputer", 0],
+  ["appClosed", NOW],
+])(
+  "says nothing of one chat alone: %s, offered after %d",
+  async (reason, after) => {
+    state.offer = { after };
+    state.missed = [missed(FLOUR, undefined, reason)];
+    expect(await show()).toEqual([]);
+  },
+);
+
+it("says so when it is closed", async () => {
+  state.missed = [missed(FLOUR), missed(ORDERS, undefined, "cutOff")];
   const toasts = await show();
   expect(toasts).toHaveLength(1);
   expect(toasts[0]).toMatchObject({
-    action: { label: "Run All" },
-    description: "Instrument was closed at their times.",
-    title: "2 scheduled chats didn’t run",
+    action: { label: "Review" },
+    description: "Choose which ones to run now.",
+    title: "2 scheduled chats didn’t finish",
   });
   await act(async () => {
     toastList.dismiss("missed-runs");
@@ -119,11 +152,19 @@ it("counts several in one message, and says so when it is closed", async () => {
   expect(state.called).toEqual([["missedRuns.answer", { answer: "close" }]]);
 });
 
-it("leaves out what was offered at an earlier launch, and chats no longer listed", async () => {
+it("says nothing once every one was offered at an earlier launch", async () => {
   state.offer = { after: NOW - 3 * HOUR_MS };
   state.missed = [
+    missed(FLOUR, NOW - 4 * HOUR_MS),
+    missed(ORDERS, NOW - 5 * HOUR_MS),
+  ];
+  expect(await show()).toEqual([]);
+});
+
+it("leaves out chats no longer listed and ones under way", async () => {
+  state.missed = [
     missed(FLOUR),
-    missed(ORDERS, NOW - 4 * HOUR_MS),
+    { ...missed(ORDERS), progress: "running" },
     missed("2026-12-01-deleted"),
   ];
   const [toast] = await show();

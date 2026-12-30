@@ -242,6 +242,8 @@ describe("one of the app's own pages", () => {
     ["apps", "Apps"],
     ["what’s new", "What’s new"],
     ["extensions", "Extensions"],
+    // Over New Scheduled Chat….
+    ["sched", "Scheduled Chats"],
   ])("is the first row for its name, %s", async (words, title) => {
     renderWithProviders(<MenuRows words={words} />);
 

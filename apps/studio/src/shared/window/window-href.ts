@@ -314,7 +314,12 @@ function readScreen(href: string): Screen {
   if (at(SCREEN_ROUTES.projects)) {
     return { kind: "projects" };
   }
-  if (at(SCREEN_ROUTES.scheduled)) {
+  // The scheduled chats' address before they had a page, which the chat
+  // list's route sends on there.
+  if (
+    at(SCREEN_ROUTES.scheduled) ||
+    (at(SCREEN_ROUTES.chats) && search.get("place") === "scheduled")
+  ) {
     return { kind: "scheduled" };
   }
   if (matchPath(SCREEN_ROUTES.debug, pathname, { under: true })) {

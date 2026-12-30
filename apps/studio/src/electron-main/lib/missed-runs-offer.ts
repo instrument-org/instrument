@@ -37,8 +37,9 @@ export function releaseMissedRunsOffer(window: symbol): void {
 }
 
 /**
- * The person answered the message: `run` starts what it named, and `close`
- * keeps every run missed by this launch from being offered again.
+ * The person answered the message: `run` starts what it named, and `close`,
+ * which is closing it or opening the Scheduled chats page to them, keeps
+ * every run missed by this launch from being offered again.
  */
 export function answerMissedRuns(answer: "close" | "run"): void {
   isAnswered = true;

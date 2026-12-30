@@ -4,9 +4,12 @@ import { renderAppWindow } from "@/tests/app-window";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import { expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
+import { getDefaultStore } from "jotai";
 
 import { chatListOptions } from "./chat-list-query";
+import { unfinishedRunsOptions } from "./unfinished-runs-query";
 import { runWindowCommand } from "./use-window-commands";
+import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
 
 /** The side panel with no chat scheduled. */
 async function panelWithNothingScheduled() {
@@ -65,6 +68,15 @@ const scheduledChat = (unread: boolean, status = "idle") =>
     status,
     unread,
   });
+
+/** The addresses of the group up. */
+const hrefsUp = () => {
+  const up = getDefaultStore().get(groupOnScreenAtom);
+  return getDefaultStore()
+    .get(windowTabsAtom)
+    .tabs.filter((tab) => tab.group === up)
+    .map((tab) => (tab.kind === "screen" ? tab.href : tab.kind));
+};
 
 const named = (title: string) =>
   [
@@ -152,4 +164,34 @@ it("says a scheduled chat whose last turn stopped short didn't finish, in place 
   await expect
     .element(page.getByRole("button", { name: /^Flour prices/ }))
     .toMatchTextContent("Didn’t finish");
+});
+
+it("opens the Scheduled chats page from See all, with one chat scheduled", async () => {
+  await panelOver([scheduledChat(false)]);
+  await page.getByRole("button", { name: "See all scheduled chats" }).click();
+  await expect.poll(hrefsUp).toEqual(["/scheduled"]);
+});
+
+it("counts the chats whose run waits on the person, and none once they are asked for", async () => {
+  await panelOver([scheduledChat(false)]);
+  const unfinished = (progress?: string) => {
+    sharedQueryClient.setQueryData(unfinishedRunsOptions().queryKey, [
+      {
+        chatId: "cht_scheduled",
+        first: 1,
+        last: 1,
+        reason: "appClosed",
+        ...(progress && { progress }),
+      },
+    ] as never);
+  };
+  const row = page.getByRole("button", { name: "1 didn’t finish" });
+  await expect.element(row).not.toBeInTheDocument();
+  unfinished();
+  await expect.element(row).toBeVisible();
+  unfinished("running");
+  await expect.element(row).not.toBeInTheDocument();
+  unfinished();
+  await row.click();
+  await expect.poll(hrefsUp).toEqual(["/scheduled"]);
 });

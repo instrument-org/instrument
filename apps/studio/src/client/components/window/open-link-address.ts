@@ -105,6 +105,10 @@ export function openLinkAddress(href: string): string | undefined {
       showChatsInPanel(chatsAskOf(href));
       return undefined;
     }
+    // The page's own address, for a link to the one it had before.
+    case "scheduled": {
+      return SCREENS.scheduled.href;
+    }
     case "memory":
     case "namedScreen":
     case "project":

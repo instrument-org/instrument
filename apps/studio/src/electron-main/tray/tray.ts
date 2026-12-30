@@ -20,6 +20,7 @@ import {
   showHeldWindows,
 } from "@/electron-main/windows/on-screen";
 import { type ChatNeed } from "@/shared/chat-need";
+import { SCREENS } from "@/shared/instrument-screens";
 import { OS_CONVENTIONS, osOf } from "@/shared/os-conventions";
 import { APP_FLAVOR, APP_NAME } from "@instrument-org/shared";
 import { type TrayChat } from "@instrument-org/workspace/chats";
@@ -174,7 +175,7 @@ function sectionRows(section: TraySection): MenuItemConstructorOptions[] {
           {
             click: () => {
               comeBack();
-              openAppScreen("/chat-list?place=scheduled");
+              openAppScreen(SCREENS.scheduled.href);
               comeForward();
             },
             label: IS_MAC ? "All Scheduled Chats…" : "All Scheduled Chats",

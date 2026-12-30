@@ -22,7 +22,7 @@ import {
 import { PlayIcon } from "@phosphor-icons/react/Play";
 import { StopIcon } from "@phosphor-icons/react/Stop";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { chatListOptions } from "./chat-list-query";
 import { type Chat } from "./chats";
@@ -109,6 +109,13 @@ export function UnfinishedRuns({
   const { mutate: skip } = useMutation(
     rpcClient.workspace.chats.skipUnfinished.mutationOptions(),
   );
+  // Listed here, they need no message about them (`MissedRunsToast`).
+  const { mutate: answerMessage } = useMutation(
+    rpcClient.missedRuns.answer.mutationOptions(),
+  );
+  useEffect(() => {
+    answerMessage({ answer: "close" });
+  }, [answerMessage]);
 
   const rows = unfinished
     .map((each) => {

@@ -1,3 +1,5 @@
+import { openBuiltInPage } from "@/client/atoms/page-requests";
+import { SCREENS } from "@/shared/instrument-screens";
 import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
 import { GlyphLead } from "@/client/components/toast-leads";
 import { useNow } from "@/client/hooks/use-now";
@@ -8,7 +10,7 @@ import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect } from "react";
 
 import { chatListOptions } from "./chat-list-query";
 import { unfinishedRunsOptions } from "./unfinished-runs-query";
@@ -19,9 +21,12 @@ const CLOCK_MS = 60_000;
 
 /**
  * The one message a launch shows, in one window, about scheduled runs that
- * were missed while the app was closed. It stays until the person runs them
- * or closes it, which main keeps so the same runs are not offered again, and
- * goes by itself once none is left to run.
+ * were missed or cut off while the app was closed. With one chat waiting it
+ * runs it; with several, whatever kept each from finishing, it opens the
+ * Scheduled chats page to choose. A run cut off has its own notification, so
+ * one alone has no message. It stays until the person answers or closes it,
+ * which main keeps so the same runs are not offered again, and goes by itself
+ * once none is left.
  */
 export function MissedRunsToast() {
   const isSetupUp = useIsSetupUp();
@@ -30,7 +35,7 @@ export function MissedRunsToast() {
       enabled: !isSetupUp,
     }),
   );
-  const { data: missed } = useQuery({
+  const { data: unfinished } = useQuery({
     ...unfinishedRunsOptions(),
     enabled: Boolean(offer),
   });
@@ -49,43 +54,51 @@ export function MissedRunsToast() {
     rpcClient.workspace.chats.runMissed.mutationOptions(),
   );
   const now = useNow(CLOCK_MS);
-  const offered =
-    offer && missed && titles
-      ? missed.filter(
-          ({ chatId, last, progress, reason }) =>
-            reason === "appClosed" &&
-            last > offer.after &&
-            progress === undefined &&
-            titles.has(chatId),
+  const waiting =
+    unfinished && titles
+      ? unfinished.filter(
+          ({ chatId, progress }) =>
+            progress === undefined && titles.has(chatId),
         )
       : [];
-  const [only] = offered.length === 1 ? offered : [];
-  const isOne = only !== undefined;
-  const title =
-    offered.length === 0
-      ? undefined
-      : only
-        ? `${titles?.get(only.chatId) ?? ""} didn’t run`
-        : `${offered.length.toString()} scheduled chats didn’t run`;
+  const [only] = waiting.length === 1 ? waiting : [];
+  const isNews =
+    offer &&
+    waiting.some(
+      ({ last, reason }) =>
+        last > offer.after &&
+        (reason === "appClosed" || (reason === "cutOff" && !only)),
+    );
+  const title = isNews
+    ? only
+      ? `${titles?.get(only.chatId) ?? ""} didn’t run`
+      : `${waiting.length.toString()} scheduled chats didn’t finish`
+    : undefined;
   const description = only
     ? `${APP_NAME} was closed ${missedAtWords(only.last, now)}.`
-    : `${APP_NAME} was closed at their times.`;
-  const runOffered = useEffectEvent(() => {
-    answer({ answer: "run" });
-    run({ ids: offered.map(({ chatId }) => chatId) });
-  });
+    : "Choose which ones to run now.";
+  const onlyId = only?.chatId;
   useEffect(() => {
     if (title === undefined) {
       toastList.remove(TOAST_ID);
       return;
     }
     toast(title, {
-      action: {
-        label: isOne ? "Run Now" : "Run All",
-        onClick: () => {
-          runOffered();
-        },
-      },
+      action: onlyId
+        ? {
+            label: "Run Now",
+            onClick: () => {
+              answer({ answer: "run" });
+              run({ ids: [onlyId] });
+            },
+          }
+        : {
+            label: "Review",
+            onClick: () => {
+              answer({ answer: "close" });
+              openBuiltInPage(SCREENS.scheduled.href);
+            },
+          },
       description,
       duration: Number.POSITIVE_INFINITY,
       id: TOAST_ID,
@@ -94,6 +107,6 @@ export function MissedRunsToast() {
         answer({ answer: "close" });
       },
     });
-  }, [answer, description, isOne, title]);
+  }, [answer, description, onlyId, run, title]);
   return null;
 }

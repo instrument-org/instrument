@@ -134,6 +134,7 @@ it("reads every kind of address", () => {
     "/debug/components/colors",
     "/chat-list",
     "/chat-list?q=trip",
+    "/chat-list?place=scheduled",
     "/memory",
     "/memory/trip-notes",
     "/memory/a/b",
@@ -179,6 +180,9 @@ it("reads every kind of address", () => {
         },
         "/chat-list": {
           "kind": "chats",
+        },
+        "/chat-list?place=scheduled": {
+          "kind": "scheduled",
         },
         "/chat-list?q=trip": {
           "kind": "chats",

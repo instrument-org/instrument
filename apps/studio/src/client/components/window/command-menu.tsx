@@ -860,6 +860,14 @@ export function useCommandMenuRows({
       },
     },
     {
+      icon: <ScreenMark name="scheduled" />,
+      id: "scheduled",
+      label: "Scheduled Chats",
+      run: () => {
+        openBuiltInPage(SCREENS.scheduled.href);
+      },
+    },
+    {
       icon: <ScreenMark name="help" />,
       id: "help",
       label: "Help",
@@ -897,6 +905,7 @@ export function useCommandMenuRows({
     SCREENS.bookmarks.href,
     SCREENS.apps.href,
     SCREENS.projects.href,
+    SCREENS.scheduled.href,
     SCREENS.help.href,
     SCREENS["release-notes"].href,
     SCREENS.extensions.href,

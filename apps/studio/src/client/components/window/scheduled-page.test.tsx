@@ -119,6 +119,10 @@ const press = (control: HTMLElement) =>
     await new Promise((resolve) => setTimeout(resolve));
   });
 
+/** What the person's presses asked for. */
+const asked = () =>
+  state.called.filter(([route]) => route !== "missedRuns.answer");
+
 /** The titles of a list's rows, in order. */
 const titlesIn = (section: string) =>
   within(screen.getByRole("region", { name: section }))
@@ -195,6 +199,8 @@ function sixUnfinished() {
 it("checks the repeating chats to begin with, and runs the ones checked", async () => {
   sixUnfinished();
   await show();
+  // The launch's message about them goes.
+  expect(state.called).toEqual([["missedRuns.answer", { answer: "close" }]]);
   expect(titlesIn("Didn’t finish")).toEqual([
     "Flour prices",
     "Unpaid invoices",
@@ -223,7 +229,7 @@ it("checks the repeating chats to begin with, and runs the ones checked", async 
   await press(screen.getByRole("checkbox", { name: "Run Flour prices" }));
   await press(screen.getByRole("checkbox", { name: "Run Call about rye" }));
   await press(screen.getByRole("button", { name: "Run 2 Chats" }));
-  expect(state.called).toEqual([
+  expect(asked()).toEqual([
     [
       "workspace.chats.runMissed",
       { ids: ["Unpaid invoices", "Call about rye"] },
@@ -235,8 +241,8 @@ it("skips them all, the ones with no box included", async () => {
   sixUnfinished();
   await show();
   await press(screen.getByRole("button", { name: "Skip All" }));
-  expect(state.called[0]?.[0]).toBe("workspace.chats.skipUnfinished");
-  expect(state.called[0]?.[1]).toMatchObject({
+  expect(asked()[0]?.[0]).toBe("workspace.chats.skipUnfinished");
+  expect(asked()[0]?.[1]).toMatchObject({
     ids: { length: 6 },
   });
 });
@@ -247,7 +253,7 @@ it("speaks of one chat alone as one", async () => {
   await show();
   expect(screen.queryByText("They run one after another.")).toBeNull();
   await press(screen.getByRole("button", { name: "Skip" }));
-  expect(state.called).toEqual([
+  expect(asked()).toEqual([
     ["workspace.chats.skipUnfinished", { ids: ["Flour prices"] }],
   ]);
 });
@@ -299,7 +305,7 @@ it("says where each stands once some run, with buttons for the ones left", async
     await press(screen.getByRole("button", { name }));
   }
   expect(openScreen).toHaveBeenCalledWith("/chats/Unpaid%20invoices");
-  expect(state.called).toEqual([
+  expect(asked()).toEqual([
     ["workspace.session.stop", { id: "Flour prices" }],
     ["workspace.chats.skipUnfinished", { ids: ["Supplier news"] }],
     ["workspace.chats.skipUnfinished", { ids: ["Call about rye"] }],

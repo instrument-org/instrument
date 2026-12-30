@@ -118,27 +118,6 @@ export const sidePanelViewAtom = atomFamily((group: string) =>
   ),
 );
 
-/** Groups whose side panel lists every scheduled chat, past the first few. */
-const scheduledWholeAtom = atom<ReadonlySet<string>>(new Set<string>());
-
-/** Whether a group's side panel lists every scheduled chat in its Scheduled section. */
-export const sidePanelScheduledWholeAtom = atomFamily((group: string) =>
-  atom(
-    (get) => get(scheduledWholeAtom).has(group),
-    (get, set, update: SetStateAction<boolean>) => {
-      const whole = new Set(get(scheduledWholeAtom));
-      const isWhole =
-        typeof update === "function" ? update(whole.has(group)) : update;
-      if (isWhole) {
-        whole.add(group);
-      } else {
-        whole.delete(group);
-      }
-      set(scheduledWholeAtom, whole);
-    },
-  ),
-);
-
 const chatFiltersByGroupAtom = atom<
   Readonly<Partial<Record<string, ChatFilters>>>
 >({});
@@ -249,9 +228,6 @@ export function useSidePanel(group: string | undefined) {
   const [view, setView] = useAtom(sidePanelViewAtom(group ?? ""));
   const setChatFilters = useSetAtom(sidePanelChatFiltersAtom(group ?? ""));
   const setSearchAsked = useSetAtom(sidePanelSearchAskedAtom(group ?? ""));
-  const setScheduledWhole = useSetAtom(
-    sidePanelScheduledWholeAtom(group ?? ""),
-  );
   const layout = group === undefined ? undefined : windowTabs.layoutOf(group);
   // A side about to be made counts, so the panel steps out for it with the
   // side that stands aside.
@@ -286,18 +262,7 @@ export function useSidePanel(group: string | undefined) {
       }
     }
   };
-  const openChats = ({
-    focus = false,
-    place,
-    scheduled = false,
-    search,
-  }: ChatsAsk) => {
-    if (scheduled) {
-      setView("home");
-      setScheduledWhole(true);
-      setOpen(true);
-      return;
-    }
+  const openChats = ({ focus = false, place, search }: ChatsAsk) => {
     setView("chats");
     setChatFilters({
       ...NO_FILTERS,

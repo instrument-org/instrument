@@ -72,6 +72,7 @@ describe("openLinkAddress", () => {
     ["a named screen with a route", "/screen/apps", "/apps"],
     ["a page inside Help", "/screen/shortcuts", "/help/shortcuts"],
     ["a screen of the window's", "/files", "/files"],
+    ["the scheduled chats", "/chat-list?place=scheduled", "/scheduled"],
     ["a chat", `/chats/${CHAT}`, `/chats/${CHAT}`],
   ])("answers the address a tab stands at for %s", (_case, href, at) => {
     expect(openLinkAddress(href)).toBe(at);

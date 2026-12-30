@@ -330,6 +330,19 @@ describe("fileThumbnail", () => {
     expect(pictureAsPng).toHaveBeenCalledWith(photo, { longest: 2048 });
   });
 
+  it("asks for a smaller picture of a Photoshop file the system drew its stock icon for", async () => {
+    const design = path.join(root, "design.psd");
+    await fs.writeFile(design, "");
+    createThumbnailFromPath.mockImplementation(
+      (_file: string, { width }: { width: number }) =>
+        Promise.resolve(
+          width > 900 ? picture("stock icon") : picture("design", SQUARE, true),
+        ),
+    );
+    const drawn = await fileThumbnail(design, 1024, { dir });
+    expect(drawn?.bytes.toString()).toBe("jpeg design");
+  });
+
   it("asks again for a picture that could not be read this once", async () => {
     const photo = path.join(root, "photo.heic");
     await fs.writeFile(photo, "");

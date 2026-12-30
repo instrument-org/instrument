@@ -51,7 +51,8 @@ const log = createScopedLogger("FileThumbnails");
  * about 14 MB of pixels as drawn, which a large screenshot does at the largest
  * size, and with a broken one. A picture that shows through may be that icon or
  * may be see-through itself, so ffmpeg scales it either way, and a broken one
- * has none.
+ * has none. A format ffmpeg is not asked to read, a Photoshop file among them,
+ * is asked of the system again at a size that stays under that limit.
  */
 
 /** The sizes asked for, in px along the longer side: a row's, a tile's and a preview pane's. */
@@ -75,6 +76,9 @@ const DRAWING = "19";
 
 /** The pictures scaled here where the system draws none, or one that shows through. */
 const SCALED_HERE = /\.(?:avif|bmp|gif|hei[cf]|ico|jpe?g|png|tiff?|webp)$/i;
+
+/** The longest side whose picture, square and at twice the size, the system still draws. */
+const LARGEST_SQUARE = 896;
 
 /** How many are kept on disk; past it the least recently drawn go. */
 const KEPT = 4000;
@@ -356,7 +360,14 @@ async function draw(
           : { complete: true, image: frame ?? drawn };
       }
       if (!SCALED_HERE.test(hostPath)) {
-        return { complete: true, image: drawn };
+        const image =
+          longest > LARGEST_SQUARE
+            ? await nativeImage.createThumbnailFromPath(hostPath, {
+                height: Math.round((box.height * LARGEST_SQUARE) / longest),
+                width: Math.round((box.width * LARGEST_SQUARE) / longest),
+              })
+            : drawn;
+        return { complete: true, image };
       }
       // The system's stock icon, or a see-through picture: scaled here, at the
       // screen's scale, as the system draws.

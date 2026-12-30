@@ -32,6 +32,8 @@ const cli = vi.hoisted(() => ({
   inputs: [] as unknown[],
   /** Whether it was told to stop its turn. */
   interrupted: false,
+  /** Called once a PostToolBatch hook has answered. */
+  onHooksRun: undefined as (() => void) | undefined,
   options: undefined as Options | undefined,
   output: [] as unknown[],
   wake: undefined as (() => void) | undefined,
@@ -53,6 +55,7 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
     cli.besideResults = [];
     cli.inputs = [];
     cli.interrupted = false;
+    cli.onHooksRun = undefined;
     cli.output = [];
     void (async () => {
       for await (const input of prompt) {
@@ -161,6 +164,7 @@ async function pendingCall(session: ClaudeCodeSession, toolUseId: string) {
       hook_event_name: "PostToolBatch",
       tool_calls: [{ ...base, tool_response: result.content }],
     });
+    cli.onHooksRun?.();
     emit(
       ended || batchEnded
         ? { is_error: false, num_turns: 1, subtype: "success", type: "result" }
@@ -226,6 +230,58 @@ it.each([
     session.close();
   },
 );
+
+it("sends the person's words as their message before the results' hook is answered, and notes through the hook", async () => {
+  const session = bashSession();
+  session.beginStep(["first", "yes"]);
+  const call = await pendingCall(session, "toolu_1");
+  const heardByHookEnd: unknown[] = [];
+  cli.onHooksRun = () => heardByHookEnd.push(...cli.inputs);
+  await session.continueWith({
+    followedBy: [
+      {
+        content: [
+          {
+            providerOptions: { instrument: { fromPerson: true } },
+            text: "yes, take it",
+            type: "text",
+          },
+        ],
+        role: "user",
+      },
+      {
+        content: [{ text: "the time is late", type: "text" }],
+        providerOptions: { instrument: { transient: true } },
+        role: "user",
+      },
+    ],
+    kind: "tool-results",
+    results: [
+      {
+        output: { type: "text", value: "done" },
+        toolCallId: "toolu_1",
+        toolName: "bash",
+        type: "tool-result",
+      },
+    ],
+  });
+  await call.done;
+  expect(cli.besideResults).toEqual(["the time is late"]);
+  expect(heardByHookEnd).toMatchObject([
+    {
+      client_composed: true,
+      message: {
+        content: [{ text: "yes, take it", type: "text" }],
+        role: "user",
+      },
+      type: "user",
+    },
+  ]);
+  // The turn goes on, and a branch forked at the results is sent the words again.
+  expect(cli.output).toMatchObject([{ type: "assistant" }]);
+  expect(session.seenAtForkPoint).toEqual(["first"]);
+  session.close();
+});
 
 it("ends the turn on the results and sends a message with a file after them as its own turn", async () => {
   const session = bashSession();

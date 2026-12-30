@@ -458,3 +458,66 @@ it.skipIf(!runs)(
     });
   },
 );
+
+// Claude Code words a message it takes mid-turn itself, and drops one it
+// reads too late for the step, so a release that changes either shows here.
+it.skipIf(!runs)(
+  "tells the model of words typed while a tool waited as the user's, in the same turn, and keeps them on a resume",
+  { timeout: 120_000 },
+  async () => {
+    /** Every block of the last request that holds `text`, its role first. */
+    const holding = (text: string) =>
+      api.requests
+        .at(-1)
+        ?.messages.flatMap(({ content, role }) =>
+          (typeof content === "string"
+            ? [{ text: content, type: "text" }]
+            : content
+          ).flatMap((block) =>
+            typeof block.text === "string" && block.text.includes(text)
+              ? [{ role, text: block.text }]
+              : [],
+          ),
+        ) ?? [];
+    const typed: LanguageModelV4Message = {
+      content: [
+        {
+          providerOptions: { instrument: { fromPerson: true } },
+          text: "Yes, take it.",
+          type: "text",
+        },
+      ],
+      role: "user",
+    };
+    const note = user("A note of the app's.");
+    const prompt = [
+      { content: "You are a test.", role: "system" } as const,
+      user("Ask me first."),
+    ];
+    const before = api.requests.length;
+    api.replies.push(
+      [calling("toolu_ask")],
+      [{ text: "Taken.", type: "text" }],
+    );
+    await step(prompt, { sessionId: "card" });
+    prompt.push(called("toolu_ask"), answered("toolu_ask"), typed, note);
+    await step(prompt, { sessionId: "card" });
+
+    expect(api.requests.length - before).toBe(2);
+    const heard = holding("Yes, take it.");
+    expect(heard).toHaveLength(1);
+    expect(heard[0]?.text).toContain(
+      "The user sent a new message while you were working:\nYes, take it.",
+    );
+    expect(heard[0]?.text).not.toContain("hook additional context: Yes");
+    expect(holding("A note of the app's.")[0]?.text).toContain(
+      "PostToolBatch hook additional context: A note of the app's.",
+    );
+
+    await closeClaudeAccountSessions();
+    prompt.push(said("Taken."), user("Thanks."));
+    await step(prompt, { sessionId: "card" });
+    expect(holding("Yes, take it.")).toHaveLength(1);
+    expect(holding("Thanks.")).toHaveLength(1);
+  },
+);

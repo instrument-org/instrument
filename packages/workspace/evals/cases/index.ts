@@ -111,6 +111,7 @@ import { PICK_FILES_EVALS } from "./pick-files";
 import { OPEN_QUESTION_EVALS } from "./open-question";
 import { SEND_TO_USER_EVALS } from "./send-to-user";
 import { QUESTIONS_EVALS } from "./questions";
+import { TYPED_UNDER_CARD_EVALS } from "./typed-under-card";
 import { REACH_EVALS } from "./reach";
 import { MAC_APP_LINKS_EVALS } from "./mac-app-links";
 import { REPLY_LINKS_EVALS } from "./reply-links";
@@ -272,6 +273,7 @@ export const EVALS = [
   ...OPEN_QUESTION_EVALS,
   ...SEND_TO_USER_EVALS,
   ...QUESTIONS_EVALS,
+  ...TYPED_UNDER_CARD_EVALS,
   ...REACH_EVALS,
   ...MAC_APP_LINKS_EVALS,
   ...REPLY_LINKS_EVALS,

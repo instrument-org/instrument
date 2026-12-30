@@ -21,6 +21,7 @@ import {
 import { endTurnOnResults, type MessageSource } from "./cli-messages";
 import {
   type Continuation,
+  isFromPerson,
   isTransient,
   transientPrintsOf,
 } from "./continuation";
@@ -152,9 +153,12 @@ export class ClaudeCodeSession implements MessageSource {
   private endTurnAfterTools = false;
   /**
    * Text that came in after the tool results Claude Code waits on, said
-   * beside them once they are all answered, in the same turn.
+   * beside them once they are all answered, in the same turn: the app's
+   * notes, and each message the person sent.
    */
-  private besideTools: string | undefined;
+  private besideTools:
+    | undefined
+    | { notes: string; said: ContentBlockParam[][] };
   private idleTimer: NodeJS.Timeout | undefined;
   private readonly input = new Pushable<SDKUserMessage>();
   private readonly query: Query;
@@ -218,25 +222,30 @@ export class ClaudeCodeSession implements MessageSource {
           PostToolBatch: [
             {
               hooks: [
-                () => {
+                async () => {
                   if (this.endTurnAfterTools) {
-                    return Promise.resolve({
-                      continue: false,
-                      stopReason: END_TURN_REASON,
-                    });
+                    return { continue: false, stopReason: END_TURN_REASON };
                   }
-                  const additionalContext = this.besideTools;
+                  const { notes = "", said = [] } = this.besideTools ?? {};
                   this.besideTools = undefined;
-                  return Promise.resolve(
-                    additionalContext === undefined
-                      ? {}
-                      : {
-                          hookSpecificOutput: {
-                            additionalContext,
-                            hookEventName: "PostToolBatch" as const,
-                          },
-                        },
+                  // Claude Code tells the model of a hook's text as the
+                  // hook's, and of a message on its input as one "the user
+                  // sent", which it reads in once this hook is answered.
+                  // Sent before the tools are answered instead, one would
+                  // have a search still running step aside for it.
+                  await Promise.all(
+                    said.map((content) =>
+                      this.input.push(userMessage(content, randomUUID())),
+                    ),
                   );
+                  return notes === ""
+                    ? {}
+                    : {
+                        hookSpecificOutput: {
+                          additionalContext: notes,
+                          hookEventName: "PostToolBatch" as const,
+                        },
+                      };
                 },
               ],
             },
@@ -425,15 +434,24 @@ export class ClaudeCodeSession implements MessageSource {
       return;
     }
     // Text that came in after the results (a note, or what the user typed
-    // while the step ran) goes beside them through the hook that runs once
-    // they are all in, and the turn goes on: a turn that ends on them reads
-    // to the model as told to stop. A message with a file has no way in
-    // there, so the turn ends on the results and it goes in after them as a
-    // turn of its own.
+    // while the step ran or a card was up) goes beside them from the hook
+    // that runs once they are all in, and the turn goes on: a turn that ends
+    // on them reads to the model as told to stop. A hook's text can hold no
+    // file, and Claude Code drops a document from a message it takes
+    // mid-turn, so with a file the turn ends on the results and what
+    // followed goes in after them as a turn of its own.
     const { followedBy, results } = continuation;
-    const text = textOf(followedBy);
-    if (text !== undefined) {
-      this.besideTools = text;
+    if (isAllText(followedBy)) {
+      this.besideTools = {
+        notes: turnContent(
+          followedBy.filter((message) => !isFromPerson(message)),
+        )
+          .flatMap((block) => (block.type === "text" ? [block.text] : []))
+          .join("\n\n"),
+        said: followedBy
+          .filter(isFromPerson)
+          .map((message) => turnContent([message])),
+      };
       this.seenAtForkPoint = this.seen.slice(
         0,
         this.seen.length -
@@ -483,16 +501,7 @@ export class ClaudeCodeSession implements MessageSource {
 
   send(content: ContentBlockParam[]) {
     const uuid = randomUUID();
-    this.input.push({
-      // Our words go to the model as written: no `@path` reading a file
-      // past our permissions, no `/name` running a command or skill of
-      // Claude Code's own, and none of its turn-start attachments.
-      client_composed: true,
-      message: { content, role: "user" },
-      parent_tool_use_id: null,
-      type: "user",
-      uuid,
-    });
+    void this.input.push(userMessage(content, uuid));
     this.forkPoint = uuid;
   }
 
@@ -584,18 +593,26 @@ export class ClaudeCodeSession implements MessageSource {
   }
 }
 
-/**
- * The text of messages that are only text, as one block said beside tool
- * results, or nothing when there are none or one has a file.
- */
-function textOf(messages: LanguageModelV4Message[]): string | undefined {
+function userMessage(
+  content: ContentBlockParam[],
+  uuid: SDKUserMessage["uuid"],
+): SDKUserMessage {
+  return {
+    // Our words go to the model as written: no `@path` reading a file
+    // past our permissions, no `/name` running a command or skill of
+    // Claude Code's own, and none of its turn-start attachments.
+    client_composed: true,
+    message: { content, role: "user" },
+    parent_tool_use_id: null,
+    type: "user",
+    uuid,
+  };
+}
+
+/** Whether there are messages with something in them, and none has a file. */
+function isAllText(messages: LanguageModelV4Message[]) {
   const blocks = turnContent(messages);
-  const texts = blocks.flatMap((block) =>
-    block.type === "text" ? [block.text] : [],
-  );
-  return blocks.length > 0 && texts.length === blocks.length
-    ? texts.join("\n\n")
-    : undefined;
+  return blocks.length > 0 && blocks.every((block) => block.type === "text");
 }
 
 export type TranscriptStart =
@@ -656,7 +673,7 @@ class Deferred<T> {
 /** An async iterable fed by `push`, which the CLI reads its turns from. */
 class Pushable<T> implements AsyncIterable<T> {
   private done = false;
-  private readonly queue: T[] = [];
+  private readonly queue: { taken: () => void; value: T }[] = [];
   private wake: (() => void) | undefined;
 
   end() {
@@ -664,16 +681,20 @@ class Pushable<T> implements AsyncIterable<T> {
     this.wake?.();
   }
 
+  /** Settles once the reader has dealt with `value` and asks for the next. */
   push(value: T) {
-    this.queue.push(value);
-    this.wake?.();
+    return new Promise<void>((taken) => {
+      this.queue.push({ taken, value });
+      this.wake?.();
+    });
   }
 
   async *[Symbol.asyncIterator]() {
     while (true) {
       const next = this.queue.shift();
       if (next !== undefined) {
-        yield next;
+        yield next.value;
+        next.taken();
         continue;
       }
       if (this.done) {

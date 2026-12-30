@@ -235,7 +235,7 @@ function AlertDialogHeader({
     return (
       <div
         className={cn(
-          "flex min-w-0 flex-col gap-2 text-center sm:text-left",
+          "flex min-w-0 flex-col gap-1 text-center sm:text-left",
           className,
         )}
         data-slot="alert-dialog-header"
@@ -254,12 +254,12 @@ function AlertDialogHeader({
       <span
         aria-hidden
         // Level with a title alone, and with the middle of a title over one line.
-        className="grid size-12 shrink-0 place-items-center group-has-data-[slot=alert-dialog-description]/header:mt-1"
+        className="grid size-12 shrink-0 place-items-center group-has-data-[slot=alert-dialog-description]/header:mt-0.5"
         data-slot="alert-dialog-lead"
       >
         <LeadGroundContext value="dialog">{lead}</LeadGroundContext>
       </span>
-      <div className="flex min-h-12 min-w-0 flex-1 flex-col justify-center gap-2 wrap-anywhere">
+      <div className="flex min-h-12 min-w-0 flex-1 flex-col justify-center gap-1 wrap-anywhere">
         {children}
       </div>
     </div>

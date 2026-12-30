@@ -385,6 +385,7 @@ function Notifications() {
             <SettingsRow
               description={
                 <Button
+                  className="text-left whitespace-normal"
                   disabled={sendTestNotificationMutation.isPending}
                   onClick={handleSendTest}
                   variant="inline-link"

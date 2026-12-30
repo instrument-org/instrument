@@ -142,7 +142,9 @@ describe("lastRunReply", () => {
 });
 
 describe("runCheckInput", () => {
-  const opens = (data: { by?: "person"; nudge?: number } = {}) =>
+  const opens = (
+    data: { by?: "person"; instructions?: string; nudge?: number } = {},
+  ) =>
     message("user", {
       data: {
         by: "schedule",
@@ -180,6 +182,16 @@ describe("runCheckInput", () => {
       before: "The last boat is at 9.",
       byPerson: false,
     });
+  });
+
+  it("reads long instructions to the end, and the start of a long message", () => {
+    const instructions = `${"Compare the two timetables. ".repeat(60)}Only a canceled boat is news.`;
+    const { asked } = runCheckInput([
+      says("user", "Here is the whole timetable. ".repeat(60)),
+      opens({ instructions }),
+    ]);
+    expect(asked[0]).toBe(instructions);
+    expect(asked[1]).toHaveLength(600);
   });
 
   it("has no run before for a first run, whatever the chat said when it was scheduled", () => {

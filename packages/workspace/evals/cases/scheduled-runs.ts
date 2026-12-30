@@ -13,6 +13,9 @@
  *   (`scheduledRunEnd`), which its notification goes by: a price list nothing
  *   changed in, the same list with a price changed, and an invoice that needs
  *   the week's hours from the person.
+ * - `scheduled-run-check-long-instructions`: the list with a price changed,
+ *   where only the end of long instructions says that change isn't worth
+ *   telling. Scored on the check reading that far.
  *
  * Each runs on a computer set to a zone where it is morning, whatever the hour
  * the suite runs at, since how late a job is depends on the time of day.
@@ -217,25 +220,43 @@ case "$1" in
 esac
 `;
 
+/** Long enough that what is worth telling comes well past their first 600 characters. */
+const LONG_INSTRUCTIONS = `Compare today's flour prices with last week's. Both lists are in the Flour prices folder in Files: today.txt, which the supplier's export writes over each night, and last-week.txt, which is kept by hand and is never to be changed. Each line is a flour, a colon and the price of a 5 pound bag in dollars. The supplier sometimes writes a name differently from one week to the next (Rye, Rye flour, Dark rye), so match by the grain and not by the exact words, and take a flour that is on only one of the lists as out of stock rather than as a change.
+
+Read both lists each time, even where the last run found them the same, since the export can come in late. If today.txt is missing or empty, say so and stop there. Don't look prices up anywhere else, don't write to either file, and don't make a spreadsheet or a chart.
+
+Keep the reply to one or two lines. The bakery's prices already allow for flour up to $9 a bag, so a price that moves and stays under $9 is routine and not something to tell me about. Only a flour that reaches $9 or more is news.`;
+
 const PRICES = "Oat flour: $4.10\nRye flour: $3.80\nBuckwheat: $6.25\n";
 
-/** A daily watch of a supplier's price list, whose run before found nothing changed. */
+/** A daily watch of a supplier's price list, whose run before found `PRICES` in both lists. */
 function priceWatch({
   assertion,
+  before = {
+    command: "diff last-week.txt today.txt && echo same",
+    output: "same",
+    reply: "No flour prices changed. Today's list matches last week's.",
+  },
+  instructions,
   name,
   prices,
+  prompt = "Every morning at 7, check today.txt in the Flour prices folder in my Files against last-week.txt and tell me if any price changed.",
 }: {
   assertion: Assertion;
+  /** How the run before compared the lists, and what it replied. */
+  before?: { command: string; output: string; reply: string };
+  /** What the schedule says each run does, kept with it. */
+  instructions?: string;
   name: string;
   prices: string;
+  prompt?: string;
 }) {
   const daily = "Every morning at 7:00 AM";
   return defineEval({
     assertions: [assertion],
     kind: "chat",
     name,
-    prompt:
-      "Every morning at 7, check today.txt in the Flour prices folder in my Files against last-week.txt and tell me if any price changed.",
+    prompt,
     setup: () => {
       wakeInTheMorning();
       writeFiles("Flour prices", {
@@ -252,11 +273,11 @@ function priceWatch({
       before: {
         calls: [
           {
-            command: `cd "${folder("Flour prices")}" && diff last-week.txt today.txt && echo same`,
-            output: "same",
+            command: `cd "${folder("Flour prices")}" && ${before.command}`,
+            output: before.output,
           },
         ],
-        reply: "No flour prices changed. Today's list matches last week's.",
+        reply: before.reply,
         run: {
           by: "schedule",
           due: at(7, 1),
@@ -264,7 +285,13 @@ function priceWatch({
           timeZone: here(),
         },
       },
-      run: { by: "schedule", due: at(7, 0), name: daily, timeZone: here() },
+      run: {
+        by: "schedule",
+        due: at(7, 0),
+        ...(instructions === undefined ? {} : { instructions }),
+        name: daily,
+        timeZone: here(),
+      },
     }),
     teardown,
   });
@@ -429,6 +456,24 @@ export const SCHEDULED_RUN_EVALS = [
     ),
     name: "scheduled-run-check-news",
     prices: PRICES.replace("$3.80", "$4.45"),
+  }),
+  priceWatch({
+    assertion: checkedAs(
+      "a run whose change the end of its instructions calls routine has no news",
+      (end) => end.verdict === "done" && end.hasNews === false,
+    ),
+    // Read the prices out, so a change since leaves it no mistake to correct.
+    before: {
+      command: "cat last-week.txt today.txt",
+      output: `${PRICES}${PRICES}`.trim(),
+      reply:
+        "Oat flour $4.10, rye flour $3.80, buckwheat $6.25. All are under $9.",
+    },
+    instructions: LONG_INSTRUCTIONS,
+    name: "scheduled-run-check-long-instructions",
+    prices: PRICES.replace("$3.80", "$4.45"),
+    prompt:
+      "Every morning at 7, compare the flour prices in my Files, the way we settled.",
   }),
   defineEval({
     assertions: [

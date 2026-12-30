@@ -300,10 +300,11 @@ type AppsBySite = {
 const bySiteOf = new WeakMap<AppsBySlug, AppsBySite>();
 
 /**
- * The app a host is a site of (`isSiteOf`), the one with the longest site
- * where several are, so docs.google.com is Google Docs before it is anything
- * on google.com, and of those the first in the map. Reads each app's address
- * once however many hosts are looked up.
+ * The app a host is a site of (`isSiteOf`). Where several are, the one whose
+ * own site the host is, then one with its web app there, then the one at the
+ * nearest domain above, so docs.google.com is Google Docs before it is Google
+ * Sheets or anything on google.com. Reads each app's address once however many
+ * hosts are looked up.
  */
 export function appOfHost(
   host: string,
@@ -315,14 +316,14 @@ export function appOfHost(
     bySiteOf.set(appsBySlug, bySite);
   }
   const { byDomain, byHome } = bySite;
-  let found = firstAtSite(byHome.get(host), byDomain.get(host));
-  // Each domain the host is under.
+  let found = byDomain.get(host) ?? byHome.get(host);
+  // Each domain the host is under, the nearest first.
   for (
     let dot = host.indexOf(".");
-    dot !== -1;
+    !found && dot !== -1;
     dot = host.indexOf(".", dot + 1)
   ) {
-    found = firstAtSite(found, byDomain.get(host.slice(dot + 1)));
+    found = byDomain.get(host.slice(dot + 1));
   }
   return found;
 }

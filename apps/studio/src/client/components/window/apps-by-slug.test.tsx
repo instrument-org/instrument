@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   accountWords,
+  appOfHost,
   AppsBySlug,
   findApp,
   isSiteOf,
@@ -29,6 +30,31 @@ describe("isSiteOf", () => {
     ["mail.google.com", undefined, false],
   ])("%s for %o is %s", (host, app, expected) => {
     expect(isSiteOf(host, app)).toBe(expected);
+  });
+});
+
+describe("appOfHost", () => {
+  it("takes the app whose own site a host is over one with its web app there", () => {
+    const apps = new AppsBySlug([
+      [
+        "google-sheets",
+        {
+          home: "https://docs.google.com/spreadsheets/",
+          name: "Google Sheets",
+          site: "sheets.google.com",
+        },
+      ],
+      ["google-docs", { name: "Google Docs", site: "docs.google.com" }],
+      ["gmail", gmail],
+    ]);
+    expect(appOfHost("docs.google.com", apps)?.slug).toBe("google-docs");
+    // The web app's host still counts over a domain it is under.
+    expect(
+      appOfHost(
+        "docs.google.com",
+        new AppsBySlug([...apps].filter(([slug]) => slug !== "google-docs")),
+      )?.slug,
+    ).toBe("google-sheets");
   });
 });
 

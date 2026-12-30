@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
@@ -8,6 +8,7 @@ import { StoreId } from "../../schemas/store-id";
 import { ChatWrites } from "../chat-writes";
 import { chatAttachmentsDir } from "../chat-dir-utils";
 import { chatDir, sessionOfChat } from "../record-folders";
+import * as sessionLayout from "../session-layout";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { usePlaces } from "../../test/helpers/use-places";
@@ -165,6 +166,24 @@ it("says which computer has a file, or that it is gone, and leaves both out of s
       .filter((file) => file.chatId === chatId)
       .map((file) => path.basename(file.hostPath)),
   ).toEqual(["beds.csv"]);
+});
+
+// Read again on every message written, and building the layout reads the
+// chat's folders and rules.
+it("reads the chat's layout once for where its files are and which computer has them", async () => {
+  await handsOver(
+    path.join(filesDir, "beds.csv"),
+    "/Users/other-mac-user/Desktop/draft.md",
+  );
+  const layout = vi.spyOn(sessionLayout, "sessionLayout");
+  onTestFinished(() => {
+    layout.mockRestore();
+  });
+
+  const { made } = await filesOfChat(workspace, chatId);
+
+  expect(made.map((file) => file.isHere)).toEqual([true, false]);
+  expect(layout).toHaveBeenCalledOnce();
 });
 
 it("puts files under the folder of theirs that has several, and not under one everything is in", async () => {

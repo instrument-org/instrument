@@ -18,7 +18,7 @@ import { projectFolderPaths } from "./folder-reach";
 import { outputFolderPath } from "./output-folder";
 import { projectPrimaryFolders } from "./projects";
 import {
-  computersHolding,
+  resolvePlaces,
   resolveWorkspaceFilePaths,
 } from "../resolve-workspace-file-path";
 import { listChatIds } from "./chat-records";
@@ -187,13 +187,11 @@ async function locate(
   // A folder's place is asked for without the slash that marks it.
   const bare = new Map(paths.map((path) => [path, path.replace(/\/$/, "")]));
   const filePaths = [...new Set(bare.values())];
-  const hostPaths = await resolveWorkspaceFilePaths({ chatId, filePaths });
-  const holding = await computersHolding({ chatId, filePaths });
+  const places = await resolvePlaces({ chatId, filePaths });
   return new Map(
     await Promise.all(
       [...bare].map(async ([path, asked]) => {
-        const hostPath = hostPaths.get(asked) ?? null;
-        const computer = holding.get(asked);
+        const { here: hostPath = null, on: computer } = places.get(asked) ?? {};
         const isHere = hostPath !== null && (await pathExists(hostPath));
         return [
           path,

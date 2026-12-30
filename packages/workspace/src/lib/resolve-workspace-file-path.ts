@@ -120,7 +120,11 @@ export async function computersHolding<Given extends string>({
   );
 }
 
-async function resolvePlaces<Given extends string>({
+/**
+ * Both answers for each path, `here` as `resolveWorkspaceFilePaths` gives it
+ * and `on` as `computersHolding` does, from one reading of the chat's layout.
+ */
+export async function resolvePlaces<Given extends string>({
   filePaths,
   chatId,
 }: {

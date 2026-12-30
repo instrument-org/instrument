@@ -26,16 +26,19 @@ export function useShowsNoBookmarksPanel(): boolean {
 export function NoBookmarksPanel() {
   return (
     <div className="flex flex-col items-center rounded-2xl bg-black/2 px-6 pt-10 pb-11 dark:bg-white/3">
+      {/* One edge color for all three plates, the border's at 70% mixed
+          into the plate's fill: opaque, so an edge shows no darker where it
+          crosses another. */}
       <div
         aria-hidden
-        className="relative mb-5 grid size-16 place-items-center"
+        className="relative mb-5 grid size-16 place-items-center [--plate-edge:color-mix(in_oklab,var(--border)_70%,var(--card))] dark:[--plate-edge:color-mix(in_oklab,white_7%,var(--card))]"
       >
         {/* The two behind: a size down, fanned out from under the front
             one so only their outer corners show. They arrive tucked in a
             little closer and open out once, slowly, as the page appears. */}
-        <span className="absolute size-13 -translate-x-4.5 -rotate-12 rounded-xl bg-card/80 shadow-xs ring-1 ring-border/70 transition-[translate,rotate] delay-100 duration-700 ease-out motion-reduce:transition-none starting:-translate-x-2 starting:-rotate-4" />
-        <span className="absolute size-13 translate-x-4.5 rotate-12 rounded-xl bg-card/80 shadow-xs ring-1 ring-border/70 transition-[translate,rotate] delay-100 duration-700 ease-out motion-reduce:transition-none starting:translate-x-2 starting:rotate-4" />
-        <span className="relative grid size-16 place-items-center overflow-hidden rounded-2xl bg-card shadow-md ring-1 ring-border">
+        <span className="absolute size-13 -translate-x-4.5 -rotate-12 rounded-xl bg-card/80 shadow-xs ring-1 ring-[color:var(--plate-edge)] transition-[translate,rotate] delay-100 duration-700 ease-out motion-reduce:transition-none starting:-translate-x-2 starting:-rotate-4" />
+        <span className="absolute size-13 translate-x-4.5 rotate-12 rounded-xl bg-card/80 shadow-xs ring-1 ring-[color:var(--plate-edge)] transition-[translate,rotate] delay-100 duration-700 ease-out motion-reduce:transition-none starting:translate-x-2 starting:rotate-4" />
+        <span className="relative grid size-16 place-items-center overflow-hidden rounded-2xl bg-card shadow-md ring-1 ring-[color:var(--plate-edge)]">
           <GlobeIcon className="size-7 text-muted-foreground/45" />
           {/* A ribbon hung from the plate's top edge, drawn rather than
               taken from the icon set, whose bookmark stands a little below

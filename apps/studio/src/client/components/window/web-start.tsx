@@ -37,9 +37,11 @@ import { VisitedPageRows } from "./visited-page-rows";
  * bookmarks bar, which stands over it whether or not the bar is shown
  * elsewhere: the person's own apps on a line, A to Z as the side panel lists
  * them, then, while there are no bookmarks, a panel saying how to keep one
- * (`NoBookmarksPanel`), then the sites visited most as cards, then the pages lately seen as
- * a list, both from the history History's Websites read, and last the offer
- * to import bookmarks from another browser (`BrowserImportRow`). A bookmarked site
+ * (`NoBookmarksPanel`), then the offer to import bookmarks from another
+ * browser (`BrowserImportRow`), close under that panel and in the same place
+ * once there are bookmarks, then the sites visited most as cards, then the
+ * pages lately seen as a list, both from the history History's Websites
+ * read. A bookmarked site
  * is on the bar and an app's site is on the line, so both are left out of
  * the cards. The tab's own address
  * row, empty and holding the caret, is where an address goes, and anywhere
@@ -73,11 +75,19 @@ export function WebStart({
     <div className="h-full min-h-0 overflow-y-auto scroll-fade-y">
       {/* The Apps place's column, so moving between the two places never
           moves the edges the page is read against. */}
-      <div className="mx-auto w-full max-w-5xl space-y-10 px-10 pt-20 pb-14 short:space-y-6 short:px-6 short:pt-6 short:pb-8">
+      <div className="mx-auto w-full max-w-5xl space-y-10 px-10 pt-10 pb-14 short:space-y-6 short:px-6 short:pt-6 short:pb-8">
         {apps.length > 0 && (
           <AppsLine apps={apps} onOpenPage={onOpenPage} onVisit={onVisit} />
         )}
-        {showsNoBookmarks && <NoBookmarksPanel />}
+        {/* The offer to import bookmarks stands close under the panel that
+            says there are none, and stays in this place once there are
+            some. One element in one place either way: an import adds the
+            bookmarks that take the panel away, and a row made anew then
+            would lose the import's toast. */}
+        <div className="space-y-3 empty:hidden">
+          {showsNoBookmarks && <NoBookmarksPanel />}
+          <BrowserImportRow />
+        </div>
         {!showsNoBookmarks && frequent.length === 0 && recent.length === 0 && (
           <div className="flex flex-col items-center gap-1 pt-10 text-center">
             <p className="text-sm font-medium">No websites yet</p>
@@ -146,7 +156,6 @@ export function WebStart({
             />
           </PageSection>
         )}
-        <BrowserImportRow />
       </div>
     </div>
   );

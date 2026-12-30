@@ -15,7 +15,7 @@ Import appears in one place, the browser start page's Import row. Import from se
 
 ### The start page's Import row
 
-The browser's start page (`web-start.tsx`, `BrowserImportRow`) ends with one row naming one browser: "Import from Microsoft Edge", with the installed app's own icon (the "Open in" lookups in `file-open-target/`, a globe where there is none), an Import button and ×.
+The browser's start page (`web-start.tsx`, `BrowserImportRow`) has one row naming one browser, close under the No bookmarks panel and in the same place, above the history, once there are bookmarks: "Import bookmarks from Microsoft Edge", with × first, then the installed app's own icon (the "Open in" lookups in `file-open-target/`, a globe where there is none), and an Import button at the end.
 
 - **Which browser.** The default browser where it is an installed browser in the table, else Chrome, else the first installed one in the table's order. No row where none is installed (`discover.ts`).
 - **Profiles.** Import imports a browser's one profile with bookmarks. Where it has several, Import opens a menu of them, each with its name, its account's email and a ✓ once imported.

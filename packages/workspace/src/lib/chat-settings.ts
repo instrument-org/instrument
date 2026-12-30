@@ -88,6 +88,37 @@ export async function chatModelURIElsewhere(
     : undefined;
 }
 
+/**
+ * The model of a chat whose schedule runs on this computer, and whether it
+ * was chosen here: one chosen on another computer gives way to this
+ * computer's default once nothing here runs it (`chatModelURI`), where one
+ * chosen here stays and its runs stop. Nothing for a chat with no schedule,
+ * one another computer runs, or one with no model.
+ */
+export async function scheduledModelHere(
+  models: ModelAccess,
+  chatId: ChatId,
+): Promise<
+  undefined | { isChosenHere: boolean; modelURI: AIGatewayModelURI.Type }
+> {
+  const sessionId = sessionOfChat(chatId);
+  if (!sessionId) {
+    return undefined;
+  }
+  const settings = await ChatReads.settings({ chatId, sessionId });
+  const { deviceId } = workspacePlaces();
+  if (settings.isErr() || settings.value.schedule?.value?.runsOn !== deviceId) {
+    return undefined;
+  }
+  const modelURI = await chatModelURI(models, chatId);
+  return (
+    modelURI && {
+      isChosenHere: settings.value.model?.device === deviceId,
+      modelURI,
+    }
+  );
+}
+
 async function defaultModelOr(
   models: Pick<ModelAccess, "defaultModelURI">,
   uri: AIGatewayModelURI.Type,

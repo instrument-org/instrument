@@ -5,6 +5,7 @@ import {
   LATE_RUN_MS,
   nextRunTimes,
   type Schedule,
+  scheduleWords,
   type SessionMessageDataPart,
 } from "@instrument-org/workspace/client";
 
@@ -128,6 +129,67 @@ export function shortRunTime(at: number, now: number): string {
     displayLocale,
     ahead < 7 ? { weekday: "short" } : { day: "numeric", month: "short" },
   );
+}
+
+/**
+ * How often a schedule runs, beside its chat's name in a list: one word
+ * where one says it ("Daily", "Weekdays", "Weekly"), else the schedule in
+ * words, as its chat has it.
+ */
+export function howOftenWords(rule: Schedule["rule"]): string {
+  const [only, ...others] = rule.recurrenceRules ?? [];
+  const isAddedTo = Object.values(rule.recurrenceOverrides ?? {}).some(
+    ({ excluded }) => excluded !== true,
+  );
+  const word =
+    only && others.length === 0 && !isAddedTo ? howOftenWord(only) : undefined;
+  return word ?? scheduleWords(rule, displayLocale);
+}
+
+function howOftenWord(
+  each: NonNullable<Schedule["rule"]["recurrenceRules"]>[number],
+): string | undefined {
+  const isOnceADay =
+    (each.byHour?.length ?? 1) === 1 && (each.byMinute?.length ?? 1) === 1;
+  if (
+    (each.interval ?? 1) !== 1 ||
+    each.byMonth ||
+    each.bySetPosition ||
+    !isOnceADay
+  ) {
+    return undefined;
+  }
+  const days = new Set(each.byDay?.map(({ day }) => day));
+  switch (each.frequency) {
+    case "daily":
+    case "weekly": {
+      if (each.byMonthDay) {
+        return undefined;
+      }
+      if (days.size === 5 && !days.has("sa") && !days.has("su")) {
+        return "Weekdays";
+      }
+      return days.size === 7 || (days.size === 0 && each.frequency === "daily")
+        ? "Daily"
+        : days.size <= 1
+          ? "Weekly"
+          : undefined;
+    }
+    case "monthly": {
+      return days.size + (each.byMonthDay?.length ?? 0) <= 1
+        ? "Monthly"
+        : undefined;
+    }
+    case "hourly": {
+      return each.byDay || each.byHour || each.byMonthDay
+        ? undefined
+        : "Hourly";
+    }
+    case "minutely":
+    case "yearly": {
+      return undefined;
+    }
+  }
 }
 
 /** "a", "a and b", "a, b and c". */

@@ -84,7 +84,8 @@ function liveDefault(
 /**
  * Saves the model the person picked, or sent a new chat with, as the
  * default, and answers whether that changed it. Every message sent from a
- * new chat, and every pick in a chat's model picker, saves its model here;
+ * new chat, and every pick in the model picker of a chat with no schedule,
+ * saves its model here;
  * the action log keeps only a save that changed it.
  */
 const setDefaultModelURI = base

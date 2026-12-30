@@ -29,6 +29,7 @@ import { findMessages } from "../../lib/workspace-index";
 import {
   chatModelChoice,
   chatModelURI,
+  scheduledModelHere,
   setChatComputer,
   setChatModel,
   setChatModelChoice,
@@ -777,6 +778,28 @@ const setChatModelRoute = base
         throw toORPCError(chosen.error, errors);
       }
     }
+  });
+
+/** The models of the chats given whose schedules run on this computer (`scheduledModelHere`), the rest left out. */
+const scheduledModelsRoute = base
+  .input(z.object({ ids: z.array(ChatIdSchema) }))
+  .output(
+    z.array(
+      z.object({
+        id: ChatIdSchema,
+        isChosenHere: z.boolean(),
+        modelURI: AIGatewayModelURI.Schema,
+      }),
+    ),
+  )
+  .handler(async ({ context, input }) => {
+    const read = await Promise.all(
+      input.ids.map(async (id) => {
+        const model = await scheduledModelHere(context.services.models, id);
+        return model && { id, ...model };
+      }),
+    );
+    return read.filter((each) => each !== undefined);
   });
 
 /**
@@ -1684,6 +1707,7 @@ export const chats = {
   changeSchedule: changeScheduleRoute,
   runMissed: runMissedRoute,
   runScheduleNow: runScheduleNowRoute,
+  scheduledModels: scheduledModelsRoute,
   computer: computerRoute,
   ofSession: chatOfSessionRoute,
   read: readChatRoute,

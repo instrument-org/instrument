@@ -383,6 +383,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.chats.runHere` | call |
 | `workspace.chats.runMissed` | call |
 | `workspace.chats.runScheduleNow` | call |
+| `workspace.chats.scheduledModels` | call |
 | `workspace.chats.sendPrompt` | call |
 | `workspace.chats.session` | call |
 | `workspace.chats.setComputer` | call |

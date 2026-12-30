@@ -1,4 +1,4 @@
-import { nextRunTimes } from "@instrument-org/workspace/client";
+import { nextRunTimes, type Schedule } from "@instrument-org/workspace/client";
 import { Temporal } from "temporal-polyfill";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -6,6 +6,7 @@ import { runTimeWords } from "@/shared/run-time-words";
 
 import {
   comingRuns,
+  howOftenWords,
   missedAtWords,
   missedCaption,
   runCaption,
@@ -32,6 +33,38 @@ describe("missedCaption", () => {
     expect(missedCaption({ first, last }, now)).toBe(
       `Didn’t run ${when}. Instrument was closed.`,
     );
+  });
+});
+
+describe("howOftenWords", () => {
+  type Rule = NonNullable<Schedule["rule"]["recurrenceRules"]>[number];
+  const on = (...days: NonNullable<Rule["byDay"]>[number]["day"][]) =>
+    days.map((each) => ({ day: each }));
+  it.each<[Rule, string]>([
+    [{ frequency: "daily" }, "Daily"],
+    [
+      { byDay: on("mo", "tu", "we", "th", "fr"), frequency: "weekly" },
+      "Weekdays",
+    ],
+    [{ byDay: on("mo"), frequency: "weekly" }, "Weekly"],
+    [{ byMonthDay: [1], frequency: "monthly" }, "Monthly"],
+    [{ frequency: "daily", interval: 2 }, "Every 2 days at 8:00 AM"],
+    [
+      { byHour: [8, 17], frequency: "daily" },
+      "Every day at 8:00 AM and 5:00 PM",
+    ],
+    [
+      { byDay: on("mo", "th"), frequency: "weekly" },
+      "Mondays and Thursdays at 8:00 AM",
+    ],
+  ])("reads %j as %s", (each, words) => {
+    expect(
+      howOftenWords({
+        recurrenceRules: [each],
+        start: "2026-12-07T08:00:00",
+        timeZone: "UTC",
+      }),
+    ).toBe(words);
   });
 });
 

@@ -15,7 +15,8 @@ import { type ImportedBookmarks, type ImportedItem } from "./chromium";
  * the bar has something on it, goes in one folder in All Bookmarks named
  * for the browser ("From Chrome", or "From Chrome (Work)" with the
  * profile's name where the browser has several), with folders for its
- * Other and Mobile bookmarks. Each id is drawn from the browser's own, so
+ * Other and Mobile bookmarks, and Safari's own folders and Reading List as
+ * they are. Each id is drawn from the browser's own, so
  * importing the same profile again adds only what is new since, wherever
  * the first import put it: an item whose id is taken is left out, and a
  * folder already there takes what is new in it.
@@ -84,6 +85,7 @@ export function importBookmarkOps({
   const inTop = opsFor(
     [
       ...(ontoBar ? [] : imported.bar),
+      ...(imported.beside ?? []),
       ...folderOf(`${profileDir}-other`, "Other Bookmarks", imported.other),
       ...folderOf(`${profileDir}-mobile`, "Mobile Bookmarks", imported.mobile),
     ],
@@ -142,8 +144,12 @@ export function countItems(items: readonly ImportedItem[]): {
   );
 }
 
-/** How many bookmarks a profile has under all three roots. */
+/** How many bookmarks a profile has under every root. */
 export function bookmarkCount(bookmarks: ImportedBookmarks): number {
-  return countItems([...bookmarks.bar, ...bookmarks.other, ...bookmarks.mobile])
-    .bookmarks;
+  return countItems([
+    ...bookmarks.bar,
+    ...(bookmarks.beside ?? []),
+    ...bookmarks.other,
+    ...bookmarks.mobile,
+  ]).bookmarks;
 }

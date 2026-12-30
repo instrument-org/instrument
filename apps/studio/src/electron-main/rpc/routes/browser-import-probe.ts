@@ -1,5 +1,5 @@
 import {
-  CHROMIUM_BROWSERS,
+  IMPORTABLE_BROWSERS,
   dataFolder,
 } from "@/electron-main/browser-import/browsers";
 import { devOnly } from "@/electron-main/rpc/base";
@@ -18,15 +18,15 @@ export const browserImportProbe = devOnly
     z.object({
       apply: z.boolean().optional(),
       browser: z
-        .enum(CHROMIUM_BROWSERS.map((browser) => browser.id))
+        .enum(IMPORTABLE_BROWSERS.map((browser) => browser.id))
         .default("chrome"),
       pick: z.boolean().optional(),
     }),
   )
   .handler(async ({ context, input }) => {
     const browser =
-      CHROMIUM_BROWSERS.find((each) => each.id === input.browser) ??
-      CHROMIUM_BROWSERS[0];
+      IMPORTABLE_BROWSERS.find((each) => each.id === input.browser) ??
+      IMPORTABLE_BROWSERS[0];
     const expected = dataFolder(browser);
     const before = expected
       ? await fs.readdir(expected).then(
@@ -38,10 +38,12 @@ export const browserImportProbe = devOnly
     const [
       { countItems },
       { readChromiumFolder },
+      { readSafariProfiles },
       { importProfile, pickBrowserFolder },
     ] = await Promise.all([
       import("@/electron-main/browser-import/bookmark-ops"),
       import("@/electron-main/browser-import/chromium"),
+      import("@/electron-main/browser-import/safari"),
       import("@/electron-main/browser-import/import-profile"),
     ]);
     let folder = expected;
@@ -59,7 +61,13 @@ export const browserImportProbe = devOnly
       return { before, expected };
     }
     try {
-      const profiles = await readChromiumFolder(folder);
+      const profiles =
+        browser.family === "safari"
+          ? (await readSafariProfiles(folder)).map((profile) => ({
+              ...profile,
+              extensions: [],
+            }))
+          : await readChromiumFolder(folder);
       const first = profiles[0];
       const applied =
         input.apply && first
@@ -73,6 +81,7 @@ export const browserImportProbe = devOnly
         folder,
         profiles: profiles.map((profile) => ({
           bar: countItems(profile.bookmarks.bar),
+          beside: countItems(profile.bookmarks.beside ?? []),
           dir: profile.dir,
           extensions: profile.extensions.map(
             (extension) =>

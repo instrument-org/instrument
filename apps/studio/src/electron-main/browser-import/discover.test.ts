@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CHROMIUM_BROWSERS, dataFolder } from "./browsers";
+import { IMPORTABLE_BROWSERS, dataFolder } from "./browsers";
 import { chooseBrowser, installedBrowsers } from "./discover";
 
 const made: string[] = [];
@@ -61,7 +61,7 @@ describe("installedBrowsers", () => {
       const home = homeWith([...files]);
       expect(
         ids(
-          await installedBrowsers(CHROMIUM_BROWSERS, {
+          await installedBrowsers(IMPORTABLE_BROWSERS, {
             installedMacApps: noMacApps,
             system: { env: {}, home, platform, version },
           }),
@@ -72,7 +72,7 @@ describe("installedBrowsers", () => {
 
   it("on macOS 27 asks for the app and stats Local State, reading nothing in the folder", async () => {
     const home = "/home-of-mac-user";
-    const chrome = dataFolder(CHROMIUM_BROWSERS[0], {
+    const chrome = dataFolder(IMPORTABLE_BROWSERS[0], {
       env: {},
       home,
       platform: "darwin",
@@ -87,7 +87,7 @@ describe("installedBrowsers", () => {
       // Brave is installed with no Local State, Edge has neither.
       Promise.resolve(new Set(["com.google.Chrome", "com.brave.Browser"])),
     );
-    const found = await installedBrowsers(CHROMIUM_BROWSERS, {
+    const found = await installedBrowsers(IMPORTABLE_BROWSERS, {
       files: { readdir, stat },
       installedMacApps,
       system: { env: {}, home, platform: "darwin", version: "27.0.1" },
@@ -100,27 +100,56 @@ describe("installedBrowsers", () => {
   });
 });
 
+describe("installedBrowsers for Safari", () => {
+  it("asks only whether the app is there, on a macOS that guards no other browser", async () => {
+    const files = {
+      readdir: vi.fn(() => Promise.reject(new Error("ENOENT"))),
+      stat: vi.fn(() => Promise.reject(new Error("EPERM"))),
+    };
+    const found = (apps: string[]) =>
+      installedBrowsers(IMPORTABLE_BROWSERS, {
+        files,
+        installedMacApps: () => Promise.resolve(new Set(apps)),
+        system: {
+          env: {},
+          home: "/home-of-mac-user",
+          platform: "darwin",
+          version: "15.8",
+        },
+      });
+    expect(ids(await found(["com.apple.Safari"]))).toEqual(["safari"]);
+    expect(await found([])).toEqual([]);
+    expect(
+      JSON.stringify([files.readdir.mock.calls, files.stat.mock.calls]),
+    ).not.toContain("Safari");
+  });
+});
+
 describe("chooseBrowser", () => {
   const installed = (...wanted: string[]) =>
-    CHROMIUM_BROWSERS.filter((browser) => wanted.includes(browser.id));
+    IMPORTABLE_BROWSERS.filter((browser) => wanted.includes(browser.id));
 
   it.each([
     { defaultName: "Microsoft Edge", expected: "edge" },
-    { defaultName: "Safari", expected: "chrome" },
+    { defaultName: "Safari", expected: "safari" },
+    { defaultName: "Firefox", expected: "chrome" },
     { defaultName: null, expected: "chrome" },
   ])(
     "picks $expected when the default browser is $defaultName",
     ({ defaultName, expected }) => {
       expect(
-        chooseBrowser(installed("brave", "chrome", "edge"), defaultName)?.id,
+        chooseBrowser(
+          installed("brave", "chrome", "edge", "safari"),
+          defaultName,
+        )?.id,
       ).toBe(expected);
     },
   );
 
   it("picks the first in the table's order without Chrome", () => {
-    expect(chooseBrowser(installed("vivaldi", "brave"), "Safari")?.id).toBe(
-      "brave",
-    );
+    expect(
+      chooseBrowser(installed("safari", "vivaldi", "brave"), "Firefox")?.id,
+    ).toBe("brave");
   });
 
   it("picks none where none is installed", () => {

@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-import { type ChromiumBrowser, dataFolder, type System } from "./browsers";
+import { type ImportableBrowser, dataFolder, type System } from "./browsers";
 
 /** The two file calls finding a browser makes. */
 interface Files {
@@ -11,7 +11,7 @@ interface Files {
 
 /**
  * Which browsers in the table are installed, without reading anything macOS
- * guards. On Windows, Linux and macOS 26 and earlier a browser is installed
+ * guards. On Windows, Linux and macOS 26 and earlier a Chromium browser is installed
  * where its data folder has a profile (`Default` or `Profile N`) with a
  * `Bookmarks` file: a folder holding only `NativeMessagingHosts`, which
  * password managers and the like write for a browser whether or not it is
@@ -19,9 +19,10 @@ interface Files {
  * person picks it, and posts a "Data Access Blocked" notification for the
  * try, so there the app must be installed and a `stat` of the folder's
  * `Local State`, which it answers with no notification, must succeed.
- * Nothing in the folder is listed or read there.
+ * Nothing in the folder is listed or read there. Safari is installed where
+ * its app is: macOS answers nothing about its folder before the pick.
  */
-export async function installedBrowsers<B extends ChromiumBrowser>(
+export async function installedBrowsers<B extends ImportableBrowser>(
   browsers: readonly B[],
   {
     files = fs,
@@ -34,23 +35,27 @@ export async function installedBrowsers<B extends ChromiumBrowser>(
     system: System & { version: string };
   },
 ): Promise<B[]> {
-  const guarded = guardsBrowserFolders(system);
-  const installedApps = guarded
-    ? await installedMacApps(browsers.map((browser) => browser.macBundleId))
-    : new Set<string>();
+  const guarded = browsers.filter((browser) =>
+    guardsBrowserFolder(browser, system),
+  );
+  const installedApps =
+    guarded.length > 0
+      ? await installedMacApps(guarded.map((browser) => browser.macBundleId))
+      : new Set<string>();
   const found = await Promise.all(
     browsers.map(async (browser) => {
       const folder = dataFolder(browser, system);
       if (!folder) {
         return false;
       }
-      if (guarded) {
+      if (guarded.includes(browser)) {
         return (
           installedApps.has(browser.macBundleId) &&
-          (await files.stat(path.join(folder, "Local State")).then(
-            () => true,
-            () => false,
-          ))
+          (browser.family === "safari" ||
+            (await files.stat(path.join(folder, "Local State")).then(
+              () => true,
+              () => false,
+            )))
         );
       }
       return hasProfileWithBookmarks(folder, files);
@@ -61,16 +66,18 @@ export async function installedBrowsers<B extends ChromiumBrowser>(
 
 /**
  * Whether the system refuses a read of a browser's data folder until the
- * person picks it in the Open panel: macOS 27 and later, told by its version
- * and never by trying a read.
+ * person picks it in the Open panel: Safari's on every macOS, and another
+ * browser's on macOS 27 and later, told by its version and never by trying a
+ * read.
  */
-export function guardsBrowserFolders(system: {
-  platform: NodeJS.Platform;
-  version: string;
-}): boolean {
+export function guardsBrowserFolder(
+  browser: Pick<ImportableBrowser, "family">,
+  system: { platform: NodeJS.Platform; version: string },
+): boolean {
   return (
     system.platform === "darwin" &&
-    Number.parseInt(system.version.split(".")[0] ?? "", 10) >= 27
+    (browser.family === "safari" ||
+      Number.parseInt(system.version.split(".")[0] ?? "", 10) >= 27)
   );
 }
 
@@ -98,7 +105,7 @@ async function hasProfileWithBookmarks(
  * installed: the default browser where it is one of them, else Chrome, else
  * the first in the table's order.
  */
-export function chooseBrowser<B extends ChromiumBrowser>(
+export function chooseBrowser<B extends ImportableBrowser>(
   installed: readonly B[],
   /** What the system names its default browser, as `defaultBrowserName` answers. */
   defaultName: null | string,

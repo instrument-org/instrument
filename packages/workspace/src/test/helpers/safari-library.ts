@@ -7,7 +7,7 @@ const APPLE_EPOCH_MS = 978_307_200_000;
 type Value = boolean | Date | string | Value[] | { [key: string]: Value };
 
 /** A binary property list of `value`, as macOS writes one, with two-byte references throughout. */
-export function binaryPlist(value: Value): Buffer {
+function binaryPlist(value: Value): Buffer {
   const objects: Buffer[] = [];
   const marker = (kind: number, count: number) =>
     count < 15
@@ -84,7 +84,7 @@ const list = (title: string, children: Value[]) => ({
 });
 
 /** Safari's bookmarks as it stores them: Favorites, the Bookmarks menu, a folder beside them and the Reading List. */
-export const SAFARI_BOOKMARKS: Value = {
+const SAFARI_BOOKMARKS: Value = {
   Children: [
     {
       Title: "History",

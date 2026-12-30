@@ -17,6 +17,10 @@ export const IDLE_RESTART = {
   backstopQuietMs: ms("10 minutes"),
   /** The least time between two automatic restarts of any kind. */
   spacingMs: ms("1 hour"),
+  /** How long after a page would have asked before being left until the pages are looked at again. */
+  pageAsksAgainMs: ms("10 minutes"),
+  /** How long something a person put into a page holds a restart back, from when they last did: over a night away, and no page for good. */
+  pageEditedMs: ms("16 hours"),
   /** How long a check of what is running may take before it counts as busy. */
   checkTimeoutMs: ms("10 seconds"),
   /** How often the facts are read again while an update waits. */
@@ -48,6 +52,10 @@ export type IdleRestartFacts = {
   /** No input for this long; locked since then, or not locked. */
   person: { awayMs: number; lockedSince: number | undefined };
   lastAutomaticRestartAt: number | undefined;
+  /** When a page of the app's own browser last would have asked before being left. */
+  pageAskedAt: number | undefined;
+  /** When a person last put something into a page of it that a restart may not bring back. */
+  pageEditedAt: number | undefined;
 };
 
 /** What the readings so far add up to: since when each condition has held. */
@@ -63,6 +71,8 @@ type IdleRestartBlocker =
   | "focused"
   | "full-screen"
   | "no-update"
+  | "page-asks"
+  | "page-edited"
   | "restarted-recently"
   | "update-busy"
   | "work-busy"
@@ -98,6 +108,18 @@ function blockerOf(
   }
   if (facts.work !== "idle") {
     return facts.work === "busy" ? "work-busy" : "work-unknown";
+  }
+  if (
+    facts.pageAskedAt !== undefined &&
+    facts.now - facts.pageAskedAt < timings.pageAsksAgainMs
+  ) {
+    return "page-asks";
+  }
+  if (
+    facts.pageEditedAt !== undefined &&
+    facts.now - facts.pageEditedAt < timings.pageEditedMs
+  ) {
+    return "page-edited";
   }
   // A focused or full-screen window is in use only while the person is
   // there: a locked screen or a long enough spell with no input says they
@@ -260,8 +282,8 @@ export function relaunchViewOf({
 
 /**
  * The timings a test run uses: `IDLE_RESTART_FAST=1` turns each minute into a
- * second, the backstop's three days into 30 seconds and the hour between
- * restarts into one minute, to exercise the restart without waiting. Read in
+ * second, the backstop's three days and a page's 16 hours into 30 seconds and
+ * the hour between restarts into one minute, to exercise the restart without waiting. Read in
  * a development run or a preview build, never in a shipping one.
  */
 export function idleRestartTimings({
@@ -279,6 +301,8 @@ export function idleRestartTimings({
     backstopQuietMs: scaled(IDLE_RESTART.backstopQuietMs),
     lockedMs: scaled(IDLE_RESTART.lockedMs),
     noWindowMs: scaled(IDLE_RESTART.noWindowMs),
+    pageAsksAgainMs: scaled(IDLE_RESTART.pageAsksAgainMs),
+    pageEditedMs: ms("30 seconds"),
     personAwayMs: scaled(IDLE_RESTART.personAwayMs),
     recheckMs: ms("1 second"),
     spacingMs: scaled(IDLE_RESTART.spacingMs),

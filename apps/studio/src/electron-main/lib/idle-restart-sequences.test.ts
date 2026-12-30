@@ -165,6 +165,8 @@ class Computer {
           })
         : 0,
       lastAutomaticRestartAt: this.lastAt,
+      pageAskedAt: undefined,
+      pageEditedAt: undefined,
       now: this.now,
       person: {
         awayMs: this.now - this.lastInput,

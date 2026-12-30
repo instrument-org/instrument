@@ -32,6 +32,8 @@ function facts(overrides: Partial<IdleRestartFacts> = {}): IdleRestartFacts {
     attempts: 0,
     lastAutomaticRestartAt: undefined,
     now: T0,
+    pageAskedAt: undefined,
+    pageEditedAt: undefined,
     person: { awayMs: 0, lockedSince: undefined },
     update: { stagedSince: T0, type: "ready", version: "2.1.0" },
     windows: IN_VIEW,
@@ -73,6 +75,16 @@ describe("what holds a restart back", () => {
     ],
     ["work running", { work: "busy" }, "work-busy"],
     ["work that could not be counted", { work: "unknown" }, "work-unknown"],
+    [
+      "a page that would have asked before being left",
+      { pageAskedAt: T0 - 9 * MINUTE },
+      "page-asks",
+    ],
+    [
+      "something put into a page that evening",
+      { pageEditedAt: T0 - 15 * HOUR },
+      "page-edited",
+    ],
   ] satisfies [string, Partial<IdleRestartFacts>, string][])(
     "%s",
     (_, overrides, blocker) => {
@@ -84,6 +96,24 @@ describe("what holds a restart back", () => {
       expect(step.state.quietSince).toBeUndefined();
     },
   );
+
+  it("looks at the pages again ten minutes after one would have asked", () => {
+    expect(
+      stepIdleRestart({
+        facts: facts({ pageAskedAt: T0 - 10 * MINUTE, person: locked }),
+        state: FRESH,
+      }).verdict,
+    ).toEqual({ reason: "locked", type: "restart" });
+  });
+
+  it("gives way over a page nobody has put anything into for sixteen hours", () => {
+    expect(
+      stepIdleRestart({
+        facts: facts({ pageEditedAt: T0 - 16 * HOUR, person: locked }),
+        state: FRESH,
+      }).verdict,
+    ).toEqual({ reason: "locked", type: "restart" });
+  });
 
   const FOCUSED = { focused: true, fullScreen: false, shown: true };
   const FULL_SCREEN = { focused: false, fullScreen: true, shown: true };
@@ -412,6 +442,8 @@ describe("timings", () => {
         "lockedMs": 1000,
         "maxAttempts": 2,
         "noWindowMs": 5000,
+        "pageAsksAgainMs": 10000,
+        "pageEditedMs": 30000,
         "personAwayMs": 15000,
         "recheckMs": 1000,
         "relaunchFreshMs": 300000,

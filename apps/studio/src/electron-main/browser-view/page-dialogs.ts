@@ -4,6 +4,7 @@ import {
   PAGE_LEAVING_CHANNEL,
 } from "@/shared/browser-guest-channels";
 import { ipcMain, type NavigationEntry, type WebContents } from "electron";
+import { sleep } from "radashi";
 import { z } from "zod";
 
 import { type BrowserEntry } from "./entry";
@@ -397,8 +398,11 @@ function rememberGoing(guest: WebContents) {
   };
 }
 
-/** Guests whose `beforeunload` is being run for a close (`askBeforeClosingPage`). */
+/** Guests whose `beforeunload` is being run to hear its answer (`runBeforeUnload`). */
 const closingChecks = new Set<number>();
+
+/** The looks under way at whether a page would ask to leave (`wouldPageAskToLeave`), by guest. */
+const leaveLooks = new Map<number, Promise<boolean>>();
 
 /** How long a page's `beforeunload` may take to answer a close before the close goes ahead. */
 const CLOSE_CHECK_MS = 3000;
@@ -465,43 +469,16 @@ const PageListenersSchema = z.object({
 });
 
 /**
- * Runs a page's `beforeunload` for a close the person asked for and, when
- * the page asks, brings it up (`bringUp`) and asks whether to leave in its
- * tab, as Chromium does before it closes a tab or a window. A page that lets
- * the close go is never brought up. True to close. The close itself is left to the
- * caller: a guest's own close would go ahead whatever the page says, so it
- * is always called off here (`-before-unload-fired`, Electron's internal
- * word on the answer), and only the page's answer read from it.
+ * Runs a page's `beforeunload` and answers whether it lets the page go,
+ * leaving the page open either way: a guest's own close would go ahead
+ * whatever the page says, so it is always called off here
+ * (`-before-unload-fired`, Electron's internal word on the answer), and only
+ * the page's answer read from it.
  */
-export function askBeforeClosingPage(
-  guest: WebContents,
-  entry: BrowserEntry,
-  {
-    bringUp,
-    closing,
-    dialogs,
-  }: {
-    bringUp: () => void;
-    closing: "close" | "quit";
-    dialogs: PageDialogs;
-  },
-): Promise<boolean> {
+function runBeforeUnload(guest: WebContents): Promise<boolean> {
   const guestId = guest.id;
-  if (guest.isDestroyed() || closingChecks.has(guestId)) {
-    return Promise.resolve(true);
-  }
-  // Closing a page that already asks for a close is the person's Leave Page,
-  // as a second Cmd+W is, so the page goes for both.
-  const asked = dialogs.oldestOf(guestId);
-  if (asked?.closing !== undefined) {
-    log.info(
-      `closing again answers a page's leave question targetId=${entry.targetId} closing=${asked.closing}`,
-    );
-    dialogs.answer(asked.id, { accept: true });
-    return Promise.resolve(true);
-  }
   const events: NodeJS.EventEmitter = guest;
-  const pageSaid = new Promise<boolean>((resolve) => {
+  return new Promise<boolean>((resolve) => {
     const settle = (proceed: boolean) => {
       clearTimeout(timer);
       events.off("-before-unload-fired", onFired);
@@ -528,7 +505,91 @@ export function askBeforeClosingPage(
     guest.once("destroyed", onGone);
     guest.close({ waitForBeforeUnload: true });
   });
-  return pageSaid.then(async (proceed) => {
+}
+
+/** How long a page may take to say whether it would ask to leave (`wouldPageAskToLeave`). */
+const LEAVE_LOOK_MS = 5000;
+
+/**
+ * Whether a page would ask before it is left, or is asking already, found
+ * out without showing anyone the question: its `beforeunload` runs, since a
+ * page that has a handler often asks only some of the time (while a form is
+ * half filled, while music plays). A page that does not answer in time asks
+ * nothing.
+ */
+export function wouldPageAskToLeave(
+  guest: WebContents,
+  dialogs: PageDialogs,
+): Promise<boolean> {
+  if (dialogs.oldestOf(guest.id)?.kind === "leave") {
+    return Promise.resolve(true);
+  }
+  // In an object, so what the time limit set is read after each wait.
+  const limit = { isOver: false };
+  const answer = (async () => {
+    if (
+      !(await pageMayAskToLeave(guest)) ||
+      limit.isOver ||
+      guest.isDestroyed() ||
+      closingChecks.has(guest.id)
+    ) {
+      return false;
+    }
+    return !(await runBeforeUnload(guest));
+  })();
+  const look = Promise.race([
+    answer,
+    sleep(LEAVE_LOOK_MS).then(() => false),
+  ]).finally(() => {
+    limit.isOver = true;
+    leaveLooks.delete(guest.id);
+  });
+  leaveLooks.set(guest.id, look);
+  return look;
+}
+
+/**
+ * Runs a page's `beforeunload` for a close the person asked for and, when
+ * the page asks, brings it up (`bringUp`) and asks whether to leave in its
+ * tab, as Chromium does before it closes a tab or a window. A page that lets
+ * the close go is never brought up. True to close. The close itself is left to the
+ * caller (`runBeforeUnload`).
+ */
+export function askBeforeClosingPage(
+  guest: WebContents,
+  entry: BrowserEntry,
+  {
+    bringUp,
+    closing,
+    dialogs,
+  }: {
+    bringUp: () => void;
+    closing: "close" | "quit";
+    dialogs: PageDialogs;
+  },
+): Promise<boolean> {
+  const guestId = guest.id;
+  // A look at the page is not a close asked before this one.
+  const look = leaveLooks.get(guestId);
+  if (look) {
+    return look.then(() =>
+      askBeforeClosingPage(guest, entry, { bringUp, closing, dialogs }),
+    );
+  }
+  if (guest.isDestroyed() || closingChecks.has(guestId)) {
+    return Promise.resolve(true);
+  }
+  // Closing a page that already asks for a close is the person's Leave Page,
+  // as a second Cmd+W is, so the page goes for both.
+  const asked = dialogs.oldestOf(guestId);
+  if (asked?.closing !== undefined) {
+    log.info(
+      `closing again answers a page's leave question targetId=${entry.targetId} closing=${asked.closing}`,
+    );
+    dialogs.answer(asked.id, { accept: true });
+    return Promise.resolve(true);
+  }
+  return runBeforeUnload(guest).then(async (proceed) => {
     if (proceed || guest.isDestroyed()) {
       return true;
     }

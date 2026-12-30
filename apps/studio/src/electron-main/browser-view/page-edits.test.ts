@@ -33,6 +33,7 @@ import { type GuestRole, guests } from "./guest-registry";
 import {
   isPersonEdit,
   isTypedCharacter,
+  lastPutIn,
   listenForPageEdits,
   typedIntoFrame,
 } from "./page-edits";
@@ -136,6 +137,27 @@ describe("a page saying something was entered", () => {
     const { contents, record } = guest("webview");
     say(contents);
     expect(record.edited).toBe(true);
+  });
+
+  it("knows when something was last put into a page: each entry, or the form of the person's it came of", () => {
+    vi.useFakeTimers({ now: NOW });
+    const { contents, record } = guest("webview");
+    expect(lastPutIn(contents)).toBeUndefined();
+
+    record.pageForm = {} as NonNullable<typeof record.pageForm>;
+    record.mainDocument = {
+      committedAt: NOW - 1,
+    } as NonNullable<typeof record.mainDocument>;
+    expect(lastPutIn(contents)).toBeUndefined();
+    record.usedByPerson = true;
+    expect(lastPutIn(contents)).toBe(NOW - 1);
+
+    say(contents);
+    expect(lastPutIn(contents)).toBe(NOW);
+    vi.advanceTimersByTime(60_000);
+    say(contents);
+    expect(lastPutIn(contents)).toBe(NOW + 60_000);
+    vi.useRealTimers();
   });
 
   it("marks a page when a frame below the main one says so", () => {

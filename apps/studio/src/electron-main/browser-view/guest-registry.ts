@@ -67,6 +67,8 @@ export interface GuestRecord {
    * loaded (`page-edits.ts`), which unloading the page would lose.
    */
   edited: boolean;
+  /** When a person last entered something into it, while `edited`. */
+  editedAt: number;
   /**
    * The main frame's latest request, from the session's `onBeforeRequest`
    * (`form-resubmit.ts`): its method, which a failed load's event leaves out,
@@ -243,6 +245,7 @@ export function createGuestRegistry() {
       contents,
       documentStartedAt: 0,
       edited: false,
+      editedAt: 0,
       entry: null,
       frames: new Map(),
       htmlFullScreen: false,

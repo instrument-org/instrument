@@ -210,6 +210,7 @@ import {
   pageMayAskToLeave,
   servePageDialogs,
   takePageDialogs,
+  wouldPageAskToLeave,
 } from "./page-dialogs";
 import { guideWindow } from "./guide-window";
 import {
@@ -226,6 +227,7 @@ import { describeStack, readPageStack } from "./page-stack";
 import { isCapturing } from "./page-capture";
 import {
   isEdited,
+  lastPutIn,
   isTypedCharacter,
   notePersonEdit,
   typedIntoFrame,
@@ -634,6 +636,12 @@ export interface BrowserViewManager {
   forgetSessionStorage: (
     isForgotten?: (origin: string) => boolean,
   ) => Promise<void>;
+  // Whether any page would ask before it is left, with nothing shown
+  // (`wouldPageAskToLeave`).
+  wouldPagesAskToLeave: () => Promise<boolean>;
+  // When a person last put something into any page that a restart may not
+  // bring back (`lastPutIn`).
+  pagesLastPutIn: () => number | undefined;
   // Close every tab's page for an approved quit, running its unload as a
   // tab's close does, once its `sessionStorage` is read and saved for the
   // next launch. Settles once every page is gone.
@@ -3708,6 +3716,28 @@ function createBrowserViewManager(): BrowserViewManager {
         }
       }
       return true;
+    },
+    wouldPagesAskToLeave: async () => {
+      const asks = await Promise.all(
+        [...entries.values()].map((entry) => {
+          const guest = entry.webContents;
+          return entry.spare ||
+            !guest ||
+            guest.isDestroyed() ||
+            isOnHiddenHost(entry)
+            ? Promise.resolve(false)
+            : wouldPageAskToLeave(guest, pageDialogs);
+        }),
+      );
+      return asks.includes(true);
+    },
+    pagesLastPutIn: () => {
+      const times = [...entries.values()].flatMap((entry) =>
+        entry.spare || isOnHiddenHost(entry)
+          ? []
+          : (lastPutIn(liveGuestOf(entry.targetId)) ?? []),
+      );
+      return times.length > 0 ? Math.max(...times) : undefined;
     },
     isHostOf: (webContentsId, targetId) => {
       const entry = entries.get(targetId);

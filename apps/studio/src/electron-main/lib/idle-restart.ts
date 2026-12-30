@@ -1,5 +1,6 @@
 import { app, BrowserWindow, powerMonitor } from "electron";
 
+import { getBrowserViewManager } from "../browser-view/manager";
 import { anyPageCapturing } from "../browser-view/page-capture";
 import {
   readAutomaticRestart,
@@ -54,6 +55,8 @@ export function startIdleRestart({
   let focuses = 0;
   let restarting = false;
   let lastSaid = "";
+  // When the last look before a restart found a page that would ask.
+  let pageAskedAt: number | undefined;
   // When the screen locked, by the system's own event; a lock this process
   // started under has none, so the first reading that sees it stands in.
   let lockedAt: number | undefined;
@@ -119,6 +122,8 @@ export function startIdleRestart({
       attempts: recorded.attempts,
       lastAutomaticRestartAt: recorded.lastAt,
       now,
+      pageAskedAt,
+      pageEditedAt: getBrowserViewManager().pagesLastPutIn(),
       person: {
         awayMs: powerMonitor.getSystemIdleTime() * 1000,
         lockedSince: readLockedSince(now),
@@ -161,6 +166,12 @@ export function startIdleRestart({
     const outcome = await updater
       .quitAndInstall({
         confirm: async (version) => {
+          // A page holding something unsaved (a half-filled form, an upload)
+          // asks before it is left, and no one is here to answer. Looked at
+          // only now, since the look runs the page's own code.
+          if (await getBrowserViewManager().wouldPagesAskToLeave()) {
+            pageAskedAt = Date.now();
+          }
           // The last look, as one more reading: the lock, the windows and
           // everything running are read again. The install has just decided
           // on the update, and its own request is what makes the updater

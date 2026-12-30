@@ -23,6 +23,7 @@ const {
   guardPageLeaving,
   noteGoing,
   takePageDialogs,
+  wouldPageAskToLeave,
 } = await import("./page-dialogs");
 
 const tab = "tab-1" as BrowserTargetId;
@@ -380,6 +381,66 @@ describe("closing a page that holds its going up", () => {
     const vetoes: ReturnType<typeof vi.fn>[] = [];
     return { guest, vetoes };
   };
+
+  // The page's own window, with a `beforeunload` on it, as the debugger tells it.
+  const withLeaveHandler = {
+    isAttached: () => true,
+    sendCommand: (method: string) =>
+      Promise.resolve(
+        method === "DOMDebugger.getEventListeners"
+          ? { listeners: [{ type: "beforeunload" }] }
+          : { result: { objectId: "1", value: false } },
+      ),
+  };
+
+  it.each([true, false])(
+    "finds out whether a page would ask to leave, showing nothing and keeping it open: lets go %s",
+    async (proceed) => {
+      const dialogs = createPageDialogs(vi.fn());
+      const { guest, vetoes } = guestAnswering(proceed);
+      const page = Object.assign(guest, {
+        debugger: withLeaveHandler,
+      }) as unknown as WebContents;
+      await expect(wouldPageAskToLeave(page, dialogs)).resolves.toBe(!proceed);
+      expect(vetoes[0]).toHaveBeenCalledOnce();
+      expect(dialogs.list()).toEqual([]);
+    },
+  );
+
+  it("asks as ever for a close that comes while the page is looked at", async () => {
+    const dialogs = createPageDialogs(vi.fn());
+    const { guest } = guestAnswering(false);
+    const page = Object.assign(guest, {
+      debugger: withLeaveHandler,
+    }) as unknown as WebContents;
+    // The page's handler still running as the close comes.
+    const answer = guest.close.getMockImplementation();
+    guest.close.mockImplementationOnce(() => undefined);
+    const looked = wouldPageAskToLeave(page, dialogs);
+    await vi.waitFor(
+      () => {
+        expect(guest.close).toHaveBeenCalledOnce();
+      },
+      { interval: 1 },
+    );
+    const closed = askBeforeClosingPage(
+      page,
+      { targetId: tab } as BrowserEntry,
+      { bringUp: vi.fn(), closing: "close", dialogs },
+    );
+    answer?.();
+    await vi.waitFor(
+      () => {
+        expect(dialogs.list().map(({ kind }) => kind)).toEqual(["leave"]);
+      },
+      { interval: 1 },
+    );
+    await expect(looked).resolves.toBe(true);
+    // Its question up, the page is one that asks.
+    await expect(wouldPageAskToLeave(page, dialogs)).resolves.toBe(true);
+    dialogs.answer(dialogs.list()[0]!.id, { accept: false });
+    await expect(closed).resolves.toBe(false);
+  });
 
   it("closes at once when the page does not hold the close up, keeping the page for the caller to close", async () => {
     const dialogs = createPageDialogs(vi.fn());

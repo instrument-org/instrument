@@ -133,9 +133,11 @@ describe("listWorkingFiles", () => {
       (each) => ids.includes(each.chatId),
     );
 
-    expect(listed.map(({ bytes, title }) => [title, bytes])).toEqual([
-      ["Big", 1000],
-      ["Small", 10],
+    expect(
+      listed.map(({ bytes, files, title }) => [title, bytes, files]),
+    ).toEqual([
+      ["Big", 1000, 2],
+      ["Small", 10, 1],
     ]);
   });
 
@@ -152,7 +154,7 @@ describe("listWorkingFiles", () => {
       (each) => each.chatId === chatId,
     );
 
-    expect(listed?.bytes).toBe(500);
+    expect(listed).toMatchObject({ bytes: 500, files: 1 });
   });
 
   it.skipIf(process.platform === "win32")(

@@ -40,6 +40,8 @@ const moving = new Set<string>();
 export interface WorkingFiles {
   bytes: number;
   chatId: ChatId;
+  /** How many files those bytes are, however deep in the folder. */
+  files: number;
   /** When the chat's last message was sent or answered, in ms. */
   lastMessageAt: number;
   /** The work folder. */
@@ -80,13 +82,14 @@ export async function listWorkingFiles(
     } catch {
       return undefined;
     }
-    const bytes = await folderBytes(dir);
+    const { bytes, files } = await folderSize(dir);
     if (bytes === 0) {
       return undefined;
     }
     return {
       bytes,
       chatId: id,
+      files,
       lastMessageAt: Math.max(row.lastUserMessageAt, row.lastReplyAt ?? 0),
       path: dir,
       title: row.title,
@@ -331,18 +334,22 @@ function asideOf(chatId: ChatId): AbsolutePath {
 }
 
 /**
- * The bytes of the files under `dir`, a work folder, but the chat's versions.
+ * The files under `dir`, a work folder, but the chat's versions: how many
+ * there are and their bytes.
  * The walk goes only into real folders,
  * never through a link, since a link can lead anywhere on the computer
  * (Documents, the whole disk). It lists one folder at a time rather than
  * with `recursive`, which follows links to folders in some Node versions,
  * and a folder it can't read leaves only that folder out.
  */
-async function folderBytes(dir: string): Promise<number> {
+async function folderSize(
+  dir: string,
+): Promise<{ bytes: number; files: number }> {
   // A file with several names in the folder (Cargo links its builds) counts
   // once, as `du` counts it.
   const counted = new Set<string>();
   let total = 0;
+  let count = 0;
   // Each folder's files are sized as it is listed, so what is held at once
   // is one folder's names and the folders still to list, however many files
   // the whole has.
@@ -385,8 +392,9 @@ async function folderBytes(dir: string): Promise<number> {
           counted.add(id);
         }
         total += Number(stat.size);
+        count += 1;
       }
     }
   }
-  return total;
+  return { bytes: total, files: count };
 }

@@ -1361,6 +1361,37 @@ body {
   }
 }
 
+/* What a selected row draws between itself and the selected row under it,
+   so a run of them reads as one block, the way the Finder draws one: the fill
+   carried across any gap between the two (`--row-join-gap`), and a faint rule
+   in the text's color where one row ends and the next begins, held in from
+   the block's edges (`--row-join-inset`). The row has to be positioned.
+   `joinedRowClassName` puts this on a row and squares the corners that meet. */
+@utility row-join-rule {
+  &::before,
+  &::after {
+    position: absolute;
+    content: "";
+    pointer-events: none;
+  }
+
+  /* Outside the row's own box, so a see-through fill is not drawn twice. */
+  &::before {
+    inset-inline: 0;
+    top: 100%;
+    height: var(--row-join-gap, 0px);
+    background-color: inherit;
+  }
+
+  /* In the gap where there is one, else on the row's last pixel. */
+  &::after {
+    inset-inline: var(--row-join-inset, 0.5rem);
+    bottom: calc(-1 * var(--row-join-gap, 0px));
+    height: 1px;
+    background-color: color-mix(in srgb, currentColor 10%, transparent);
+  }
+}
+
 @utility scrollbar-hide {
   -ms-overflow-style: none;
   scrollbar-width: none;

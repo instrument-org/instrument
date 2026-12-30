@@ -1,18 +1,20 @@
 import { ORPCError } from "@orpc/client";
+import { dayOfYear } from "@/client/lib/date-words";
 import { displayLocale } from "@/client/lib/display-locale";
 import type { ToastLine } from "@/client/lib/toast-list";
 import { aboutChat, moreWords } from "@/client/components/toast-leads";
 import { SelectionBar } from "@/client/components/selection-bar";
-import { RelativeTime } from "@/client/components/relative-time";
 import {
   SettingsCard,
   SettingsListRow,
+  SettingsPageFoot,
   SettingsSearch,
   SettingsSection,
 } from "@/client/components/settings/settings-layout";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { Button } from "@/client/components/ui/button";
+import { useMinuteClock } from "@/client/components/window/use-minute-clock";
 import { Checkbox } from "@/client/components/ui/checkbox";
 import {
   DropdownMenu,
@@ -24,6 +26,7 @@ import { toastWithUndo } from "@/client/components/window/undo-offers";
 import { LinkRowItems } from "@/client/components/window/place-items";
 import { useCheckboxRange } from "@/client/hooks/use-checkbox-range";
 import {
+  openClickGestures,
   type OpenDestination,
   useOpenGestures,
   useShowOpenMenu,
@@ -52,10 +55,12 @@ const FIRST_SHOWN = 8;
 /**
  * Each chat's work folder on this computer, biggest first: the files a chat
  * made while working, apart from what it saved to the Instrument folder.
- * A row opens its chat, shows its folder, or moves the folder to the Trash,
+ * A row shows its folder, opens its chat, or moves the folder to the Trash,
  * leaving the chat. The biggest few show first, since a handful of chats
  * hold most of it; Show all lists every one, with a search, and rows can be
- * picked to move several at once, as Memory's can.
+ * picked to move several at once, as Memory's can. A row is named by its
+ * chat, so its second line, the bar and the button all say files: a
+ * checked row with Move to Trash beside it read as deleting the chat.
  *
  * Sizes come from a walk of every folder, which takes a few seconds, so a
  * move takes its rows out of the list it has rather than walking again.
@@ -69,6 +74,7 @@ export function WorkingFilesSection() {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [isMoving, setIsMoving] = useState(false);
+  const now = useMinuteClock().getTime();
 
   const all = data ?? [];
   const words = query.trim().toLocaleLowerCase();
@@ -89,6 +95,10 @@ export function WorkingFilesSection() {
   }
   const total = all.reduce((sum, each) => sum + each.bytes, 0);
   const rest = all.slice(FIRST_SHOWN);
+  const pickedBytes = all
+    .filter((each) => pickedShown.includes(each.chatId))
+    .reduce((sum, each) => sum + each.bytes, 0);
+  const trash = osConventions().trash;
 
   const move = (chats: readonly WorkingFiles[]) => {
     setIsMoving(true);
@@ -101,8 +111,8 @@ export function WorkingFilesSection() {
   return (
     <SettingsSection
       count={data ? formatByteSize(total) : undefined}
-      // copy: jeremy
-      description="Chats save screenshots, notes and other files while they work. You can remove them to free up space without deleting your chats."
+      // copy: neil
+      description="Chats save screenshots, notes and other files while they work. You can remove the working files to free up space without deleting your chats."
       title="Working files"
     >
       <div className="flex flex-col gap-3" onKeyDown={boxes.onKeyDown}>
@@ -125,6 +135,7 @@ export function WorkingFilesSection() {
                   isPicked={picked.has(each.chatId)}
                   isPicking={pickedShown.length > 0}
                   key={each.chatId}
+                  now={now}
                   onMove={() => {
                     void move([each]);
                   }}
@@ -167,36 +178,53 @@ export function WorkingFilesSection() {
         </SettingsCard>
       </div>
       {pickedShown.length > 0 ? (
-        <SelectionBar
-          action={fileRowWords().trash}
-          className="sticky"
-          count={pickedShown.length}
-          isActing={isMoving}
-          onAct={() => {
-            void move(all.filter((each) => pickedShown.includes(each.chatId)));
-          }}
-          onClear={() => {
-            setPicked(new Set());
-          }}
-        />
+        <SettingsPageFoot>
+          <SelectionBar
+            action={`Move files to ${trash}`}
+            count={pickedShown.length}
+            isActing={isMoving}
+            detail={formatByteSize(pickedBytes)}
+            label={
+              pickedShown.length === 1
+                ? "Files from 1 chat"
+                : `Files from ${pickedShown.length.toLocaleString(displayLocale)} chats`
+            }
+            onAct={() => {
+              void move(
+                all.filter((each) => pickedShown.includes(each.chatId)),
+              );
+            }}
+            onClear={() => {
+              setPicked(new Set());
+            }}
+          />
+        </SettingsPageFoot>
       ) : null}
     </SettingsSection>
   );
 }
 
 /**
- * One chat's work folder: the chat's title over when its last message was,
- * and the folder's size. Pressing it opens the chat; its ⋯ and its right
- * click add Show in Files and Move to Trash.
+ * One chat's work folder: the chat's title over how many files the folder
+ * has and the day of the chat's last message, which says how safe they are
+ * to remove, and the folder's size. Pressing the row shows the folder in
+ * Files beside the tab up, what there is to lose in view before any of it
+ * goes, and a click that asks for a place of its own does the same, which
+ * is a place of its own. Its ⋯ and its right click offer that, Open Chat
+ * and Move Files to Trash, and nothing else of the chat's (its other
+ * places, its bookmark, its link): the row is about the files.
  */
 function WorkingFilesRow({
   isPicked,
   isPicking,
+  now,
   onMove,
   onPick,
   row,
 }: {
   isPicked: boolean;
+  /** The time it is, for whether a date needs its year. */
+  now: number;
   /** Whether anything at all is picked, which keeps every box in view. */
   isPicking: boolean;
   onMove: () => void;
@@ -208,30 +236,32 @@ function WorkingFilesRow({
     href: chatHref(row.chatId),
     kind: "screen",
   });
-  const open = gestures.destinations.find((entry) => entry.id === "open");
-  const clicks = gestures.opening(() => {
-    open?.run();
+  const openChat = gestures.destinations.find((entry) => entry.id === "open");
+  const showFiles = () => {
+    void showInFolder(row.path, { kind: "folder" });
+  };
+  const clicks = openClickGestures({
+    open: showFiles,
+    openInFront: showFiles,
+    openInNewTab: showFiles,
   });
   const showOpenMenu = useShowOpenMenu();
   const words = fileRowWords();
   const rows: OpenDestination[] = [
-    ...gestures.destinations,
+    { id: "showInFiles", label: words.showInFiles, run: showFiles },
+    ...(openChat ? [{ ...openChat, label: "Open Chat" }] : []),
     {
-      id: "showInFiles",
-      label: words.showInFiles,
-      run: () => {
-        void showInFolder(row.path, { kind: "folder" });
-      },
+      id: "trash",
+      label: `Move Files to ${osConventions().trash}`,
+      run: onMove,
       startsGroup: true,
     },
-    { id: "trash", label: words.trash, run: onMove, startsGroup: true },
   ];
 
   return (
     <li>
       <SettingsListRow
         button={{
-          disabled: open === undefined,
           onAuxClick: clicks.onAuxClick,
           onClick: clicks.onClick,
           onMouseDown: clicks.onMouseDown,
@@ -269,6 +299,7 @@ function WorkingFilesRow({
             </DropdownMenuContent>
           </DropdownMenu>
         }
+        leadOnTitle
         revealLead={!isPicked && !isPicking}
         selected={isPicked}
       >
@@ -278,11 +309,7 @@ function WorkingFilesRow({
               {row.title}
             </span>
             <span className="block truncate text-caption text-muted-foreground">
-              Last message{" "}
-              <RelativeTime
-                date={new Date(row.lastMessageAt)}
-                tooltip={false}
-              />
+              {filesLine(row, now)}
             </span>
           </span>
           <span className="shrink-0 text-caption text-muted-foreground tabular-nums">
@@ -292,6 +319,19 @@ function WorkingFilesRow({
       </SettingsListRow>
     </li>
   );
+}
+
+/**
+ * A row's second line: how many files the folder has, and the day of the
+ * chat's last message, with the year where it is not this one.
+ */
+function filesLine(row: WorkingFiles, now: number) {
+  const files =
+    row.files === 1
+      ? "1 file"
+      : `${row.files.toLocaleString(displayLocale)} files`;
+  // copy: neil
+  return `${files} · Last message ${dayOfYear(row.lastMessageAt, now)}`;
 }
 
 /**

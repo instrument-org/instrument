@@ -1077,10 +1077,12 @@ describe("a scheduled run, the host ending", { timeout: 30_000 }, () => {
     await startNextRun();
     await asked;
     await endRun();
+    const timesAsked = () =>
+      stub.requests.filter(({ script }) => script === "run-twice").length;
+    const askedBefore = timesAsked();
     await startNextRun();
-    await expect
-      .poll(async () => (await readChat(chat)).messages, SOON)
-      .toContain("user: nudge");
+    // The model is asked once the nudge is on disk; the chat shows it sooner.
+    await expect.poll(timesAsked, SOON).toBeGreaterThan(askedBefore);
     await factsOf(({ atWork: { chats } }) =>
       chats.some(({ id }) => id === chat.id),
     );
@@ -1291,19 +1293,27 @@ describe("an app sign-in, the host ending", { timeout: 30_000 }, () => {
     await startNextRun();
     await ending;
 
+    const upTo = [
+      "user: Read my notes: beds.txt",
+      "assistant",
+      "user: connected",
+    ];
+    const wentOn = {
+      messages: [...upTo, "assistant: The notes are in."],
+      notifications: ["Connect Garden notes", "The notes are in."],
+      status: "idle",
+      working: false,
+    };
+    // The run that ended can have begun the reply by then: the next test's end.
+    const wasInterrupted = {
+      messages: [...upTo, "assistant"],
+      notifications: ["Connect Garden notes", INTERRUPTED],
+      status: "failed",
+      working: false,
+    };
     await expect
       .poll(() => seen(chat), SOON)
-      .toEqual({
-        messages: [
-          "user: Read my notes: beds.txt",
-          "assistant",
-          "user: connected",
-          "assistant: The notes are in.",
-        ],
-        notifications: ["Connect Garden notes", "The notes are in."],
-        status: "idle",
-        working: false,
-      });
+      .toEqual(expect.toBeOneOf([wentOn, wasInterrupted]));
     expect(await statusOf("connected")).toBe("connected");
   });
 

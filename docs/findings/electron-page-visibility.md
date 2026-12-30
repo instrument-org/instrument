@@ -51,9 +51,13 @@ Three consequences that are easy to get backwards:
 
 ## A window stuck hidden on Windows
 
-On Windows the visible edge can be missed. A window shown with `show()` while Windows won't give the app the front (another app was clicked during the launch, or the launch was not started by a person) comes up behind the other app's window. It still gets `WM_ACTIVATE 1`, so Electron fires `focus` and `isFocused()` is true. When it later comes in front, only `WM_NCACTIVATE 1` arrives: Electron fires no `focus`, Chromium's occlusion tracker does not look again, and the page stays `hidden` with `document.hasFocus()` true. The person sees a blank window that clicking does not fix; minimizing it, or switching away and back, does.
+On Windows the visible edge can be missed. A window shown with `show()` while Windows won't give the app the front (another app was clicked during the launch, or the launch was not started by a person) comes up behind the other app's window. It still gets `WM_ACTIVATE 1`, so Electron fires `focus` and `isFocused()` is true: Chromium's `IsActive()` asks only which window is active in its own thread, not which is in front on the screen. When the window later comes in front, only `WM_NCACTIVATE 1` arrives. Electron fires no `focus`, the page stays `hidden` with `document.hasFocus()` true, and the window is blank. Clicking in it does not help; minimizing and restoring it does.
 
-It happens in bare Electron 46.0.0-beta.7 on Windows 11 with none of our code, on every launch behind a maximized window when `show()` comes before the page loads, as the early window's does.
+How the person gets to the window decides whether they see it. Alt+Tab, Alt+Esc and another program calling `SetForegroundWindow` bring it up blank. Clicking its taskbar button or minimizing the window in front of it draws it. Why the occlusion tracker's own hook on foreground changes does not catch the first three is not known.
+
+It happens in a bare Electron app with none of our code, on 44.9.3, 45.8.2 and 46.0.0-beta.7 alike, whenever `show()` comes before the page has painted. Showing at `ready-to-show` never gave a blank window on 45.8.2 or 46.0.0-beta.7, so the app has had this since the early window (`windows/early-window.ts`, first stable in 3.0.0), not from an Electron update.
+
+In the app it is a race, decided by whether the first page paints before Windows reports the window covered, so most launches behind another window come up drawn. A window that has painted, is then covered and reads `hidden` with `document.hasFocus()` true, is not this bug: Alt+Tab draws it without the fix.
 
 `windows/draw-once-in-front.ts` listens for that `WM_NCACTIVATE` on a window already counted as focused and turns the window off and on, which makes the tracker look again. What else was tried there:
 

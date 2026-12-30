@@ -226,6 +226,8 @@ export function createScheduler(deps: SchedulerDeps) {
   /** When a look, or the queue, last read the wall clock. */
   let lastSeen: number | undefined;
   let lastTick: { mono: number; wall: number } | undefined;
+  /** The time the last look dealt with run times up to. */
+  let lookedThrough: number | undefined;
   let ticking: Promise<void> = Promise.resolve();
 
   const wait = (delay: number) =>
@@ -241,7 +243,8 @@ export function createScheduler(deps: SchedulerDeps) {
     const now = Date.now();
     let soonest = Number.POSITIVE_INFINITY;
     for (const chat of chats.values()) {
-      const [next] = nextRunTimes(chat.schedule.rule, now, 1);
+      // A time that came since the last look is one it didn't see.
+      const [next] = nextRunTimes(chat.schedule.rule, lookedThrough ?? now, 1);
       if (next !== undefined) {
         soonest = Math.min(soonest, next);
       }
@@ -360,6 +363,7 @@ export function createScheduler(deps: SchedulerDeps) {
       }
     }
     const now = Date.now();
+    lookedThrough = now;
     for (const chat of chats.values()) {
       const { chatId, schedule } = chat;
       if (schedule.runsOn !== deps.deviceId || deps.isTrashed(chatId)) {

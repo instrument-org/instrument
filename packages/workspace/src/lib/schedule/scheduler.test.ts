@@ -968,6 +968,35 @@ describe("the scheduler", () => {
     expect(runs().map(({ chatId }) => chatId)).toEqual([NEWS, PRICES]);
   });
 
+  it("runs a one-time schedule whose time comes partway through a look", async () => {
+    vi.setSystemTime(at("08:59:59.999"));
+    const { deps, runs, scheduler } = harness({
+      chats: [
+        {
+          chatId: NEWS,
+          schedule: {
+            ...HOURLY,
+            rule: {
+              start: "2026-12-07T09:00:00",
+              timeZone: "America/New_York",
+            },
+          },
+          setAt: at("00:00:00"),
+        },
+      ],
+    });
+    // The first look reads the clock before the chat, and its reading takes 2 ms.
+    vi.spyOn(deps, "isWorking").mockImplementationOnce(() => {
+      vi.setSystemTime(at("09:00:00.001"));
+      return Promise.resolve(false);
+    });
+    await scheduler.start();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(runs()).toEqual([
+      expect.objectContaining({ due: "2026-12-07T14:00:00.000Z" }),
+    ]);
+  });
+
   it("tries a run time again when whether its chat works can't be read, and runs the others meanwhile", async () => {
     vi.setSystemTime(at("08:00:00"));
     const { deps, runs, scheduler } = harness({

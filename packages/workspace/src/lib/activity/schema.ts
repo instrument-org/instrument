@@ -26,7 +26,6 @@ const ACTIVITY_PURPOSES = [
   "conversation-summary",
   "title-check",
   "run-check",
-  "page-check",
   "reply-check",
   "web-search",
   "x-search",
@@ -55,8 +54,9 @@ const ACTIVITY_SURFACES = [
 ] as const;
 export const ActivitySurfaceSchema = z.enum(ACTIVITY_SURFACES);
 
-/** What a build that called a project a topic logged, by what it is now. */
+/** Names earlier builds logged, by what each reads as: a project was a topic, and a page check has no kind of its own. */
 const RENAMED: Record<string, string> = {
+  "page-check": "other",
   "topic-backfill": "project-backfill",
   "topic-suggestion": "project-suggestion",
   topics: "projects",

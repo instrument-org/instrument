@@ -384,8 +384,8 @@ export function ConnectControls({
   }
 
   // A site's own sign-in, in the window's browser where the work happens:
-  // once the site is open the user says when they are done there. A chat's
-  // card may close first, once the page looks signed in.
+  // nothing here can see the session, so once the site is open the user says
+  // when they are done there.
   if (kind === "web") {
     return (
       <div className={isCompact ? SITE_BOX_BUTTONS : SITE_ROW_BUTTONS}>

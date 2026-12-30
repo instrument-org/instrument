@@ -117,14 +117,11 @@ export async function answerSignIn(
   {
     account,
     cookieSites,
-    looksSignedIn,
     saveKeys,
   }: {
     account?: string;
     /** The other sites that set cookies while the user signed in. */
     cookieSites?: SignInCookieSite[];
-    /** That the site's page looked signed in, and nobody pressed Done. */
-    looksSignedIn?: true | undefined;
     /** Keeps the key the user pastes, for an app that takes one. */
     saveKeys?: (slug: string, keys: StoredAppKey[]) => void;
   } = {},
@@ -192,7 +189,6 @@ export async function answerSignIn(
   await recordConnection(apps, slug, {
     ...(account === undefined ? {} : { account }),
     ...(cookieSites === undefined ? {} : { signInCookieSites: cookieSites }),
-    ...(looksSignedIn && { looksSignedIn }),
     connectedAt: Date.now(),
     manifestHash: loaded.value.manifestHash,
     status: "connected",

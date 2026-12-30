@@ -701,11 +701,6 @@ export interface EvalCase {
    * the wake carries them.
    */
   signInCookieSites?: SignInCookieSite[];
-  /**
-   * That a connected answer is the app closing the card because the site's
-   * page looked signed in, rather than the user pressing Done.
-   */
-  signInsLookedFinished?: true;
   files?: FileUpload.Type[];
   /**
    * How many folder cards the user allows in this chat, in the order they
@@ -987,11 +982,15 @@ type FollowUp = FollowUpTiming &
       }
     | {
         /**
-         * What the user does in a page the chat handed them, in place of a
-         * message, once the chat is at rest. The run then waits up to a
-         * minute for that to wake the chat, and goes on if nothing did.
+         * What the user does in a page the chat handed them, and on its
+         * card, in place of a message, once the chat is at rest. The run
+         * then waits up to a minute for that to wake the chat, and goes on
+         * if nothing did.
          */
-        actsInPage: (run: { chatId: ChatId }) => Promise<void>;
+        actsInPage: (run: {
+          chatId: ChatId;
+          services: WorkspaceServices;
+        }) => Promise<void>;
       }
     | {
         /**
@@ -2294,7 +2293,6 @@ export async function runEvals(
               ...(evalCase.signInCookieSites && {
                 cookieSites: evalCase.signInCookieSites,
               }),
-              ...(evalCase.signInsLookedFinished && { looksSignedIn: true }),
             });
           }
           signInCards.clear();
@@ -2398,7 +2396,10 @@ export async function runEvals(
             const woken = waitForSessionDone(sessionId, id, {
               timeoutMs: remainingMs(),
             });
-            await followUp.actsInPage({ chatId: id });
+            await followUp.actsInPage({
+              chatId: id,
+              services: context.services,
+            });
             lastSentAt = Date.now();
             await Promise.race([woken, delay(60_000)]);
             doneAt = Date.now();

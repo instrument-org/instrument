@@ -267,9 +267,9 @@ export async function recordHostsAnswered(
 /**
  * Write a connection's standing, keeping what the patch does not name (the
  * account it was named with survives a later failed test), and tell the host
- * app so every list of apps re-reads. The sites a sign-in left cookies on,
- * and that it was read from its page, are the exception: they are only the
- * write that names them, so any other write, connected or not, leaves none.
+ * app so every list of apps re-reads. The sites a sign-in left cookies on are
+ * the exception: they are only the write that names them, so any other
+ * write, connected or not, leaves none.
  *
  * A patch that depends on the record as it stands is a function of it, which
  * answers undefined to leave the record alone, as for a test's result about a
@@ -343,7 +343,6 @@ function patched(
         }),
     ended: patch.ended,
     keyRefused: patch.keyRefused,
-    looksSignedIn: patch.looksSignedIn,
     signInCookieSites: patch.signInCookieSites,
     status: patch.status,
     updatedAt: Date.now(),

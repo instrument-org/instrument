@@ -26,30 +26,6 @@ describe("the note an app event wakes the chat with", () => {
     `);
   });
 
-  it("has the agent look first where a web app only looked signed in", () => {
-    expect(
-      appEventModelNote({
-        apps: {},
-        events: [
-          {
-            event: "connected",
-            looksSignedIn: true,
-            name: "Google Drive",
-            slug: "google-drive",
-            web: "https://drive.google.com",
-          },
-        ],
-      }),
-    ).toMatchInlineSnapshot(`
-      "
-      <instrument-system-note>
-      An app changed:
-      - The page where the user was signing in to Google Drive (google-drive) looks signed in, so its card closed by itself; they pressed nothing. It is connected on that alone, so look first: open https://drive.google.com in Instrument's browser, or use a tab already open there. Signed out there, run \`instrument app site google-drive signed-out\` and ask again with connect_app. Signed in, work it there. An offer after a sign-in that can be skipped (adding a passkey, staying signed in) is not theirs to do: turn it down yourself and go on. No \`instrument app\` call reaches it. If its account is plain (the page you are on shows it, or the user said it), name it: \`instrument app account google-drive '<account>'\`. Don't hunt for it.
-      Nobody typed anything; this note is why you are awake. Finish what they asked for if it was waiting on this.
-      </instrument-system-note>"
-    `);
-  });
-
   it("asks for a suggestion of an app the directory doesn't list, only where it wakes the chat", () => {
     const note = (carried: boolean) =>
       appEventModelNote({

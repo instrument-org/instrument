@@ -341,6 +341,14 @@ describe("the log in the workspace", () => {
     expect(rowOf(theirs("01MTEXT"), OTHER)?.imageQuality).toBeNull();
   });
 
+  it("reads a page check an earlier build logged as Other", () => {
+    const line = JSON.stringify({
+      ...JSON.parse(theirs("01MCHECK")),
+      purpose: "page-check",
+    });
+    expect(rowOf(line, OTHER)?.purpose).toBe("other");
+  });
+
   /** A device's file for the month in the local copy, or with `folder` in the workspace. */
   const fileOf = (device: string, month: string, where = "local") =>
     path.join(

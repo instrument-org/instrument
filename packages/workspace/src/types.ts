@@ -1,7 +1,5 @@
 import type { ProtocolMapping } from "devtools-protocol/types/protocol-mapping";
 
-import { type PageStanding } from "@instrument-org/shared/page-standing";
-
 import { type AppConnectionStore } from "./lib/apps/connection-record";
 import { type McpOAuthStore } from "./lib/apps/mcp/oauth-provider";
 import { type SignInPages } from "./lib/apps/sign-in-pages";
@@ -147,15 +145,6 @@ export interface BrowserConfig {
     targetId: BrowserTargetId,
     check: { documentId: number; url: string },
   ) => Promise<boolean>;
-  /**
-   * Where the page in the target stands (`PageStanding`), with nothing the
-   * person typed into a field. Reading a page asleep leaves it asleep.
-   * Undefined for a page that is loading or gone, and unset where there is no
-   * page to read.
-   */
-  pageStanding?: (
-    targetId: BrowserTargetId,
-  ) => Promise<PageStanding | undefined>;
   /**
    * How the page in a target lays out (`PageLayout`), read from the page
    * when asked. Undefined for a target with no live page or one that zooms

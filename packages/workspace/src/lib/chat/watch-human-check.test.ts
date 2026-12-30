@@ -5,13 +5,13 @@ import { StoreId } from "../../schemas/store-id";
 import { browserTargetOf } from "../../types";
 import { chatAskStates } from "./asks";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
-import { closePageCard } from "./drive-asks";
+import { closePassedCheck } from "./drive-asks";
 import { closeOnceCheckPasses } from "./watch-human-check";
 
 const humanCheckPassed = vi.fn<() => Promise<boolean>>();
 
 vi.mock("./asks", () => ({ chatAskStates: vi.fn() }));
-vi.mock("./drive-asks", () => ({ closePageCard: vi.fn() }));
+vi.mock("./drive-asks", () => ({ closePassedCheck: vi.fn() }));
 
 const CHAT = ChatIdSchema.parse("2026-12-23-check");
 const ASK = { id: "ask_1", kind: "permission" };
@@ -54,13 +54,11 @@ describe("closeOnceCheckPasses", () => {
       .mockResolvedValue(true);
     const watching = watch();
     await vi.advanceTimersByTimeAsync(2000);
-    expect(closePageCard).not.toHaveBeenCalled();
+    expect(closePassedCheck).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(1000);
     await watching;
-    expect(closePageCard).toHaveBeenCalledExactlyOnceWith(chat, ASK, {
-      checkPassed: true,
-    });
+    expect(closePassedCheck).toHaveBeenCalledExactlyOnceWith(chat, ASK);
   });
 
   it("stops once the person has answered the card", async () => {
@@ -70,6 +68,6 @@ describe("closeOnceCheckPasses", () => {
     await watching;
 
     expect(humanCheckPassed).not.toHaveBeenCalled();
-    expect(closePageCard).not.toHaveBeenCalled();
+    expect(closePassedCheck).not.toHaveBeenCalled();
   });
 });

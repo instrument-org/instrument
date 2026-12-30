@@ -34,7 +34,6 @@
     "./number-format": "./src/number-format.ts",
     "./page-distill": "./src/page-distill.ts",
     "./page-hosts": "./src/page-hosts.ts",
-    "./page-standing": "./src/page-standing.ts",
     "./page-text": "./src/page-text.ts",
     "./pasted-text": "./src/pasted-text.ts",
     "./process-holds": "./src/process-holds.ts",

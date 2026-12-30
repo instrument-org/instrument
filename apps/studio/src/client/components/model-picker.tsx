@@ -244,10 +244,9 @@ export function ModelPicker({
   const isProblem = notice?.tone === "problem";
   const chosen = readChoice(selectedModel, choice);
   // The level the model runs at on Default goes unsaid, picked by name or not.
-  const effortLabel =
-    chosen.effort?.label === selectedModel?.choices?.defaultLabel
-      ? undefined
-      : chosen.effort?.label;
+  const pickedLabel = chosen.effort?.label;
+  const defaultLabel = selectedModel?.choices?.defaultLabel;
+  const effortLabel = pickedLabel === defaultLabel ? undefined : pickedLabel;
   // What was chosen, after the model's name, while it differs from Default.
   const words = (effortLabel || chosen.fast) && (
     <>

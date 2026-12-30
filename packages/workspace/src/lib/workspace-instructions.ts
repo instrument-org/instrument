@@ -2,6 +2,8 @@ import path from "node:path";
 
 import { PROJECT_FILE_NAME } from "../constants";
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
+import { type SessionMessagePart } from "../schemas/session/message-part";
+import { StoreId } from "../schemas/store-id";
 import { readInstructionsFile } from "./instructions-file";
 import { instructionsInContext } from "./instructions-in-context";
 import { workspacePlaces } from "./workspace-places";
@@ -44,4 +46,31 @@ export async function readWorkspaceInstructions(): Promise<
     report(error);
     return undefined;
   }
+}
+
+/** The workspace's own instructions, leading a message, when it has any. */
+export async function workspaceInstructionsParts({
+  createdAt,
+  messageId,
+  sessionId,
+}: {
+  createdAt: Date;
+  messageId: StoreId.Message;
+  sessionId: StoreId.Session;
+}): Promise<SessionMessagePart.Type[]> {
+  const workspaceInstructions = await readWorkspaceInstructions();
+  return workspaceInstructions
+    ? [
+        {
+          data: workspaceInstructions,
+          metadata: {
+            createdAt,
+            id: StoreId.newPartId(),
+            messageId,
+            sessionId,
+          },
+          type: "data-workspaceInstructions",
+        },
+      ]
+    : [];
 }

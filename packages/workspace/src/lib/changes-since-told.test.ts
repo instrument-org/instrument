@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, onTestFinished } from "vitest";
 
 import { ChatIdSchema } from "../schemas/chat-id";
 import { SessionMessage } from "../schemas/session/message";
@@ -109,6 +109,42 @@ it("leaves the notes off a nudge and off any other wake", async () => {
       })
     ).types,
   ).toEqual(["data-taskEvent"]);
+});
+
+// A run that starts fresh reads nothing of the messages before it but what was
+// typed, so what stands is on its own message whether or not it changed.
+it("puts the workspace's instructions and the chat's folder skills on every run, said once", async () => {
+  const { chatId, wake } = await told("run-notes-standing");
+  const root = workspacePlaces().rootDir;
+  const instructions = path.join(root, "AGENTS.md");
+  await fs.writeFile(instructions, "Prices are in euros.");
+  onTestFinished(() => fs.rm(instructions));
+  const folder = path.join(root, "Standing");
+  const skill = path.join(folder, ".agents", "skills", "price-table");
+  await fs.mkdir(skill, { recursive: true });
+  await fs.writeFile(
+    path.join(skill, "SKILL.md"),
+    "---\nname: price-table\ndescription: Lays prices out as a table.\n---\nUse two columns.\n",
+  );
+  const project = await createProject({ folder, name: "Standing" });
+  await setChatProject(chatId, project.id);
+
+  const runs = [(await wake(RUN)).message, (await wake(RUN)).message];
+
+  for (const run of runs) {
+    const read = SessionMessage.toUIMessages([run])
+      .flatMap(({ parts }) => parts)
+      .flatMap((part) => (part.type === "text" ? [part.text] : []))
+      .join("\n");
+    expect(read).toContain("Prices are in euros.");
+    expect(read).toContain("Lays prices out as a table.");
+    expect(read).toContain('filed under the project "Standing"');
+  }
+  expect(
+    SessionMessage.toUIMessages(runs)
+      .at(-1)
+      ?.parts.filter((part) => part.type === "text"),
+  ).toHaveLength(1);
 });
 
 it("tells a scheduled run its project's folder moved, and that the project was deleted, once each", async () => {

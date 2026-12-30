@@ -14,7 +14,7 @@ import { readChatModelURI } from "../chat-settings";
 import { classifyProviderError } from "../classify-provider-error";
 import { describeErrorCause } from "../describe-error-cause";
 import { recordChanged } from "../record-changes";
-import { ownHistory } from "../records/fold";
+import { ownHistory, type SessionHistory } from "../records/fold";
 import { resolveChat, sessionOfChat } from "../record-folders";
 import { ChatReads } from "../chat-reads";
 import { findModel } from "../model-access/find-model";
@@ -27,6 +27,8 @@ import { turnsElsewhereOver } from "./open-elsewhere";
 import { type WorkspaceServices } from "../workspace-services";
 import { type Workspace } from "../workspace";
 import { type ModelAccess } from "../model-access/model-access";
+import { goesUnsaid } from "../state-notes";
+import { workspaceInstructionsParts } from "../workspace-instructions";
 
 /**
  * The parts the app writes that start a session's turn: all it authors but
@@ -493,13 +495,11 @@ export async function saveNote(
       ),
       // Best-effort: a run starts whether or not these can be read.
       ...(services && history && startsRun
-        ? await changesSinceTold({
-            apps: services.apps,
+        ? await runNotes({
             chatId,
             createdAt,
             history,
             messageId,
-            models: services.models,
             services,
             sessionId,
           }).catch((error: unknown) => {
@@ -518,6 +518,42 @@ export async function saveNote(
     throw new Error(written.error.message);
   }
   return written.value;
+}
+
+/**
+ * What a run of the chat's schedule carries beside its own part, as a
+ * message the person sends does: the workspace's instructions and
+ * `changesSinceTold`, less the empty pictures that say nothing.
+ */
+async function runNotes({
+  chatId,
+  createdAt,
+  history,
+  messageId,
+  services,
+  sessionId,
+}: {
+  chatId: ChatId;
+  createdAt: Date;
+  history: SessionHistory;
+  messageId: StoreId.Message;
+  services: WorkspaceServices;
+  sessionId: StoreId.Session;
+}) {
+  const parts = [
+    ...(await workspaceInstructionsParts({ createdAt, messageId, sessionId })),
+    ...(await changesSinceTold({
+      apps: services.apps,
+      chatId,
+      createdAt,
+      history,
+      messageId,
+      models: services.models,
+      services,
+      sessionId,
+    })),
+  ];
+  return parts.filter((part) => !goesUnsaid(part, history.messages));
 }
 
 /**

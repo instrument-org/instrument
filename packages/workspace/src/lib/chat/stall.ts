@@ -7,6 +7,7 @@ import { type StoreId } from "../../schemas/store-id";
 import { awakeMs } from "../awake-clock";
 import { dropsBetween } from "../connection-drops";
 import { connectionWaitSince } from "../connection-wait";
+import { roomWaitEndedAt, waitsForRoom } from "../room-wait";
 import { isToolPart } from "../is-tool-part";
 
 /**
@@ -82,8 +83,8 @@ export function lastProgressAt(
  * their chat. The first wake for a stall comes once a task has gone
  * `STALL_AFTER_MS` without progress, the next after twice as long again,
  * then twice that, while the same stall goes on; progress starts it over. A
- * task waiting for the internet has not stalled, and its time counts from
- * when the connection is back.
+ * task waiting for the internet, or for room on a full disk, has not stalled,
+ * and its time counts from when the wait is over.
  */
 export function stallWatch() {
   const stalls = new Map<
@@ -101,12 +102,16 @@ export function stallWatch() {
       lastProgress: number,
       now: number,
     ): { since: number } | undefined {
-      if (connectionWaitSince(sessionId) !== undefined) {
+      if (
+        connectionWaitSince(sessionId) !== undefined ||
+        waitsForRoom(sessionId)
+      ) {
         return undefined;
       }
       const progressAt = Math.max(
         lastProgress,
         dropsBetween(lastProgress, now).at(-1)?.end ?? 0,
+        roomWaitEndedAt(sessionId) ?? 0,
       );
       const stall = stalls.get(sessionId);
       const same = stall?.progressAt === progressAt ? stall : undefined;

@@ -2,14 +2,16 @@ import { homeFolder } from "@instrument-org/workspace/test-copy";
 import path from "node:path";
 
 /**
- * The Chromium browsers whose own files import reads: each one's name and
- * where it keeps its profiles on each system. A browser not listed here, or
+ * The browsers whose own files import reads: each one's name and where it
+ * keeps its profiles on each system. A browser not listed here, or
  * with no folder on the system the app runs on, has no direct way in; its
  * bookmarks come from an export file.
  */
-export interface ChromiumBrowser {
+export interface ImportableBrowser {
   /** What the system calls it as the default browser, on any system, lowercase. */
   appNames: readonly string[];
+  /** Whose files it keeps, which says how they are read. */
+  family: "chromium" | "safari";
   id: string;
   /** Its desktop entry on Linux, for its icon. */
   linuxDesktopId?: string;
@@ -17,7 +19,7 @@ export interface ChromiumBrowser {
   linuxFolder?: string;
   /** Its app's bundle identifier on a Mac. */
   macBundleId: string;
-  /** Its data folder under `~/Library/Application Support` on a Mac. */
+  /** Its data folder under `~/Library` on a Mac. */
   macFolder: string;
   name: string;
   /**
@@ -29,84 +31,100 @@ export interface ChromiumBrowser {
   windowsFolder?: string;
 }
 
-export const CHROMIUM_BROWSERS = [
+export const IMPORTABLE_BROWSERS = [
   {
     appNames: ["google chrome", "chrome"],
+    family: "chromium",
     id: "chrome",
     linuxDesktopId: "google-chrome.desktop",
     linuxFolder: "google-chrome",
     macBundleId: "com.google.Chrome",
-    macFolder: "Google/Chrome",
+    macFolder: "Application Support/Google/Chrome",
     name: "Chrome",
     windowsExe: "Google/Chrome/Application/chrome.exe",
     windowsFolder: "Google/Chrome/User Data",
   },
   {
     appNames: ["brave browser", "brave"],
+    family: "chromium",
     id: "brave",
     linuxDesktopId: "brave-browser.desktop",
     linuxFolder: "BraveSoftware/Brave-Browser",
     macBundleId: "com.brave.Browser",
-    macFolder: "BraveSoftware/Brave-Browser",
+    macFolder: "Application Support/BraveSoftware/Brave-Browser",
     name: "Brave",
     windowsExe: "BraveSoftware/Brave-Browser/Application/brave.exe",
     windowsFolder: "BraveSoftware/Brave-Browser/User Data",
   },
   {
     appNames: ["microsoft edge"],
+    family: "chromium",
     id: "edge",
     linuxDesktopId: "microsoft-edge.desktop",
     linuxFolder: "microsoft-edge",
     macBundleId: "com.microsoft.edgemac",
-    macFolder: "Microsoft Edge",
+    macFolder: "Application Support/Microsoft Edge",
     name: "Microsoft Edge",
     windowsExe: "Microsoft/Edge/Application/msedge.exe",
     windowsFolder: "Microsoft/Edge/User Data",
   },
   {
     appNames: ["arc"],
+    family: "chromium",
     id: "arc",
     macBundleId: "company.thebrowser.Browser",
-    macFolder: "Arc/User Data",
+    macFolder: "Application Support/Arc/User Data",
     name: "Arc",
   },
   {
     appNames: ["dia"],
+    family: "chromium",
     id: "dia",
     macBundleId: "company.thebrowser.dia",
-    macFolder: "Dia/User Data",
+    macFolder: "Application Support/Dia/User Data",
     name: "Dia",
   },
   {
     appNames: ["vivaldi"],
+    family: "chromium",
     id: "vivaldi",
     linuxDesktopId: "vivaldi-stable.desktop",
     linuxFolder: "vivaldi",
     macBundleId: "com.vivaldi.Vivaldi",
-    macFolder: "Vivaldi",
+    macFolder: "Application Support/Vivaldi",
     name: "Vivaldi",
     windowsExe: "Vivaldi/Application/vivaldi.exe",
     windowsFolder: "Vivaldi/User Data",
   },
   {
     appNames: ["helium"],
+    family: "chromium",
     id: "helium",
     macBundleId: "net.imput.helium",
-    macFolder: "net.imput.helium",
+    macFolder: "Application Support/net.imput.helium",
     name: "Helium",
   },
   {
     appNames: ["chromium"],
+    family: "chromium",
     id: "chromium",
     linuxDesktopId: "chromium.desktop",
     linuxFolder: "chromium",
     macBundleId: "org.chromium.Chromium",
-    macFolder: "Chromium",
+    macFolder: "Application Support/Chromium",
     name: "Chromium",
     windowsExe: "Chromium/Application/chrome.exe",
     windowsFolder: "Chromium/User Data",
   },
-] as const satisfies readonly ChromiumBrowser[];
+  {
+    appNames: ["safari"],
+    family: "safari",
+    id: "safari",
+    macBundleId: "com.apple.Safari",
+    macFolder: "Safari",
+    name: "Safari",
+  },
+] as const satisfies readonly ImportableBrowser[];
 
 /** The system a data folder is looked up for, this one by default. */
 export interface System {
@@ -120,7 +138,7 @@ export interface System {
  * copy's stand-in home folder in a test copy.
  */
 export function dataFolder(
-  browser: ChromiumBrowser,
+  browser: ImportableBrowser,
   system: System = {
     env: process.env,
     home: homeFolder(),
@@ -133,7 +151,6 @@ export function dataFolder(
       home,
       // oxlint-disable-next-line studio/no-os-words -- a path on a Mac, never shown
       "Library",
-      "Application Support",
       browser.macFolder,
     );
   }

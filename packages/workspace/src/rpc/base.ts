@@ -17,6 +17,7 @@ export interface WorkspaceRPCContext {
 }
 
 const ORPC_ERRORS = {
+  FILE_NOT_FOUND: {},
   FILE_SYSTEM_ERROR: {},
   GATEWAY_FETCH_ERROR: {},
   INVALID_INPUT: {},
@@ -53,6 +54,9 @@ export function toORPCError(
     case "gateway-parse-error":
     case "workspace-parse-error": {
       return orpcErrors.PARSE_ERROR(options);
+    }
+    case "workspace-file-not-found-error": {
+      return orpcErrors.FILE_NOT_FOUND(options);
     }
     case "workspace-filesystem-error": {
       return orpcErrors.FILE_SYSTEM_ERROR(options);

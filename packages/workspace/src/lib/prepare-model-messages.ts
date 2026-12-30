@@ -72,6 +72,7 @@ import { measureImage } from "./render-image";
 import { searchesAsOurOwn } from "./searches-as-our-own";
 import { sanitizeModelText } from "./sanitize-model-text";
 import { sessionBaseline } from "./session-baseline";
+import { withoutLateWords } from "./transcript/late-replies";
 import { splitMultipartToolResults } from "./split-multipart-tool-results";
 import { whileSummarizing } from "./while-summarizing";
 import { markRepeatSearchSources } from "./repeat-search-sources";
@@ -581,8 +582,8 @@ export async function prepareModelMessages({
   const refusedMedia = standingRefusals(messages);
   const modelHere = modelAsRefused(model, messages);
 
-  const storedNonContextMessages = messages.filter(
-    (message) => message.role !== "session-context",
+  const storedNonContextMessages = withoutLateWords(
+    messages.filter((message) => message.role !== "session-context"),
   );
 
   // Recorded before anything is measured or reset, so the transcript says the

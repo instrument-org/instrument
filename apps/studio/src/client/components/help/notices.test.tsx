@@ -4,6 +4,17 @@ import { expect, it, vi } from "vitest";
 
 import { NoticeToasts } from "./notices";
 
+const DISK_NOTICE = {
+  action: { label: "Manage Storage", url: "ms-settings:storagesense" },
+  ask: { label: "Find what’s taking up space", prompt: "Find it." },
+  body: "820 MB of 223 GB is free.",
+  id: "disk-nearly-full-1",
+  kind: "disk",
+  seen: false,
+  severity: "important",
+  title: "Your C: drive is almost full",
+};
+
 const NOTICE = {
   body: "Sign in again to keep using it.",
   id: "account:1",
@@ -14,6 +25,7 @@ const NOTICE = {
 };
 
 const spies = vi.hoisted(() => ({
+  ask: vi.fn(),
   claimToast: vi.fn<() => Promise<boolean>>(),
   warning: vi.fn(),
 }));
@@ -26,7 +38,7 @@ vi.mock("@/client/lib/toast", () => ({
   }),
 }));
 vi.mock("@/client/components/window/context", () => ({
-  useWindow: () => ({ openScreen: vi.fn() }),
+  useWindow: () => ({ ask: spies.ask, openScreen: vi.fn() }),
 }));
 vi.mock("@/client/components/window/tab-groups", () => ({
   useTabGroupActions: () => ({ revealChat: vi.fn() }),
@@ -79,4 +91,28 @@ it.each([
     await Promise.resolve();
   });
   expect(spies.warning).toHaveBeenCalledTimes(toasts);
+});
+
+it("offers the agent's help from the toast of a disk nearly full", async () => {
+  vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  spies.warning.mockClear();
+  spies.claimToast.mockResolvedValue(true);
+  const { queryClient } = renderWithProviders(<NoticeToasts />);
+  act(() => {
+    queryClient.setQueryData(["notices"], [DISK_NOTICE]);
+  });
+  await waitFor(() => {
+    expect(spies.warning).toHaveBeenCalledWith(
+      DISK_NOTICE.title,
+      expect.objectContaining({
+        action: expect.objectContaining({ label: DISK_NOTICE.ask.label }),
+      }),
+    );
+  });
+  // The options the toast was given, of which the action is ours.
+  const options = spies.warning.mock.calls.at(-1)?.[1] as {
+    action: { onClick: () => void };
+  };
+  options.action.onClick();
+  expect(spies.ask).toHaveBeenCalledWith(DISK_NOTICE.ask.prompt);
 });

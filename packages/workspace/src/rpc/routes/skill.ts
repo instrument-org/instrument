@@ -1,5 +1,6 @@
 import { stripInlineMarkdown } from "@instrument-org/shared/strip-markdown";
 import { eventIterator } from "@orpc/server";
+import fs from "node:fs/promises";
 import { z } from "zod";
 
 import { chatSkills } from "../../lib/chat/chat-skills";
@@ -24,6 +25,7 @@ import { changesTo } from "../../lib/live-changes";
 import { base } from "../base";
 import { publisher } from "../publisher";
 import { workspacePlaces } from "../../lib/workspace-places";
+import { getWorkspaceSkillsDir } from "../../lib/workspace-skills-dir";
 
 const SkillSourceSchema = z.enum(SKILL_SOURCE_KINDS);
 
@@ -175,9 +177,27 @@ const loadFolder = base
     return { loaded: true };
   });
 
+/**
+ * The workspace's own Skills folder, for the person to open. Made when it is
+ * not there yet, so what opens is a folder to add a skill to; never the
+ * workspace folder above it, which may be one that is missing.
+ */
+const folder = base.output(z.object({ path: z.string() })).handler(async () => {
+  const dir = getWorkspaceSkillsDir();
+  await fs.mkdir(dir).catch((error: unknown) => {
+    if (
+      !(error instanceof Error && "code" in error && error.code === "EEXIST")
+    ) {
+      throw error;
+    }
+  });
+  return { path: dir };
+});
+
 export const skill = {
   broken,
   events: { changed },
+  folder,
   list,
   loadFolder,
   skippedFolders,

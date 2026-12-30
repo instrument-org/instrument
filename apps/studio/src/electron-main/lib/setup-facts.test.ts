@@ -1,4 +1,4 @@
-import { type SetupFacts } from "@/shared/setup";
+import { type LostFolder, type SetupFacts } from "@/shared/setup";
 import { describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -13,9 +13,8 @@ const mocks = vi.hoisted(() => ({
     path: "/home/casey/Documents/Instrument",
     pinned: false,
   })),
-  lost: undefined as string | undefined,
+  lost: undefined as LostFolder | undefined,
   placed: false,
-  testedBefore: true,
   read: undefined as (() => SetupFacts) | undefined,
   settle: undefined as (() => Promise<void>) | undefined,
 }));
@@ -32,6 +31,9 @@ vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
 }));
 vi.mock("@/electron-main/lib/mac-native", () => ({
   notificationStatus: () => Promise.resolve({ status: "not-asked" }),
+}));
+vi.mock("@/electron-main/lib/workspace-folder-check", () => ({
+  cloudServiceHere: () => "dropbox",
 }));
 vi.mock("@/electron-main/lib/workspace-run", () => ({
   getWorkspaceRun: () =>
@@ -50,9 +52,6 @@ vi.mock("@instrument-org/workspace/launch", async (importOriginal) => ({
   >()),
   readRegistry: () => ({ workspaces: [] }),
   chatsOnThisComputer: () => 1,
-}));
-vi.mock("@/electron-main/lib/tested-before", () => ({
-  workspaceTestedBefore: () => mocks.testedBefore,
 }));
 vi.mock("@/electron-main/lib/setup-state", () => ({
   provideSetupFacts: (source: {
@@ -85,8 +84,7 @@ vi.mock("@/electron-main/rpc/publisher", () => ({
   },
 }));
 
-const { noteRecordsLookedOnce, refreshSetupFacts, startSetupFacts } =
-  await import("./setup-facts");
+const { refreshSetupFacts, startSetupFacts } = await import("./setup-facts");
 
 function read() {
   if (!mocks.read) {
@@ -110,18 +108,20 @@ describe("setup's facts", () => {
         "isCheckingPlan": false,
         "lostFolder": null,
         "notificationsAskable": false,
-        "testedBefore": false,
       }
     `);
     expect(mocks.getResolvedWorkspace).not.toHaveBeenCalled();
   });
 
-  it("say where a lost folder was", () => {
-    mocks.lost = "/home/casey/Documents/Instrument";
+  it("say where a lost folder was, and what syncs it", () => {
+    mocks.lost = {
+      path: "/home/casey/Documents/Instrument",
+      reason: "syncing",
+    };
     refreshSetupFacts();
     expect(read()).toMatchObject({
       hasWorkspace: false,
-      lostFolder: "/home/casey/Documents/Instrument",
+      lostFolder: { ...mocks.lost, cloudService: "dropbox" },
     });
   });
 
@@ -133,30 +133,7 @@ describe("setup's facts", () => {
       hasChats: true,
       hasWorkspace: true,
       lostFolder: null,
-      testedBefore: true,
     });
-  });
-
-  it("ask whether a tester used the workspace again until the copier has brought its chats in", () => {
-    mocks.placed = true;
-    mocks.getResolvedWorkspace.mockReturnValue({
-      id: "other",
-      machineDir: "/data/machine/other",
-      path: "/home/casey/Documents/Other",
-      pinned: false,
-    });
-    mocks.testedBefore = false;
-    refreshSetupFacts();
-    expect(read().testedBefore).toBe(false);
-
-    // The first look brings in a chat a beta started.
-    mocks.testedBefore = true;
-    noteRecordsLookedOnce();
-    expect(read().testedBefore).toBe(true);
-
-    mocks.testedBefore = false;
-    refreshSetupFacts();
-    expect(read().testedBefore).toBe(true);
   });
 
   it.each([

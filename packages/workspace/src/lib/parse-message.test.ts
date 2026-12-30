@@ -239,3 +239,16 @@ describe("a card's buttons", () => {
     });
   });
 });
+
+describe("a link in the body", () => {
+  const body = "See [the menu](https://example.com/menu_(new)).";
+
+  it.each([
+    ["message: Slack message", body],
+    ["message: email", body],
+    ["message: text", "See the menu (https://example.com/menu_(new))."],
+    ["message: post\nvia: X", "See the menu (https://example.com/menu_(new))."],
+  ])("is read for where %j goes", (header, read) => {
+    expect(parseMessage(`---\n${header}\n---\n${body}`).body).toBe(read);
+  });
+});

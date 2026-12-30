@@ -1,3 +1,4 @@
+import { useCloudWaitTitle } from "@/client/hooks/use-cloud-wait";
 import { displayLocale } from "@/client/lib/display-locale";
 import { openProjectDetails } from "@/client/atoms/project-details-modal";
 import { FieldKeys } from "@/client/components/field-keys";
@@ -185,6 +186,7 @@ export function ProjectsPage({
  * little closer and open out once, slowly, as the page appears.
  */
 function NoProjects() {
+  const cloudWait = useCloudWaitTitle();
   return (
     <div className="mt-7 flex flex-col items-center rounded-2xl bg-black/2 px-6 pt-10 pb-11 dark:bg-white/3">
       <div
@@ -211,9 +213,13 @@ function NoProjects() {
           />
         </HintTile>
       </div>
-      <p className="text-sm font-medium text-foreground/80">No projects yet</p>
+      <p className="text-sm font-medium text-foreground/80">
+        {cloudWait ?? "No projects yet"}
+      </p>
       <p className="mt-1.5 text-center text-[13px] leading-6 text-muted-foreground/70">
-        Use projects to keep chats, files, and instructions in one place.
+        {cloudWait === undefined
+          ? "Use projects to keep chats, files, and instructions in one place."
+          : "Your projects show up here when they’re ready."}
       </p>
     </div>
   );

@@ -10,6 +10,20 @@ import type { FinderEntry } from "../schemas/finder-entry";
  */
 export interface HostFiles {
   /**
+   * The folder the person chooses in the system's own panel, or null when
+   * they cancel. macOS opens a folder it guards to the app for good once the
+   * person chooses it there. The panel opens at `startingAt`, with `message`
+   * above its list and `buttonLabel` on its button, on the window `window`
+   * names by its `webContents` id, or the one in front with none. Absent
+   * where no app is behind the workspace.
+   */
+  chooseFolder?: (asked: {
+    buttonLabel: string;
+    message: string;
+    startingAt: string;
+    window?: number;
+  }) => Promise<null | string>;
+  /**
    * What the system's file manager calls each drive at `roots` (`C:\`), by
    * its root, for the Files sidebar's Locations: "Local Disk (C:)" on
    * Windows. Answers within a moment with what it knows, so the sidebar never

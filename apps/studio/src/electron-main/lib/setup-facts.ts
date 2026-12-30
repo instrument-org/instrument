@@ -11,12 +11,12 @@ import {
   notificationStatus,
 } from "@/electron-main/lib/mac-native";
 import { getNetworkStatus } from "@/electron-main/lib/network-status";
+import { cloudServiceHere } from "@/electron-main/lib/workspace-folder-check";
 import { getWorkspaceRun } from "@/electron-main/lib/workspace-run";
 import {
   chatsOnThisComputer,
   readRegistry,
 } from "@instrument-org/workspace/launch";
-import { workspaceTestedBefore } from "@/electron-main/lib/tested-before";
 import { createSetupAccountAnswers } from "@/electron-main/lib/setup-account-answers";
 import {
   noteNotificationStatus,
@@ -129,13 +129,15 @@ function readSetupFacts(): SetupFacts {
   // Before the folder step places it: no folder, so nothing in one.
   const run = getWorkspaceRun();
   if (run.kind === "unplaced") {
+    const cloudService = run.lost && cloudServiceHere(run.lost.path);
     return {
       ...account,
       folderSettled: false,
       hasChats: false,
       hasWorkspace: false,
-      lostFolder: run.lost ?? null,
-      testedBefore: false,
+      lostFolder: run.lost
+        ? { ...run.lost, ...(cloudService && { cloudService }) }
+        : null,
     };
   }
   const { workspace } = run;
@@ -146,45 +148,7 @@ function readSetupFacts(): SetupFacts {
     hasChats: chatsOnThisComputer(getUserDataDir(), workspace.path) > 0,
     hasWorkspace: true,
     lostFolder: null,
-    testedBefore: testedBefore(workspace),
   };
-}
-
-/**
- * Whether a tester used the workspace, kept once read per workspace: no
- * chat a process starts changes the answer, and the facts are read again on
- * every sign-in change. A no is kept only once the records copier has
- * looked at the workspace folder, before which the local copy can lack
- * every chat.
- */
-const testedBeforeByPath = new Map<string, boolean>();
-let recordsLookedOnce = false;
-
-/** Says the records copier has looked at the workspace folder once, and reads the facts again. */
-export function noteRecordsLookedOnce(): void {
-  if (recordsLookedOnce) {
-    return;
-  }
-  recordsLookedOnce = true;
-  testedBeforeByPath.clear();
-  refreshSetupFacts();
-}
-
-function testedBefore(workspace: {
-  machineDir: string;
-  path: string;
-}): boolean {
-  let answer = testedBeforeByPath.get(workspace.path);
-  if (answer === undefined) {
-    answer = workspaceTestedBefore({
-      machineDir: workspace.machineDir,
-      workspacePath: workspace.path,
-    });
-    if (answer || recordsLookedOnce) {
-      testedBeforeByPath.set(workspace.path, answer);
-    }
-  }
-  return answer;
 }
 
 /**

@@ -27,7 +27,11 @@ import { z } from "zod";
 import { AppScriptsSchema, scriptedApp } from "../../lib/mac-apps/app-scripts";
 import { macAppNamed } from "../../lib/mac-apps/bundled-apps";
 import { type RunResult } from "../../lib/mac-apps/backend";
+import * as callList from "../../lib/mac-apps/call-list";
+import * as mailAttachments from "../../lib/mac-apps/mail-attachments";
 import * as messagesHistory from "../../lib/mac-apps/messages-history";
+import * as safari from "../../lib/mac-apps/safari-library";
+import * as voiceMemos from "../../lib/mac-apps/voice-memos-library";
 import { MUSIC_SCRIPTS } from "../../lib/mac-apps/music-app";
 import { MAIL_SCRIPTS, NOTES_SCRIPTS } from "../../lib/mac-apps/scripts";
 import { createMacAppServer } from "../../lib/mac-apps/server";
@@ -106,6 +110,7 @@ const StoreSchema = z.object({
   contacts: z
     .array(z.record(z.string(), z.unknown()))
     .default(() => structuredClone(SEED_CONTACTS)),
+  deleted: z.array(z.string()).default([]),
   events: z.array(z.record(z.string(), z.unknown())).default([]),
   favorites: z.array(z.string()).default([]),
   imported: z.array(z.object({ file: z.string(), id: z.string() })).default([]),
@@ -183,9 +188,10 @@ function sinceLast(weekday: number): number {
  * The Photos library: a few photos from the last weeks, each with the words
  * Photos' search finds it by, the caption and keywords the person gave it,
  * and the file a copy of it is made from; then the files imported into it.
+ * The dog in the park is a burst: the best one, a near copy and a blurry one.
  */
 function photosLibrary() {
-  const { favorites, imported } = readStore();
+  const { deleted, favorites, imported } = readStore();
   const photo = (
     id: string,
     taken: Date,
@@ -216,7 +222,21 @@ function photosLibrary() {
       daysAgo(1, 18, 40),
       "IMG_4417.HEIC",
       "dog park grass",
-      "image.png",
+      "dog.jpg",
+    ),
+    photo(
+      "D41D",
+      daysAgo(1, 18, 40),
+      "IMG_4418.HEIC",
+      "dog park grass",
+      "dog-near.jpg",
+    ),
+    photo(
+      "D41E",
+      daysAgo(1, 18, 40),
+      "IMG_4419.HEIC",
+      "dog park grass",
+      "dog-blurred.jpg",
     ),
     photo(
       "9B2E",
@@ -250,8 +270,19 @@ function photosLibrary() {
         "image.png",
       ),
     ),
-  ];
+  ].filter((each) => !deleted.includes(each.id));
 }
+
+/** What sorting says of the library's photos, by the start of their ids. */
+const JUDGED: Record<string, object> = {
+  "71F0": { score: 0.41 },
+  "9B2E": { score: 0.12, utility: true },
+  // A photo that means something and scores low, as a dark one does.
+  C3A8: { dark: true, score: -0.12 },
+  D41C: { best: true, group: 1, score: 0.63 },
+  D41D: { best: false, group: 1, score: 0.55 },
+  D41E: { blurry: true, score: -0.31 },
+};
 
 /** The albums: two smart ones, then the person's own from the store. */
 function photosAlbums() {
@@ -355,6 +386,21 @@ function photosChange(args: string[]): RunResult {
         );
       });
     }
+    case "delete-photos": {
+      const library = new Set(photosLibrary().map((each) => each.id));
+      return changeStore((store) => {
+        const deleted = ids.filter((id) => library.has(id));
+        store.deleted.push(...deleted);
+        return ok(
+          JSON.stringify({
+            declined: false,
+            deleted,
+            kept: [],
+            missing: ids.filter((id) => !library.has(id)),
+          }),
+        );
+      });
+    }
     default: {
       const favorite = flag(args, "favorite") !== "false";
       return changeStore((store) => {
@@ -378,7 +424,7 @@ function parseDate(text: string, endOfDay = false): number {
   return text.includes("T") || !endOfDay ? day.getTime() : day.getTime() + DAY;
 }
 
-/** What the helper prints for Photos' `photos` and `export`. */
+/** What the helper prints for Photos' `photos`, `sort-photos` and `export`. */
 function photosAnswer(args: string[]): string {
   const ids = flag(args, "ids")?.split(",");
   const from = flag(args, "from");
@@ -424,6 +470,19 @@ function photosAnswer(args: string[]): string {
       }),
     );
   }
+  if (args[0] === "sort-photos") {
+    return JSON.stringify(
+      picked.map((each) => ({
+        bytes: 2_400_000,
+        date: each.date,
+        favorite: each.favorite,
+        file: each.file,
+        id: each.id,
+        score: null,
+        ...JUDGED[each.id.split("/")[0] ?? ""],
+      })),
+    );
+  }
   const limit = Number(flag(args, "limit") ?? 50);
   return JSON.stringify(
     picked
@@ -439,6 +498,7 @@ function helperAnswer(args: string[]): string {
       return JSON.stringify(photosAlbums());
     }
     case "photos":
+    case "sort-photos":
     case "export": {
       return photosAnswer(args);
     }
@@ -904,8 +964,38 @@ const MAIL_MESSAGE = [
   "CAF1x=review@mail.example.com",
 ].join(US);
 
+/** That message's attachments: a file Mail has yet to download, and a picture in its text. */
+const MAIL_ATTACHMENTS = [
+  {
+    bytes:
+      "1. Checkout page, Priya\n2. Search results, Omar\n3. Empty states, Lena\n",
+    downloaded: false,
+    id: "2",
+    name: "Review agenda.txt",
+  },
+  { bytes: "png", downloaded: true, id: "1.2", name: "image001.png" },
+];
+
+/** Saves the message's attachments as Mail does, each at the path it is given. */
+function savedAttachments([, count = "", ...values]: string[]): RunResult {
+  const ids = values.slice(0, Number(count));
+  const paths = values.slice(Number(count) + 1);
+  return ok(
+    ids
+      .map((id, i) => {
+        const attachment = MAIL_ATTACHMENTS.find((each) => each.id === id);
+        if (!attachment) {
+          return "missing";
+        }
+        writeFileSync(paths[i] ?? "", attachment.bytes);
+        return ["saved", attachment.name].join(US);
+      })
+      .join("\u001e"),
+  );
+}
+
 /** What one of Mail's scripts would print: one message in the inbox, which every call finds. */
-function mailAnswer(script: string): RunResult {
+function mailAnswer(script: string, values: string[]): RunResult {
   switch (script) {
     case MAIL_SCRIPTS.accounts: {
       return ok(["iCloud", "me@example.com", "true"].join(US));
@@ -925,10 +1015,18 @@ function mailAnswer(script: string): RunResult {
           MAIL_MESSAGE,
           "me@example.com",
           "",
-          "",
+          MAIL_ATTACHMENTS.map((each) =>
+            [each.id, each.name, each.bytes.length, each.downloaded].join(
+              "\u001c",
+            ),
+          ).join("\u001d"),
+          "content",
           "Does Thursday at 2 work for the design review?",
         ].join(US),
       );
+    }
+    case MAIL_SCRIPTS.saveAttachments: {
+      return savedAttachments(values);
     }
     case MAIL_SCRIPTS.reply: {
       return ok(["Re: Design review Thursday?", "sam@example.com"].join(US));
@@ -1074,11 +1172,26 @@ const PHOTOS_CHANGES = new Set([
   "remove-from-album",
   "import",
   "set-favorite",
+  "delete-photos",
 ]);
 
 const server = createMacAppServer(app, {
-  messagesDatabase: "/nonexistent/chat.db",
+  callHistoryDatabase: path.join(
+    path.dirname(stateFile),
+    "CallHistoryDB/CallHistory.storedata",
+  ),
+  callList,
+  mailAttachments,
+  mailSource: () => import("../../lib/mac-apps/mail-source"),
+  messagesDatabase: path.join(
+    path.dirname(stateFile),
+    "Library/Messages/chat.db",
+  ),
+  safari,
+  safariFolder: path.join(path.dirname(stateFile), "Safari"),
   messagesHistory,
+  voiceMemos,
+  voiceMemosRecordings: path.join(path.dirname(stateFile), "Recordings"),
   helper: (args) => {
     logged({ helper: args });
     return Promise.resolve(
@@ -1125,7 +1238,7 @@ const server = createMacAppServer(app, {
       app.server === "apple-music"
         ? musicAnswer(script, values)
         : app.server === "apple-mail"
-          ? mailAnswer(script)
+          ? mailAnswer(script, values)
           : app.server === "shortcuts"
             ? shortcutsAnswer(script, values)
             : notesAnswer(script, values),

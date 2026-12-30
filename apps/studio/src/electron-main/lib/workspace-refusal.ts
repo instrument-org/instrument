@@ -62,9 +62,8 @@ const RETRY_WAIT_MS = 200;
  * One pinned for the process is the pin's to place, and is made where it
  * isn't; one whose record is there but can't be read is lost like any
  * other, which the launch refuses to start on (`setup-environment.ts`),
- * since a pinned run has no setup to find it again. One in the app's own data whose folder is there but holds no
- * workspace yet (one new there, or one with 1.x tasks or settings 1.x left
- * at userData's root) opens.
+ * since a pinned run has no setup to find it again. One in the app's own data
+ * whose folder is there but holds no workspace yet opens.
  */
 export function inspectWorkspaceFolder({
   userDataDir,
@@ -88,12 +87,6 @@ export function inspectWorkspaceFolder({
   const inAppData = pathWithin(workspace.path, userDataDir);
   const folder = statCode(workspace.path);
   if (folder !== undefined) {
-    if (
-      inAppData &&
-      fs.existsSync(path.join(userDataDir, "preferences.json"))
-    ) {
-      return undefined;
-    }
     return folder === "ENOENT" && notArrived(workspace.path)
       ? { kind: "lost", reason: "syncing" }
       : lostFor(folder);

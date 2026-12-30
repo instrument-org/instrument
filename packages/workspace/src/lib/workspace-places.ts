@@ -3,14 +3,12 @@ import type { KnownFolder } from "../types";
 import type { DeviceId } from "./records/device-id";
 import type { StartValues } from "./workspace-host/protocol";
 
-import { TASKS_DIR_NAME } from "../constants";
 import {
   type AbsolutePath,
   AbsolutePathSchema,
   type WorkspaceDir,
   WorkspaceDirSchema,
 } from "../schemas/paths";
-import { absolutePathJoin } from "./absolute-path-join";
 import { localRecordsLayout } from "./local-records/local-layout";
 import { workspaceLayout } from "./workspace-layout";
 import { WorkspaceNotStartedError } from "./workspace-not-started-error";
@@ -103,14 +101,6 @@ export type WorkspacePlaces = Readonly<{
    */
   chatsDir: AbsolutePath;
   systemSkillsDir: AbsolutePath;
-  /**
-   * Where 1.x kept its tasks, `tasks/` under the root: names a new chat
-   * stays clear of, since a build that converts them (3.1.17 and before)
-   * makes a chat of each under its own. Absent for a workspace in a folder the person
-   * picked, which no 1.x build kept and whose top level is theirs, and
-   * wherever nothing 1.x made is opened (evals, scripts).
-   */
-  legacyTasksDir?: AbsolutePath;
   /**
    * The system's temp folders, which the agent writes with no card. Absent,
    * they are the system's own (`/tmp`, `/var/tmp` and `os.tmpdir()`). A test
@@ -223,9 +213,6 @@ export function workspacePlacesOf(
     directoryIconsDir: optionalPath(values.directoryIconsDir),
     documentReader: values.documentReader,
     knownFolders: values.knownFolders,
-    legacyTasksDir: values.legacyTasks
-      ? absolutePathJoin(rootDir, TASKS_DIR_NAME)
-      : undefined,
     macAppsServer: values.macAppsServer,
     macHelperBinPath: optionalPath(values.macHelperBinPath),
     mxcExecPath: optionalPath(values.mxcExecPath),

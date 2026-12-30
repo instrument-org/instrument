@@ -823,7 +823,8 @@ export class SimulatedComputer {
     await this.#inApp(async (records) => {
       const release = await records.refuse(chat);
       try {
-        await trashRecords(chat, this.#client, () =>
+        const trashing = { copier: this.#client, machineDir: this.#machineDir };
+        await trashRecords(chat, trashing, () =>
           fs.promises.rename(
             this.chatDir(chat),
             path.join(this.trashDir, chat),
@@ -843,6 +844,7 @@ export class SimulatedComputer {
         chat,
         chatsDir: this.layout.chatsDir,
         copier: this.#client,
+        machineDir: this.#machineDir,
         moveBack: () =>
           fs.promises.rename(
             path.join(this.trashDir, chat),

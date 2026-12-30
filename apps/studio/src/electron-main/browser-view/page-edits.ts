@@ -28,6 +28,7 @@ export function isPersonEdit(
 
 /** Marks a tab's page as holding something a person entered, until it loads another document. */
 export function notePersonEdit(record: GuestRecord, from: "frame" | "page") {
+  record.editedAt = Date.now();
   if (record.edited) {
     return;
   }
@@ -66,13 +67,37 @@ export function isEdited(contents: WebContents | null | undefined) {
 }
 
 /**
+ * When a person last put something into the page that a restart may not bring
+ * back: entered it, or sent the form the page came of, which is fetched again
+ * without it. Plain fields usually come back with the tab's history, but a
+ * form a script draws does not, nor any page whose state is too large to save
+ * or whose person keeps no history, and nothing tells those apart.
+ */
+export function lastPutIn(
+  contents: WebContents | null | undefined,
+): number | undefined {
+  const record = contents ? guests.get(contents.id) : undefined;
+  if (!record) {
+    return undefined;
+  }
+  const sentAt =
+    record.pageForm && record.usedByPerson
+      ? record.mainDocument?.committedAt
+      : undefined;
+  const editedAt = record.edited ? record.editedAt : undefined;
+  return editedAt === undefined || sentAt === undefined
+    ? (editedAt ?? sentAt)
+    : Math.max(editedAt, sentAt);
+}
+
+/**
  * Takes what a guest's preload says was entered into its page or a frame of
  * it, typed, pasted or put back by the browser as the page came back.
  */
 export function listenForPageEdits() {
   ipcMain.on(PAGE_EDIT_CHANNEL, (event) => {
     const record = guests.get(event.sender.id);
-    if (!record || record.edited) {
+    if (!record) {
       return;
     }
     const targetId = record.entry?.targetId;

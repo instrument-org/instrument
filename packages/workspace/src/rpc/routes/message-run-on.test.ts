@@ -9,6 +9,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { onAgentNews } from "../../lib/agent-news";
 import { ChatReads } from "../../lib/chat-reads";
 import { getChatInfo } from "../../lib/chat-info";
+import { chatComputer, setChatComputer } from "../../lib/chat-settings";
 import { ChatWrites } from "../../lib/chat-writes";
 import { markChatUnread } from "../../lib/chat/chats";
 import { makeDraftFolder } from "../../lib/drafts/draft-folder";
@@ -209,6 +210,7 @@ it("sends to the computer the chat's turn is on, and refuses one for a third", a
       { context: context() },
     );
   await send("Sort the receipts.", { device: DEVICE_B });
+  (await setChatComputer(chatId, null))._unsafeUnwrap();
 
   await send("And the letters.");
   await expect(send("And the photos.", { device: DEVICE_C })).rejects.toThrow(
@@ -216,6 +218,8 @@ it("sends to the computer the chat's turn is on, and refuses one for a third", a
   );
   await send("And the photos.", { device: DEVICE_B });
 
+  // Neither is a pick, so the box goes back to this computer after.
+  expect(await chatComputer(chatId)).toBeNull();
   expect(reached.models).toBe(0);
   const asks = (
     await ChatReads.deviceAsks({ chatId, sessionId })

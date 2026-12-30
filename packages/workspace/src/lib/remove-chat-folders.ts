@@ -110,7 +110,8 @@ export interface RemovalPlace extends WorkPlace {
     | {
         /** Answers once the copier has done all it had begun with the chat. */
         lookAt(chat: string): Promise<unknown>;
-        removeForGood(chat: string): Promise<Removed>;
+        /** With `toTrash`, puts in the local copy first what only the workspace folder has of the chat. */
+        removeForGood(chat: string, toTrash: boolean): Promise<Removed>;
       }
     | undefined;
   doneLeavingOut(name: string): void;
@@ -166,6 +167,7 @@ export async function removeFolders(
     if (toTrash) {
       await fs.promises.writeFile(path.join(removing, TO_TRASH), "");
     }
+    const goesToTrash = await pathExists(absolutePathJoin(removing, TO_TRASH));
     place.leaveOut(name);
     if (chat.success && place.copier) {
       let doesStay: boolean | undefined = false;
@@ -178,7 +180,7 @@ export async function removeFolders(
       }
       const removed = doesStay
         ? "changed"
-        : await place.copier.removeForGood(name);
+        : await place.copier.removeForGood(name, goesToTrash);
       if (removed === "changed") {
         await fs.promises.rm(removing, { force: true, recursive: true });
         place.doneLeavingOut(name);
@@ -189,7 +191,6 @@ export async function removeFolders(
     }
     const records = AbsolutePathSchema.parse(path.join(place.chatsDir, name));
     const leaving = absolutePathJoin(removing, RECORDS);
-    const goesToTrash = await pathExists(absolutePathJoin(removing, TO_TRASH));
     await noteWorkFolder(name, goesToTrash, place);
     const sessions = unique([
       ...(await sessionsIn(records)),

@@ -29,7 +29,6 @@ import { scheduledChatsQuitStops } from "@/electron-main/schedules/start-schedul
 import { is } from "@electron-toolkit/utils";
 import { type DeviceId } from "@instrument-org/workspace/device";
 import { STOP_AGENTS_FOR_QUIT_MS } from "@instrument-org/workspace/programs";
-import { isOldShape } from "@instrument-org/workspace/launch";
 import { upgradeWorkspace } from "@instrument-org/workspace/upgrade";
 import { installFileChecks } from "@instrument-org/workspace/workspace-files";
 import { installReporter } from "@instrument-org/workspace/workspace-host-main";
@@ -95,7 +94,7 @@ import {
   startWindowHostPorts,
 } from "./window-host-ports";
 import { stopDictationEngine } from "@/electron-main/dictation/dictation-here";
-import { noteRecordsLookedOnce } from "./setup-facts";
+import { refreshSetupFacts } from "./setup-facts";
 import { quitExitCode } from "./relaunch";
 import { startBackgroundWork } from "./start-background-work";
 import { postToHost } from "./tell-host";
@@ -141,16 +140,10 @@ let opened:
  * host wait for the run (`expectHostRuns`). Asked again after a start that
  * failed, it does again only what that start left undone, with a host
  * started afresh where the last one stopped for good.
- *
- * A workspace as 1.x or a 2.0 beta left it (`isOldShape`) is opened with
- * none of what changes a folder at launch: no drafts moved in, no upgrades
- * and no Getting started, whose project would go in `Projects/`, a name a
- * disk that ignores case also gives a 1.x `projects/`.
  */
 export async function createWorkspaceActor(deviceId: DeviceId) {
   const rootDir = getWorkspaceFolder();
 
-  // Only the app's own data ever held 1.x tasks.
   const inAppData = workspaceInAppData();
   const startValues = () => appStartValues({ deviceId, inAppData, rootDir });
   const startedAfresh =
@@ -181,10 +174,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   }
 
   noteLaunchStartedOver();
-  const leftAlone = isOldShape(rootDir);
-  if (!leftAlone) {
-    moveDraftsIn(rootDir);
-  }
+  moveDraftsIn(rootDir);
 
   // Before anything opens a chat or a synced store: the workspace's records
   // are read and written in the local copy, which the copier keeps in step
@@ -193,26 +183,24 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   setMainPlace({ copier: recordsCopier, device: deviceId, rootDir });
   // What setup reads of the chats waits on the copier's first look, before
   // which a first launch's local copy has none of them.
-  void recordsCopier.lookedOnce().then(noteRecordsLookedOnce);
+  void recordsCopier.lookedOnce().then(refreshSetupFacts);
 
   // Its first run starts once main's records copier and place are set,
   // which the workspace reaches through main.
   const started = timeBootStep("startHostRuns", () => runs.startRuns());
-  if (!leftAlone) {
-    // In the background: they wait for the copier's first look, and a quit
-    // asks about one with work while it runs. Each step is idempotent, so a
-    // run that ends under one has them made again on the next, and a quit
-    // taken back has them made again now.
-    void againOnceQuitWithdrawn((quitUnderWay) =>
-      againOnNextRun(() =>
-        upgradeWorkspace({
-          ...launchUpgrades(deviceId, rootDir, recordsCopier),
-          quitUnderWay,
-        }),
-      ),
-    ).catch(captureServerException);
-    startGettingStarted({ device: deviceId, records: recordsCopier });
-  }
+  // In the background: they wait for the copier's first look, and a quit
+  // asks about one with work while it runs. Each step is idempotent, so a
+  // run that ends under one has them made again on the next, and a quit
+  // taken back has them made again now.
+  void againOnceQuitWithdrawn((quitUnderWay) =>
+    againOnNextRun(() =>
+      upgradeWorkspace({
+        ...launchUpgrades(deviceId, rootDir, recordsCopier),
+        quitUnderWay,
+      }),
+    ),
+  ).catch(captureServerException);
+  startGettingStarted({ device: deviceId, records: recordsCopier });
   recordInstalledUpdate();
   // What another device writes is looked for by the workspace whenever a
   // window comes forward and every minute while one is in front.

@@ -19,6 +19,7 @@ import {
 import { TypedError } from "../errors";
 import { updateJsonRecord } from "../json-record-file";
 import { type Asker } from "../chat/asks";
+import { type AppleAppFolder, appleAppFoldersIn } from "./ask-target";
 import { forgetChatLocation, resetLocationPermissions } from "./location";
 import {
   PERMISSIONS_UNREAD,
@@ -350,6 +351,12 @@ export interface Rule {
    */
   appData?: true;
   /**
+   * Set for the folder of an Apple app whose tools read it, closed to every
+   * chat whatever the person's rules say: they connect the app instead, and
+   * disconnecting it is what shuts chats out.
+   */
+  appleApp?: AppleAppFolder;
+  /**
    * Set beside `appData` for a workspace's `.instrument/`, which sits in a
    * folder of the person's: a folder holding it is asked for like any other.
    */
@@ -473,10 +480,33 @@ export function rulesFor({
   }
   return {
     home,
-    rules,
+    rules: withoutRulesInAppleApps(rules),
     dangerouslyAllowEveryFolder: settings.dangerouslyAllowEveryFolder,
     ...(given === undefined && { unread: true }),
   };
+}
+
+/**
+ * The rules without any that would open part of an Apple app's folder closed
+ * to chats, by the path it names or where that really leads: a rule deeper
+ * in the folder would otherwise decide there. A file the person sent stays
+ * open, alone.
+ */
+function withoutRulesInAppleApps(rules: Rule[]): Rule[] {
+  const closed = rules
+    .filter((rule) => rule.appleApp)
+    .flatMap((rule) => [rule.path, realHostPath(rule.path)]);
+  if (closed.length === 0) {
+    return rules;
+  }
+  return rules.filter(
+    (rule) =>
+      rule.appleApp ||
+      rule.file ||
+      ![rule.path, realHostPath(rule.path)].some((named) =>
+        closed.some((folder) => hostPathWithin(folder, named) !== null),
+      ),
+  );
 }
 
 /**
@@ -491,13 +521,23 @@ function ruleHolds(rule: Rule, hostPath: string): boolean {
   return !rule.dotEntries || within.startsWith("/.");
 }
 
-/** The startup places and built-in places in one home folder. */
+/** The startup places, Apple's apps' folders and built-in places in one home folder. */
 function placeRules(home: string, settings: PermissionSettings): Rule[] {
   const rules: Rule[] = startupPaths(home).map((startup) => ({
     level: "never",
     path: startup,
     source: "system",
   }));
+  if (process.platform === "darwin") {
+    for (const { app, path: folder } of appleAppFoldersIn(home)) {
+      rules.push({
+        appleApp: app,
+        level: "never",
+        path: folder,
+        source: "system",
+      });
+    }
+  }
   for (const place of placePaths(home)) {
     const level =
       place.id === "output"

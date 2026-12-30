@@ -44,6 +44,7 @@ import {
 import { type StopNotice } from "../schemas/stop-notice";
 import { type StopReason } from "./execute-tool-call";
 import { STOP_FAILSAFE_MS } from "../lib/chat/stop-failsafe";
+import { holdSavesForRoom, letSavesFail } from "../lib/room-wait";
 
 export type SessionMachineParentEvent = {
   type: "session.done";
@@ -674,6 +675,12 @@ export const sessionMachine = setup({
         },
 
         Running: {
+          entry: ({ context }) => {
+            holdSavesForRoom(context.sessionId);
+          },
+          exit: ({ context }) => {
+            letSavesFail(context.sessionId);
+          },
           on: {
             sendWhenDone: {
               actions: [

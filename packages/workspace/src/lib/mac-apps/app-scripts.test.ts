@@ -10,7 +10,11 @@ import {
   type ScriptLanguage,
   systemBackend,
 } from "./backend";
+import * as callList from "./call-list";
+import * as safari from "./safari-library";
+import * as mailAttachments from "./mail-attachments";
 import * as messagesHistory from "./messages-history";
+import * as voiceMemos from "./voice-memos-library";
 import { macosRefusalIn } from "./refusal";
 import { createMacAppServer } from "./server";
 
@@ -28,8 +32,16 @@ function recording(answer: RunResult) {
     values: string[];
   }[] = [];
   const backend: MacAppBackend = {
+    callHistoryDatabase: "/nonexistent/CallHistory.storedata",
+    callList,
+    safari,
+    safariFolder: "/nonexistent/Safari",
+    mailAttachments,
+    mailSource: () => import("./mail-source"),
     messagesDatabase: "/nonexistent/chat.db",
     messagesHistory,
+    voiceMemos,
+    voiceMemosRecordings: "/nonexistent/Recordings",
     script: (script, values, _signal, language) => {
       runs.push({ language, script, values });
       return Promise.resolve(answer);

@@ -7,12 +7,14 @@ import {
   PopoverTrigger,
 } from "@/client/components/ui/popover";
 import { useRelativeTime } from "@/client/hooks/use-relative-time";
+import { isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import {
   CLOUD_SERVICE_NAMES,
   type CloudService,
 } from "@instrument-org/workspace/client";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/ArrowsClockwise";
+import { CloudIcon } from "@phosphor-icons/react/Cloud";
 import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
 import { PauseCircleIcon } from "@phosphor-icons/react/PauseCircle";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
@@ -25,6 +27,15 @@ const recordsSync = () =>
 type Sync = NonNullable<
   Awaited<ReturnType<NonNullable<ReturnType<typeof recordsSync>["queryFn"]>>>
 >;
+
+/**
+ * Whether the app can tell that the sync service has files it hasn't brought
+ * to this computer yet: only macOS marks one, so anywhere else a folder in
+ * the middle of a sync reads the same as one that is all here.
+ */
+function knowsWhatIsMissing(): boolean {
+  return isMacOS();
+}
 
 /**
  * How this computer's copy of the workspace's chats and settings stands
@@ -113,6 +124,14 @@ function SyncLine({ name, sync }: { name?: string; sync: Sync }) {
   if (sync.downloads > 0 || sync.toSend > 0) {
     return <Status icon={<SyncingIcon />} title="Syncing…" />;
   }
+  if (!knowsWhatIsMissing()) {
+    return (
+      <Status
+        icon={<CloudIcon className="size-4 text-muted-foreground" />}
+        title={`Syncs with ${name ?? "a cloud service"}`}
+      />
+    );
+  }
   return (
     <Status
       icon={
@@ -181,20 +200,24 @@ function SyncDetails({ name, sync }: { name?: string; sync: Sync }) {
         </ul>
       )}
       <dl>
-        <DetailRow
-          label="Chats"
-          value={
-            sync.arriving.length > 0
-              ? `${(total - sync.arriving.length).toLocaleString(displayLocale)} of ${total.toLocaleString(displayLocale)} synced`
-              : "All synced"
-          }
-        />
-        <DetailRow
-          label={name ? `Files in ${name}` : "Files in the cloud"}
-          value={
-            sync.downloads > 0 ? `${sync.downloads} downloading` : "All here"
-          }
-        />
+        {(sync.arriving.length > 0 || knowsWhatIsMissing()) && (
+          <DetailRow
+            label="Chats"
+            value={
+              sync.arriving.length > 0
+                ? `${(total - sync.arriving.length).toLocaleString(displayLocale)} of ${total.toLocaleString(displayLocale)} synced`
+                : "All synced"
+            }
+          />
+        )}
+        {(sync.downloads > 0 || knowsWhatIsMissing()) && (
+          <DetailRow
+            label={name ? `Files in ${name}` : "Files in the cloud"}
+            value={
+              sync.downloads > 0 ? `${sync.downloads} downloading` : "All here"
+            }
+          />
+        )}
         <DetailRow
           label="Changes from this computer"
           value={sync.toSend > 0 ? `${sync.toSend} waiting` : "All sent"}

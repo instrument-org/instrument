@@ -4,7 +4,9 @@ import { isMacOS, osConventions } from "@/client/lib/utils";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { type LostFolder, type LostReason } from "@/shared/setup";
+import { signInNameOf } from "@/shared/icloud-file";
 import { APP_NAME } from "@instrument-org/shared";
+import { CLOUD_SERVICE_NAMES } from "@instrument-org/workspace/client";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { useNetworkStatus } from "@/client/hooks/use-network-status";
@@ -15,11 +17,13 @@ import { SetupFooter, SetupPage } from "../kit/setup-page";
 import { PackedFolder } from "../folder-illustration";
 
 /**
- * Whether `path` is in iCloud Drive, where its path alone says so. A folder
- * kept in iCloud through Desktop and Documents has no such path, and is
- * said as kept online.
+ * Whether `path` is in the Mac's own iCloud Drive folder, for the reasons
+ * only a Mac gives: a folder kept in the cloud by name only, and one macOS
+ * refuses, whose switch in System Settings is iCloud Drive's only there. A
+ * folder kept in iCloud through Desktop and Documents has no such path, and
+ * is said as kept online.
  */
-function inICloudDrive(path: string): boolean {
+function inMacICloudDrive(path: string): boolean {
   return path.includes("/Library/Mobile Documents/");
 }
 
@@ -30,7 +34,7 @@ const SYNCING_RECHECK_MS = 3000;
 function QuietLink({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <Button
-      className="mx-auto mt-3 h-9 px-3 text-sm"
+      className="mt-3 h-9 self-center px-3 text-sm"
       onClick={onClick}
       variant="ghost-muted"
     >
@@ -40,13 +44,16 @@ function QuietLink({ label, onClick }: { label: string; onClick: () => void }) {
 }
 
 /**
- * The folder step when the launch couldn't open the workspace's folder:
+ * The folder step when the workspace's folder couldn't be opened, by the
+ * launch or, still syncing, as it was picked:
  * what happened to it, said for the reason (`LostReason`), and the one
  * thing to do about it. A folder kept in the cloud is downloaded as soon
  * as the page shows, and opens by itself once it is back; one that is
  * there but can't be read now opens again with Continue, and one not
  * arrived yet in a synced folder is waited for, asked after every few
- * seconds, and said not to have synced once it has waited long enough. Finding the
+ * seconds, and said not to have synced once it has waited long enough, with
+ * a button that opens it as a new Instrument folder for someone who took its
+ * `.instrument/` out. Finding the
  * folder somewhere else, or starting over in a new one, goes back to the
  * ordinary folder step (`onFind`, `onStartOver`).
  */
@@ -55,6 +62,7 @@ export function LostFolderPage({
   lost,
   onFind,
   onOpen,
+  onOpenAnyway,
   onStartOver,
 }: {
   /**
@@ -68,16 +76,22 @@ export function LostFolderPage({
   onFind: () => void;
   /** Opens the folder, now that it can be read. */
   onOpen: () => Promise<void>;
+  /** Opens a folder still syncing as it is, with a new record. */
+  onOpenAnyway: () => void;
   onStartOver: () => void;
 }) {
   const [reason, setReason] = useState<LostReason>(lost.reason);
+  // The folder is there and only its record isn't, as main last found it.
+  const [isFolderHere, setFolderHere] = useState(false);
   // A Continue that tried again and still couldn't open the folder, so the
   // page shows the press did something.
   const [stillFailing, setStillFailing] = useState(false);
   const [reaching, setReaching] = useState(
     lost.reason === "cloud" && autoReach,
   );
-  const iCloud = inICloudDrive(lost.path);
+  const iCloud = inMacICloudDrive(lost.path);
+  const service = lost.cloudService === "other" ? undefined : lost.cloudService;
+  const serviceName = service && CLOUD_SERVICE_NAMES[service];
   const keptIn = iCloud ? "in iCloud" : "online";
   const { computerKind } = osConventions();
 
@@ -114,7 +128,8 @@ export function LostFolderPage({
     const reached = await rpcClient.workspaces.reachLost.call();
     if (reached.kind === "ready") {
       await onOpen();
-    } else if (reached.reason !== "syncing") {
+    } else {
+      setFolderHere(reached.isFolderHere);
       setReason(reached.reason);
     }
   });
@@ -122,11 +137,13 @@ export function LostFolderPage({
     if (reason !== "syncing") {
       return;
     }
-    const timer = setInterval(() => {
+    const ask = () => {
       askWhileSyncing().catch((error: unknown) => {
         toast.error(`Couldn’t open your ${APP_NAME} folder`, { cause: error });
       });
-    }, SYNCING_RECHECK_MS);
+    };
+    ask();
+    const timer = setInterval(ask, SYNCING_RECHECK_MS);
     return () => {
       clearInterval(timer);
     };
@@ -170,8 +187,8 @@ export function LostFolderPage({
         hero={<PackedFolder />}
         subtitle={
           isLate
-            ? `Check that this ${computerKind} is online${iCloud ? " and signed in to iCloud" : ""}. The folder opens here when it’s ready.`
-            : `It’s still syncing${iCloud ? " from iCloud Drive" : ""} and opens here when it’s ready.`
+            ? `Check that this ${computerKind} is online${service ? ` and signed in to ${signInNameOf(service)}` : ""}. The folder opens here when it’s ready.`
+            : `It’s still syncing${serviceName ? ` from ${serviceName}` : ""} and opens here when it’s ready.`
         }
         title={
           isLate
@@ -184,10 +201,18 @@ export function LostFolderPage({
           {!isLate && (
             <div className="mt-6 flex items-center justify-center gap-2 text-sm text-muted-foreground">
               <Spinner className="size-4" />
-              {iCloud ? "Waiting for iCloud Drive" : "Waiting"}
+              {serviceName ? `Waiting for ${serviceName}` : "Waiting"}
             </div>
           )}
-          <QuietLink label="Use a different folder…" onClick={onStartOver} />
+          <div className="flex flex-wrap justify-center gap-2">
+            {/* Not before it is late: opening a folder that is only slow to
+                arrive shows none of its chats, and its new record meets the
+                real one as a conflict. */}
+            {isLate && isFolderHere && (
+              <QuietLink label="Open anyway" onClick={onOpenAnyway} />
+            )}
+            <QuietLink label="Use a different folder…" onClick={onStartOver} />
+          </div>
         </div>
       </SetupPage>
     );

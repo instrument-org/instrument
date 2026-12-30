@@ -19,6 +19,18 @@ vi.mock("./chat-list-query", async (importOriginal) => ({
   }),
 }));
 
+// The cloud service the page's projects may still arrive from, or none.
+const cloudWait = vi.hoisted(() => ({ service: null as null | string }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {},
+    {
+      query: (route) =>
+        route === "workspaces.live.cloudWait" ? cloudWait.service : undefined,
+    },
+  ),
+}));
+
 const TRAVEL: Project = {
   color: "#0f9d6e",
   created: new Date(1),
@@ -58,6 +70,7 @@ function chat(id: string, project: string, at: Date, archived = false): Chat {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 11, 3, 15, 0));
+  cloudWait.service = null;
   listed.chats = [
     chat("lisbon", "travel", new Date(2026, 11, 3, 10, 31)),
     chat("porto", "travel", new Date(2026, 10, 20)),
@@ -177,4 +190,13 @@ it("offers a new project when there are none", async () => {
   `);
   await userEvent.click(page.getByRole("button", { name: "New Project" }));
   expect(newProject).toHaveBeenCalled();
+});
+
+it("says it is waiting for the cloud service while projects may still arrive", async () => {
+  cloudWait.service = "icloud-drive";
+  await show([]);
+  await expect
+    .element(page.getByText("Waiting for iCloud Drive"))
+    .toBeVisible();
+  expect(page.getByText("No projects yet").query()).toBeNull();
 });

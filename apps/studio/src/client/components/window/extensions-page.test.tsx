@@ -1,11 +1,16 @@
 import { renderWithProviders } from "@/tests/render";
-import { type BrowserExtension } from "@/shared/browser-extensions";
-import { fireEvent, screen } from "@testing-library/react";
+import {
+  type BrowserExtension,
+  type ExtensionElsewhere,
+} from "@/shared/browser-extensions";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ExtensionsPage } from "./extensions-page";
 
-const { setAdBlockingPinned, setPinned } = vi.hoisted(() => ({
+const { add, elsewhere, setAdBlockingPinned, setPinned } = vi.hoisted(() => ({
+  add: vi.fn((_input: unknown) => null),
+  elsewhere: { extensions: [] as ExtensionElsewhere[] },
   setAdBlockingPinned: vi.fn(),
   setPinned: vi.fn(),
 }));
@@ -33,6 +38,16 @@ vi.mock("./browser-extensions", async (importOriginal) => ({
   ExtensionIcon: () => null,
   useBrowserExtensions: () => [PASSWORDS],
   useExtensionActions: () => ({ setPinned }),
+  useExtensionsElsewhere: () => elsewhere.extensions,
+}));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {},
+    {
+      mutate: (route, input) =>
+        route === "browserExtensions.add" ? add(input) : undefined,
+    },
+  ),
 }));
 vi.mock("./ad-blocking", () => ({
   useAdBlocking: () => ({
@@ -54,5 +69,22 @@ describe("ExtensionsPage", () => {
     expect(setAdBlockingPinned).toHaveBeenCalledWith(false);
     fireEvent.click(screen.getByRole("button", { name: "Pin" }));
     expect(setPinned).toHaveBeenCalledWith(PASSWORDS, true);
+  });
+
+  it("adds an extension that is on another computer from its row there, and has no such rows without one", async () => {
+    elsewhere.extensions = [{ icon: null, id: "clipper", name: "Clipper" }];
+    const { unmount } = renderWithProviders(<ExtensionsPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Add Clipper" }));
+    await waitFor(() => {
+      expect(add).toHaveBeenCalledWith({ id: "clipper" });
+    });
+    unmount();
+
+    elsewhere.extensions = [];
+    renderWithProviders(<ExtensionsPage />);
+    expect(
+      screen.queryByRole("heading", { name: "On your other computers" }),
+    ).toBeNull();
   });
 });

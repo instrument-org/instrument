@@ -25,8 +25,9 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { listFolder } from "../chat/folder-look";
 import { accountCanWrite } from "./account-can-write";
+import { appleAppFolderOf } from "./ask-target";
 import { closedNote, folderAsk, ruleRefusal, rulesFs } from "./rules-fs";
-import { type Rule, type Rules, rulesFor } from "./rules";
+import { permissionSettingsOf, type Rule, type Rules, rulesFor } from "./rules";
 
 vi.mock(import("../chat/folder-look"), () => ({ listFolder: vi.fn() }));
 
@@ -421,6 +422,74 @@ it("checks a hard link's source as a change, since writing the link writes it", 
   await expect(fs.link("/repo/notes.md", "/repo/n")).resolves.toBeUndefined();
 });
 
+describe("a folder copied or moved onto another", () => {
+  /** A home where `Documents/Taxes` and hidden entries of `Documents` are closed. */
+  const setUp = (backup: string[]) => {
+    const home = homeWith("Documents", "Backup");
+    const files = ["Documents/Taxes/2025.txt", "Documents/plan.txt"];
+    for (const file of [...files, ...backup]) {
+      const full = nodePath.join(home, file);
+      mkdirSync(nodePath.dirname(full), { recursive: true });
+      nodeFs.writeFileSync(full, file);
+    }
+    const documents = nodePath.join(home, "Documents");
+    const fs = rulesFs({
+      delegate: new ReadWriteFs({ root: home }),
+      hostRoot: home,
+      rules: {
+        dangerouslyAllowEveryFolder: false,
+        home,
+        rules: [
+          { level: "allow", path: home, source: "folder" },
+          {
+            level: "never",
+            path: nodePath.join(documents, "Taxes"),
+            source: "place",
+          },
+          {
+            level: "never",
+            path: nodePath.join(home, "New", "Taxes"),
+            source: "place",
+          },
+          { dotEntries: true, level: "ask", path: documents, source: "place" },
+        ],
+      },
+      spell: (hostPath) => hostPath,
+    });
+    const read = (file: string) =>
+      nodeFs.existsSync(nodePath.join(home, file))
+        ? nodeFs.readFileSync(nodePath.join(home, file), "utf8")
+        : undefined;
+    return { fs, read };
+  };
+
+  it.each([
+    ["a closed folder there", "Backup/Taxes/2025.txt", "/Documents"],
+    ["a closed folder not made yet", "Backup/Taxes/2025.txt", "/New"],
+    ["a hidden entry closed there", "Backup/.env", "/Documents"],
+  ])("is refused whole when it would land in %s", async (_, file, target) => {
+    const { fs, read } = setUp(["Backup/plan.txt", file]);
+    await expect(fs.cp("/Backup", target, { recursive: true })).rejects.toThrow(
+      /EACCES/,
+    );
+    expect(read("Documents/Taxes/2025.txt")).toBe("Documents/Taxes/2025.txt");
+    expect(read("Documents/plan.txt")).toBe("Documents/plan.txt");
+    expect(read("Documents/.env")).toBeUndefined();
+    if (target === "/New") {
+      await expect(fs.mv("/Backup", target)).rejects.toThrow(/EACCES/);
+      expect(read("New/Taxes/2025.txt")).toBeUndefined();
+    }
+  });
+
+  it("goes through when nothing in it lands in a closed place", async () => {
+    const { fs, read } = setUp(["Backup/plan.txt", "Backup/old/Taxes/a.txt"]);
+    await fs.cp("/Backup", "/Documents", { recursive: true });
+    expect(read("Documents/plan.txt")).toBe("Backup/plan.txt");
+    expect(read("Documents/old/Taxes/a.txt")).toBe("Backup/old/Taxes/a.txt");
+    expect(read("Documents/Taxes/2025.txt")).toBe("Documents/Taxes/2025.txt");
+  });
+});
+
 it("says why each kind of closed path is closed", () => {
   const rules: [string, Rule | undefined][] = [
     [
@@ -428,6 +497,15 @@ it("says why each kind of closed path is closed", () => {
       { denied: true, level: "never", path: "/h/D", source: "grant" },
     ],
     ["read-only", { level: "readOnly", path: "/h/S", source: "system" }],
+    [
+      "an Apple app's",
+      {
+        appleApp: appleAppFolderOf("/h/Library/Messages"),
+        level: "never",
+        path: "/h/Library/Messages",
+        source: "system",
+      },
+    ],
     ["runs at login", { level: "never", path: "/h/.zshrc", source: "system" }],
     [
       "closed in Settings",
@@ -448,6 +526,7 @@ it("says why each kind of closed path is closed", () => {
     ),
   ).toMatchInlineSnapshot(`
     {
+      "an Apple app's": "/h/x is in the folder Messages keeps its data in, which no command reads or changes, whatever the person's settings; don't look for another way in. The Messages app is the way to what is in it: \`instrument app tools apple-messages\` lists what it can do, and \`connect_app\` asks the person to connect it where it isn't connected. For a file in there the app can't give you, ask the person to attach it.",
       "closed in Settings": "/h/x is marked Not allowed in Settings › Permissions. Only they can change that setting. Don't look for another way in.",
       "not now": "/h/x: the person said not now to this folder in this chat. Don't look for another way in.",
       "read-only": "/h/x is read-only. Copy what you need out of it and change the copy.",
@@ -455,6 +534,23 @@ it("says why each kind of closed path is closed", () => {
     }
   `);
 });
+
+it.runIf(process.platform === "darwin")(
+  "puts up no card for the folder Messages keeps its history in",
+  () => {
+    const home = homeWith("Library");
+    mkdirSync(nodePath.join(home, "Library", "Messages"));
+    const asked = folderAsk({
+      hostPath: nodePath.join(home, "Library", "Messages"),
+      rules: rulesFor({ home, settings: permissionSettingsOf({}) }),
+      shown: (hostPath) => hostPath,
+    });
+    expect(asked).toMatchObject({
+      refusal: expect.stringContaining("app tools apple-messages"),
+      why: "Chats can only read this through Messages in Apps.",
+    });
+  },
+);
 
 // A word the shell expanded wrongly can leave the backslashes that kept its
 // quoted characters literal in a path. The person reads that spelling as

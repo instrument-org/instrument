@@ -17,6 +17,11 @@ const MacosRefusalSchema = z.object({
   /** The app macOS refused, by its bundle id. */
   bundleId: z.string().min(1),
   /**
+   * The folder macOS refused, for an app whose files are read in place of
+   * the app: the person opens it from a card for the folder.
+   */
+  folder: z.string().min(1).optional(),
+  /**
    * `denied`: macOS said no (the privacy setting is off, or Automation was
    * refused). `timed-out`: an Apple Event waited until it timed out, which is
    * what one does while macOS's own prompt for the app is up.

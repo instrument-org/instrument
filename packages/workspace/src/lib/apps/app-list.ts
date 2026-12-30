@@ -22,6 +22,7 @@ import {
   catalogEntryForApp,
   catalogKeyHelp,
   isListedAddress,
+  appBundleFor,
   isPackageInDirectory,
 } from "./catalog";
 import { directoryKeyWay } from "./catalog-setups";
@@ -42,7 +43,11 @@ import {
 } from "./elsewhere";
 import { findAppIcon, pictureVersion } from "./icon";
 import { appIconUrl } from "./icon-address";
-import { connectionsAsMacosSays } from "./mac-app";
+import {
+  connectingAsksMacos,
+  connectionsAsMacosSays,
+  macAppFoldersToChoose,
+} from "./mac-app";
 import { type AppManifest } from "./manifest";
 import { describeLocalLaunch } from "./mcp/local-server";
 import { type AppOffer, appOffers } from "./offers";
@@ -168,6 +173,10 @@ const AppConnectionItemSchema = z.discriminatedUnion("type", [
     type: z.literal("mcp"),
   }),
   AppListItemBaseSchema.extend({
+    /** Whether connecting it has the person choose the app's folder in the Mac's own panel. */
+    asksForFolder: z.boolean(),
+    /** Whether connecting it has macOS ask the person, so a failure is macOS refusing. */
+    asksMacos: z.boolean(),
     authKind: z.enum(["env", "keys", "none"]),
     /** One of the Mac's own apps, on the server the app ships for it: nothing to install. */
     bundled: z.boolean(),
@@ -311,6 +320,11 @@ export const AppListSchema = z.object({
    * Their service's page and the card asking for them show them.
    */
   commandLines: z.array(AppListItemSchema),
+  /**
+   * The Mac's own apps, by their slugs in the directory, set up or not, that
+   * connecting has the person choose the folder of in the Mac's own panel.
+   */
+  foldersToChoose: z.array(z.string()),
   invalid: z.array(z.object({ message: z.string(), slug: z.string() })),
   /** What the removed apps whose account was known were called, by slug: "Mercury · Northwind". */
   removed: z.record(z.string(), z.string()),
@@ -383,6 +397,7 @@ export async function readAppList(apps: WorkspaceAppsConfig): Promise<AppList> {
     macIconStyle: apps.macIconStyle?.(),
   };
   const nextColor = nextIconColor(looks.values());
+  const foldersToChoose = await macAppFoldersToChoose();
   const items = await Promise.all(
     [...present, ...ways].map(async (app) => {
       const connection = connections[app.slug];
@@ -470,6 +485,10 @@ export async function readAppList(apps: WorkspaceAppsConfig): Promise<AppList> {
         case "mcp-local": {
           return {
             ...listed,
+            asksForFolder:
+              manifest.runtime === "bundled" &&
+              foldersToChoose.includes(manifest.package),
+            asksMacos: connectingAsksMacos(manifest),
             authKind: manifest.auth.kind,
             bundled: manifest.runtime === "bundled",
             endpoint: manifest.package,
@@ -477,10 +496,13 @@ export async function readAppList(apps: WorkspaceAppsConfig): Promise<AppList> {
             inDirectory:
               manifest.runtime === "app" ||
               manifest.runtime === "bundled" ||
-              isPackageInDirectory({
-                package: manifest.package,
-                runtime: manifest.runtime,
-              }),
+              (manifest.runtime === "bundle"
+                ? manifest.macApp !== undefined &&
+                  appBundleFor(manifest.macApp) !== undefined
+                : isPackageInDirectory({
+                    package: manifest.package,
+                    runtime: manifest.runtime,
+                  })),
             ...keyHelpFor(app.slug, manifest),
             runs: describeLocalLaunch(manifest, app.name),
             type: manifest.type,
@@ -547,6 +569,7 @@ export async function readAppList(apps: WorkspaceAppsConfig): Promise<AppList> {
       present.filter((app) => !isCommandLine(app)).flatMap(itemOf),
     ),
     commandLines: present.filter(isCommandLine).flatMap(itemOf),
+    foldersToChoose,
     invalid,
     removed: Object.fromEntries(
       [...(await removedApps())].map(([slug, { account, name }]) => [

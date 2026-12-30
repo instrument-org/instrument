@@ -14,17 +14,14 @@ import { newDeviceId } from "../../src/lib/records/device-id";
 /** The places of a workspace in `rootDir`, for a script that starts none. */
 export function createStubPlaces({
   overrides,
-  tasksDir,
-  rootDir = path.dirname(tasksDir),
+  rootDir,
 }: {
   // For the parts a script actually exercises. The defaults below point at
   // paths that need only be well-formed, not real.
   overrides?: Partial<WorkspacePlaces>;
-  rootDir?: string;
-  tasksDir: string;
+  rootDir: string;
 }): WorkspacePlaces {
   const absoluteRootDir = path.resolve(rootDir);
-  const absoluteTasksDir = path.resolve(tasksDir);
   const layout = workspaceLayout(absoluteRootDir);
 
   return {
@@ -41,7 +38,6 @@ export function createStubPlaces({
       path.join(absoluteRootDir, "system-skills"),
     ),
     chatsDir: AbsolutePathSchema.parse(layout.chatsDir),
-    legacyTasksDir: WorkspaceDirSchema.parse(absoluteTasksDir),
     uvBinPath: AbsolutePathSchema.parse("/usr/bin/uv"),
     // In a home folder's data folder, apart from the machine folder, where a
     // launch settles them.

@@ -68,6 +68,7 @@ import {
   CloudFolderRow,
   CommandLineRow,
   ConnectionsDialog,
+  hasSiteToSignInTo,
   siteSignInHome,
   WebsiteRow,
 } from "@/client/components/window/app-ways-in";
@@ -102,6 +103,7 @@ import {
 import { useExtensionActions } from "@/client/components/window/browser-extensions";
 import {
   ConnectControls,
+  CHOOSE_FOLDER_COPY,
   localServerLine,
   macAppAccessLine,
 } from "@/client/components/window/connect-controls";
@@ -148,7 +150,13 @@ import {
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { withoutWww, APP_NAME_SLUG } from "@instrument-org/shared";
 import { useAtom, useAtomValue, useStore } from "jotai";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { useAppTest } from "@/client/components/window/use-app-test";
 
 /**
@@ -265,6 +273,7 @@ export function AppFront({
   const service = app?.service ?? serviceOf ?? slug;
   const entry = catalog.data?.find((candidate) => candidate.slug === service);
   const cloudFolders = useCloudFolders(service);
+  const siteSignIns = useSiteSignIns();
   // Added as a Chrome extension (a password manager): what the page stands
   // on is the extension in this browser, not an app of the workspace.
   const extensionWay = app === undefined ? entry?.extension : undefined;
@@ -469,6 +478,21 @@ export function AppFront({
   const unnamed = accounts.filter(
     (each) => !isNewAccount(each) && accountWords(each, accounts).isUnnamed,
   );
+  // Until the site beside a direct connection is signed in to, it opens from
+  // the menu, and the foot of the rows offers the sign-in.
+  const opensSites = Boolean(browser) && entry?.desktopAppOnly !== true;
+  const isOpenInMenu =
+    opensSites && isRow && app !== undefined && hasSiteToSignInTo(app);
+  const withoutSite = opensSites
+    ? settled.filter((each) => {
+        const signIn = siteSignIns.get(each.slug);
+        return (
+          each.connectedHere &&
+          hasSiteToSignInTo(each) &&
+          (signIn === undefined || signIn.adopted === true)
+        );
+      })
+    : [];
   // What a chip for the page names: the service where it has several accounts.
   const mention = { name, slug: isSeveral ? service : slug };
   // Its further connections, where its own is drawn another way than as a
@@ -543,9 +567,13 @@ export function AppFront({
                       (app?.type === "cli" ||
                       (app?.type === "mcp-local" && app.inApp)
                         ? (entry?.domain ?? "")
-                        : app
-                          ? app.endpoint
-                          : "")),
+                        : // A server that is a download has its file's address.
+                          app?.type === "mcp-local" &&
+                            app.endpoint.startsWith("https://")
+                          ? (entry?.domain ?? new URL(app.endpoint).host)
+                          : app
+                            ? app.endpoint
+                            : "")),
                 isOnlyAccount ? "Connected" : "",
               ]
                 .filter((part) => part !== "")
@@ -553,9 +581,9 @@ export function AppFront({
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {/* The site is a site whether or not the app is connected, so
-              the way to it is always here, except for an AI, whose sign-in
-              is the way there. */}
+            {/* Shown whether or not the app is connected, but for an AI,
+              whose sign-in is the way to its site, and a direct connection
+              whose site is not signed in to, where it is in the menu. */}
             {/* An extension's site is not where it is used: Open is its
               desktop app, where it has one this browser can reach. */}
             {extensionWay !== undefined ? (
@@ -571,7 +599,7 @@ export function AppFront({
                   Open {addedExtension.desktopApp.name}
                 </Button>
               ) : null
-            ) : isSeveral ? null : macApp !== undefined ||
+            ) : isSeveral || isOpenInMenu ? null : macApp !== undefined ||
               (home &&
                 browser &&
                 entry?.desktopAppOnly !== true &&
@@ -591,6 +619,11 @@ export function AppFront({
               <AppMenuButton
                 app={app}
                 name={name}
+                opens={
+                  isOpenInMenu
+                    ? { label: `Open ${name}`, run: openHome }
+                    : undefined
+                }
                 scope={isOnlyAccount ? "all" : "page"}
                 {...(onLastRemoved && { onRemoved: onLastRemoved })}
               />
@@ -644,6 +677,7 @@ export function AppFront({
               app={app}
               cloudFolders={cloudFolders}
               entry={entry}
+              foldersToChoose={list.data?.foldersToChoose ?? []}
               isConnectingHere={isConnecting}
               name={name}
               slug={slug}
@@ -715,8 +749,14 @@ export function AppFront({
               ),
             )}
             {command?.type === "cli" ? <CommandLineRow app={command} /> : null}
-            {offered.length > 0 || takesAnother ? (
+            {withoutSite.length > 0 || offered.length > 0 || takesAnother ? (
               <AddRows>
+                <SiteSignInRow
+                  accounts={withoutSite}
+                  isSeveral={isSeveral}
+                  name={name}
+                  unnamed={unnamed}
+                />
                 {offered.map((offer) => (
                   <AddConnectionRow
                     accounts={settled}
@@ -763,6 +803,7 @@ export function AppFront({
               app={each}
               cloudFolders={[]}
               entry={entry}
+              foldersToChoose={list.data?.foldersToChoose ?? []}
               isConnectingHere={false}
               key={each.slug}
               name={title}
@@ -1024,6 +1065,9 @@ function AppAccountRow({
   );
   const addedSignIn = useAddedSignIn(app, name);
   const site = useSiteSignIn({ askedIn: undefined, name, slug: app.slug });
+  // Until the site beside a direct connection is signed in to, Open is in
+  // the menu.
+  const isOpenInMenu = hasSiteToSignInTo(app);
   const signInsWaiting = useAtomValue(signInsWaitingAtom);
   // A sign-in under way, wherever it was pressed, shows on the row.
   const waiting = [app, ...app.ways].find(
@@ -1073,7 +1117,25 @@ function AppAccountRow({
         startsIn={signsIn === app ? due : undefined}
       />
     ) : isOnSite ? (
-      <ConnectControls kind="web" name={name} primary={false} slug={app.slug} />
+      <>
+        <Button onClick={site.cancel} size="sm" variant="ghost-muted">
+          Cancel
+        </Button>
+        {site.isOnScreen ? null : (
+          <Button onClick={site.open} size="sm" variant="ghost-muted">
+            Show page
+          </Button>
+        )}
+        <Button
+          className="text-foreground"
+          disabled={site.isDonePending}
+          onClick={site.done}
+          size="sm"
+          variant="outline"
+        >
+          {SITE_SIGN_IN_WORDS.done}
+        </Button>
+      </>
     ) : mends !== undefined && need === "test" ? (
       <Button
         className="text-foreground"
@@ -1101,7 +1163,7 @@ function AppAccountRow({
             : "Replace key"}
         </Button>
       )
-    ) : onOpen ? (
+    ) : onOpen && !isOpenInMenu ? (
       <Button
         className="text-foreground"
         onClick={onOpen}
@@ -1137,6 +1199,11 @@ function AppAccountRow({
               app={app}
               name={title}
               onConnections={hasWaysIn(app) ? showConnections : undefined}
+              opens={
+                onOpen && isOpenInMenu
+                  ? { label: `Open ${name}`, run: onOpen }
+                  : undefined
+              }
               scope="account"
               {...(onRemoved && { onRemoved })}
             />
@@ -1303,6 +1370,102 @@ function AddConnectionRow({
 }
 
 /**
+ * Offers the site of an account that connects directly, at the foot of the
+ * accounts: what the account can do without, so it says what it is for. With
+ * several accounts it names the one it is for, or a menu asks which.
+ */
+function SiteSignInRow({
+  accounts,
+  isSeveral,
+  name,
+  unnamed,
+}: {
+  /** Those whose site can be signed in to. */
+  accounts: App[];
+  /** Whether the service has more than one account. */
+  isSeveral: boolean;
+  name: string;
+  unnamed: App[];
+}) {
+  const [only] = accounts;
+  if (only === undefined) {
+    return null;
+  }
+  const hint = `Optional, to open ${name} in Instrument`;
+  if (accounts.length === 1) {
+    return (
+      <SiteSignInFor app={only} name={name}>
+        {(site) => (
+          <AddRow
+            disabled={!site.canOpen}
+            hint={
+              isSeveral
+                ? `For ${accountTitle(only, unnamed.includes(only))}`
+                : hint
+            }
+            onClick={site.open}
+          >
+            {SITE_SIGN_IN_LABEL}
+          </AddRow>
+        )}
+      </SiteSignInFor>
+    );
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <AddRow hint={hint}>{SITE_SIGN_IN_LABEL}</AddRow>
+      </DropdownMenuTrigger>
+      {/* Its marks line up under the row's words. */}
+      <DropdownMenuContent align="start" alignOffset={52} className="min-w-56">
+        {accounts.map((app) => {
+          const isUnnamed = unnamed.includes(app);
+          return (
+            <SiteSignInFor app={app} key={app.slug} name={name}>
+              {(site) => (
+                <DropdownMenuItem
+                  className="gap-2.5"
+                  disabled={!site.canOpen}
+                  onSelect={site.open}
+                >
+                  <AccountLead app={app} isUnnamed={isUnnamed} />
+                  <span className="truncate">
+                    {accountTitle(app, isUnnamed)}
+                  </span>
+                </DropdownMenuItem>
+              )}
+            </SiteSignInFor>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+const SITE_SIGN_IN_LABEL = "Sign in to the website";
+
+/** One account's sign-in on its site, which opens beside the page. */
+function SiteSignInFor({
+  app,
+  children,
+  name,
+}: {
+  app: App;
+  children: (site: ReturnType<typeof useSiteSignIn>) => ReactNode;
+  name: string;
+}) {
+  const groupTab = useGroupTab();
+  return children(
+    useSiteSignIn({
+      askedIn: undefined,
+      beside: groupTab?.id,
+      name,
+      slug: app.slug,
+    }),
+  );
+}
+
+/**
  * An account being added from the page: a placeholder row whose sign-in
  * opens beside the page, on the other side of its tab group, as soon as
  * the account is here. Cancel takes the account away, and its sign-in page
@@ -1449,6 +1612,7 @@ function AppSetUp({
   app,
   cloudFolders,
   entry,
+  foldersToChoose,
   isConnectingHere,
   name,
   slug,
@@ -1457,6 +1621,8 @@ function AppSetUp({
   /** The folders the service keeps in step on this computer. */
   cloudFolders: CloudFolder[];
   entry: CatalogEntry | undefined;
+  /** The Mac apps whose folder connecting has the person choose (`AppList`). */
+  foldersToChoose: readonly string[];
   /** The page's own Connect running, as one pressed off the page runs it. */
   isConnectingHere: boolean;
   name: string;
@@ -1471,7 +1637,7 @@ function AppSetUp({
   // waiting on macOS's go-ahead) offers nothing to press.
   const isConnecting = isConnectPressed || isConnectingHere;
   const { openScreen } = useWindow();
-  // One of the Mac's own apps, not set up yet: Connect asks macOS.
+  // One of the Mac's own apps, not set up yet.
   const isMacApp =
     entry?.family === "apple" &&
     entry.interfaces.some((way) => way.format === "mac-app");
@@ -1488,6 +1654,12 @@ function AppSetUp({
   const waitingIn = useAtomValue(signInsWaitingAtom).get(slug)?.where;
   const isWeb = app?.type === "web";
   const isBundled = app?.type === "mcp-local" && app.bundled;
+  const asksForFolder = isBundled
+    ? app.asksForFolder
+    : app === undefined && isMacApp && foldersToChoose.includes(entry.slug);
+  const asksMacos = isBundled
+    ? app.asksMacos
+    : app === undefined && isMacApp && entry.asksMacos === true;
   const isFailed = app?.status === "failed";
   const failure = isFailed
     ? app.connection?.ended === "refused"
@@ -1498,9 +1670,9 @@ function AppSetUp({
   // What the service calls its key, such as "token".
   const keyName =
     (app?.type === "web" ? undefined : app?.keyHelp?.keyName) ?? "key";
-  // Never connected on this computer: what it takes is asked for at once,
-  // with nothing to try again.
-  const isUntested = app?.status === "untested";
+  // Never connected on this computer, or skipped on a chat's card: what it
+  // takes is asked for at once, with nothing to try again.
+  const isUntested = app?.status === "untested" || app?.status === "declined";
   const firstNeed = isUntested ? firstConnectNeed(app) : undefined;
   // A test that failed with a key stored may be the key, which nobody but the
   // person can replace, so it can be pasted again as well as tried again.
@@ -1622,7 +1794,7 @@ function AppSetUp({
     : isFailed
       ? keyRefused
         ? `${name} didn’t accept the ${several ? `${keyName}s` : keyName}`
-        : isBundled
+        : asksMacos
           ? macAppPermission(name).need
           : `${name} didn’t connect`
       : asksForKey
@@ -1668,10 +1840,12 @@ function AppSetUp({
       )
     ) : failure === "refused" ? (
       `${name} won’t let Instrument connect directly, but it can look for another way.`
-    ) : isFailed && isBundled ? (
+    ) : isFailed && asksMacos ? (
       `${macAppPermission(name).turnOn}, then try again.`
-    ) : isFailed ? (
+    ) : isFailed && !isBundled ? (
       "Try again, or let Instrument look for another way."
+    ) : isFailed ? (
+      "Try connecting it again."
     ) : app?.status === "stale" ? (
       "Try again to connect it as it is now."
     ) : elsewhere !== undefined ? (
@@ -1682,7 +1856,9 @@ function AppSetUp({
     ) : app?.status === "needs-sign-in" &&
       app.connection?.connectedAt !== undefined ? (
       `You’ve been signed out of ${name}.`
-    ) : isBundled || (app === undefined && isMacApp) ? (
+    ) : asksForFolder ? (
+      CHOOSE_FOLDER_COPY
+    ) : asksMacos ? (
       macAppAccessLine(name)
     ) : (
       gets
@@ -1830,16 +2006,20 @@ function AppSetUp({
             runs
           ) : isBundled && isFailed ? (
             <div className="flex items-center gap-1.5">
-              <Button
-                onClick={() => {
-                  openPrivacySettings.mutate({ pane: privacyPaneForApp(name) });
-                }}
-                size="sm"
-                variant="outline"
-              >
-                {/* oxlint-disable-next-line studio/no-os-words -- a Mac app's page shows only on a Mac */}
-                Open System Settings
-              </Button>
+              {asksMacos ? (
+                <Button
+                  onClick={() => {
+                    openPrivacySettings.mutate({
+                      pane: privacyPaneForApp(name),
+                    });
+                  }}
+                  size="sm"
+                  variant="outline"
+                >
+                  {/* oxlint-disable-next-line studio/no-os-words -- a Mac app's page shows only on a Mac */}
+                  Open System Settings
+                </Button>
+              ) : null}
               <ConnectControls
                 kind="run"
                 label="Try again"

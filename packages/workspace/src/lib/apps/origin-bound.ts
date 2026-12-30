@@ -27,7 +27,8 @@ export interface StoredAppKey extends StoredAppCredential {
  * Where an app's credential goes under this manifest: the origin of its base
  * URL or server URL, or for a server that runs here, the package that would be
  * handed the key in its environment (its version left off, so an upgrade of
- * the same package keeps it), or for a web app, where its sign-in happens.
+ * the same package keeps it), or the Mac app whose developer signed the
+ * server where that is a download, or for a web app, where its sign-in happens.
  */
 export function credentialOrigin(manifest: AppManifest): string {
   switch (manifest.type) {
@@ -42,6 +43,9 @@ export function credentialOrigin(manifest: AppManifest): string {
       return new URL(manifest.url).origin;
     }
     case "mcp-local": {
+      if (manifest.runtime === "bundle") {
+        return `bundle-of:${manifest.macApp ?? manifest.package}`;
+      }
       return `${manifest.runtime}-package:${packageName(manifest.runtime, manifest.package)}`;
     }
     case "web": {

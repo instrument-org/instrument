@@ -1,5 +1,6 @@
 import {
   connectionTitle,
+  DIRECT_CONNECTION,
   furtherConnections,
   hasSeveral,
   hasSiteBeside,
@@ -109,9 +110,13 @@ export function accountStanding(
   );
   const mends = stopped ?? (working.length === 0 ? app : undefined);
   if (mends === undefined) {
+    // A direct connection alone is all an account needs, so nothing about the
+    // line suggests its site is missing.
+    const isDirectAlone =
+      working.length === 1 && working[0] === DIRECT_CONNECTION;
     return {
       isWarning: false,
-      line: hasWaysIn(app) ? listed(working) : "Connected",
+      line: hasWaysIn(app) && !isDirectAlone ? listed(working) : "Connected",
       mends,
     };
   }
@@ -134,7 +139,7 @@ function titleIn(app: App, connection: App): string {
     connection.type === "web" ||
     connection.type === "cli"
     ? connectionTitle(connection)
-    : "Direct connection";
+    : DIRECT_CONNECTION;
 }
 
 /** Titles as one line: "Direct connection, API key and website". */

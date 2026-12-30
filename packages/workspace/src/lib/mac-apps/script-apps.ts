@@ -1,4 +1,4 @@
-import { unique } from "radashi";
+import { fork, unique } from "radashi";
 import { z } from "zod";
 
 import {
@@ -9,6 +9,7 @@ import {
   parseRecordWithText,
   withFailed,
 } from "./records";
+import { formatBytes } from "../format-bytes";
 import { type MacAppBackend } from "./backend";
 import { type History, type SentStatus } from "./messages-history";
 import { isHandleSpelling, readPeople } from "./messages-people";
@@ -111,6 +112,72 @@ function messageOf(fields: string[]): Message {
     read: read === "true",
     subject: subject ?? "",
   };
+}
+
+const AttachmentSchema = z.object({
+  downloaded: z.boolean(),
+  id: z.string(),
+  name: z.string(),
+  size: z.number(),
+});
+
+/** A name a picture has. */
+const PICTURE = /\.(?:bmp|gif|heic|jpe?g|png|svg|tiff?|webp)$/i;
+
+/**
+ * A message's attachments as the read script writes them: GS between two, FS
+ * between what it says of one. Mail gives them in no order and says nothing
+ * of which are pictures in the message's own text, so they go in the order
+ * the message has them (their ids are its parts' numbers) with every picture
+ * after the files.
+ */
+function attachmentsOf(field: string): z.output<typeof AttachmentSchema>[] {
+  const attachments = field
+    .split("\u001d")
+    .filter(Boolean)
+    .map((line) => {
+      const [id = "", name = "", size = "", downloaded] = line.split("\u001c");
+      return {
+        downloaded: downloaded === "true",
+        id,
+        name,
+        size: Number(size),
+      };
+    })
+    .toSorted((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
+  const [pictures, files] = fork(attachments, ({ name }) => PICTURE.test(name));
+  return [...files, ...pictures];
+}
+
+/** Why Mail saved nothing for an attachment, from what the script answered. */
+function notSaved({
+  id,
+  name,
+  said,
+  state,
+}: {
+  id: string;
+  name: string;
+  said: string;
+  state: string;
+}): string {
+  switch (state) {
+    case "empty": {
+      return `Mail says "${name}" (${id}) is empty, and saved nothing for it.`;
+    }
+    case "missing": {
+      return `The message has no attachment with the id "${id}". read_message lists them.`;
+    }
+    case "not downloaded": {
+      return `"${name}" (${id}) isn't downloaded, and Mail couldn't get it from the mail server. Try again, or ask the person to check that Mail is online and open the message there.`;
+    }
+    case "slow": {
+      return `Mail hadn't finished saving "${name}" (${id}) in the time given for its size. It may still be downloading it: try again later.`;
+    }
+    default: {
+      return `Mail couldn't save "${name}" (${id}): ${said.replace(/\n[\s\S]*/, "")}`;
+    }
+  }
 }
 
 const MessageId = z
@@ -320,7 +387,7 @@ async function compose(
 
 export const MAIL_APP: MacAppDefinition = {
   about:
-    "Mail on this Mac, with every account added to it, Gmail and Exchange ones included. It can't save a message's attachments.",
+    "Mail on this Mac, with every account added to it, Gmail and Exchange ones included.",
   bundleId: "com.apple.mail",
   name: "Mail",
   server: "apple-mail",
@@ -485,18 +552,19 @@ export const MAIL_APP: MacAppDefinition = {
     }),
     defineTool({
       description:
-        "One message whole: who it is from and to, when it came, the names of its attachments, and its text.",
+        "One message whole: who it is from and to, when it came, its attachments, and its text. Pictures shown in the message are among the attachments, last.",
       input: {
         id: MessageId,
       },
       name: "read_message",
       output: {
         message: MessageSchema.extend({
-          attachments: z.array(z.string()),
+          attachments: z.array(AttachmentSchema),
           cc: z.string(),
           text: z.string(),
           to: z.string(),
         }),
+        missed: z.string().optional(),
       },
       readOnly: true,
       run: async (input, context) => {
@@ -506,21 +574,30 @@ export const MAIL_APP: MacAppDefinition = {
           [input.id],
           messageNotFound(input.id),
         );
-        const fields = parseRecordWithText(output, MESSAGE_FIELDS + 4);
+        const fields = parseRecordWithText(output, MESSAGE_FIELDS + 5);
         const message = messageOf(fields);
-        const [to = "", cc = "", attachments = "", text = ""] =
+        const [to = "", cc = "", attachments = "", textFrom, said = ""] =
           fields.slice(MESSAGE_FIELDS);
-        // A name can have ", " in it, so the script puts GS between them.
-        const attachmentNames = attachments ? attachments.split("\u001d") : [];
+        const text =
+          textFrom === "source"
+            ? (await context.backend.mailSource()).textOfSource(said)
+            : said;
+        // The source of one Mail hasn't downloaded stops after the headers.
+        const missed =
+          textFrom === "source" && !/\n\r?\n/.test(said.trim())
+            ? "Mail hasn't downloaded this message's text. Check that this Mac is online, then read it again."
+            : undefined;
+        const attached = attachmentsOf(attachments);
         return {
           structured: {
             message: {
               ...message,
-              attachments: attachmentNames,
+              attachments: attached,
               cc,
               text,
               to,
             },
+            ...(missed && { missed }),
           },
           text: [
             `From: ${message.from}`,
@@ -529,11 +606,88 @@ export const MAIL_APP: MacAppDefinition = {
             `Date: ${message.date ?? ""}`,
             `Subject: ${message.subject}`,
             `Mailbox: ${message.account ? `${message.account} › ` : ""}${message.mailbox}`,
-            ...(attachmentNames.length > 0
-              ? [`Attachments: ${attachmentNames.join(", ")}`]
-              : []),
+            ...(attached.length > 0 ? ["Attachments:"] : []),
+            ...attached.map(
+              ({ downloaded, id, name, size }) =>
+                `- ${id}: ${name} (${formatBytes(size)}${downloaded ? "" : ", not downloaded yet"})`,
+            ),
             "",
-            text,
+            missed ?? text,
+          ].join("\n"),
+        };
+      },
+    }),
+    defineTool({
+      description:
+        "Copy a message's attachments into a folder of yours, by the ids read_message printed. One Mail hasn't downloaded yet is downloaded first. Nothing in Mail changes.",
+      folders: ["to"],
+      input: {
+        attachments: z.array(z.string().min(1)).min(1).meta({
+          description:
+            "The ids of the attachments, as read_message printed them.",
+        }),
+        id: MessageId,
+        to: z.string().min(1).meta({
+          description:
+            "The folder the copies go in, which has to exist. A name already there gets a number added.",
+        }),
+      },
+      name: "export_attachments",
+      output: {
+        copied: z.array(z.object({ id: z.string(), path: z.string() })),
+        notCopied: z
+          .array(z.object({ id: z.string(), why: z.string() }))
+          .optional(),
+      },
+      readOnly: true,
+      run: async ({ attachments, id, to }, context) => {
+        const { checkCopiesFolder, copyAttachment, withSavingFolder } =
+          context.backend.mailAttachments;
+        await checkCopiesFolder(to);
+        const ids = unique(attachments);
+        const { copied, notCopied } = await withSavingFolder(async (folder) => {
+          const files = ids.map((_, i) => `${folder}/${i}`);
+          const lines = parseRecords(
+            await runScript(
+              context,
+              MAIL_SCRIPTS.saveAttachments,
+              [id, ...listArgs(ids), ...listArgs(files)],
+              messageNotFound(id),
+            ),
+          );
+          const done: { id: string; path: string }[] = [];
+          const left: { id: string; why: string }[] = [];
+          for (const [i, file] of files.entries()) {
+            const each = ids[i] ?? "";
+            const [state = "", name = "", said = ""] = lines[i] ?? [];
+            if (state !== "saved") {
+              left.push({
+                id: each,
+                why: notSaved({ id: each, name, said, state }),
+              });
+              continue;
+            }
+            try {
+              const copy = await copyAttachment(file, name, to);
+              done.push({ id: each, path: copy });
+            } catch (error) {
+              left.push({
+                id: each,
+                why: `"${name}" (${each}) couldn't be written in ${to}: ${error instanceof Error ? error.message : String(error)}`,
+              });
+            }
+          }
+          return { copied: done, notCopied: left };
+        });
+        const whys = notCopied.map(({ why }) => why).join("\n");
+        if (copied.length === 0) {
+          throw new ToolRefusal(whys);
+        }
+        return {
+          structured: { copied, ...(notCopied.length > 0 && { notCopied }) },
+          text: [
+            ...copied.map((each) => each.path),
+            ...(notCopied.length > 0 ? ["", whys] : []),
           ].join("\n"),
         };
       },
@@ -1057,7 +1211,7 @@ const SENDER = {
 const HistoryMessageSchema = z.object({
   attachments: z.array(
     z.object({
-      file: z.string().nullable(),
+      id: z.number(),
       mime: z.string().nullable(),
       name: z.string().nullable(),
     }),
@@ -1119,10 +1273,7 @@ async function readHistory<T extends Record<string, unknown>>(
 ): Promise<{ after: string[]; structured: T }> {
   const { backend } = context;
   const reads = backend.messagesHistory;
-  const database = reads.openMessages(
-    backend.messagesDatabase,
-    backend.macosVersion,
-  );
+  const database = reads.openMessages(backend.messagesDatabase);
   try {
     const people = await readPeople(context);
     return {
@@ -1154,10 +1305,7 @@ async function sentInHistory(
   const reads = backend.messagesHistory;
   let database;
   try {
-    database = reads.openMessages(
-      backend.messagesDatabase,
-      backend.macosVersion,
-    );
+    database = reads.openMessages(backend.messagesDatabase);
   } catch {
     return null;
   }
@@ -1250,10 +1398,7 @@ function sendHandle(context: ToolContext, to: string): string {
   const { backend } = context;
   let database;
   try {
-    database = backend.messagesHistory.openMessages(
-      backend.messagesDatabase,
-      backend.macosVersion,
-    );
+    database = backend.messagesHistory.openMessages(backend.messagesDatabase);
   } catch {
     return written;
   }
@@ -1275,7 +1420,7 @@ function sendHandle(context: ToolContext, to: string): string {
 
 export const MESSAGES_APP: MacAppDefinition = {
   about:
-    "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history, so reading it needs the person to let Instrument in once; a refused read says how for this Mac's macOS. When the work needs past messages and a read is refused, letting Instrument in or a fallback (a screenshot, an export, the file picker) is the person's choice, so ask before using one. People are named from Contacts where Instrument is allowed into it; `with` takes a name then, and a phone number or email always. Attachments are files on this Mac, by their full paths.",
+    "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history: connecting the app has the person choose the Messages folder, once, and a read macOS still refuses puts up a card for it. Sending is what needs permission to control Messages, which macOS asks them about before the first message goes; reading works without it. People are named from Contacts where Instrument is allowed into it; `with` takes a name then, and a phone number or email always. A message lists its attachments by id, name and type: export_attachments copies the photos and files themselves into a folder, to open or send on. macOS may keep those apart from the messages, and then the first copy puts up one more card.",
   bundleId: "com.apple.MobileSMS",
   name: "Messages",
   server: "apple-messages",
@@ -1432,6 +1577,43 @@ export const MESSAGES_APP: MacAppDefinition = {
       },
     }),
     defineTool({
+      description:
+        "Copy photos and files people sent in messages into a folder of yours, by the attachment ids search_messages and read_conversation give, to look at, convert or share. Each copy is the original under the name it was sent with: an iPhone photo is often a .heic, which a chat can't show, so convert it to show it, and a Live Photo is its still. Nothing in Messages changes.",
+      folders: ["to"],
+      input: {
+        ids: z.array(z.int().positive()).min(1).meta({
+          description:
+            "The attachments' ids, from each message's attachments. A message's own id isn't one.",
+        }),
+        to: z.string().min(1).meta({
+          description:
+            "The folder the copies go in, which has to exist. A name already there gets a number added.",
+        }),
+      },
+      name: "export_attachments",
+      output: {
+        copied: z.array(z.object({ id: z.number(), path: z.string() })),
+        notCopied: z.array(z.object({ id: z.number(), why: z.string() })),
+      },
+      reachesApp: false,
+      readOnly: true,
+      run: async ({ ids, to }, { backend }) => {
+        const answer = await backend.messagesHistory.exportAttachments(
+          backend.messagesDatabase,
+          ids,
+          to,
+        );
+        return {
+          structured: answer,
+          text: [
+            ...answer.copied.map((each) => each.path),
+            ...answer.notCopied.map((each) => `Not copied: ${each.why}`),
+          ].join("\n"),
+        };
+      },
+    }),
+    defineTool({
+      automation: true,
       description:
         "Send a message to one person, as an iMessage, or as a text with sms, which needs their iPhone to forward texts to this Mac. Send only what the person asked you to send, worded as they saw it.",
       input: {

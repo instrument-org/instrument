@@ -30,6 +30,7 @@ import { hasPlaces, workspacePlaces } from "./workspace-places";
 import { inWorkspacePath } from "./workspace-relative-path";
 import { sanitizeFilename } from "./sanitize-filename";
 import { shellPath } from "./shell-path";
+import { isMissing } from "./tool-fs";
 
 /** Past this many pictures in one message, all of them go as paths alone. */
 const MAX_SHOWN_PICTURES = 4;
@@ -462,18 +463,17 @@ function validatePathUpload({ file }: { file: PathFileUpload }) {
 
     const sourceStats = yield* ResultAsync.fromPromise(
       fs.stat(file.path),
-      fileSystemError,
+      (error) =>
+        isMissing(error)
+          ? new TypedError.FileNotFound(
+              `“${file.filename}” was moved or deleted.`,
+              { cause: error },
+            )
+          : fileSystemError(error),
     );
     if (!sourceStats.isFile()) {
       yield* err(
         new TypedError.FileSystem(`Uploaded path is not a file: ${file.path}`),
-      );
-    }
-    if (sourceStats.size !== file.size) {
-      yield* err(
-        new TypedError.FileSystem(
-          `Uploaded file size changed since it was picked: ${file.filename}`,
-        ),
       );
     }
 

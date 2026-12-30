@@ -1,8 +1,6 @@
 import {
   APP_FLAVOR,
   type AppFlavor,
-  PRIVATE_FOLDER_NAME,
-  SETTINGS_FILE_NAME,
   WORKSPACE_MACHINE_ENTRIES,
 } from "@instrument-org/shared";
 import { execFileSync } from "node:child_process";
@@ -11,7 +9,6 @@ import path from "node:path";
 import { ulid } from "ulid";
 import { z } from "zod";
 
-import { LEGACY_TASK_DB_FILE_NAME, TASKS_DIR_NAME } from "../../constants";
 import { DeviceIdSchema } from "../../schemas/device-id";
 import { appExecPath } from "../app-exec-path";
 import {
@@ -153,8 +150,7 @@ export const WorkspaceIdentitySchema = z.looseObject({
 /**
  * What a new workspace says of its shape: every mark the builds that convert
  * 1.x and 2.0 beta workspaces (3.1.17 and before) set once they have, so one
- * that opens it finds nothing to convert. A workspace that was here before is
- * never given them ({@link isOldShape}).
+ * that opens it finds nothing to convert.
  */
 export const NEW_WORKSPACE_MARKS = {
   chatRecordsConverted: true,
@@ -164,14 +160,6 @@ export const NEW_WORKSPACE_MARKS = {
   legacyProjectsMigrated: true,
   settingsVersion: 2,
 } as const;
-
-/**
- * The layout every workspace was in by the format that puts chats on their
- * records ({@link WORKSPACE_FORMAT_VERSION}). One at this layout and below
- * that format is one a 2.0 build or later brought here, all but the chats it
- * could not read.
- */
-const CURRENT_FOLDERS_LAYOUT_VERSION = 9;
 
 /** What is left of a move in its old folder. */
 const MoveLeftFields = {
@@ -312,47 +300,10 @@ export function unchosenOutputFolder(
 ): string {
   const older = instrumentFolderInDocuments(flavor);
   return older !== undefined &&
-    usedBefore(userDataDir) &&
+    workspaceHasChats(defaultWorkspacePath(userDataDir)) &&
     isDirectorySync(older)
     ? older
     : instrumentFolderUnchosen();
-}
-
-/**
- * Whether this computer has used the app before, by whether the workspace
- * the app keeps in its own data holds a chat, or a task 1.x left there.
- *
- * Not by its identity file: startup settles that before anything asks where
- * finished work goes, so on a first launch it is already there. A chat or a
- * task is made by a person rather than by starting up, so a workspace with
- * one has been used, and the folder in Documents, if there is one, is where
- * that use put its finished work. A 1.x task counts because the first launch
- * on a workspace 1.x left finds its tasks and no chat.
- */
-function usedBefore(userDataDir: string): boolean {
-  const workspacePath = defaultWorkspacePath(userDataDir);
-  return (
-    workspaceHasChats(workspacePath) ||
-    hasLegacyTask(path.join(workspacePath, TASKS_DIR_NAME))
-  );
-}
-
-/** A task 1.x left at the workspace's top level. */
-export function hasLegacyTask(tasksDir: string): boolean {
-  let tasks: string[];
-  try {
-    tasks = fs.readdirSync(tasksDir);
-  } catch {
-    // No tasks folder: a workspace 1.x never used.
-    return false;
-  }
-  return tasks.some((task) => {
-    const privateDir = path.join(tasksDir, task, PRIVATE_FOLDER_NAME);
-    return (
-      fs.existsSync(path.join(privateDir, SETTINGS_FILE_NAME)) ||
-      fs.existsSync(path.join(privateDir, LEGACY_TASK_DB_FILE_NAME))
-    );
-  });
 }
 
 /**
@@ -381,9 +332,10 @@ export function chatsOnThisComputer(
 }
 
 /**
- * Whether a workspace holds a chat, which a person made by using it. Read
- * in the workspace folder itself: only for the one the app keeps in its own
- * data, on this computer's disk.
+ * Whether a workspace holds a chat, which a person made by using it, where
+ * its identity file is there from the first launch on. Read in the workspace
+ * folder itself: only for the one the app keeps in its own data, on this
+ * computer's disk.
  */
 function workspaceHasChats(workspacePath: string): boolean {
   try {
@@ -451,26 +403,11 @@ function readWorkspaceIdentityToChange(
 }
 
 /**
- * Whether the workspace is as 1.x or a 2.0 beta left it, as its
- * `workspace.json` says. This build converts none: it opens one without
- * touching what is in it, and leaves it unmarked, so a build that converts
- * them (3.1.17 and before) still does.
- */
-export function isOldShape(workspacePath: string): boolean {
-  const { formatVersion, layoutVersion = 0 } =
-    readWorkspaceIdentity(workspacePath);
-  return (
-    formatVersion < WORKSPACE_FORMAT_VERSION &&
-    layoutVersion < CURRENT_FOLDERS_LAYOUT_VERSION
-  );
-}
-
-/**
  * Makes a folder that says nothing of its shape a workspace in this one: a
  * folder no build made a workspace of, or one whose `workspace.json` is
- * damaged. Not one that holds what 1.x or a 2.0 beta left
- * ({@link holdsOldShape}). Answers whether it did, and throws where the
- * folder cannot be read well enough to tell.
+ * damaged. One with an id and no format is a build's whose upgrade never
+ * finished, and stays as it says. Answers whether it did, and throws where
+ * the folder cannot be read well enough to tell.
  */
 export function markNewWorkspace({
   userDataDir,
@@ -481,7 +418,7 @@ export function markNewWorkspace({
 }): boolean {
   const hadIdentity = hasWorkspaceIdentity(workspace.path);
   const identity = readWorkspaceIdentityToChange(workspace.path);
-  if (identity.formatVersion > 0 || holdsOldShape({ userDataDir, workspace })) {
+  if (identity.formatVersion > 0 || identity.id !== undefined) {
     return false;
   }
   writeWorkspaceIdentity(workspace.path, {
@@ -495,82 +432,6 @@ export function markNewWorkspace({
           : path.basename(workspace.path),
   });
   return true;
-}
-
-/** Where 1.x and the 2.0 betas kept what this build keeps elsewhere, in a workspace's `.instrument/`. */
-const OLD_DATA_ENTRIES: ReadonlySet<string> = new Set([
-  ".layout-version",
-  "1x-projects",
-  "settings",
-]);
-
-/**
- * The folders they kept at the workspace's top level, under these exact
- * names: `Projects/` is the person's own, and a disk that reads names without
- * case answers to both.
- */
-const OLD_TOP_LEVEL_FOLDERS: ReadonlySet<string> = new Set([
-  "chats",
-  "projects",
-  "tasks",
-]);
-
-/** The database a chat's conversation was in, under each name it had. */
-const OLD_CHAT_DATABASES: ReadonlySet<string> = new Set([
-  "chat.db",
-  "sessions.db",
-  "task.db",
-]);
-
-/**
- * Whether a workspace that says nothing of its shape holds what 1.x or a 2.0
- * beta left. The top level counts only in the app's own data, where those
- * builds kept every workspace: in a folder the person picked it is theirs.
- */
-function holdsOldShape({
-  userDataDir,
-  workspace,
-}: {
-  userDataDir: string;
-  workspace: ResolvedWorkspace;
-}): boolean {
-  const { chatsDir, dataDir } = workspaceLayout(workspace.path);
-  const inAppData = pathWithin(workspace.path, userDataDir);
-  return (
-    (inAppData &&
-      (namesIn(workspace.path).some((name) =>
-        OLD_TOP_LEVEL_FOLDERS.has(name),
-      ) ||
-        (workspace.isDefault &&
-          fs.existsSync(rootSettingsPath(userDataDir))))) ||
-    namesIn(dataDir).some((name) => OLD_DATA_ENTRIES.has(name)) ||
-    namesIn(chatsDir).some((chat) =>
-      namesIn(path.join(chatsDir, chat)).some((name) =>
-        OLD_CHAT_DATABASES.has(name),
-      ),
-    )
-  );
-}
-
-/** What is in a folder; none where there is no such folder. */
-function namesIn(dir: string): string[] {
-  try {
-    return fs.readdirSync(dir);
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      "code" in error &&
-      (error.code === "ENOENT" || error.code === "ENOTDIR")
-    ) {
-      return [];
-    }
-    throw error;
-  }
-}
-
-/** The settings 1.x kept at the root of userData. */
-function rootSettingsPath(userDataDir: string): string {
-  return path.join(userDataDir, "preferences.json");
 }
 
 /**
@@ -1332,18 +1193,62 @@ function registryLockState(lock: string): "abandoned" | "held" | "unknown" {
 }
 
 /**
- * Whether this computer has never had a workspace: no registry, no default
- * workspace folder in the app's own data, and no settings 1.x left at its
- * root. Such a launch opens none, registers none, and setup's first step
- * places one where the person picks, since the app runs only from a
- * workspace the person chose.
+ * Whether this launch has no workspace of the person's to open: the computer
+ * never had one, or the only one is what 1.x or an early 2.0 beta left in the
+ * app's own data ({@link isLeftFromBefore2}), which nothing reads or changes.
+ * Such a launch opens none, registers none, and setup's first step places one
+ * where the person picks, since the app runs only from a workspace the person
+ * chose.
  */
 export function isFirstLaunch(userDataDir: string): boolean {
-  return ![
-    registryPath(userDataDir),
-    defaultWorkspacePath(userDataDir),
-    rootSettingsPath(userDataDir),
-  ].some((entry) => fs.existsSync(entry));
+  const inAppData = defaultWorkspacePath(userDataDir);
+  if (!fs.existsSync(registryPath(userDataDir))) {
+    return !fs.existsSync(inAppData) || isLeftFromBefore2(inAppData);
+  }
+  const { registry, unreadable } = readRegistryFile(userDataDir);
+  if (
+    unreadable ||
+    (registry.active !== undefined && registry.active !== DEFAULT_WORKSPACE_ID)
+  ) {
+    return false;
+  }
+  const entry = registry.workspaces.find(
+    ({ id }) => id === DEFAULT_WORKSPACE_ID,
+  );
+  return (
+    entry !== undefined &&
+    entry.workspaceId === undefined &&
+    samePath(entry.path, inAppData) &&
+    fs.existsSync(inAppData) &&
+    isLeftFromBefore2(inAppData)
+  );
+}
+
+/**
+ * Whether the workspace in the app's own data was last opened by 1.x or a 2.0
+ * beta up to beta.61. Every build since, stable 2.0.0 included, gives a
+ * workspace an id at launch, before anything can be made in it, and a folder
+ * for this device; those gave it neither, and no format or layout. Anything
+ * that leaves doubt, a record that is there and can't be read included, says
+ * no: taking a workspace someone uses for an old one would show them none of
+ * their chats.
+ */
+function isLeftFromBefore2(workspacePath: string): boolean {
+  const { devicesDir } = workspaceLayout(workspacePath);
+  if (fs.existsSync(devicesDir)) {
+    return false;
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(fs.readFileSync(identityPath(workspacePath), "utf8"));
+  } catch (error) {
+    return error instanceof Error && "code" in error && error.code === "ENOENT";
+  }
+  return (
+    typeof raw === "object" &&
+    raw !== null &&
+    !("id" in raw || "formatVersion" in raw || "layoutVersion" in raw)
+  );
 }
 
 /**

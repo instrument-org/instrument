@@ -1627,12 +1627,12 @@ describe("the work card", () => {
         { computer: "Studio Mac", kind: "ranOn" },
         { computer: "MacBook", kind: "ranOn" },
       ],
-      standing: "working",
+      standing: "finished",
     },
     {
       // Nothing of the first's has arrived, so its name would head nothing.
       first: "none",
-      lines: [undefined, undefined],
+      lines: [undefined],
       standing: "working",
     },
   ])(

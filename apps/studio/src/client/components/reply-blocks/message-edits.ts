@@ -1,3 +1,5 @@
+import { MESSAGE_LINK } from "@instrument-org/workspace/client";
+
 /**
  * Text earlier in a chat that a message the agent wrote may be a new version
  * of: what the person sent, which also holds what they asked for, or the body
@@ -95,12 +97,15 @@ export function findMessageEdit(
   return undefined;
 }
 
+const WORD = new RegExp(String.raw`(?:${MESSAGE_LINK.source}|\S)+`, "g");
+
 /**
- * The words of a text, with where each sits. Curly apostrophes compare as
+ * The words of a text, with where each sits. A link is one word however long
+ * its label, so no stretch ever starts or ends inside one. Curly apostrophes compare as
  * straight ones, so a model's `don’t` keeps the person's `don't`.
  */
 function wordsOf(text: string): Word[] {
-  return [...text.matchAll(/\S+/g)].map((match) => {
+  return [...text.matchAll(WORD)].map((match) => {
     const word = match[0].replaceAll("’", "'");
     const bare = word
       .toLowerCase()

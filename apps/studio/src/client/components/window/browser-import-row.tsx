@@ -24,11 +24,11 @@ type Profile = NonNullable<
 
 /**
  * The start page's offer to bring bookmarks over from the browser the
- * person used before: the default browser where it is a Chromium one
- * Instrument reads, else Chrome, else another installed one (main picks).
+ * person used before: the default browser where Instrument reads its files,
+ * else Chrome, else another installed one (main picks).
  * Import imports the browser's one profile with bookmarks, or opens a menu
- * of them where it has several; on macOS 27 the Open panel comes first, the
- * first time. The row stays until every profile with bookmarks is in, or
+ * of them where it has several; where macOS guards the browser's folder the
+ * Open panel comes first, the first time. The row stays until every profile with bookmarks is in, or
  * the person closes it, which holds on every computer.
  */
 export function BrowserImportRow() {

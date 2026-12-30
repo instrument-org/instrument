@@ -80,8 +80,30 @@ async function isSignedBy(program: string, teamId: string): Promise<boolean> {
   );
 }
 
-/** What this computer says of an app and a program in it. */
-const HERE = {
+/** Who an app or program says signed it: the team, and the developer's name where the certificate has it. */
+async function signerOf(
+  signed: string,
+): Promise<undefined | { developer?: string; teamId: string }> {
+  const described = await execFileAsync(
+    "/usr/bin/codesign",
+    ["-dv", "--verbose=2", signed],
+    { timeout: SIGNATURE_TIMEOUT_MS },
+  ).catch(() => undefined);
+  const teamId = /^TeamIdentifier=([A-Z0-9]{10})$/m.exec(
+    described?.stderr ?? "",
+  )?.[1];
+  const developer =
+    // oxlint-disable-next-line studio/no-word-matching -- codesign's own field, and a miss only leaves the developer's name off the card
+    /^Authority=Developer ID Application: (.+) \([A-Z0-9]{10}\)$/m.exec(
+      described?.stderr ?? "",
+    )?.[1];
+  return teamId === undefined
+    ? undefined
+    : { ...(developer !== undefined && { developer }), teamId };
+}
+
+/** What this computer says of an app, a program in it, and who signed them. */
+export const APP_SIGNATURES = {
   appPathOf: async (bundleId: string) => {
     const found = await appPathOf(bundleId).catch(() => undefined);
     return found && (await fs.realpath(found).catch(() => found));
@@ -89,7 +111,30 @@ const HERE = {
   isFile,
   isSignedBy,
   platform: process.platform,
+  signerOf,
 };
+
+export type AppSignatures = typeof APP_SIGNATURES;
+
+/** Where an installed app is, when that is the Applications folder, or an error in words for the agent. */
+export async function appInApplications(
+  bundleId: string,
+  appName: string,
+  here: Pick<AppSignatures, "appPathOf"> = APP_SIGNATURES,
+): Promise<{ error: string } | { path: string }> {
+  const appPath = await here.appPathOf(bundleId);
+  if (appPath === undefined) {
+    return {
+      error: `${appName} is not installed on this computer. The user installs it; nothing else reaches it.`,
+    };
+  }
+  if (!APP_FOLDERS.some((folder) => appPath.startsWith(folder))) {
+    return {
+      error: `${appName} is at ${appPath}, and its server is started only from an app in the Applications folder. The user moves it there.`,
+    };
+  }
+  return { path: appPath };
+}
 
 /**
  * The path of a program the directory lists inside an installed app, once
@@ -101,23 +146,16 @@ const HERE = {
 export async function appProgramPath(
   listed: AppProgram,
   appName: string,
-  here: typeof HERE = HERE,
+  here: Omit<AppSignatures, "signerOf"> = APP_SIGNATURES,
 ): Promise<{ error: string } | { path: string }> {
   if (here.platform !== "darwin") {
     return { error: `${appName}'s own server runs only on a Mac.` };
   }
-  const appPath = await here.appPathOf(listed.bundleId);
-  if (appPath === undefined) {
-    return {
-      error: `${appName} is not installed on this computer. The user installs it; nothing else reaches it.`,
-    };
+  const app = await appInApplications(listed.bundleId, appName, here);
+  if ("error" in app) {
+    return app;
   }
-  if (!APP_FOLDERS.some((folder) => appPath.startsWith(folder))) {
-    return {
-      error: `${appName} is at ${appPath}, and its server is started only from an app in the Applications folder. The user moves it there.`,
-    };
-  }
-  const program = path.join(appPath, listed.program);
+  const program = path.join(app.path, listed.program);
   if (!(await here.isFile(program))) {
     return {
       error: `This version of ${appName} does not have its server (${listed.program}). The user updates ${appName}.`,

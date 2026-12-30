@@ -1,7 +1,9 @@
 import {
   type AppCatalogEntry,
+  type AppBundle,
   type AppProgram,
   catalogEntryCli,
+  catalogEntryAppBundle,
   catalogEntryAppProgram,
   catalogEntryExtension,
   catalogEntryLocalServer,
@@ -30,6 +32,7 @@ export type CatalogWayIn =
       package: string;
       runtime: "node" | "python";
     }
+  | { bundleId: string; envVar?: string; kind: "app-bundle"; url: string }
   | { bundleId: string; envVar?: string; kind: "app-program"; program: string }
   | { bundleId: string; kind: "app-scripts"; name: string };
 
@@ -63,7 +66,7 @@ export function catalogKeyPlacement(
  * How a service is reached, decided once so the index and the detail cannot
  * disagree about it: a hosted server, an API Instrument's own client signs
  * in to, a server that runs here, the server an app on this computer ships
- * or serves, the scripts the directory has for a Mac app, then an API a key
+ * (inside itself or as a download) or serves, the scripts the directory has for a Mac app, then an API a key
  * opens. A service with
  * none of those (every way in wants a sign-in client of the user's own,
  * which the card cannot make) is set up as a web app at its home, rather than
@@ -121,6 +124,10 @@ export function catalogWayIn(entry: AppCatalogEntry): CatalogWayIn {
     const inApp = catalogEntryAppProgram(entry);
     if (onThisComputer.program !== undefined && inApp) {
       return appProgramWayIn(inApp);
+    }
+    const bundle = catalogEntryAppBundle(entry);
+    if (onThisComputer.bundle !== undefined && bundle) {
+      return appBundleWayIn(bundle);
     }
     if (onThisComputer.endpoint !== undefined) {
       return {
@@ -207,6 +214,20 @@ export function appProgramWayIn({
     ...(envVar !== undefined && { envVar }),
     kind: "app-program",
     program,
+  };
+}
+
+/** The server an app's developer ships as a download as a way in, with the variable its key goes in. */
+export function appBundleWayIn({
+  bundleId,
+  envVar,
+  url,
+}: AppBundle): Extract<CatalogWayIn, { kind: "app-bundle" }> {
+  return {
+    bundleId,
+    ...(envVar !== undefined && { envVar }),
+    kind: "app-bundle",
+    url,
   };
 }
 

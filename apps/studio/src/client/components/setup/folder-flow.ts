@@ -41,10 +41,9 @@ export type SuggestedPlace = "icloud" | "mac";
 /**
  * `denied`: Documents refused; `noDocuments`: the computer has no Documents
  * folder; both put the home folder on screen instead. `iCloudDenied`: iCloud
- * Drive refused, which leaves Documents chosen. `unfinished`: an earlier
- * build's update of the folder is still going.
+ * Drive refused, which leaves Documents chosen.
  */
-type FolderNoteKind = "denied" | "iCloudDenied" | "noDocuments" | "unfinished";
+type FolderNoteKind = "denied" | "iCloudDenied" | "noDocuments";
 
 export type FolderFlowEvent =
   /** The folder Continue looked at was refused, and another put in its place. */
@@ -58,7 +57,6 @@ export type FolderFlowEvent =
   | { how: "move" | "open"; type: "moving" }
   /** The person chose where the suggested folder goes. */
   | { place: SuggestedPlace; type: "placeChosen" }
-  | { note: FolderNoteKind; type: "noted" }
   /** Back from a lost folder's pick, to the page saying why it was lost. */
   | { type: "backToLost" }
   | { type: "backToWelcome" }
@@ -66,7 +64,9 @@ export type FolderFlowEvent =
   | { type: "moveEnded" }
   | { type: "openedLost" }
   | { type: "start" }
-  | { type: "startOver" };
+  | { type: "startOver" }
+  /** The folder Continue opened is still arriving, which the lost folder's page waits for. */
+  | { type: "stillSyncing" };
 
 export function initialFolderFlow(isFirst: boolean): FolderFlowState {
   return {
@@ -104,9 +104,6 @@ export function folderFlowStep(
     case "moving": {
       return { ...state, page: { how: event.how, kind: "moving" } };
     }
-    case "noted": {
-      return { ...state, note: event.note };
-    }
     case "openedLost": {
       return { ...state, triedOpen: true };
     }
@@ -126,6 +123,15 @@ export function folderFlowStep(
     }
     case "startOver": {
       return { ...state, lostPast: "new" };
+    }
+    case "stillSyncing": {
+      return {
+        ...state,
+        lostPast: null,
+        note: null,
+        page: { kind: "choose" },
+        picked: null,
+      };
     }
     case "suggestionSeen": {
       return { ...state, picked: event.destination };

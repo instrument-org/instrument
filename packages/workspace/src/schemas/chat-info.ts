@@ -13,8 +13,8 @@ import { DeviceIdSchema } from "./device-id";
  */
 export const ChatInfoSchema = z.object({
   /**
-   * The computer the person picked for the chat's messages; `null` for
-   * whichever computer it is open on, absent until they first picked one.
+   * The computer the person picked on this one for the chat's messages;
+   * `null` for this one, absent until they first picked one here.
    */
   computer: DeviceIdSchema.nullable().optional(),
   createdAt: z.date(),

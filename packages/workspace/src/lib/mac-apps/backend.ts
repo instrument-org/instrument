@@ -1,8 +1,12 @@
 import { execFile } from "node:child_process";
-import { readFileSync } from "node:fs";
 import os from "node:os";
 
+import * as callList from "./call-list";
+import * as mailAttachments from "./mail-attachments";
+import type * as mailSource from "./mail-source";
 import * as messagesHistory from "./messages-history";
+import * as safariLibrary from "./safari-library";
+import * as voiceMemosLibrary from "./voice-memos-library";
 
 /** What one run of the helper or of a script answered. */
 export interface RunResult {
@@ -20,10 +24,23 @@ export type ScriptLanguage = "AppleScript" | "JavaScript";
  * Notes and Messages. A test or an eval hands the server one of its own.
  */
 export interface MacAppBackend {
+  /** The Mac's call list, which Phone's tools read directly. */
+  callHistoryDatabase: string;
+  /** The reads of that list, taken from here as Messages' are. */
+  callList: typeof callList;
   /** One helper command, or undefined in a build without the helper. */
   helper?: (args: string[], signal?: AbortSignal) => Promise<RunResult>;
-  /** This Mac's macOS version, as `27.3`, where it could be read. */
-  macosVersion?: string;
+  /**
+   * What Mail's tools do with the files Mail saves. They need Node's
+   * built-ins, and the client bundle reaches the tools' definitions, so the
+   * tools take them from here.
+   */
+  mailAttachments: typeof mailAttachments;
+  /**
+   * The reader of a message's source, loaded when a message needs it: its HTML
+   * parser stays out of what the app loads to start (`check-startup-bundle.ts`).
+   */
+  mailSource: () => Promise<typeof mailSource>;
   /** Messages' history database, which Messages' tools read directly. */
   messagesDatabase: string;
   /**
@@ -31,6 +48,10 @@ export interface MacAppBackend {
    * bundle reaches the tools' definitions, so the tools take them from here.
    */
   messagesHistory: typeof messagesHistory;
+  /** The reads of Safari's bookmarks and history, taken from here as Messages' are. */
+  safari: typeof safariLibrary;
+  /** The folder Safari keeps them in. */
+  safariFolder: string;
   /**
    * One of the app's scripts, with the values it reads as `on run argv`, or
    * as `run(argv)` in JavaScript. AppleScript where no language is named.
@@ -41,6 +62,10 @@ export interface MacAppBackend {
     signal?: AbortSignal,
     language?: ScriptLanguage,
   ) => Promise<RunResult>;
+  /** The reads of Voice Memos' library, taken from here as Messages' are. */
+  voiceMemos: typeof voiceMemosLibrary;
+  /** The folder of Voice Memos' recordings and the database that lists them. */
+  voiceMemosRecordings: string;
 }
 
 /**
@@ -131,14 +156,18 @@ export function systemBackend(
   helperPath: string | undefined,
   timeoutMs = RUN_TIMEOUT_MS,
 ): MacAppBackend {
-  const macosVersion = readMacosVersion();
   return {
+    callHistoryDatabase: callList.CALL_HISTORY_DATABASE,
+    callList,
     ...(helperPath !== undefined && {
       helper: (args, signal) => run(helperPath, args, signal, timeoutMs),
     }),
-    ...(macosVersion !== undefined && { macosVersion }),
+    mailAttachments,
+    mailSource: () => import("./mail-source"),
     messagesDatabase: messagesHistory.MESSAGES_DATABASE,
     messagesHistory,
+    safari: safariLibrary,
+    safariFolder: safariLibrary.SAFARI_LIBRARY,
     script: (script, values, signal, language) =>
       run(
         OSASCRIPT_PATH,
@@ -152,21 +181,7 @@ export function systemBackend(
         signal,
         timeoutMs,
       ),
+    voiceMemos: voiceMemosLibrary,
+    voiceMemosRecordings: voiceMemosLibrary.VOICE_MEMOS_RECORDINGS,
   };
-}
-
-/** This Mac's macOS version from the system's own record of it, or undefined off a Mac. */
-function readMacosVersion(): string | undefined {
-  try {
-    // oxlint-disable-next-line studio/no-sync-content-read -- a system file on local disk, read once at start
-    const plist = readFileSync(
-      "/System/Library/CoreServices/SystemVersion.plist",
-      "utf8",
-    );
-    return /<key>ProductVersion<\/key>\s*<string>([^<]+)<\/string>/.exec(
-      plist,
-    )?.[1];
-  } catch {
-    return undefined;
-  }
 }

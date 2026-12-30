@@ -4,9 +4,15 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/client/components/ui/collapsible";
+import { Spinner } from "@/client/components/ui/spinner";
 import { Switch } from "@/client/components/ui/switch";
+import { toast } from "@/client/lib/toast";
+import { cn } from "@/client/lib/utils";
+import { rpcClient } from "@/client/rpc/client";
+import { type ExtensionElsewhere } from "@/shared/browser-extensions";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { StorefrontIcon } from "@phosphor-icons/react/Storefront";
+import { useMutation } from "@tanstack/react-query";
 import { AdBlockingExtensionRow } from "./ad-blocking-extension-row";
 import { PinButton } from "./browser-extension-buttons";
 import {
@@ -17,7 +23,13 @@ import {
   NotWorkingNote,
   useBrowserExtensions,
   useExtensionActions,
+  useExtensionsElsewhere,
 } from "./browser-extensions";
+import { PageSection } from "./page-section";
+
+/** The card a list of extensions is drawn in. */
+const LIST_CARD =
+  "divide-y rounded-xl bg-card shadow-sm ring-1 ring-black/5 dark:ring-white/10";
 
 /**
  * The Extensions screen, a window tab of its own the way Chrome's page is:
@@ -25,9 +37,12 @@ import {
  * not work here (its main job set apart, the rest folded), what to do when
  * its desktop app does not take this browser yet or an update asks for more,
  * whether it is on, its pin for whether its button is in the bar, and Remove; and the way to the Chrome Web Store.
+ * Under them, the ones on the person's other computers that are not here,
+ * each with Add.
  */
 export function ExtensionsPage() {
   const extensions = useBrowserExtensions();
+  const elsewhere = useExtensionsElsewhere();
   const actions = useExtensionActions();
   return (
     // The page is worked from its content, which the keys scroll.
@@ -54,7 +69,7 @@ export function ExtensionsPage() {
             Chrome Web Store
           </Button>
         </div>
-        <div className="mt-6 divide-y rounded-xl bg-card shadow-sm ring-1 ring-black/5 dark:ring-white/10">
+        <div className={cn("mt-6", LIST_CARD)}>
           <AdBlockingExtensionRow />
           {extensions.length === 0 ? (
             <p className="px-5 py-12 text-center text-[13px] text-muted-foreground">
@@ -67,7 +82,55 @@ export function ExtensionsPage() {
             ))
           )}
         </div>
+        {elsewhere.length > 0 && (
+          <div className="mt-10">
+            <PageSection title="On your other computers">
+              <div className={LIST_CARD}>
+                {elsewhere.map((extension) => (
+                  <ElsewhereRow extension={extension} key={extension.id} />
+                ))}
+              </div>
+            </PageSection>
+          </div>
+        )}
       </div>
+    </div>
+  );
+}
+
+/** An extension on another of the person's computers, with Add, which asks before anything is added. */
+function ElsewhereRow({ extension }: { extension: ExtensionElsewhere }) {
+  const { isPending, mutate: add } = useMutation(
+    rpcClient.browserExtensions.add.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t add the extension", {
+          cause: error,
+          line: extension.name,
+        });
+      },
+    }),
+  );
+  return (
+    <div className="flex items-center gap-4 px-5 py-4">
+      <ExtensionIcon
+        className="size-10 shrink-0"
+        extension={{ ...extension, enabled: false }}
+      />
+      <span className="min-w-0 flex-1 truncate text-[15px] font-medium">
+        {extension.name}
+      </span>
+      <Button
+        aria-label={`Add ${extension.name}`}
+        disabled={isPending}
+        onClick={() => {
+          add({ id: extension.id });
+        }}
+        size="sm"
+        variant="secondary"
+      >
+        {isPending && <Spinner className="size-3.5" delay={0} />}
+        Add
+      </Button>
     </div>
   );
 }

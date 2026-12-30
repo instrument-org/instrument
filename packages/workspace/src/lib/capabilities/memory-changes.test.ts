@@ -43,7 +43,6 @@ beforeEach(async () => {
   await writeWorkspaceRecord(root);
   usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
-    legacyTasksDir: WorkspaceDirSchema.parse(path.join(root, "tasks")),
     rootDir: WorkspaceDirSchema.parse(root),
   });
   const sessionId = StoreId.newSessionId();

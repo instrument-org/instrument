@@ -11,7 +11,7 @@
 // (`apps/studio/scripts/check-startup-bundle.ts`) fails a build whose code
 // before the window grows past its budget or takes in `ai`, just-bash or the
 // MCP SDK.
-export { TASKS_DIR_NAME } from "./constants";
+export { KEY_FOLDER_NAMES, MEMORY_FOLDER_NAME } from "./constants";
 export {
   instrumentFolderInDocuments,
   instrumentFolderUnchosen,
@@ -28,12 +28,10 @@ export {
   createdWorkspacesDir,
   DEFAULT_WORKSPACE_ID,
   defaultWorkspacePath,
-  hasLegacyTask,
   entryPlacedAt,
   hasWorkspaceIdentity,
   holdsWorkspaceOf,
   isFirstLaunch,
-  isOldShape,
   liveHolderOf,
   LOCAL_ID_LENGTH,
   MACHINE_STATE_FILE_NAME,
@@ -77,6 +75,7 @@ export {
 } from "./lib/unreadable-copies";
 export { localRecordsLayout } from "./lib/local-records/local-layout";
 export { installAISDKWarningLogger } from "./lib/log-ai-sdk-warnings";
+export { isSystemClutter } from "./lib/system-clutter";
 export { startLoginShellPath } from "./lib/login-shell-path";
 export { runtimeLayout } from "./lib/runtime-dir";
 export {

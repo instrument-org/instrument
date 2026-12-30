@@ -4,6 +4,7 @@ const OPENING = new RegExp(`^${OPENING_FENCE}`);
 import { parse as parseYaml } from "yaml";
 
 import { AGENT_MESSAGE_LANGUAGE } from "../constants";
+import { withAddressesWrittenOut } from "./message-links";
 
 /**
  * What a message is for, which decides what the card offers: an email has a
@@ -110,15 +111,23 @@ export function isMessageDocument(source: string): boolean {
  * Tolerant on purpose, since a fence still streaming is half a message and a
  * model writes headers either way: an unclosed front matter is headers with
  * no body yet, and front matter that does not parse is read line by line.
+ *
+ * A link in the body of a message going where links have no label (a text, an
+ * X post) is read with its address written out, so the card shows, copies and
+ * sends the words as they will arrive.
  */
 export function parseMessage(source: string): MessageDraft {
   const text = source.replaceAll("\r\n", "\n").replace(/^\n+/, "");
   const { body, fields } = splitHeaders(text);
   const subject = fields.subject;
   const written = fields.message ?? fields.kind;
+  const kind = kindOf(written, subject);
+  const showsAddresses =
+    kind === "text" ||
+    ADDRESSES_SHOW.test(`${fields.via ?? ""} ${written ?? ""}`);
   return {
-    body: body.trim(),
-    kind: kindOf(written, subject),
+    body: showsAddresses ? withAddressesWrittenOut(body.trim()) : body.trim(),
+    kind,
     ...(written && !namedKind(written) ? { called: written } : {}),
     ...(fields.actions ? { actions: fields.actions } : {}),
     ...(subject ? { subject } : {}),
@@ -130,6 +139,10 @@ export function parseMessage(source: string): MessageDraft {
     ...(fields.together ? { together: fields.together } : {}),
   };
 }
+
+/** The apps whose messages can't put a link behind a word, as `via` or `message` names them. */
+const ADDRESSES_SHOW =
+  /\b(?:x|twitter|linkedin|instagram|facebook|messenger|threads|bluesky|whatsapp|signal|imessage|sms)\b/i;
 
 /** What an email's buttons say when the agent named none: a draft first, since a send can't be taken back. */
 const EMAIL_ACTIONS = ["Compose draft", "Send now"];

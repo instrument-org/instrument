@@ -119,6 +119,30 @@ describe("writeUploadedAttachments", () => {
     await expect(attachmentsIn(recordDir)).resolves.toEqual([]);
   });
 
+  // A file the person keeps working on after attaching it.
+  it.each([{ copied: false }, { copied: true }])(
+    "sends a file whose size changed after it was attached as it is on disk, copied: $copied",
+    async ({ copied }) => {
+      const filePath = path.join(outsideDir, "budget.xlsx");
+      const file = await writeSourceFile(filePath, "before");
+      await fs.writeFile(filePath, "before and after");
+
+      const [attached] = await attach([file], { copied });
+
+      expect(attached?.size).toBe("before and after".length);
+    },
+  );
+
+  it("names an attached file that is gone", async () => {
+    const file = await writeSourceFile(path.join(outsideDir, "budget.xlsx"));
+    await fs.rm(path.join(outsideDir, "budget.xlsx"));
+
+    await expect(attach([file])).rejects.toMatchObject({
+      message: "“budget.xlsx” was moved or deleted.",
+      type: "workspace-file-not-found-error",
+    });
+  });
+
   // A file chosen on a card is handed over as a copy: the folder it is in
   // stays closed to the chat, so the agent reads the copy and never the file.
   it("copies a file chosen on a card into the chat's attachments", async () => {

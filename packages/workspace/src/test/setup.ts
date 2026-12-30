@@ -39,7 +39,6 @@ const rootDir = fs.mkdtempSync(
   path.join(os.tmpdir(), "instrument-workspace-test-"),
 );
 await writeWorkspaceRecord(rootDir);
-const tasksDir = path.join(rootDir, "tasks");
 const layout = workspaceLayout(rootDir);
 // Outside the workspace, as this computer's folder for it is.
 const machineDir = fs.mkdtempSync(
@@ -62,7 +61,6 @@ installPlaces({
   appVersion: "0.0.0-test",
   chatsDir: AbsolutePathSchema.parse(layout.chatsDir),
   deviceId: newDeviceId(),
-  legacyTasksDir: WorkspaceDirSchema.parse(tasksDir),
   nodeExecEnv: {},
   pnpmBinPath: AbsolutePathSchema.parse("/usr/bin/pnpm"),
   registryDir: AbsolutePathSchema.parse(path.join(rootDir, "registry")),
@@ -91,16 +89,18 @@ installProcessWide({ files: {}, preferences: PERSON_ALLOWS });
 // leave every snapshot of an id unmocked.
 let testRecords: import("../lib/records/chat-records").ChatRecords | undefined;
 beforeAll(async () => {
-  const [{ ChatRecords, installChatRecords }, { recordsDir }] =
+  const [{ ChatRecords, installChatRecords }, { recordsDir }, { roomToSave }] =
     await Promise.all([
       import("../lib/records/chat-records"),
       import("../lib/record-folders"),
+      import("../lib/room-wait"),
     ]);
   testRecords = new ChatRecords({
     app: "0.0.0-test",
     device: newDeviceId(),
     dirOf: recordsDir,
     fsync: false,
+    roomToSave,
   });
   installChatRecords(testRecords);
 });

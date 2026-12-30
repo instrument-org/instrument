@@ -19,7 +19,7 @@ const kebab = (name: string) =>
 it("declares each window layer in globals.css with the number the code uses", () => {
   const css = fs.readFileSync(GLOBALS, "utf8");
   const declared = Object.fromEntries(
-    [...css.matchAll(/^\s*--layer-([\w-]+):\s*(\d+);/gm)].map(
+    [...css.matchAll(/^\s*--layer-([\w-]+):\s*(-?\d+);/gm)].map(
       ([, name, value]) => [name, Number(value)],
     ),
   );

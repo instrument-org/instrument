@@ -15,15 +15,12 @@ import {
   claimUnplacedMachineDir,
   DEFAULT_WORKSPACE_ID,
   isFirstLaunch,
-  isOldShape,
   markNewWorkspace,
   type OpenWorkspace,
-  readWorkspaceIdentity,
   type ResolvedWorkspace,
   resolveWorkspace,
   settleWorkspace,
   workspaceMachineDirOf,
-  writeJsonAtomic,
 } from "@instrument-org/workspace/launch";
 
 /**
@@ -32,14 +29,6 @@ import {
  * a service that is answering has it here well within this.
  */
 const RECORD_DOWNLOAD_WAIT_MS = 2000;
-
-/**
- * In a machine folder, what tells the builds that take this computer's own
- * data out of a 1.x or 2.0 beta workspace (3.1.17 and before) that the move
- * is yet to finish: they then put what they move over what is in the machine
- * folder, which is only the defaults this build's stores wrote.
- */
-const MOVE_UNFINISHED_MARKER = ".move-unfinished";
 
 /** Where the launch steps say what they did. */
 interface LaunchLog {
@@ -156,8 +145,7 @@ export function resolveLaunchWorkspace({
 /**
  * Settles what the workspace's record says of its shape before anything
  * opens it: a folder with nothing of the app's in it becomes a workspace in
- * this one (`markNewWorkspace`), and one that 1.x or a 2.0 beta left is
- * opened as it is, unmarked, which the log says.
+ * this one (`markNewWorkspace`).
  */
 export function settleShape({
   log,
@@ -174,11 +162,6 @@ export function settleShape({
     }
   } catch (error) {
     log.warn(`Could not read ${workspace.path} to mark it: ${String(error)}`);
-  }
-  if (isOldShape(workspace.path)) {
-    log.warn(
-      `${workspace.path} is as a build before 2.0 left it: leaving what is in it alone`,
-    );
   }
 }
 
@@ -207,15 +190,6 @@ export function settleMachineFolders({
       userDataDir,
       workspace,
     });
-    if (
-      isOldShape(workspace.path) &&
-      readWorkspaceIdentity(workspace.path).formatVersion === 0
-    ) {
-      // oxlint-disable-next-line studio/no-sync-write -- once per launch, in the machine folder on local disk, before any window
-      writeJsonAtomic(path.join(machineDir, MOVE_UNFINISHED_MARKER), {
-        pid: process.pid,
-      });
-    }
   } catch (error) {
     // The folder is named by the local id either way; what failed is
     // recording whose it is, which the next launch does.

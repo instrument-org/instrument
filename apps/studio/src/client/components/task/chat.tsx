@@ -125,7 +125,7 @@ import {
   useState,
   type RefObject,
 } from "react";
-import { toast } from "@/client/lib/toast";
+import { spokenMessage, toast } from "@/client/lib/toast";
 import { type SentFrom, sentSpots, suggestionSpot } from "@/client/lib/carry";
 import { useArrivalFromNewTab } from "./use-arrival-from-new-tab";
 
@@ -153,7 +153,6 @@ import {
   useTurnElsewhere,
 } from "../transcript/turn-elsewhere";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
-import { ModelPicker } from "../model-picker";
 import {
   type AttachedItem,
   PromptInput,
@@ -202,6 +201,7 @@ import {
 import { NextStepsContext } from "../transcript/next-steps";
 import { StoppedContext } from "../transcript/stopped-line";
 import { Transcript } from "../transcript/transcript";
+import { RoomWaitNotice } from "../room-wait-notice";
 import { ThinkingRow } from "../transcript/turn-view";
 import { type WhenDoneActions } from "../transcript/when-done-cluster";
 import {
@@ -367,9 +367,8 @@ export function ChatConversation({
     (turnElsewhere?.status === "waiting" &&
       (turnElsewhere.movedFrom !== undefined ||
         turnElsewhere.onEarlierTurn === true));
-  // A pick is the chat's computer from then on, here and on every other
-  // computer that opens the chat. This computer is kept as none, which is
-  // whichever computer the chat is open on.
+  // A pick is the chat's computer on this one from then on; the person's
+  // other devices don't follow it. This computer is kept as none.
   const { mutate: keepComputer } = useMutation(
     rpcClient.workspace.chats.setComputer.mutationOptions({
       onError: (error) => {
@@ -378,9 +377,8 @@ export function ChatConversation({
       scope: { id: `chat-computer:${chatId}` },
     }),
   );
-  // The picker opens on the computer kept for the chat, or before one was
-  // kept, the one its turn was asked of; and stays on nothing else while
-  // that turn waits or runs there.
+  // The picker opens on the computer picked here for the chat, or this one;
+  // while a turn waits or runs on another, it names that one.
   const computerChoice = useComputerChoice(draftKey, {
     isElsewhere: turnElsewhere !== undefined,
     ...(keptComputer !== undefined && { kept: keptComputer }),
@@ -392,7 +390,6 @@ export function ChatConversation({
         });
       }
     },
-    preferred: turnElsewhere?.device,
     runsOn:
       turnElsewhere?.status === "waiting" ||
       turnElsewhere?.status === "running" ||
@@ -402,7 +399,6 @@ export function ChatConversation({
         : undefined,
   });
   const workspaceFolder = useWorkspaceFolder();
-  const [isComputerModelsOpen, setComputerModelsOpen] = useState(false);
   const { isPending: isRunningHere, mutate: runHere } = useMutation(
     rpcClient.workspace.chats.runHere.mutationOptions({
       onError: (error) => {
@@ -497,7 +493,10 @@ export function ChatConversation({
     createMessageInOrderOptions({
       claimAgain,
       onError: (error) => {
-        toast.error("Couldn’t send your message", { cause: error });
+        toast.error("Couldn’t send your message", {
+          cause: error,
+          description: spokenMessage(error, ["FILE_NOT_FOUND"]),
+        });
       },
     }),
   );
@@ -595,11 +594,17 @@ export function ChatConversation({
     isReached: messagesQuery.data !== undefined,
     readAt: messagesQuery.dataUpdatedAt,
   });
-  const { isAgentAlive, isAgentRunning, isChatAlive, isChatRunning, whenDone } =
-    useAgentSessionStatus({
-      id,
-      sessionId: selectedSessionId,
-    });
+  const {
+    isAgentAlive,
+    isAgentRunning,
+    isChatAlive,
+    isChatRunning,
+    roomWait,
+    whenDone,
+  } = useAgentSessionStatus({
+    id,
+    sessionId: selectedSessionId,
+  });
   const { mutate: stopChat } = useMutation(
     rpcClient.workspace.session.stop.mutationOptions(),
   );
@@ -1168,9 +1173,7 @@ export function ChatConversation({
             },
           },
         }),
-        onChooseModel: () => {
-          setComputerModelsOpen(true);
-        },
+        onChooseModel: chooseModel,
         onDismiss: () => {
           setDismissedAsk(turnElsewhere.askId);
         },
@@ -2021,21 +2024,9 @@ export function ChatConversation({
       lead={composerLead}
       modelChoice={modelChoice}
       modelElsewhere={
-        sendsOn !== undefined && draftKey.scope === "chat" ? (
-          <ModelPicker
-            {...modelPickerThere.pickerProps}
-            align="end"
-            className="min-w-0 shrink"
-            disabled={isSending}
-            hasShortcut
-            onClose={() => {
-              setComputerModelsOpen(false);
-              promptEditor?.focus();
-            }}
-            onOpenChange={setComputerModelsOpen}
-            open={isComputerModelsOpen}
-          />
-        ) : undefined
+        sendsOn !== undefined && draftKey.scope === "chat"
+          ? modelPickerThere.pickerProps
+          : undefined
       }
       modelURI={selectedModelURI}
       note={note}
@@ -2489,6 +2480,9 @@ export function ChatConversation({
                           </StoppedContext>
                         </NextStepsContext>
                       </SendingFilesContext>
+                      {roomWait && !isLookingBack && (
+                        <RoomWaitNotice drive={roomWait.drive} />
+                      )}
                       {!isChatAlive && !isAgentAlive && !isLookingBack && (
                         <LeftOpenLine chatId={chatId} />
                       )}

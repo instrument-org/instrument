@@ -1,3 +1,7 @@
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, describe, expect, it } from "vitest";
@@ -5,7 +9,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { callMcpTool } from "../apps/mcp/client";
 import { macAppNamed } from "./bundled-apps";
 import { type MacAppBackend, type RunResult } from "./backend";
+import * as callList from "./call-list";
+import * as safari from "./safari-library";
+import * as mailAttachments from "./mail-attachments";
 import * as messagesHistory from "./messages-history";
+import * as voiceMemos from "./voice-memos-library";
 import { noteHtml } from "./records";
 import { MUSIC_SCRIPTS } from "./music-app";
 import { macosRefusalIn } from "./refusal";
@@ -29,8 +37,16 @@ function recording(answer: RunResult) {
       helper.push(args);
       return Promise.resolve(answer);
     },
+    callHistoryDatabase: "/nonexistent/CallHistory.storedata",
+    callList,
+    safari,
+    safariFolder: "/nonexistent/Safari",
+    mailAttachments,
+    mailSource: () => import("./mail-source"),
     messagesDatabase: NO_HISTORY,
     messagesHistory,
+    voiceMemos,
+    voiceMemosRecordings: "/nonexistent/Recordings",
     script: (script, values) => {
       scripts.push({ script, values });
       return Promise.resolve(answer);
@@ -455,8 +471,16 @@ describe("Photos", () => {
         helper.push(args);
         return Promise.resolve(ok("[]"));
       },
+      callHistoryDatabase: "/nonexistent/CallHistory.storedata",
+      callList,
+      safari,
+      safariFolder: "/nonexistent/Safari",
+      mailAttachments,
+      mailSource: () => import("./mail-source"),
       messagesDatabase: NO_HISTORY,
       messagesHistory,
+      voiceMemos,
+      voiceMemosRecordings: "/nonexistent/Recordings",
       script: (_script, values) => {
         scripts.push(values);
         return Promise.resolve(found);
@@ -537,6 +561,125 @@ describe("Photos", () => {
     const result = await client.callTool({ arguments: args, name: tool });
     expect(result.isError).toBeFalsy();
     expect(helper).toEqual([expected]);
+  });
+
+  it("sorts what the filters and Photos' search leave of the ids it is given", async () => {
+    const { backend, helper } = searching(ok("A/L0/001\nB/L0/001"));
+    const client = await connect("apple-photos", backend);
+    const result = await client.callTool({
+      arguments: {
+        from: "yesterday",
+        ids: ["B/L0/001", "C/L0/001"],
+        limit: 1,
+        search: "dog",
+      },
+      name: "sort_photos",
+    });
+    expect(helper).toEqual([
+      ["sort-photos", "--from", "yesterday", "--ids", "B/L0/001"],
+    ]);
+    expect(result.structuredContent).toMatchObject({
+      more: expect.stringContaining("1 of those ids"),
+      photos: [],
+    });
+  });
+
+  it("lists what sorting found, counted whole and cut to the limit", async () => {
+    const row = {
+      blurry: false,
+      bytes: 1000,
+      dark: false,
+      date: null,
+      favorite: false,
+      file: null,
+      score: 0.4,
+      utility: false,
+    };
+    const { backend } = recording(
+      ok(
+        JSON.stringify([
+          { ...row, best: false, group: 1, id: "copy", score: 0.5 },
+          { ...row, best: true, favorite: true, group: 1, id: "favorite" },
+          { ...row, id: "highest", score: 0.7 },
+          { ...row, blurry: true, id: "blurry", score: -0.3 },
+          { ...row, bytes: null, id: "in-icloud", score: null },
+        ]),
+      ),
+    );
+    const client = await connect("apple-photos", backend);
+    const sorted = async (input: Record<string, unknown>) =>
+      (await client.callTool({ arguments: input, name: "sort_photos" }))
+        .structuredContent;
+    expect(await sorted({ limit: 1 })).toMatchInlineSnapshot(`
+      {
+        "bytes": {
+          "blurry": 1000,
+          "copies": 1000,
+        },
+        "counts": {
+          "best": 2,
+          "blurry": 1,
+          "copies": 1,
+          "dark": 0,
+          "photos": 5,
+          "unread": 1,
+          "utility": 0,
+        },
+        "more": "Showing the first 1 of 2 photos. Pass a larger limit, or narrow the call, for the rest.",
+        "photos": [
+          {
+            "bytes": 1000,
+            "id": "highest",
+            "score": 0.7,
+          },
+        ],
+      }
+    `);
+    expect(await sorted({ show: "copies" })).toMatchObject({
+      photos: [
+        { best: true, id: "favorite", marks: ["favorite"] },
+        { best: false, id: "copy" },
+      ],
+    });
+    expect(await sorted({ show: "blurry" })).toMatchObject({
+      photos: [{ id: "blurry", marks: ["blurry"] }],
+    });
+  });
+
+  it.each([
+    [
+      "what went, what stayed and why",
+      {
+        declined: false,
+        deleted: ["A"],
+        kept: [
+          { id: "B", why: "in a shared album" },
+          { id: "C", why: "in a shared album" },
+        ],
+        missing: ["D"],
+      },
+      `1 photo deleted, and in Recently Deleted in Photos.
+1 photo macOS left in the library.
+Can't be deleted, for being in a shared album: B, C
+No longer in Photos: D`,
+    ],
+    [
+      "the person's no",
+      { declined: true, deleted: [], kept: [], missing: [] },
+      "The person said no when macOS asked, so nothing was deleted. Ask them what to change before you try again.",
+    ],
+  ])("deleting photos answers %s", async (_what, answer, text) => {
+    const { backend, helper } = recording(ok(JSON.stringify(answer)));
+    const client = await connect("apple-photos", backend);
+    const result = await client.callTool({
+      arguments: { ids: ["A", "B", "C", "D", "E"] },
+      name: "delete_photos",
+    });
+    expect(helper).toEqual([["delete-photos", "--ids", "A,B,C,D,E"]]);
+    expect(result.content).toEqual([{ text, type: "text" }]);
+    expect(result.structuredContent).toMatchObject({
+      deleted: answer.deleted.length,
+    });
   });
 
   it("finds by Photos' own search, then reads what it found", async () => {
@@ -783,23 +926,33 @@ describe("Music", () => {
     expect(scripts).toEqual([]);
   });
 
-  // Playback controls Music under Automation, a permission apart from the
-  // library's, so the refusal names it.
-  it("names Automation when macOS refuses playback", async () => {
-    const { backend } = recording({
-      exitCode: 1,
-      stderr:
-        "execution error: Not authorized to send Apple events to Music. (-1743)",
-      stdout: "",
-    });
-    const client = await connect("apple-music", backend);
-    const result = await client.callTool({ arguments: {}, name: "pause" });
-    expect(macosRefusalIn(result._meta)).toEqual({
-      automation: true,
-      bundleId: "com.apple.Music",
-      reason: "denied",
-    });
-  });
+  // Playback controls Music, and sending controls Messages, under
+  // Automation, a permission apart from the data's, so the refusal names it.
+  it.each([
+    ["apple-music", "com.apple.Music", "pause", {}],
+    [
+      "apple-messages",
+      "com.apple.MobileSMS",
+      "send_message",
+      { text: "On my way", to: "+16155550100" },
+    ],
+  ])(
+    "names Automation when macOS refuses %s",
+    async (server, bundleId, name, args) => {
+      const { backend } = recording({
+        exitCode: 1,
+        stderr: "execution error: Not authorized to send Apple events. (-1743)",
+        stdout: "",
+      });
+      const client = await connect(server, backend);
+      const result = await client.callTool({ arguments: args, name });
+      expect(macosRefusalIn(result._meta)).toEqual({
+        automation: true,
+        bundleId,
+        reason: "denied",
+      });
+    },
+  );
 });
 
 describe("a stopped call", () => {
@@ -815,8 +968,16 @@ describe("a stopped call", () => {
         started();
         return new Promise(() => {});
       },
+      callHistoryDatabase: "/nonexistent/CallHistory.storedata",
+      callList,
+      safari,
+      safariFolder: "/nonexistent/Safari",
+      mailAttachments,
+      mailSource: () => import("./mail-source"),
       messagesDatabase: NO_HISTORY,
       messagesHistory,
+      voiceMemos,
+      voiceMemosRecordings: "/nonexistent/Recordings",
       script: () => Promise.resolve(ok("")),
     };
     const client = await connect("apple-calendar", backend);
@@ -1092,8 +1253,16 @@ describe("the scripted apps' values", () => {
   ) {
     const asked: string[][] = [];
     const backend: MacAppBackend = {
+      callHistoryDatabase: "/nonexistent/CallHistory.storedata",
+      callList,
+      safari,
+      safariFolder: "/nonexistent/Safari",
+      mailAttachments,
+      mailSource: () => import("./mail-source"),
       messagesDatabase: NO_HISTORY,
       messagesHistory,
+      voiceMemos,
+      voiceMemosRecordings: "/nonexistent/Recordings",
       script: (script, values) => {
         if (script === MAIL_SCRIPTS.messageIds) {
           asked.push(values);
@@ -1391,7 +1560,8 @@ describe("the scripted apps' values", () => {
     },
   );
 
-  it("keeps an attachment name that has a comma whole", async () => {
+  it("lists a message's files ahead of its pictures, in the message's order", async () => {
+    const FS = "\u001c";
     const { backend } = recording(
       ok(
         [
@@ -1406,7 +1576,13 @@ describe("the scripted apps' values", () => {
           "",
           "me@example.com",
           "",
-          "Smith, Jane.pdf\u001dnotes.txt",
+          // Mail gives them in no order.
+          [
+            ["10", "notes.txt", "12", "true"].join(FS),
+            ["1.2", "Logo.PNG", "2048", "true"].join(FS),
+            ["2", "Smith, Jane.pdf", "20971520", "false"].join(FS),
+          ].join("\u001d"),
+          "content",
           "See attached.",
         ].join(US),
       ),
@@ -1416,11 +1592,31 @@ describe("the scripted apps' values", () => {
       arguments: { id: "7" },
       name: "read_message",
     });
-    const { message } = result.structuredContent as {
-      message: { attachments: string[]; text: string };
-    };
-    expect(message.attachments).toEqual(["Smith, Jane.pdf", "notes.txt"]);
-    expect(message.text).toBe("See attached.");
+    expect(result.structuredContent).toMatchObject({
+      message: {
+        attachments: [
+          {
+            downloaded: false,
+            id: "2",
+            name: "Smith, Jane.pdf",
+            size: 20_971_520,
+          },
+          { downloaded: true, id: "10", name: "notes.txt", size: 12 },
+          { downloaded: true, id: "1.2", name: "Logo.PNG", size: 2048 },
+        ],
+        text: "See attached.",
+      },
+    });
+    expect(result.content).toMatchObject([
+      {
+        text: expect.stringContaining(`Attachments:
+- 2: Smith, Jane.pdf (20MB, not downloaded yet)
+- 10: notes.txt (12B)
+- 1.2: Logo.PNG (2KB)
+
+See attached.`),
+      },
+    ]);
   });
 
   it("escapes a note's text and keeps each line, a blank one as a gap", () => {
@@ -1498,8 +1694,16 @@ describe("macOS refusing the app", () => {
 
   it("says a build without the helper has no way in", async () => {
     const client = await connect("apple-contacts", {
+      callHistoryDatabase: "/nonexistent/CallHistory.storedata",
+      callList,
+      safari,
+      safariFolder: "/nonexistent/Safari",
+      mailAttachments,
+      mailSource: () => import("./mail-source"),
       messagesDatabase: NO_HISTORY,
       messagesHistory,
+      voiceMemos,
+      voiceMemosRecordings: "/nonexistent/Recordings",
       script: () => Promise.resolve(ok("")),
     });
     const result = await client.callTool({
@@ -1510,3 +1714,187 @@ describe("macOS refusing the app", () => {
     expect(JSON.stringify(result.content)).toContain("no way into Contacts");
   });
 });
+
+describe("reading a message Mail gave as its source", () => {
+  const readFrom = async (source: string) => {
+    const { backend } = recording(
+      ok(
+        [
+          "7",
+          "iCloud",
+          "INBOX",
+          "2026-10-01T09:00:00",
+          "sam@example.com",
+          "Files",
+          "true",
+          "false",
+          "",
+          "me@example.com",
+          "",
+          ["2", "empty.dat", "0", "false"].join("\u001c"),
+          "source",
+          source,
+        ].join(US),
+      ),
+    );
+    const client = await connect("apple-mail", backend);
+    const result = await client.callTool({
+      arguments: { id: "7" },
+      name: "read_message",
+    });
+    return result.structuredContent;
+  };
+
+  // Asked for the text of one with an empty attachment, Mail freezes.
+  it("answers its words, and the empty attachment beside them", async () => {
+    const answer = await readFrom(
+      `Subject: Files\nContent-Type: text/plain\nContent-Transfer-Encoding: quoted-printable\n\nCaf=C3=A9 at noon?\n`,
+    );
+    expect(answer).toMatchObject({
+      message: {
+        attachments: [{ id: "2", name: "empty.dat", size: 0 }],
+        text: "Café at noon?",
+      },
+    });
+    expect(answer).not.toHaveProperty("missed");
+  });
+
+  it("says so when Mail has only the headers", async () => {
+    expect(
+      await readFrom(`Subject: Files\nContent-Type: text/plain\n\n\n`),
+    ).toMatchObject({
+      message: { text: "" },
+      missed: expect.stringContaining("hasn't downloaded"),
+    });
+  });
+});
+
+describe.skipIf(process.platform === "win32")(
+  "copying a message's attachments out of Mail",
+  () => {
+    /**
+     * A Mail that answers for each attachment as `mail` says, by id, and writes
+     * the ones it saves where it was told to, over anything there, as Mail does.
+     */
+    async function exportFrom(
+      mail: Record<string, string[]>,
+      {
+        attachments = Object.keys(mail),
+        to,
+      }: { attachments?: string[]; to: string },
+    ) {
+      const staged: string[] = [];
+      const { backend } = recording(ok(""));
+      backend.script = async (script, [, count = "", ...values]) => {
+        expect(script).toBe(MAIL_SCRIPTS.saveAttachments);
+        const ids = values.slice(0, Number(count));
+        const paths = values.slice(Number(count) + 1);
+        const lines = [];
+        for (const [i, id] of ids.entries()) {
+          const [state = "missing", ...rest] = mail[id] ?? [];
+          const file = paths[i] ?? "";
+          staged.push(file);
+          if (state === "saved") {
+            await fs.writeFile(file, `the bytes of ${id}`);
+          }
+          lines.push([state, ...rest].join(US));
+        }
+        return ok(lines.join("\u001e"));
+      };
+      const client = await connect("apple-mail", backend);
+      const result = await client.callTool({
+        arguments: { attachments, id: "7", to },
+        name: "export_attachments",
+      });
+      return { result, staged };
+    }
+
+    const text = (result: Awaited<ReturnType<Client["callTool"]>>) =>
+      (result.content as { text: string }[])[0]?.text;
+
+    it("copies each under its own name, over nothing already there", async () => {
+      await using folder = await fs.mkdtempDisposable(
+        path.join(os.tmpdir(), "mail-out-"),
+      );
+      await fs.writeFile(
+        path.join(folder.path, "scan.pdf"),
+        "the person's own",
+      );
+      const { result, staged } = await exportFrom(
+        { "2": ["saved", "scan.pdf"], "3": ["saved", "scan.pdf"] },
+        { to: folder.path },
+      );
+      const second = path.join(folder.path, "scan 2.pdf");
+      const third = path.join(folder.path, "scan 3.pdf");
+      expect(result.structuredContent).toEqual({
+        copied: [
+          { id: "2", path: second },
+          { id: "3", path: third },
+        ],
+      });
+      expect(
+        await fs.readFile(path.join(folder.path, "scan.pdf"), "utf8"),
+      ).toBe("the person's own");
+      expect(await fs.readFile(second, "utf8")).toBe("the bytes of 2");
+      expect(await fs.readFile(third, "utf8")).toBe("the bytes of 3");
+      // Mail replaces what is at a path, so it saves nowhere near the folder,
+      // and nothing it saved is left behind.
+      for (const file of staged) {
+        expect(path.dirname(file)).not.toBe(folder.path);
+        await expect(fs.stat(file)).rejects.toThrow("ENOENT");
+      }
+    });
+
+    it("says which it couldn't copy and why, beside the ones it did", async () => {
+      await using folder = await fs.mkdtempDisposable(
+        path.join(os.tmpdir(), "mail-out-"),
+      );
+      const { result } = await exportFrom(
+        {
+          "2": ["saved", "plan.pdf"],
+          "3": ["not downloaded", "survey.zip"],
+          "4": ["empty", "empty.dat"],
+          "5": [
+            "failed",
+            "odd.bin",
+            "Could not get attachment data.\nError Domain=X",
+          ],
+        },
+        { attachments: ["2", "3", "4", "5", "9"], to: folder.path },
+      );
+      expect(result.isError).toBeFalsy();
+      expect(text(result)?.replace(folder.path + path.sep, "<to>/"))
+        .toMatchInlineSnapshot(`
+          "<to>/plan.pdf
+
+          "survey.zip" (3) isn't downloaded, and Mail couldn't get it from the mail server. Try again, or ask the person to check that Mail is online and open the message there.
+          Mail says "empty.dat" (4) is empty, and saved nothing for it.
+          Mail couldn't save "odd.bin" (5): Could not get attachment data.
+          The message has no attachment with the id "9". read_message lists them."
+        `);
+    });
+
+    it("refuses when it copied none, and into what is not a folder", async () => {
+      await using folder = await fs.mkdtempDisposable(
+        path.join(os.tmpdir(), "mail-out-"),
+      );
+      const none = await exportFrom(
+        { "3": ["slow", "survey.zip"] },
+        { to: folder.path },
+      );
+      expect(none.result.isError).toBe(true);
+      expect(text(none.result)).toMatchInlineSnapshot(
+        `"Mail hadn't finished saving "survey.zip" (3) in the time given for its size. It may still be downloading it: try again later."`,
+      );
+
+      const missing = path.join(folder.path, "missing");
+      const nowhere = await exportFrom(
+        { "2": ["saved", "plan.pdf"] },
+        { to: missing },
+      );
+      expect(nowhere.result.isError).toBe(true);
+      expect(nowhere.staged).toEqual([]);
+      expect(text(nowhere.result)).toContain(`${missing} is not a folder.`);
+    });
+  },
+);

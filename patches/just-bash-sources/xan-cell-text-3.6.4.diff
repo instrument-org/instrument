@@ -1,0 +1,672 @@
+diff --git a/packages/just-bash/src/commands/query-engine/evaluator.ts b/packages/just-bash/src/commands/query-engine/evaluator.ts
+index 7ebfe6a672..d24d895db9 100644
+--- a/packages/just-bash/src/commands/query-engine/evaluator.ts
++++ b/packages/just-bash/src/commands/query-engine/evaluator.ts
+@@ -505,6 +505,30 @@ function evaluateWithPartialResults(
+   return evaluate(value, ast, ctx);
+ }
+ 
++/** A CSV cell as a number, or NaN when its whole text is not one. */
++export function csvCellNumber(value: unknown): number {
++  if (typeof value === "number") return value;
++  return typeof value === "string" &&
++    /^\s*-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?\s*$/.test(value)
++    ? Number(value)
++    : Number.NaN;
++}
++
++/**
++ * What a CSV cell's text stands for where an operator needs a value: null when
++ * blank, a boolean, a number, or the text itself. When `exact`, an integer too
++ * long for a double stays text, so two long IDs never match by rounding.
++ */
++export function csvCellValue(value: QueryValue, exact = false): QueryValue {
++  if (typeof value !== "string") return value;
++  if (value === "") return null;
++  if (value === "true" || value === "TRUE") return true;
++  if (value === "false" || value === "FALSE") return false;
++  const number = csvCellNumber(value);
++  if (Number.isNaN(number)) return value;
++  return exact && Math.abs(number) > Number.MAX_SAFE_INTEGER ? value : number;
++}
++
+ export function evaluate(
+   value: QueryValue,
+   ast: AstNode,
+@@ -820,6 +844,11 @@ function evaluateNode(
+     case "Call":
+       return evalBuiltin(value, ast.name, ast.args, ctx);
+ 
++    case "CsvCell":
++      return evaluate(value, ast.expr, ctx).map((cell) =>
++        csvCellValue(cell, ast.exact),
++      );
++
+     case "VarBind": {
+       const values = evaluate(value, ast.value, ctx);
+       return boundedFlatMap(ctx, values, (v) => {
+diff --git a/packages/just-bash/src/commands/query-engine/parser-types.ts b/packages/just-bash/src/commands/query-engine/parser-types.ts
+index e8e24b06f6..0bb46fb888 100644
+--- a/packages/just-bash/src/commands/query-engine/parser-types.ts
++++ b/packages/just-bash/src/commands/query-engine/parser-types.ts
+@@ -103,7 +103,16 @@ export type AstNode =
+   | ForeachNode
+   | LabelNode
+   | BreakNode
+-  | DefNode;
++  | DefNode
++  | CsvCellNode;
++
++/** Reads a CSV cell's text as the value it stands for; jq syntax has no way to write one. */
++export interface CsvCellNode {
++  type: "CsvCell";
++  expr: AstNode;
++  /** For equality, where rounding a long integer would match a different one. */
++  exact?: boolean;
++}
+ 
+ export interface IdentityNode {
+   type: "Identity";
+diff --git a/packages/just-bash/src/commands/xan/aggregation.ts b/packages/just-bash/src/commands/xan/aggregation.ts
+index dcbcb479f6..d6ece1a994 100644
+--- a/packages/just-bash/src/commands/xan/aggregation.ts
++++ b/packages/just-bash/src/commands/xan/aggregation.ts
+@@ -4,7 +4,13 @@
+ 
+ import { ExecutionLimitError } from "../../interpreter/errors.js";
+ import { utf8ByteLength } from "../printf/escapes.js";
+-import { type EvaluateOptions, evaluate } from "../query-engine/index.js";
++import {
++  csvCellNumber,
++  csvCellValue,
++  type EvaluateOptions,
++  evaluate,
++} from "../query-engine/index.js";
++import type { QueryValue } from "../query-engine/value-operations.js";
+ import { type CsvData, type CsvRow, createSafeRow, safeSetRow } from "./csv.js";
+ import { parseMoonblade } from "./moonblade-parser.js";
+ import { moonbladeToJq } from "./moonblade-to-jq.js";
+@@ -143,6 +149,16 @@ function evalExpr(
+   return results.length > 0 ? results[0] : null;
+ }
+ 
++function aggregatedNumber(value: unknown, { func, expr }: AggSpec): number {
++  const number = csvCellNumber(value);
++  if (Number.isNaN(number)) {
++    throw new Error(
++      `${func}(${expr}): ${JSON.stringify(value)?.slice(0, 100)} is not a number`,
++    );
++  }
++  return number;
++}
++
+ /** Compute aggregation on data */
+ export function computeAgg(
+   data: CsvData,
+@@ -197,7 +213,7 @@ export function computeAgg(
+           "iterations",
+         );
+       }
+-      const truthy = !!evaluateRow(row);
++      const truthy = !!csvCellValue(evaluateRow(row) as QueryValue);
+       if (func === "all" && !truthy) return false;
+       if (func === "any" && truthy) return true;
+     }
+@@ -215,7 +231,7 @@ export function computeAgg(
+       );
+     }
+     const value = evaluateRow(row);
+-    if (value !== null && value !== undefined) {
++    if (value !== null && value !== undefined && value !== "") {
+       if (values.length >= maxArrayElements) {
+         throw new ExecutionLimitError(
+           `xan: aggregation value limit exceeded (${maxArrayElements})`,
+@@ -245,8 +261,7 @@ export function computeAgg(
+       let sum = 0;
+       for (const value of values) {
+         limits.consumeWork?.();
+-        sum +=
+-          typeof value === "number" ? value : Number.parseFloat(String(value));
++        sum += aggregatedNumber(value, spec);
+       }
+       return sum;
+     }
+@@ -256,8 +271,7 @@ export function computeAgg(
+       let sum = 0;
+       for (const value of values) {
+         limits.consumeWork?.();
+-        sum +=
+-          typeof value === "number" ? value : Number.parseFloat(String(value));
++        sum += aggregatedNumber(value, spec);
+       }
+       return values.length > 0 ? sum / values.length : 0;
+     }
+@@ -266,8 +280,7 @@ export function computeAgg(
+       let minimum: number | null = null;
+       for (const value of values) {
+         limits.consumeWork?.();
+-        const number =
+-          typeof value === "number" ? value : Number.parseFloat(String(value));
++        const number = aggregatedNumber(value, spec);
+         minimum = minimum === null ? number : Math.min(minimum, number);
+       }
+       return minimum;
+@@ -277,8 +290,7 @@ export function computeAgg(
+       let maximum: number | null = null;
+       for (const value of values) {
+         limits.consumeWork?.();
+-        const number =
+-          typeof value === "number" ? value : Number.parseFloat(String(value));
++        const number = aggregatedNumber(value, spec);
+         maximum = maximum === null ? number : Math.max(maximum, number);
+       }
+       return maximum;
+@@ -296,9 +308,8 @@ export function computeAgg(
+       const nums: number[] = [];
+       for (const value of values) {
+         limits.consumeWork?.();
+-        const number =
+-          typeof value === "number" ? value : Number.parseFloat(String(value));
+-        if (!Number.isNaN(number)) nums.push(number);
++        const number = aggregatedNumber(value, spec);
++        nums.push(number);
+       }
+       limits.consumeWork?.(estimateSortingWork(nums.length));
+       nums.sort((a, b) => a - b);
+diff --git a/packages/just-bash/src/commands/xan/csv.ts b/packages/just-bash/src/commands/xan/csv.ts
+index ca7d154826..33061226c8 100644
+--- a/packages/just-bash/src/commands/xan/csv.ts
++++ b/packages/just-bash/src/commands/xan/csv.ts
+@@ -137,8 +137,7 @@ export function parseCsv(
+   }
+ 
+   const safeData: CsvData = [];
+-  const normalizedInput = input.trim();
+-  const headerResult = Papa.parse<string[]>(normalizedInput, {
++  const headerResult = Papa.parse<string[]>(input, {
+     preview: 1,
+     skipEmptyLines: true,
+   });
+@@ -151,12 +150,17 @@ export function parseCsv(
+   }
+   let cellCount = 0;
+   let limitError: ExecutionLimitError | undefined;
+-  Papa.parse<Record<string, unknown>>(normalizedInput, {
++  Papa.parse<Record<string, unknown>>(input, {
+     header: true,
+-    dynamicTyping: true,
++    // Cells stay the text the file has; what needs a number reads it as one.
++    dynamicTyping: false,
+     skipEmptyLines: true,
+     step: (result, parser) => {
+       const fields = Object.keys(result.data);
++      // A line of only spaces is not a row of a file with several columns.
++      if (headers.length > 1 && fields.length === 1) {
++        if (String(result.data[fields[0]]).trim() === "") return;
++      }
+       if (safeData.length === 0 && result.meta.fields) {
+         if (result.meta.fields.length > maxArrayElements) {
+           limitError = new ExecutionLimitError(
+@@ -205,7 +209,7 @@ export function parseCsvRows(
+   const rows: CsvCells = [];
+   let cells = 0;
+   let limitError: ExecutionLimitError | undefined;
+-  Papa.parse<Array<string | number | boolean | null>>(input.trim(), {
++  Papa.parse<Array<string | number | boolean | null>>(input, {
+     header: false,
+     dynamicTyping: false,
+     skipEmptyLines: true,
+@@ -312,9 +316,7 @@ function formatCsvValues(
+       raw.includes("\r") ||
+       raw.includes("\n") ||
+       raw.includes(",") ||
+-      raw.includes("\uFEFF") ||
+-      raw.startsWith(" ") ||
+-      raw.endsWith(" ");
++      raw.includes("\uFEFF");
+     // Prove quote replacement fits before replace() can expand the cell.
+     output.reserve(
+       checkedAdd(
+diff --git a/packages/just-bash/src/commands/xan/moonblade-to-jq.ts b/packages/just-bash/src/commands/xan/moonblade-to-jq.ts
+index 8472b2bf0e..55d747d9e2 100644
+--- a/packages/just-bash/src/commands/xan/moonblade-to-jq.ts
++++ b/packages/just-bash/src/commands/xan/moonblade-to-jq.ts
+@@ -6,6 +6,7 @@
+  */
+ 
+ import { ExecutionLimitError } from "../../interpreter/errors.js";
++import { csvCellValue } from "../query-engine/index.js";
+ import type { AstNode } from "../query-engine/parser.js";
+ import { nullPrototype } from "../query-engine/safe-object.js";
+ import type { MoonbladeExpr, MoonbladeLimits } from "./moonblade-parser.js";
+@@ -35,22 +36,23 @@ function makePipeFunc(funcName: string, args: AstNode[]): AstNode {
+ // @banned-pattern-ignore: prototype nulled below; self-referential type prevents Object.assign pattern
+ const FUNCTION_MAP: Record<string, string | ((args: AstNode[]) => AstNode)> = {
+   // Arithmetic
+-  add: (args) => makeBinaryOp("+", args[0], args[1]),
+-  sub: (args) => makeBinaryOp("-", args[0], args[1]),
+-  mul: (args) => makeBinaryOp("*", args[0], args[1]),
+-  div: (args) => makeBinaryOp("/", args[0], args[1]),
+-  mod: (args) => makeBinaryOp("%", args[0], args[1]),
+-  idiv: (args) => makeCall("floor", [makeBinaryOp("/", args[0], args[1])]),
+-  pow: (args) => makePipeFunc("pow", args),
+-  neg: (args) => ({ type: "UnaryOp", op: "-", operand: args[0] }),
++  add: (args) => makeBinaryOp("+", cell(args[0]), cell(args[1])),
++  sub: (args) => makeBinaryOp("-", cell(args[0]), cell(args[1])),
++  mul: (args) => makeBinaryOp("*", cell(args[0]), cell(args[1])),
++  div: (args) => makeBinaryOp("/", cell(args[0]), cell(args[1])),
++  mod: (args) => makeBinaryOp("%", cell(args[0]), cell(args[1])),
++  idiv: (args) =>
++    makeCall("floor", [makeBinaryOp("/", cell(args[0]), cell(args[1]))]),
++  pow: (args) => makePipeFunc("pow", cells(args)),
++  neg: (args) => ({ type: "UnaryOp", op: "-", operand: cell(args[0]) }),
+ 
+   // Comparison
+-  "==": (args) => makeBinaryOp("==", args[0], args[1]),
+-  "!=": (args) => makeBinaryOp("!=", args[0], args[1]),
+-  "<": (args) => makeBinaryOp("<", args[0], args[1]),
+-  "<=": (args) => makeBinaryOp("<=", args[0], args[1]),
+-  ">": (args) => makeBinaryOp(">", args[0], args[1]),
+-  ">=": (args) => makeBinaryOp(">=", args[0], args[1]),
++  "==": (args) => makeBinaryOp("==", cell(args[0], true), cell(args[1], true)),
++  "!=": (args) => makeBinaryOp("!=", cell(args[0], true), cell(args[1], true)),
++  "<": (args) => makeBinaryOp("<", cell(args[0]), cell(args[1])),
++  "<=": (args) => makeBinaryOp("<=", cell(args[0]), cell(args[1])),
++  ">": (args) => makeBinaryOp(">", cell(args[0]), cell(args[1])),
++  ">=": (args) => makeBinaryOp(">=", cell(args[0]), cell(args[1])),
+ 
+   // String comparison (case-sensitive string compare) - convert to strings first using pipe
+   eq: (args) =>
+@@ -67,9 +69,9 @@ const FUNCTION_MAP: Record<string, string | ((args: AstNode[]) => AstNode)> = {
+     makeBinaryOp(">=", makePipeTostring(args[0]), makePipeTostring(args[1])),
+ 
+   // Logical
+-  and: (args) => makeBinaryOp("and", args[0], args[1]),
+-  or: (args) => makeBinaryOp("or", args[0], args[1]),
+-  not: (args) => ({ type: "UnaryOp", op: "not", operand: args[0] }),
++  and: (args) => makeBinaryOp("and", cell(args[0]), cell(args[1])),
++  or: (args) => makeBinaryOp("or", cell(args[0]), cell(args[1])),
++  not: (args) => ({ type: "UnaryOp", op: "not", operand: cell(args[0]) }),
+ 
+   // String functions - use pipe syntax for single-arg functions
+   len: (args) => makePipeFunc("length", args),
+@@ -105,32 +107,32 @@ const FUNCTION_MAP: Record<string, string | ((args: AstNode[]) => AstNode)> = {
+   replace: (args) => makePipeFunc("gsub", args),
+   substr: (args) => {
+     if (args.length === 2) {
+-      return { type: "Slice", base: args[0], start: args[1] };
++      return { type: "Slice", base: args[0], start: cell(args[1]) };
+     }
+     return {
+       type: "Slice",
+       base: args[0],
+-      start: args[1],
+-      end: makeBinaryOp("+", args[1], args[2]),
++      start: cell(args[1]),
++      end: makeBinaryOp("+", cell(args[1]), cell(args[2])),
+     };
+   },
+ 
+   // Math functions - use pipe syntax for single-arg functions
+-  abs: (args) => makePipeFunc("fabs", args),
+-  floor: (args) => makePipeFunc("floor", args),
+-  ceil: (args) => makePipeFunc("ceil", args),
+-  round: (args) => makePipeFunc("round", args),
+-  sqrt: (args) => makePipeFunc("sqrt", args),
+-  log: (args) => makePipeFunc("log", args),
+-  log10: (args) => makePipeFunc("log10", args),
+-  log2: (args) => makePipeFunc("log2", args),
+-  exp: (args) => makePipeFunc("exp", args),
+-  sin: (args) => makePipeFunc("sin", args),
+-  cos: (args) => makePipeFunc("cos", args),
+-  tan: (args) => makePipeFunc("tan", args),
+-  asin: (args) => makePipeFunc("asin", args),
+-  acos: (args) => makePipeFunc("acos", args),
+-  atan: (args) => makePipeFunc("atan", args),
++  abs: (args) => makePipeFunc("fabs", cells(args)),
++  floor: (args) => makePipeFunc("floor", cells(args)),
++  ceil: (args) => makePipeFunc("ceil", cells(args)),
++  round: (args) => makePipeFunc("round", cells(args)),
++  sqrt: (args) => makePipeFunc("sqrt", cells(args)),
++  log: (args) => makePipeFunc("log", cells(args)),
++  log10: (args) => makePipeFunc("log10", cells(args)),
++  log2: (args) => makePipeFunc("log2", cells(args)),
++  exp: (args) => makePipeFunc("exp", cells(args)),
++  sin: (args) => makePipeFunc("sin", cells(args)),
++  cos: (args) => makePipeFunc("cos", cells(args)),
++  tan: (args) => makePipeFunc("tan", cells(args)),
++  asin: (args) => makePipeFunc("asin", cells(args)),
++  acos: (args) => makePipeFunc("acos", cells(args)),
++  atan: (args) => makePipeFunc("atan", cells(args)),
+   min: (args) => makePipeFunc("min", args),
+   max: (args) => makePipeFunc("max", args),
+ 
+@@ -147,16 +149,23 @@ const FUNCTION_MAP: Record<string, string | ((args: AstNode[]) => AstNode)> = {
+     if (args.length === 1) {
+       return { type: "Index", index: args[0] };
+     }
+-    return { type: "Index", index: args[1], base: args[0] };
++    // A literal key names a field; anything else is read from cells.
++    const index = args[1].type === "Literal" ? args[1] : cell(args[1]);
++    return { type: "Index", index, base: args[0] };
+   },
+   slice: (args) => {
+     if (args.length === 1) {
+       return { type: "Slice", base: args[0] };
+     }
+     if (args.length === 2) {
+-      return { type: "Slice", base: args[0], start: args[1] };
++      return { type: "Slice", base: args[0], start: cell(args[1]) };
+     }
+-    return { type: "Slice", base: args[0], start: args[1], end: args[2] };
++    return {
++      type: "Slice",
++      base: args[0],
++      start: cell(args[1]),
++      end: cell(args[2]),
++    };
+   },
+   keys: "keys",
+   values: "values",
+@@ -221,7 +230,7 @@ const FUNCTION_MAP: Record<string, string | ((args: AstNode[]) => AstNode)> = {
+           { type: "Identity" },
+           { type: "Literal", value: null },
+         )
+-      : makeBinaryOp("==", args[0], { type: "Literal", value: null }),
++      : makeBinaryOp("==", cell(args[0]), { type: "Literal", value: null }),
+   isempty: (args) =>
+     args.length === 0
+       ? makeBinaryOp("==", { type: "Identity" }, { type: "Literal", value: "" })
+@@ -232,7 +241,7 @@ const FUNCTION_MAP: Record<string, string | ((args: AstNode[]) => AstNode)> = {
+     args.length === 0 ? makeCall("tostring", []) : makeCall("tostring", args),
+ 
+   // Conditional
+-  if: (args) => makeCond(args[0], args[1], args[2]),
++  if: (args) => makeCond(cell(args[0]), args[1], args[2]),
+   coalesce: (args) => {
+     if (args.length === 0) return { type: "Literal", value: null };
+     if (args.length === 1) return args[0];
+@@ -263,6 +272,17 @@ const FUNCTION_MAP: Record<string, string | ((args: AstNode[]) => AstNode)> = {
+ // @banned-pattern-ignore: defense-in-depth null-prototype for static lookup table
+ Object.setPrototypeOf(FUNCTION_MAP, null);
+ 
++/** An operand read as the value its text stands for, as an operator needs it. */
++function cell(node: AstNode, exact = false): AstNode {
++  return node?.type === "Literal"
++    ? { type: "Literal", value: csvCellValue(node.value, exact) }
++    : { type: "CsvCell", expr: node, exact };
++}
++
++function cells(nodes: AstNode[]): AstNode[] {
++  return nodes.map((node) => cell(node));
++}
++
+ function makeBinaryOp(
+   op:
+     | "+"
+diff --git a/packages/just-bash/src/commands/xan/xan-agg.ts b/packages/just-bash/src/commands/xan/xan-agg.ts
+index ab45a7c3ab..702c374bfc 100644
+--- a/packages/just-bash/src/commands/xan/xan-agg.ts
++++ b/packages/just-bash/src/commands/xan/xan-agg.ts
+@@ -3,7 +3,7 @@
+  */
+ 
+ import type { ExecResult, RuntimeCommandContext } from "../../types.js";
+-import type { EvaluateOptions } from "../query-engine/index.js";
++import { csvCellNumber, type EvaluateOptions } from "../query-engine/index.js";
+ import {
+   type AggregationLimits,
+   buildAggRow,
+@@ -359,11 +359,10 @@ export async function cmdStats(
+     for (const row of data) {
+       ctx.executionScope?.consumeWork(1, "xan stats rows");
+       const value = row[col];
+-      if (value === null || value === undefined) continue;
++      if (value === "" || value === undefined) continue;
+ 
+       valueCount++;
+-      const numericValue =
+-        typeof value === "number" ? value : Number.parseFloat(String(value));
++      const numericValue = csvCellNumber(value);
+       if (Number.isNaN(numericValue)) continue;
+ 
+       numericCount++;
+diff --git a/packages/just-bash/src/commands/xan/xan-data.ts b/packages/just-bash/src/commands/xan/xan-data.ts
+index 2b62f932ec..8a194d1c1b 100644
+--- a/packages/just-bash/src/commands/xan/xan-data.ts
++++ b/packages/just-bash/src/commands/xan/xan-data.ts
+@@ -54,7 +54,7 @@ export async function cmdTranspose(
+   const firstCol = headers[0];
+   const newHeaders = [
+     firstCol,
+-    ...data.map((row, i) => String(row[firstCol] ?? `row_${i}`)),
++    ...data.map((row, i) => String(row[firstCol] || `row_${i}`)),
+   ];
+   if (new Set(newHeaders).size !== newHeaders.length) {
+     return {
+@@ -496,6 +496,13 @@ export async function cmdTo(
+   };
+ }
+ 
++function isJsonNumber(text: string): boolean {
++  return (
++    /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][-+]?\d+)?$/.test(text) &&
++    Math.abs(Number(text)) <= Number.MAX_SAFE_INTEGER
++  );
++}
++
+ /**
+  * To JSON: convert CSV to JSON
+  * Usage: xan to json [FILE]
+@@ -506,7 +513,7 @@ async function cmdToJson(
+ ): Promise<ExecResult> {
+   const fileArgs = args.filter((a) => !a.startsWith("-"));
+ 
+-  const { data, error } = await readCsvInput(fileArgs, ctx);
++  const { headers, data, error } = await readCsvInput(fileArgs, ctx);
+   if (error) return error;
+ 
+   const budget = new DerivedCsvBudget(ctx, "xan to json");
+@@ -521,6 +528,15 @@ async function cmdToJson(
+     );
+   }
+   const maxBytes = ctx.limits.maxOutputSize - 1;
++  // A column is numbers when every filled cell already is a JSON number, and
++  // text otherwise, so a leading zero or a long ID keeps its digits.
++  for (const header of headers) {
++    if (!data.every((row) => !row[header] || isJsonNumber(String(row[header]))))
++      continue;
++    for (const row of data) {
++      if (row[header]) safeSetRow(row, header, Number(row[header]));
++    }
++  }
+   const output = formatJsonValue(data as QueryValue, maxBytes);
+   // xan emits text; the pipeline handles encoding.
+   return {
+diff --git a/packages/just-bash/src/commands/xan/xan-filter.ts b/packages/just-bash/src/commands/xan/xan-filter.ts
+index d5a716b641..1a11e256de 100644
+--- a/packages/just-bash/src/commands/xan/xan-filter.ts
++++ b/packages/just-bash/src/commands/xan/xan-filter.ts
+@@ -4,9 +4,14 @@
+ 
+ import type { ExecResult, RuntimeCommandContext } from "../../types.js";
+ import { showHelp } from "../help.js";
+-import { type EvaluateOptions, evaluate } from "../query-engine/index.js";
++import {
++  csvCellNumber,
++  csvCellValue,
++  type EvaluateOptions,
++  evaluate,
++} from "../query-engine/index.js";
+ import { parseMoonbladeExpr } from "./column-selection.js";
+-import { type CsvData, formatCsv, readCsvInput } from "./csv.js";
++import { type CsvData, type CsvRow, formatCsv, readCsvInput } from "./csv.js";
+ import { getMoonbladeLimits } from "./moonblade-parser.js";
+ 
+ export async function cmdFilter(
+@@ -70,7 +75,8 @@ export async function cmdFilter(
+   for (const row of data) {
+     if (limit > 0 && filtered.length >= limit) break;
+     const results = evaluate(row, ast, evalOptions);
+-    const matches = results.length > 0 && results.some((r) => !!r);
++    const matches =
++      results.length > 0 && results.some((r) => !!csvCellValue(r));
+     if (invert ? !matches : matches) {
+       filtered.push(row);
+     }
+@@ -79,6 +85,26 @@ export async function cmdFilter(
+   return { stdout: formatCsv(headers, filtered, ctx), stderr: "", exitCode: 0 };
+ }
+ 
++/** Rows by a text or numeric key; a cell that is not a number sorts lowest. */
++function sortRows(
++  data: CsvData,
++  keyOf: (row: CsvRow) => string | number,
++  reverse: boolean,
++): CsvData {
++  const keyed = data.map((row) => ({ key: keyOf(row), row }));
++  keyed.sort((a, b) => {
++    const x = reverse ? b.key : a.key;
++    const y = reverse ? a.key : b.key;
++    if (typeof x === "number" && typeof y === "number") {
++      return Number.isNaN(x) || Number.isNaN(y)
++        ? Number(Number.isNaN(y)) - Number(Number.isNaN(x))
++        : x - y;
++    }
++    return x === y ? 0 : x < y ? -1 : 1;
++  });
++  return keyed.map(({ row }) => row);
++}
++
+ export async function cmdSort(
+   args: string[],
+   ctx: RuntimeCommandContext,
+@@ -110,21 +136,11 @@ export async function cmdSort(
+     column = headers[0];
+   }
+ 
+-  const sorted = [...data].sort((a, b) => {
+-    const va = a[column];
+-    const vb = b[column];
+-    let cmp: number;
+-
+-    if (numeric) {
+-      const na = typeof va === "number" ? va : Number.parseFloat(String(va));
+-      const nb = typeof vb === "number" ? vb : Number.parseFloat(String(vb));
+-      cmp = na - nb;
+-    } else {
+-      cmp = String(va).localeCompare(String(vb));
+-    }
+-
+-    return reverse ? -cmp : cmp;
+-  });
++  const sorted = sortRows(
++    data,
++    (row) => (numeric ? csvCellNumber(row[column]) : String(row[column] ?? "")),
++    reverse,
++  );
+ 
+   return { stdout: formatCsv(headers, sorted, ctx), stderr: "", exitCode: 0 };
+ }
+@@ -191,16 +207,15 @@ export async function cmdTop(
+     column = headers[0];
+   }
+ 
+-  const sorted = [...data].sort((a, b) => {
+-    const va = a[column];
+-    const vb = b[column];
+-
+-    const na = typeof va === "number" ? va : Number.parseFloat(String(va));
+-    const nb = typeof vb === "number" ? vb : Number.parseFloat(String(vb));
+-
+-    // reverse=false means top (descending), reverse=true means bottom (ascending)
+-    return reverse ? na - nb : nb - na;
+-  });
++  // reverse=false means top (descending), reverse=true means bottom (ascending)
++  const numbered = data.filter(
++    (row) => !Number.isNaN(csvCellNumber(row[column])),
++  );
++  const sorted = sortRows(
++    numbered,
++    (row) => csvCellNumber(row[column]),
++    !reverse,
++  );
+ 
+   const rows = sorted.slice(0, n);
+   return { stdout: formatCsv(headers, rows, ctx), stderr: "", exitCode: 0 };
+diff --git a/packages/just-bash/src/commands/xan/xan-map.ts b/packages/just-bash/src/commands/xan/xan-map.ts
+index 4f7f8463cb..d9a968aa8e 100644
+--- a/packages/just-bash/src/commands/xan/xan-map.ts
++++ b/packages/just-bash/src/commands/xan/xan-map.ts
+@@ -123,7 +123,7 @@ export async function cmdMap(
+       const value = results.length > 0 ? results[0] : null;
+ 
+       // If filtering and value is null/undefined, skip row
+-      if (filter && (value === null || value === undefined)) {
++      if (filter && (value === null || value === undefined || value === "")) {
+         skip = true;
+         break;
+       }
+diff --git a/packages/just-bash/src/commands/xan/xan-reshape.ts b/packages/just-bash/src/commands/xan/xan-reshape.ts
+index e9ddf3baf7..7a19891865 100644
+--- a/packages/just-bash/src/commands/xan/xan-reshape.ts
++++ b/packages/just-bash/src/commands/xan/xan-reshape.ts
+@@ -5,6 +5,7 @@
+ import { boundedJoin, checkedAdd } from "../../bounded-builder.js";
+ import { ExecutionLimitError } from "../../interpreter/errors.js";
+ import type { ExecResult, RuntimeCommandContext } from "../../types.js";
++import { csvCellNumber } from "../query-engine/index.js";
+ import {
+   type CsvData,
+   type CsvRow,
+@@ -605,8 +606,7 @@ function computeSimpleAgg(
+   let maximum = Number.NEGATIVE_INFINITY;
+   for (const value of values) {
+     if (value === null || value === undefined) continue;
+-    const number =
+-      typeof value === "number" ? value : Number.parseFloat(String(value));
++    const number = csvCellNumber(value);
+     if (Number.isNaN(number)) continue;
+     numericCount++;
+     sum += number;
+@@ -718,10 +718,8 @@ export async function cmdMerge(
+     merged.sort((a, b) => {
+       const aVal = a[sortCol];
+       const bVal = b[sortCol];
+-      const aNum =
+-        typeof aVal === "number" ? aVal : Number.parseFloat(String(aVal));
+-      const bNum =
+-        typeof bVal === "number" ? bVal : Number.parseFloat(String(bVal));
++      const aNum = csvCellNumber(aVal);
++      const bNum = csvCellNumber(bVal);
+       if (!Number.isNaN(aNum) && !Number.isNaN(bNum)) {
+         return aNum - bNum;
+       }
+diff --git a/packages/just-bash/src/commands/xan/xan-simple.ts b/packages/just-bash/src/commands/xan/xan-simple.ts
+index f1c019976f..d33a5fc5ce 100644
+--- a/packages/just-bash/src/commands/xan/xan-simple.ts
++++ b/packages/just-bash/src/commands/xan/xan-simple.ts
+@@ -309,7 +309,7 @@ export async function cmdSearch(
+   const filtered = data.filter((row) => {
+     const matches = searchCols.some((col) => {
+       const val = row[col];
+-      return val !== null && val !== undefined && regex.test(String(val));
++      return val !== "" && val !== undefined && regex.test(String(val));
+     });
+     return invert ? !matches : matches;
+   });
+diff --git a/packages/just-bash/src/commands/xan/xan.map.test.ts b/packages/just-bash/src/commands/xan/xan.map.test.ts
+index 6365b131ae..5e999ec702 100644
+--- a/packages/just-bash/src/commands/xan/xan.map.test.ts
++++ b/packages/just-bash/src/commands/xan/xan.map.test.ts
+@@ -104,9 +104,8 @@ describe("xan map string functions", () => {
+     });
+     const result = await bash.exec("xan map 'trim(text) as trimmed' /data.csv");
+     expect(result.exitCode).toBe(0);
+-    // CSV quotes fields with spaces
+     expect(result.stdout).toBe(
+-      'text,trimmed\n"  hello  ",hello\n"  world  ",world\n',
++      "text,trimmed\n  hello  ,hello\n  world  ,world\n",
+     );
+   });
+ 

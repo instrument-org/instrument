@@ -6,7 +6,6 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { purgeChat } from "../../test/helpers/chat-marks";
 import { mainServicesOf, standInMain } from "../../test/helpers/stand-in-main";
-import { withTempDir } from "../../test/helpers/temp-dir";
 import { type Copier, runCopier } from "../local-records/copier";
 import {
   type CopierConnection,
@@ -36,7 +35,6 @@ import { notServedYetGroup } from "./not-served-yet";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 import { type MainServices } from "./protocol";
 
-const dir = withTempDir("copier-from-main");
 const T0 = Date.parse("2026-12-01T12:00:00.000Z");
 
 const closing: (() => void)[] = [];
@@ -209,90 +207,6 @@ describe("the host's records copier, through main", () => {
       expect(heard.at(-1)?.lookedOnce).toBe(true);
     });
     expect(copier.status).toEqual(heard.at(-1));
-  });
-
-  it("notes a chat going to the Trash here, takes it out of the folder, and sends it whole once it is back", async () => {
-    const chat = "2026-12-02-garden-beds-4m8p";
-    const log = `${sessionId(1)}.${place().deviceId}.jsonl`;
-    const line = recordLine(
-      header(0, { device: place().deviceId, id: sessionId(1) }),
-    );
-    write(dataDir("chats", chat, log), line);
-    const { copier, mainCopier } = hostCopierOverMain();
-    const told = {
-      putBack: vi.spyOn(mainCopier, "sendPutBack"),
-      trashed: vi.spyOn(mainCopier, "chatTrashed"),
-    };
-    await copier.settled();
-    const here = path.join(local().chatsDir, chat);
-    expect(fs.existsSync(here)).toBe(true);
-
-    copier.chatTrashing(chat);
-    // Written before the chat's local copy goes, with no wait on main.
-    expect(fs.readdirSync(local().trashedDir)).toEqual([chat]);
-    const trash = path.join(dir.path, "Trash");
-    fs.mkdirSync(trash);
-    fs.renameSync(here, path.join(trash, chat));
-    copier.chatTrashed(chat);
-    await copier.settled();
-    // Told main's copier before the wait for it to settle reached it.
-    expect(told.trashed).toHaveBeenCalledWith(chat);
-    expect(fs.existsSync(dataDir("chats", chat))).toBe(false);
-    expect(fs.readdirSync(local().trashedDir)).toEqual([]);
-
-    copier.chatPutBack(chat);
-    fs.renameSync(path.join(trash, chat), here);
-    copier.chatPutBack(chat);
-    await copier.settled();
-    expect(told.putBack).toHaveBeenCalledTimes(2);
-    expect(read(dataDir("chats", chat, log))).toBe(line);
-  });
-
-  it("sends a chat again in the run after one that ended in the middle of trashing it, and leaves one that went out of the folder", async () => {
-    const { deviceId } = place();
-    const stayed = "2026-12-06-kite-frame-2h8r";
-    const went = "2026-12-06-lamp-shade-5t1n";
-    const log = `${sessionId(1)}.${deviceId}.jsonl`;
-    const line = (seq: number) =>
-      recordLine(header(seq, { device: deviceId, id: sessionId(1) }));
-    for (const chat of [stayed, went]) {
-      write(path.join(local().chatsDir, chat, log), line(0));
-    }
-    const { copier, main, mainCopier } = hostCopierOverMain();
-    await copier.settled();
-    copier.chatTrashing(stayed);
-    copier.chatTrashing(went);
-    fs.renameSync(
-      path.join(local().chatsDir, went),
-      path.join(dir.path, "trashed"),
-    );
-
-    // The next run, with main's client and the copier still up.
-    installCopierFromMain(main, place());
-    fs.appendFileSync(path.join(local().chatsDir, stayed, log), line(1));
-    await mainCopier.settled();
-
-    expect(read(dataDir("chats", stayed, log))).toBe(line(0) + line(1));
-    expect(fs.existsSync(dataDir("chats", went))).toBe(false);
-  });
-
-  it("keeps the note of a chat going to the Trash again just after it was put back", async () => {
-    const chat = "2026-12-04-pond-pump-7q3w";
-    const { deviceId } = place();
-    write(
-      path.join(local().chatsDir, chat, `${sessionId(1)}.${deviceId}.jsonl`),
-      recordLine(header(0, { device: deviceId, id: sessionId(1) })),
-    );
-    const { copier, mainCopier } = hostCopierOverMain();
-    const told = vi.spyOn(mainCopier, "sendPutBack");
-
-    copier.chatPutBack(chat);
-    // The put back is still on its way to main.
-    copier.chatTrashing(chat);
-    await copier.settled();
-
-    expect(told).toHaveBeenCalledWith(chat);
-    expect(fs.readdirSync(local().trashedDir)).toEqual([chat]);
   });
 
   it("tells of each device's log the copier took into a chat already here", async () => {

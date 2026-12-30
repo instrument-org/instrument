@@ -9,7 +9,7 @@
   "interfaces": [],
   "home": "https://healthmate.withings.com",
   "signIn": "https://account.withings.com/new_workflow/login",
-  "category": "life",
+  "category": "health",
   "aliases": ["health mate"],
   "tier": "listed",
   "examples": [

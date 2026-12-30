@@ -9,6 +9,7 @@ import {
 import { noteInstallFailed, noteUpdate } from "@/electron-main/lib/notices";
 import { launchOutcome } from "@/electron-main/lib/update-status";
 import { noteUpgradeIntros } from "@/electron-main/lib/upgrade-intros";
+import { getWorkspaceRun } from "@/electron-main/lib/workspace-run";
 import { getMachineState } from "@/electron-main/stores/machine/state";
 import { app } from "electron";
 
@@ -53,6 +54,9 @@ export function takeRelaunchMarker():
 // than an upgrade introduction's makes it due. Persists the current version so
 // the next launch has a baseline.
 //
+// A first launch counts no version before it: one an early 2.0 beta left here
+// is no update to someone setting the app up as new.
+//
 // Only packaged builds can be updated, and only there does the version track
 // installs: unpackaged builds read it from the checked-out package.json, so
 // every release commit pulled in reads as an update. Dev instances also share
@@ -71,7 +75,9 @@ export function checkRecentVersionBump({
   }
 
   const store = getMachineState();
-  const previous = store.get("lastLaunchedVersion");
+  const run = getWorkspaceRun();
+  const isFirstLaunch = run.kind === "unplaced" && run.lost === undefined;
+  const previous = isFirstLaunch ? undefined : store.get("lastLaunchedVersion");
   const requested = store.get("installRequested")?.to;
   const current = app.getVersion();
 

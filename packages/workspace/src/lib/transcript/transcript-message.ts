@@ -162,8 +162,8 @@ export type TranscriptPart =
   | StepPart;
 
 /**
- * The computer a message was sent on, as its records say: its name, and
- * whether it is this one.
+ * The computer a message was sent on, or a reply was written on, as its
+ * records say: its name, and whether it is this one.
  */
 export interface WrittenOn {
   device: string;
@@ -172,7 +172,11 @@ export interface WrittenOn {
 }
 
 export type TranscriptMessage =
-  | (SessionMessage.Assistant & { parts: TranscriptPart[] })
+  | (SessionMessage.Assistant & {
+      parts: TranscriptPart[];
+      /** The computer that wrote it, once its records are read. */
+      writtenOn?: WrittenOn;
+    })
   | (SessionMessage.User & {
       /**
        * What it brought of changes to the project's and the workspace's
@@ -250,7 +254,7 @@ export function transcriptMessage(
         parts,
         ...(writtenOn && { writtenOn }),
       }
-    : { ...message, parts };
+    : { ...message, parts, ...(writtenOn && { writtenOn }) };
 }
 
 /** A thought's words: a provider that keeps them to itself leaves a marker. */

@@ -37,6 +37,31 @@ export function isOutOfSpace(disk: DiskSpace, fullWith?: number): boolean {
   return disk.free < (fullWith ?? 0) + lowLine(disk) / 50;
 }
 
+/**
+ * Whether a low disk is close enough to full to interrupt someone over: under
+ * a fifth of what counts as low, so 1 GB, or 1% of a disk smaller than 100 GB.
+ * What is left is still enough for a chat to look for what to delete.
+ */
+export function isNearlyOutOfSpace(disk: DiskSpace): boolean {
+  return disk.free < lowLine(disk) / 5;
+}
+
+/**
+ * The drive a disk is on Windows, as people write it (`C:`), read from its
+ * folder's shell spelling (`/c/Users/sam`). Undefined on other systems, and
+ * for a network folder.
+ */
+export function driveOf(
+  disk: Pick<DiskSpace, "folder">,
+  platform: string = process.platform,
+): string | undefined {
+  const letter =
+    platform === "win32"
+      ? /^\/([a-z])(?:\/|$)/.exec(disk.folder)?.[1]
+      : undefined;
+  return letter && `${letter.toUpperCase()}:`;
+}
+
 function lowLine(disk: DiskSpace): number {
   return Math.min(5 * GB, disk.total * 0.05);
 }

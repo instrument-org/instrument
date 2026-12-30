@@ -12,6 +12,10 @@ import { type HostFiles } from "../host-files";
 import { isSystemClutter } from "../system-clutter";
 import { watch as fsWatch } from "../watcher-worker/client";
 import { type WorkspacePlaces } from "../workspace-places";
+import {
+  CLOUD_SERVICE_NAMES,
+  HOME_CLOUD_FOLDERS,
+} from "../../schemas/cloud-service";
 import { iCloudContainersPath, iCloudDrivePath } from "./icloud-drive";
 
 const ComputerPlaceSchema = z.object({
@@ -310,19 +314,15 @@ async function cloudPlaces(home: string): Promise<ComputerPlace[]> {
             ),
         )
       : [];
-  const inHome: ComputerPlace[] = [
-    { kind: "cloud", name: "Dropbox", path: path.join(home, "Dropbox") },
-    { kind: "cloud", name: "Box", path: path.join(home, "Box") },
-    ...(process.platform === "win32"
-      ? [
-          {
-            kind: "cloud" as const,
-            name: "iCloud Drive",
-            path: path.join(home, "iCloudDrive"),
-          },
-        ]
-      : []),
-  ];
+  const inHome = HOME_CLOUD_FOLDERS.filter(
+    ({ service }) => service !== "icloud-drive" || process.platform === "win32",
+  ).map(
+    ({ name, service }): ComputerPlace => ({
+      kind: "cloud",
+      name: CLOUD_SERVICE_NAMES[service],
+      path: path.join(home, name),
+    }),
+  );
   // The newer apps leave a link in the home folder to where the provider
   // keeps them; the link and its target are one place, listed once.
   const legacy = await Promise.all(

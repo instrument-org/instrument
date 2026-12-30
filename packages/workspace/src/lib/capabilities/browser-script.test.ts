@@ -90,6 +90,24 @@ const NO_MESSAGES = JSON.stringify({
   success: true,
 });
 
+const PAGE = JSON.stringify({
+  data: { snapshot: { kind: "full", tree: '- link "Next" [ref=e1]\n' } },
+  success: true,
+});
+const LOADED = JSON.stringify({ data: {}, success: true });
+
+/** Which of the wrapper's own checks of the page a run is, if it is one. */
+function checkOf(args: string[]) {
+  return args[0] === "--json" ? args[1] : args[0] === "tab" ? "tab" : undefined;
+}
+
+const CHECK_ANSWERS: Record<string, string> = {
+  eval: NO_MESSAGES,
+  snapshot: PAGE,
+  tab: TABS,
+  wait: LOADED,
+};
+
 /** Notes a run of the CLI, and how it ends. */
 function runCli(
   words: string[],
@@ -105,16 +123,11 @@ function runCli(
     session: at === -1 ? undefined : words[at + 1],
   };
   runs.push(run);
+  const checked = CHECK_ANSWERS[checkOf(args) ?? ""];
   const ended =
-    args[0] === "--json" && args[1] === "eval"
-      ? { exitCode: 0, stderr: "", stdout: NO_MESSAGES }
-      : args[0] === "tab"
-        ? { exitCode: 0, stderr: "", stdout: TABS }
-        : args[0] === "snapshot"
-          ? { exitCode: 0, stderr: "", stdout: '- link "Next" [ref=e1]\n' }
-          : args[0] === "wait"
-            ? { exitCode: 0, stderr: "", stdout: "" }
-            : answer(args);
+    checked === undefined
+      ? answer(args)
+      : { exitCode: 0, stderr: "", stdout: checked };
   return { ended, run };
 }
 
@@ -212,11 +225,7 @@ afterEach(() => {
 function asked() {
   return runs
     .map((run) => run.args)
-    .filter(
-      (args) =>
-        !(args[0] === "--json" && args[1] === "eval") &&
-        !["snapshot", "tab", "wait"].includes(args[0] ?? ""),
-    );
+    .filter((args) => checkOf(args) === undefined);
 }
 
 async function shell() {
@@ -428,7 +437,7 @@ console.log(child.stdout.trim());`),
         .map((page) => `open https://example.com/orders?page=${page}\n`)
         .join(""),
     );
-    expect(runs.filter((run) => run.args[0] === "snapshot")).toEqual([]);
+    expect(runs.filter((run) => checkOf(run.args) === "snapshot")).toEqual([]);
     expect(followUp.scripted).toBe(true);
     expect(followUp.takeNews("")).toEqual([
       `The page in tab ${from} opened https://example.com/receipt as a popup, which is a new tab of this chat, tab_01M5Q2CY3JB5G7KJVE1QA1HK0B: \`agent-browser tab tab_01M5Q2CY3JB5G7KJVE1QA1HK0B\` switches to it.`,
@@ -438,7 +447,9 @@ console.log(child.stdout.trim());`),
     // The page as the whole call left it, read once.
     const page = await followUp.take(new AbortController().signal);
     expect(page).toMatchObject({ after: "open", kind: "full" });
-    expect(runs.filter((run) => run.args[0] === "snapshot")).toHaveLength(1);
+    expect(runs.filter((run) => checkOf(run.args) === "snapshot")).toHaveLength(
+      1,
+    );
     expect(await followUp.take(new AbortController().signal)).toBeUndefined();
 
     // The session log counts the commands the script ran.
@@ -459,7 +470,7 @@ await instrument.browser("eval", "document.title");`),
     );
 
     expect(await followUp.take(new AbortController().signal)).toBeUndefined();
-    expect(runs.filter((run) => run.args[0] === "snapshot")).toEqual([]);
+    expect(runs.filter((run) => checkOf(run.args) === "snapshot")).toEqual([]);
   });
 });
 

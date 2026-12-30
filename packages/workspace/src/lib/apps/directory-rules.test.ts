@@ -51,6 +51,7 @@ const KNOWN_FORMATS = new Set([
   "extension",
   "mac-app",
   "mcp-app",
+  "mcp-bundle",
   "mcp-local",
 ]);
 
@@ -188,12 +189,14 @@ describe("every directory entry", () => {
           if (
             auth === "oauth-client" &&
             format !== "mcp-app" &&
+            format !== "mcp-bundle" &&
             format !== "mcp-local"
           ) {
             return [];
           }
           const local =
             format === "mcp-local" ||
+            format === "mcp-bundle" ||
             (format === "mcp-app" && surface.program !== undefined);
           try {
             parseAuth(
@@ -245,6 +248,16 @@ describe("every directory entry", () => {
               : [
                   `${name}: an mcp-app names a loopback endpoint or its program whole (bundleId, program, teamId)`,
                 ];
+          }
+          if (
+            format === "mcp-bundle" &&
+            (surface.bundle === undefined ||
+              surface.bundleId === undefined ||
+              surface.teamId === undefined)
+          ) {
+            return [
+              `${name}: an mcp-bundle names its download, its app and who signs them (bundle, bundleId, teamId)`,
+            ];
           }
           if (format === "mcp-local" && surface.package === undefined) {
             return [`${name}: an mcp-local names its package`];

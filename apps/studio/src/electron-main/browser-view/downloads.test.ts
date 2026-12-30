@@ -300,6 +300,7 @@ function recordOf(
     contents,
     documentStartedAt: 0,
     edited: false,
+    editedAt: 0,
     entry,
     frames: new Map(),
     htmlFullScreen: false,

@@ -69,7 +69,10 @@ import {
   LIVE_REGION_SETTLE_MS,
   withBrowserFollowUp,
 } from "./agent-browser-follow-up";
-import { DOCUMENT_WAIT_ARGS } from "./agent-browser-loading";
+import {
+  DOCUMENT_WAIT_TIMEOUT_MS,
+  documentWait,
+} from "./agent-browser-loading";
 import { NETWORK_IDLE_GAVE_UP, namedWaitGaveUp } from "./agent-browser-wait";
 import { createMockServices } from "../../test/helpers/mock-services";
 
@@ -120,6 +123,19 @@ const mockCtx = createCommandContext({
   fs: new InMemoryFs(),
   stdin: EMPTY_BYTES,
 });
+
+const DOCUMENT_WAIT_ARGS = documentWait({
+  timeoutMs: DOCUMENT_WAIT_TIMEOUT_MS,
+}).args;
+
+const UNCHANGED_SNAPSHOT = {
+  exitCode: 0,
+  stderr: "",
+  stdout: JSON.stringify({
+    data: { snapshot: { kind: "unchanged", revision: 2 } },
+    success: true,
+  }),
+};
 
 /** Whether a run is the wait for a loading document, which the command adds ahead of the agent's own. */
 function isAside(args: string[]) {
@@ -1843,7 +1859,14 @@ describe("agent-browser routing", () => {
     {
       args: ["click", "@e1"],
       name: "a click on the in-app browser",
-      snapshotArgs: ["--session", sessionId, "snapshot", "-i", "--delta"],
+      snapshotArgs: [
+        "--session",
+        sessionId,
+        "--json",
+        "snapshot",
+        "-i",
+        "--delta",
+      ],
     },
     {
       args: ["read", "https://example.com"],
@@ -1860,8 +1883,17 @@ describe("agent-browser routing", () => {
             stderr: "",
             stdout: JSON.stringify({
               data: {
-                tabs: [{ active: true, title: "Sign in", url: "http://x/in" }],
+                tabs: [
+                  {
+                    active: true,
+                    tabId: "t1",
+                    targetId: "tab_1",
+                    title: "Sign in",
+                    url: "http://x/in",
+                  },
+                ],
               },
+              success: true,
             }),
           };
         }
@@ -1888,7 +1920,7 @@ describe("agent-browser routing", () => {
             }),
           };
         }
-        return { exitCode: 0, stderr: "", stdout: "unchanged (revision 2)\n" };
+        return UNCHANGED_SNAPSHOT;
       });
       const followUp = new BrowserFollowUp();
 
@@ -1950,7 +1982,17 @@ describe("agent-browser routing", () => {
         action === "snapshot"
           ? { snapshot: { kind: "unchanged", revision: 2 } }
           : action === "tab_list"
-            ? { tabs: [{ active: true, title: "Cart", url: "http://x/cart" }] }
+            ? {
+                tabs: [
+                  {
+                    active: true,
+                    tabId: "t1",
+                    targetId: "tab_1",
+                    title: "Cart",
+                    url: "http://x/cart",
+                  },
+                ],
+              }
             : {};
       socket.write(`${JSON.stringify({ data, success: true })}\n`);
     });
@@ -1973,6 +2015,45 @@ describe("agent-browser routing", () => {
       "tab_list",
       "waitforloadstate",
       "waitforloadstate",
+    ]);
+  });
+
+  it("tells the call of tools a page offers when one of its own checks hears of them", async () => {
+    const webmcp = {
+      pageOrigin: "http://x",
+      toolCount: 1,
+      tools: [
+        {
+          description: "Find a product",
+          frameId: "F1",
+          name: "search",
+          origin: "http://x",
+        },
+      ],
+    };
+    let waits = 0;
+    await daemonAnswering(sessionId, ({ action }, socket) => {
+      waits += action === "waitforloadstate" ? 1 : 0;
+      const data = {
+        ...(action === "snapshot"
+          ? { snapshot: { kind: "unchanged", revision: 2 } }
+          : {}),
+        // The wait that follows the click, which is the second.
+        ...(action === "waitforloadstate" && waits === 2 ? { webmcp } : {}),
+      };
+      socket.write(`${JSON.stringify({ data, success: true })}\n`);
+    });
+    await answerAgentBrowser({ exitCode: 0, stderr: "", stdout: "✓ Done\n" });
+    const followUp = new BrowserFollowUp();
+
+    await withBrowserFollowUp(followUp, () =>
+      command.execute(["click", "@e1"], commandCtx),
+    );
+    // As the bash tool reads the page, once the call's own context has ended.
+    await followUp.take(new AbortController().signal);
+
+    expect(followUp.takeNews("✓ Done\n")).toEqual([
+      expect.stringContaining("] search [frame F1]: Find a product"),
     ]);
   });
 
@@ -2031,7 +2112,12 @@ describe("agent-browser routing", () => {
         return {
           exitCode: 0,
           stderr: "",
-          stdout: '- button "Continue" [ref=e1]\n',
+          stdout: JSON.stringify({
+            data: {
+              snapshot: { kind: "full", tree: '- button "Continue" [ref=e1]' },
+            },
+            success: true,
+          }),
         };
       }
       evals += 1;
@@ -2076,7 +2162,7 @@ describe("agent-browser routing", () => {
     await answerAgentBrowser((given) =>
       given.includes("list") || given.includes("eval")
         ? { exitCode: 1, stderr: "no", stdout: "" }
-        : { exitCode: 0, stderr: "", stdout: "unchanged (revision 2)\n" },
+        : UNCHANGED_SNAPSHOT,
     );
     const followUp = new BrowserFollowUp();
 
@@ -2222,6 +2308,7 @@ describe("agent-browser routing", () => {
       ["eval", "document.body.innerText.slice(-5000)"],
     ]);
     expect(DOCUMENT_WAIT_ARGS).toStrictEqual([
+      "--json",
       "wait",
       "--load",
       "domcontentloaded",
@@ -2262,7 +2349,7 @@ describe("agent-browser routing", () => {
       await settle();
     };
     const snapshots = async () =>
-      (await ranOnSession()).filter(([name]) => name === "snapshot").length;
+      (await ranOnSession()).filter((ran) => ran.includes("snapshot")).length;
 
     beforeEach(async () => {
       noteTabCommand(
@@ -2387,6 +2474,30 @@ describe("agent-browser routing", () => {
     await command.execute(args, commandCtx);
 
     expect(await ranOnSession()).toStrictEqual([args]);
+  });
+
+  it("starts without the variables that load code into a program", async () => {
+    const { env } = await spawnedWith(
+      ["open", "https://example.com"],
+      [
+        ["NODE_OPTIONS", "--title=dummy"],
+        ["LD_LIBRARY_PATH", "/dummy"],
+        ["DYLD_LIBRARY_PATH", "/dummy"],
+        ["BASH_ENV", "/dummy"],
+        ["HTTPS_PROXY", "http://127.0.0.1:9"],
+        ["PROJECT", "jam"],
+      ],
+    );
+
+    expect(Object.keys(env)).not.toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^(NODE_|LD_|DYLD_|BASH_ENV)/),
+      ]),
+    );
+    expect(env).toMatchObject({
+      HTTPS_PROXY: "http://127.0.0.1:9",
+      PROJECT: "jam",
+    });
   });
 
   it("ignores connection env the agent exported into its shell", async () => {

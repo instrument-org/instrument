@@ -213,7 +213,7 @@ const commandMenu = ({ q = "", rows, groups = [], top = 96 } = {}) => {
     [
       { head: "Open tabs" },
       ...groups.slice(0, 3).map((group) => ({ group })),
-      ["tabs", "All Tabs", "⇧⌘A"],
+      ["tabs", "All Tabs", "⇧⌘K"],
       ...(recent.length ? [{ head: "Recent chats" }] : []),
       ...recent.map((r) => ["chat-circle", r.title, r.time, { time: true, count: r.count, unread: r.unread, where: r.project }]),
       ...(recent.length ? [] : ["rule"]),

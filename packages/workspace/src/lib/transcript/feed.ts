@@ -14,7 +14,7 @@ import {
   type TranscriptPart,
   type WrittenOn,
 } from "./transcript-message";
-import { opensTurn } from "./turns-of";
+import { opensTurn } from "./opens-turn";
 
 /** What a reader holds of a session's transcript. */
 export interface TranscriptFeed {
@@ -63,7 +63,7 @@ export type TranscriptFeedEvent =
       upserted: TranscriptMessage[];
     };
 
-/** The computer each message the person sent was sent on, by message. */
+/** The computer each message was sent or written on, by message. */
 export type WrittenOnByMessage = ReadonlyMap<StoreId.Message, WrittenOn>;
 
 /** What each message brought of changed instructions, by message (`instructionsChanges`). */
@@ -273,7 +273,8 @@ export class TranscriptProjection {
         instructionsChanges: instructions
           ? instructions.get(message.id)
           : instructionsChangesOf(this.sent.get(message.id)),
-        writtenOn: writtenOn?.get(message.id),
+        writtenOn:
+          writtenOn?.get(message.id) ?? this.sent.get(message.id)?.writtenOn,
       });
       if (!next) {
         continue;
@@ -353,7 +354,7 @@ function whatMoved(
     !previous ||
     previous.parts.length > next.parts.length ||
     !isEqual(previous.metadata, next.metadata) ||
-    !isEqual(writtenOnOf(previous), writtenOnOf(next)) ||
+    !isEqual(previous.writtenOn, next.writtenOn) ||
     !isEqual(instructionsChangesOf(previous), instructionsChangesOf(next))
   ) {
     return "whole";
@@ -389,10 +390,6 @@ function whatMoved(
     }
   }
   return patches;
-}
-
-function writtenOnOf(message: TranscriptMessage): WrittenOn | undefined {
-  return message.role === "user" ? message.writtenOn : undefined;
 }
 
 function instructionsChangesOf(

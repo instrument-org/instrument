@@ -1,4 +1,9 @@
-import { type ComputerForm, devicesInUse, PHONE_PLATFORM } from "./device-file";
+import {
+  type ComputerForm,
+  computerKey,
+  devicesInUse,
+  PHONE_PLATFORM,
+} from "./device-file";
 import { type DeviceId } from "./device-id";
 import { type ListedModel, readDeviceModels } from "./device-models-file";
 import { type DeviceState, readDeviceState } from "./device-status-file";
@@ -71,11 +76,7 @@ export async function listWorkspaceDevices({
   );
   const kept = new Map<string, WorkspaceDevice>();
   for (const { home, ...each } of devices.toSorted(sameComputerFirst)) {
-    // A file from a build before `home` matches no other.
-    const key =
-      home === undefined
-        ? each.device
-        : JSON.stringify([each.platform, each.name, home]);
+    const key = computerKey({ ...each, home }) ?? each.device;
     if (!kept.has(key)) {
       kept.set(key, each);
     }

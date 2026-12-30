@@ -1164,18 +1164,31 @@ describe("a model's choices", () => {
     expect(onPick).not.toHaveBeenCalled();
   });
 
-  it("are changed from the words in the button, which go on Default", async () => {
-    await renderInBrowser(<Harness models={[thinks]} onPick={vi.fn()} />);
-    await userEvent.click(trigger());
-    await userEvent.click(levels("Claude Sonnet 5.5"));
-    await userEvent.click(page.getByRole("menuitemcheckbox", { name: "High" }));
-    await expect.element(words()).toHaveTextContent("High");
-    await userEvent.click(words());
-    await userEvent.click(
-      page.getByRole("menuitemcheckbox", { name: "Default (Medium)" }),
-    );
-    await expect.element(words()).not.toBeInTheDocument();
-  });
+  it.each(["Default (Medium)", "Medium"])(
+    "are changed from the words in the button, which go on %s",
+    async (level) => {
+      await renderInBrowser(<Harness models={[thinks]} onPick={vi.fn()} />);
+      await userEvent.click(trigger());
+      await userEvent.click(levels("Claude Sonnet 5.5"));
+      await userEvent.click(
+        page.getByRole("menuitemcheckbox", { name: "High" }),
+      );
+      await expect.element(words()).toHaveTextContent("High");
+      await userEvent.click(words());
+      await userEvent.click(
+        page.getByRole("menuitemcheckbox", { name: level, exact: true }),
+      );
+      // A menu still up hides the button from a query by role.
+      await expect
+        .element(
+          page.getByRole("button", {
+            includeHidden: true,
+            name: /^Effort and speed/,
+          }),
+        )
+        .not.toBeInTheDocument();
+    },
+  );
 
   it("pick another model at a level from its row", async () => {
     const onPick = vi.fn();

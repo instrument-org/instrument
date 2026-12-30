@@ -61,7 +61,7 @@ describe("SHORTCUT_GUIDE_ENTRIES", () => {
         "General: Settings…  ⌘,",
         "General: Show History  ⌘Y",
         "General: Stop Chat  Esc",
-        "Tab Groups: All Tabs  ⇧⌘A",
+        "Tab Groups: All Tabs  ⇧⌘K",
         "Tab Groups: Close Tab Group  ⇧⌘W",
         "Tab Groups: Next Tab Group  ⌥⌘↓",
         "Tab Groups: Previous Tab Group  ⌥⌘↑",

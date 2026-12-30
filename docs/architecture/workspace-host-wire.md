@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-89 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+88 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -40,8 +40,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.browser.zoomOutForAgent` | call | electron |
 | `services.copier.changes` | stream | shared-limit |
 | `services.copier.chatFiles` | stream | shared-limit |
-| `services.copier.chatPutBack` | call | shared-limit |
-| `services.copier.chatTrashed` | call | shared-limit |
 | `services.copier.fetched` | call | shared-limit |
 | `services.copier.heldChats` | stream | shared-limit |
 | `services.copier.judged` | call | shared-limit |
@@ -54,6 +52,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.copier.statuses` | stream | shared-limit |
 | `services.copier.takeIn` | call | shared-limit |
 | `services.copier.takeInOwn` | call | shared-limit |
+| `services.files.chooseFolder` | call | person |
 | `services.files.driveNames` | call | studio-code |
 | `services.files.ensureOutputFolderIcon` | call | studio-code |
 | `services.files.macAppAccess` | call | person |
@@ -182,7 +181,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-73 procedures only main may call, and the 247 of the window port below.
+73 procedures only main may call, and the 249 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -285,7 +284,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-247 procedures, served to each window on a port of its own and to main on the host port.
+249 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -309,6 +308,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.apps.remove` | call |
 | `workspace.apps.rename` | call |
 | `workspace.apps.replaceCredential` | call |
+| `workspace.apps.serverSigner` | call |
 | `workspace.apps.setCredential` | call |
 | `workspace.apps.setLook` | call |
 | `workspace.apps.setUp` | call |
@@ -518,6 +518,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.settings.values` | call |
 | `workspace.skill.broken` | call |
 | `workspace.skill.events.changed` | stream |
+| `workspace.skill.folder` | call |
 | `workspace.skill.list` | call |
 | `workspace.skill.loadFolder` | call |
 | `workspace.skill.skippedFolders` | call |

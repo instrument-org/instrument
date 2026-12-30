@@ -15,9 +15,10 @@ import { shellPathReady } from "../../login-shell-path";
 import { programEnv, programSearchPath } from "../../program-search-path";
 import { workspacePlaces } from "../../workspace-places";
 import { macAppNamed } from "../../mac-apps/bundled-apps";
+import { appBundleProgram } from "../app-bundle";
 import { appProgramPath } from "../app-program";
 import { splitWay } from "../app-ways";
-import { appProgramLaunch } from "../catalog";
+import { appBundleFor, appProgramLaunch } from "../catalog";
 import { type LocalMcpAppManifest, packageName } from "../manifest";
 import { workspaceMachineDir } from "../../workspace-machine-dir";
 import { appExecPath } from "../../app-exec-path";
@@ -55,6 +56,14 @@ export function describeLocalLaunch(
   }
   if (manifest.runtime === "app") {
     return `the server that comes with ${name ?? "the app"}`;
+  }
+  if (manifest.runtime === "bundle") {
+    const listed = manifest.macApp && appBundleFor(manifest.macApp);
+    // The name of an app the directory does not list is whatever set it up
+    // called it, so its server goes by its address alone.
+    return listed
+      ? `${name ?? "the app"}’s own server from ${new URL(listed.url).host}`
+      : `the server at ${manifest.package.replace(/^https:\/\//, "")}`;
   }
   const registry = manifest.runtime === "node" ? "npm" : "PyPI";
   const args =
@@ -94,6 +103,9 @@ export async function prepareLocalServer({
   }
   if (manifest.runtime === "app") {
     return appProgramLaunchFor(manifest, slug);
+  }
+  if (manifest.runtime === "bundle") {
+    return appBundleLaunchFor(manifest, slug);
   }
   if (manifest.runtime === "python") {
     return ok({
@@ -175,19 +187,50 @@ async function appProgramLaunchFor(
   if ("error" in program) {
     return err(program.error);
   }
-  const searchPath = programSearchPath();
-  return ok({
-    args: listed.args,
-    command: program.path,
-    // What a program of the person's own apps expects to find, and none
-    // of this app's own settings.
-    env: {
-      HOME: os.homedir(),
-      ...(searchPath ? { PATH: searchPath } : {}),
-      TMPDIR: os.tmpdir(),
-      USER: os.userInfo().username,
-    },
+  return ok({ args: listed.args, command: program.path, env: appServerEnv() });
+}
+
+/**
+ * How a server an installed app's developer ships as a download starts: the
+ * directory's listing for that app where it has one, whatever address the
+ * setup names, else the setup's own address, with no arguments. Either way
+ * it is held to the signature of the installed app (`appBundleProgram`).
+ */
+async function appBundleLaunchFor(
+  manifest: LocalMcpAppManifest,
+  slug: string,
+): Promise<Result<LocalServerLaunch, string>> {
+  if (manifest.macApp === undefined) {
+    return err(
+      `${slug}'s server has no Mac app to be held to the signature of.`,
+    );
+  }
+  const listed = appBundleFor(manifest.macApp);
+  const program = await appBundleProgram({
+    appName: slug,
+    bundleId: manifest.macApp,
+    dir: localServerDir(slug),
+    listed,
+    url: manifest.package,
   });
+  return "error" in program
+    ? err(program.error)
+    : ok({
+        args: listed?.args ?? [],
+        command: program.path,
+        env: appServerEnv(),
+      });
+}
+
+/** What a program of the person's own apps expects to find, and none of this app's own settings. */
+function appServerEnv(): Record<string, string> {
+  const searchPath = programSearchPath();
+  return {
+    HOME: os.homedir(),
+    ...(searchPath ? { PATH: searchPath } : {}),
+    TMPDIR: os.tmpdir(),
+    USER: os.userInfo().username,
+  };
 }
 
 /** Throw away a local server's installed code, and that of every way of an app, for one being removed. */

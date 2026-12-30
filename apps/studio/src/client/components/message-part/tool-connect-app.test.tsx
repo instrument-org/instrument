@@ -558,6 +558,7 @@ describe("the card for one of the Mac's own apps", () => {
       mocks.apps.mockResolvedValue({
         apps: [
           {
+            asksMacos: true,
             authKind: "none",
             bundled: true,
             connection: { status, updatedAt: 1 },
@@ -586,6 +587,41 @@ describe("the card for one of the Mac's own apps", () => {
       expect(reads().join("\n")).not.toContain("own server");
     },
   );
+});
+
+describe("the card for a Mac app whose folder macOS keeps closed", () => {
+  it("says the Mac will ask for the folder, in place of what runs", async () => {
+    mocks.apps.mockResolvedValue({
+      apps: [
+        {
+          asksForFolder: true,
+          asksMacos: false,
+          authKind: "none",
+          bundled: true,
+          connection: { status: "needs-approval", updatedAt: 1 },
+          endpoint: "apple-messages",
+          hasCredential: false,
+          keys: [],
+          name: "Messages",
+          runs: "Instrument's own server for Messages",
+          slug: "apple-messages",
+          status: "needs-approval",
+          type: "mcp-local",
+        },
+      ],
+    });
+    renderCard(undefined, {
+      kind: "run",
+      name: "Messages",
+      slug: "apple-messages",
+      state: "asked",
+    });
+
+    await waitFor(() => {
+      expect(reads()).toContain("Your Mac will ask you to confirm the folder.");
+    });
+    expect(reads().join("\n")).not.toContain("own server");
+  });
 });
 
 describe("the card for an app that takes several keys", () => {
@@ -1753,6 +1789,51 @@ describe("a sign-in card another computer put up", () => {
 
     expect(await screen.findByText("Not signed in yet")).toBeDefined();
     expect(screen.queryAllByRole("button")).toEqual([]);
+  });
+
+  // The later card shows it, on this computer or another.
+  it.each([true, false])(
+    "leaves out an app a later card asks for: here %s",
+    async (here) => {
+      mocks.apps.mockResolvedValue(outlook({ status: "failed" }));
+      const ask = asked({
+        apps: [
+          { name: "Outlook", slug: "outlook", standing: "failed" },
+          { name: "OpenAI", slug: "openai", standing: "waiting" },
+        ],
+        here,
+      });
+      mocks.signIn.mockResolvedValue({
+        ...ask,
+        askedAgain: [{ slug: "outlook" }],
+      });
+      const { container } = renderCard("2026-10-31-mail", {
+        apps: [
+          { kind: "sign-in", name: "Outlook", slug: "outlook", state: "asked" },
+          { kind: "key", name: "OpenAI", slug: "openai", state: "asked" },
+        ],
+      });
+      await waitFor(() => {
+        expect(container.textContent).toContain("OpenAI");
+      });
+      expect(container.textContent).not.toContain("Outlook");
+    },
+  );
+
+  it("shows no card once a later one asks for its only app", async () => {
+    mocks.apps.mockResolvedValue(outlook({ status: "failed" }));
+    mocks.signIn.mockResolvedValue(
+      asked({ askedAgain: [{ slug: "outlook" }], here: true, live: false }),
+    );
+    const { container } = renderCard("2026-10-31-mail");
+    await waitFor(() => {
+      expect(mocks.signIn).toHaveBeenCalled();
+    });
+    // Both reads have answered by the next task.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(container.textContent).toBe("");
   });
 
   it("leaves a line for what connected there once every app is answered", async () => {

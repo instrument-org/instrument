@@ -261,7 +261,8 @@ export function describeDictationProblem(
     }
     case "too-short": {
       return {
-        description: "Talk for a little longer before you press Stop.",
+        // copy: jeremy
+        description: "Talk for a little longer before you press Done.",
         keepsRecording: false,
         title: "Didn’t quite catch that",
         tone: "info",

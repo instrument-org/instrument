@@ -238,6 +238,7 @@ const SYNCED: Record<SyncedDomain, string | (() => unknown[])> = {
     })),
   chatfoldermoves: "names in the workspace, from its top level",
   dismissals: "names of cards",
+  extensions: "extensions, by name",
   guides: "steps, by the guide's address",
   memory: "what to remember, in words",
   onboarding: "answers",

@@ -1,5 +1,13 @@
-import { type WorkspaceAppsConfig } from "../../types";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -14,6 +22,7 @@ import {
   vi,
 } from "vitest";
 
+import { type WorkspaceAppsConfig } from "../../types";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
@@ -21,22 +30,36 @@ import {
   connectMacApp,
   macAppsStandIn,
 } from "../../test/helpers/mac-apps-launch";
+import { writeMessagesDatabase } from "../../test/helpers/messages-database";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { openPermissionAsks } from "../chat/asks";
+import { listFolder } from "../chat/folder-look";
 import { ChatWrites } from "../chat-writes";
 import { createLocalBashEnv } from "../create-bash-env";
 import { publisher } from "../../rpc/publisher";
-import { lookAgainAtMacApps, noteMacAppAnswer } from "../permissions/macos";
+import {
+  lookAgainAtMacApp,
+  lookAgainAtMacApps,
+  noteMacAppAnswer,
+} from "../permissions/macos";
 import { installMacosAccess } from "../permissions/macos-access";
 import { updatePermissionSettings } from "../permissions/rules";
 import { chatDir, sessionOfChat } from "../record-folders";
 import { workDir } from "../work-dir";
 import { withRaisedAsks } from "../shell-commands/raised-asks";
 import { createMemoryAppsConfig } from "./memory-config";
-import { connectionAsMacosSays, lookAgainAtBundledMacApps } from "./mac-app";
+import {
+  askMacosForBundledApp,
+  connectionAsMacosSays,
+  folderToChooseFor,
+  lookAgainAtBundledMacApps,
+  macAppFoldersToChoose,
+  macosRefusalCard,
+} from "./mac-app";
+import { bundledMacApp } from "./bundled-mac-app";
 import { AppManifestSchema } from "./manifest";
 import { setUpFromDirectory } from "./set-up";
-import { loadApp, readAppGuide } from "./store";
+import { loadApp, readAppGuide, writeAppGuide } from "./store";
 import { usePlaces } from "../../test/helpers/use-places";
 
 // These are about where a call goes; the guide before a first call is the
@@ -45,6 +68,11 @@ vi.mock("./guide-hand-off", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guide-hand-off")>()),
   anyAppGuideHandedOver: () => true,
   appGuideHandedOver: () => true,
+}));
+
+// No look inside this computer's own Messages folder.
+vi.mock(import("../chat/folder-look"), () => ({
+  listFolder: vi.fn(() => Promise.resolve("missing" as const)),
 }));
 
 const PHOTOS = { bundleId: "com.apple.Photos", name: "Photos" };
@@ -376,6 +404,82 @@ describe("a call to a Mac app", () => {
     );
   }, 30_000);
 
+  // A folder where the database should be is refused the way macOS refuses
+  // the real one: found, and not opened.
+  it("raises a card for Voice Memos' folder when macOS refuses it, giving the chat no folder", async () => {
+    await mkdir(path.join(standIn.recordings, "CloudRecordings.db"), {
+      recursive: true,
+    });
+    const chat = await chatWith("mac-app-voice-memos", "apple-voice-memos", {
+      macAppAccess: () => Promise.resolve("denied"),
+    });
+    const { asks, result } = await chat.exec(
+      `instrument app call apple-voice-memos find_recordings '{}'`,
+    );
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain(
+      "the folder Voice Memos stores its data in",
+    );
+    const cards = await openPermissionAsks(chat.chatId);
+    expect(cards).toMatchObject([
+      {
+        kind: "folder",
+        status: "macos-refused",
+        target: path.dirname(standIn.recordings),
+      },
+    ]);
+    expect(asks).toEqual(cards.map((card) => card.id));
+  }, 30_000);
+
+  // Messages' own folder open and Attachments closed is how macOS 27.3
+  // stands once the person has chosen Messages.
+  it.skipIf(process.platform === "win32")(
+    "raises a card for Messages' attachments alone, whose yes finishes the copy",
+    async () => {
+      const attachments = path.join(standIn.messages, "Attachments");
+      const photo = path.join(attachments, "IMG_1.heic");
+      await mkdir(attachments, { recursive: true });
+      await writeFile(photo, "a photo");
+      writeMessagesDatabase(path.join(standIn.messages, "chat.db"), {
+        chats: [{ handles: [1] }],
+        handles: ["+16155550100"],
+        messages: [
+          {
+            at: "2026-11-02T09:00:00Z",
+            attachments: [
+              { file: photo, mime: "image/heic", name: "IMG_1.heic" },
+            ],
+            chat: 1,
+            from: 1,
+          },
+        ],
+      });
+      await chmod(attachments, 0o000);
+      const chat = await chatWith("mac-app-attachments", "apple-messages");
+      const copy = `instrument app call apple-messages export_attachments '{"ids": [1], "to": "."}'`;
+      try {
+        const { asks, result } = await chat.exec(copy);
+        expect(result.exitCode).toBe(2);
+        expect(result.stderr).toContain(
+          "the folder Messages stores the photos and files of its conversations in",
+        );
+        const cards = await openPermissionAsks(chat.chatId);
+        expect(cards).toMatchObject([
+          { kind: "folder", status: "macos-refused", target: attachments },
+        ]);
+        expect(asks).toEqual(cards.map((card) => card.id));
+      } finally {
+        await chmod(attachments, 0o700);
+      }
+      const { result } = await chat.exec(copy);
+      expect(result.stderr).toBe("");
+      expect(
+        await readFile(path.join(workDir(chat.chatId), "IMG_1.heic"), "utf8"),
+      ).toBe("a photo");
+    },
+    30_000,
+  );
+
   // Photos' search controls Photos, which macOS asks about under Automation
   // apart from the library, so its card goes up before the search runs.
   it.each([
@@ -437,6 +541,36 @@ describe("a call to a Mac app", () => {
       },
     ]);
     noteMacAppAnswer(PHOTOS, "allowed", { automation: true });
+  }, 30_000);
+
+  // Sending controls Messages, which macOS alone is asked about then.
+  it("raises Automation's card before a message is sent", async () => {
+    const asked: unknown[] = [];
+    const chat = await chatWith("mac-app-messages-send", "apple-messages", {
+      macAppAccess: (_app, options) => {
+        asked.push(options);
+        return Promise.resolve("denied");
+      },
+    });
+    const { result } = await chat.exec(
+      `instrument app call apple-messages send_message '{"to": "+16155550100", "text": "On my way"}'`,
+    );
+    expect(result.exitCode).toBe(2);
+    expect(asked).toEqual([{ automation: true, request: false }]);
+    expect(standIn.calls()).toEqual([]);
+    expect(await openPermissionAsks(chat.chatId)).toMatchObject([
+      {
+        automation: true,
+        kind: "app",
+        status: "macos-refused",
+        target: "Messages",
+      },
+    ]);
+    noteMacAppAnswer(
+      { bundleId: "com.apple.MobileSMS", name: "Messages" },
+      "allowed",
+      { automation: true },
+    );
   }, 30_000);
 
   // Music's playback only controls Music, so macOS is asked about
@@ -538,6 +672,43 @@ describe("a call to a Mac app", () => {
     );
   }, 30_000);
 
+  // Mail saves with the app's own reach, so where the copies go is held to
+  // the chat's folder rules, as Photos' export is.
+  it.runIf(process.platform === "darwin")(
+    "copies a message's attachment to where the chat may write, and nowhere else",
+    async () => {
+      const home = path.join(scratch, "export-home");
+      const keys = path.join(home, ".ssh");
+      await mkdir(keys, { recursive: true });
+      vi.spyOn(os, "homedir").mockReturnValue(home);
+      const chat = await chatWith("mac-app-export", "apple-mail");
+      const copyTo = (to: string) =>
+        chat.exec(
+          `instrument app call apple-mail export_attachments '${JSON.stringify({ attachments: ["2"], id: "4242", to })}'`,
+        );
+      const { asks, result } = await copyTo(".");
+      const copy = path.join(
+        await realpath(workDir(chat.chatId)),
+        "Review agenda.txt",
+      );
+      expect(JSON.parse(result.stdout)).toEqual({
+        copied: [{ id: "2", path: copy }],
+      });
+      expect(asks).toEqual([]);
+      expect((await chat.exec(`cat "${copy}"`)).result.stdout).toContain(
+        "Search results, Omar",
+      );
+
+      const calls = standIn.calls().length;
+      const refused = await copyTo(keys);
+      expect(refused.result.exitCode).toBe(1);
+      expect(refused.result.stderr).toContain("Permission denied");
+      expect(standIn.calls()).toHaveLength(calls);
+      expect(await readdir(keys)).toEqual([]);
+    },
+    30_000,
+  );
+
   // Mac apps run only on macOS, so the refusal is checked against its rules.
   it.runIf(process.platform === "darwin")(
     "refuses a file outside the chat's folders before anything runs",
@@ -599,6 +770,28 @@ describe("connecting a Mac app from the directory", () => {
     expect(await setUpFromDirectory({ apps, slug: "apple-notes" })).toEqual(
       set,
     );
+  });
+
+  it("says what this build's tools do in a guide an earlier build wrote", async () => {
+    await chatWith("mac-app-old-guide", "apple-mail");
+    const { slug } = (await loadApp("apple-mail"))._unsafeUnwrap();
+    const current = (await readAppGuide(slug)) ?? "";
+    // The guide version 3.0 wrote, and what a chat added to it since.
+    const earlier = `Mail on this Mac. It can't save a message's attachments.
+
+\`instrument app call apple-mail <tool> '<json>'\` runs a tool, and \`instrument app tool apple-mail <tool>\` shows the JSON it takes.
+
+- list_accounts(): Every account added to Mail.
+
+The first time a chat uses Mail, macOS may ask the person. Exit code 2 means macOS keeps Instrument out of Mail.`;
+    await writeAppGuide(slug, `${earlier}\n\nReceipts are in Archive.`);
+    expect(await readAppGuide(slug)).toBe(
+      `${current.trimEnd()}\n\nReceipts are in Archive.\n`,
+    );
+
+    // One a chat wrote over the app's own is its own whole.
+    await writeAppGuide(slug, "Look in Archive first.");
+    expect(await readAppGuide(slug)).toBe("Look in Archive first.\n");
   });
 
   it("hands the agent a Mac app this computer can't run", async () => {
@@ -677,6 +870,100 @@ describe("a Mac app's connection as macOS says", () => {
       type: "mcp-local",
     });
     expect(await connectionAsMacosSays(fromNpm, connected)).toBe(connected);
+  });
+
+  describe("an app whose data is in a folder macOS guards", () => {
+    const messages = AppManifestSchema.parse({
+      auth: { kind: "none" },
+      package: "apple-messages",
+      runtime: "bundled",
+      type: "mcp-local",
+    });
+
+    /** Messages' folder as a look inside it finds it, macOS having refused control of Messages. */
+    async function folderIs(looked: Awaited<ReturnType<typeof listFolder>>) {
+      vi.mocked(listFolder).mockResolvedValue(looked);
+      await macosSays("denied");
+      await lookAgainAtMacApp({
+        bundleId: "com.apple.MobileSMS",
+        name: "Messages",
+      });
+    }
+
+    it.each([
+      ["open", "connected", undefined],
+      [
+        "system",
+        "needs-approval",
+        expect.stringMatching(/Library[\\/]Messages$/),
+      ],
+      // Never signed in to iMessage here: there is no folder to choose.
+      ["missing", "connected", undefined],
+    ] as const)(
+      "reads its folder being %s as %s, whatever macOS says of controlling it",
+      async (looked, status, chooses) => {
+        await folderIs(looked);
+        const read = await connectionAsMacosSays(messages, connected);
+        expect(read?.status).toBe(status);
+        expect((await folderToChooseFor(messages))?.path).toEqual(chooses);
+        expect((await macAppFoldersToChoose()).includes("apple-messages")).toBe(
+          chooses !== undefined,
+        );
+      },
+    );
+
+    it("asks macOS nothing to connect it", async () => {
+      await folderIs("system");
+      const asked = vi.fn(() => Promise.resolve("denied" as const));
+      onTestFinished(installMacosAccess({ macAppAccess: asked }));
+      expect(await askMacosForBundledApp(messages)).toBe("not-asked");
+      expect(asked).not.toHaveBeenCalled();
+      expect(await askMacosForBundledApp(reminders)).toBe("denied");
+    });
+
+    /** A call to Messages that answered, as its reads and sends do. */
+    async function callAnswers() {
+      const app = bundledMacApp(messages);
+      if (app === undefined) {
+        throw new Error("expected Messages' bundled app");
+      }
+      await macosRefusalCard({
+        app,
+        asker: {
+          chatId: ChatIdSchema.parse("messages-answered"),
+          partId: StoreId.newPartId(),
+          sessionId: StoreId.newSessionId(),
+          signal: new AbortController().signal,
+        },
+        isError: false,
+        meta: undefined,
+      });
+    }
+
+    it("still waits on its folder after a message is sent", async () => {
+      await folderIs("system");
+      await callAnswers();
+      expect((await connectionAsMacosSays(messages, connected))?.status).toBe(
+        "needs-approval",
+      );
+    });
+
+    it("reads as connected once a chat's card opened its folder", async () => {
+      await folderIs("system");
+      vi.mocked(listFolder).mockResolvedValue("open");
+      const reads = vi.fn();
+      const stop = publisher.subscribe("app.updated", reads);
+      try {
+        await callAnswers();
+        await callAnswers();
+      } finally {
+        stop();
+      }
+      expect(reads).toHaveBeenCalledOnce();
+      expect((await connectionAsMacosSays(messages, connected))?.status).toBe(
+        "connected",
+      );
+    });
   });
 
   it("has every list of apps read again only when macOS's answer moved", async () => {

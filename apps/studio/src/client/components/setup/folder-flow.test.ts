@@ -52,6 +52,20 @@ describe("folderFlowStep", () => {
     ).toBe("found");
   });
 
+  it("shows the lost folder's page for a pick that is still syncing, in place of the lost one", () => {
+    const state = run(
+      initialFolderFlow(false),
+      { destination: documents, lost: true, type: "picked" },
+      { how: "open", type: "moving" },
+      { type: "stillSyncing" },
+    );
+    expect(state).toMatchObject({
+      lostPast: null,
+      page: { kind: "choose" },
+      picked: null,
+    });
+  });
+
   it("keeps starting over through a pick, and Back returns to the lost page clean", () => {
     const started = run(
       initialFolderFlow(false),
@@ -117,10 +131,10 @@ describe("folderFlowStep", () => {
   it("shows the suggested folder without touching the note or a lost folder's answer", () => {
     const state = run(
       initialFolderFlow(false),
-      { note: "unfinished", type: "noted" },
+      { note: "iCloudDenied", type: "iCloudRefused" },
       { destination: documents, type: "suggestionSeen" },
     );
-    expect(state).toMatchObject({ lostPast: null, note: "unfinished" });
+    expect(state).toMatchObject({ lostPast: null, note: "iCloudDenied" });
     expect(state.picked).toBe(documents);
   });
 });

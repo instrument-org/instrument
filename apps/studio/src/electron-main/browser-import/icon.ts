@@ -6,7 +6,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { type ChromiumBrowser } from "./browsers";
+import { type ImportableBrowser } from "./browsers";
 
 /**
  * The installed browser's own icon, as the system draws it, the way "Open
@@ -15,7 +15,7 @@ import { type ChromiumBrowser } from "./browsers";
  * a plain globe in its place.
  */
 export async function browserIconUrl(
-  browser: ChromiumBrowser,
+  browser: ImportableBrowser,
 ): Promise<null | string> {
   try {
     if (process.platform === "darwin") {
@@ -41,7 +41,7 @@ export async function browserIconUrl(
 
 /** Where the browser's program is: installed for this person, or for everyone. */
 async function windowsProgram(
-  browser: ChromiumBrowser,
+  browser: ImportableBrowser,
 ): Promise<string | undefined> {
   if (!browser.windowsExe) {
     return undefined;

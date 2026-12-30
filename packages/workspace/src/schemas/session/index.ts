@@ -97,6 +97,8 @@ export namespace Session {
     schedule: ScheduleSchema.optional(),
     /** When the user starred the chat; absent while it is not starred. */
     starredAt: z.date().optional(),
+    /** The title its log's header started it as: its opening ask's first words, or an untitled chat's. */
+    startedAs: z.string().optional(),
     /**
      * Since when the chat has had something the user has not looked at: set
      * as the chat settles (a reply, a question, or a turn that ended in an

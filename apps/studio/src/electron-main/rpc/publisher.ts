@@ -22,6 +22,8 @@ import {
 import { EventPublisherWithDropAlarm } from "@instrument-org/workspace/event-publisher";
 
 interface PublisherEvents {
+  // The wait for a synced Instrument folder's files began or ended.
+  "workspace.cloud-wait-changed": null;
   // The notices from us changed: a fetch brought new ones, or one was seen,
   // dismissed or toasted.
   "notices.updated": null;

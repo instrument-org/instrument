@@ -16,9 +16,11 @@ import {
   restartNow,
 } from "@/electron-main/lib/relaunch";
 import {
+  isArrivingWorkspace,
   reachPickedFolder,
   reachWorkspaceRecord,
 } from "@/electron-main/lib/reach-workspace-record";
+import { beginCloudWait, cloudWaitedFor } from "@/electron-main/lib/cloud-wait";
 import { refreshSetupFacts } from "@/electron-main/lib/setup-facts";
 import {
   answerSetupByPlacing,
@@ -38,6 +40,7 @@ import {
   getResolvedWorkspace,
   getWorkspaceRun,
   placeRun,
+  waitForFolder,
 } from "@/electron-main/lib/workspace-run";
 import {
   createWorkspace,
@@ -70,11 +73,14 @@ import {
   workspaceMachineDirOf,
   samePath,
   instrumentFolderUnchosen,
+  isDirectorySync,
   removeIfEmptySync,
 } from "@instrument-org/workspace/launch";
 import { LostReasonSchema } from "@/shared/setup";
 import { FolderRefusalSchema } from "@/shared/workspace-folder-refusal";
 import { base, devOnly } from "@/electron-main/rpc/base";
+import { publisher } from "@/electron-main/rpc/publisher";
+import { liveRead } from "@instrument-org/workspace/rpc";
 import { isDeveloperMode } from "@/electron-main/stores/workspace/preferences";
 import {
   platformApiBaseUrl,
@@ -534,6 +540,20 @@ function checkPicked({
   };
 }
 
+/**
+ * Whether `dir`, picked in setup, is an Instrument folder still on its way
+ * from a cloud service (`isArrivingWorkspace`), somewhere one can be. Asked
+ * before `checkMoveTarget`, which writes in a folder to see that it can.
+ */
+async function isWorthWaitingFor(dir: string): Promise<boolean> {
+  return (
+    path.isAbsolute(dir) &&
+    workspacePlaceConcern({ dir, userDataDir: getUserDataDir() })?.kind !==
+      "refused" &&
+    (await isArrivingWorkspace(dir))
+  );
+}
+
 /** What a folder the person picked would be to their Instrument folder (`checkMoveTarget`). */
 const checkFolder = base
   .input(z.object({ path: z.string() }))
@@ -555,7 +575,9 @@ const checkFolder = base
  * (`reachPickedFolder`), so a folder in iCloud Drive another Mac made, or
  * one macOS asks about, never holds the window up; one that doesn't read
  * in time is refused as `unreachable`, and one macOS refused as
- * `unwritable`.
+ * `unwritable`. In setup, one still arriving from a cloud service
+ * (`isArrivingWorkspace`) is the Instrument folder it will be, for `place` to
+ * wait for.
  */
 const checkPick = base
   .input(z.object({ path: z.string() }))
@@ -580,6 +602,22 @@ const checkPick = base
         },
       };
     }
+    if (getWorkspaceRun().kind === "unplaced") {
+      for (const dir of [
+        path.join(input.path, HOME_FOLDERS.instrument),
+        input.path,
+      ]) {
+        if (await isWorthWaitingFor(dir)) {
+          return {
+            folder: {
+              contents: "files" as const,
+              path: dir,
+              verdict: { kind: "workspace" as const, name: path.basename(dir) },
+            },
+          };
+        }
+      }
+    }
     return checkFolderPick({
       name: HOME_FOLDERS.instrument,
       picked: input.path,
@@ -592,14 +630,19 @@ const checkPick = base
 /**
  * Reads the record of the folder the launch couldn't open, for setup's
  * folder step: downloads it where a cloud service keeps it, and answers
- * whether it can be opened now (then `place` opens it) or why not. One still
- * not arrived in a synced folder is `syncing` until it is here.
+ * whether it can be opened now (then `place` opens it) or why not, with
+ * whether the folder itself is there. One still not arrived in a synced
+ * folder is `syncing` until it is here.
  */
 const reachLost = base
   .output(
     z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("ready") }),
-      z.object({ kind: z.literal("lost"), reason: LostReasonSchema }),
+      z.object({
+        isFolderHere: z.boolean(),
+        kind: z.literal("lost"),
+        reason: LostReasonSchema,
+      }),
     ]),
   )
   .handler(async ({ errors }) => {
@@ -619,7 +662,11 @@ const reachLost = base
       logger.warn(
         `Still can't open ${run.lost.path}: ${reached.reason}${reached.code ? ` (${reached.code})` : ""}`,
       );
-      return { kind: "lost" as const, reason: reached.reason };
+      return {
+        isFolderHere: fs.existsSync(run.lost.path),
+        kind: "lost" as const,
+        reason: reached.reason,
+      };
     }
     return { kind: "ready" as const };
   });
@@ -634,13 +681,26 @@ const reachLost = base
  * sign-ins carry on) and opened by a restart (`choosePlacement`), with setup
  * answered there. A placed workspace whose start failed is started again.
  * A folder it can't take answers as `checkFolder` would.
+ *
+ * An Instrument folder still arriving from a cloud service answers `syncing`,
+ * with nothing written in it, and setup waits for it as for one the launch
+ * lost (`waitForFolder`). `openAnyway` makes a new workspace in it instead,
+ * for a person who took its `.instrument/` out.
  */
 const place = base
-  .input(z.object({ create: z.boolean().optional(), path: z.string() }))
+  .input(
+    z.object({
+      create: z.boolean().optional(),
+      openAnyway: z.boolean().optional(),
+      path: z.string(),
+    }),
+  )
   .output(
     z.union([
       NotMovableSchema,
-      z.object({ kind: z.enum(["on-next-launch", "placed", "relaunching"]) }),
+      z.object({
+        kind: z.enum(["on-next-launch", "placed", "relaunching", "syncing"]),
+      }),
       z.object({ kind: z.literal("unreachable"), reason: LostReasonSchema }),
     ]),
   )
@@ -653,17 +713,30 @@ const place = base
       // Placing reads the folder's record and writes it again, so one that
       // is there and can't be read (still in the cloud, say) is never
       // placed: it would be written over with what nothing read.
-      const reached = hasWorkspaceIdentity(input.path)
+      const hadRecord = hasWorkspaceIdentity(input.path);
+      const reached = hadRecord
         ? await reachWorkspaceRecord(input.path)
         : undefined;
       if (reached?.kind === "lost") {
         return { kind: "unreachable" as const, reason: reached.reason };
       }
+      if (input.openAnyway !== true && (await isWorthWaitingFor(input.path))) {
+        waitForFolder({ path: input.path, reason: "syncing" });
+        refreshSetupFacts();
+        return { kind: "syncing" as const };
+      }
       const picked = checkPicked({
         makeFirst: input.create,
         target: input.path,
       });
-      if (picked.verdict.kind === "refused") {
+      // An `.instrument/` with no record in it is someone else's (`taken`)
+      // anywhere but where setup waited for the record.
+      const isOwnWithoutRecord =
+        input.openAnyway === true &&
+        picked.verdict.kind === "refused" &&
+        picked.verdict.reason === "taken" &&
+        isDirectorySync(workspaceLayout(input.path).dataDir);
+      if (picked.verdict.kind === "refused" && !isOwnWithoutRecord) {
         picked.unmake();
         return picked.verdict;
       }
@@ -689,6 +762,10 @@ const place = base
       );
       // The record a launch with a folder reads, the machine-wide one taken in.
       rereadSetupRecord();
+      // A new workspace has nothing of another computer's to wait for.
+      if (hadRecord || input.openAnyway === true) {
+        beginCloudWait();
+      }
     }
     await startWorkspace();
     answerSetupByPlacing();
@@ -822,6 +899,18 @@ const open = base
     return { outcome: await relaunchApp({ beforeRestart: choose }) };
   });
 
+const live = {
+  /** The cloud service the lists still wait on for what other computers wrote (`cloud-wait.ts`), or null. */
+  cloudWait: base.handler(async function* ({ signal }) {
+    yield* liveRead({
+      changes: [
+        publisher.subscribe("workspace.cloud-wait-changed", { signal }),
+      ],
+      read: () => cloudWaitedFor(),
+    });
+  }),
+};
+
 export const workspaces = {
   checkFolder,
   checkPick,
@@ -830,6 +919,7 @@ export const workspaces = {
   folder,
   iCloudDrive,
   list,
+  live,
   move,
   offered,
   open,

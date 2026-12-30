@@ -205,6 +205,7 @@ function LiveTaskCard({
         },
       })}
       span={span}
+      {...(facts?.computer !== undefined && { computer: facts.computer })}
       {...(title !== undefined && { title })}
     >
       {/* No words of the task's start below its card, so the card closes
@@ -259,6 +260,7 @@ export function TaskMark({ standing }: { standing: TaskStanding }) {
 function TaskCardFace({
   badges,
   children,
+  computer,
   disabled,
   firstLine,
   href,
@@ -273,6 +275,8 @@ function TaskCardFace({
 }: {
   badges?: ReactNode;
   children?: ReactNode;
+  /** The other computer the task runs or ran on, named beside its name. */
+  computer?: string;
   disabled: boolean;
   firstLine: string;
   /** The task's page, which the card is a link to once the task is known. */
@@ -301,7 +305,7 @@ function TaskCardFace({
         <ChatBoxHead
           // One line alone stands in the middle of the box, whose height is
           // the same with one or two.
-          className={cn(!isWorking && !name && "items-center")}
+          className={cn(!isWorking && !name && !computer && "items-center")}
           end={
             <>
               {onStop && (
@@ -363,11 +367,12 @@ function TaskCardFace({
               </span>
               {/* Held while the task works, so a name that arrives, or a step
                   that says it, moves nothing. */}
-              {(isWorking || name) && (
-                <span className="mt-px block h-4 truncate text-xs font-normal text-faint-foreground">
+              {(isWorking || name || computer) && (
+                <span className="mt-px flex h-4 text-xs font-normal text-faint-foreground">
                   {name && (
                     <span
                       className={cn(
+                        "min-w-0 truncate",
                         nameArrives && !isNameSettled && "task-name-arrival",
                       )}
                       onAnimationEnd={() => {
@@ -375,6 +380,11 @@ function TaskCardFace({
                       }}
                     >
                       {name}
+                    </span>
+                  )}
+                  {computer && (
+                    <span className="max-w-1/2 shrink-0 truncate whitespace-pre">
+                      {name ? ` · ${computer}` : computer}
                     </span>
                   )}
                 </span>

@@ -3,6 +3,7 @@
 // line endings, a byte-order mark and a trailing newline all stay as the file
 // had them, because nothing here ever serializes a table back out.
 import Papa from "papaparse";
+import { group } from "radashi";
 
 const QUOTE = 34; // "
 const CR = 13;
@@ -255,6 +256,74 @@ export function detectDelimiter(filename: string, text: string) {
   const guessed = Papa.parse(text.slice(0, 64 * 1024), { preview: 50 }).meta
     .delimiter;
   return guessed || ",";
+}
+
+/**
+ * An edit to cells restated for another version of the file, each of its rows
+ * found by what the row says, wherever it now is; null when any of them is
+ * gone or says something else. Quoting and empty fields at a row's end don't
+ * count: undoing a cell can leave its field quoted, and a new column adds an
+ * empty one to every row.
+ */
+export function findEditedRows(
+  doc: CsvDocument,
+  edit: Extract<CsvEdit, { kind: "cells" }>,
+): null | typeof edit {
+  const recordsBySaying = group(doc.rowRecords, (record) =>
+    saying(doc.values[record]),
+  );
+  // The nearest row that says what the edited one did, taken out so that rows
+  // that say the same are each found once.
+  const take = (ref: RecordRef) => {
+    const said = saying(parseCsv(ref.key, doc.delimiter).values[0]);
+    const records = recordsBySaying[said] ?? [];
+    let low = 0;
+    let high = records.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if ((records[middle] ?? 0) < ref.record) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+    const above = records[low - 1] ?? -Infinity;
+    const below = records[low] ?? Infinity;
+    const isBelow = below - ref.record <= ref.record - above;
+    return records.splice(isBelow ? low : low - 1, 1)[0];
+  };
+  const found = new Map<number, number>();
+  for (const { ref } of edit.cells) {
+    if (found.has(ref.record)) {
+      continue;
+    }
+    const record = take(ref);
+    if (record === undefined) {
+      return null;
+    }
+    found.set(ref.record, record);
+  }
+  const header = doc.values[doc.headerRecord] ?? [];
+  return {
+    cells: edit.cells.map((cell) => {
+      const record = found.get(cell.ref.record) ?? cell.ref.record;
+      return {
+        ...cell,
+        // The row says the same, so the cell is where it was in it, whatever
+        // its column is called.
+        header: header[cell.column] ?? "",
+        ref: { key: recordKey(doc, record), record },
+      };
+    }),
+    kind: "cells",
+  };
+}
+
+/** What a row says, for comparing two: its values, less the empty ones at its end. */
+function saying(values: readonly string[] = []) {
+  return JSON.stringify(
+    values.slice(0, values.findLastIndex((value) => value !== "") + 1),
+  );
 }
 
 /** The last line a record's text reaches, for a record with a line break inside a field. */

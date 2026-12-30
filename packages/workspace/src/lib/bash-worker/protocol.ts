@@ -54,7 +54,6 @@ export const WORKER_CONFIG_KEYS = [
   "rootDir",
   "runtimeDir",
   "systemSkillsDir",
-  "legacyTasksDir",
   "tempFolders",
   "uutilsDir",
   "uutilsOutsideSandbox",

@@ -1,4 +1,5 @@
 import { type Destination } from "@/client/components/instrument-folder-steps";
+import { type LostFolder } from "@/shared/setup";
 import { renderWithProviders } from "@/tests/render";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,6 +17,8 @@ const main = vi.hoisted(() => ({
     | { kind: "documents-in-icloud" }
     | { kind: "off" }
     | { kind: "on"; path: string },
+  lost: null as LostFolder | null,
+  network: { status: "online" },
   place:
     vi.fn<(input: { create?: boolean; path: string }) => Promise<unknown>>(),
 }));
@@ -45,16 +48,27 @@ vi.mock("@/client/rpc/client", async () => ({
           query("offered", () => ({ inDocuments: DOCUMENTS, inHome: HOME })),
       },
       place: { call: main.place },
+      reachLost: {
+        call: () =>
+          Promise.resolve({
+            isFolderHere: true,
+            kind: "lost",
+            reason: "syncing",
+          }),
+      },
       summary: {
         queryOptions: () => query("summary", () => ({ chats: 3, items: 2 })),
       },
     },
   }),
 }));
-// A first launch: no workspace yet, and none lost.
+vi.mock("@/client/hooks/use-network-status", () => ({
+  useNetworkStatus: () => main.network,
+}));
+// A first launch: no workspace yet, and none lost until main waits for one.
 vi.mock("../use-setup-state", () => ({
   useSetupState: () => ({
-    facts: { hasChats: false, hasWorkspace: false, lostFolder: null },
+    facts: { hasChats: false, hasWorkspace: false, lostFolder: main.lost },
   }),
 }));
 // The trail reads the computer's places; its path as text is all this needs.
@@ -100,6 +114,8 @@ Object.defineProperty(window, "matchMedia", {
 
 beforeEach(() => {
   main.iCloud = { kind: "on", path: ICLOUD };
+  main.lost = null;
+  main.network = { status: "online" };
   main.checkPick.mockReset();
   main.place.mockReset().mockResolvedValue({ kind: "relaunching" });
 });
@@ -141,6 +157,32 @@ describe("FolderStep's iCloud Drive choice", () => {
     pressContinue();
     await waitFor(() => {
       expect(main.place).toHaveBeenCalledWith({ create: false, path: ICLOUD });
+    });
+  });
+
+  it("waits for one still syncing, and opens it anyway when asked", async () => {
+    main.checkPick.mockResolvedValue(
+      folder(ICLOUD, { kind: "workspace", name: "Instrument" }),
+    );
+    main.network = { status: "offline" };
+    main.place.mockImplementation(() => {
+      main.lost = { path: ICLOUD, reason: "syncing" };
+      return Promise.resolve({ kind: "syncing" });
+    });
+    await renderStep();
+    await screen.findByRole("radio", { name: /iCloud Drive/ });
+    pressContinue();
+    await screen.findByText("You already have an Instrument folder here");
+    pressContinue();
+    // Offline, so late at once.
+    await screen.findByText("Your Instrument folder hasn’t synced yet");
+    fireEvent.click(await screen.findByRole("button", { name: "Open anyway" }));
+    await waitFor(() => {
+      expect(main.place).toHaveBeenLastCalledWith({
+        create: false,
+        openAnyway: true,
+        path: ICLOUD,
+      });
     });
   });
 

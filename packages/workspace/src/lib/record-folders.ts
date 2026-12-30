@@ -154,11 +154,10 @@ export function recordsDir(id: ChatId): ChatDir {
 
 /**
  * Whether any chat already has this id: ids are unique across the whole
- * workspace, so a name picked for a chat has to check every chat, and the
- * `tasks/` folder 1.x left, whose tasks a build that converts them makes chats
- * of under their own ids. A deleted chat keeps its id, and so does one a computer purged, whose
- * entry would take a new chat of the id for a copy of it. The window's id is
- * never free, since its scope goes by it.
+ * workspace, so a name picked for a chat has to check every chat. A deleted
+ * chat keeps its id, and so does one a computer purged, whose entry would take
+ * a new chat of the id for a copy of it. The window's id is never free, since
+ * its scope goes by it.
  */
 export function chatIdTaken(id: string): boolean {
   const parsed = ChatIdSchema.safeParse(id);
@@ -171,16 +170,7 @@ export function chatIdTaken(id: string): boolean {
     known.chats.has(parsed.data) ||
     known.purges.has(purgedChatKey(parsed.data)) ||
     known.removing.has(parsed.data) ||
-    fs.existsSync(folderOf(parsed.data)) ||
-    legacyTaskTaken(parsed.data)
-  );
-}
-
-/** Whether 1.x left a task under this id, in a workspace that kept its tasks. */
-function legacyTaskTaken(id: ChatId): boolean {
-  const { legacyTasksDir } = workspacePlaces();
-  return (
-    legacyTasksDir !== undefined && fs.existsSync(path.join(legacyTasksDir, id))
+    fs.existsSync(folderOf(parsed.data))
   );
 }
 

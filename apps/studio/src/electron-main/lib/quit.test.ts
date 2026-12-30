@@ -43,6 +43,15 @@ describe("requestQuitApproval", () => {
     expect(quit.isQuitUnderWay()).toBe(false);
   });
 
+  // An install's quit closes the windows between the two.
+  it("tells a quit approved from one tearing down", async () => {
+    quit.startQuit(quitMachine, { runningWork });
+    await quit.requestQuitApproval();
+    expect(quit.isQuitTearingDown()).toBe(false);
+    quit.requestQuit();
+    expect(quit.isQuitTearingDown()).toBe(true);
+  });
+
   it.each([
     [true, true],
     [false, false],

@@ -18,6 +18,10 @@ The app runs only from a workspace the person chose. A launch with nothing to op
 
 A pick in Settings or setup puts the workspace in a folder inside it named for the build flavor (`Instrument`, `Instrument Dev` or `Instrument Preview`, from `HOME_FOLDERS`), made on the move, unless the pick already has that name or already is a workspace (`checkFolderPick`, `workspaces.checkPick`). A pick with other files in it asks first whether to make that folder or use the pick as it is, and both screens ask through the same parts (`components/instrument-folder.tsx`).
 
+A pick in a folder a cloud service syncs that has no `workspace.json` and already looks like an Instrument folder (`isArrivingWorkspace` in [`lib/reach-workspace-record.ts`](../../apps/studio/src/electron-main/lib/reach-workspace-record.ts)) is one another computer made, still on its way here. Setup writes nothing in it and waits on the page a launch waits on.
+
+The rest of `.instrument/` can arrive after its record, so a synced folder setup opened as an existing one, or with **Open anyway**, has a wait in its machine folder (`cloudWaitSince` in `state.json`, [`lib/cloud-wait.ts`](../../apps/studio/src/electron-main/lib/cloud-wait.ts)). While it lasts, the empty lists of chats, projects and bookmarks say they are waiting for the service. It ends once another device's folder is in the local records and a whole look after that finds nothing arriving, or after a day.
+
 ## A move
 
 A workspace moves only when the person picks a folder for it (Settings › Storage, the setup folder step, `workspaces.move`). One that earlier builds made in `userData/workspace` stays there until then.
@@ -28,7 +32,7 @@ A project's folder is renamed with the project while the workspace runs. The wor
 
 A step that fails is tried again at the next launch, and given up after three launches it failed in. A move whose records have arrived while the disk with the old folder is away waits for that disk, however many launches that takes, and then moves the rest. Records still whole on that disk after such a wait stay there, since the disk may have been used on another computer meanwhile. A folder picked during the wait is moved to first, and the files on the disk follow there (`earlier` in the registry entry). Where the person moved the workspace's folder by hand during the wait and picked it again, the files on the disk follow to that folder too (`entryPlacedAt`), and the records left on the disk are never deleted, whole or set aside, since the folder picked may be an older copy.
 
-The top level of a workspace in a picked folder is the person's and the output folder (`outputDir`). A workspace in the app's own data that 1.x or a 2.0 beta left stays there: a move of it is refused, and one picked in an earlier build waits, since the builds that convert it do so only there (`staysInAppData`).
+The top level of a workspace in a picked folder is the person's and the output folder (`outputDir`).
 
 ## What a launch does with a folder it can't open
 
@@ -36,8 +40,9 @@ Before opening, the launch checks the folder ([`lib/workspace-refusal.ts`](../..
 
 - **Missing, unreadable, or somewhere no workspace can be:** back to setup's folder step, which says why. There the person gets it back with Continue, finds it (re-pointing the entry of the same workspace, by the id in its `workspace.json`, so its machine folder, sign-ins and folder rules carry on, each path the app stored in the old folder written in the new one) or makes a new one.
 - **A `workspace.json` a cloud service keeps by name only** ([`lib/dataless.ts`](../../apps/studio/src/electron-main/lib/dataless.ts), told by the file's flag, not its path): downloaded there off the main thread ([`lib/reach-workspace-record.ts`](../../apps/studio/src/electron-main/lib/reach-workspace-record.ts)), and the workspace opens by itself.
+- **A folder or record not there, in a folder a cloud service syncs:** it may not have arrived yet, so setup waits for it (`lost-folder.tsx`, `reachLost`) and opens it by itself once it is here. Once the wait is late (`SYNC_WAIT_MS`, or offline), **Open anyway** makes a new workspace in it, for someone who took `.instrument/` out.
 - **A record that is there but won't read:** never opened, since opening writes it again.
-- **No `.instrument/`:** opens as a new workspace with a notice in Help.
+- **No `.instrument/`, in a folder nothing syncs:** opens as a new workspace with a notice in Help.
 - **Made by a newer build:** refused in a window of its own that offers to update ([`lib/workspace-refusal-window.ts`](../../apps/studio/src/electron-main/lib/workspace-refusal-window.ts)), and no store opens.
 
 ## Which folders are allowed
@@ -46,4 +51,4 @@ Before opening, the launch checks the folder ([`lib/workspace-refusal.ts`](../..
 
 - **Refused**, only what would break the app: the home folder itself (its `.instrument` is the installed app's own `~/.instrument`), the app's own files (userData, the install folder, and every flavor's data folder in the home folder, `HOME_DATA_FOLDER_NAMES`), and a folder in or around another workspace.
 - **Warned about**: around the home folder, Documents, Desktop or Downloads themselves, temporary folders, sign-in and startup folders, system folders, a disk's top, the apps' data. The person sees the warning where they pick and can go past it, and a launch opens such a folder as any other.
-- **Synced by a cloud service** (iCloud Drive, Desktop and Documents while iCloud syncs them, a `~/Library/CloudStorage` service, OneDrive on Windows: `cloudServiceOf`): picked and opened as any other. Each launch logs the service and its disk's free space ([`workspace-cloud.ts`](../../apps/studio/src/electron-main/lib/workspace-cloud.ts)).
+- **Synced by a cloud service** (iCloud Drive, Desktop and Documents while iCloud syncs them, a `~/Library/CloudStorage` service, and on Windows OneDrive and the home folder's Dropbox, Box and iCloud Drive folders: `cloudServiceOf`): picked and opened as any other. Each launch logs the service and its disk's free space ([`workspace-cloud.ts`](../../apps/studio/src/electron-main/lib/workspace-cloud.ts)).

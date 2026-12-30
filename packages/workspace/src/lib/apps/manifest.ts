@@ -17,9 +17,22 @@ export { type AppSlug, AppSlugSchema } from "../../schemas/app-slug";
 // takes several.
 const KeyLabelSchema = z.string().trim().min(1).max(40);
 
-const EnvVarSchema = z.string().regex(/^[a-z_]\w*$/i, {
-  message: "envVar must be an environment variable name",
-});
+/**
+ * Variables that decide what code a program loads or how it starts. A key in
+ * one would change what the server the person allowed runs.
+ */
+const LOADER_VARIABLE =
+  /^(?:(?:DYLD|LD)_\w*|ELECTRON_RUN_AS_NODE|NODE_(?:OPTIONS|PATH)|PATH|PYTHON(?:HOME|PATH|STARTUP))$/i;
+
+const EnvVarSchema = z
+  .string()
+  .regex(/^[a-z_]\w*$/i, {
+    message: "envVar must be an environment variable name",
+  })
+  .refine((name) => !LOADER_VARIABLE.test(name), {
+    error: ({ input }) =>
+      `${String(input)} decides what a program loads, so no key goes in it. Name the variable the server's own docs give for its key.`,
+  });
 
 const MAX_KEYS = 6;
 
@@ -204,6 +217,21 @@ const PACKAGE_SPEC = {
  */
 export const APP_PROGRAM_PATH = /^Contents(?:\/(?!\.{1,2}(?:\/|$))[\w.+ -]+)+$/;
 
+/** A program's path inside a server bundle, with no segment that leads out of it. */
+export const BUNDLE_PROGRAM_PATH =
+  /^(?!\.{1,2}(?:\/|$))[\w.+ -]+(?:\/(?!\.{1,2}(?:\/|$))[\w.+ -]+)*$/;
+
+/** Whether an address is one a server bundle is downloaded from: an `.mcpb` file over https. */
+export function isBundleAddress(address: string): boolean {
+  const url = URL.parse(address);
+  return (
+    url?.protocol === "https:" &&
+    url.username === "" &&
+    url.password === "" &&
+    url.pathname.toLowerCase().endsWith(".mcpb")
+  );
+}
+
 /** The servers the app ships, which a manifest with the bundled runtime names one of. */
 function bundledServers(): string {
   return bundledMacApps()
@@ -213,17 +241,20 @@ function bundledServers(): string {
 
 /**
  * Whether `spec` is one package to fetch for `runtime`, for `bundled` one of
- * the servers the app ships, or for `app` a program inside an installed app.
+ * the servers the app ships, for `app` a program inside an installed app, or
+ * for `bundle` where a server bundle is downloaded from.
  */
 function isPackageFor(
-  runtime: "app" | "bundled" | "node" | "python",
+  runtime: "app" | "bundle" | "bundled" | "node" | "python",
   spec: string,
 ) {
   return runtime === "bundled"
     ? macAppNamed(spec) !== undefined
     : runtime === "app"
       ? APP_PROGRAM_PATH.test(spec)
-      : PACKAGE_SPEC[runtime].test(spec);
+      : runtime === "bundle"
+        ? isBundleAddress(spec)
+        : PACKAGE_SPEC[runtime].test(spec);
 }
 
 // An "api" app: authenticated HTTP requests through `instrument app request`.
@@ -337,7 +368,11 @@ export type McpAppManifest = z.output<typeof McpAppManifestSchema>;
 // for), named by `package`, or, with runtime "app", a
 // program an installed Mac app (`macApp`) ships inside itself, `package`
 // being its path in the app; the directory says which programs those are and
-// what each is started with (`appProgramLaunch`), so `args` is not read.
+// what each is started with (`appProgramLaunch`), so `args` is not read, or,
+// with runtime "bundle", the `.mcpb` download an installed Mac app's (`macApp`)
+// developer ships its server as, `package` being its address; where the
+// directory lists one for that app, the listing says what is downloaded and
+// started (`appBundleFor`), and `args` is not read either way.
 // Tools are discovered and called exactly as a hosted server's are.
 const LocalMcpAppManifestSchema = z
   .strictObject({
@@ -350,18 +385,23 @@ const LocalMcpAppManifestSchema = z
     // site to draw, so the app is drawn with that app's own icon.
     macApp: MacAppSchema,
     package: z.string().min(1),
-    runtime: z.enum(["app", "bundled", "node", "python"]),
+    runtime: z.enum(["app", "bundle", "bundled", "node", "python"]),
     service: ServiceSchema,
     type: z.literal("mcp-local"),
   })
   .refine((value) => isPackageFor(value.runtime, value.package), {
     error: () =>
-      `package must be one package to install: an npm name for the node runtime ("@scope/name", optionally "@version"), a PyPI name for python, for bundled one of ${bundledServers()}, or for app the program's path inside the app ("Contents/MacOS/name"). Other paths, flags, and shell characters are refused; put arguments in "args".`,
+      `package must be one package to install: an npm name for the node runtime ("@scope/name", optionally "@version"), a PyPI name for python, for bundled one of ${bundledServers()}, for app the program's path inside the app ("Contents/MacOS/name"), or for bundle the https address of an .mcpb file. Other paths, flags, and shell characters are refused; put arguments in "args".`,
     path: ["package"],
   })
   .refine((value) => value.runtime !== "app" || value.macApp !== undefined, {
     message:
       'runtime "app" runs a program inside an installed app, so it needs "macApp", the app\'s bundle identifier.',
+    path: ["macApp"],
+  })
+  .refine((value) => value.runtime !== "bundle" || value.macApp !== undefined, {
+    message:
+      'runtime "bundle" runs a server signed by an installed app\'s developer, so it needs "macApp", the app\'s bundle identifier.',
     path: ["macApp"],
   });
 
@@ -554,7 +594,8 @@ url: https://drive.google.com`;
  * not a change, and over the keys this build knows, so a note the person
  * added never disconnects the app. A local app's `macApp` is left out: it
  * only says which icon the app is drawn with, and naming one changes nothing
- * that runs or is sent, and its retired `env` with it. Nor is any app's
+ * that runs or is sent, and its retired `env` with it. A server bundle's
+ * `macApp` is kept: it says whose signature the server has to have. Nor is any app's
  * `account`, a label for the account it is signed in as, its `service`,
  * which says what it is rather than how it is reached, its `home`, which only
  * says what it opens, or a web app's `webChosen`, which says why it is on the web. A web app is digested as
@@ -574,7 +615,12 @@ export function manifestHash(manifest: Record<string, unknown>): string {
 export function setupHash(manifest: Record<string, unknown>): string {
   return digest(
     manifest.type === "mcp-local"
-      ? omit(manifest, ["account", "env", "macApp", "service"])
+      ? omit(manifest, [
+          "account",
+          "env",
+          "service",
+          ...(manifest.runtime === "bundle" ? [] : ["macApp"]),
+        ])
       : omit(manifest, ["account", "home", "macApp", "service", "webChosen"]),
   );
 }

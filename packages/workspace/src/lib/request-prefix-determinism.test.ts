@@ -107,7 +107,6 @@ function computer(
     places: {
       ...base,
       chatsDir: AbsolutePathSchema.parse(layout.chatsDir),
-      legacyTasksDir: WorkspaceDirSchema.parse(path.join(root, "tasks")),
       registryDir: AbsolutePathSchema.parse(path.join(root, "registry")),
       rootDir: WorkspaceDirSchema.parse(root),
       runtimeDir: AbsolutePathSchema.parse(path.join(machine, "runtime")),

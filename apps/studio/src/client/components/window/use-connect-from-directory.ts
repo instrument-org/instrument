@@ -12,6 +12,13 @@ import { useContext } from "react";
 import { ulid } from "ulid";
 import { toast } from "@/client/lib/toast";
 
+/** Says why nothing connected when the person chose some other folder in the Mac's panel. */
+export function toastOtherFolder(name: string) {
+  toast.error(`Couldn’t connect ${name}`, {
+    description: "Try again and press Allow without choosing another folder.",
+  });
+}
+
 /**
  * The sign-ins a Connect press set an app up for, by the app's slug, and
  * where each starts: the app's page starts it once the app is there, so
@@ -119,6 +126,9 @@ export function useConnectFromDirectory() {
     },
     onSuccess: ({ another, entry, opensPage, result }) => {
       if (result.kind === "set-up") {
+        if (result.otherFolder) {
+          toastOtherFolder(entry.name);
+        }
         if (result.signsIn) {
           setSignInsDue((current) =>
             new Map(current).set(result.slug, "external"),

@@ -3,9 +3,6 @@
 // readers. Studio's guard over the fixtures imports it, since only Studio can
 // run the launch steps between the seed and the read.
 
-import path from "node:path";
-
-import { TASKS_DIR_NAME } from "../../src/constants";
 import { ChatReads } from "../../src/lib/chat-reads";
 import { listChats } from "../../src/lib/chat/chats";
 import { listChildTasks } from "../../src/lib/chat/children";
@@ -78,7 +75,6 @@ export async function readWorkspace({
       workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
     },
     rootDir,
-    tasksDir: path.join(rootDir, TASKS_DIR_NAME),
   });
   installForScript(places);
   // In place of the chats of another workspace this process read.

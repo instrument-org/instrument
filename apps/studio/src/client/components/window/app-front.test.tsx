@@ -1,4 +1,5 @@
 import { listedApp } from "@/tests/listed-app";
+import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { renderWithProviders } from "@/tests/render";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
@@ -16,12 +17,16 @@ import { signInsWaitingAtom } from "./use-sign-in-landing";
 import { seedWindowTabsAtom } from "./window-tabs";
 
 const served = vi.hoisted(() => ({
+  /** What a mutation or a call answers, by its path, where that isn't nothing. */
+  answers: {} as Record<string, unknown>,
   apps: [] as object[],
   commandLines: [] as object[],
   calls: [] as [string, unknown][],
   catalog: [] as unknown[],
   cloudFolders: [] as unknown[],
   extensions: [] as unknown[],
+  /** The Mac apps connecting which has the person choose their folder. */
+  foldersToChoose: [] as string[],
   mutations: [] as [string, unknown][],
   steps: null as unknown,
 }));
@@ -34,13 +39,19 @@ vi.mock("@/client/rpc/client", async () => ({
     {
       call: (route, input) => {
         served.calls.push([route, input]);
-        return route === "workspace.apps.remove" ? {} : null;
+        return (
+          served.answers[route] ??
+          (route === "workspace.apps.remove" ? {} : null)
+        );
       },
       mutate: (route, input) => {
         served.mutations.push([route, input]);
-        return route === "workspace.apps.addConnection"
-          ? { signsIn: true, slug: "gmail-2.tools" }
-          : null;
+        return (
+          served.answers[route] ??
+          (route === "workspace.apps.addConnection"
+            ? { signsIn: true, slug: "gmail-2.tools" }
+            : null)
+        );
       },
       query: (route) => {
         switch (route) {
@@ -51,6 +62,7 @@ vi.mock("@/client/rpc/client", async () => ({
             return {
               apps: served.apps.map(listedApp),
               commandLines: served.commandLines.map(listedApp),
+              foldersToChoose: served.foldersToChoose,
               invalid: [],
               toSetUp: [],
             };
@@ -96,6 +108,23 @@ const personal = {
   connection: { status: "connected", updatedAt: 2 },
   home: "https://mail.google.com/mail/?authuser=sam.lee@gmail.com",
   slug: "gmail-2",
+};
+
+const messages = {
+  asksForFolder: true,
+  asksMacos: false,
+  authKind: "none",
+  bundled: true,
+  connection: { status: "declined", updatedAt: 1 },
+  credentialOrigin: "mcp-local:apple-messages",
+  endpoint: "apple-messages",
+  hasCredential: false,
+  keys: [],
+  name: "Messages",
+  service: "apple-messages",
+  slug: "apple-messages",
+  status: "declined",
+  type: "mcp-local",
 };
 
 // An account Add another account set up, not signed in to yet.
@@ -174,9 +203,11 @@ function setApps(
 }
 
 beforeEach(() => {
+  served.answers = {};
   served.calls = [];
   served.cloudFolders = [];
   served.commandLines = [];
+  served.foldersToChoose = [];
   served.mutations = [];
   served.steps = null;
 });
@@ -363,6 +394,154 @@ describe("a service with several accounts", () => {
     expect(onToApps).not.toHaveBeenCalled();
     // Its address moves to the account left, which the tab is titled by.
     expect(onToAccount).toHaveBeenCalledWith("gmail");
+  });
+});
+
+describe("a direct connection with the service's site beside it", () => {
+  const direct = {
+    ...gmail,
+    account: "sam@acme.co",
+    authKind: "oauth",
+    endpoint: "https://mcp.example.com/gmail",
+    type: "mcp",
+  };
+  const withSite = {
+    ...direct,
+    connection: {
+      ...direct.connection,
+      site: { at: 2, by: "person", state: "signed-in" },
+    },
+  };
+  const other = {
+    ...direct,
+    account: "sam.lee@gmail.com",
+    home: personal.home,
+    slug: "gmail-2",
+  };
+  const show = (apps: object[]) => {
+    const { onToApps, openPage, wrap } = setUp(apps);
+    const { queryClient, store } = renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+    return { openPage, queryClient, store };
+  };
+  const offer = () =>
+    screen.findByRole("button", { name: /^Sign in to the website/ });
+
+  it("reads as connected, with the site opened from the menu and offered at the foot", async () => {
+    const { openPage } = show([direct]);
+
+    expect((await offer()).textContent).toBe(
+      "Sign in to the websiteOptional, to open Gmail in Instrument",
+    );
+    expect(screen.getByText("Connected")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open Gmail" })).toBeNull();
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "More for Gmail" }), {
+      key: "Enter",
+    });
+    await screen.findByRole("menuitem", { name: "Open Gmail" });
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["Open Gmail", "Check Connection", "Remove…"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Open Gmail" }));
+    expect(openPage).toHaveBeenCalledWith(direct.home);
+  });
+
+  it("opens the site beside the page from the offer", async () => {
+    const { openPage } = show([direct]);
+
+    fireEvent.click(await offer());
+    expect(openPage).toHaveBeenCalledWith(direct.home, {
+      from: { kind: "besideTab", tab: PAGE_TAB },
+    });
+  });
+
+  it("waits on the row while the site is signed in to, until Cancel", async () => {
+    const { store } = show([direct]);
+    await offer();
+    act(() => {
+      store.set(seedWindowTabsAtom, {
+        activeByGroup: { g: "tab-site" },
+        groups: {},
+        tabs: [
+          {
+            group: "g",
+            id: "tab-site",
+            kind: "page",
+            openedAt: 1,
+            signIn: { slug: "gmail" },
+          },
+        ],
+      });
+    });
+
+    expect(
+      await screen.findByText("Sign in on the Gmail page that opened"),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: /^Sign in to the website/ }),
+    ).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await offer()).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+  });
+
+  it("has Open in the head once the site is signed in to", async () => {
+    const { queryClient } = show([direct]);
+    await offer();
+
+    setApps(queryClient, [withSite]);
+
+    expect(
+      await screen.findByRole("button", { name: "Open Gmail" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Direct connection and website")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: /^Sign in to the website/ }),
+    ).toBeNull();
+  });
+
+  it("opens only the account signed in to the site, and names the other in the offer", async () => {
+    const { openPage } = show([withSite, other]);
+
+    expect((await offer()).textContent).toBe(
+      "Sign in to the websiteFor sam.lee@gmail.com",
+    );
+    const opens = screen.getAllByRole("button", { name: "Open" });
+    expect(opens).toHaveLength(1);
+    fireEvent.click(opens[0] as HTMLElement);
+    expect(openPage).toHaveBeenCalledWith(withSite.home);
+  });
+
+  it("asks which account's site, with several to sign in to", async () => {
+    const { openPage } = show([direct, other]);
+
+    fireEvent.keyDown(await offer(), { key: "Enter" });
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: /sam\.lee@gmail\.com$/ }),
+    );
+    expect(openPage).toHaveBeenCalledWith(other.home, {
+      from: { kind: "besideTab", tab: PAGE_TAB },
+    });
+  });
+
+  it("offers no site while the direct connection is signed out", async () => {
+    show([
+      {
+        ...direct,
+        connection: { status: "needs-sign-in", updatedAt: 1 },
+        status: "needs-sign-in",
+      },
+      { ...withSite, slug: "gmail-2", account: other.account },
+    ]);
+
+    expect(await screen.findByText("Signed out")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: /^Sign in to the website/ }),
+    ).toBeNull();
   });
 });
 
@@ -798,6 +977,30 @@ describe("a service not yet connected", () => {
     });
     expect(store.get(connectsDueAtom).size).toBe(0);
   });
+
+  it("says another folder was chosen as it was set up", async () => {
+    const said = vi.spyOn(toast, "error").mockReturnValue("");
+    served.answers["workspace.apps.setUp"] = {
+      kind: "set-up",
+      otherFolder: true,
+      signsIn: false,
+      slug: "gmail",
+    };
+    const { onToApps, wrap } = setUp([]);
+    const { store } = renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+    await screen.findByText("Connect Gmail");
+    act(() => {
+      store.set(connectsDueAtom, new Map([["gmail", { another: false }]]));
+    });
+    await waitFor(() => {
+      expect(said.mock.calls.map(([title]) => title)).toEqual([
+        "Couldn’t connect Gmail",
+      ]);
+    });
+    said.mockRestore();
+  });
 });
 
 describe("a service reached by a server on this computer, not yet connected", () => {
@@ -903,9 +1106,45 @@ describe("a service reached by a server on this computer, not yet connected", ()
 });
 
 describe("a Mac app waiting on macOS", () => {
+  it.each([
+    [["apple-messages"], "Your Mac will ask you to confirm the folder."],
+    [[], "Instrument can then work in Messages for you."],
+  ])(
+    "says before it is set up whether its folder is to choose: %j",
+    async (foldersToChoose, line) => {
+      const { onToApps, wrap } = setUp([]);
+      served.foldersToChoose = foldersToChoose;
+      served.catalog = [
+        {
+          authMethods: [],
+          category: "communication",
+          description: "",
+          examples: [],
+          family: "apple",
+          interfaces: [{ bundleId: "com.apple.MobileSMS", format: "mac-app" }],
+          name: "Messages",
+          slug: "apple-messages",
+          tagline: "",
+          tier: "featured",
+        },
+      ];
+      renderWithProviders(
+        wrap(
+          <AppFront
+            onToApps={onToApps}
+            reportsScreen={false}
+            slug="apple-messages"
+          />,
+        ),
+      );
+      expect(await screen.findByText(line)).toBeTruthy();
+    },
+  );
+
   it("is still to connect, with nothing to sign in to", async () => {
     const { onToApps, wrap } = setUp([
       {
+        asksMacos: true,
         authKind: "none",
         bundled: true,
         connection: {
@@ -934,6 +1173,7 @@ describe("a Mac app waiting on macOS", () => {
   it("names the permission macOS refused and where to turn it on", async () => {
     const { onToApps, wrap } = setUp([
       {
+        asksMacos: true,
         authKind: "none",
         bundled: true,
         connection: {
@@ -963,6 +1203,109 @@ describe("a Mac app waiting on macOS", () => {
         "Turn on Notes under Instrument in System Settings › Privacy & Security › Automation, then try again.",
       ),
     ).toBeTruthy();
+  });
+
+  // Reading Messages needs no permission to control it.
+  it.each([
+    [
+      "needs-approval",
+      true,
+      "Connect Messages",
+      "Your Mac will ask you to confirm the folder.",
+    ],
+    [
+      "needs-approval",
+      false,
+      "Connect Messages",
+      "Instrument can then work in Messages for you.",
+    ],
+    ["failed", false, "Messages didn’t connect", "Try connecting it again."],
+  ] as const)(
+    "asks for no permission in System Settings for Messages: %s, its folder closed %s",
+    async (status, asksForFolder, title, line) => {
+      const { onToApps, wrap } = setUp([
+        {
+          asksForFolder,
+          asksMacos: false,
+          authKind: "none",
+          bundled: true,
+          connection: { status, updatedAt: 1 },
+          endpoint: "apple-messages",
+          hasCredential: false,
+          keys: [],
+          name: "Messages",
+          service: "apple-messages",
+          slug: "apple-messages",
+          status,
+          type: "mcp-local",
+        },
+      ]);
+      renderWithProviders(
+        wrap(
+          <AppFront
+            onToApps={onToApps}
+            reportsScreen={false}
+            slug="apple-messages"
+          />,
+        ),
+      );
+      expect(await screen.findByText(title)).toBeTruthy();
+      expect(screen.getByText(line)).toBeTruthy();
+      expect(screen.queryByText("Open System Settings")).toBeNull();
+    },
+  );
+
+  it("connects one skipped on a chat's card when Connect is pressed", async () => {
+    const { onToApps, wrap } = setUp([messages]);
+    renderWithProviders(
+      wrap(
+        <AppFront
+          onToApps={onToApps}
+          reportsScreen={false}
+          slug="apple-messages"
+        />,
+      ),
+    );
+    served.mutations = [];
+    fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
+    await waitFor(() => {
+      expect(served.mutations.map(([route]) => route)).toEqual([
+        "workspace.apps.allow",
+      ]);
+    });
+  });
+
+  it.each([
+    ["another folder was chosen", { otherFolder: true }, 1],
+    ["the panel was canceled", {}, 0],
+  ])("says why it didn't connect only when %s", async (_how, more, toasts) => {
+    const said = vi.spyOn(toast, "error").mockReturnValue("");
+    served.answers["workspace.apps.allow"] = {
+      checks: [],
+      ...more,
+      passed: false,
+      slug: "apple-messages",
+    };
+    const { onToApps, wrap } = setUp([messages]);
+    renderWithProviders(
+      wrap(
+        <AppFront
+          onToApps={onToApps}
+          reportsScreen={false}
+          slug="apple-messages"
+        />,
+      ),
+    );
+    const button = await screen.findByRole("button", { name: "Connect" });
+    fireEvent.click(button);
+    await waitFor(() => {
+      expect(served.mutations).toHaveLength(1);
+      expect(button).toHaveProperty("disabled", false);
+    });
+    expect(said.mock.calls.map(([title]) => title)).toEqual(
+      Array.from({ length: toasts }, () => "Couldn’t connect Messages"),
+    );
+    said.mockRestore();
   });
 });
 

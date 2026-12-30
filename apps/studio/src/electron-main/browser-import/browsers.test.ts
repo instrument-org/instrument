@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { CHROMIUM_BROWSERS, dataFolder } from "./browsers";
+import { IMPORTABLE_BROWSERS, dataFolder } from "./browsers";
 import { readChromiumFolder } from "./chromium";
 
 const made: string[] = [];
@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 const browser = (id: string) => {
-  const found = CHROMIUM_BROWSERS.find((each) => each.id === id);
+  const found = IMPORTABLE_BROWSERS.find((each) => each.id === id);
   if (!found) {
     throw new Error(id);
   }

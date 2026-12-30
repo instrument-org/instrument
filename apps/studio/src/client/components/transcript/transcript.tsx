@@ -3,6 +3,7 @@ import {
   type ChatSeparator,
   chatSeparators,
 } from "@/client/lib/chat-separators";
+import { computerMoves } from "@/client/lib/computer-moves";
 import { isEqual } from "radashi";
 import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import {
@@ -26,6 +27,7 @@ import {
   type TurnsCache,
 } from "@instrument-org/workspace/client";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
+import { DesktopIcon } from "@phosphor-icons/react/Desktop";
 import {
   memo,
   use,
@@ -41,6 +43,7 @@ import { type EditSource } from "../reply-blocks/message-edits";
 
 import { cn } from "@/client/lib/utils";
 import { ChatBox, ChatBoxActions, ChatBoxHead } from "../chat-box";
+import { ChatLine } from "../chat-line";
 import { type RunAgain } from "../message-error";
 import { Button } from "../ui/button";
 import { MessageScrollerItem } from "../ui/message-scroller";
@@ -261,7 +264,22 @@ export function Transcript({
   const hasWhenDone = whenDone !== undefined && whenDone.messages.length > 0;
   // The lines at the chat's end stand against the last turn as its next row,
   // or against one another; under messages that wait, as under any message.
-  const isLineAtEnd = elsewhere?.line !== undefined || drawsRunningLine;
+  const repliedOn =
+    chatEnd !== undefined &&
+    !chatEnd.isWaiting &&
+    !isRunning &&
+    running.length === 0 &&
+    !hasWhenDone &&
+    elsewhere === undefined &&
+    last?.phase === "done" &&
+    last.answeredOn?.here === false &&
+    replies.ends.get(last.id)?.hasFooter === true
+      ? last.answeredOn
+      : undefined;
+  const isLineAtEnd =
+    elsewhere?.line !== undefined ||
+    drawsRunningLine ||
+    repliedOn !== undefined;
   const followedBy = (turn: Turn): RowKind | undefined => {
     if (turn === last) {
       return isLineAtEnd && !hasWhenDone ? "line" : undefined;
@@ -271,6 +289,7 @@ export function Transcript({
       ? firstKindOf(next)
       : undefined;
   };
+  const moves = computerMoves(turns, separators);
   const stacked = stackedTurns(turns, separators);
   const isStackedOver = (turn: Turn): boolean => {
     const next = turns[turns.indexOf(turn) + 1];
@@ -307,6 +326,7 @@ export function Transcript({
                 ? undefined
                 : replies.ends.get(turn.id)
             }
+            movedTo={moves.get(turn.id)}
             separator={turn.opener && separators.get(turn.opener.message.id)}
             sessionId={sessionId}
             turn={turn}
@@ -353,6 +373,17 @@ export function Transcript({
               style={{ marginTop: hasWhenDone ? 0 : -TURN_GAP }}
             >
               {elsewhere.line}
+            </MessageScrollerItem>
+          )}
+          {repliedOn && (
+            <MessageScrollerItem
+              className="flex flex-col"
+              key="replied-on"
+              style={{ marginTop: -TURN_GAP }}
+            >
+              <ChatLine className="select-none" icon={<DesktopIcon />}>
+                Replied on {repliedOn.name}
+              </ChatLine>
             </MessageScrollerItem>
           )}
           {drawsRunningLine && (

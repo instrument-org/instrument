@@ -671,6 +671,7 @@ describe("the registry", () => {
         "memory.forget": "only the chat saves and forgets memories. Say in your report what the chat should remember or forget.",
         "memory.save": "only the chat saves and forgets memories. Say in your report what the chat should remember or forget.",
         "message.done": "only the chat marks its message cards done. Say in your report what you did.",
+        "pictures.sort": "pictures.sort is not available on this computer.",
         "printers.jobs": "printers.jobs is not available on this computer.",
         "printers.list": "printers.list is not available on this computer.",
         "printers.preview": "printers.preview is not available on this computer.",

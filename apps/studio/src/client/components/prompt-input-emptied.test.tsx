@@ -1,5 +1,6 @@
 import { WORDS_SETTLE_MS } from "@/client/drafts/settle-words";
 import { draftsAtom, resetDrafts } from "@/client/drafts/store";
+import { NO_MODELS_THERE } from "@/tests/model-elsewhere";
 import { renderWithProviders } from "@/tests/render";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
@@ -53,7 +54,7 @@ it.each([
     <PromptInput
       draftKey={{ chatId: CHAT, scope: "chat" }}
       isLoading={false}
-      modelElsewhere={<span>Model</span>}
+      modelElsewhere={NO_MODELS_THERE}
       modelURI={AIGatewayModelURI.Schema.parse(
         "test/model?provider=openrouter&providerConfigId=x",
       )}

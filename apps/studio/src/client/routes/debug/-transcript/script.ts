@@ -24,6 +24,7 @@ export type Act =
   | ToolCall
   | { acts: Act[]; kind: "same-step" }
   | { kind: "activity"; title: string }
+  | { computer?: string; kind: "asked-of" }
   | { calls: ToolCall[]; kind: "batch" }
   | { chunkCount?: number; kind: "prose"; text: string }
   | { error: TurnError; kind: "fail"; model?: AIGatewayModel.Type }
@@ -201,6 +202,14 @@ export function pause(): Act {
  */
 export function prose(text: string, chunkCount?: number): Act {
   return { chunkCount, kind: "prose", text };
+}
+
+/**
+ * A computer asked to answer the message above begins: another one by name,
+ * or this one. What follows is its work, until the next message or ask.
+ */
+export function askedOf(computer?: string): Act {
+  return { ...(computer !== undefined && { computer }), kind: "asked-of" };
 }
 
 export function reasoning(text: string): Act {

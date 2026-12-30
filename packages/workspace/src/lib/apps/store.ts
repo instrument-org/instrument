@@ -17,7 +17,10 @@ import { macAppNamed } from "../mac-apps/bundled-apps";
 import { workspacePlaces } from "../workspace-places";
 import { publisher } from "../../rpc/publisher";
 import { APP_COMMAND } from "../../model-text/commands/app-command";
-import { macAppGuide } from "../../model-text/guides/mac-app-guide";
+import {
+  currentMacAppGuide,
+  macAppGuide,
+} from "../../model-text/guides/mac-app-guide";
 import {
   type AppFile,
   appFileOf,
@@ -593,6 +596,16 @@ export async function loadApp(
       });
 }
 
+/** The Mac app whose bundled server an app's setup runs, if it runs one. */
+function bundledMacAppOf(setup: Record<string, unknown>) {
+  const { package: server, runtime, type } = setup;
+  return type === "mcp-local" &&
+    runtime === "bundled" &&
+    typeof server === "string"
+    ? macAppNamed(server)
+    : undefined;
+}
+
 /** What `guideSkeleton` says of an app on a site or a command alone. */
 const NO_CALL_REACHES_IT = ` No \`${APP_COMMAND.name}\` call or request reaches it.`;
 
@@ -600,16 +613,20 @@ const NO_CALL_REACHES_IT = ` No \`${APP_COMMAND.name}\` call or request reaches 
  * The app's guide, or nothing where it has none: one for the app, whichever
  * of its ways is named. What a further API's requests take is the
  * directory's to say beside it (`wayReference`), and calls do reach an app
- * with a further way, whatever its guide was first written to say.
+ * with a further way, whatever its guide was first written to say. A Mac
+ * app's says what its tools do in this build, whichever build set it up.
  */
 export async function readAppGuide(slug: AppSlug): Promise<null | string> {
   const { app } = splitWay(slug);
   const stores = await appStores();
-  const stored = valueIn(stores, holding(stores, app), app)?.guide.trim() ?? "";
+  const value = valueIn(stores, holding(stores, app), app);
+  const macApp = value && bundledMacAppOf(value.setup);
+  const stored = value?.guide.trim() ?? "";
+  const written = macApp ? currentMacAppGuide(stored, macApp, app) : stored;
   const guide =
     waysOf(stores, app, wayNames(stores)).length === 0
-      ? stored
-      : stored.replace(NO_CALL_REACHES_IT, "");
+      ? written
+      : written.replace(NO_CALL_REACHES_IT, "");
   return guide === "" ? null : `${guide}\n`;
 }
 
@@ -732,10 +749,7 @@ export function guideSkeleton(
   slug = "<slug>",
 ): string {
   const tools = `\`${APP_COMMAND.name} tools <slug>\` lists what it can do, \`${APP_COMMAND.name} call <slug> <tool> '<json>'\` runs one.`;
-  const macApp =
-    manifest.type === "mcp-local" && manifest.runtime === "bundled"
-      ? macAppNamed(manifest.package)
-      : undefined;
+  const macApp = bundledMacAppOf(manifest);
   if (macApp) {
     return `${macAppGuide(macApp, slug)}\n`;
   }
@@ -755,21 +769,29 @@ export function guideSkeleton(
       manifest.type === "mcp-local"
         ? manifest.runtime === "app"
           ? `Reached through the server inside the app on this computer, which answers only while the app is installed: ${tools}`
-          : `Runs on this machine from the ${manifest.runtime === "node" ? "npm" : "PyPI"} package ${manifest.package}: ${tools}`
+          : manifest.runtime === "bundle"
+            ? `Reached through the server ${entry?.name ?? "the app"}'s developer ships for it, which runs on this machine and works in the installed app: ${tools}`
+            : `Runs on this machine from the ${manifest.runtime === "node" ? "npm" : "PyPI"} package ${manifest.package}: ${tools}`
         : isXApp(manifest)
           ? `Worked on the web at ${manifest.url}, where the user signs in in ${APP_NAME}'s browser, and searched with ${APP_NAME}'s own X tools on the user's Grok subscription: \`${APP_COMMAND.name} tools ${slug}\` lists them, \`${APP_COMMAND.name} call ${slug} search '{"query": "..."}'\` runs one.`
           : manifest.type === "web"
             ? `Worked on the web at ${manifest.url}, where the user signs in in ${APP_NAME}'s browser: a task opens the site in a tab and works there.${NO_CALL_REACHES_IT}`
             : `Reached through its MCP server at ${manifest.url}: ${tools}${ownHome}`;
     const limits =
-      manifest.type === "mcp"
+      manifest.type === "mcp-local" && manifest.runtime === "bundle"
         ? entry?.interfaces.find(
             (surface) =>
-              surface.format === "mcp" &&
-              surface.endpoint?.replace(/\/+$/, "") ===
-                manifest.url.replace(/\/+$/, ""),
+              surface.format === "mcp-bundle" &&
+              surface.bundleId === manifest.macApp,
           )?.limits
-        : undefined;
+        : manifest.type === "mcp"
+          ? entry?.interfaces.find(
+              (surface) =>
+                surface.format === "mcp" &&
+                surface.endpoint?.replace(/\/+$/, "") ===
+                  manifest.url.replace(/\/+$/, ""),
+            )?.limits
+          : undefined;
     return `${entry ? `${entry.description}\n\n` : ""}${reach}${limits ? `\n\n${limits}` : ""}\n`;
   }
   const guide = (entry && catalogApiAt(entry, manifest.url)) ?? entry?.apiGuide;

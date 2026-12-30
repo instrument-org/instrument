@@ -18,6 +18,7 @@ import { useShowChatFile } from "@/client/hooks/use-show-chat-file";
 import { isOtherAppLink } from "@/shared/app-links";
 import { isSettingsLink, SETTINGS_LINK_SCHEMES } from "@/shared/settings-links";
 import {
+  photoIdOf,
   shownName,
   APP_NAME_SLUG,
   APP_PROTOCOL,
@@ -119,6 +120,7 @@ import {
 } from "./inline-link";
 import { MarkdownTable } from "./markdown-table";
 import { MiddleOrOptionClickOpens } from "./middle-or-option-click-opens";
+import { PhotoPicture } from "./photo-picture";
 import { PictureCard, PicturePlaceholder, PictureRows } from "./picture-card";
 import { LONE_MAX_HEIGHT } from "./picture-rows-layout";
 import { MarkdownChatContext } from "./markdown-chat-context";
@@ -278,6 +280,10 @@ function containsMathSyntax(markdown: string) {
  * reply's link to a pane of System Settings opens it, as the transform below
  * lets it in prose.
  *
+ * The app's scheme passes on a `src` as well, for a photo in the person's
+ * library (`photo-address.ts` in `shared`); the image policy refuses every other
+ * address on it.
+ *
  * And `picture` and `source` come off that tag list, leaving the `<img>` as the
  * only shape a picture takes here. A `<source srcset>` is fetched exactly as an
  * `<img src>` is, but it is not a `src` and so is a request no image policy
@@ -302,7 +308,7 @@ const sanitizeSchema = {
         scheme.slice(0, -1),
       ),
     ],
-    src: [...(defaultSchema.protocols?.src ?? []), "data"],
+    src: [...(defaultSchema.protocols?.src ?? []), "data", APP_NAME_SLUG],
   },
   tagNames: (defaultSchema.tagNames ?? []).filter(
     (tagName) => tagName !== "picture" && tagName !== "source",
@@ -657,8 +663,9 @@ const isLonePicture = (node: MarkdownNode | undefined) => {
 };
 
 /**
- * The sources of a paragraph that is pictures of the chat's files alone,
- * between line breaks and spaces; undefined for any other paragraph.
+ * The sources of a paragraph that is pictures of the chat's files and photos in
+ * the person's library alone, between line breaks and spaces; undefined for any
+ * other paragraph.
  */
 const picturesOnlyOf = (node: MarkdownNode | undefined) => {
   const sources: string[] = [];
@@ -676,7 +683,8 @@ const picturesOnlyOf = (node: MarkdownNode | undefined) => {
     if (
       child.tagName !== "img" ||
       typeof src !== "string" ||
-      chatFilePathFromImageSrc(src) === undefined
+      (chatFilePathFromImageSrc(src) === undefined &&
+        photoIdOf(src) === undefined)
     ) {
       return;
     }
@@ -993,6 +1001,9 @@ const markdownUrlTransform: UrlTransform = (url, key, node) => {
   if (key === "src" && node.tagName === "img" && url.startsWith("data:")) {
     return url;
   }
+  if (key === "src" && photoIdOf(url) !== undefined) {
+    return url;
+  }
   if (key === "href" && instrumentLinkOf(url)) {
     return url;
   }
@@ -1178,6 +1189,22 @@ const isPictureTable = (node: MarkdownNode | undefined): boolean => {
       );
       return content.length > 0 && content.every(isPicture);
     })
+  );
+};
+
+/** A photo in the person's library, as the message it is in stands. */
+const MarkdownPhoto = ({
+  alt,
+  id,
+  src,
+}: {
+  alt: string | undefined;
+  id: string;
+  src: string;
+}) => {
+  const { isStreaming } = useContext(MarkdownChatContext);
+  return (
+    <PhotoPicture alt={alt} id={id} isStreaming={isStreaming} layoutKey={src} />
   );
 };
 
@@ -1841,6 +1868,10 @@ export const Markdown = memo(
                 src={image.src}
               />
             );
+          }
+          const photoId = photoIdOf(src);
+          if (photoId !== undefined && src !== undefined) {
+            return <MarkdownPhoto alt={alt} id={photoId} src={src} />;
           }
           return (
             <MarkdownImage

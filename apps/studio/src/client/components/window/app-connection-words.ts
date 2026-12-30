@@ -134,6 +134,9 @@ export function keyTitle(
       : `${keyName.charAt(0).toUpperCase()}${keyName.slice(1)}`;
 }
 
+/** What an app's own sign-in, worked without its site, is titled. */
+export const DIRECT_CONNECTION = "Direct connection";
+
 /** What one of an app's connections is titled where it has several. */
 export function connectionTitle(connection: App): string {
   return connection.type === "web"
@@ -142,7 +145,7 @@ export function connectionTitle(connection: App): string {
       ? "Command line"
       : isKeyed(connection)
         ? keyTitle(connection)
-        : "Direct connection";
+        : DIRECT_CONNECTION;
 }
 
 /** A word with its article: "a token", "an API key". */

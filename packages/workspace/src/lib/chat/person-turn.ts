@@ -1,7 +1,7 @@
 import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
-import { opensTurn } from "../transcript/turns-of";
+import { opensTurn } from "../transcript/opens-turn";
 import { isWorking } from "./activity";
 import { type Workspace } from "../workspace";
 

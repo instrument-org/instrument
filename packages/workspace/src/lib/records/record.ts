@@ -341,6 +341,7 @@ const SettingRecordSchema = z.discriminatedUnion("field", [
   /**
    * The computer the person picked for the chat's messages, set on the
    * chat's own session; `null` is whichever computer the chat is open on.
+   * It counts only on the device that wrote it.
    */
   settingSchema("computer", DeviceIdSchema.nullable()),
 ]);

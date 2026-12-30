@@ -46,12 +46,6 @@ interface Picture {
 
 const SQUARE = { height: 100, width: 100 };
 
-/** The head of a PNG 100px square, as much of one as its size is read from. */
-const PNG_HEAD = Buffer.from(
-  "89504e470d0a1a0a0000000d494844520000006400000064",
-  "hex",
-);
-
 function picture(bytes: string, size = SQUARE, opaque = false): Picture {
   return {
     getScaleFactors: () => [2],
@@ -123,10 +117,10 @@ describe("fileThumbnail", () => {
 
   it("keeps a picture in its own shape", async () => {
     const photo = path.join(root, "photo.png");
-    await fs.writeFile(photo, PNG_HEAD);
-    createThumbnailFromPath.mockResolvedValue(picture("photo"));
+    await fs.writeFile(photo, "");
+    createThumbnailFromPath.mockResolvedValue(picture("photo", SQUARE, true));
     const drawn = await fileThumbnail(photo, 512, { dir });
-    expect(drawn?.bytes.toString()).toBe("photo");
+    expect(drawn?.bytes.toString()).toBe("jpeg photo");
   });
 
   it.each([
@@ -136,10 +130,14 @@ describe("fileThumbnail", () => {
     "keeps a picture that is opaque: %s as %s",
     async (opaque, format, bytes) => {
       const photo = path.join(root, "photo.png");
-      await fs.writeFile(photo, PNG_HEAD);
+      await fs.writeFile(photo, "");
       createThumbnailFromPath.mockResolvedValue(
         picture("photo", SQUARE, opaque),
       );
+      pictureAsPng.mockResolvedValue({
+        png: Buffer.from("photo"),
+        state: "read",
+      });
       const drawn = await fileThumbnail(photo, 512, { dir });
       const kept = await fileThumbnail(photo, 512, { dir });
       expect(
@@ -300,8 +298,12 @@ describe("fileThumbnail", () => {
 
   it("scales a kept picture down where only a kept one may be shown", async () => {
     const photo = path.join(root, "photo.png");
-    await fs.writeFile(photo, PNG_HEAD);
+    await fs.writeFile(photo, "");
     createThumbnailFromPath.mockResolvedValue(picture("photo"));
+    pictureAsPng.mockResolvedValue({
+      png: Buffer.from("photo"),
+      state: "read",
+    });
     const small = () =>
       fileThumbnail(photo, 64, { dir }, "light", { keptOnly: true });
     expect(await small()).toBeNull();
@@ -315,8 +317,8 @@ describe("fileThumbnail", () => {
     expect(createThumbnailFromPath).toHaveBeenCalledTimes(1);
   });
 
-  it("scales a JPEG itself where the system drew its stock icon", async () => {
-    const photo = path.join(root, "large.jpg");
+  it("scales a picture itself where the system drew its stock icon", async () => {
+    const photo = path.join(root, "large.png");
     await fs.writeFile(photo, "");
     createThumbnailFromPath.mockResolvedValue(picture("stock icon"));
     pictureAsPng.mockResolvedValue({
@@ -325,7 +327,20 @@ describe("fileThumbnail", () => {
     });
     const drawn = await fileThumbnail(photo, 1024, { dir });
     expect(drawn?.bytes.toString()).toBe("scaled photo");
-    expect(pictureAsPng).toHaveBeenCalledWith(photo, { longest: 1024 });
+    expect(pictureAsPng).toHaveBeenCalledWith(photo, { longest: 2048 });
+  });
+
+  it("asks for a smaller picture of a Photoshop file the system drew its stock icon for", async () => {
+    const design = path.join(root, "design.psd");
+    await fs.writeFile(design, "");
+    createThumbnailFromPath.mockImplementation(
+      (_file: string, { width }: { width: number }) =>
+        Promise.resolve(
+          width > 900 ? picture("stock icon") : picture("design", SQUARE, true),
+        ),
+    );
+    const drawn = await fileThumbnail(design, 1024, { dir });
+    expect(drawn?.bytes.toString()).toBe("jpeg design");
   });
 
   it("asks again for a picture that could not be read this once", async () => {

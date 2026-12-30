@@ -41,7 +41,7 @@ import ms from "ms";
 import { useEffect, useRef, useState } from "react";
 import { finishBeforeLeaving } from "@/client/lib/before-leaving";
 import { logger } from "@/client/lib/logger";
-import { toast } from "@/client/lib/toast";
+import { spokenMessage, toast } from "@/client/lib/toast";
 import { ulid } from "ulid";
 
 import { draftName, type Project } from "./chats";
@@ -536,7 +536,10 @@ export function useDrafts({
         releaseDraft(id);
         turnTab(sentFrom, newChatHref(id, { project: pageSent }));
         setSent((current) => withoutKey(current, chatId));
-        toast.error("Couldn’t start the chat", { cause: failed.error });
+        toast.error("Couldn’t start the chat", {
+          cause: failed.error,
+          description: spokenMessage(failed.error, ["FILE_NOT_FOUND"]),
+        });
         void trashIfEmpty(chatId, sessionId);
       }
       opened();

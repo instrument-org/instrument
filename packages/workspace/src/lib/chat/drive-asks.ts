@@ -667,20 +667,25 @@ function startLook(
   }
   const from: SystemWait | undefined =
     ask.stage.is === "waiting" ? ask.stage.on : undefined;
+  const answer =
+    ask.stage.is === "taken" || ask.stage.is === "waiting"
+      ? ask.stage.answer
+      : undefined;
+  // Raised for macOS's refusal alone, with no yes of the person's for `grant`
+  // to act on, so it gave the chat no folder.
+  const isMacosAlone =
+    answer === undefined &&
+    (from === "macos-asking" || from === "macos-refused");
   // The folder `grant` gave the chat: the one asked for, or for a file in
   // the home folder, the home folder when the yes was to it whole.
   const grantedFolder =
-    ask.on !== "folder"
+    ask.on !== "folder" || isMacosAlone
       ? undefined
       : !ask.file
         ? ask.target
         : home
           ? nodePath.dirname(ask.target)
           : undefined;
-  const answer =
-    ask.stage.is === "taken" || ask.stage.is === "waiting"
-      ? ask.stage.answer
-      : undefined;
   // A yes still under way: a no given meanwhile closed it, or took its place.
   const stillYes = (now: AskState) =>
     now.ask.stage.is === "waiting" ||
@@ -731,7 +736,7 @@ function startLook(
                 }),
                 // One of the Mac's own apps is connected for every chat, so
                 // an ask about one only ever stood for macOS's prompt.
-                ...(ask.on === "app" &&
+                ...((ask.on === "app" || isMacosAlone) &&
                   (from === "macos-asking" || from === "macos-refused") && {
                     through: "macos" as const,
                   }),

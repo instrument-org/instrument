@@ -520,10 +520,15 @@ const browserRows = {
  */
 export type FilesService = Pick<
   HostFiles,
-  "driveNames" | "ensureOutputFolderIcon" | "macAppAccess" | "pathOfFileId"
+  | "chooseFolder"
+  | "driveNames"
+  | "ensureOutputFolderIcon"
+  | "macAppAccess"
+  | "pathOfFileId"
 >;
 
 const filesRows = {
+  chooseFolder: "call",
   driveNames: "call",
   ensureOutputFolderIcon: "call",
   macAppAccess: "call",
@@ -651,10 +656,6 @@ const trashRows = {
 export interface CopierService {
   /** Each set of files of the local copy that taking in or a set-aside changed (`subscribe`). */
   changes(signal: AbortSignal): Promise<AsyncIterable<string[]>>;
-  /** Says a chat is back in the local copy, whose note the host took away (`sendPutBack`). */
-  chatPutBack(chat: string): Promise<void>;
-  /** Says the local copy of a chat is in the Trash (`chatTrashed`). */
-  chatTrashed(chat: string): Promise<void>;
   fetched(): Promise<void>;
   /** Each list of chats some computer purged that the copier holds until each is judged (`onHeldChats`). */
   heldChats(signal: AbortSignal): Promise<AsyncIterable<string[]>>;
@@ -670,7 +671,7 @@ export interface CopierService {
   chatFiles(signal: AbortSignal): Promise<AsyncIterable<string[]>>;
   ownReady(file: string, waitMs: number): Promise<void>;
   /** Takes a chat being removed out of the workspace folder for good (`removeForGood`). */
-  removeForGood(chat: string): Promise<Removed>;
+  removeForGood(chat: string, toTrash: boolean): Promise<Removed>;
   /** Answers once the copier has nothing waiting; for tests. */
   settled(): Promise<void>;
   /** The copier's status as it last said it, where it has, then each it says. */
@@ -687,18 +688,13 @@ export interface CopierService {
  */
 export type StartValues = Omit<
   WorkspacePlaces,
-  "chatsDir" | "legacyTasksDir" | "rootDir" | StartPath
+  "chatsDir" | "rootDir" | StartPath
 > & {
   [K in keyof Pick<
     WorkspacePlaces,
     StartPath
   >]: WorkspacePlaces[K] extends AbsolutePath ? string : string | undefined;
 } & {
-  /**
-   * Whether 1.x may have left tasks at the workspace's top level, which it
-   * did only in the app's own data: then `legacyTasksDir` is its `tasks/`.
-   */
-  legacyTasks?: boolean;
   rootDir: string;
 };
 
@@ -821,8 +817,6 @@ export const MAIN_ROWS = {
     browser: browserRows,
     copier: {
       changes: "stream",
-      chatPutBack: "call",
-      chatTrashed: "call",
       fetched: "call",
       heldChats: "stream",
       judged: "call",
@@ -873,8 +867,8 @@ export type MainRowPath = RowPath<typeof MAIN_ROWS>;
  *   and the apps' keys and sign-ins are not among them: the host keeps
  *   them, in key files main seals for it.
  * - `person`: it waits on, or is attributed to, the person at the app:
- *   an ask in a window, or a permission the system asks on the app's
- *   behalf.
+ *   an ask in a window, a folder they choose in the system's panel, or a
+ *   permission the system asks on the app's behalf.
  * - `main-store`: it reads or writes a store main writes and its windows
  *   read: the preferences, the drafts, the bookmarks, the history, the workspace's state
  *   (the model routes the host keeps there among it), main's log.
@@ -925,8 +919,6 @@ export const WHY_IN_MAIN = {
   "services.browser.zoomOutForAgent": "electron",
   "services.copier.changes": "shared-limit",
   "services.copier.chatFiles": "shared-limit",
-  "services.copier.chatPutBack": "shared-limit",
-  "services.copier.chatTrashed": "shared-limit",
   "services.copier.fetched": "shared-limit",
   "services.copier.heldChats": "shared-limit",
   "services.copier.judged": "shared-limit",
@@ -939,6 +931,7 @@ export const WHY_IN_MAIN = {
   "services.copier.statuses": "shared-limit",
   "services.copier.takeIn": "shared-limit",
   "services.copier.takeInOwn": "shared-limit",
+  "services.files.chooseFolder": "person",
   "services.files.driveNames": "studio-code",
   "services.files.ensureOutputFolderIcon": "studio-code",
   "services.files.macAppAccess": "person",

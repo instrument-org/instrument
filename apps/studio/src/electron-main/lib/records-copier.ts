@@ -12,6 +12,7 @@ import path from "node:path";
 
 import { threadPoolEnv } from "@/electron-main/thread-pool";
 import { logger } from "./electron-logger";
+import { followCloudWait } from "./cloud-wait";
 import { captureFor, captureServerException } from "./capture-server-exception";
 import { workspaceMachineDir } from "./get-workspace-folder";
 import { recordsCopierLauncherPath } from "./mac-native";
@@ -88,6 +89,7 @@ export function startRecordsCopier({
     },
   });
   logSyncMilestones(client);
+  followCloudWait({ client, deviceId, machineDir });
   client.start();
   return client;
 }

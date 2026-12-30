@@ -611,6 +611,48 @@ describe("a chat an older build took out of the workspace folder", () => {
     expect(await leftOf(chat)).not.toEqual([]);
     expect(await purged()).toBe(0);
   });
+
+  it("goes for good a month later, with its work folder and no entry", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await madeInWorkFolder();
+    await takenOut();
+    // Another chat, so this was not most of them.
+    await inFolder(await chatFor(StoreId.newSessionId()));
+
+    vi.setSystemTime(Date.now() + ms("29 days"));
+    await relaunch();
+    expect(await leftOf(chat)).not.toEqual([]);
+
+    vi.setSystemTime(Date.now() + ms("2 days"));
+    await relaunch();
+    expect(await leftOf(chat)).toEqual([]);
+    expect(await purged()).toBe(0);
+  });
+
+  it("stays past a month while the workspace folder is missing", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await takenOut();
+    await inFolder(await chatFor(StoreId.newSessionId()));
+    await fs.rm(inDir(".instrument"), { recursive: true });
+
+    vi.setSystemTime(Date.now() + ms("31 days"));
+    await startRemovals(services);
+    await removalsTried();
+
+    expect(await fs.readdir(inDir("machine", "records", "removed"))).toEqual([
+      chat,
+    ]);
+  });
+
+  it("stays past a month where more chats went with it than are left", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await takenOut();
+
+    vi.setSystemTime(Date.now() + ms("31 days"));
+    await relaunch();
+
+    expect(await leftOf(chat)).not.toEqual([]);
+  });
 });
 
 describe("a chat deleted on another computer", () => {
@@ -672,5 +714,38 @@ describe("a chat that cannot be read", () => {
     ]);
     expect(await listInvalidChatFolders(services.workspace)).toEqual([]);
     expect(await purged()).toBe(0);
+  });
+
+  it("goes to the Trash with what only the workspace folder has of it", async () => {
+    const name = "2026-10-20-refused";
+    const files = {
+      "attachments/plan.png": "a picture",
+      "chat.db": "the conversation",
+    };
+    for (const [file, contents] of Object.entries(files)) {
+      await fs.mkdir(path.dirname(inDir(FOLDER, name, file)), {
+        recursive: true,
+      });
+      await fs.writeFile(inDir(FOLDER, name, file), contents);
+    }
+    await installedRecordsCopier()?.lookAt(name);
+    expect(await listInvalidChatFolders(services.workspace)).toMatchObject([
+      { name },
+    ]);
+    const inTrash: Record<string, string> = {};
+    services.trash.move = async (item) => {
+      for (const file of Object.keys(files)) {
+        inTrash[file] = await fs.readFile(path.join(item, file), "utf8");
+      }
+      await fs.rm(item, { recursive: true });
+      return null;
+    };
+
+    (
+      await trashInvalidChatFolder(services.workspace, name, services)
+    )._unsafeUnwrap();
+
+    expect(inTrash).toEqual(files);
+    await expect(fs.stat(inDir(FOLDER, name))).rejects.toThrow("ENOENT");
   });
 });

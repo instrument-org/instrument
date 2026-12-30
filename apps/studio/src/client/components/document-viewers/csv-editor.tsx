@@ -43,6 +43,7 @@ import {
   type CsvDocument,
   type CsvEdit,
   detectDelimiter,
+  findEditedRows,
   lastLineOf,
   lineOf,
   parseCsv,
@@ -159,13 +160,15 @@ function blockLabel(block: GridBlock, columns: GridColumn[], width: number) {
  * made again on top. Everything that touches the disk runs through one queue,
  * so a merge never interleaves with a save in flight.
  */
-function createCsvSession(options: {
+export function createCsvSession(options: {
   doc: CsvDocument;
   hostPath: string;
   initial: { content: string; version: string };
   /** The table changed; with the cells to light up when someone else changed them. */
   onChange: (doc: CsvDocument, flashed?: ReadonlySet<string>) => void;
   onNotes: (notes: ReplayNotes) => void;
+  /** An undo or a redo was not made: a row it is for is gone or says something else. */
+  onRefused: (step: "redo" | "undo") => void;
   onStatus: (status: SaveStatus, detail?: string) => void;
   /** The file on disk turned out to be in an encoding the app only reads. */
   onUnsaveable: () => void;
@@ -308,12 +311,19 @@ function createCsvSession(options: {
     }
   };
 
-  const step = (from: UndoEntry[], to: UndoEntry[]) => {
+  const step = (kind: "redo" | "undo") => {
+    const [from, to] =
+      kind === "undo" ? [undoStack, redoStack] : [redoStack, undoStack];
     const entry = from.pop();
     if (!entry) {
       return;
     }
-    const done = apply(entry);
+    const edit = findEditedRows(local, entry);
+    if (!edit) {
+      options.onRefused(kind);
+      return;
+    }
+    const done = apply(edit);
     if (done?.edit.kind === "cells") {
       to.push(inverse(done.edit, done.after));
     }
@@ -346,11 +356,11 @@ function createCsvSession(options: {
       scheduleSave(0);
     },
     redo: () => {
-      step(redoStack, undoStack);
+      step("redo");
     },
     setCells,
     undo: () => {
-      step(undoStack, redoStack);
+      step("undo");
     },
   };
 }
@@ -428,6 +438,15 @@ function LiveTable({
       },
       onNotes: (notes) => {
         reportNotes(notes, hostPath);
+      },
+      onRefused: (step) => {
+        toast.error(
+          step === "undo" ? "Couldn’t undo that" : "Couldn’t redo that",
+          {
+            description: "The row has changed since you edited it.",
+            line: fileLine({ path: hostPath }),
+          },
+        );
       },
       onUnsaveable: () => {
         setUnsaveable(true);

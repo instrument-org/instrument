@@ -8,6 +8,7 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { bundledMacApps } from "../mac-apps/bundled-apps";
 import {
+  folderOfApp,
   lookAsTheApp,
   macAppStatus,
   macosGuardedRoot,
@@ -102,10 +103,12 @@ describe("macAppStatus", () => {
     });
 
     for (const app of bundledMacApps()) {
-      expect([app.name, await macAppStatus(app, { request: true })]).toEqual([
-        app.name,
-        "not-asked",
-      ]);
+      const status = await macAppStatus(app, {
+        request: true,
+        // An app whose data is in a folder is asked about only for its scripts.
+        ...(folderOfApp(app) && { automation: true }),
+      });
+      expect([app.name, status]).toEqual([app.name, "not-asked"]);
     }
   });
 
@@ -183,6 +186,11 @@ describe.runIf(process.platform === "darwin")("macosRefusalStatus", () => {
     ["Library/Containers/com.example.recipes/Data", "macos-refused"],
     ["Library/Containers/com.apple.mail", "macos-private"],
     ["Library/Group Containers/group.com.apple.notes", "macos-private"],
+    [
+      "Library/Group Containers/group.com.apple.VoiceMemos.shared",
+      "macos-refused",
+    ],
+    ["Library/Messages/Attachments", "macos-refused"],
     ["Library/Containers", "macos-private"],
     [".Trash", "macos-private"],
   ])("%s is %s", (folder, status) => {

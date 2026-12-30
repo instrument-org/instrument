@@ -19,7 +19,7 @@ type ConnectionOutcome =
     }
   /** "Not now", on the card or the provider's page. */
   | { status: "declined" }
-  /** A server that could not be allowed to run. */
+  /** One of the Mac's own apps that macOS kept Instrument out of, which wakes no chat. */
   | { error: string; status: "failed" }
   /**
    * The user allowed a local server to run, pinned to the manifest they saw:
@@ -63,14 +63,14 @@ export async function settleConnection(
 
 function eventOf(
   outcome: ConnectionOutcome,
-): undefined | { detail?: string; event: AppEvent } {
+): undefined | { detail?: string; event: AppEvent; macosRefused?: true } {
   switch (outcome.status) {
     case "connected":
     case "declined": {
       return { event: outcome.status };
     }
     case "failed": {
-      return { detail: outcome.error, event: "failed" };
+      return { detail: outcome.error, event: "failed", macosRefused: true };
     }
     case "needs-approval":
     case "needs-steps": {

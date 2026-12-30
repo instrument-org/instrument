@@ -4,6 +4,7 @@ import {
   helperSignArgs,
   helperSignatureProblem,
   keychainCheckPath,
+  withNamedHelper,
 } from "./mac-sign";
 
 const APP = "/dist/mac-arm64/Instrument.app";
@@ -51,6 +52,25 @@ describe("helperSignArgs", () => {
         { helper: HELPER, identifier: "com.oldhabit.instrument" },
       ),
     ).toThrow("no signing identity");
+  });
+});
+
+describe("withNamedHelper", () => {
+  it("signs the Mac helper under the app's name and every other file as asked", () => {
+    const { optionsForFile } = withNamedHelper({
+      app: APP,
+      optionsForFile: () => ({ additionalArguments: ["--deep"] }),
+    });
+    const args = (file: string) =>
+      optionsForFile?.(file, { platform: "darwin" })?.additionalArguments;
+    expect(args(`${APP}/Contents/Resources/bin/instrument-mac`)).toEqual([
+      "--deep",
+      "--identifier",
+      "Instrument",
+    ]);
+    expect(args(`${APP}/Contents/Resources/bin/instrument-mac.node`)).toEqual([
+      "--deep",
+    ]);
   });
 });
 

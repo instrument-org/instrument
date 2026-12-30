@@ -1,3 +1,4 @@
+import type { CloudService } from "@instrument-org/workspace/client";
 import { z } from "zod";
 
 /**
@@ -8,7 +9,6 @@ import { z } from "zod";
  * (`ASKED_BEFORE_FINISHING` in `setup-step.ts`).
  */
 export const SETUP_STEPS = [
-  "welcome-back",
   "folder",
   "text-size",
   "choose-ai",
@@ -34,7 +34,7 @@ export type SetupStep = z.output<typeof SetupStepSchema>;
  *   moment the launch waits for it;
  * - `syncing`: the folder or its record isn't there, in a folder a cloud
  *   service syncs, which can't tell one it hasn't delivered yet from one
- *   that is gone;
+ *   that is gone. Also a folder picked in setup that is still arriving;
  * - `unreadable`: it's there but reading it failed for another reason;
  * - `refused`: it's somewhere no workspace can be, as an earlier build let
  *   it be.
@@ -52,6 +52,8 @@ export type LostReason = z.output<typeof LostReasonSchema>;
 
 /** A workspace folder the launch couldn't open: where it is, and why. */
 export interface LostFolder {
+  /** The cloud service that syncs it, in the facts setup reads (`setup-facts.ts`). */
+  cloudService?: CloudService;
   path: string;
   reason: LostReason;
 }
@@ -86,11 +88,6 @@ export interface SetupFacts {
   isCheckingPlan: boolean;
   /** The workspace has chats. */
   hasChats: boolean;
-  /**
-   * A chat in the workspace was started by a 2.0 beta, or came from 1.x
-   * (`workspaceTestedBefore`), so setup thanks them for testing.
-   */
-  testedBefore: boolean;
   /**
    * The workspace has a folder. False only on a first launch, until the
    * folder step places it: until then the app has no workspace running, and

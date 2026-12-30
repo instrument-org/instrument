@@ -4,17 +4,18 @@ import {
 } from "@/electron-main/bookmarks/serve-bookmarks";
 import { type BrowserWindow, dialog } from "electron";
 
-import { type ChromiumBrowser, dataFolder } from "./browsers";
+import { type ImportableBrowser, dataFolder } from "./browsers";
 import { importBookmarkOps } from "./bookmark-ops";
-import { type ChromiumProfileBookmarks } from "./chromium";
+import { type ProfileBookmarks } from "./chromium";
 
 /**
  * Opens the Open panel on a browser's data folder, so one click on Import
- * picks it, which on macOS 27 is what lets the app read it from then on.
+ * picks it, which where macOS guards the folder is what lets the app read it
+ * from then on.
  * Answers the folder picked, or nothing when the person canceled.
  */
 export async function pickBrowserFolder(
-  browser: ChromiumBrowser,
+  browser: ImportableBrowser,
   parent: BrowserWindow | null,
 ): Promise<string | undefined> {
   const options = {
@@ -39,8 +40,8 @@ export async function importProfile({
   profile,
   profiles,
 }: {
-  browser: ChromiumBrowser;
-  profile: ChromiumProfileBookmarks;
+  browser: ImportableBrowser;
+  profile: ProfileBookmarks;
   profiles: number;
 }): Promise<number> {
   const { bookmarks } = await readBookmarks();

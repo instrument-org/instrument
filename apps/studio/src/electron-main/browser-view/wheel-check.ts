@@ -18,8 +18,11 @@ const SETTLE_MS = 250;
 /** The fewest further wheels in that time that make a box which stayed put worth a line: the last of a flick move nothing. */
 const FEWEST_WHEELS = 3;
 
-/** The least the page's own wheels turn up or down, in px, for it to be more than a sideways swipe. */
+/** The least the page's own wheels turn up or down, in px, for the box to have somewhere to go. */
 const LEAST_TURN = 10;
+
+/** How close to an end, in px, a box counts as at it: a zoomed page's scroll stops at a fraction of one. */
+const AT_END_PX = 2;
 
 const checks = new WeakMap<BrowserEntry, { at: number; wheels: number }>();
 
@@ -49,8 +52,10 @@ export function noteWheelOnHiddenPage(entry: BrowserEntry) {
 // for an animation frame once the wheel has had time to land. A page whose
 // renderer has stopped drawing runs no animation frame. `room` is null over
 // a frame, whose scroll is out of reach, and over a document that is not to
-// scroll. `turned` adds up the wheels the page hears meanwhile, and `taken`
-// says it kept one for itself, as a map does.
+// scroll. `down` and `across` add up the wheels the page hears meanwhile, each
+// way canceling the other, `taken` says it kept one for itself, as a map does,
+// and `missedBox` that one landed outside the box: the pointer had moved
+// since main last heard where it was.
 const checkScript = (at: Point | null) => `(() => {
   const x = ${at ? String(at.x) : "innerWidth / 2"};
   const y = ${at ? String(at.y) : "innerHeight / 2"};
@@ -82,13 +87,15 @@ const checkScript = (at: Point | null) => `(() => {
   return new Promise((resolve) => setTimeout(() => {
     removeEventListener("wheel", hear, { capture: true });
     resolve({
+      across: heard.reduce((sum, event) => sum + event.deltaX, 0),
       after: box?.scrollTop ?? 0,
       before,
+      down: heard.reduce((sum, event) => sum + event.deltaY, 0),
       framed,
       heard: heard.length,
+      missedBox: heard.some((event) => !event.composedPath().includes(box)),
       room,
       taken: heard.some((event) => event.defaultPrevented),
-      turned: heard.reduce((sum, event) => sum + Math.abs(event.deltaY), 0),
       visibility: document.visibilityState,
     });
   }, ${SETTLE_MS}));
@@ -97,13 +104,15 @@ const checkScript = (at: Point | null) => `(() => {
 type Point = { x: number; y: number };
 
 interface WheelReading {
+  across: number;
   after: number;
   before: number;
+  down: number;
   framed: boolean;
   heard: number;
+  missedBox: boolean;
   room: null | number;
   taken: boolean;
-  turned: number;
   visibility: string;
 }
 
@@ -112,8 +121,9 @@ interface WheelReading {
  * page on screen moved what they were over and that the page still draws, and
  * logs one that did neither. Told of every wheel, with where the pointer last
  * was in the page (`at`), or null before it has moved there, when the page's
- * middle stands in. A box at either end is left out, since a wheel there may
- * rightly move nothing, and so is a page that took the wheel for itself.
+ * middle stands in. Left out, since each may rightly move nothing: a box with
+ * no room the way the wheels turned, a swipe more sideways than not, wheels
+ * that landed on another box, and a page that took the wheel for itself.
  */
 export function checkWheel(
   entry: BrowserEntry,
@@ -135,16 +145,14 @@ export function checkWheel(
   void guest
     .executeJavaScript(checkScript(at && { x: at.x / zoom, y: at.y / zoom }))
     .then((reading: WheelReading) => {
-      const { after, before, framed, heard, room, taken, turned, visibility } =
-        reading;
+      const { after, before, framed, heard, room, visibility } = reading;
       const isStuck =
         room !== null &&
-        before > 0 &&
-        before < room &&
         after === before &&
-        !taken &&
         check.wheels >= FEWEST_WHEELS &&
-        (heard === 0 || turned >= LEAST_TURN);
+        (heard === 0
+          ? before > AT_END_PX && before < room - AT_END_PX
+          : shouldHaveMoved({ ...reading, room }));
       if (entry.shown && (isStuck || !framed || visibility !== "visible")) {
         log.warn(
           `wheel moved nothing targetId=${entry.targetId} scrollTop=${Math.round(before)}->${Math.round(after)} room=${room === null ? "unknown" : Math.round(room)} wheels=${check.wheels} heard=${heard} framed=${String(framed)} visibility=${visibility} asleep=${String(entry.asleep)}`,
@@ -152,4 +160,22 @@ export function checkWheel(
       }
     })
     .catch(() => undefined);
+}
+
+/** Whether the wheels a page heard should have moved the box under the pointer. */
+function shouldHaveMoved({
+  across,
+  before,
+  down,
+  missedBox,
+  room,
+  taken,
+}: WheelReading & { room: number }): boolean {
+  return (
+    !taken &&
+    !missedBox &&
+    Math.abs(down) >= LEAST_TURN &&
+    Math.abs(down) > Math.abs(across) &&
+    (down > 0 ? before < room - AT_END_PX : before > AT_END_PX)
+  );
 }

@@ -119,6 +119,8 @@ import { WINDOW_ID } from "../schemas/window-id";
 import { systemNote } from "../model-text/notes/system-note";
 import { sessionToolFs } from "../lib/tool-fs";
 import { truncateMiddle } from "../lib/truncate-buffer";
+import { writtenOnceRoom } from "../lib/records/record-writer";
+import { roomToSave } from "../lib/room-wait";
 import { joinedOutput } from "../lib/shell-output-spill";
 import { RelativePathSchema } from "../schemas/paths";
 import {
@@ -815,7 +817,12 @@ const bashCapability = defineCapability({
           spillFilePath = toolOutputFile;
         } else if (truncated) {
           spillFilePath = toolOutputFile;
-          await writeOwnWorkFile(spillTo, output, { signal });
+          // The command has run, so a full disk is waited out: failing the
+          // call over this would have the agent run it again.
+          await writtenOnceRoom(
+            () => writeOwnWorkFile(spillTo, output, { signal }),
+            (error) => roomToSave(chatId, sessionId, error),
+          );
         }
 
         const browserFailures = browserFollowUp.takeFailures(outcome.output);

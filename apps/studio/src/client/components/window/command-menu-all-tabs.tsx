@@ -304,8 +304,8 @@ export function AllTabsMenu({
     value: string;
   }) => ReactNode;
   listId: string;
-  /** Brings a tab of this window up with the keyboard, its group on screen. */
-  showTab: (tab: WindowTab) => void;
+  /** Brings a tab of this window up with the keyboard, its group on screen; `isOwnSwitch` as the window's `showTab` has it. */
+  showTab: (tab: WindowTab, options?: { isOwnSwitch?: boolean }) => void;
 }) {
   const shell = useShell();
   const [search, setSearch] = useState("");
@@ -419,7 +419,7 @@ export function AllTabsMenu({
     const show = () => {
       close();
       if (to) {
-        showTab(to);
+        showTab(to, { isOwnSwitch: true });
       } else if (group.group !== here) {
         shell.showGroup(group.group, here === undefined ? {} : { from: here });
       }

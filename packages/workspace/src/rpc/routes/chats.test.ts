@@ -29,6 +29,12 @@ import { readActions } from "../../lib/actions/read";
 import { forgetRecordedActions } from "../../test/helpers/recorded-actions";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
+import {
+  STUDIO,
+  studioBegins,
+  studioFinishes,
+  studioIs,
+} from "../../test/helpers/other-computer";
 import { usePlaces } from "../../test/helpers/use-places";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { createStubBrowserConfig } from "../../test/helpers/stub-browser-config";
@@ -98,6 +104,19 @@ describe("chats.tasks", () => {
         working: false,
       }),
     ]);
+  });
+
+  it("names the other computer a task ran on, once it is done too", async () => {
+    await studioIs("awake");
+    const shed = await chatFor(StoreId.newSessionId());
+    const there = await chatTaskFor(shed, { title: "Sort the seeds" });
+    await studioBegins(shed, there, "ls");
+    await studioFinishes(shed, there);
+    const here = await chatTaskFor(shed, { title: "Count the jars" });
+    const tasks = await call(chats.tasks, { id: shed }, { context });
+    expect(
+      Object.fromEntries(tasks.map(({ computer, id }) => [id, computer])),
+    ).toEqual({ [here]: undefined, [there]: STUDIO });
   });
 
   // Its log has not reached this computer, so it has no session here.

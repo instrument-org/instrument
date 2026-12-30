@@ -154,6 +154,12 @@ export interface CopiedLayout {
    * groups at once (`unlistedDir`).
    */
   followsRemoval?: boolean;
+  /**
+   * Whether lines of one of this device's files that the folder was never
+   * sent, given with the file's first line, keep a group the folder no
+   * longer lists: the group is then sent again whole.
+   */
+  staysFor?(name: string, first: Uint8Array, unsent: Uint8Array): boolean;
 }
 
 /** A folder per device, this device's own the one it writes in: `.instrument/devices/`. */
@@ -577,11 +583,6 @@ export class RecordsCopy implements DevicesCopy {
     return this.#folderMissing;
   }
 
-  /** Whether the workspace folder is there now; undefined where it could not be told in time. */
-  isWorkspaceThere(): Promise<boolean | undefined> {
-    return this.#workspaceIsThere();
-  }
-
   /** The groups with a file being downloaded, or whose download failed and is asked for again at a later look. */
   get downloadingGroups(): Set<string> {
     return new Set(
@@ -792,7 +793,11 @@ export class RecordsCopy implements DevicesCopy {
           keptOwn.set(file, position);
         }
       }
-      whole &&= await this.#keepLeftovers(group, new Set(names));
+      whole &&= await this.#keepLeftovers(
+        group,
+        new Set(names),
+        this.#keptDir(),
+      );
       if (!whole) {
         return false;
       }
@@ -820,9 +825,15 @@ export class RecordsCopy implements DevicesCopy {
    * the group still there, since what the line says may keep it: another
    * device's is taken in by the next look, and what another build of this
    * device's wrote is set aside here now, which only sending does otherwise.
-   * Anything else in the group's folder goes with it, unread.
+   * Anything else in the group's folder goes with it, unread, but for one
+   * going to the Trash (`toTrash`): all the local copy lacks is put in it
+   * first, for the Trash to have, or `later` where some of that is still to
+   * download.
    */
-  removeForGood(group: string): Promise<Removed> {
+  removeForGood(
+    group: string,
+    { toTrash }: { toTrash: boolean },
+  ): Promise<Removed> {
     return this.#enqueue(async () => {
       if (this.#gate.isShut) {
         return "later";
@@ -833,7 +844,8 @@ export class RecordsCopy implements DevicesCopy {
         // Nothing to take it out of, unless it was there before.
         return there === false &&
           !this.#positions.hasUnder(`${group}/`) &&
-          !this.#takenIn.hasUnder(`${group}/`)
+          !this.#takenIn.hasUnder(`${group}/`) &&
+          !(await this.#wasRemoved(group))
           ? "gone"
           : "later";
       }
@@ -871,6 +883,18 @@ export class RecordsCopy implements DevicesCopy {
             );
           }
           return "changed";
+        }
+      }
+      if (toTrash && isListed) {
+        const local = path.join(this.localDir, group);
+        const here = (await exists(local)) ? await entriesUnder(local) : [];
+        const whole = await this.#keepLeftovers(
+          group,
+          new Set(here.map(({ name }) => name)),
+          this.localDir,
+        );
+        if (!whole) {
+          return "later";
         }
       }
       await this.#inFolder(dir, () =>
@@ -921,8 +945,8 @@ export class RecordsCopy implements DevicesCopy {
   }
 
   /**
-   * Copies into what `removeGroup` keeps every entry of a group's folder in
-   * the workspace folder that is not one of `listed` (a system file, a
+   * Copies into `keptDir` every entry of a group's folder in the workspace
+   * folder that is not one of `listed` (a system file, a
    * link, a file of no kind), so removing the folder deletes nothing a
    * person put there; a link is copied as a link, and a temporary file is
    * left to go. Answers false where one is kept by name only, whose
@@ -931,6 +955,7 @@ export class RecordsCopy implements DevicesCopy {
   async #keepLeftovers(
     group: string,
     listed: ReadonlySet<string>,
+    keptDir: string,
   ): Promise<boolean> {
     const dir = this.folderPath(group);
     const entries = await this.#inFolder(dir, () => entriesUnder(dir));
@@ -941,7 +966,7 @@ export class RecordsCopy implements DevicesCopy {
       }
       const file = path.posix.join(group, name);
       const from = this.folderPath(file);
-      const to = path.join(this.#keptDir(), file);
+      const to = path.join(keptDir, file);
       if (link) {
         const target = await this.#inFolder(from, () =>
           fs.promises.readlink(from),
@@ -1990,8 +2015,46 @@ export class RecordsCopy implements DevicesCopy {
       return;
     }
     for (const group of gone) {
-      await this.#moveAside(group);
+      if (await this.#staysForUnsent(group)) {
+        await this.#putBackRemoved(group);
+        await this.#sendLacking(group);
+      } else {
+        await this.#moveAside(group);
+      }
     }
+  }
+
+  /** Whether a group in the local copy has a line this device never sent that keeps it (`staysFor`). */
+  async #staysForUnsent(group: string): Promise<boolean> {
+    if (!this.#layout.staysFor) {
+      return false;
+    }
+    for (const name of (await filesUnder(path.join(this.localDir, group))) ??
+      []) {
+      const file = path.posix.join(group, name);
+      const found = this.#kindOf(file);
+      if (
+        !found ||
+        (found.kind.mode ?? "lines") !== "lines" ||
+        !this.#isOwnFile(found.group, found.kind, found.name)
+      ) {
+        continue;
+      }
+      const mine = await readIfThere(path.join(this.localDir, file));
+      if (mine === undefined) {
+        continue;
+      }
+      const lines = wholeLines(mine);
+      const unsent = lines.subarray(this.#positions.get(file)?.size ?? 0);
+      const first = lines.subarray(0, lines.indexOf(NEWLINE) + 1);
+      if (
+        unsent.length > 0 &&
+        this.#layout.staysFor(found.name, first, unsent)
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Whether the folder stopped listing a group along with most of the others, and has not listed it since. */

@@ -7,6 +7,7 @@ import { LOCATION_COMMAND } from "../model-text/commands/location-command";
 import { MAPS_COMMAND } from "../model-text/commands/maps-command";
 import { MEMORY_COMMAND } from "../model-text/commands/memory-command";
 import { OFFICE_COMMAND } from "../model-text/commands/office-command";
+import { PICTURES_COMMAND } from "../model-text/commands/pictures-command";
 import { PRINTERS_COMMAND } from "../model-text/commands/printers-command";
 import { PROJECTS_COMMAND } from "../model-text/commands/projects-command";
 import { SETTINGS_COMMAND } from "../model-text/commands/settings-command";
@@ -43,6 +44,7 @@ const COMMANDS = [
   LOCATION_COMMAND,
   MAPS_COMMAND,
   MEMORY_COMMAND,
+  PICTURES_COMMAND,
   PRINTERS_COMMAND,
   PROJECTS_COMMAND,
   SETTINGS_COMMAND,

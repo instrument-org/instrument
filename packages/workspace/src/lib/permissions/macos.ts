@@ -15,7 +15,6 @@ import {
 } from "../chat/asks";
 import { listFolder } from "../chat/folder-look";
 import { pathIsWithin } from "../path-is-within";
-import { scriptedApps } from "../mac-apps/bundled-apps";
 import {
   isOtherAppsContainer,
   macosKeepsOut,
@@ -23,7 +22,13 @@ import {
 } from "./account-can-write";
 import { type MacApp } from "./apps";
 import { macosAccess } from "./macos-access";
+import { reachedByPermission } from "./macos-permission-apps";
 import { ABOVE_REPLY_BOX } from "../screen-words";
+import {
+  appleAppFolderOf,
+  appleAppFoldersIn,
+  isMessagesAttachments,
+} from "./ask-target";
 
 /**
  * How often the window list is read while a look macOS may be asking about
@@ -224,15 +229,16 @@ export function macosRefusedFolders(): string[] {
 
 /**
  * The card a folder macOS refused takes: one the person can open from the
- * card (another app's container among them), or one only Full Disk Access
- * opens (Mail's or Messages' folder, an Apple app's container), which
- * Instrument never asks for, so its card offers no way in.
+ * card (another app's container and the folders of `appleAppFolderOf` among
+ * them), or another of Apple's own (Mail's folder, an Apple app's container),
+ * whose card offers no way in.
  */
 export function macosRefusalStatus(
   hostPath: string,
 ): "macos-private" | "macos-refused" {
   return macosGuardedRoot(hostPath) !== undefined ||
-    isOtherAppsContainer(hostPath)
+    isOtherAppsContainer(hostPath) ||
+    appleAppFolderOf(hostPath) !== undefined
     ? "macos-refused"
     : "macos-private";
 }
@@ -298,38 +304,12 @@ export async function lookAsTheApp(
 }
 
 /**
- * The apps the app reaches through a permission macOS keeps: Calendar,
- * Reminders, Contacts, Photos and Music by their data's privacy settings (the helper), and
- * Mail, Notes and Messages by controlling them (the app's scripts), as a
- * Mac app the built-in directory has scripts for is (`reachedByPermission`).
- * Asking macOS about any other app would raise a prompt nothing needs.
- */
-const MACOS_PERMISSION_APPS: ReadonlySet<string> = new Set([
-  "com.apple.AddressBook",
-  "com.apple.MobileSMS",
-  "com.apple.Music",
-  "com.apple.Notes",
-  "com.apple.Photos",
-  "com.apple.iCal",
-  "com.apple.mail",
-  "com.apple.reminders",
-]);
-
-/** Whether the app reaches `app` through a permission macOS keeps. */
-function reachedByPermission(app: MacApp): boolean {
-  return (
-    MACOS_PERMISSION_APPS.has(app.bundleId) ||
-    scriptedApps().some((scripted) => scripted.bundleId === app.bundleId)
-  );
-}
-
-/**
  * Raises the chat's card for what macOS says about `app`, which the
  * person's rules already allow, when it keeps the app out: refused, with
  * the way to the setting, or not asked yet, which the card has macOS ask
  * beside it. `automation` asks about controlling the app, which an app
- * whose data has a privacy setting of its own (Photos) needs apart from
- * it for its scripts (Photos' search). Answers the card's id and what the
+ * whose data macOS guards apart from that needs for its scripts (Photos'
+ * search, sending in Messages). Answers the card's id and what the
  * agent is told instead of running into it, or undefined when macOS lets
  * the app in or can't say.
  */
@@ -371,6 +351,36 @@ export async function macosAppCard(
 }
 
 /**
+ * Raises the chat's card for the folder `app` keeps its data in, which macOS
+ * keeps the app out of: choosing the folder from the card is what opens it.
+ * It opens to the app's own reader alone, and gives the chat no folder.
+ */
+export async function macosAppFolderCard(
+  asker: AskingCall,
+  app: MacApp,
+  folder: string,
+): Promise<{ askId: string; message: string }> {
+  const askId = await recordAsk(asker, "folder", folder, {
+    allowed: "allowed",
+    status: "macos-refused",
+  });
+  const data = isMessagesAttachments(folder)
+    ? "the photos and files of its conversations"
+    : "its data";
+  return {
+    askId,
+    message: `macOS itself keeps ${APP_NAME} out of the folder ${app.name} stores ${data} in, not the person's settings. They now see a card ${ABOVE_REPLY_BOX} that lets them choose it, and their answer wakes you, so stop here.`,
+  };
+}
+
+/** The folder `app` keeps its data in and its tools read, where it is one of `appleAppFoldersIn`. */
+export function folderOfApp(app: MacApp) {
+  return appleAppFoldersIn(os.homedir()).find(
+    (folder) => folder.app.bundleId === app.bundleId,
+  );
+}
+
+/**
  * What macOS last said about each app, by bundle id, and apart from it
  * about controlling an app whose data has a setting of its own, for when
  * it can't say now.
@@ -409,9 +419,11 @@ export function noteMacAppAnswer(
  */
 export function lookedAtMacAppStatus(app: MacApp): Promise<MacAppStatus> {
   const known = looks.get(app.bundleId);
-  if (known !== undefined) {
-    return known.status;
-  }
+  return known === undefined ? lookAgainAtMacApp(app) : known.status;
+}
+
+/** Where macOS stands on the app reaching `app` now, asking nothing, which readers of the last look then find. */
+export function lookAgainAtMacApp(app: MacApp): Promise<MacAppStatus> {
   const status = macAppStatus(app);
   looks.set(app.bundleId, { app, status });
   return status;
@@ -445,7 +457,10 @@ const MACOS_STATUS_PATIENCE_MS = 10_000;
  * when macOS can't say now (an app it answers for only while it runs).
  * `request` raises the system's prompt when nobody has answered it, and
  * waits for their answer. `automation` asks about controlling an app whose
- * data has a setting of its own (Photos), in place of that setting.
+ * data macOS guards apart from that (Photos, Messages), in place of the data.
+ * An app whose data is in a folder (`folderOfApp`) is told by a look inside
+ * it, which raises no prompt: refused there reads as not asked, since only
+ * the person choosing the folder opens it.
  */
 export async function macAppStatus(
   app: MacApp,
@@ -455,8 +470,22 @@ export async function macAppStatus(
   }: { automation?: true; request?: boolean } = {},
 ): Promise<"allowed" | "denied" | "not-asked" | "unknown"> {
   const access = macosAccess().macAppAccess;
-  if (access === undefined || !reachedByPermission(app)) {
+  if (access === undefined) {
     return "unknown";
+  }
+  if (automation === undefined) {
+    const folder = folderOfApp(app);
+    if (folder !== undefined) {
+      const looked = await listFolder(folder.path);
+      return looked === "open"
+        ? "allowed"
+        : looked === "system"
+          ? "not-asked"
+          : "unknown";
+    }
+    if (!reachedByPermission(app)) {
+      return "unknown";
+    }
   }
   // Only these two fields: a bundled app's entry holds functions, which can't
   // cross to main, and a call that can't cross reads as macOS not saying.

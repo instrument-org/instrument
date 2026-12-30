@@ -18,6 +18,7 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
+import { chatComputer } from "../chat-settings";
 import { MOVE_WAIT_MS } from "../chat/moved-turn";
 import { type AskActions, answerAsksHere } from "../chat/tasks-elsewhere";
 import { turnElsewhere } from "../chat/turns-elsewhere";
@@ -239,7 +240,13 @@ describe("a computer reading the phone's logs", () => {
     expect(chat.fold.chat.sessions[0]?.settings.project?.value).toBe(
       "prj_01KXB5K5ZSQNZ8NQJPQRYRAAS1",
     );
-    expect(chat.fold.chat.sessions[0]?.settings.computer?.value).toBe(COMPUTER);
+    // Kept as the phone's pick, which this computer doesn't follow.
+    expect(
+      Object.values(chat.fold.chat.sessions[0]?.settings.computerBy ?? {}).map(
+        ({ value }) => value,
+      ),
+    ).toEqual([COMPUTER]);
+    expect(await chatComputer(chat.chatId)).toBeUndefined();
     const [message] = (await ChatReads.history(chat))._unsafeUnwrap().messages;
     const attachments = message?.parts.find(
       (part) => part.type === "data-attachments",

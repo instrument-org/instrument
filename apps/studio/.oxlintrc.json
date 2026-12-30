@@ -196,7 +196,6 @@
             "src/electron-main/lib/setup-bin-directory.ts": 1,
             "src/electron-main/lib/site-icons.ts": 2,
             "src/electron-main/lib/system-sidebar.ts": 1,
-            "src/electron-main/lib/tested-before.ts": 1,
             "src/electron-main/lib/update-bridge.ts": 2,
             "src/electron-main/lib/update.ts": 2,
             "src/electron-main/lib/updater-cache.ts": 1,
@@ -555,11 +554,7 @@
         "src/electron-main/lib/updater-cache.ts",
         "src/electron-main/stores/workspace/kept-state.ts",
         "src/electron-main/stores/workspace/session.ts",
-        "src/electron-main/tray/tray.ts",
-        // Reads the synced workspace, synchronously for now: readSetupFacts,
-        // its one caller, is synchronous into setup. It reads the first 16 KB
-        // of each chat's logs once per process, and stops at the first sign.
-        "src/electron-main/lib/tested-before.ts"
+        "src/electron-main/tray/tray.ts"
       ],
       "rules": {
         "studio/no-sync-content-read": "off"

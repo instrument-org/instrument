@@ -440,16 +440,18 @@ const debugSurface: TranscriptSurface = {
 
 function lightMessages(
   messages: Frame["messages"],
-  /** The other computer they were sent on. */
-  writtenOn?: string,
+  /** The other computer they were sent on, or the one each was written on. */
+  writtenOn?: Frame["writtenOn"] | string,
 ): TranscriptMessage[] {
   const changes = instructionsChanges(messages);
   return messages.flatMap((message) => {
+    const on =
+      typeof writtenOn === "string"
+        ? { device: writtenOn, here: false, name: writtenOn }
+        : writtenOn?.get(message.id);
     const light = transcriptMessage(message, {
       instructionsChanges: changes.get(message.id),
-      ...(writtenOn !== undefined && {
-        writtenOn: { device: writtenOn, here: false, name: writtenOn },
-      }),
+      ...(on && { writtenOn: on }),
     });
     return light ? [light] : [];
   });
@@ -1216,8 +1218,8 @@ function FrameTranscript({
   writtenOn: DebugScenario["writtenOn"];
 }) {
   const allMessages = useMemo(
-    () => lightMessages(frame.messages, writtenOn),
-    [frame.messages, writtenOn],
+    () => lightMessages(frame.messages, writtenOn ?? frame.writtenOn),
+    [frame.messages, frame.writtenOn, writtenOn],
   );
   const personFiles = useMemo(() => {
     const reader = new PersonFilesReader(chat ?? DEBUG_CHAT);

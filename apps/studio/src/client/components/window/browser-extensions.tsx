@@ -23,6 +23,7 @@ import {
   CHROME_WEB_STORE_URL,
   chromeWebStorePageOf,
   desktopAppSteps,
+  type ExtensionElsewhere,
 } from "@/shared/browser-extensions";
 import { SCREENS } from "@/shared/instrument-screens";
 import { APP_NAME } from "@instrument-org/shared";
@@ -54,6 +55,14 @@ export function useBrowserExtensions(): BrowserExtension[] {
     }
   }, [windowFocusChanged, hasDesktopApp]);
   return extensions;
+}
+
+/** The extensions on the person's other computers that are not on this one, kept current. */
+export function useExtensionsElsewhere(): ExtensionElsewhere[] {
+  const { data } = useQuery(
+    rpcClient.browserExtensions.live.elsewhere.experimental_liveOptions(),
+  );
+  return data ?? [];
 }
 
 /**
@@ -205,7 +214,7 @@ export function ExtensionIcon({
   extension,
 }: {
   className: string;
-  extension: BrowserExtension;
+  extension: Pick<BrowserExtension, "enabled" | "icon" | "id">;
 }) {
   const [failed, setFailed] = useState<string>();
   const src =

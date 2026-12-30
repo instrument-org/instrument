@@ -149,6 +149,12 @@ export function useSiteSignIn({
     }
   };
   return {
+    /** Stops waiting on the sign-in, leaving the page it is in open. */
+    cancel: () => {
+      if (started !== undefined) {
+        windowTabs.markSignIn(started.tab, undefined);
+      }
+    },
     canOpen: Boolean(appWindow?.browser) && signInPage !== undefined,
     done: () => {
       mark.mutate({

@@ -290,7 +290,7 @@ it("keeps the page in the frontmost slot while one beneath measures after it", (
     {
       "left": "0px",
       "opacity": "0.001",
-      "zIndex": "2147483647",
+      "zIndex": "-1",
     }
   `);
 });

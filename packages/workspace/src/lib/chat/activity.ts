@@ -16,6 +16,7 @@ import { type LeftRunning } from "./left-running";
 import { type ChatId } from "../../schemas/chat-id";
 import { awakeMs } from "../awake-clock";
 import { waitsLongForConnection } from "../connection-wait";
+import { waitsLongForRoom } from "../room-wait";
 
 const RunningTaskSchema = z.object({
   /** What the task is doing this moment, in its agent's own label, when it gave one. */
@@ -65,7 +66,8 @@ export function isWorking(
 
 /**
  * Whether every agent at work in the chat has long been waiting for the
- * internet to come back (`waitsLongForConnection`), so nothing in it moves.
+ * internet to come back (`waitsLongForConnection`), or for room on a full
+ * disk (`waitsLongForRoom`), so nothing in it moves.
  */
 export function waitsLongOffline(
   workspace: Workspace,
@@ -82,7 +84,11 @@ export function waitsLongOffline(
     : [];
   return (
     alive.length > 0 &&
-    alive.every((actor) => waitsLongForConnection(actor.sessionId))
+    alive.every(
+      (actor) =>
+        waitsLongForConnection(actor.sessionId) ||
+        waitsLongForRoom(actor.sessionId),
+    )
   );
 }
 

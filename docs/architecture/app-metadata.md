@@ -13,7 +13,7 @@ The strings the operating system shows about Instrument outside its own window: 
 | `copyright` | not set; electron-builder writes `Copyright © <build year> <author.name>` | `Copyright © <year> Instrument` |
 | `mac.category` | `apps/studio/electron-builder.ts` | `public.app-category.productivity` |
 | `linux.category` | `apps/studio/electron-builder.ts` | `Office`, the freedesktop main category closest to the Mac one |
-| `mac.extendInfo.NS*UsageDescription` | `apps/studio/electron-builder.ts` | One sentence per permission, each naming what the agent does with it and when |
+| `mac.extendInfo.NS*UsageDescription` | `apps/studio/electron-builder/mac-usage-descriptions.ts`, which the dev clone (`apps/studio/scripts/dev-supervisor.ts`) reads too | One sentence per permission, each naming what the agent does with it and when |
 | `nsis.shortcutName`, `nsis.uninstallDisplayName` | `apps/studio/electron-builder.ts` | `${productName}` |
 | `--packTitle`, `--packAuthors` | `vpk pack` in `apps/studio/scripts/velopack-pack.ts` | `productName`, and the legal entity |
 

@@ -7,34 +7,51 @@ import {
   putBackAsideDir,
 } from "../chat-files";
 import { type CopierClient } from "../copier-client";
+import { localRecordsLayout } from "../local-layout";
 
 /**
- * How a chat's records leave the local copy for the system Trash and come
- * back from it, and what the copier is told at each step, so it takes the
- * chat out of the workspace folder and sends it again
- * (`localRecordsLayout`'s `trashed/`).
+ * How a build that deletes by the Trash moves a chat's records out of the
+ * local copy and back, with the note that has the copier take the chat out
+ * of the workspace folder and send it again (`localRecordsLayout`'s
+ * `trashed/`).
  */
 
-type TrashListener = Pick<
-  CopierClient,
-  "chatPutBack" | "chatTrashed" | "chatTrashing"
->;
+/** Writes the note that a chat is on its way to the Trash, before its local copy goes. */
+export function writeTrashedNote(machineDir: string, chat: string): void {
+  const { trashedDir } = localRecordsLayout(machineDir);
+  fs.mkdirSync(trashedDir, { recursive: true });
+  fs.writeFileSync(path.join(trashedDir, chat), "");
+}
+
+/** Takes the note away: the chat is back, or never left. */
+export function removeTrashedNote(machineDir: string, chat: string): void {
+  fs.rmSync(path.join(localRecordsLayout(machineDir).trashedDir, chat), {
+    force: true,
+  });
+}
+
+/** This computer's machine folder, and its copier, which is asked to look at once. */
+interface Trashing {
+  copier: Pick<CopierClient, "look"> | undefined;
+  machineDir: string;
+}
 
 /** Moves a chat's records out of the local copy with `move`, answering what it answers. */
 export async function trashRecords<T>(
   chat: string,
-  copier: TrashListener | undefined,
+  { copier, machineDir }: Trashing,
   move: () => Promise<T>,
 ): Promise<T> {
-  copier?.chatTrashing(chat);
+  writeTrashedNote(machineDir, chat);
   let moved: T;
   try {
     moved = await move();
   } catch (error) {
-    copier?.chatPutBack(chat);
+    removeTrashedNote(machineDir, chat);
+    copier?.look();
     throw error;
   }
-  copier?.chatTrashed(chat);
+  copier?.look();
   return moved;
 }
 
@@ -50,12 +67,12 @@ export async function putBackRecords({
   chat,
   chatsDir,
   copier,
+  machineDir,
   moveBack,
   onError,
-}: {
+}: Trashing & {
   chat: string;
   chatsDir: string;
-  copier: TrashListener | undefined;
   moveBack: () => Promise<void>;
   /** Told of the folder made meanwhile not going back where it was. */
   onError: (error: unknown) => void;
@@ -65,23 +82,26 @@ export async function putBackRecords({
   await finishPutBackAsides(chatsDir, chat);
   let cameBack: string | undefined;
   if (fs.existsSync(here)) {
-    copier?.chatTrashing(chat);
+    writeTrashedNote(machineDir, chat);
     cameBack = putBackAsideDir(chatsDir, chat);
     await fs.promises.rename(here, cameBack);
   } else {
-    copier?.chatPutBack(chat);
+    removeTrashedNote(machineDir, chat);
+    copier?.look();
   }
   try {
     await moveBack();
   } catch (error) {
     if (cameBack !== undefined) {
       await fs.promises.rename(cameBack, here).catch(onError);
-      copier?.chatPutBack(chat);
+      removeTrashedNote(machineDir, chat);
+      copier?.look();
     }
     throw error;
   }
   if (cameBack !== undefined) {
     await mergePutBackAside(chatsDir, chat, cameBack);
   }
-  copier?.chatPutBack(chat);
+  removeTrashedNote(machineDir, chat);
+  copier?.look();
 }

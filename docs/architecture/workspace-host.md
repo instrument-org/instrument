@@ -40,7 +40,7 @@ Every oRPC port posts structured clones: bytes cross as themselves, a stream as 
 3. Main grants the run its `main` and `host` ports, serves it its services, made for that run's link (`mainServices` in [`main-services/`](../../apps/studio/src/electron-main/lib/main-services/index.ts)), and posts its first inbox batch (`bindHostRun` in [`workspace-host-client.ts`](../../apps/studio/src/electron-main/lib/workspace-host-client.ts)): all of main's state (`mainState`), then what main tells each run again (`INBOX`'s `again`), then what waited for a run. On its `main` port the host installs its reporter, through which every error the workspace reports (`report` in [`reporter.ts`](../../packages/workspace/src/lib/reporter.ts)) goes to main as a notice of the telemetry service, with the host's last calls as its breadcrumbs, and reports the errors nothing caught before that (`reportErrorsSoFar` in [`process-setup.ts`](../../packages/workspace/src/lib/workspace-host/process-setup.ts)).
 4. Main calls `start` on the control port, the first run once main's records copier and place are set, a later one at once. The host installs the workspace's places, which the start values give (`installPlaces` in [`workspace-places.ts`](../../packages/workspace/src/lib/workspace-places.ts)), builds the workspace's services of main's, through its client of them (`servicesFromMain` over `MainClient`), and starts the workspace on them (`startInHost` in [`boot.ts`](../../packages/workspace/src/lib/workspace-host/boot.ts)).
 5. Main notes the run started: its calls reach it from then (`hostClient`), and each window gets a port to it.
-6. The launch's upgrades run on the started run in the background, once the copier has looked through the workspace folder, in the order `upgradeWorkspace` gives ([`upgrade-workspace.ts`](../../packages/workspace/src/lib/launch/upgrade-workspace.ts)). A workspace as 1.x or a 2.0 beta left it has none ([system-overview.md](system-overview.md#a-folder-from-before-20)).
+6. The launch's upgrades run on the started run in the background, once the copier has looked through the workspace folder, in the order `upgradeWorkspace` gives ([`upgrade-workspace.ts`](../../packages/workspace/src/lib/launch/upgrade-workspace.ts)).
 
 The launch puts its windows up while this goes on (`bootstrapPrimaryInstance` in [`index.ts`](../../apps/studio/src/electron-main/index.ts)). Main serves the windows' routes once the workspace's start in main is done: a window's changes to the drafts and bookmarks wait for it, kept in the machine folder until those open, so a quit before then leaves them to the next launch ([drafts.md](drafts.md#one-writer-ops-in-snapshots-out)), and a call through `hostClient` made once the workspace's start has the host waits for the first run, however long it takes to start, or fails once no run follows. A start retried after it failed (setup's folder step) runs only what it left undone, and forks a host afresh only where the last one stopped for good (`createWorkspaceActor`).
 
@@ -127,7 +127,7 @@ Every function the host's services are built of is sorted once in `CROSSINGS`, a
 
 | How it crosses | Direction | What it is |
 | --- | --- | --- |
-| `call` | host to main | Answered once by main (72 rows). |
+| `call` | host to main | Answered once by main (73 rows). |
 | `json` | host to main | Answered once by main as JSON text, which costs main one `JSON.stringify` where a large object would cost it oRPC's walk and a structured clone (1 row: the browser's CDP commands). |
 | `stream` | host to main | Items main yields until the call's signal aborts (7 rows: what a page tells an agent attached to it and one only listening, four of the copier's and the browser coming back from a sign-in to an app). |
 | `notice` | host to main | Told one way through the notice lane (8 rows). |
@@ -137,7 +137,7 @@ Every function the host's services are built of is sorted once in `CROSSINGS`, a
 | Host procedure | main or a window to host | A call or stream of the host's router (`HOST_STREAMS` names the streams outside a `live` or `events` group). |
 | Granted port | main to host | A `main`, `host`, `shell` or `window` port, over the control port. |
 
-Why each of the 88 rows main serves lives in main (`WHY_IN_MAIN`):
+Why each of the 89 rows main serves lives in main (`WHY_IN_MAIN`):
 
 | Reason | Rows | What holds it in main |
 | --- | --- | --- |
@@ -145,10 +145,10 @@ Why each of the 88 rows main serves lives in main (`WHY_IN_MAIN`):
 | `secret` | 5 | A credential main keeps encrypted: the Instrument account and its state, what a web search is sent with, signed with the account's token, a request signed with it (location), and the report of an error the person has no sign of. |
 | `main-store` | 11 | A store main writes and its windows read: the agent's settings, the model routes the host keeps in the workspace's state, the setup guides, the person's history and bookmarks (a removed chat's taken away), the workspace's layout marks, main's log. |
 | `shared-limit` | 18 | One thing the whole app keeps across runs: the records copier, this device's one sender (16 rows), and the process trees main ends when a run does. |
-| `person` | 3 | It waits on, or is attributed to, the person at the app: what an agent reads from the tabs or does to them, and a permission macOS asks on the app's behalf. |
+| `person` | 4 | It waits on, or is attributed to, the person at the app: what an agent reads from the tabs or does to them, a folder they choose in the system's panel, and a permission macOS asks on the app's behalf. |
 | `studio-code` | 7 | It runs the app's own code and files, which the workspace package does not carry: the Instrument folder's icon, Windows' drive names, the installed Mac apps, our API's sign-in setup, and Claude Code's sign-ins, whether main has read them yet, and their usage. Each is asked rarely, and a host without the app goes without them. |
 
-The records copier's rows go through main to main's client of the copier, not over a port of the host's own. The copier is a Node child process (`spawnCopier`) that main starts through the Mac's launcher, so a read of a file iCloud evicted fails at once, and it speaks over Node's IPC channel; Electron hands a port only to a window or a utility process, and a utility process cannot start through the launcher. Main's own stores (device status, tab groups, bookmarks, guides, onboarding, drafts) write through the same client, and the copier is this device's one sender across runs of the host, so it stays main's. What crosses is a call when a chat is trashed or put back, a look once a minute while a window is in front, a take-in of the activity log, and the copier's status and changed files as streams, not a message per record written.
+The records copier's rows go through main to main's client of the copier, not over a port of the host's own. The copier is a Node child process (`spawnCopier`) that main starts through the Mac's launcher, so a read of a file iCloud evicted fails at once, and it speaks over Node's IPC channel; Electron hands a port only to a window or a utility process, and a utility process cannot start through the launcher. Main's own stores (device status, tab groups, bookmarks, guides, onboarding, drafts) write through the same client, and the copier is this device's one sender across runs of the host, so it stays main's. What crosses is a call when a chat is removed for good, a look once a minute while a window is in front, a take-in of the activity log, and the copier's status and changed files as streams, not a message per record written.
 
 ## Secrets
 

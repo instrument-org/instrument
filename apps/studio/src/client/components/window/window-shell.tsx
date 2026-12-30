@@ -720,10 +720,10 @@ export function WindowShell({
                         : pickAskOf(picked),
                     );
                   }}
-                  showTab={(tab) => {
+                  showTab={(tab, options) => {
                     const from = windowTabs.groupOnScreen;
                     const isLeft = from !== tab.group && givesWay(from);
-                    ways.showTab?.(tab.id);
+                    ways.showTab?.(tab.id, options);
                     if (isLeft && tab.group !== undefined) {
                       groups.closeAll([from], tab.group);
                     }

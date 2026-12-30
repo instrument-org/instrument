@@ -8,6 +8,7 @@ import {
   type ImageCard,
   type VideoCard,
   isTurnFolded,
+  type LateReply,
   type ReplyEnd,
   workCardOf,
   type SessionMessagePart,
@@ -18,7 +19,10 @@ import {
   taskBoxesOf,
   type TurnRow,
   type TurnVideos,
+  type WrittenOn,
 } from "@instrument-org/workspace/client";
+import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
+import { DesktopIcon } from "@phosphor-icons/react/Desktop";
 import {
   AnimatePresence,
   motion,
@@ -42,6 +46,7 @@ import { AssistantMessage } from "../assistant-message";
 import { AssistantMessagesFooter } from "../assistant-messages-footer";
 import { ClipsDrawnContext } from "../clips-drawn-context";
 import { SentFileChips } from "../sent-file-chips";
+import { ChatLineIcon } from "../chat-line";
 import { ChatMessageLine } from "./chat-message-line";
 import { ChatTitleLink } from "./chat-title-link";
 import { PickedFilesLine } from "./picked-files-line";
@@ -68,7 +73,7 @@ import {
   WaitingMessageButtons,
 } from "../user-message";
 import { formatElapsed } from "@/client/lib/format-time";
-import { cn } from "@/client/lib/utils";
+import { cn, osConventions } from "@/client/lib/utils";
 import { STACK_GAP } from "./message-stack";
 import { EditMessageBox } from "./edit-message-box";
 import { MessageEditingContext, versionsOf } from "./message-editing";
@@ -274,6 +279,7 @@ export const TurnView = memo(function TurnView({
   isLast,
   isStacked,
   isStackedOver,
+  movedTo,
   replyEnd,
   separator,
   sessionId,
@@ -308,6 +314,8 @@ export const TurnView = memo(function TurnView({
   isStacked: boolean;
   /** The next turn's message stands right under its own. */
   isStackedOver: boolean;
+  /** The computer that answered it, where another answered the turn before (`computerMoves`). */
+  movedTo: WrittenOn | undefined;
   /** Its footer and card, when it is the last turn of its reply (`repliesOf`). */
   replyEnd: ReplyEnd | undefined;
   separator: ChatSeparator | undefined;
@@ -350,6 +358,11 @@ export const TurnView = memo(function TurnView({
           turnId={turn.id}
         >
           {separator && <ChatSeparatorRow separator={separator} />}
+          {movedTo && (
+            <div className="pb-3">
+              <ComputerRule>{computerIn(movedTo)}</ComputerRule>
+            </div>
+          )}
           <OpenerView
             chatId={chatId}
             isOverMessage={isStackedOver || turn.alsoSent !== undefined}
@@ -450,14 +463,91 @@ const OPENER_GAP = STACK_GAP;
 /** The line over the work one of two computers did on a message moved between them. */
 function ComputerLineRow({ line }: { line: ComputerLine }) {
   return (
+    <ComputerRule>
+      {line.kind === "stoppedOn"
+        ? `Stopped on ${line.computer}`
+        : line.computer}
+    </ComputerRule>
+  );
+}
+
+/** A computer as a line in the chat names it: this one as its system calls it. */
+function computerIn(on: WrittenOn): string {
+  return on.here ? osConventions().computer : on.name;
+}
+
+/** A line across the chat where the work under it is a computer's. */
+function ComputerRule({ children }: { children: ReactNode }) {
+  return (
     <div className="flex items-center gap-3 py-1 text-xs text-muted-foreground select-none">
       <span className="h-px flex-1 bg-border" />
-      <span className="truncate">
-        {line.kind === "stoppedOn"
-          ? `Stopped on ${line.computer}`
-          : line.computer}
-      </span>
+      <span className="truncate">{children}</span>
       <span className="h-px flex-1 bg-border" />
+    </div>
+  );
+}
+
+/**
+ * A whole reply another computer gave to a message this chat has the reply
+ * to already: one line under that one, which opens onto what it wrote.
+ */
+function LateReplyRow({
+  chatId,
+  late: { on, turn },
+  sessionId,
+}: {
+  chatId: ChatId;
+  late: LateReply;
+  sessionId: StoreId.Session;
+}) {
+  const [isOpen = false, setIsOpen] = useKeptOpen(`late:${turn.id}`);
+  const releaseAutoScroll = useReleaseAutoScroll();
+  const isFolded = useIsFolded(turn);
+  return (
+    <div className="flex flex-col">
+      <button
+        aria-expanded={isOpen}
+        className="flex h-7 max-w-full min-w-0 items-center gap-2 self-start text-sm text-muted-foreground select-none hover:text-foreground"
+        onClick={() => {
+          releaseAutoScroll();
+          setIsOpen(!isOpen);
+        }}
+        type="button"
+      >
+        <ChatLineIcon>
+          <DesktopIcon />
+        </ChatLineIcon>
+        <span className="truncate">
+          {on ? computerIn(on) : "Another computer"} also replied
+        </span>
+        <CaretRightIcon
+          className={cn(
+            "size-3 shrink-0 transition duration-150",
+            isOpen && "rotate-90",
+          )}
+        />
+      </button>
+      {isOpen && (
+        <div className="flex flex-col pt-1.5 pb-2 pl-6">
+          <KeptOpenTurn value={turn.id}>
+            <TurnBody
+              chatId={chatId}
+              followedBy={undefined}
+              hasCard={false}
+              heldFrom={Number.POSITIVE_INFINITY}
+              imageCard={undefined}
+              isCardAway={false}
+              isFolded={isFolded}
+              isLast={false}
+              replyEnd={undefined}
+              sessionId={sessionId}
+              turn={turn}
+              videoCard={undefined}
+              videos={undefined}
+            />
+          </KeptOpenTurn>
+        </div>
+      )}
     </div>
   );
 }
@@ -933,6 +1023,13 @@ function TurnBody({
               : undefined
           }
         />
+      ),
+    ),
+    ...(turn.lateReplies ?? []).flatMap((late) =>
+      still(
+        `late:${late.turn.id}`,
+        "line",
+        <LateReplyRow chatId={chatId} late={late} sessionId={sessionId} />,
       ),
     ),
     ...stops.flatMap((part) =>

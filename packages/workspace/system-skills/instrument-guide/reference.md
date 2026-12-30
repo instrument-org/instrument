@@ -191,7 +191,7 @@ Each is written as on a Mac, then as on Windows and Linux.
 
 ### Tab Groups
 
-- All Tabs: ⇧⌘A / Ctrl+Shift+A
+- All Tabs: ⇧⌘K / Ctrl+Shift+K
 - Close Tab Group: ⇧⌘W / Ctrl+Shift+W
 - Next Tab Group: ⌥⌘↓ / Alt+Shift+↓
 - Previous Tab Group: ⌥⌘↑ / Alt+Shift+↑

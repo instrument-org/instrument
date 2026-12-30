@@ -52,6 +52,7 @@
     "./record-file-names": "./src/lib/records/file-names.ts",
     "./refused-files": "./src/lib/refused-files.ts",
     "./report-outline": "./src/lib/report-outline.ts",
+    "./safari-library": "./src/lib/mac-apps/safari-library.ts",
     "./shell-path-probe": "./src/lib/shell-path-probe.ts",
     "./speech-model": "./src/lib/speech-model.ts",
     "./speech-model-urls": "./src/lib/speech-model-urls.ts",

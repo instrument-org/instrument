@@ -72,6 +72,8 @@ type AppMenuProps = {
   /** Opens the account's connections, for a row whose account has some to show. */
   onConnections?: (() => void) | undefined;
   onRemoved?: () => void;
+  /** Opens the app's site, first in the menu, where no button beside it does. */
+  opens?: { label: string; run: () => void } | undefined;
 };
 
 /**
@@ -124,7 +126,7 @@ export function AppContextMenu({
   opens,
   scope,
   ...props
-}: AppMenuProps & {
+}: Omit<AppMenuProps, "opens"> & {
   children: ReactElement;
   /** Its page in Instrument, where a press on it goes to its site instead. */
   onManage?: (() => void) | undefined;
@@ -178,6 +180,7 @@ function useAppMenu({
   name,
   onConnections,
   onRemoved,
+  opens,
   scope = "all",
 }: AppMenuProps & { scope?: MenuScope | undefined }) {
   const { slug } = app;
@@ -270,6 +273,11 @@ function useAppMenu({
 
   const items = ({ Item, Separator }: MenuComponents) => {
     const check = [
+      opens === undefined ? null : (
+        <Item key="open" onSelect={opens.run}>
+          {opens.label}
+        </Item>
+      ),
       scope === "account" || scope === "service" ? null : (
         <Item
           disabled={test.isPending}

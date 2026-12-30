@@ -27,19 +27,23 @@ const ownApps = vi.hoisted(() => ({ list: [] as OwnApp[] }));
 
 // The browser main offers to import from, in a test about the Import row.
 const main = vi.hoisted(() => ({ offer: undefined as unknown }));
+// The cloud service bookmarks may still arrive from, or none.
+const cloudWait = vi.hoisted(() => ({ service: null as null | string }));
 
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
     {},
     {
       query: (route) =>
-        main.offer === undefined
-          ? undefined
-          : route === "browserImport.offer"
-            ? main.offer
-            : route === "workspace.dismissals.live.list"
-              ? {}
-              : undefined,
+        route === "workspaces.live.cloudWait"
+          ? cloudWait.service
+          : main.offer === undefined
+            ? undefined
+            : route === "browserImport.offer"
+              ? main.offer
+              : route === "workspace.dismissals.live.list"
+                ? {}
+                : undefined,
     },
   ),
 }));
@@ -94,6 +98,16 @@ describe("the web start page", () => {
     const top = row.element().getBoundingClientRect().top;
     expect(top).toBeGreaterThan(topOf("No bookmarks yet"));
     expect(top).toBeLessThan(topOf("Recent pages"));
+  });
+
+  // Before the test that adds a bookmark, which the ones after it keep.
+  it("says it is waiting for the cloud service while bookmarks may still arrive", async () => {
+    history.frequent = [];
+    cloudWait.service = "dropbox";
+    await renderInBrowser(<WebStart onOpenPage={vi.fn()} onVisit={vi.fn()} />);
+    await expect.element(page.getByText("Waiting for Dropbox")).toBeVisible();
+    expect(page.getByText("No bookmarks yet").query()).toBeNull();
+    cloudWait.service = null;
   });
 
   it("says how to keep a bookmark until there is one, in place of the empty history's lines", async () => {

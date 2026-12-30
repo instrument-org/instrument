@@ -736,7 +736,18 @@ describe("prepareModelMessages", () => {
       ).toEqual(["first", "second"]);
     });
 
-    it("sends what a computer wrote late for a message above the replies of the one asked after it", async () => {
+    it.each([
+      {
+        ended: "aborted" as const,
+        sent: ["Studio, first.", "Studio, late.", "Here, last."],
+        what: "sends what a computer cut off wrote late above the replies of the one asked after it",
+      },
+      {
+        ended: "stop" as const,
+        sent: ["Here, last."],
+        what: "leaves out a whole reply another computer gave to the same message",
+      },
+    ])("$what", async ({ ended, sent }) => {
       const question = userMessage("Is the greenhouse order in?");
       await save(question);
       const [studio, here] = [DEVICE_B, chatRecords().device].map(
@@ -762,11 +773,18 @@ describe("prepareModelMessages", () => {
           parts: [],
         };
       };
-      const said = (text: string) => {
+      const said = (
+        text: string,
+        finishReason: "aborted" | "stop" = "stop",
+      ) => {
         const reply = assistantMessage(text);
         return {
           ...reply,
-          metadata: { ...reply.metadata, finishedAt: new Date() },
+          metadata: {
+            ...reply.metadata,
+            finishedAt: new Date(),
+            finishReason,
+          },
         };
       };
       await asStudio(chatId, async (records) => {
@@ -776,16 +794,15 @@ describe("prepareModelMessages", () => {
       await save(notesFor(here));
       await save(said("Here, last."));
       await asStudio(chatId, (records) =>
-        records.appendMessageWithParts(chatId, said("Studio, late.")),
+        records.appendMessageWithParts(chatId, said("Studio, late.", ended)),
       );
 
       const request = JSON.stringify(await prepare());
       expect(
-        ["Studio, first.", "Studio, late.", "Here, last."].toSorted(
-          (a, b) => request.indexOf(a) - request.indexOf(b),
-        ),
-      ).toEqual(["Studio, first.", "Studio, late.", "Here, last."]);
-      expect(request).toContain("Studio, late.");
+        ["Here, last.", "Studio, late.", "Studio, first."]
+          .filter((text) => request.includes(text))
+          .toSorted((a, b) => request.indexOf(a) - request.indexOf(b)),
+      ).toEqual(sent);
     });
 
     it("hoists the system prompt over a context message minted before it", async () => {

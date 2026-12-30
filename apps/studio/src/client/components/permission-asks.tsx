@@ -13,6 +13,8 @@ import {
   adminOutcome,
   type AdminOutcome,
   askTargetName,
+  isMessagesAttachments,
+  appleAppFolderOf,
   type ChatId,
   placeLine,
   type FileUpload,
@@ -469,7 +471,9 @@ function PermissionAskCard({
                 ? // oxlint-disable-next-line studio/no-os-words -- macOS alone refuses this way
                   `Turn on ${name} under Instrument in System Settings › Privacy & Security › Automation.`
                 : isFolder
-                  ? `Instrument needs access to ${name} to continue.`
+                  ? isMessagesAttachments(ask.target)
+                    ? MESSAGES_FILES_LINE
+                    : `Instrument needs access to ${name} to continue.`
                   : `${macAppPermission(name).turnOn}.`)}
           </ChatBoxLine>
         ) : null}
@@ -1380,6 +1384,10 @@ function hostOf(url: string | undefined): string {
   }
 }
 
+/** What opening Messages' attachments is for, on the card and in the Mac's panel. */
+const MESSAGES_FILES_LINE =
+  "Press Allow to let Instrument open files in your messages.";
+
 /** The pane of Privacy & Security where what a card asks for is allowed. */
 function privacyPane(ask: Ask) {
   if (ask.kind === "folder") {
@@ -1432,7 +1440,9 @@ function MacFixes({
   const choose = async () => {
     const picked = await rpcClient.utils.showFolderPicker.call({
       buttonLabel: "Allow",
-      message: `Choose ${name} to allow Instrument to access this folder.`,
+      message: isMessagesAttachments(folder)
+        ? MESSAGES_FILES_LINE
+        : `Choose ${name} to allow Instrument to access this folder.`,
       startingAt: folder,
     });
     if (picked) {
@@ -1442,33 +1452,36 @@ function MacFixes({
   const isFolder = ask.kind === "folder";
   return (
     <>
-      <Button
-        className="relative"
-        data-card-home={isHome && !isFolder ? "" : undefined}
-        disabled={busy}
-        onClick={() => {
-          if (inSettings) {
-            setInSettings(false);
-            return;
-          }
-          systemSettings.mutate({ pane: privacyPane(ask) });
-          setInSettings(true);
-        }}
-        size="compact"
-        variant={isFolder ? "secondary" : "brand"}
-      >
-        {/* The label stays in place, unseen, under the waiting state, so
+      {/* System Settings has no switch for this folder. */}
+      {isFolder && appleAppFolderOf(ask.target) !== undefined ? null : (
+        <Button
+          className="relative"
+          data-card-home={isHome && !isFolder ? "" : undefined}
+          disabled={busy}
+          onClick={() => {
+            if (inSettings) {
+              setInSettings(false);
+              return;
+            }
+            systemSettings.mutate({ pane: privacyPane(ask) });
+            setInSettings(true);
+          }}
+          size="compact"
+          variant={isFolder ? "secondary" : "brand"}
+        >
+          {/* The label stays in place, unseen, under the waiting state, so
         the button keeps its width and nothing beside it moves. */}
-        <span className={cn(inSettings && "invisible")}>
-          Open System Settings
-        </span>
-        {inSettings ? (
-          <span className="absolute inset-0 flex items-center justify-center gap-1.5">
-            <Spinner className="size-3.5" delay={0} />
-            Cancel
+          <span className={cn(inSettings && "invisible")}>
+            Open System Settings
           </span>
-        ) : null}
-      </Button>
+          {inSettings ? (
+            <span className="absolute inset-0 flex items-center justify-center gap-1.5">
+              <Spinner className="size-3.5" delay={0} />
+              Cancel
+            </span>
+          ) : null}
+        </Button>
+      )}
       {isFolder ? (
         <AnswerButton
           disabled={busy || retry.isPending || inSettings}

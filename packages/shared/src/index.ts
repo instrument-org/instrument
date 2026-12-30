@@ -16,6 +16,7 @@ export * from "./is-network-error";
 export * from "./listen-with-port-fallback";
 export * from "./page-address";
 export * from "./phone-request-line";
+export * from "./photo-address";
 export * from "./unseen-characters";
 export * from "./without-www";
 export * from "./schemas";

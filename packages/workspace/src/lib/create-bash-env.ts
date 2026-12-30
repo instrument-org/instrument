@@ -56,6 +56,7 @@ import { browserThrough } from "./capabilities/browser";
 import { answerChannel, type ChannelAnswer } from "./capabilities/channel";
 import { unavailableReason } from "./capabilities/admit";
 import { commandRefusal } from "./capabilities/cli";
+import { picturesSort } from "./capabilities/pictures";
 import { printersList } from "./capabilities/printers";
 import { computersList } from "./capabilities/computers";
 import { COMPUTERS_COMMAND } from "../model-text/commands/computers-command";
@@ -79,8 +80,10 @@ import { INSTRUMENT_COMMAND } from "../model-text/commands/instrument-command";
 import { createActivityCommand } from "./shell-commands/activity";
 import { createLocationCommand } from "./shell-commands/location";
 import { createMapsCommand } from "./shell-commands/maps";
+import { createPicturesCommand } from "./shell-commands/pictures";
 import { LOCATION_COMMAND } from "../model-text/commands/location-command";
 import { MAPS_COMMAND } from "../model-text/commands/maps-command";
+import { PICTURES_COMMAND } from "../model-text/commands/pictures-command";
 import { ACTIVITY_COMMAND } from "../model-text/commands/activity-command";
 import { DOCUMENTS_COMMAND } from "../model-text/commands/documents-command";
 import { createDocumentsCommand } from "./shell-commands/documents";
@@ -909,6 +912,9 @@ export function computerCommandsText(services: AvailabilityServices): string {
     unavailableReason(mapsSearch, "chat", services) === undefined
       ? MAPS_COMMAND.computerLine
       : "",
+    unavailableReason(picturesSort, "chat", services) === undefined
+      ? PICTURES_COMMAND.computerLine
+      : "",
     SCHEDULED_CHATS_LINE,
     unavailableReason(computersList, "chat", services) === undefined
       ? COMPUTERS_COMMAND.computerLine
@@ -1181,6 +1187,7 @@ export async function createLocalBashEnv({
         { ...BOOKMARKS_COMMAND, command: createBookmarksCommand(scope) },
         { ...LOCATION_COMMAND, command: createLocationCommand(scope) },
         { ...MAPS_COMMAND, command: createMapsCommand(scope) },
+        { ...PICTURES_COMMAND, command: createPicturesCommand(scope) },
         { ...SETTINGS_COMMAND, command: createSettingsCommand(scope) },
         { ...MESSAGE_COMMAND, command: createMessageCommand(scope) },
         { ...QUESTION_COMMAND, command: createQuestionCommand(scope) },

@@ -186,7 +186,7 @@ export function createWords(app, config = {}) {
       dialogs.push(`(system) ${dialog.message} [${dialog.buttons.join(", ")}]`);
     }
     const toasts = [...index.byId.values()]
-      .filter((node) => !node.ignored && node.role === "listitem" && placeOf(index, node.id)?.startsWith('region "Notifications'))
+      .filter((node) => !node.ignored && node.role === "status" && placeOf(index, node.id)?.startsWith('region "Notifications'))
       .map((node) => textUnder(index, node));
     return {
       look,
@@ -1119,7 +1119,7 @@ export function createWords(app, config = {}) {
     async () => {
       const index = await tree();
       return [...index.byId.values()]
-        .filter((node) => !node.ignored && node.role === "listitem" && placeOf(index, node.id)?.startsWith('region "Notifications'))
+        .filter((node) => !node.ignored && node.role === "status" && placeOf(index, node.id)?.startsWith('region "Notifications'))
         .map((node) => textUnder(index, node));
     },
     { button: (name) => toastRegion.button(name), see: (text, options) => toastRegion.see(text, options) },

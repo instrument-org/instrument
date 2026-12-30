@@ -61,6 +61,7 @@ import { chatsSchedule } from "./chats-schedule";
 import { computersList } from "./computers";
 import { type Capability } from "./define";
 import { memoryForget, memoryList, memorySave, memoryShow } from "./memory";
+import { picturesSort } from "./pictures";
 import {
   printersJobs,
   printersList,
@@ -167,6 +168,7 @@ export const CAPABILITIES: readonly Capability[] = [
   mapsOrder,
   mapsPicture,
   mapsStreet,
+  picturesSort,
   memoryList,
   memorySave,
   memoryShow,

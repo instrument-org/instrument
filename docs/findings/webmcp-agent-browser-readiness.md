@@ -79,6 +79,7 @@ Two behaviors worth knowing before building on it:
 
 - **Discovery is asynchronous.** A tool registered by an inline script is not there the instant `open` returns; it arrives on the next browser response. An `invoke` issued immediately after `open` fails with `webmcp_tool_not_found`, and the same call a second later succeeds.
 - **The announcement is unconditional.** It rides on the browser response whenever the catalog changes, so a chat that browses a tool-bearing site pays for it whether or not it was ever going to call a page tool.
+- **The announcement is made once, to whoever asks next.** agent-browser's daemon puts it on its next reply and not again until the catalog changes. After a click that opens a page still loading, the next to ask is the wrapper's own wait for the document, so the agent heard of none of the tools on the three stores tried until the wrapper passed on what its checks hear ([`agent-browser-checks.ts`](../../packages/workspace/src/lib/shell-commands/agent-browser-checks.ts)).
 
 ### Driven end to end, 2026-10-15
 
@@ -92,6 +93,8 @@ The adopter count has grown rather than stalled, which this finding named as the
 ## The surface is real but small
 
 Two public directories track adopters. [webmcpdirectory.com](https://webmcpdirectory.com/) listed 115 sites exposing 314 tools when this was written, across commerce, travel, finance, and developer tools, including recognizable consumer brands rather than only demos. [webmcp.cool](https://webmcp.cool/) tracks the same space.
+
+Online stores are where it is most likely to turn up: Shopify is [reported](https://aurabyt.com/blog/shopify-webmcp-agent-tools-2026/) to have turned it on for every Liquid storefront in August 2026. Of five stores opened on 2026-12-30, three offered 12 tools each (search, product, cart and checkout among them), one offered a product search, and one offered none.
 
 That is small, but it is not zero, and it is the number to re-check before deciding this is worth building. The value of the feature scales with it directly and with nothing else.
 

@@ -9,7 +9,6 @@ import { getFileType } from "@/shared/get-file-type";
 import { createScopedLogger } from "./electron-logger";
 import { isDatalessAsync } from "./dataless";
 import { fileIcon } from "./mac-native";
-import { pictureSize } from "./picture-size";
 import { isInMacosAppContainer } from "@/shared/macos-guarded-folders";
 import { renderedKindOf } from "@/shared/rendered-kinds";
 
@@ -48,8 +47,12 @@ const log = createScopedLogger("FileThumbnails");
  * Quick Look answers some videos with the stock icon for their type rather
  * than a frame, and says nothing of it. A frame is opaque and the icon is
  * not, so a video whose picture shows through gets a frame from the bundled
- * ffmpeg instead. It does the same with some large JPEGs, which are scaled
- * here instead, and with a broken picture, which has none.
+ * ffmpeg instead. It does the same with a picture that comes to more than
+ * about 14 MB of pixels as drawn, which a large screenshot does at the largest
+ * size, and with a broken one. A picture that shows through may be that icon or
+ * may be see-through itself, so ffmpeg scales it either way, and a broken one
+ * has none. A format ffmpeg is not asked to read, a Photoshop file among them,
+ * is asked of the system again at a size that stays under that limit.
  */
 
 /** The sizes asked for, in px along the longer side: a row's, a tile's and a preview pane's. */
@@ -69,10 +72,13 @@ const PAGE_SHAPED = /\.(?:csv|htm|html|json|markdown|md|rtf|txt)$/i;
 /** A page's width over its height, as the renderer draws a page. */
 const PAGE_ASPECT = 0.78;
 /** Part of the key, so pictures drawn before a change to how they are drawn are drawn again. */
-const DRAWING = "18";
+const DRAWING = "19";
 
-/** The pictures scaled here where the system draws none. */
+/** The pictures scaled here where the system draws none, or one that shows through. */
 const SCALED_HERE = /\.(?:avif|bmp|gif|hei[cf]|ico|jpe?g|png|tiff?|webp)$/i;
+
+/** The longest side whose picture, square and at twice the size, the system still draws. */
+const LARGEST_SQUARE = 896;
 
 /** How many are kept on disk; past it the least recently drawn go. */
 const KEPT = 4000;
@@ -327,7 +333,7 @@ async function draw(
   box: { height: number; width: number },
   deps: Deps,
 ): Promise<null | { complete: boolean; image: NativeImage }> {
-  const size = Math.max(box.height, box.width);
+  let longest = Math.max(box.height, box.width);
   if (process.platform === "darwin" || process.platform === "win32") {
     try {
       const drawn = await nativeImage.createThumbnailFromPath(hostPath, box);
@@ -353,21 +359,19 @@ async function draw(
           ? { complete: false, image: drawn }
           : { complete: true, image: frame ?? drawn };
       }
-      // These can show through, so the stock icon is told by a file with no
-      // picture's size in its head: broken, or no picture at all. Its type's
-      // icon is drawn by the window instead.
-      if (
-        /\.(?:gif|png|webp)$/i.test(hostPath) &&
-        (await pictureSize(hostPath)) === null
-      ) {
-        return null;
+      if (!SCALED_HERE.test(hostPath)) {
+        const image =
+          longest > LARGEST_SQUARE
+            ? await nativeImage.createThumbnailFromPath(hostPath, {
+                height: Math.round((box.height * LARGEST_SQUARE) / longest),
+                width: Math.round((box.width * LARGEST_SQUARE) / longest),
+              })
+            : drawn;
+        return { complete: true, image };
       }
-      // A JPEG shows nothing through, so this is the system's stock icon for
-      // one it drew no picture of (a large one, at the largest size); it is
-      // scaled here instead.
-      if (!/\.jpe?g$/i.test(hostPath)) {
-        return { complete: true, image: drawn };
-      }
+      // The system's stock icon, or a see-through picture: scaled here, at the
+      // screen's scale, as the system draws.
+      longest = Math.round(longest * Math.max(1, ...drawn.getScaleFactors()));
     } catch {
       // No system picture of it; one ffmpeg reads can still be scaled here.
     }
@@ -376,7 +380,7 @@ async function draw(
     return null;
   }
   const { pictureAsPng } = await import("@instrument-org/workspace/pictures");
-  const picture = await pictureAsPng(hostPath, { longest: size });
+  const picture = await pictureAsPng(hostPath, { longest });
   if (picture.state === "unavailable") {
     // Says nothing of the picture, so it is not remembered as having none.
     throw new Error("The picture could not be read now");

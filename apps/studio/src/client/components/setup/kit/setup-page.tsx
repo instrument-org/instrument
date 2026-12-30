@@ -39,7 +39,7 @@ export function SetupPage({
   className?: string;
   /** `window` fills setup's window, under its band; `dialog` sits in a dialog. */
   fit?: "dialog" | "window";
-  /** A `SetupFooter`, or nothing for a page with no footer (Welcome back). */
+  /** A `SetupFooter`, or nothing for a page with no footer. */
   footer?: ReactNode;
   /** What sits over the title: an illustration, the app icon, a brand tile. */
   hero?: ReactNode;

@@ -14,8 +14,7 @@ import {
   pageTabNamed,
 } from "../chat/chat-page-tabs";
 import { parseAgentBrowserArgs } from "./agent-browser-args";
-import { FOLLOW_UP_TABS_ARGS } from "./agent-browser-follow-up";
-import { activeTabId } from "./agent-browser-tab-ids";
+import { activeTabId, type ListTabs } from "./agent-browser-tab-ids";
 
 type SoundBrowser = Pick<BrowserConfig, "tabSound">;
 
@@ -46,23 +45,23 @@ export async function setTabSound({
   args,
   browser,
   chatId,
+  listTabs,
   muted,
-  run,
   tabHost,
 }: ChatSoundOptions & {
   args: readonly string[];
+  listTabs: ListTabs;
   muted: boolean;
-  run: (args: string[]) => Promise<CommandOutput>;
 }): Promise<CommandOutput> {
   const command = muted ? "mute" : "unmute";
   const named = parseAgentBrowserArgs([...args]).subArgs[1]?.value;
   let id = named;
   if (id === undefined) {
-    const tabs = await run(FOLLOW_UP_TABS_ARGS);
-    if (tabs.exitCode !== 0) {
-      return tabs;
+    const tabs = await listTabs();
+    if (tabs.isErr()) {
+      return tabs.error;
     }
-    id = activeTabId(tabs.stdout);
+    id = activeTabId(tabs.value);
   }
   const pages = await chatPageTabs({ browser, chatId, tabHost });
   const tab = id === undefined ? undefined : pageTabNamed(pages, id);

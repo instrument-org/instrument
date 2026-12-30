@@ -105,6 +105,7 @@ import {
   hasGuest,
   nextEntryPhase,
   subscribeEvents,
+  TargetClosedError,
 } from "./entry";
 import {
   bouncesGuestFocus,
@@ -210,6 +211,7 @@ import {
   pageMayAskToLeave,
   servePageDialogs,
   takePageDialogs,
+  wouldPageAskToLeave,
 } from "./page-dialogs";
 import { guideWindow } from "./guide-window";
 import {
@@ -226,6 +228,7 @@ import { describeStack, readPageStack } from "./page-stack";
 import { isCapturing } from "./page-capture";
 import {
   isEdited,
+  lastPutIn,
   isTypedCharacter,
   notePersonEdit,
   typedIntoFrame,
@@ -634,13 +637,22 @@ export interface BrowserViewManager {
   forgetSessionStorage: (
     isForgotten?: (origin: string) => boolean,
   ) => Promise<void>;
+  // Whether any page would ask before it is left, with nothing shown
+  // (`wouldPageAskToLeave`).
+  wouldPagesAskToLeave: () => Promise<boolean>;
+  // When a person last put something into any page that a restart may not
+  // bring back (`lastPutIn`).
+  pagesLastPutIn: () => number | undefined;
+  // The pages gone whose history is kept for their tab to come back with.
+  keptPages: () => BrowserTargetId[];
   // Close every tab's page for an approved quit, running its unload as a
   // tab's close does, once its `sessionStorage` is read and saved for the
   // next launch. Settles once every page is gone.
   closePagesForQuit: () => Promise<void>;
   // Close the pages a window mounts as the window closes, running their
-  // unload as a tab's close does, the window mounting none again. Settles
-  // once they are gone, or after PAGE_CLOSE_MS.
+  // unload as a tab's close does, the window mounting none again. Each page's
+  // history and `sessionStorage` are kept for its tab to come back with.
+  // Settles once they are gone, or after PAGE_CLOSE_MS.
   closePagesOfWindow: (hostId: number) => Promise<void>;
   teardown: () => void;
 }
@@ -2752,6 +2764,13 @@ function createBrowserViewManager(): BrowserViewManager {
       return waitForAttach(existing);
     }
 
+    // A closing window still draws its tabs, whose pages have just gone, and
+    // asks for each again. The history kept as they went is for the window
+    // that brings the tab back.
+    if (host && closingHosts.has(host.webContentsId)) {
+      return Promise.reject(new TargetClosedError(targetId));
+    }
+
     readSavedHistories();
     const returnTo = keptHistories.take(targetId, restoreUrl);
     // A tab that opens afresh starts with nothing in `sessionStorage`.
@@ -3709,6 +3728,29 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       return true;
     },
+    wouldPagesAskToLeave: async () => {
+      const asks = await Promise.all(
+        [...entries.values()].map((entry) => {
+          const guest = entry.webContents;
+          return entry.spare ||
+            !guest ||
+            guest.isDestroyed() ||
+            isOnHiddenHost(entry)
+            ? Promise.resolve(false)
+            : wouldPageAskToLeave(guest, pageDialogs);
+        }),
+      );
+      return asks.includes(true);
+    },
+    pagesLastPutIn: () => {
+      const times = [...entries.values()].flatMap((entry) =>
+        entry.spare || isOnHiddenHost(entry)
+          ? []
+          : (lastPutIn(liveGuestOf(entry.targetId)) ?? []),
+      );
+      return times.length > 0 ? Math.max(...times) : undefined;
+    },
+    keptPages: () => keptHistories.all().map(([targetId]) => targetId),
     isHostOf: (webContentsId, targetId) => {
       const entry = entries.get(targetId);
       return entry !== undefined && hostIdOf(entry) === webContentsId;
@@ -3998,15 +4040,30 @@ function createBrowserViewManager(): BrowserViewManager {
     },
     closePagesOfWindow: async (hostId) => {
       closingHosts.add(hostId);
-      const closing = [...entries.values()].flatMap((entry) => {
+      const live = [...entries.values()].flatMap((entry) => {
         const guest = entry.webContents;
         return entry.hostId !== hostId ||
           entry.spare ||
           !guest ||
           !hasLivePage(guest)
           ? []
-          : [closePageAfterAsking(guest)];
+          : [{ guest, targetId: entry.targetId }];
       });
+      await Promise.all(
+        live.map(({ targetId }) => readSessionStorageOf(targetId)),
+      );
+      const closing = live.flatMap(({ guest, targetId }) => {
+        // Closed, or moved to another window, while it was read.
+        if (
+          liveGuestOf(targetId) !== guest ||
+          entries.get(targetId)?.hostId !== hostId
+        ) {
+          return [];
+        }
+        keptHistories.keep(targetId, historyOfGuest(targetId));
+        return [closePageAfterAsking(guest)];
+      });
+      saveHistoriesLater();
       await Promise.race([Promise.all(closing), sleep(PAGE_CLOSE_MS)]);
     },
     teardown: () => {

@@ -72,7 +72,11 @@ export {
   TAKEOVER_WORDS,
   WAIT_CARD_WORDS,
 } from "./lib/screen-words";
-export { askTargetName } from "./lib/permissions/ask-target";
+export {
+  appleAppFolderOf,
+  askTargetName,
+  isMessagesAttachments,
+} from "./lib/permissions/ask-target";
 export { placeLine } from "./lib/location-words";
 export type { AppList, AppListItem } from "./lib/apps/app-list";
 export { isLocalNetworkHost, isWebAppAddress } from "./lib/apps/app-address";
@@ -85,7 +89,7 @@ export {
   type AskedApp,
   UNNAMED_ACCOUNT,
 } from "./lib/apps/app-title";
-export { isSameRow, rowAsk } from "./lib/apps/card-row";
+export { type CardRowAsk, isSameRow, rowAsk } from "./lib/apps/card-row";
 export { onSameSite } from "./lib/apps/same-site";
 export { gatherTurns } from "./lib/activity/turns";
 export { ActionSchema } from "./lib/actions/schema";
@@ -166,6 +170,7 @@ export {
   type TranscriptPart,
   type WrittenOn,
 } from "./lib/transcript/transcript-message";
+export { opensTurn } from "./lib/transcript/opens-turn";
 export {
   type ActivityRow,
   type ComputerLine,
@@ -173,7 +178,7 @@ export {
   type ImageCard,
   imageCardOf,
   isTurnFolded,
-  opensTurn,
+  type LateReply,
   type Turn,
   type TurnOpener,
   type TurnRow,
@@ -206,6 +211,11 @@ export { taskSlices } from "./lib/chat/task-slices";
 export type { Memory } from "./lib/memory/store";
 export { parseFilesBlock } from "./lib/parse-files-block";
 export { isTimelineEntry, parseTimeline } from "./lib/parse-timeline";
+export {
+  MESSAGE_LINK,
+  messageStretches,
+  withAddressesWrittenOut,
+} from "./lib/message-links";
 export {
   MESSAGE_FENCE,
   type MessageDraft,

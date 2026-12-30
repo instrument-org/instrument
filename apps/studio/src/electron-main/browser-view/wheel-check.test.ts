@@ -12,13 +12,15 @@ beforeEach(() => {
 });
 
 const STUCK = {
+  across: 0,
   after: 500,
   before: 500,
+  down: 400,
   framed: true,
   heard: 5,
+  missedBox: false,
   room: 2000,
   taken: false,
-  turned: 400,
   visibility: "visible",
 };
 
@@ -40,7 +42,11 @@ async function linesAfter(reading: object, wheels = 6) {
 describe("checkWheel", () => {
   it.each([
     ["a box that stayed put", {}],
-    ["one whose page heard no wheel at all", { heard: 0, turned: 0 }],
+    [
+      "one scrolled back from its end",
+      { after: 2000, before: 2000, down: -400 },
+    ],
+    ["one whose page heard no wheel at all", { down: 0, heard: 0 }],
     [
       "a page drawing no frame, wherever its scroll is",
       { framed: false, room: null },
@@ -52,9 +58,14 @@ describe("checkWheel", () => {
 
   it.each([
     ["a box that moved", { after: 620 }],
-    ["a box at its end", { after: 2000, before: 2000 }],
+    [
+      "a box scrolled further at its end, short of it by a fraction",
+      { after: 1999.5, before: 1999.5 },
+    ],
+    ["a box scrolled back at its start", { after: 0, before: 0, down: -400 }],
+    ["wheels that landed on another box", { missedBox: true }],
     ["a page that takes the wheel for itself", { taken: true }],
-    ["a sideways swipe", { turned: 2 }],
+    ["a swipe more sideways than not", { across: 900, down: 40 }],
     ["a box out of reach", { room: null }],
   ])("logs nothing for %s", async (_what, reading) => {
     expect(await linesAfter(reading)).toBe(0);

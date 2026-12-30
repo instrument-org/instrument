@@ -120,26 +120,27 @@ async function readableFile(
 }
 
 /**
- * A folder named for an app to write into outside every sandbox, as the
- * absolute path the chat may write: held to the folder rules for writing,
- * as the shell's own commands hold a path, and to them again where a link
- * leads; then it has to be a folder. Answered where it really is, so the
- * app hands over what was checked. A shell resolves it from its folder; a
- * script names it by its full path.
+ * A folder named for an app to read or write into outside every sandbox, as
+ * the absolute path the chat may reach that way: held to the folder rules
+ * for `access`, as the shell's own commands hold a path, and to them again
+ * where a link leads; then it has to be a folder. Answered where it really
+ * is, so the app hands over what was checked. A shell resolves it from its
+ * folder; a script names it by its full path.
  */
-async function writableFolder(
+async function reachedFolder(
   named: string,
+  access: "read" | "write",
   layout: WorkspaceFsLayout | undefined,
   shell: FileLook,
 ): Promise<ReachedPath> {
   if (layout === undefined) {
-    throw new Error(`${named}: no folder rules here to write by.`);
+    throw new Error(`${named}: no folder rules here to ${access} by.`);
   }
   if (shell === undefined && !nodePath.isAbsolute(named)) {
     throw new Error(`${named}: a script names a folder by its full path.`);
   }
   const resolved = shell ? shell.fs.resolvePath(shell.cwd, named) : named;
-  const reached = reachedPath(layout, resolved, "write");
+  const reached = reachedPath(layout, resolved, access);
   if ("refusal" in reached) {
     throw new Error(`${named}: Permission denied\n${reached.refusal}`);
   }
@@ -151,7 +152,9 @@ async function writableFolder(
       );
   if (found !== "folder") {
     throw new Error(
-      `no folder at ${named}; make it with mkdir -p ${named}, then try again.`,
+      access === "read"
+        ? `no folder at ${named}.`
+        : `no folder at ${named}; make it with mkdir -p ${named}, then try again.`,
     );
   }
   return reached.hostPath;
@@ -257,7 +260,8 @@ export function capabilityContexts(
     ...(model === undefined ? {} : { model }),
     modelWindow,
     readableFile: (named) => readableFile(named, layout, shell),
-    writableFolder: (named) => writableFolder(named, layout, shell),
+    readableFolder: (named) => reachedFolder(named, "read", layout, shell),
+    writableFolder: (named) => reachedFolder(named, "write", layout, shell),
     ...(readShellFile === undefined ? {} : { readShellFile }),
     remainingYieldMs,
     role,

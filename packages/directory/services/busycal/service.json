@@ -1,0 +1,50 @@
+{
+  "slug": "busycal",
+  "name": "BusyCal",
+  "tagline": "Events, tasks and calendars in BusyCal.",
+  "benefit": "see your schedule and add events",
+  "examples": [
+    "What’s on my calendar this week?",
+    "When am I free on Thursday afternoon?",
+    "Move my dentist appointment to Friday"
+  ],
+  "description": "BusyCal on this Mac, worked through its developer’s own MCP server, which runs on this computer: every calendar in the app, its events and tasks, and when the person is free.",
+  "domain": "busymac.com",
+  "authMethods": [
+    {
+      "type": "app_bundle",
+      "label": "BusyCal on this computer",
+      "note": "No sign-in: the BusyCal app has what is in it, and its developer’s own server works in the app."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp-bundle",
+      "name": "BusyCal MCP server",
+      "bundleId": "com.busymac.busycal3",
+      "teamId": "N4RA379GBW",
+      "bundle": {
+        "url": "https://github.com/BeehiveInnovations/busycal-mcpb/releases/download/v1.3.0/busycal.1.3.0.mcpb",
+        "sha256": "2672f0794f25e862144b20c8e6aaacc08b0e702f6d4beffd22d9339921585fa6",
+        "program": "dist/BusyCalMCPBridge"
+      },
+      "limits": "Needs BusyCal 2026.3.2 or later; it opens BusyCal when it isn’t open. Use the id a move or a change answers with for the next call on that item. reschedule_event changes a whole series unless told one occurrence.",
+      "steps": [
+        {
+          "text": "Install BusyCal.",
+          "check": {
+            "app": "com.busymac.busycal3"
+          },
+          "action": {
+            "open": "https://www.busymac.com/busycal/"
+          },
+          "label": "Get BusyCal"
+        }
+      ]
+    }
+  ],
+  "macBundleIds": ["com.busymac.busycal3"],
+  "docsUrl": "https://www.busymac.com/docs/busycal/70624-mcp",
+  "category": "calendar",
+  "tier": "listed"
+}

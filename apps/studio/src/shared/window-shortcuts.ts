@@ -64,9 +64,10 @@ export const WINDOW_SHORTCUTS = {
     inPage: "page",
     label: "Archive",
   },
-  // Every tab group, listed in the command menu: Chrome's key for searching tabs.
+  // Every tab group, listed in the command menu: the Command Menu's own chord
+  // with Shift. Ahead of a code editor too, where it is Delete Line.
   allTabs: {
-    accelerator: "Shift+CmdOrCtrl+A",
+    accelerator: "Shift+CmdOrCtrl+K",
     inPage: "app",
     label: "All Tabs",
   },

@@ -1519,3 +1519,59 @@ describe("app new for a service already here", () => {
     expect(named.stdout).not.toContain("names no account yet");
   });
 });
+
+describe("app new --runtime bundle", () => {
+  const TWO_DO = "com.guidedways.TodoMac";
+  const newApp = (...args: string[]) =>
+    app("new", "2do", "--name", "2Do", "--runtime", "bundle", ...args);
+
+  // The directory offers a Mac app's download only on a Mac.
+  it.skipIf(process.platform !== "darwin")(
+    "writes the app the line in the directory gives",
+    async () => {
+      const shown = await app("catalog", "2do");
+      const address = /--local (\S+) --runtime bundle/.exec(shown.stdout)?.[1];
+      const result = await newApp(
+        "--local",
+        address ?? "",
+        "--mac-app",
+        TWO_DO,
+      );
+      expect(result.stderr).toBe("");
+      expect(await manifestOf("2do")).toMatchObject({
+        macApp: TWO_DO,
+        package: address,
+        runtime: "bundle",
+        type: "mcp-local",
+      });
+    },
+  );
+
+  it.each([
+    [
+      "at another address than the directory's",
+      ["--local", "https://example.com/2do.mcpb", "--mac-app", TWO_DO],
+      "the directory has com.guidedways.TodoMac's server at",
+    ],
+    [
+      "with no Mac app to hold its signature to",
+      ["--local", "https://example.com/2do.mcpb"],
+      "needs --mac-app",
+    ],
+    [
+      "with arguments of its own",
+      [
+        "--local",
+        "https://example.com/2do.mcpb",
+        "--mac-app",
+        TWO_DO,
+        "--arg=--unsafe",
+      ],
+      "takes no --arg",
+    ],
+  ])("refuses a server %s", async (_case, args, why) => {
+    const result = await newApp(...args);
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain(why);
+  });
+});

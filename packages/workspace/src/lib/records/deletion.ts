@@ -193,7 +193,7 @@ export function readByDelete(
  * put back. A record of a type it does not know is neither, or a chat whose
  * last line is a newer build's could not be deleted here at all.
  */
-export function mayKeepListed({ value }: UnreadLine): boolean {
+export function mayKeepListed({ value }: Pick<UnreadLine, "value">): boolean {
   if (value.t !== "message") {
     return value.t === "putBack";
   }

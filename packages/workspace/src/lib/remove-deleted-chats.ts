@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import ms from "ms";
 
@@ -14,6 +15,7 @@ import { chatStopped } from "./delete-chat";
 import { chatSeenDeleted, forgetSeenDeleted } from "./deleted-chats-seen";
 import { copyDirs, localRecordsLayout } from "./local-records/local-layout";
 import { installedRecordsCopier } from "./local-records/held-copies";
+import { GOING_MS } from "./local-records/records-copy";
 import { recordPurge } from "./purged-chats-store";
 import { chatDeletion, recordChanged } from "./record-changes";
 import {
@@ -63,6 +65,8 @@ import { workspacePlaces } from "./workspace-places";
 
 /** How long after another computer deleted a chat this one removes it, where that one has not. */
 const ELSEWHERE_MS = ms("1 day");
+/** How long a chat an older build took out of the workspace folder is kept, for its own Undo or a person's Put Back to bring the folder back. */
+const TAKEN_OUT_KEPT_MS = ms("30 days");
 /** How long a new run leaves a chat deleted since the app launched, for a window that still shows its Undo to say so. */
 const OFFERED_AGAIN_MS = ms("30 seconds");
 /** The waits before a removal that could not be finished is tried again; past them, it is with each sweep. */
@@ -229,8 +233,11 @@ async function sweep(services: RemovalServices): Promise<void> {
  * Removes the deleted chats an older build on another computer took out of
  * the workspace folder before this one had removed them. The copier has set
  * their copies here aside (`removed/`), where the index has none of them, so
- * they are judged from there. One with something its delete had not read is
- * left as every chat an older build deletes is.
+ * they are judged from there. Any other chat it took out goes a month later
+ * (`TAKEN_OUT_KEPT_MS`), with no `purged` entry, which would clear away a
+ * folder put back since. Its copy may be the last there is, so it stays where
+ * more chats went with it than are left here: a folder that lost them, which
+ * builds before `unlisted/` read as deletes.
  */
 async function removeSetAside(services: RemovalServices): Promise<void> {
   if (chatsCopy() === undefined) {
@@ -239,7 +246,17 @@ async function removeSetAside(services: RemovalServices): Promise<void> {
   const { removedDir } = localRecordsLayout(
     workspacePlaces().workspaceMachineDir,
   );
-  for (const name of await namesIn(removedDir)) {
+  const names = await namesIn(removedDir);
+  const wentAt = new Map<string, number>();
+  for (const name of names) {
+    const stats = await fs.promises
+      .stat(path.join(removedDir, name))
+      .catch(() => undefined);
+    if (stats) {
+      wentAt.set(name, stats.mtimeMs);
+    }
+  }
+  for (const name of names) {
     const { data: id } = ChatIdSchema.safeParse(name);
     // One with an entry the copier names itself (`HeldChats`).
     if (
@@ -252,17 +269,28 @@ async function removeSetAside(services: RemovalServices): Promise<void> {
     }
     const dir = path.join(removedDir, name);
     const session = await chatSessionIn(dir);
-    if (session === undefined) {
+    const deletes = session && (await deletesThatStand(id, dir, session));
+    if (deletes) {
+      if (
+        !mayBeOffered(deletes.at?.getTime() ?? 0) &&
+        (await isDue(id, dir, session))
+      ) {
+        await recordPurge(id, deletes);
+        removeForGood(id, services);
+      }
       continue;
     }
-    const deletes = await deletesThatStand(id, dir, session);
-    if (
-      deletes &&
-      !mayBeOffered(deletes.at?.getTime() ?? 0) &&
-      (await isDue(id, dir, session))
-    ) {
-      await recordPurge(id, deletes);
-      removeForGood(id, services);
+    const at = wentAt.get(name);
+    if (at === undefined || Date.now() - at < TAKEN_OUT_KEPT_MS) {
+      continue;
+    }
+    const together = [...wentAt.values()].filter(
+      (each) => Math.abs(each - at) < GOING_MS,
+    );
+    if (together.length <= (await namesIn(chatsDir())).length) {
+      // One the workspace folder has again, or that waits for the folder,
+      // is left as it is, and tried again by a later sweep.
+      await onChatInTurn(id, () => removeChatFolders(id, services));
     }
   }
 }

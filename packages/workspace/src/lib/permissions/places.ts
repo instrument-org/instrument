@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { SYSTEM_DRIVE } from "../disk-root";
 import { iCloudDrivePath } from "../chat/icloud-drive";
+import { HOME_CLOUD_FOLDERS } from "../../schemas/cloud-service";
 import { oneDriveDirsHere } from "../cloud-service";
 import { outputFolderPath } from "../chat/output-folder";
 
@@ -503,7 +504,7 @@ export function systemPlacePaths(
         id: "cloudStorage",
         paths: [
           ...new Set([
-            ...inHome("Dropbox", "Box", "iCloudDrive"),
+            ...inHome(...HOME_CLOUD_FOLDERS.map(({ name }) => name)),
             ...oneDriveDirsHere(),
           ]),
         ],

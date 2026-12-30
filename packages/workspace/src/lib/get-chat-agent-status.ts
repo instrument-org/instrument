@@ -7,6 +7,7 @@ import {
 } from "../schemas/chat-agent-status";
 import { type ChatId } from "../schemas/chat-id";
 import { shownWhenDone } from "./chat/when-done";
+import { recordsDrive, waitsForRoom } from "./room-wait";
 
 export function getChatAgentStatus({
   id,
@@ -23,6 +24,9 @@ export function getChatAgentStatus({
       sessionId: sessionSnapshot.context.sessionId,
       // Casting shouldn't be necessary, but only .hasTag() accept proper types
       tags: [...sessionSnapshot.tags] as SessionTag[],
+      ...(waitsForRoom(sessionSnapshot.context.sessionId) && {
+        waitsForRoom: { drive: recordsDrive() },
+      }),
       ...(whenDone.length > 0 && { whenDone: shownWhenDone(whenDone) }),
     };
   });

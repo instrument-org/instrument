@@ -1,12 +1,20 @@
-import { statSync } from "node:fs";
-import os from "node:os";
+import fs from "node:fs/promises";
+import path from "node:path";
 import {
-  DatabaseSync,
+  type DatabaseSync,
   type SQLInputValue,
   type SQLOutputValue,
 } from "node:sqlite";
 
+import { MESSAGES_FOLDER } from "../permissions/ask-target";
+import { APPLE_EPOCH, appleSeconds, isoWithOffset } from "./apple-dates";
 import { attributedBodyText } from "./attributed-body";
+import {
+  checkCopiesFolder,
+  codeOf,
+  copyNamed,
+  keepQuarantine,
+} from "./copy-out";
 import {
   HANDLE_TAG,
   handleKey,
@@ -15,13 +23,15 @@ import {
   type People,
   sameHandle,
 } from "./messages-people";
-import { ToolRefusal } from "./tool";
+import { expandHome, openProtectedDatabase } from "./protected-database";
+import { FolderRefused, ToolRefusal } from "./tool";
 
 /**
  * Reading Messages' own history, `~/Library/Messages/chat.db`, read-only.
  * Messages' scripting can't read conversations, so the database is the one
  * way in, and macOS protects its folder: Instrument reads it only once the
- * person has let it in (`messagesAccessRefusal`).
+ * person has chosen that folder in Instrument's folder panel, which a refused
+ * read puts up a card for (`FolderRefused`).
  *
  * Columns newer macOS added (edits, unsends, inline replies, emoji
  * reactions) are read where the database has them and left empty where it
@@ -29,20 +39,7 @@ import { ToolRefusal } from "./tool";
  */
 
 /** Where Messages keeps its history on this Mac. */
-export const MESSAGES_DATABASE = "~/Library/Messages/chat.db";
-
-/** The first macOS that lets a person add the Messages folder alone to an app. */
-const FOLDER_GRANT_MACOS = [27, 3] as const;
-
-/**
- * SQLite's codes for a database it reached but couldn't read: busy, locked,
- * damaged, or not a database. Anything else opening it, `SQLITE_CANTOPEN`
- * above all, is macOS keeping Instrument out.
- */
-const UNREADABLE_DATABASE: ReadonlySet<number> = new Set([5, 6, 11, 26]);
-
-/** Seconds from 1970 to 2001-01-01, where Apple's dates start. */
-const APPLE_EPOCH = 978_307_200;
+export const MESSAGES_DATABASE = `~/${MESSAGES_FOLDER}/chat.db`;
 
 /** A reaction or its removal, which is a row about another message rather than a message. */
 const REACTION = "m.associated_message_type BETWEEN 2000 AND 3999";
@@ -91,73 +88,24 @@ function hasRetractedParts(summary: SQLOutputValue | undefined): boolean {
   );
 }
 
-/** The path with a leading `~` made the home folder. */
-function expandHome(file: string): string {
-  return file.startsWith("~/") ? `${os.homedir()}${file.slice(1)}` : file;
-}
-
 /**
- * What the person does to let Instrument read Messages' history, for the
- * macOS this Mac runs: the folder alone from 27.3, Full Disk Access before,
- * and both where the version is unknown.
+ * Messages' database, open read-only, or `FolderRefused` where macOS keeps
+ * Instrument out of its folder. Read-only still reads what the write-ahead
+ * log holds, so a message that just arrived is there.
  */
-export function messagesAccessRefusal(macos: string | undefined): string {
-  const folder =
-    "In System Settings › Privacy & Security › Files & Folders › Instrument, they press + and pick ~/Library/Messages (⇧⌘G, then ~/Library/Messages), and macOS asks for their password.";
-  const fullDisk =
-    "The only way is Full Disk Access for Instrument, in System Settings › Privacy & Security › Full Disk Access, which opens every file on the Mac to it. That is the person's choice; offer it once, and never reach for it on your own.";
-  const intro =
-    "macOS keeps Instrument out of the Messages folder, so it can't read past messages. Letting it in or trying another way, screenshots and files included, is the person's choice, so ask first.";
-  const [major = 0, minor = 0] = (macos ?? "").split(".").map(Number);
-  if (macos === undefined || Number.isNaN(major)) {
-    return `${intro} On macOS 27.3 or later: ${folder} Before 27.3: ${fullDisk}`;
-  }
-  const [grantMajor, grantMinor] = FOLDER_GRANT_MACOS;
-  const hasFolderGrant =
-    major > grantMajor || (major === grantMajor && minor >= grantMinor);
-  return `${intro} ${hasFolderGrant ? folder : `This Mac runs macOS ${macos}, before 27.3. ${fullDisk}`}`;
-}
-
-/**
- * Messages' database, open read-only, or a refusal saying what the person
- * does to let Instrument in. Read-only still reads what the write-ahead log
- * holds, so a message that just arrived is there.
- */
-export function openMessages(
-  file: string,
-  macos: string | undefined,
-): DatabaseSync {
-  const path = expandHome(file);
-  try {
-    statSync(path);
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      throw new ToolRefusal(
-        "Messages has no history on this Mac: it has never been signed in to iMessage here.",
-      );
-    }
-    throw new ToolRefusal(messagesAccessRefusal(macos));
-  }
-  let database: DatabaseSync | undefined;
-  try {
-    database = new DatabaseSync(path, { readOnly: true });
-    // A read of the schema is what fails when macOS refuses the file.
-    database.prepare("SELECT 1 FROM message LIMIT 1").get();
-    return database;
-  } catch (error) {
-    database?.close();
-    if (
-      error instanceof Error &&
-      "errcode" in error &&
-      UNREADABLE_DATABASE.has(Number(error.errcode) & 0xff)
-    ) {
-      const why = "errstr" in error ? String(error.errstr) : error.message;
-      throw new ToolRefusal(
-        `Messages' history could not be read just now (${why}), though Instrument is let in. Try again in a moment; if it keeps failing, quitting and reopening Messages usually clears it.`,
-      );
-    }
-    throw new ToolRefusal(messagesAccessRefusal(macos));
-  }
+export function openMessages(file: string): DatabaseSync {
+  return openProtectedDatabase(file, {
+    app: "Messages",
+    missing:
+      "Messages has no history on this Mac: it has never been signed in to iMessage here.",
+    name: "Messages' history",
+    refused: () =>
+      new FolderRefused(
+        path.dirname(expandHome(file)),
+        "macOS keeps Instrument out of the Messages folder.",
+      ),
+    table: "message",
+  });
 }
 
 /** A stored date above this counts nanoseconds; one at or below it, from older macOS, seconds. */
@@ -194,28 +142,9 @@ export function appleDate(value: unknown): null | string {
   return isoWithOffset(new Date(value + APPLE_EPOCH * 1000));
 }
 
-/** A date as `2026-10-29T14:00:00-05:00`, in this Mac's time zone. */
-function isoWithOffset(date: Date): string {
-  const two = (n: number) => String(Math.abs(n)).padStart(2, "0");
-  const offset = -date.getTimezoneOffset();
-  const sign = offset < 0 ? "-" : "+";
-  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}T${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}${sign}${two(Math.trunc(offset / 60))}:${two(offset % 60)}`;
-}
-
-/** An agent's date, `2026-10-06` as local midnight or a full ISO time, as an Apple date in nanoseconds. */
+/** An agent's date as an Apple date in nanoseconds. */
 function appleNanos(text: string, name: string): bigint {
-  const day = /^(\d{4})-(\d\d)-(\d\d)$/.exec(text);
-  const date = day
-    ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]))
-    : new Date(text);
-  if (Number.isNaN(date.getTime())) {
-    throw new ToolRefusal(
-      `${name} is a date, as 2026-10-06 or 2026-10-06T14:30.`,
-    );
-  }
-  return (
-    BigInt(Math.round(date.getTime() / 1000 - APPLE_EPOCH)) * 1_000_000_000n
-  );
+  return BigInt(appleSeconds(text, name)) * 1_000_000_000n;
 }
 
 /** The web addresses in a message's text, each once. */
@@ -452,7 +381,8 @@ interface Reaction {
 
 export interface HistoryMessage {
   attachments: {
-    file: null | string;
+    /** The attachment's id in Messages, which `export_attachments` takes. */
+    id: number;
     mime: null | string;
     name: null | string;
   }[];
@@ -497,7 +427,7 @@ function messageReader(history: History) {
     LEFT JOIN handle h ON h.ROWID = m.handle_id
     LEFT JOIN chat_message_join cmj ON cmj.message_id = m.ROWID`;
   const attachments = database.prepare(
-    `SELECT a.filename AS file, a.mime_type AS mime, a.transfer_name AS name
+    `SELECT a.ROWID AS id, a.mime_type AS mime, a.transfer_name AS name
     FROM message_attachment_join j JOIN attachment a ON a.ROWID = j.attachment_id
     WHERE j.message_id = ? AND ${NOT_LINK_PREVIEW}`,
   );
@@ -571,7 +501,7 @@ function messageReader(history: History) {
           : undefined;
       return {
         attachments: attachments.all(Number(row.id)).map((file) => ({
-          file: typeof file.file === "string" ? expandHome(file.file) : null,
+          id: Number(file.id),
           mime: typeof file.mime === "string" ? file.mime : null,
           name: typeof file.name === "string" ? file.name : null,
         })),
@@ -757,6 +687,144 @@ export function readConversation(
       options.after + (options.around === undefined ? 0 : 1),
     );
   return reader.messagesOf([...earlier.toReversed(), ...later]);
+}
+
+/** An attachment as the history lists it: where its file is, and what it is called. */
+interface ListedAttachment {
+  file: null | string;
+  id: number;
+  name: string;
+}
+
+/** The attachments with these ids that a message the read tools show has. */
+function attachmentsWithIds(file: string, ids: number[]): ListedAttachment[] {
+  const database = openMessages(file);
+  try {
+    const byId = database.prepare(
+      `SELECT a.filename AS file, a.transfer_name AS name FROM attachment a
+      WHERE a.ROWID = ? AND ${NOT_LINK_PREVIEW} AND EXISTS (
+        SELECT 1 FROM message_attachment_join j JOIN message m ON m.ROWID = j.message_id
+        WHERE j.attachment_id = a.ROWID AND NOT (${REACTION}) AND m.item_type = 0 AND ${notDeleted(database)})`,
+    );
+    return [...new Set(ids)].map((id) => {
+      const row = byId.get(id);
+      if (row === undefined) {
+        throw new ToolRefusal(
+          `no attachment has the id ${id}. Each message search_messages and read_conversation give lists its attachments' ids; has: "attachment" finds the messages with one.`,
+        );
+      }
+      const stored = typeof row.file === "string" ? expandHome(row.file) : null;
+      return {
+        file: stored,
+        id,
+        name:
+          typeof row.name === "string" && row.name !== ""
+            ? row.name
+            : stored === null
+              ? `Attachment ${id}`
+              : path.basename(stored),
+      };
+    });
+  } finally {
+    database.close();
+  }
+}
+
+const isWithin = (folder: string, file: string) =>
+  file.startsWith(`${folder}${path.sep}`);
+
+/** Where an attachment's file is, as `attachmentFile` found it. */
+type AttachmentFile =
+  | { path: string; state: "here" }
+  | { state: "not-here" }
+  | { state: "outside" };
+
+/**
+ * An attachment's real file, links resolved, where it is on this Mac. A path
+ * that leaves the attachments folder, as written or by a link, is `outside`
+ * and never read.
+ */
+async function attachmentFile(
+  folder: string,
+  file: null | string,
+): Promise<AttachmentFile> {
+  if (file === null) {
+    return { state: "not-here" };
+  }
+  if (!isWithin(path.resolve(folder), path.resolve(file))) {
+    return { state: "outside" };
+  }
+  try {
+    const real = await fs.realpath(file);
+    return isWithin(await fs.realpath(folder), real) &&
+      (await fs.stat(real)).isFile()
+      ? { path: real, state: "here" }
+      : { state: "outside" };
+  } catch (error) {
+    if (codeOf(error) === "ENOENT") {
+      return { state: "not-here" };
+    }
+    throw error;
+  }
+}
+
+/**
+ * Copies attachments into `to`, a folder already there, each under the name
+ * it was sent with, and says which weren't copied and why. macOS may refuse
+ * the folder they are in though it opened the one around it, and then
+ * nothing is copied (`FolderRefused`).
+ */
+export async function exportAttachments(
+  history: string,
+  ids: number[],
+  to: string,
+): Promise<{
+  copied: { id: number; path: string }[];
+  notCopied: { id: number; why: string }[];
+}> {
+  const listed = attachmentsWithIds(history, ids);
+  await checkCopiesFolder(to);
+  const folder = path.join(path.dirname(expandHome(history)), "Attachments");
+  try {
+    await (await fs.opendir(folder)).close();
+  } catch (error) {
+    const code = codeOf(error);
+    if (code === "EPERM" || code === "EACCES") {
+      throw new FolderRefused(
+        folder,
+        "macOS keeps Instrument out of Messages' attachments.",
+      );
+    }
+    // Messages makes the folder with its first attachment.
+    if (code !== "ENOENT") {
+      throw error;
+    }
+  }
+  const copied: { id: number; path: string }[] = [];
+  const notCopied: { id: number; why: string }[] = [];
+  for (const { file, id, name } of listed) {
+    const found = await attachmentFile(folder, file);
+    if (found.state === "not-here") {
+      notCopied.push({
+        id,
+        why: `"${name}" isn't on this Mac: it is only in iCloud, or was never downloaded. Opening the conversation in Messages and clicking it downloads it; ask the person to, then try again.`,
+      });
+    } else if (found.state === "outside") {
+      notCopied.push({
+        id,
+        why: `"${name}" isn't a file in Messages' Attachments folder, the one place this copies from. Ask the person to attach it.`,
+      });
+    } else {
+      const sentAs = path.basename(found.path, path.extname(found.path));
+      const copy = await copyNamed(found.path, sentAs, to);
+      await keepQuarantine(found.path, copy);
+      copied.push({ id, path: copy });
+    }
+  }
+  if (copied.length === 0) {
+    throw new ToolRefusal(notCopied.map(({ why }) => why).join("\n"));
+  }
+  return { copied, notCopied };
 }
 
 /**

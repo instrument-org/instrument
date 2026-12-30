@@ -3,6 +3,7 @@ export namespace TypedError {
   export type Type =
     | APICall
     | Conflict
+    | FileNotFound
     | FileSystem
     | InvalidInput
     | NotFound
@@ -26,6 +27,14 @@ export namespace TypedError {
 
   export class Conflict extends Error {
     readonly type = `${PREFIX}-conflict-error`;
+  }
+
+  /**
+   * A file of the person's that is gone from where they pointed at it. The UI
+   * shows the message, so it names the file and is written for them.
+   */
+  export class FileNotFound extends Error {
+    readonly type = `${PREFIX}-file-not-found-error`;
   }
 
   export class FileSystem extends Error {

@@ -21,7 +21,7 @@ import {
   useGesturesFor,
   useOpenGestures,
 } from "@/client/hooks/use-open-target";
-import { SiteIcon } from "@/client/components/inline-link";
+import { InlineLink, SiteIcon } from "@/client/components/inline-link";
 import { formatAbsoluteTime } from "@/client/lib/relative-time";
 import { toast } from "@/client/lib/toast";
 import { useTimedFlag } from "@/client/hooks/use-timed-flag";
@@ -43,9 +43,11 @@ import {
   messageFenceOf,
   type MessageSet,
   messageSetsIn,
+  messageStretches,
   parseMessage,
   promptFenceOf,
   promptSentAt,
+  withAddressesWrittenOut,
 } from "@instrument-org/workspace/client";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
@@ -610,7 +612,9 @@ export function MessageCard({
           {!joined && <MessageMark glyph={kind.icon} via={message.via} />}
         </ChatBoxIcon>
         <span className="shrink-0">Earlier version</span>
-        <span className="min-w-0 flex-1 truncate">{message.body}</span>
+        <span className="min-w-0 flex-1 truncate">
+          {withAddressesWrittenOut(message.body)}
+        </span>
         <span className="shrink-0 text-xs">Show</span>
       </button>
     );
@@ -624,9 +628,9 @@ export function MessageCard({
       {stretches ? (
         <EditedBody stretches={stretches} />
       ) : shown.body && isStreaming ? (
-        <ArrivingWords stretches={placeholderStretches} text={shown.body} />
+        <ArrivingWords stretches={arrivingStretches} text={shown.body} />
       ) : shown.body ? (
-        <WithPlaceholders text={shown.body} />
+        <BodyWords text={shown.body} />
       ) : (
         " "
       )}
@@ -892,7 +896,10 @@ export function MessageCard({
       ) : (
         <>
           {subject !== "" && (
-            <CopyablePart label="Copy subject" value={subject}>
+            <CopyablePart
+              label="Copy subject"
+              onCopy={() => navigator.clipboard.writeText(subject)}
+            >
               <p className="flex items-baseline text-sm/5.5">
                 <span className="mr-1 shrink-0 text-muted-foreground">
                   Subject
@@ -900,7 +907,7 @@ export function MessageCard({
                 <span className="min-w-0 flex-1 font-medium" dir="auto">
                   {isStreaming ? (
                     <ArrivingWords
-                      stretches={placeholderStretches}
+                      stretches={arrivingStretches}
                       text={subject}
                     />
                   ) : (
@@ -911,7 +918,10 @@ export function MessageCard({
             </CopyablePart>
           )}
           {subject !== "" ? (
-            <CopyablePart label="Copy body" value={shown.body}>
+            <CopyablePart
+              label="Copy body"
+              onCopy={() => copyWords(shown.body, shown.kind)}
+            >
               {bodyWords}
             </CopyablePart>
           ) : (
@@ -1134,6 +1144,7 @@ function MessageSetCard({ set }: { set: MessageSet }) {
                 )
                 .join("\n\n")
             }
+            kind={first.message.kind}
             variant={together.length === 0 ? "brand" : "secondary"}
           />
           {left.length === 0 && outcome?.link && (
@@ -1157,14 +1168,16 @@ function MessageSetCard({ set }: { set: MessageSet }) {
 /** Copy All, taking every message of a set, and saying so for a moment. */
 function CopyAllButton({
   getText,
+  kind,
   variant,
 }: {
   getText: () => string;
+  kind: MessageKind;
   variant: "brand" | "secondary";
 }) {
   const { active: copied, trigger: showCopied } = useTimedFlag();
   const copyAll = async () => {
-    await navigator.clipboard.writeText(getText());
+    await copyWords(getText(), kind);
     showCopied();
   };
   return (
@@ -1264,7 +1277,8 @@ function RevisionMenu({
         )}
         <DropdownMenuItem
           onSelect={() => {
-            void navigator.clipboard.writeText(wholeOf(getOriginal()));
+            const original = getOriginal();
+            void copyWords(wholeOf(original), original.kind);
           }}
         >
           <CopyIcon className="size-4" />
@@ -1318,7 +1332,8 @@ function EditedMenu({
         </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={() => {
-            void navigator.clipboard.writeText(wholeOf(getOriginal()));
+            const original = getOriginal();
+            void copyWords(wholeOf(original), original.kind);
           }}
         >
           <CopyIcon className="size-4" />
@@ -1503,12 +1518,12 @@ export function MessageFence({
 function EditedBody({ stretches }: { stretches: readonly EditStretch[] }) {
   return stretches.map((stretch, index) =>
     stretch.kind === "kept" ? (
-      <WithPlaceholders key={index} text={stretch.text} />
+      <BodyWords key={index} text={stretch.text} />
     ) : stretch.was ? (
       <Tooltip key={index}>
         <TooltipTrigger asChild>
           <span className="message-edit">
-            <WithPlaceholders text={stretch.text} />
+            <BodyWords text={stretch.text} />
           </span>
         </TooltipTrigger>
         <TooltipContent>
@@ -1517,13 +1532,13 @@ function EditedBody({ stretches }: { stretches: readonly EditStretch[] }) {
             Previously
           </span>
           <span className="line-clamp-6 whitespace-pre-wrap">
-            {stretch.was}
+            {withAddressesWrittenOut(stretch.was)}
           </span>
         </TooltipContent>
       </Tooltip>
     ) : (
       <span className="message-edit" key={index}>
-        <WithPlaceholders text={stretch.text} />
+        <BodyWords text={stretch.text} />
       </span>
     ),
   );
@@ -1543,7 +1558,8 @@ function CopyWholeButton({
 }) {
   const { active: copied, trigger: showCopied } = useTimedFlag();
   const copyWhole = async () => {
-    await navigator.clipboard.writeText(wholeOf(getMessage()));
+    const message = getMessage();
+    await copyWords(wholeOf(message), message.kind);
     showCopied();
   };
   return (
@@ -1834,12 +1850,12 @@ function CopyableAddress({ address }: { address: string }) {
 function CopyablePart({
   children,
   label,
-  value,
+  onCopy,
 }: {
   children: ReactNode;
   /** What the control copies, as its name: "Copy subject". */
   label: string;
-  value: string;
+  onCopy: () => Promise<void>;
 }) {
   return (
     <ChatBoxBody className="group/part relative mt-2">
@@ -1848,7 +1864,7 @@ function CopyablePart({
         className="absolute top-0 right-0 rounded-sm bg-card p-1 text-muted-foreground opacity-0 shadow-xs ring-1 ring-border group-hover/part:opacity-100 hover:text-foreground focus-visible:opacity-100"
         iconSize={13}
         label={label}
-        onCopy={() => navigator.clipboard.writeText(value)}
+        onCopy={onCopy}
       />
     </ChatBoxBody>
   );
@@ -1876,16 +1892,43 @@ function Recipient({ to }: { to: string }) {
 // not a link's label, which a `(` follows.
 const PLACEHOLDER = /(\[[^[\]\n]+\](?!\())/;
 
-/** Text cut at its placeholders, each muted, for `ArrivingWords`. */
-function placeholderStretches(text: string) {
-  // A capturing split leaves every placeholder at an odd index.
-  return text
-    .split(PLACEHOLDER)
-    .map((part, index) =>
-      index % 2 === 1
-        ? { className: "text-muted-foreground", text: part }
-        : { text: part },
-    );
+/**
+ * Text cut at its links and placeholders for `ArrivingWords`: a link as its
+ * underlined label and a placeholder muted. A link still being written never
+ * gets here, since the reply leaves it out until it is whole.
+ */
+function arrivingStretches(text: string) {
+  return messageStretches(text).flatMap((stretch) =>
+    stretch.href === undefined
+      ? // A capturing split leaves every placeholder at an odd index.
+        stretch.text
+          .split(PLACEHOLDER)
+          .map((part, index) =>
+            index % 2 === 1
+              ? { className: "text-muted-foreground", text: part }
+              : { text: part },
+          )
+      : [
+          {
+            className:
+              "underline decoration-muted-foreground/50 underline-offset-2",
+            text: stretch.text,
+          },
+        ],
+  );
+}
+
+/** A message's body, each link in it one to open and each placeholder muted. */
+function BodyWords({ text }: { text: string }) {
+  return messageStretches(text).map(({ href, text: words }, index) =>
+    href === undefined ? (
+      <WithPlaceholders key={index} text={words} />
+    ) : (
+      <InlineLink href={href} key={index}>
+        {words}
+      </InlineLink>
+    ),
+  );
 }
 
 /** Text with each placeholder in it muted, so it reads as a blank to fill. */
@@ -1900,6 +1943,43 @@ function WithPlaceholders({ text }: { text: string }) {
       part
     ),
   );
+}
+
+/**
+ * Puts a message's words on the clipboard: as formatted text whose links stay
+ * links, beside plain text with each address written out. Words with no link
+ * go as they are, and so does a prompt, which another agent reads as Markdown.
+ */
+async function copyWords(text: string, kind: MessageKind): Promise<void> {
+  const stretches = messageStretches(text);
+  if (kind === "prompt" || stretches.every(({ href }) => href === undefined)) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const page = document.implementation.createHTMLDocument("");
+  for (const { href, text: words } of stretches) {
+    if (href === undefined) {
+      words.split("\n").forEach((line, index) => {
+        page.body.append(
+          ...(index > 0 ? [page.createElement("br")] : []),
+          line,
+        );
+      });
+    } else {
+      const link = page.createElement("a");
+      link.href = href;
+      link.textContent = words;
+      page.body.append(link);
+    }
+  }
+  await navigator.clipboard.write([
+    new ClipboardItem({
+      "text/html": new Blob([page.body.innerHTML], { type: "text/html" }),
+      "text/plain": new Blob([withAddressesWrittenOut(text)], {
+        type: "text/plain",
+      }),
+    }),
+  ]);
 }
 
 /** Everything, the way it pastes: an email's subject over its body. */

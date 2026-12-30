@@ -62,14 +62,6 @@ export function copierServiceOf(copier: () => CopierClient): CopierService {
           signal,
         ),
       ),
-    chatPutBack: (chat) => {
-      copier().sendPutBack(chat);
-      return Promise.resolve();
-    },
-    chatTrashed: (chat) => {
-      copier().chatTrashed(chat);
-      return Promise.resolve();
-    },
     fetched: () => copier().fetched(),
     heldChats: (signal) =>
       Promise.resolve(
@@ -102,7 +94,7 @@ export function copierServiceOf(copier: () => CopierClient): CopierService {
         ),
       ),
     ownReady: (file, waitMs) => copier().ownReady(file, waitMs),
-    removeForGood: (chat) => copier().removeForGood(chat),
+    removeForGood: (chat, toTrash) => copier().removeForGood(chat, toTrash),
     settled: () => copier().settled(),
     statuses: (signal) =>
       Promise.resolve(

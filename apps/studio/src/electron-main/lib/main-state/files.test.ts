@@ -9,6 +9,11 @@ import { CLOUD_FILE_CHECKS } from "@/electron-main/lib/dataless";
 
 import { filesState } from "./files";
 
+// What main serves shows the folder panel on a window, and no test opens one.
+vi.mock("@/electron-main/lib/folder-panel", () => ({}));
+vi.mock("@/electron-main/windows/calling-window", () => ({}));
+vi.mock("@/electron-main/windows/foreground", () => ({}));
+
 let dir: string | undefined;
 afterEach(() => {
   vi.unstubAllEnvs();

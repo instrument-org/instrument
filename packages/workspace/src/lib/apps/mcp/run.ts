@@ -74,7 +74,9 @@ export async function withAppMcpClient<T>({
           ? `Connecting ${slug} needs the user's go-ahead. Ask with ${TOOL_NAMES.connectApp}; they connect it on the card.`
           : manifest.runtime === "app"
             ? `Running the server inside ${slug}'s app needs the user's go-ahead. Ask with ${TOOL_NAMES.connectApp}; they see what would run and allow it.`
-            : `Running ${manifest.package} on this machine needs the user's go-ahead. Ask with ${TOOL_NAMES.connectApp}; they see what would run and allow it.`,
+            : manifest.runtime === "bundle"
+              ? `Installing and running ${slug}'s own server needs the user's go-ahead. Ask with ${TOOL_NAMES.connectApp}; they see where it comes from and allow it.`
+              : `Running ${manifest.package} on this machine needs the user's go-ahead. Ask with ${TOOL_NAMES.connectApp}; they see what would run and allow it.`,
       reason: "unapproved",
     });
   }

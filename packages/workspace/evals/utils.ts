@@ -19,7 +19,6 @@ import path from "node:path";
 import { z } from "zod";
 
 import { env } from "../scripts/lib/env";
-import { TASKS_DIR_NAME } from "../src/constants";
 import { workspaceLayout } from "../src/lib/workspace-layout";
 import { type UsageSummary } from "../src/lib/usage-summary-compute";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../src/schemas/paths";
@@ -76,9 +75,6 @@ export function reportPlaces(absoluteWorkspaceDir: string): WorkspacePlaces {
       path.join(absoluteWorkspaceDir, "system-skills"),
     ),
     chatsDir: AbsolutePathSchema.parse(layout.chatsDir),
-    legacyTasksDir: WorkspaceDirSchema.parse(
-      path.join(absoluteWorkspaceDir, TASKS_DIR_NAME),
-    ),
     uvBinPath: AbsolutePathSchema.parse("/usr/bin/uv"),
     workFoldersDir: AbsolutePathSchema.parse(
       path.join(absoluteWorkspaceDir, EVAL_MACHINE_DIR_NAME, "work"),

@@ -188,13 +188,6 @@ describe("the launch decision", () => {
     });
   });
 
-  it("opens the default workspace an earlier build kept in the app's own data", () => {
-    fs.mkdirSync(path.join(defaultWorkspacePath(userDataDir), "tasks"), {
-      recursive: true,
-    });
-    expect(launch().kind).toBe("open");
-  });
-
   it("says a pinned folder whose record won't read is lost, rather than asking setup", () => {
     const pinned = path.join(root, "pinned");
     fs.mkdirSync(path.join(workspaceLayout(pinned).dataDir, "workspace.json"), {

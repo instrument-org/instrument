@@ -2,7 +2,7 @@ import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
-import { opensTurn } from "./turns-of";
+import { opensTurn } from "./opens-turn";
 
 type Project = NonNullable<SessionMessageDataPart.ProjectDataPart["project"]>;
 

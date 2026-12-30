@@ -28,7 +28,6 @@ beforeEach(() => {
   usePlaces({
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
-    legacyTasksDir: WorkspaceDirSchema.parse(path.join(root, "tasks")),
   });
   forgetChatFolders();
 });

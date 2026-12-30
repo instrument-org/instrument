@@ -22,7 +22,11 @@ import {
   type ConnectionPatch,
   recordConnection,
 } from "../../lib/apps/connection";
-import { askMacosForBundledApp } from "../../lib/apps/mac-app";
+import {
+  askMacosForBundledApp,
+  folderToChooseFor,
+} from "../../lib/apps/mac-app";
+import { type HostFiles } from "../../lib/host-files";
 import { AppManifestSchema, AppSlugSchema } from "../../lib/apps/manifest";
 import { describeLocalLaunch } from "../../lib/apps/mcp/local-server";
 import { stepUndoneAfterFailedCall } from "../../lib/apps/app-steps";
@@ -52,10 +56,11 @@ vi.mock(import("../../lib/apps/test-app"), async (importOriginal) => ({
   ...(await importOriginal()),
   runAppTest: vi.fn(),
 }));
-// macOS's prompt, which a test never raises.
+// macOS's prompt, which a test never raises, and what it keeps closed here.
 vi.mock(import("../../lib/apps/mac-app"), async (importOriginal) => ({
   ...(await importOriginal()),
   askMacosForBundledApp: vi.fn(),
+  folderToChooseFor: vi.fn(),
 }));
 // The directory's set-up, whose own tests are its own.
 vi.mock(import("../../lib/apps/set-up"), async (importOriginal) => ({
@@ -99,9 +104,11 @@ const tested = vi.mocked(runAppTest);
 let appsConfig: WorkspaceAppsConfig;
 
 /** What the chats were told of the apps, in order. */
-let said: { event: AppEvent; slug: string }[] = [];
+let said: { event: AppEvent; macosRefused?: true; slug: string }[] = [];
 /** Whether this computer has a keyring to keep a key with. */
 let canSave = true;
+/** The system's folder panel, answering what the person chose. */
+const chooseFolder = vi.fn<NonNullable<HostFiles["chooseFolder"]>>();
 
 function options() {
   return {
@@ -109,6 +116,7 @@ function options() {
       hasStarted: true,
       services: createMockServices({
         apps: appsConfig,
+        files: { chooseFolder },
         models: {
           ...NO_MODELS,
           keyFiles: {
@@ -131,11 +139,13 @@ beforeEach(() => {
   canSave = true;
   vi.mocked(waitInChat).mockClear();
   vi.mocked(recordAction).mockClear();
+  vi.mocked(folderToChooseFor).mockReset();
+  chooseFolder.mockReset().mockResolvedValue(null);
   vi.mocked(startSignIn).mockReset();
   vi.mocked(stepUndoneAfterFailedCall).mockReset();
   onTestFinished(
-    publisher.subscribe("app.event", ({ event, slug }) => {
-      said.push({ event, slug });
+    publisher.subscribe("app.event", ({ event, macosRefused, slug }) => {
+      said.push({ event, ...(macosRefused && { macosRefused }), slug });
     }),
   );
 });
@@ -246,7 +256,9 @@ describe("setUp", () => {
       status: "failed",
     });
     expect(tested).not.toHaveBeenCalled();
-    expect(said).toEqual([{ event: "failed", slug: "stopwatch" }]);
+    expect(said).toEqual([
+      { event: "failed", macosRefused: true, slug: "stopwatch" },
+    ]);
   });
 });
 
@@ -301,6 +313,107 @@ describe("allow", () => {
 
     expect(await appsConfig.connections.get("timer")).toBeUndefined();
     expect(tested).not.toHaveBeenCalled();
+  });
+});
+
+describe("connecting an app whose folder macOS keeps closed", () => {
+  const MESSAGES = {
+    auth: { kind: "none" },
+    package: "apple-messages",
+    runtime: "bundled",
+    type: "mcp-local",
+  } as const;
+  const closed = { holds: "messages", path: "/h/Library/Messages" };
+  const pressed = () => {
+    const { context } = options();
+    return { context: { ...context, webContentsId: 7 } };
+  };
+
+  /** Connect as a chat's card presses it, and as the directory's page does. */
+  const presses = [
+    ["a card", () => call(apps.allow, { slug: "apple-messages" }, pressed())],
+    [
+      "the directory",
+      () => {
+        vi.mocked(setUpFromDirectory).mockResolvedValueOnce({
+          kind: "set-up",
+          slug: AppSlugSchema.parse("apple-messages"),
+        });
+        return call(apps.setUp, { slug: "apple-messages" }, pressed());
+      },
+    ],
+  ] as const;
+
+  it.each(presses)(
+    "opens the panel at the folder from %s, and connects once it is open",
+    async (_from, press) => {
+      await seed("apple-messages", MESSAGES);
+      vi.mocked(folderToChooseFor).mockResolvedValueOnce(closed);
+
+      await press();
+
+      expect(chooseFolder.mock.calls).toEqual([
+        [
+          {
+            buttonLabel: "Allow",
+            message: "Press Allow to let Instrument read your messages.",
+            startingAt: "/h/Library/Messages",
+            window: 7,
+          },
+        ],
+      ]);
+      expect(tested).toHaveBeenCalledTimes(1);
+      expect(said).toEqual([{ event: "connected", slug: "apple-messages" }]);
+    },
+  );
+
+  it.each([
+    ["canceled", null, {}],
+    ["another folder was chosen", "/h/Documents", { otherFolder: true }],
+    ["its own stays closed though chosen", closed.path, {}],
+  ])(
+    "leaves it as it was, failing nothing and waking nobody, when %s",
+    async (_how, chosen, more) => {
+      await seed("apple-messages", MESSAGES);
+      vi.mocked(folderToChooseFor).mockResolvedValue(closed);
+      chooseFolder.mockResolvedValueOnce(chosen);
+
+      const report = await call(
+        apps.allow,
+        { slug: "apple-messages" },
+        pressed(),
+      );
+
+      expect(report).toEqual({
+        checks: [],
+        ...more,
+        passed: false,
+        slug: "apple-messages",
+      });
+      expect(await appsConfig.connections.get("apple-messages")).toBe(
+        undefined,
+      );
+      expect(tested).not.toHaveBeenCalled();
+      expect(said).toEqual([]);
+    },
+  );
+
+  it("says another folder was chosen from the directory too", async () => {
+    await seed("apple-messages", MESSAGES);
+    vi.mocked(folderToChooseFor).mockResolvedValue(closed);
+    chooseFolder.mockResolvedValueOnce("/h/Documents");
+    const [, [, press]] = presses;
+
+    expect(await press()).toMatchObject({ otherFolder: true });
+  });
+
+  it("connects with no panel once macOS lets Instrument in", async () => {
+    await seed("apple-messages", MESSAGES);
+
+    await call(apps.allow, { slug: "apple-messages" }, pressed());
+
+    expect(chooseFolder).not.toHaveBeenCalled();
+    expect(tested).toHaveBeenCalledTimes(1);
   });
 });
 

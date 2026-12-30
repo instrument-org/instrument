@@ -95,6 +95,28 @@ export function readExtensionIcon(
   return icon;
 }
 
+/** The most px a side of an icon kept in the synced list of extensions: a row's 40px at twice the density. */
+const SMALL_ICON_PX = 80;
+
+/** An icon small enough to keep in the workspace, as a data URL; null for one that can't be read as a picture. */
+export function smallIcon(icon: null | string): null | string {
+  const image = icon === null ? null : nativeImage.createFromDataURL(icon);
+  if (!image || image.isEmpty()) {
+    return null;
+  }
+  const { height, width } = image.getSize();
+  return Math.max(height, width) <= SMALL_ICON_PX
+    ? icon
+    : image
+        .resize({
+          quality: "best",
+          ...(width >= height
+            ? { width: SMALL_ICON_PX }
+            : { height: SMALL_ICON_PX }),
+        })
+        .toDataURL();
+}
+
 /** A PNG without the room around its artwork; the bytes as they are where they can't be read as a picture. */
 function trimmed(png: Buffer): Buffer {
   const image = nativeImage.createFromBuffer(png);

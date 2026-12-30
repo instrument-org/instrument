@@ -29,11 +29,14 @@ import Foundation
 //   instrument-mac delete-reminder --id <id>
 //   instrument-mac albums
 //   instrument-mac photos [--from <date>] [--to <date>] [--album <id or name>] [--favorites] [--kind photo|video] [--ids <id,id>] [--words <words>] [--oldest] [--limit <n>]
-//   instrument-mac export --to <folder> --ids <id,id> [--size large|original]
+//   instrument-mac sort-photos [the options photos takes]
+//   instrument-mac export --to <folder> --ids <id,id> [--size small|large|original]
 //   instrument-mac make-album --name <n>
 //   instrument-mac add-to-album|remove-from-album --album <id or name> --ids <id,id>
 //   instrument-mac import --files <path, one per line> [--album <id or name>]
 //   instrument-mac set-favorite --ids <id,id> [--favorite true|false]
+//   instrument-mac delete-photos --ids <id,id>
+//   instrument-mac photo-pictures --ids <id,id> --longest <pixels> [--download]
 //   instrument-mac playlists
 //   instrument-mac songs [--search <words>] [--artist <a>] [--album <a>] [--genre <g>] [--kind <k>] [--playlist <id or name>] [--sort added|played|plays] [--limit <n>]
 //   instrument-mac places --near <place> [--search <words>] [--categories <c,c>] [--within <meters>] [--limit <n>]
@@ -44,6 +47,7 @@ import Foundation
 //   instrument-mac look-around --place <place> --folder <folder>
 //   instrument-mac icloud-folders
 //   instrument-mac finder-favorites
+//   instrument-mac sort-files --folders <path, one per line>
 //   instrument-mac pick-photos --to <folder> [--title <t>]
 //   instrument-mac print --file <pdf or picture> [--title <t>] [--fit]
 //
@@ -496,6 +500,15 @@ case "export":
   await requirePhotosAccess()
   emit(await exportAnswer())
 
+case "sort-photos":
+  requireSorting()
+  await requirePhotosAccess()
+  emit(await sortPhotosAnswer())
+
+case "sort-files":
+  requireSorting()
+  emit(await sortFilesAnswer())
+
 case "make-album":
   await requirePhotosAccess()
   emit(await makeAlbumAnswer())
@@ -511,6 +524,12 @@ case "import":
 case "set-favorite":
   await requirePhotosAccess()
   emit(await favoriteAnswer())
+
+case "photo-pictures": await sendPhotoPictures()
+
+case "delete-photos":
+  await requirePhotosAccess()
+  emit(await deletePhotosAnswer())
 
 case "playlists":
   await requireMusicAccess()
@@ -603,6 +622,6 @@ case "print":
 
 default:
   fail(
-    "\(command) is not a command: calendars, lists, add-list, rename-list, delete-list, events, reminders, add-event, update-event, delete-event, add-reminder, complete-reminder, update-reminder, delete-reminder, contacts, add-contact, update-contact, delete-contact, groups, add-to-group, remove-from-group, albums, photos, export, places, place, directions, travel-times, map, look-around, icloud-folders, finder-favorites, pick-photos, print, or access."
+    "\(command) is not a command: calendars, lists, add-list, rename-list, delete-list, events, reminders, add-event, update-event, delete-event, add-reminder, complete-reminder, update-reminder, delete-reminder, contacts, add-contact, update-contact, delete-contact, groups, add-to-group, remove-from-group, albums, photos, photo-pictures, sort-photos, sort-files, delete-photos, export, places, place, directions, travel-times, map, look-around, icloud-folders, finder-favorites, pick-photos, print, or access."
   )
 }

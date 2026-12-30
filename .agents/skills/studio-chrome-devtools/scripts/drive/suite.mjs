@@ -196,6 +196,14 @@ const checks = [
     await other.menu("Close Window");
     await w.until(async () => (await w.windows()).length === before, { label: "back to one window" });
   }],
+  ["a toast is read and its button pressed", async (w) => {
+    const shows = (words) => w.until(async () => (await w.toast()).some((text) => text.startsWith(words)), { label: `a toast that says ${words}` });
+    await w.group("Red and blue squares PDF").menu("Archive");
+    await shows("Archived");
+    assert((await w.state()).includes("toast: Archived"), "the toast in the window's state");
+    await w.toast.button("Undo").click();
+    await shows("Unarchived");
+  }],
   ["a miss names what is there instead", async (w) => {
     let message = "";
     try {

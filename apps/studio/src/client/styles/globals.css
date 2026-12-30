@@ -575,6 +575,7 @@ body {
    `WINDOW_LAYERS` (lib/window-layers.ts) says what each is for and has the
    same numbers, which its test holds equal. */
 :root {
+  --layer-parked: -1;
   --layer-page: 0;
   --layer-page-dialog: 20;
   --layer-float: 40;
@@ -582,7 +583,6 @@ body {
   --layer-look-page: 46;
   --layer-menu: 50;
   --layer-drag: 60;
-  --layer-parked: 2147483647;
 }
 
 /* =========================

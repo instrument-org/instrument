@@ -21,6 +21,7 @@ import {
   type OnWrite,
   chatRecordFormat,
   RecordWriter,
+  type RoomToSave,
   TAIL_BYTES,
   tailHash,
   type Unsequenced,
@@ -83,6 +84,8 @@ export interface OpenLogOptions {
   onCommit?: (cursor: LogCursor) => void;
   /** Told of each write to the log, its header included when it starts one. */
   onWrite?: OnWrite;
+  /** Asked of a write to the log that failed, whether to try it again (`RoomToSave`). */
+  roomToSave?: RoomToSave;
 }
 
 /**
@@ -118,6 +121,7 @@ export async function openLog({
   last,
   onCommit,
   onWrite,
+  roomToSave,
 }: OpenLogOptions): Promise<LogWriter> {
   await fs.mkdir(dir, { recursive: true });
   const { highest, newest } = await ownLogs(dir, header);
@@ -137,7 +141,7 @@ export async function openLog({
         Math.max(highest, highestRead, lastLog?.generation ?? 0) + 1,
       ),
       { ...header, continues: withSeen(header.continues, seen) },
-      { onCommit, onWrite },
+      { onCommit, onWrite, roomToSave },
     );
   if (last && lastLog && lastLog.generation > (newest?.generation ?? 0)) {
     // The log the index last saw is gone.
@@ -174,6 +178,7 @@ export async function openLog({
   return new RecordWriter(file, chatRecordFormat("log", file), current, {
     onCommit,
     onWrite,
+    roomToSave,
   });
 }
 
@@ -326,7 +331,7 @@ async function startLog(
   dir: string,
   name: string,
   header: LogHeader,
-  told: Pick<OpenLogOptions, "onCommit" | "onWrite">,
+  told: Pick<OpenLogOptions, "onCommit" | "onWrite" | "roomToSave">,
 ): Promise<LogWriter> {
   const file = path.join(dir, name);
   // Exclusive, so a log is only ever started, never written over.

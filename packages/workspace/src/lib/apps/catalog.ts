@@ -12,7 +12,12 @@ import { APP_SCRIPTS_FORMAT, AppScriptsSchema } from "../mac-apps/app-scripts";
 import { splitWay } from "./app-ways";
 import { AppConnectionStatusSchema } from "./connection-status";
 import { isLoopbackHost } from "./app-address";
-import { APP_PROGRAM_PATH, packageName } from "./manifest";
+import {
+  APP_PROGRAM_PATH,
+  BUNDLE_PROGRAM_PATH,
+  isBundleAddress,
+  packageName,
+} from "./manifest";
 
 import catalogSeed from "@instrument-org/directory/catalog-seed.json";
 
@@ -141,7 +146,20 @@ const CatalogInterfaceSchema = z.object({
    * checks out.
    */
   steps: z.array(z.lazy(() => AppStepSchema)).optional(),
-  /** For `format: "mcp-app"`, the Apple developer team that signs the app. */
+  /**
+   * For a server a Mac app's developer ships as a download of its own
+   * (`format: "mcp-bundle"`), the `.mcpb` file and the program in it. It
+   * runs outside the sandbox, so it is held to its checksum and to
+   * `teamId`, which has to be who signed the installed app (`bundleId`) too.
+   */
+  bundle: z
+    .object({
+      program: z.string().regex(BUNDLE_PROGRAM_PATH),
+      sha256: z.string().regex(/^[0-9a-f]{64}$/),
+      url: z.string().refine(isBundleAddress),
+    })
+    .optional(),
+  /** For `format: "mcp-app"` and `"mcp-bundle"`, the Apple developer team that signs the app and its server. */
   teamId: z
     .string()
     .regex(/^[A-Z0-9]{10}$/)
@@ -420,7 +438,10 @@ const AppCatalogEntryFieldsSchema = z.object({
    * `app_key` is a key the app on this computer shows the person, which its
    * server on this machine reads from its environment (`auth: "env:<VAR>"`):
    * builds before that would set the server up with no key, so an entry
-   * with such an interface names it the same way.
+   * with such an interface names it the same way. `app_bundle` is an app on
+   * this computer whose server is a download of its own (`format:
+   * "mcp-bundle"`), which builds before the format would set up as the
+   * service's website, so such an entry names it the same way too.
    */
   authMethods: z
     .array(
@@ -430,6 +451,7 @@ const AppCatalogEntryFieldsSchema = z.object({
         type: z.enum([
           "api_key",
           "app",
+          "app_bundle",
           "app_key",
           "automation",
           "oauth2",
@@ -607,7 +629,8 @@ const AppCatalogEntryFieldsSchema = z.object({
  * An entry as a build reads it: its fields, and the auth method that keeps
  * it from builds that would set it up wrong: `automation` for one with a Mac
  * app's scripts (`format: "app-scripts"`), `app_key` for one whose server on
- * this machine reads a key from its environment.
+ * this machine reads a key from its environment, `app_bundle` for one whose
+ * server is a download (`format: "mcp-bundle"`).
  */
 export const AppCatalogEntrySchema = AppCatalogEntryFieldsSchema.refine(
   (entry) =>
@@ -618,17 +641,28 @@ export const AppCatalogEntrySchema = AppCatalogEntryFieldsSchema.refine(
     error: `an entry with an "${APP_SCRIPTS_FORMAT}" interface names an "automation" auth method, so builds before the format skip it`,
     path: ["authMethods"],
   },
-).refine(
-  (entry) =>
-    entry.interfaces.every(
-      (surface) => authVariable(surface.auth) === undefined,
-    ) || entry.authMethods.some((method) => method.type === "app_key"),
-  {
-    error:
-      'an entry with an "env:" key names an "app_key" auth method, so builds that would start its server without the key skip it',
-    path: ["authMethods"],
-  },
-);
+)
+  .refine(
+    (entry) =>
+      entry.interfaces.every(
+        (surface) => authVariable(surface.auth) === undefined,
+      ) || entry.authMethods.some((method) => method.type === "app_key"),
+    {
+      error:
+        'an entry with an "env:" key names an "app_key" auth method, so builds that would start its server without the key skip it',
+      path: ["authMethods"],
+    },
+  )
+  .refine(
+    (entry) =>
+      entry.interfaces.every((surface) => surface.format !== "mcp-bundle") ||
+      entry.authMethods.some((method) => method.type === "app_bundle"),
+    {
+      error:
+        'an entry with an "mcp-bundle" interface names an "app_bundle" auth method, so builds before the format skip it',
+      path: ["authMethods"],
+    },
+  );
 
 export type AppCatalogEntry = z.output<typeof AppCatalogEntrySchema>;
 
@@ -901,6 +935,51 @@ export function appProgramLaunch(
   return undefined;
 }
 
+/** A server a Mac app's developer ships as an `.mcpb` download, as the directory names it. */
+export type AppBundle = {
+  args: string[];
+  bundleId: string;
+  /** The variable the server reads its key from, where it takes one. */
+  envVar?: string;
+  /** The program's path inside the bundle. */
+  program: string;
+  sha256: string;
+  teamId: string;
+  url: string;
+};
+
+/** An interface as the server download it names, when it names one whole. */
+function appBundleOf(surface: CatalogInterface): AppBundle | undefined {
+  const { bundle, bundleId, teamId } = surface;
+  return surface.format === "mcp-bundle" &&
+    bundle !== undefined &&
+    bundleId !== undefined &&
+    teamId !== undefined
+    ? {
+        args: surface.args ?? [],
+        ...bundle,
+        bundleId,
+        ...keyVariableOf(surface),
+        teamId,
+      }
+    : undefined;
+}
+
+/** The server an entry's app has as a download, when that is a way in to it. */
+export function catalogEntryAppBundle(
+  entry: AppCatalogEntry,
+): AppBundle | undefined {
+  return entry.interfaces.flatMap((surface) => appBundleOf(surface) ?? [])[0];
+}
+
+/** The server download the directory lists for a Mac app, by its bundle id. */
+export function appBundleFor(bundleId: string): AppBundle | undefined {
+  return getAppCatalog()
+    .flatMap((entry) => entry.interfaces)
+    .flatMap((surface) => appBundleOf(surface) ?? [])
+    .find((listed) => listed.bundleId === bundleId);
+}
+
 /**
  * Whether an interface is a server an app on this computer serves while it
  * runs (`format: "mcp-app"` with an `endpoint`), at a loopback address: an
@@ -916,13 +995,17 @@ export function isServedByApp(surface: CatalogInterface): boolean {
 
 /**
  * The server an entry's app on this computer has, when that is a way in to
- * it: one the app ships inside itself, or one it serves while it runs.
+ * it: one the app ships inside itself or as a download, or one it serves
+ * while it runs.
  */
 export function catalogEntryAppServer(
   entry: AppCatalogEntry,
 ): CatalogInterface | undefined {
   return entry.interfaces.find(
-    (surface) => appProgramOf(surface) !== undefined || isServedByApp(surface),
+    (surface) =>
+      appProgramOf(surface) !== undefined ||
+      appBundleOf(surface) !== undefined ||
+      isServedByApp(surface),
   );
 }
 
@@ -1447,7 +1530,8 @@ export function isDesktopAppOnly(entry: AppCatalogEntry): boolean {
       (surface) =>
         surface.format === "mac-app" ||
         surface.format === APP_SCRIPTS_FORMAT ||
-        (surface.format === "mcp-app" && surface.otherWay !== true) ||
+        ((surface.format === "mcp-app" || surface.format === "mcp-bundle") &&
+          surface.otherWay !== true) ||
         (surface.format === "mcp-local" && surface.bundleId !== undefined) ||
         (surface.format === "cli" && surface.name === command),
     )

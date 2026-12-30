@@ -1,10 +1,12 @@
 import {
   acceptExtensionUpdate,
+  addBrowserExtension,
   answerExtensionInstall,
   chooseExtensionActionMenuItem,
   closeExtensionDesktopAppSteps,
   listBrowserExtensions,
   listExtensionActionMenu,
+  listExtensionsElsewhere,
   openExtensionDesktopApp,
   recheckExtensionConnections,
   removeBrowserExtension,
@@ -22,6 +24,7 @@ import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { focusAppWindow } from "@/electron-main/windows/foreground";
 import {
   BrowserExtensionSchema,
+  ExtensionElsewhereSchema,
   ExtensionMenuItemSchema,
   ExtensionSidePanelSchema,
 } from "@/shared/browser-extensions";
@@ -39,10 +42,22 @@ import { publisher } from "../publisher";
  * menu and the Extensions page: what is installed, kept current as one is
  * added, removed, turned on or off, updated, pinned or heard from its desktop
  * app, and taking one out.
- * Adding one goes through the Chrome Web Store's own button in a tab, whose
+ * Adding one goes through the Chrome Web Store's own button in a tab, or
+ * `add` for one on another of the person's computers, and either asks a
  * question the window answers here.
  */
 const live = {
+  /** The extensions on the person's other computers that are not on this one. */
+  elsewhere: base
+    .output(eventIterator(z.array(ExtensionElsewhereSchema)))
+    .handler(async function* ({ signal }) {
+      yield* liveRead({
+        changes: [
+          publisher.subscribe("browser.extensions-changed", { signal }),
+        ],
+        read: listExtensionsElsewhere,
+      });
+    }),
   list: base
     .output(eventIterator(z.array(BrowserExtensionSchema)))
     .handler(async function* ({ signal }) {
@@ -177,6 +192,13 @@ const remove = base
     }
   });
 
+/** Adds an extension from the store, answering once it is added or the person said no. */
+const add = base
+  .input(z.object({ id: z.string() }))
+  .handler(async ({ input }) => {
+    await addBrowserExtension(input.id);
+  });
+
 /** Takes an update that asks for more than the version that runs. */
 const acceptUpdate = base
   .input(z.object({ id: z.string(), version: z.string() }))
@@ -214,6 +236,7 @@ const setWithoutDesktopApp = base
 export const browserExtensions = {
   acceptUpdate,
   actionMenu,
+  add,
   answerInstall,
   chooseActionMenuItem,
   closeDesktopAppSteps,

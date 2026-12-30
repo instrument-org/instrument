@@ -232,6 +232,39 @@ describe("PermissionAsksFoot", () => {
       .getAllByRole("button")
       .map((button) => button.getAttribute("aria-label") ?? button.textContent);
 
+  it("offers only the folder panel for a folder an Apple app's tools read", async () => {
+    showAsks([
+      {
+        status: "macos-refused",
+        target:
+          "/Users/sam/Library/Group Containers/group.com.apple.VoiceMemos.shared",
+      },
+    ]);
+
+    expect(
+      await screen.findByText(
+        "Your Mac prevented Instrument from accessing “Voice Memos”",
+      ),
+    ).toBeDefined();
+    expect(buttons().slice(1)).toEqual(["Don’t allow", "Allow"]);
+  });
+
+  it("says what Messages' attachments folder is for", async () => {
+    showAsks([
+      {
+        status: "macos-refused",
+        target: "/Users/sam/Library/Messages/Attachments",
+      },
+    ]);
+
+    expect(
+      await screen.findByText(
+        "Press Allow to let Instrument open files in your messages.",
+      ),
+    ).toBeDefined();
+    expect(buttons().slice(1)).toEqual(["Don’t allow", "Allow"]);
+  });
+
   it("offers only System Settings for an app macOS refused", async () => {
     showAsks([{ kind: "app", status: "macos-refused", target: "Reminders" }]);
 

@@ -1,21 +1,29 @@
 import { z } from "zod";
 
 import { parseAgentBrowserArgs } from "./agent-browser-args";
+import { type CheckResult, type PageCheck } from "./agent-browser-checks";
 
 /** What `tab list --json` says of each tab: agent-browser's label and the target, which is the window's id for the tab. */
-const TabListSchema = z.looseObject({
-  data: z.looseObject({
-    tabs: z.array(
-      z.looseObject({
-        active: z.boolean().optional(),
-        tabId: z.string(),
-        targetId: z.string(),
-      }),
-    ),
-  }),
+const ListedTabSchema = z.looseObject({
+  active: z.boolean().optional(),
+  tabId: z.string(),
+  targetId: z.string(),
+  title: z.string().nullish(),
+  url: z.string().nullish(),
 });
 
-type TabList = z.output<typeof TabListSchema>;
+export type ListedTab = z.output<typeof ListedTabSchema>;
+
+const TabsSchema = z.looseObject({ tabs: z.array(ListedTabSchema) });
+
+/** The tabs agent-browser has. */
+export const TAB_LIST: PageCheck<ListedTab[]> = {
+  answer: TabsSchema.transform(({ tabs }) => tabs),
+  args: ["tab", "list", "--json"],
+  request: { action: "tab_list" },
+};
+
+export type ListTabs = () => Promise<CheckResult<ListedTab[]>>;
 
 /**
  * What a `tab` invocation prints that names a tab, which the wrapper makes
@@ -60,37 +68,27 @@ export function opensNewTab(args: readonly string[]): boolean {
   );
 }
 
-function parseTabList(json: string): TabList | undefined {
-  try {
-    return TabListSchema.parse(JSON.parse(json));
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * The tab list with each of agent-browser's labels replaced by the window's
- * id: `[t1]` reads `[tab_01…]`. A line whose label the JSON does not name is
+ * id: `[t1]` reads `[tab_01…]`. A line whose label `tabs` does not name is
  * left as it is.
  */
-export function withTabIds(text: string, json: string): string {
-  const parsed = parseTabList(json);
-  if (!parsed) {
-    return text;
-  }
-  const ids = new Map(
-    parsed.data.tabs.map((tab) => [tab.tabId, tab.targetId] as const),
-  );
+export function withTabIds(text: string, tabs: readonly ListedTab[]): string {
+  const ids = new Map(tabs.map((tab) => [tab.tabId, tab.targetId] as const));
   return text.replace(/\[(t\d+)\]/g, (label, tabId: string) => {
     const id = ids.get(tabId);
     return id === undefined ? label : `[${id}]`;
   });
 }
 
+const TabListReplySchema = z.looseObject({ data: TabsSchema });
+
 /** `tab list --json` with each tab's `tabId` the window's id, the same as its `targetId`. */
 export function jsonWithTabIds(json: string): string {
-  const parsed = parseTabList(json);
-  if (!parsed) {
+  let parsed: z.output<typeof TabListReplySchema>;
+  try {
+    parsed = TabListReplySchema.parse(JSON.parse(json));
+  } catch {
     return json;
   }
   const tabs = parsed.data.tabs.map((tab) => ({ ...tab, tabId: tab.targetId }));
@@ -118,11 +116,9 @@ export function windowTabIdArgIndex(
 export function withTabLabel(
   args: readonly string[],
   index: number,
-  json: string,
+  tabs: readonly ListedTab[],
 ): string[] {
-  const label = parseTabList(json)?.data.tabs.find(
-    (tab) => tab.targetId === args[index],
-  )?.tabId;
+  const label = tabs.find((tab) => tab.targetId === args[index])?.tabId;
   return label === undefined
     ? [...args]
     : args.map((arg, i) => (i === index ? label : arg));
@@ -135,8 +131,10 @@ export function withTabLabel(
  * tab that was active before, for a command that opens one as a side effect
  * (`click --new-tab`), whose agent expects to stay where it was.
  */
-export function newTabLine(json: string, earlier?: string): string {
-  const tabs = parseTabList(json)?.data.tabs ?? [];
+export function newTabLine(
+  tabs: readonly ListedTab[],
+  earlier?: string,
+): string {
   const id = tabs.find((tab) => tab.active)?.targetId;
   if (id === undefined) {
     return "";
@@ -148,9 +146,9 @@ export function newTabLine(json: string, earlier?: string): string {
   return `Opened as tab ${id}, one of ${tabs.length} tabs open.${behind}\n`;
 }
 
-/** The window's id for the tab `tab list --json` marks active, the one commands act on. */
-export function activeTabId(json: string): string | undefined {
-  return parseTabList(json)?.data.tabs.find((tab) => tab.active)?.targetId;
+/** The window's id for the active tab, the one commands act on. */
+export function activeTabId(tabs: readonly ListedTab[]): string | undefined {
+  return tabs.find((tab) => tab.active)?.targetId;
 }
 
 /** Whether the invocation is `tab close`, of the tab it names or the current one. */
@@ -162,17 +160,17 @@ export function isTabClose(args: readonly string[]): boolean {
 /**
  * The window's id of the tab a `tab close` would close: the one it names, by
  * the window's id or agent-browser's label, or the active one when it names
- * none, as `tab list --json` lists them.
+ * none.
  */
 export function tabToClose(
   args: readonly string[],
-  json: string,
+  tabs: readonly ListedTab[],
 ): string | undefined {
   if (!isTabClose(args)) {
     return undefined;
   }
   const ref = parseAgentBrowserArgs([...args]).subArgs[2]?.value;
-  return parseTabList(json)?.data.tabs.find((tab) =>
+  return tabs.find((tab) =>
     ref === undefined ? tab.active : ref === tab.targetId || ref === tab.tabId,
   )?.targetId;
 }
@@ -180,17 +178,16 @@ export function tabToClose(
 /**
  * The window's id of the tab a `tab close` would close when it is the only
  * tab agent-browser has, which agent-browser refuses to close ("Cannot close
- * the last tab"): the one tab `tab list --json` names, when the invocation
+ * the last tab"): the one tab of `tabs`, when the invocation
  * names it, by the window's id or agent-browser's label, or names none.
  */
 export function onlyTabToClose(
   args: readonly string[],
-  json: string,
+  tabs: readonly ListedTab[],
 ): string | undefined {
   const { subArgs } = parseAgentBrowserArgs([...args]);
-  const tabs = parseTabList(json)?.data.tabs;
-  const [only] = tabs ?? [];
-  if (!isTabClose(args) || only === undefined || tabs?.length !== 1) {
+  const [only] = tabs;
+  if (!isTabClose(args) || only === undefined || tabs.length !== 1) {
     return undefined;
   }
   const ref = subArgs[2]?.value;
@@ -221,11 +218,9 @@ export function tabClosedOutput(
     : `✓ Tab [${tabId}] closed\n`;
 }
 
-/** Whether `tab list --json` names the tab with the window's id `tabId`. */
-export function listsTab(json: string, tabId: string): boolean {
-  return (
-    parseTabList(json)?.data.tabs.some((tab) => tab.targetId === tabId) ?? false
-  );
+/** Whether `tabs` has the tab with the window's id `tabId`. */
+export function listsTab(tabs: readonly ListedTab[], tabId: string): boolean {
+  return tabs.some((tab) => tab.targetId === tabId);
 }
 
 /**

@@ -69,7 +69,13 @@ import {
   recordLine,
   type SettingRecord,
 } from "./record";
-import { type LogCursor, tailHash, type Unsequenced } from "./record-writer";
+import {
+  type LogCursor,
+  type RoomToSave,
+  tailHash,
+  type Unsequenced,
+  writtenOnceRoom,
+} from "./record-writer";
 import { type TurnOutcome } from "./recorded-turns";
 import { sessionOf } from "./session-of";
 import { report } from "../reporter";
@@ -204,6 +210,17 @@ export interface ChatRecordsOptions {
   onError?: (error: unknown) => void;
   /** Told once of each damaged file, or place in one, of a chat's records that could not be read. None tells `onError`. */
   onUnread?: (error: Error, chatId: ChatId) => void;
+  /**
+   * Asked of a write to a session's log that failed, whether to try it again:
+   * it answers once there is room on a full disk (`room-wait.ts`). Until then
+   * what is queued stays queued, where every read of the chat has it. None
+   * fails the write.
+   */
+  roomToSave?: (
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    error: unknown,
+  ) => Promise<boolean>;
   /** The longest a chat rests between folds after writes that failed (`REFOLD_REST`). */
   refoldRestMs?: number;
   /**
@@ -280,6 +297,8 @@ interface QueueOptions {
   commit?: boolean;
   /** Whether nothing is said as they are queued, for one the caller announces once it is synced. */
   quietly?: boolean;
+  /** Asked of a blob whose write failed, whether to try it again. */
+  roomToSave?: RoomToSave;
 }
 
 /** A file found to be other than its queued lines were folded for (`#refold`). */
@@ -352,6 +371,7 @@ export class ChatRecords {
   readonly #onError: (error: unknown) => void;
   readonly #onUnread: (error: Error, chatId: ChatId) => void;
   readonly #refoldRestMs: number;
+  readonly #roomToSave: ChatRecordsOptions["roomToSave"];
   /** Chats being trashed, which take no reads or writes (`refuse`). */
   #refused = new Set<ChatId>();
   /** Chats whose interrupted calls this process has settled. */
@@ -374,6 +394,7 @@ export class ChatRecords {
     onError = noop,
     onUnread = onError,
     refoldRestMs = REFOLD_REST_MS,
+    roomToSave,
     workspaceRoot,
   }: ChatRecordsOptions) {
     this.#workspaceRoot = workspaceRoot;
@@ -388,6 +409,7 @@ export class ChatRecords {
     this.#onError = onError;
     this.#onUnread = onUnread;
     this.#refoldRestMs = refoldRestMs;
+    this.#roomToSave = roomToSave;
   }
 
   /** When the app launched (`ChatRecordsOptions.launchedAt`). */
@@ -1058,7 +1080,7 @@ export class ChatRecords {
   /**
    * One of a session's settings, in this device's settings file. A value the
    * session already has writes nothing, so it keeps the moment it was first
-   * set.
+   * set. A `computer` is compared with this device's own pick alone.
    */
   setting(
     chatId: ChatId,
@@ -1067,7 +1089,11 @@ export class ChatRecords {
   ): Promise<void> {
     return this.#with(chatId, (chat) => {
       requireSession(chat, sessionId);
-      const current = foldedSession(chat, sessionId)?.settings[change.field];
+      const settings = foldedSession(chat, sessionId)?.settings;
+      const current =
+        change.field === "computer"
+          ? settings?.computerBy?.[this.device]
+          : settings?.[change.field];
       if (current && isEqual(current.value, change.value)) {
         return undefined;
       }
@@ -1410,7 +1436,20 @@ export class ChatRecords {
     options?: QueueOptions,
   ): Promise<void> {
     const file = this.#logFile(chat, sessionId);
-    return this.#queue(chat, `log ${sessionId}`, file, records, options);
+    return this.#queue(chat, `log ${sessionId}`, file, records, {
+      ...options,
+      roomToSave: (error) => this.#hasRoom(chat, sessionId, error),
+    });
+  }
+
+  #hasRoom(
+    chat: OpenChat,
+    sessionId: StoreId.Session,
+    error: unknown,
+  ): Promise<boolean> {
+    return (
+      this.#roomToSave?.(chat.id, sessionId, error) ?? Promise.resolve(false)
+    );
   }
 
   /**
@@ -1426,7 +1465,7 @@ export class ChatRecords {
     key: string,
     file: OwnFile,
     records: readonly RecordToQueue[],
-    { commit = false, quietly = false }: QueueOptions = {},
+    { commit = false, quietly = false, roomToSave }: QueueOptions = {},
   ): Promise<void> {
     const lines: QueuedLine[] = [];
     // Whether any was still queued.
@@ -1469,7 +1508,10 @@ export class ChatRecords {
         const writer = await file.writer;
         for (const { blobs } of lines) {
           for (const [name, bytes] of blobs ?? []) {
-            await writeBlob(chat.dir, name, bytes);
+            await writtenOnceRoom(
+              () => writeBlob(chat.dir, name, bytes),
+              roomToSave,
+            );
           }
         }
         // Not awaited, so the records queued behind them go in the same burst.
@@ -1687,6 +1729,7 @@ export class ChatRecords {
             wrote(chat, file, bytes, offset);
           }
         },
+        roomToSave: (error) => this.#hasRoom(chat, sessionId, error),
       });
       const name = path.basename(writer.path);
       const { lastSeq, tailHash: hash } = writer.cursor();

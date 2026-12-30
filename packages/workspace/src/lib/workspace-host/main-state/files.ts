@@ -15,6 +15,7 @@ import { canonicalizeThroughMissing } from "../../host-path";
  * without the Mac module), which the host then leaves out as well.
  */
 type FileFunctionName =
+  | "chooseFolder"
   | "driveNames"
   | "ensureOutputFolderIcon"
   | "finderEntries"
@@ -85,6 +86,7 @@ export function filesStateOf({ files }: { files: HostFiles }): FilesState {
         },
       }),
       has: {
+        chooseFolder: files.chooseFolder !== undefined,
         driveNames: files.driveNames !== undefined,
         ensureOutputFolderIcon: files.ensureOutputFolderIcon !== undefined,
         finderEntries: files.finderEntries !== undefined,

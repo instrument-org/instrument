@@ -14,6 +14,7 @@ import {
 import { isToolPart } from "../lib/is-tool-part";
 import { isArriving } from "../lib/records/arriving";
 import { runToolCall } from "../lib/run-tool-call";
+import { waitsForRoom } from "../lib/room-wait";
 import { type WorkspaceServices } from "../lib/workspace-services";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { type StoreId } from "../schemas/store-id";
@@ -187,12 +188,7 @@ export const executeToolCallMachine = setup({
     Done: { type: "final" },
 
     Executing: {
-      after: {
-        toolCallTimeout: {
-          actions: assign({ cancellationReason: "timeout" }),
-          target: "Cancelling",
-        },
-      },
+      initial: "Timing",
       invoke: {
         input: ({ context }) => ({
           model: context.model,
@@ -211,6 +207,25 @@ export const executeToolCallMachine = setup({
             cancellationReason: ({ event }) => event.reason ?? "manual",
           }),
           target: "Cancelling",
+        },
+      },
+      states: {
+        Timing: {
+          after: {
+            toolCallTimeout: [
+              {
+                // The call has not started, or is over, and waits for room on
+                // a full disk to say so: it gets its time again.
+                guard: ({ context }) => waitsForRoom(context.sessionId),
+                reenter: true,
+                target: "Timing",
+              },
+              {
+                actions: assign({ cancellationReason: "timeout" }),
+                target: "#executeToolCall.Cancelling",
+              },
+            ],
+          },
         },
       },
     },

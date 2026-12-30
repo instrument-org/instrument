@@ -1,3 +1,4 @@
+import { NO_MODELS_THERE } from "@/tests/model-elsewhere";
 import { renderWithProviders } from "@/tests/render";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
@@ -37,7 +38,7 @@ function openBox() {
         scope: "chat",
       }}
       isLoading={false}
-      modelElsewhere={<span>Model</span>}
+      modelElsewhere={NO_MODELS_THERE}
       modelURI={AIGatewayModelURI.Schema.parse(
         "test/model?provider=openrouter&providerConfigId=x",
       )}

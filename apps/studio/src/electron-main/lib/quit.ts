@@ -51,6 +51,12 @@ export function isQuitUnderWay() {
   return quit?.getSnapshot().hasTag("approved") ?? false;
 }
 
+/** True once the quit's teardown has begun, which closes every page itself and ends in `app.exit`. */
+export function isQuitTearingDown() {
+  const state = quit?.getSnapshot();
+  return (state?.matches("tearingDown") || state?.matches("exiting")) ?? false;
+}
+
 /** True while the quit waits on the person's answer to its questions. */
 export function isQuitApproving() {
   return quit?.getSnapshot().matches("approving") ?? false;

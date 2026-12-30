@@ -1,4 +1,7 @@
+import { z } from "zod";
+
 import { parseAgentBrowserArgs } from "./agent-browser-args";
+import { type PageCheck } from "./agent-browser-checks";
 
 /**
  * How long a command waits for a document that is still loading before it
@@ -18,13 +21,26 @@ export const DOCUMENT_WAIT_TIMEOUT_MS = 5000;
  * null, no element for any selector, and an empty snapshot. Upstream resolves
  * this wait at once in a document that is past loading.
  */
-export const DOCUMENT_WAIT_ARGS = [
-  "wait",
-  "--load",
-  "domcontentloaded",
-  "--timeout",
-  String(DOCUMENT_WAIT_TIMEOUT_MS),
-];
+export function documentWait({
+  timeoutMs,
+}: { timeoutMs?: number } = {}): PageCheck<unknown> {
+  const state = "domcontentloaded";
+  return {
+    answer: z.unknown(),
+    args: [
+      "--json",
+      "wait",
+      "--load",
+      state,
+      ...(timeoutMs === undefined ? [] : ["--timeout", String(timeoutMs)]),
+    ],
+    request: {
+      action: "waitforloadstate",
+      state,
+      ...(timeoutMs === undefined ? {} : { timeout: timeoutMs }),
+    },
+  };
+}
 
 /**
  * How long the page is given after an action, before the next command is sent.

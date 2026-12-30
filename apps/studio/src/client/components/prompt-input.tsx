@@ -34,6 +34,7 @@ import {
   type ComposerPlaces,
 } from "@/client/components/composer-add-menu";
 import { ComposerActions } from "@/client/components/composer-actions";
+import { type useModelPickerThere } from "@/client/components/computer-picker";
 import { ComposerFrame } from "@/client/components/composer-frame";
 import { FileDropRegion } from "@/client/components/file-drop-region";
 import {
@@ -287,11 +288,11 @@ interface PromptInputProps {
   /** What stands beside the plus along the box's foot: something offered to the message, such as the tabs it goes with. */
   besidePlus?: React.ReactNode;
   /**
-   * What stands where the model picker is while the message goes to another
-   * computer: that computer's models. The send then waits on nothing about
-   * this computer's models.
+   * The model picker's props while the message goes to another computer:
+   * that computer's models. The send then waits on nothing about this
+   * computer's models.
    */
-  modelElsewhere?: React.ReactNode;
+  modelElsewhere?: ReturnType<typeof useModelPickerThere>["pickerProps"];
   /** Whether the chat has made an image, which is where a newer image model is offered. */
   hasMadeImage?: boolean;
   /** The host's own commands a slash offers, after the box's. */
@@ -796,7 +797,7 @@ export const PromptInput = ({
     signedOut,
   });
   const notice = noticeFor(modelStatus);
-  const isElsewhere = modelElsewhere !== undefined && modelElsewhere !== null;
+  const isElsewhere = modelElsewhere !== undefined;
   // The image model every chat makes images with, read while the picker can
   // show it or a chat that made an image can offer its newer release.
   const imageModel = useImageModel({ enabled: pickerOpen || hasMadeImage });
@@ -1632,7 +1633,21 @@ export const PromptInput = ({
                       />
                     )}
 
-                  {!dictating && isElsewhere && modelElsewhere}
+                  {!dictating && modelElsewhere && (
+                    <ModelPicker
+                      {...modelElsewhere}
+                      align="end"
+                      className="min-w-0 shrink"
+                      disabled={isSlowSend}
+                      hasShortcut
+                      onClose={() => {
+                        setPickerOpen(false);
+                        promptEditorRef.current?.focus();
+                      }}
+                      onOpenChange={setPickerOpen}
+                      open={pickerOpen}
+                    />
+                  )}
                   {!dictating && !isElsewhere && (
                     <ModelPicker
                       align="end"

@@ -243,10 +243,14 @@ export function ModelPicker({
 
   const isProblem = notice?.tone === "problem";
   const chosen = readChoice(selectedModel, choice);
-  // What was chosen, after the model's name, while any of it is not Default.
-  const words = (chosen.effort || chosen.fast) && (
+  // The level the model runs at on Default goes unsaid, picked by name or not.
+  const pickedLabel = chosen.effort?.label;
+  const defaultLabel = selectedModel?.choices?.defaultLabel;
+  const effortLabel = pickedLabel === defaultLabel ? undefined : pickedLabel;
+  // What was chosen, after the model's name, while it differs from Default.
+  const words = (effortLabel || chosen.fast) && (
     <>
-      {chosen.effort?.label}
+      {effortLabel}
       {chosen.fast && (
         <LightningIcon aria-hidden className="size-3" weight="fill" />
       )}
@@ -413,7 +417,7 @@ export function ModelPicker({
             tooltip="Change effort and speed"
           >
             <button
-              aria-label={`Effort and speed: ${[chosen.effort?.label, chosen.fast && "Fast"].filter(Boolean).join(", ")}`}
+              aria-label={`Effort and speed: ${[effortLabel, chosen.fast && "Fast"].filter(Boolean).join(", ")}`}
               // Past the caret, the gap before it and the button's padding.
               className={cn(
                 WORDS,

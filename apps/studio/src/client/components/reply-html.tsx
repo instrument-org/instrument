@@ -9,6 +9,7 @@ import {
   AGENT_PALETTE_LANGUAGE,
   AGENT_TIMELINE_LANGUAGE,
   parseFilesBlock,
+  messageStretches,
   parseMessage,
   parseTimeline,
 } from "@instrument-org/workspace/client";
@@ -113,7 +114,16 @@ const BLOCKS: ReadonlyMap<string, (code: string) => ReactNode> = new Map(
               {paragraph.split("\n").map((line, at) => (
                 <span key={at}>
                   {at > 0 && <br />}
-                  {line}
+                  {messageStretches(line).map(({ href, text }, place) =>
+                    href === undefined ? (
+                      text
+                    ) : (
+                      // oxlint-disable-next-line studio/no-raw-anchor -- written to the clipboard, never shown in the app
+                      <a href={href} key={place}>
+                        {text}
+                      </a>
+                    ),
+                  )}
                 </span>
               ))}
             </p>

@@ -13,7 +13,7 @@ import { signsInDirectly, webInsteadUrl } from "./site";
 type AppEventPayload = Omit<
   SessionMessageDataPart.AppEventDataPart["events"][number],
   "event"
-> & { event: AppEvent };
+> & { event: AppEvent; macosRefused?: true };
 
 /** What the user did to an app outside the conversation, which the chat is told. */
 export type AppEvent =
@@ -74,6 +74,8 @@ type Happened = {
   event: AppEvent;
   /** That what was allowed or turned down is the app's saved key going to these further addresses, not the app. */
   hosts?: string[];
+  /** For a failure, that macOS refused it, which only the person can change. */
+  macosRefused?: true;
   /** For an X app, that what connected or was turned down is the Grok plan its search runs on, not its site. */
   plan?: "grok";
 };
@@ -124,6 +126,7 @@ export async function appEventOf(
     ...(manifest?.type === "api" ? { api: true as const } : {}),
     ...(happened.detail === undefined ? {} : { detail: happened.detail }),
     event: happened.event,
+    ...(happened.macosRefused && { macosRefused: true as const }),
     name: app?.name ?? slug,
     ...(happened.event === "connected" &&
     manifest !== undefined &&

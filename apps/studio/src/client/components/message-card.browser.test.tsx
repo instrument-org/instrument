@@ -1303,3 +1303,44 @@ describe("messages written together", () => {
     ]);
   });
 });
+
+describe("links in a message", () => {
+  const slack = (body: string) =>
+    [
+      "```message",
+      "---",
+      'to: "#growth"',
+      "message: Slack message",
+      "---",
+      body,
+      "```",
+    ].join("\n");
+
+  test("read as their labels, and copy as links", async () => {
+    const screen = await renderInBrowser(
+      <AssistantMessage
+        chatId={chatId}
+        part={textPart(
+          slack("Ana: [the menu](https://example.com/menu)\nAsk [Name] & Leo"),
+        )}
+      />,
+    );
+    await expect
+      .element(screen.getByRole("link", { name: "the menu" }))
+      .toHaveAttribute("href", "https://example.com/menu");
+    expect(screen.container.textContent).not.toContain("](");
+
+    const write = vi.spyOn(navigator.clipboard, "write").mockResolvedValue();
+    await userEvent.click(
+      screen.getByRole("button", { exact: true, name: "Copy" }),
+    );
+    const item = write.mock.calls[0]?.[0][0];
+    const read = async (type: string) => (await item?.getType(type))?.text();
+    expect(await read("text/plain")).toBe(
+      "Ana: the menu (https://example.com/menu)\nAsk [Name] & Leo",
+    );
+    expect(await read("text/html")).toBe(
+      'Ana: <a href="https://example.com/menu">the menu</a><br>Ask [Name] &amp; Leo',
+    );
+  });
+});

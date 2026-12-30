@@ -1,11 +1,11 @@
 import {
-  type ChromiumBrowser,
-  CHROMIUM_BROWSERS,
+  type ImportableBrowser,
+  IMPORTABLE_BROWSERS,
   dataFolder,
 } from "@/electron-main/browser-import/browsers";
 import {
   chooseBrowser,
-  guardsBrowserFolders,
+  guardsBrowserFolder,
   installedBrowsers,
 } from "@/electron-main/browser-import/discover";
 import { defaultBrowserName } from "@/electron-main/lib/default-browser";
@@ -20,6 +20,7 @@ import {
 } from "@/electron-main/stores/workspace/state";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { homeFolder } from "@instrument-org/workspace/test-copy";
+import fs from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 
@@ -27,9 +28,10 @@ import { base } from "../base";
 
 /**
  * The start page's Import row: which browser it offers, that browser's
- * profiles, and importing one of them into the bookmarks. On macOS 27 the
- * browser's folder is read only once the person has picked it in the Open
- * panel (`guardsBrowserFolders`); everywhere else it is read directly.
+ * profiles, and importing one of them into the bookmarks. Where macOS guards
+ * the browser's folder (`guardsBrowserFolder`), it is read only once the
+ * person has pressed Import and picked it in the Open panel; everywhere else
+ * it is read directly.
  */
 
 const ProfileSchema = z.object({
@@ -42,7 +44,9 @@ const ProfileSchema = z.object({
   name: z.string(),
 });
 
-const BrowserIdSchema = z.enum(CHROMIUM_BROWSERS.map((browser) => browser.id));
+const BrowserIdSchema = z.enum(
+  IMPORTABLE_BROWSERS.map((browser) => browser.id),
+);
 
 function system() {
   return {
@@ -53,38 +57,67 @@ function system() {
   };
 }
 
-function browserOf(id: string): ChromiumBrowser {
+function browserOf(id: string): ImportableBrowser {
   return (
-    CHROMIUM_BROWSERS.find((browser) => browser.id === id) ??
-    CHROMIUM_BROWSERS[0]
+    IMPORTABLE_BROWSERS.find((browser) => browser.id === id) ??
+    IMPORTABLE_BROWSERS[0]
   );
 }
 
 /** Whether the browser's folder can be read now without the Open panel. */
-function readsWithoutPick(browser: ChromiumBrowser): boolean {
+function readsWithoutPick(browser: ImportableBrowser): boolean {
   return (
-    !guardsBrowserFolders(system()) ||
+    !guardsBrowserFolder(browser, system()) ||
     readBrowserFoldersPicked().includes(browser.id)
+  );
+}
+
+/** The reader for the files the browser keeps. */
+async function profileReader(browser: ImportableBrowser) {
+  if (browser.family === "safari") {
+    const { readSafariProfiles } =
+      await import("@/electron-main/browser-import/safari");
+    return readSafariProfiles;
+  }
+  const { readChromiumProfiles } =
+    await import("@/electron-main/browser-import/chromium");
+  return readChromiumProfiles;
+}
+
+/**
+ * Whether Safari's folder is open to the app already, which connecting its
+ * bookmarks and history to chats does too. Asked only once the person has
+ * pressed Import: the two are separate choices, and macOS refuses with no
+ * notice where it isn't open.
+ */
+async function safariIsOpen(browser: ImportableBrowser): Promise<boolean> {
+  const folder = browser.family === "safari" ? dataFolder(browser) : undefined;
+  return (
+    folder !== undefined &&
+    (await fs.readdir(folder).then(
+      () => true,
+      () => false,
+    ))
   );
 }
 
 /**
  * The browser's profiles with how many bookmarks each has and whether it
- * was imported. Throws where the folder can't be read; on macOS 27 that
- * forgets the pick, so the next Import opens the panel again.
+ * was imported. Throws where the folder can't be read; where macOS guards it
+ * that forgets the pick, so the next Import opens the panel again.
  */
-async function profilesOf(browser: ChromiumBrowser) {
+async function profilesOf(browser: ImportableBrowser) {
   const folder = dataFolder(browser);
   if (!folder) {
     return [];
   }
-  const [{ readChromiumProfiles }, { bookmarkCount }] = await Promise.all([
-    import("@/electron-main/browser-import/chromium"),
+  const [readProfiles, { bookmarkCount }] = await Promise.all([
+    profileReader(browser),
     import("@/electron-main/browser-import/bookmark-ops"),
   ]);
   try {
     const imported = readBrowserImports()[browser.id] ?? [];
-    const profiles = await readChromiumProfiles(folder);
+    const profiles = await readProfiles(folder);
     return profiles.map((profile) => ({
       bookmarks: bookmarkCount(profile.bookmarks),
       dir: profile.dir,
@@ -94,7 +127,7 @@ async function profilesOf(browser: ChromiumBrowser) {
       profile,
     }));
   } catch (error) {
-    if (guardsBrowserFolders(system())) {
+    if (guardsBrowserFolder(browser, system())) {
       setBrowserFolderPicked(browser.id, false);
     }
     throw error;
@@ -120,7 +153,7 @@ const offer = base
       .nullable(),
   )
   .handler(async () => {
-    const installed = await installedBrowsers(CHROMIUM_BROWSERS, {
+    const installed = await installedBrowsers(IMPORTABLE_BROWSERS, {
       installedMacApps: getInstalledMacApps,
       system: system(),
     });
@@ -133,7 +166,7 @@ const offer = base
     const profiles = readsWithoutPick(browser)
       ? await profilesOf(browser).then(
           (found) => found.map(({ profile: _, ...rest }) => rest),
-          () => (guardsBrowserFolders(system()) ? null : []),
+          () => (guardsBrowserFolder(browser, system()) ? null : []),
         )
       : null;
     return {
@@ -162,7 +195,7 @@ const open = base
   )
   .handler(async ({ context, input }) => {
     const browser = browserOf(input.browser);
-    if (!readsWithoutPick(browser)) {
+    if (!readsWithoutPick(browser) && !(await safariIsOpen(browser))) {
       const { pickBrowserFolder } =
         await import("@/electron-main/browser-import/import-profile");
       const chosen = await pickBrowserFolder(
@@ -177,6 +210,8 @@ const open = base
       if (relative.startsWith("..") || path.isAbsolute(relative)) {
         return { otherFolder: true as const };
       }
+    }
+    if (!readsWithoutPick(browser)) {
       setBrowserFolderPicked(browser.id, true);
     }
     const profiles = await profilesOf(browser);

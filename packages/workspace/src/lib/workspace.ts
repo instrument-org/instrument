@@ -30,6 +30,7 @@ import { ChatRecords, installChatRecords } from "./records/chat-records";
 import { reportClaudeReplayProblem } from "./report-claude-replay-problem";
 import { reportUnreadChat } from "./report-unread-chat";
 import { report } from "./reporter";
+import { letAllSavesFail, roomToSave } from "./room-wait";
 import { workspacePlaces } from "./workspace-places";
 import {
   type WorkspaceAreas,
@@ -123,6 +124,7 @@ export class Workspace {
         onUnread: (error, chatId) => {
           void reportUnreadChat(error, chatId).catch(report);
         },
+        roomToSave,
         workspaceRoot: places.rootDir,
       }),
     );
@@ -180,6 +182,7 @@ export class Workspace {
     }
     this.#stopped = true;
     this.#pending = [];
+    letAllSavesFail();
     this.#workspaceServerRef.stop();
     for (const refs of this.#sessionRefsByChatId.values()) {
       for (const ref of refs) {

@@ -40,7 +40,10 @@ import {
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useAtom, useSetAtom } from "jotai";
-import { signInsDueAtom } from "@/client/components/window/use-connect-from-directory";
+import {
+  signInsDueAtom,
+  toastOtherFolder,
+} from "@/client/components/window/use-connect-from-directory";
 import {
   type ReactNode,
   useContext,
@@ -70,9 +73,17 @@ const SITE_BOX_BUTTONS =
   "flex shrink-0 items-center gap-1.5 @max-md/transcript:flex-col-reverse @max-md/transcript:items-end";
 
 /**
+ * What Connect does on a Mac app whose folder macOS still keeps closed: it
+ * opens the Mac's own panel at the folder.
+ */
+export const CHOOSE_FOLDER_COPY =
+  // oxlint-disable-next-line studio/no-os-words -- only a Mac app asks for a folder
+  "Your Mac will ask you to confirm the folder.";
+
+/**
  * What allowing an app's server on this computer does, as the card asking
  * for the go-ahead says it: `runs` names the server, and one inside the
- * app itself (`inApp`) has nothing to install.
+ * app itself or inside Instrument (`inApp`) has nothing to install.
  */
 export function localServerLine({
   inApp,
@@ -91,9 +102,10 @@ export function macAppAccessLine(name: string): string {
 }
 
 /**
- * What the go-ahead says after {@link localServerLine} for a package the app
- * directory does not name: that it isn't there, and when it was first
- * published once its registry has said. Undefined for one the directory names.
+ * What the go-ahead says after {@link localServerLine} for a server the app
+ * directory does not name: that it isn't there, and when a package was first
+ * published once its registry has said, or whose signature a download has to
+ * have. Undefined for one the directory names.
  */
 export function useUnlistedPackageLine(
   slug: string,
@@ -109,9 +121,17 @@ export function useUnlistedPackageLine(
       input: isUnlisted ? { slug } : skipToken,
     }),
   );
+  const { data: signer } = useQuery(
+    rpcClient.workspace.apps.serverSigner.queryOptions({
+      input: isUnlisted ? { slug } : skipToken,
+    }),
+  );
   const when = useRelativeTime(new Date(published ?? 0));
   if (!isUnlisted) {
     return undefined;
+  }
+  if (signer) {
+    return `Not in the app directory. It runs only if it’s signed by the developer of ${signer.app}${signer.developer === undefined ? "" : ` (${signer.developer})`}.`;
   }
   return typeof published === "number"
     ? `Not in the app directory. First published ${when}.`
@@ -277,6 +297,9 @@ export function ConnectControls({
         toast.error(`Couldn’t start ${name}`, { cause: error });
       },
       onSuccess: (report) => {
+        if (report.otherFolder) {
+          toastOtherFolder(name);
+        }
         const failed = report.checks.find((check) => check.status === "fail");
         // A missing key is asked for next, in the same place.
         if (failed && failed.name !== "credential") {

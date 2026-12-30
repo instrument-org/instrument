@@ -10,7 +10,9 @@ import {
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { BLOBS_FOLDER_NAME } from "../records/blobs";
 import { DEVICE_ID_PATTERN, type DeviceId } from "../records/device-id";
+import { mayKeepListed } from "../records/deletion";
 import { parseRecordFileName } from "../records/file-names";
+import { isRecord } from "../is-record";
 import {
   type CopiedKind,
   type CopiedLayout,
@@ -108,7 +110,8 @@ function notHidden(name: string): boolean {
  * note is left alone. A chat the workspace folder no longer lists, once sent
  * or taken in, is moved out of the local copy, and out of `arriving/` too,
  * where a chat put back can have lines written here that were never sent; but
- * not one some computer purged: that is held (`isHeld`), or stays here
+ * not one with a message or a put back never sent (`staysFor`), which is sent
+ * whole again, nor one some computer purged: that is held (`isHeld`), or stays here
  * (`staysHere`). Nor where the workspace folder is missing or lost most of
  * its chats at once (`RecordsCopy`).
  */
@@ -167,9 +170,43 @@ export function chatsLayout({
     },
     passesOver: isLeaving,
     placedWhole: true,
+    staysFor,
     staysHere,
     writesIn: () => true,
   };
+}
+
+/**
+ * Whether lines of this device's never sent keep a chat whose folder an older
+ * build took out: a message of the person's or a put back in the chat's own
+ * session, which whoever deleted the chat had not seen. A task's messages are
+ * the chat's to it, not the person's.
+ */
+function staysFor(
+  name: string,
+  first: Uint8Array,
+  unsent: Uint8Array,
+): boolean {
+  return (
+    parseRecordFileName(name)?.kind === "log" &&
+    linesOf(first)[0]?.parent === undefined &&
+    linesOf(unsent).some((value) => mayKeepListed({ value }))
+  );
+}
+
+/** Each line that is a record, as its JSON says it. */
+function linesOf(bytes: Uint8Array): Record<string, unknown>[] {
+  return Buffer.from(bytes)
+    .toString("utf8")
+    .split("\n")
+    .flatMap((line) => {
+      try {
+        const value: unknown = JSON.parse(line);
+        return isRecord(value) ? [value] : [];
+      } catch {
+        return [];
+      }
+    });
 }
 
 async function isDir(dir: string): Promise<boolean> {

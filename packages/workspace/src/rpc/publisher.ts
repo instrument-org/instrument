@@ -43,6 +43,8 @@ export const publisher = new EventPublisherWithDropAlarm<{
     event: AppEvent;
     /** That what was allowed or turned down is the app's saved key going to these further addresses. */
     hosts?: string[];
+    /** That macOS refused it, which only the person can change, in System Settings. */
+    macosRefused?: true;
     name: string;
     /** For an X app, that what connected or was turned down is the Grok plan its search runs on. */
     plan?: "grok";

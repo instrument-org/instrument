@@ -13,7 +13,7 @@ export type WorkspaceRun =
       kind: "unplaced";
       /** The local id it will be registered under. */
       id: string;
-      /** The folder it had, when the launch couldn't open it, and why. */
+      /** The folder it had, or one picked for it since, that can't be opened, and why. */
       lost?: LostFolder;
       /** This computer's folder for it, where the window's session already is. */
       machineDir: string;
@@ -52,6 +52,18 @@ export function getWorkspaceRun(): WorkspaceRun {
     );
   }
   return run;
+}
+
+/**
+ * Has setup wait for `lost`, a folder picked for an unplaced workspace that
+ * can't be opened yet, as it waits for one the launch couldn't open.
+ */
+export function waitForFolder(lost: LostFolder): void {
+  const current = getWorkspaceRun();
+  if (current.kind !== "unplaced") {
+    throw new Error("The workspace has a folder");
+  }
+  run = { ...current, lost };
 }
 
 /** Gives an unplaced workspace its folder (`placeWorkspace`). */

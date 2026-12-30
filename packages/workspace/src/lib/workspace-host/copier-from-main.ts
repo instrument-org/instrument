@@ -1,11 +1,6 @@
 import path from "node:path";
 
-import {
-  dropUnfinishedTrashNotes,
-  type RecordsCopier,
-  removeTrashedNote,
-  writeTrashedNote,
-} from "../local-records/copier-client";
+import { type RecordsCopier } from "../local-records/copier-client";
 import {
   type CopyStatus,
   type Removed,
@@ -40,9 +35,7 @@ function tell<T>(listeners: ReadonlySet<(item: T) => void>, item: T): void {
  * The host's records copier: each call reaches main's one client of the
  * copier through main, and what the copier says (its status, the files it
  * changed) comes from main on one stream each, opened when this is made and
- * shared by every listener here. Paths are worked out here, and the note
- * that keeps a chat going to the Trash from being taken in again is written
- * here, before the chat's local copy goes, as main's client writes it.
+ * shared by every listener here. Paths are worked out here.
  */
 class CopierFromMain implements RecordsCopier {
   readonly device: DeviceId;
@@ -51,7 +44,6 @@ class CopierFromMain implements RecordsCopier {
   readonly watchesFolder = true;
   readonly #changed = new Set<(files: ReadonlySet<string>) => void>();
   readonly #copier: CopierService;
-  readonly #machineDir: string;
   readonly #chatFiles = new Set<(files: readonly string[]) => void>();
   #status: CopyStatus | undefined;
   readonly #statusListeners = new Set<(status: CopyStatus) => void>();
@@ -60,7 +52,6 @@ class CopierFromMain implements RecordsCopier {
     this.#copier = copier;
     this.device = place.deviceId;
     this.folderDir = workspaceLayout(place.rootDir).devicesDir;
-    this.#machineDir = place.workspaceMachineDir;
     this.localDir = localRecordsLayout(place.workspaceMachineDir).devicesDir;
     // Followed for as long as the link to main is open.
     const { signal } = new AbortController();
@@ -78,19 +69,6 @@ class CopierFromMain implements RecordsCopier {
 
   get status(): CopyStatus | undefined {
     return this.#status;
-  }
-
-  chatPutBack(chat: string): void {
-    removeTrashedNote(this.#machineDir, chat);
-    this.#send("chatPutBack", this.#copier.chatPutBack(chat));
-  }
-
-  chatTrashed(chat: string): void {
-    this.#send("chatTrashed", this.#copier.chatTrashed(chat));
-  }
-
-  chatTrashing(chat: string): void {
-    writeTrashedNote(this.#machineDir, chat);
   }
 
   async fetched(): Promise<void> {
@@ -156,8 +134,8 @@ class CopierFromMain implements RecordsCopier {
     return this.#copier.ownReady(file, waitMs);
   }
 
-  removeForGood(chat: string): Promise<Removed> {
-    return this.#copier.removeForGood(chat);
+  removeForGood(chat: string, toTrash: boolean): Promise<Removed> {
+    return this.#copier.removeForGood(chat, toTrash);
   }
 
   settled(): Promise<void> {
@@ -219,17 +197,11 @@ class CopierFromMain implements RecordsCopier {
  * Installs the host's records copier, which reaches main's one copier
  * client through `main` (`CopierFromMain`), before anything opens a chat or
  * a synced store, for the workspace and device `place` names. It hears from
- * main for as long as the link to main is open. The chats the run before
- * this one ended in the middle of trashing are copied again from here on.
+ * main for as long as the link to main is open.
  */
 export function installCopierFromMain(
   main: MainClient,
   place: CopierPlace,
 ): void {
-  try {
-    dropUnfinishedTrashNotes(place.workspaceMachineDir);
-  } catch (error) {
-    console.warn("Could not drop the notes of unfinished trashes", error);
-  }
   installRecordsCopier(new CopierFromMain(main.copier, place));
 }

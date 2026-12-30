@@ -173,4 +173,20 @@ describe("findMessageEdit", () => {
       },
     ]);
   });
+
+  it("never cuts a link in two", () => {
+    const edit = findMessageEdit(
+      "Come by the shop on Friday and see [our new menu](https://example.com/b).",
+      [
+        draft(
+          "Come by the shop on Friday and see [our old menu](https://example.com/a).",
+        ),
+      ],
+    );
+    expect(edit?.stretches?.at(-1)).toEqual({
+      kind: "new",
+      text: "[our new menu](https://example.com/b).",
+      was: "[our old menu](https://example.com/a).",
+    });
+  });
 });

@@ -15,9 +15,11 @@ export type ImportedItem =
   | { id: string; kind: "bookmark"; title: string; url: string }
   | { children: ImportedItem[]; id: string; kind: "folder"; title: string };
 
-/** A profile's bookmarks under the three roots Chromium keeps. */
+/** A profile's bookmarks under the three roots Chromium keeps, or Safari's. */
 export interface ImportedBookmarks {
   bar: ImportedItem[];
+  /** What the browser has beside its bar in no root's name: Safari's own folders and Reading List. */
+  beside?: ImportedItem[];
   mobile: ImportedItem[];
   other: ImportedItem[];
 }
@@ -47,9 +49,9 @@ interface ImportedExtension {
 }
 
 /** A profile's name and bookmarks, without its extensions. */
-export interface ChromiumProfileBookmarks {
+export interface ProfileBookmarks {
   bookmarks: ImportedBookmarks;
-  /** Its folder's name in the data folder, `Default` or `Profile 2`. */
+  /** Its folder's name in the data folder, `Default` or `Profile 2`; Safari has one, `Default`. */
   dir: string;
   /** The account signed in to it, where there is one. */
   email?: string;
@@ -57,7 +59,7 @@ export interface ChromiumProfileBookmarks {
   name: string;
 }
 
-export interface ChromiumProfile extends ChromiumProfileBookmarks {
+export interface ChromiumProfile extends ProfileBookmarks {
   extensions: ImportedExtension[];
 }
 
@@ -71,7 +73,7 @@ const MAX_FILE_BYTES = 64 * 1024 * 1024;
  */
 export async function readChromiumProfiles(
   folder: string,
-): Promise<ChromiumProfileBookmarks[]> {
+): Promise<ProfileBookmarks[]> {
   const entries = await fs.readdir(folder);
   const localState = asRecord(await readJson(path.join(folder, "Local State")));
   const profileState = asRecord(localState?.profile);
@@ -89,7 +91,7 @@ export async function readChromiumProfiles(
     ]),
   ].filter((dir) => entries.includes(dir));
   return Promise.all(
-    dirs.map(async (dir): Promise<ChromiumProfileBookmarks> => {
+    dirs.map(async (dir): Promise<ProfileBookmarks> => {
       const info = asRecord(infoCache[dir]);
       const name = info?.name;
       const email = info?.user_name;

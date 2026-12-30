@@ -8,8 +8,17 @@
 // osx-sign signs the files beside the app's executable in the order it finds
 // them: codesign refuses to sign `Contents/MacOS/Instrument` while an
 // unsigned file sits beside it, and `Instrument` sorts first.
+//
+// The Mac helper takes the app's name as its identifier. macOS shows a
+// program's identifier in the dialog that asks before Photos deletes, where
+// "instrument-mac" would mean nothing to the person.
 
-import { APP_BUNDLE_ID, MAC_KEYCHAIN_CHECK } from "@instrument-org/shared";
+import {
+  APP_BUNDLE_ID,
+  APP_PRODUCT_NAME,
+  MAC_BRIDGE_FILES,
+  MAC_KEYCHAIN_CHECK,
+} from "@instrument-org/shared";
 import { sign as signApp, type SignOptions } from "@electron/osx-sign";
 import { execFileSync, spawnSync } from "node:child_process";
 import path from "node:path";
@@ -52,6 +61,26 @@ export function helperSignArgs(
     identifier,
     helper,
   ];
+}
+
+/** `options` with the Mac helper signed under the app's name. */
+export function withNamedHelper(options: SignOptions): SignOptions {
+  return {
+    ...options,
+    optionsForFile: (file, context) => {
+      const perFile = options.optionsForFile?.(file, context) ?? {};
+      return path.basename(file) === MAC_BRIDGE_FILES.helper
+        ? {
+            ...perFile,
+            additionalArguments: [
+              ...(perFile.additionalArguments ?? []),
+              "--identifier",
+              APP_PRODUCT_NAME,
+            ],
+          }
+        : perFile;
+    },
+  };
 }
 
 /**
@@ -117,7 +146,7 @@ export async function signMacApp(options: SignOptions): Promise<void> {
   const ignored = [options.ignore ?? []].flat();
   await withRetries(() =>
     signApp({
-      ...options,
+      ...withNamedHelper(options),
       // One codesign call for each set of files signed at the same step with
       // the same arguments, in place of one call per file.
       batchCodesignCalls: true,

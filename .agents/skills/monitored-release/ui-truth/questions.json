@@ -225,7 +225,7 @@
     "readOff": [
       {
         "file": "apps/studio/src/client/components/prompt-input.tsx",
-        "text": "aria-label=\"Stop\""
+        "text": "aria-label={stop ? \"Stop\" : goLabel}"
       },
       {
         "file": "apps/studio/src/client/components/window/chat-header.tsx",

@@ -167,6 +167,8 @@ declare namespace NodeJS {
        * without changing which one the app opens next. See lib/workspaces.ts.
        */
       INSTRUMENT_WORKSPACE: string | undefined;
+      /** Where the process keeping the computer awake is found, for the program that changes this computer's settings. */
+      INSTRUMENT_STAY_AWAKE_FILE: string | undefined;
       /** CI only, on a landing's run: the files the landing changes, one per line (ci.yml). */
       LANDING_CHANGED_FILES: string | undefined;
       MAIN_VITE_APP_API_BASE_URL: string | undefined;

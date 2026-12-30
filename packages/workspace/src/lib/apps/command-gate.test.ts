@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 
+import { connectMacApp } from "../../test/helpers/mac-apps-launch";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { appCommandGate } from "./command-gate";
 import { createMemoryAppsConfig } from "./memory-config";
@@ -58,4 +59,13 @@ it("offers a service's own connection before its command line's", async () => {
   expect(await appCommandGate(apps, "gh")).toMatchObject({
     refusal: expect.stringContaining("`instrument app tools github`"),
   });
+});
+
+it("answers for a reachable Mac app by its server's name", async () => {
+  expect(await appCommandGate(apps, "system-settings")).toBeUndefined();
+
+  await connectMacApp(apps, "system-settings");
+  expect(await appCommandGate(apps, "system-settings")).toHaveProperty(
+    "connectedAs",
+  );
 });

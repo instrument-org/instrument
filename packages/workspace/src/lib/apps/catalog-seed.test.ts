@@ -81,7 +81,9 @@ describe("the directory's sites", () => {
       !entry.interfaces.some(({ format }) => format === "extension") &&
       (entry.home !== undefined ||
         !entry.interfaces.every(({ format }) =>
-          ["app-scripts", "mac-app", "mcp-app"].includes(format),
+          ["app-scripts", "computer-settings", "mac-app", "mcp-app"].includes(
+            format,
+          ),
         )),
   );
   const withoutWww = (host: string) => host.replace(/^www\./, "");

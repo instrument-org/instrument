@@ -14,6 +14,7 @@ import {
   type AppCatalogEntry,
   AppCatalogEntrySchema,
   catalogEntryFinder,
+  catalogEntryIconApp,
   type AppStep,
   type CatalogInterface,
   getAppCatalog,
@@ -48,6 +49,7 @@ const KNOWN_FORMATS = new Set([
   ...HOSTED_FORMATS,
   "app-scripts",
   "cli",
+  "computer-settings",
   "extension",
   "mac-app",
   "mcp-app",
@@ -106,7 +108,9 @@ describe("every directory entry", () => {
               return [];
             }
             const macApp =
-              way.kind === "mac-app" || way.kind === "app-scripts"
+              way.kind === "mac-app" ||
+              way.kind === "app-scripts" ||
+              way.kind === "computer-settings"
                 ? macAppWithBundleId(way.bundleId)
                 : undefined;
             if (way.kind === "mac-app" && entry.family !== "apple") {
@@ -115,7 +119,9 @@ describe("every directory entry", () => {
               ];
             }
             if (
-              (way.kind === "mac-app" || way.kind === "app-scripts") &&
+              (way.kind === "mac-app" ||
+                way.kind === "app-scripts" ||
+                way.kind === "computer-settings") &&
               macApp === undefined
             ) {
               return [
@@ -144,6 +150,17 @@ describe("every directory entry", () => {
             return [`${label}: ${z.prettifyError(parsed.error)}`];
           }
           const manifest = parsed.data;
+          const drawnAs = catalogEntryIconApp(entry);
+          if (
+            manifest.type === "mcp-local" &&
+            manifest.macApp !== undefined &&
+            drawnAs !== undefined &&
+            manifest.macApp !== drawnAs
+          ) {
+            return [
+              `${label}: connected it is drawn as ${manifest.macApp}, and before as ${drawnAs}`,
+            ];
+          }
           if (
             guidePlaceholdersLeft(manifest, guideSkeleton(manifest, entry))
               .length > 0
@@ -183,7 +200,14 @@ describe("every directory entry", () => {
           if (auth === undefined || format === "cli") {
             return [];
           }
-          if (["app-scripts", "extension", "mac-app"].includes(format)) {
+          if (
+            [
+              "app-scripts",
+              "computer-settings",
+              "extension",
+              "mac-app",
+            ].includes(format)
+          ) {
             return [`${name}: a ${format} takes no auth (got "${auth}")`];
           }
           if (

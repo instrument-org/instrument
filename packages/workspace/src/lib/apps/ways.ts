@@ -6,12 +6,14 @@ import {
   type AppWay,
   type CatalogInterface,
   catalogEntryAppServer,
+  catalogEntryComputerSettings,
   catalogEntryMcpEndpoint,
   catalogEntryScriptedApp,
   catalogInterfaceSignsIn,
   isDesktopAppOnly,
   keyVariableOf,
 } from "./catalog";
+import { COMPUTER_SETTINGS_FORMAT } from "../computer-settings/apps";
 import { APP_SCRIPTS_FORMAT } from "../mac-apps/app-scripts";
 import { catalogKeyPlacement } from "./way-in";
 
@@ -27,7 +29,8 @@ import { catalogKeyPlacement } from "./way-in";
  * (`keyPage`) is `token`; a hosted server that wants nothing, or one that
  * runs here, is `server`; an app on this computer that serves or ships its
  * own server is `app`, last where its interface says it is one of the other
- * ways (`otherWay`), and so is a Mac app the directory has scripts for; the
+ * ways (`otherWay`), and so are a Mac app the directory has scripts for and
+ * this computer's settings; the
  * Mac's own app is `mac-app`; a Chrome extension
  * is `extension` and nothing else; and the site is `site`, for an entry with
  * no interface or a web app of its own. A command on this computer (`cli`)
@@ -110,6 +113,10 @@ function waysFromInterfaces(entry: AppCatalogEntry): AppWay[] {
   const scripted = catalogEntryScriptedApp(entry);
   if (scripted) {
     add(appWay(entry, scripted.reach));
+  }
+  const settings = catalogEntryComputerSettings(entry);
+  if (settings) {
+    add(appWay(entry, settings.reach));
   }
   // Beside a sign-in, a key opens a hosted server, or an API whose guide
   // the directory has; otherwise, an API whatever it has.
@@ -224,7 +231,8 @@ function appWay(entry: AppCatalogEntry, reach: CatalogInterface): AppWay {
               text: `Allow ${entry.name}’s own server to run.`,
             },
           ]
-        : reach.format === APP_SCRIPTS_FORMAT
+        : reach.format === APP_SCRIPTS_FORMAT ||
+            reach.format === COMPUTER_SETTINGS_FORMAT
           ? [
               {
                 action: { allowRun: true as const },

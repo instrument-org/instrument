@@ -63,6 +63,8 @@ import {
   FailureDetails,
   ThingsToDo,
 } from "@/client/components/window/app-page-parts";
+import { AppOffers } from "@/client/components/window/app-offers";
+import { computerSettingsPlatform } from "@/client/components/window/app-website";
 import { PageSection } from "@/client/components/window/page-section";
 import {
   CloudFolderRow,
@@ -105,7 +107,7 @@ import {
   ConnectControls,
   CHOOSE_FOLDER_COPY,
   localServerLine,
-  macAppAccessLine,
+  bundledAppLine,
 } from "@/client/components/window/connect-controls";
 import {
   ExtensionAppSetUp,
@@ -133,6 +135,7 @@ import { useModalBack } from "@/client/hooks/use-modal-back";
 import { planOfApp } from "@/client/lib/ai-apps";
 import { appMentionToken, splitAppMentions } from "@/client/lib/app-mention";
 import { rpcClient } from "@/client/rpc/client";
+import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
 import { osConventions } from "@/client/lib/utils";
 import { macAppPermission, privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { removeApp } from "@/client/lib/remove-app";
@@ -258,6 +261,7 @@ export function AppFront({
   const recentChats = useAppRecentChats(
     ofService.length > 0 ? ofService.map((each) => each.slug) : [slug],
   );
+  const openLink = useOpenExternalLink();
   const openMacApp = useMutation(
     rpcClient.mac.openApp.mutationOptions({
       onError: (error) => {
@@ -400,13 +404,21 @@ export function AppFront({
     );
   }
 
-  // One of the Mac's own apps: opened as an app, on no site of its own.
+  // One of the Mac's own apps, or the computer's settings: opened as an
+  // app, on no site of its own.
+  const settingsOf = entry && computerSettingsPlatform(entry);
   const macApp =
-    entry?.family === "apple"
-      ? entry.interfaces.find((way) => way.format === "mac-app")?.bundleId
-      : undefined;
+    settingsOf === "darwin"
+      ? entry?.macBundleIds?.[0]
+      : entry?.family === "apple"
+        ? entry.interfaces.find((way) => way.format === "mac-app")?.bundleId
+        : undefined;
   const domain =
-    macApp !== undefined ? undefined : home ? new URL(home).host : undefined;
+    macApp !== undefined || settingsOf !== undefined
+      ? undefined
+      : home
+        ? new URL(home).host
+        : undefined;
   const examples = entry?.examples ?? [];
 
   // An AI signs in to its site and its plan in rows of their own.
@@ -533,6 +545,8 @@ export function AppFront({
   const openHome = () => {
     if (macApp !== undefined) {
       openMacApp.mutate({ bundleId: macApp });
+    } else if (settingsOf === "win32") {
+      openLink("ms-settings:", { addReferral: false });
     } else if (home && browser) {
       noteAppHomePage(home);
       openPage(home);
@@ -558,22 +572,24 @@ export function AppFront({
             </h1>
             <p className="truncate text-[13px] leading-5 text-muted-foreground">
               {[
-                macApp !== undefined
-                  ? ""
-                  : extensionWay !== undefined && entry !== undefined
-                    ? `Browser extension · ${entry.domain}`
-                    : (domain ??
-                      // A command has no address; its service's site says what it is.
-                      (app?.type === "cli" ||
-                      (app?.type === "mcp-local" && app.inApp)
-                        ? (entry?.domain ?? "")
-                        : // A server that is a download has its file's address.
-                          app?.type === "mcp-local" &&
-                            app.endpoint.startsWith("https://")
-                          ? (entry?.domain ?? new URL(app.endpoint).host)
-                          : app
-                            ? app.endpoint
-                            : "")),
+                settingsOf !== undefined
+                  ? `On ${osConventions().thisComputer}`
+                  : macApp !== undefined
+                    ? ""
+                    : extensionWay !== undefined && entry !== undefined
+                      ? `Browser extension · ${entry.domain}`
+                      : (domain ??
+                        // A command has no address; its service's site says what it is.
+                        (app?.type === "cli" ||
+                        (app?.type === "mcp-local" && app.inApp)
+                          ? (entry?.domain ?? "")
+                          : // A server that is a download has its file's address.
+                            app?.type === "mcp-local" &&
+                              app.endpoint.startsWith("https://")
+                            ? (entry?.domain ?? new URL(app.endpoint).host)
+                            : app
+                              ? app.endpoint
+                              : "")),
                 isOnlyAccount ? "Connected" : "",
               ]
                 .filter((part) => part !== "")
@@ -600,6 +616,7 @@ export function AppFront({
                 </Button>
               ) : null
             ) : isSeveral || isOpenInMenu ? null : macApp !== undefined ||
+              settingsOf !== undefined ||
               (home &&
                 browser &&
                 entry?.desktopAppOnly !== true &&
@@ -843,7 +860,11 @@ export function AppFront({
           <ThingsToDo lines={examples} onPick={putInBox} />
         )}
 
-        {direct !== undefined && !isSettingUp ? (
+        {entry?.offers === undefined ? null : (
+          <AppOffers kinds={entry.offers.kinds} title={entry.offers.title} />
+        )}
+
+        {direct !== undefined && !isSettingUp && entry?.offers === undefined ? (
           <div className="mt-8">
             <PageSection title="What Instrument can do">
               <AppCapabilities
@@ -1637,10 +1658,12 @@ function AppSetUp({
   // waiting on macOS's go-ahead) offers nothing to press.
   const isConnecting = isConnectPressed || isConnectingHere;
   const { openScreen } = useWindow();
-  // One of the Mac's own apps, not set up yet.
+  // One of the Mac's own apps or the computer's settings, not set up yet.
   const isMacApp =
-    entry?.family === "apple" &&
-    entry.interfaces.some((way) => way.format === "mac-app");
+    entry !== undefined &&
+    (computerSettingsPlatform(entry) !== undefined ||
+      (entry.family === "apple" &&
+        entry.interfaces.some((way) => way.format === "mac-app")));
   const test = useAppTest(name);
   const openPrivacySettings = useMutation(
     rpcClient.features.openPrivacySettings.mutationOptions(),
@@ -1858,8 +1881,9 @@ function AppSetUp({
       `You’ve been signed out of ${name}.`
     ) : asksForFolder ? (
       CHOOSE_FOLDER_COPY
-    ) : asksMacos ? (
-      macAppAccessLine(name)
+    ) : asksMacos ||
+      (entry && computerSettingsPlatform(entry) === "win32") ? (
+      bundledAppLine(name, asksMacos)
     ) : (
       gets
     );

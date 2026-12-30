@@ -1,0 +1,70 @@
+{
+  "slug": "system-settings",
+  "name": "System Settings",
+  "tagline": "Dark mode, sound, the Dock and more on this Mac.",
+  "benefit": "change settings on this Mac",
+  "examples": [
+    "Turn on dark mode",
+    "Make my Dock smaller",
+    "Get my Mac ready to present"
+  ],
+  "description": "The settings of this Mac: dark mode, wallpaper, volume and mute, the Dock's size and hiding, file extensions, the default printer and staying awake until a time. macOS asks once before Instrument controls System Events, and again for Finder the first time file extensions are changed.",
+  "domain": "apple.com",
+  "authMethods": [
+    {
+      "type": "computer_settings",
+      "label": "System Settings on this Mac",
+      "note": "No sign-in: macOS asks once whether Instrument may control System Events."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "computer-settings",
+      "platform": "darwin",
+      "name": "System Settings",
+      "bundleId": "com.apple.systemevents",
+      "limits": "It changes only the settings list_settings gives; for any other setting it gives the page of System Settings to link."
+    }
+  ],
+  "offers": {
+    "title": "Settings you can ask for",
+    "kinds": [
+      {
+        "icon": "moon",
+        "name": "Appearance",
+        "line": "Dark mode and wallpaper"
+      },
+      {
+        "icon": "speaker-high",
+        "name": "Sound",
+        "line": "Volume and mute"
+      },
+      {
+        "icon": "rectangle",
+        "name": "Dock",
+        "line": "Size and hiding"
+      },
+      {
+        "icon": "folder",
+        "name": "Finder",
+        "line": "File extensions"
+      },
+      {
+        "icon": "printer",
+        "name": "Printers",
+        "line": "The default printer"
+      },
+      {
+        "icon": "battery-charging",
+        "name": "Power",
+        "line": "Staying awake"
+      }
+    ]
+  },
+  "macBundleIds": ["com.apple.systempreferences"],
+  "docsUrl": "https://support.apple.com/guide/mac-help/customize-your-mac-with-system-settings-mchlp1226/mac",
+  "category": "tasks",
+  "aliases": ["system preferences", "mac settings"],
+  "family": "apple",
+  "tier": "listed"
+}

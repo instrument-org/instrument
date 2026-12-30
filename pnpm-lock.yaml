@@ -1156,6 +1156,9 @@ importers:
       jsdom:
         specifier: ^30.1.2
         version: 30.1.2(@noble/hashes@2.2.0)
+      koffi:
+        specifier: 3.5.0
+        version: 3.5.0
       temporal-polyfill:
         specifier: 1.0.8
         version: 1.0.8

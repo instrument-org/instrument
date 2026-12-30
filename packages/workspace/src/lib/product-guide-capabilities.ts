@@ -108,13 +108,15 @@ export function capabilitiesGuide({
 }
 
 function macAppsSection(): string {
-  const apps = bundledMacApps().map((app) => {
-    const actions = app.tools.map((tool) => tool.name.replaceAll("_", " "));
-    return `- **${app.name}**: ${firstSentences(app.about, 2)} Actions: ${actions.join(", ")}.`;
-  });
+  const apps = bundledMacApps()
+    .filter((app) => app.platform === undefined)
+    .map((app) => {
+      const actions = app.tools.map((tool) => tool.name.replaceAll("_", " "));
+      return `- **${app.name}**: ${firstSentences(app.about, 2)} Actions: ${actions.join(", ")}.`;
+    });
   return [
     "## Mac apps",
-    `On a Mac, Instrument works in these apps through what each lets it do. The first time a chat uses one, macOS may ask the person to let Instrument in. Windows and Linux have none of them. Other Mac apps the app directory lists (\`${APP_COMMAND.name} catalog <name>\`) are connected as services.`,
+    `On a Mac, Instrument works in these apps through what each lets it do. The first time a chat uses one, macOS may ask the person to let Instrument in. Windows and Linux have none of them, but on Windows the \`windows-settings\` app changes settings as System Settings does. Other Mac apps the app directory lists (\`${APP_COMMAND.name} catalog <name>\`) are connected as services.`,
     apps.join("\n"),
   ].join("\n\n");
 }

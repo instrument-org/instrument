@@ -6,6 +6,7 @@ import {
   AppScriptsSchema,
   scriptedApp,
 } from "./app-scripts";
+import { COMPUTER_SETTINGS_APPS } from "../computer-settings/apps";
 import { MAC_APPS } from "./apps";
 import { type MacAppDefinition } from "./tool";
 
@@ -53,10 +54,11 @@ export function scriptedApps(): readonly MacAppDefinition[] {
 
 /**
  * Every bundled Mac app: the Mac's own (`MAC_APPS`), then the ones the
- * built-in directory has scripts for.
+ * built-in directory has scripts for and the ones that change a computer's
+ * settings, Windows' among them.
  */
 export function bundledMacApps(): readonly MacAppDefinition[] {
-  return [...MAC_APPS, ...scriptedApps()];
+  return [...MAC_APPS, ...scriptedApps(), ...COMPUTER_SETTINGS_APPS];
 }
 
 /** The bundled Mac app a server name names, if any. */

@@ -1,0 +1,68 @@
+{
+  "slug": "windows-settings",
+  "name": "Windows Settings",
+  "tagline": "Dark mode, sound, the taskbar and more on this PC.",
+  "benefit": "change settings on this PC",
+  "examples": [
+    "Turn on dark mode",
+    "Show file extensions",
+    "Get my PC ready to present"
+  ],
+  "description": "The settings of this PC: dark mode, wallpaper, volume and mute, hiding the taskbar, file extensions, the default printer and staying awake until a time.",
+  "domain": "windows.com",
+  "authMethods": [
+    {
+      "type": "computer_settings",
+      "label": "Windows Settings on this PC",
+      "note": "No sign-in."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "computer-settings",
+      "platform": "win32",
+      "name": "Windows Settings",
+      "bundleId": "windows.immersivecontrolpanel",
+      "limits": "It changes only the settings list_settings gives; for any other setting it gives the page of Settings to link."
+    }
+  ],
+  "offers": {
+    "title": "Settings you can ask for",
+    "kinds": [
+      {
+        "icon": "moon",
+        "name": "Appearance",
+        "line": "Dark mode and wallpaper"
+      },
+      {
+        "icon": "speaker-high",
+        "name": "Sound",
+        "line": "Volume and mute"
+      },
+      {
+        "icon": "rectangle",
+        "name": "Taskbar",
+        "line": "Hiding"
+      },
+      {
+        "icon": "folder",
+        "name": "File Explorer",
+        "line": "File extensions"
+      },
+      {
+        "icon": "printer",
+        "name": "Printers",
+        "line": "The default printer"
+      },
+      {
+        "icon": "battery-charging",
+        "name": "Power",
+        "line": "Staying awake"
+      }
+    ]
+  },
+  "docsUrl": "https://support.microsoft.com/windows",
+  "category": "tasks",
+  "aliases": ["pc settings", "windows preferences"],
+  "tier": "listed"
+}

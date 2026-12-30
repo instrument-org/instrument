@@ -8,6 +8,7 @@ import {
   type CatalogApi,
   catalogApi,
   catalogEntryForApp,
+  catalogEntryIconApp,
   knownAddressAt,
   serviceManifestFields,
 } from "./catalog";
@@ -99,7 +100,9 @@ export function manifestFor(
                 : macApp
                   ? {
                       auth: { kind: "none" },
-                      macApp: macApp.bundleId,
+                      // What the app is drawn as: System Settings, not the
+                      // System Events it asks macOS for.
+                      macApp: catalogEntryIconApp(entry) ?? macApp.bundleId,
                       package: macApp.server,
                       runtime: "bundled",
                       ...fields,

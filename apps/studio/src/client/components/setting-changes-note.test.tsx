@@ -1,5 +1,5 @@
 import { renderWithProviders } from "@/tests/render";
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SettingChangesNote } from "./setting-changes-note";
@@ -108,5 +108,32 @@ describe("SettingChangesNote", () => {
     await vi.waitFor(() => {
       expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
     });
+  });
+
+  it("offers no Undo for a change that can't be set back", async () => {
+    values.now = { wallpaper: "new.png" };
+    const card = (undoable?: false) => (
+      <SettingChangesNote
+        changes={[
+          {
+            after: { label: "new.png", value: "new.png" },
+            before: { label: "Pictures", value: "Pictures" },
+            id: "wallpaper",
+            title: "Wallpaper",
+            ...(undoable === false && { undoable }),
+          },
+        ]}
+      />
+    );
+    const { queryClient, rerender } = renderWithProviders(card());
+    await screen.findByRole("button", { name: "Undo" });
+    rerender(card(false));
+    // Until the value, read again for the new card, is in.
+    await act(() =>
+      vi.waitFor(() => {
+        expect(queryClient.isFetching()).toBe(0);
+      }),
+    );
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 });

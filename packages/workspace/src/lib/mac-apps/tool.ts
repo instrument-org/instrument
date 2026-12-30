@@ -17,6 +17,8 @@ export class MacosRefused extends Error {
     readonly reason: "denied" | "timed-out",
     message: string,
     readonly automation = false,
+    /** The app macOS refused, where that is another than the server's own. */
+    readonly app?: { bundleId: string; name: string },
   ) {
     super(message);
   }
@@ -107,10 +109,16 @@ export function inputRefusal(error: z.ZodError): ToolRefusal {
  * A tool from its schemas and what it runs, its input parsed strictly so a
  * misspelled key is named. One that takes a `limit` names the list the limit
  * cuts (`limited`): its answer then says under `more` when there was more.
+ * Arguments named only as the server starts, a computer's settings, have no
+ * `limit` to ask that of.
  */
 export function defineTool<In extends z.ZodRawShape, Out extends z.ZodRawShape>(
   spec: ToolSpec<In, Out> &
-    ("limit" extends keyof In ? { limited: object } : unknown),
+    (string extends keyof In
+      ? unknown
+      : "limit" extends keyof In
+        ? { limited: object }
+        : unknown),
 ): MacAppTool {
   const { limited } = spec;
   const input = z.strictObject(spec.input);
@@ -236,8 +244,17 @@ export interface MacAppDefinition {
   /** What the app is for, the opening line of its guide. */
   about: string;
   bundleId: string;
+  /**
+   * Its tools change this computer's settings, and answer with each change
+   * for the reply's card (`SetSettingsAnswerSchema`).
+   */
+  changesSettings?: true;
+  /** What macOS calls the app it asks about, where that is not `name`. */
+  macosName?: string;
   /** The Mac app's own name, which its folder in Apps and its cards use. */
   name: string;
+  /** The system it runs on, where that is not a Mac. */
+  platform?: "win32";
   /** The bundled server's name, which is also the directory's slug for the app. */
   server: string;
   tools: MacAppTool[];
@@ -351,6 +368,7 @@ export async function runScript(
         "denied",
         `macOS keeps Instrument from controlling ${app.name}.`,
         true,
+        app,
       );
     }
     case -1712: {
@@ -361,6 +379,7 @@ export async function runScript(
         "timed-out",
         `${app.name} took too long to answer. It may be busy or showing a dialog; try again, or ask the person to look at ${app.name}.`,
         true,
+        app,
       );
     }
     case -600:

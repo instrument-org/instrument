@@ -983,6 +983,8 @@ export namespace SessionMessageDataPart {
     /** The setting's address in the app, where it has a row in Settings. */
     link: z.string().optional(),
     title: z.string(),
+    /** Set where the value from before can't be set again, so Undo leaves it. */
+    undoable: z.literal(false).optional(),
   });
 
   export type SettingChange = z.output<typeof SettingChangeSchema>;

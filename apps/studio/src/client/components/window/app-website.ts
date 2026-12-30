@@ -111,3 +111,11 @@ export function websiteOfService(
   }
   return entry.home;
 }
+
+/** The system whose settings a service changes, for the entry that is the settings of the computer the app is on. */
+export function computerSettingsPlatform(
+  entry: Partial<Pick<CatalogEntry, "interfaces">>,
+): "darwin" | "win32" | undefined {
+  return entry.interfaces?.find((way) => way.format === "computer-settings")
+    ?.platform;
+}

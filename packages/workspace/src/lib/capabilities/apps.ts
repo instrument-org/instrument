@@ -20,7 +20,9 @@ import {
   withWritableFolders,
 } from "../apps/mac-app";
 import { cutText } from "../cut-note";
+import { computerSettingChanges } from "../computer-settings/host";
 import { macosRefusalIn } from "../mac-apps/refusal";
+import { recordSettingChange } from "../setting-changes";
 import { appClosedInSettings } from "../permissions/apps";
 import { macosAppCard } from "../permissions/macos";
 import {
@@ -109,6 +111,7 @@ import {
   APP_COMMAND,
   APPS_ARE_THE_CHATS,
 } from "../../model-text/commands/app-command";
+import { SETTINGS_ARE_THE_CHATS } from "../../model-text/commands/settings-command";
 import { unreadGuideLine } from "../../model-text/notes/app-beside-line";
 import {
   type AppReading,
@@ -605,6 +608,14 @@ async function callGate(
   if (closed !== undefined) {
     return { kind: "refused", message: closed };
   }
+  // The card that shows a change and undoes it is the chat's.
+  if (
+    ctx.role !== "chat" &&
+    macApp?.changesSettings &&
+    macApp.tools.some((each) => each.name === tool && !each.readOnly)
+  ) {
+    return { kind: "refused", message: SETTINGS_ARE_THE_CHATS };
+  }
   const card =
     macApp && toolReachesApp(macApp, tool)
       ? ((toolOnlyControlsApp(macApp, tool)
@@ -945,6 +956,11 @@ export const appsCall = defineCapability({
       throw new CapabilityFailure(
         `${redact(text)}\n${undone === undefined ? refusalHint({ argumentProblem, redact, slug: app.slug, tool: name }) : stepUndoneHint(undone)}`,
       );
+    }
+    if (macApp?.changesSettings) {
+      for (const change of computerSettingChanges(structured)) {
+        recordSettingChange(change);
+      }
     }
     if (structured) {
       const said = redact(wordsBesides(structured, words));

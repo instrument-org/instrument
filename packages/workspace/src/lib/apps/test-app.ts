@@ -256,7 +256,9 @@ export async function runAppTest({
   if (macApp !== undefined && (await macAppStatus(macApp)) === "denied") {
     checks.push({
       name: "macos",
-      ...failure(`macOS is keeping ${APP_NAME} out of ${macApp.name}.`),
+      ...failure(
+        `macOS is keeping ${APP_NAME} out of ${macApp.macosName ?? macApp.name}.`,
+      ),
     });
     return finish(report());
   }

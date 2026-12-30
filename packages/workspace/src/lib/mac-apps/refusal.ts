@@ -16,6 +16,8 @@ const MacosRefusalSchema = z.object({
   automation: z.literal(true).optional(),
   /** The app macOS refused, by its bundle id. */
   bundleId: z.string().min(1),
+  /** The app's name, where it is another than the one whose tool was called. */
+  name: z.string().min(1).optional(),
   /**
    * The folder macOS refused, for an app whose files are read in place of
    * the app: the person opens it from a card for the folder.

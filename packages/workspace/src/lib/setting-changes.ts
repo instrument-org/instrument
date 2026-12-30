@@ -1,7 +1,13 @@
 import { APP_NAME_SLUG } from "@instrument-org/shared";
+import { omit } from "radashi";
 
 import { type DeviceId } from "../schemas/device-id";
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
+import {
+  computerSettingValues,
+  isComputerSetting,
+  undoComputerSettings,
+} from "./computer-settings/host";
 import { type AppSetting, type AppSettings } from "./app-settings";
 import { thisDevice } from "./chat/asks";
 import { type PreferenceReads } from "./settings/preference-reads";
@@ -33,9 +39,18 @@ export function recordSettingChange(change: SettingChange): void {
     return;
   }
   const first = changes.get(change.id);
-  const before =
-    first?.after.value === change.before.value ? first.before : change.before;
-  changes.set(change.id, { ...change, before });
+  // One that goes on from the turn's first change goes back past both, where
+  // the first can.
+  changes.set(
+    change.id,
+    first?.after.value === change.before.value
+      ? {
+          ...omit(change, ["undoable"]),
+          before: first.before,
+          ...(first.undoable === false && { undoable: false }),
+        }
+      : change,
+  );
 }
 
 /** What the turn's commands set, less what ended where it began. Ends the tracking. */
@@ -99,6 +114,26 @@ export function canSetBackHere(
 }
 
 /**
+ * What each setting holds now, by id: every one of the app's and the
+ * workspace's own, and of `ids` the ones that are this computer's, which are
+ * read only when asked for.
+ */
+export async function settingValues(
+  preferences: Pick<PreferenceReads, "appSettings">,
+  ids: readonly string[],
+): Promise<Map<string, string>> {
+  const [own, computer] = await Promise.all([
+    appSettings(preferences).list(),
+    // A computer that can't say what it holds offers no Undo.
+    computerSettingValues(ids).catch(() => new Map<string, string>()),
+  ]);
+  return new Map([
+    ...own.map((each) => [each.id, each.value.value] as const),
+    ...computer,
+  ]);
+}
+
+/**
  * Sets each setting back to what it held before, skipping one that no longer
  * holds what the change set: the person has changed it since, and theirs
  * stands. Answers how many went back.
@@ -113,14 +148,18 @@ export async function undoSettingChanges(
   undoneChanges: SettingChange[];
 }> {
   const settings = appSettings(preferences);
-  const now = new Map(
-    (await settings.list()).map((each) => [each.id, each.value.value]),
+  const now = await settingValues(
+    preferences,
+    changes.map(({ id }) => id),
   );
-  const undoneChanges: SettingChange[] = [];
-  for (const change of changes) {
-    if (now.get(change.id) !== change.after.value) {
-      continue;
-    }
+  const standing = changes.filter(
+    (change) =>
+      change.undoable !== false && now.get(change.id) === change.after.value,
+  );
+  const undoneChanges = await undoComputerSettings(
+    standing.filter(({ id }) => isComputerSetting(id)),
+  );
+  for (const change of standing.filter(({ id }) => !isComputerSetting(id))) {
     try {
       await settings.set(change.id, change.before.value);
       undoneChanges.push(change);

@@ -13,7 +13,7 @@ const closingLine = (app: MacAppDefinition) =>
 /**
  * A Mac app's guide, from its tools' own descriptions: what it is for, how a
  * tool is called, each tool with the arguments it takes (`?` for one that
- * may be left out), and what exit code 2 means.
+ * may be left out), and, on a Mac, what exit code 2 means.
  */
 export function macAppGuide(app: MacAppDefinition, slug: string): string {
   const tools = app.tools.map((tool) => {
@@ -26,8 +26,16 @@ export function macAppGuide(app: MacAppDefinition, slug: string): string {
     app.about,
     `${callLine(slug)}, and \`${APP_COMMAND.name} tool ${slug} <tool>\` shows the JSON it takes.`,
     tools.join("\n"),
-    `An item's \`link\`, when it has one, opens it in ${app.name}; when the person would want to open the item, put the link in a Markdown link in your reply.`,
-    `${closingLine(app)} Exit code 2 means macOS keeps ${APP_NAME} out of ${app.name}: the person now sees a card ${ABOVE_REPLY_BOX} that lets them change it, and their answer wakes you, so stop there.`,
+    ...(app.changesSettings
+      ? []
+      : [
+          `An item's \`link\`, when it has one, opens it in ${app.name}; when the person would want to open the item, put the link in a Markdown link in your reply.`,
+        ]),
+    ...(app.platform === undefined
+      ? [
+          `${closingLine(app)} Exit code 2 means macOS keeps ${APP_NAME} out of ${app.name}: the person now sees a card ${ABOVE_REPLY_BOX} that lets them change it, and their answer wakes you, so stop there.`,
+        ]
+      : []),
   ].join("\n\n");
 }
 

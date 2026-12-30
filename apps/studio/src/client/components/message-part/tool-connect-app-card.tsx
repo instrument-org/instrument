@@ -19,7 +19,7 @@ import {
   ConnectControls,
   CHOOSE_FOLDER_COPY,
   localServerLine,
-  macAppAccessLine,
+  bundledAppLine,
   useUnlistedPackageLine,
 } from "@/client/components/window/connect-controls";
 import { WindowContext } from "@/client/components/window/context";
@@ -770,9 +770,9 @@ function ConnectRow({
         ? CHOOSE_FOLDER_COPY
         : server?.bundled
           ? // macOS asks once, so a failed row's own line says where to turn it on.
-            status === "failed" || !server.asksMacos
+            status === "failed"
             ? undefined
-            : macAppAccessLine(row.name)
+            : bundledAppLine(row.name, server.asksMacos)
           : [
               ...(row.runs === undefined || runs === row.runs
                 ? []

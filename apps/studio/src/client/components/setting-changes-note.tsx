@@ -72,7 +72,10 @@ export function SettingChangesNote({
   // the undo itself checks again.
   const standing =
     !!values &&
-    changes.some((change) => values[change.id] === change.after.value);
+    changes.some(
+      (change) =>
+        change.undoable !== false && values[change.id] === change.after.value,
+    );
   const elsewhere = values === null ? " on another computer" : "";
   const shown = expanded ? changes : changes.slice(0, SHOWN_ROWS);
 

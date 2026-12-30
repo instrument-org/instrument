@@ -14,6 +14,7 @@ import { nodeBuildEnvFor, uvBuildEnvFor } from "../../tool-isolation-env";
 import { shellPathReady } from "../../login-shell-path";
 import { programEnv, programSearchPath } from "../../program-search-path";
 import { workspacePlaces } from "../../workspace-places";
+import { STAY_AWAKE_FILE_ENV } from "../../computer-settings/stay-awake";
 import { macAppNamed } from "../../mac-apps/bundled-apps";
 import { appBundleProgram } from "../app-bundle";
 import { appProgramPath } from "../app-program";
@@ -137,14 +138,15 @@ export async function prepareLocalServer({
  * server, with the helper's path where the build carries it. None for a
  * server this build or this computer lacks.
  */
-function bundledLaunch(
-  manifest: LocalMcpAppManifest,
+export function bundledLaunch(
+  manifest: Pick<LocalMcpAppManifest, "package">,
 ): Result<LocalServerLaunch, string> {
   const app = macAppNamed(manifest.package);
   const { macAppsServer, macHelperBinPath, nodeExecEnv } = workspacePlaces();
   if (
     app === undefined ||
     macAppsServer === undefined ||
+    macAppsServer.platform !== app.platform ||
     (app.through === "helper" && macHelperBinPath === undefined)
   ) {
     return err(
@@ -159,6 +161,12 @@ function bundledLaunch(
       ...nodeExecEnv,
       ...(searchPath ? { PATH: searchPath } : {}),
       ...(macHelperBinPath && { INSTRUMENT_MAC_HELPER: macHelperBinPath }),
+      ...(app.changesSettings && {
+        [STAY_AWAKE_FILE_ENV]: path.join(
+          workspaceMachineDir(),
+          WORKSPACE_MACHINE_ENTRIES.stayAwake,
+        ),
+      }),
     },
   });
 }

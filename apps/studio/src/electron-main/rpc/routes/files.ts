@@ -11,6 +11,7 @@ import {
 } from "@/electron-main/lib/file-journal";
 import { logger } from "@/electron-main/lib/electron-logger";
 import { recordPersonAction } from "@/electron-main/lib/actions";
+import { copyFinderDetails } from "@/electron-main/lib/finder-details";
 import { followMove } from "@/electron-main/lib/follow-move";
 import { followInPermissions } from "@/electron-main/lib/permission-moves";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
@@ -1157,8 +1158,9 @@ async function readWhole(filePath: string) {
 /**
  * Writes a file whole or not at all: into a new file beside it, then renamed
  * over it, so a crash or a full disk mid-write leaves the old text rather
- * than half of the new. The file keeps its permissions, and a link is
- * written through to the file it points at.
+ * than half of the new. The file keeps its permissions and what
+ * {@link copyFinderDetails} copies, and a link is written through to the file
+ * it points at.
  */
 async function writeWhole(filePath: string, content: Uint8Array) {
   const target = await fs.realpath(filePath).catch(() => filePath);
@@ -1173,6 +1175,8 @@ async function writeWhole(filePath: string, content: Uint8Array) {
   try {
     await fs.writeFile(staging, content);
     if (mode !== null) {
+      // Before the permissions, which may not let it be written.
+      await copyFinderDetails(target, staging);
       await fs.chmod(staging, mode);
     }
     const [replaced, by] = await Promise.all([target, staging].map(fileIdAt));

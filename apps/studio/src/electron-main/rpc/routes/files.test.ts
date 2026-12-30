@@ -1,5 +1,6 @@
 import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
 import { call, os, ORPCError } from "@orpc/server";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -1258,3 +1259,37 @@ it("duplicates a folder with its relative links leading into the copy", async ()
 
   expect(await fs.readlink(path.join(copy.path, "latest.md"))).toBe("plan.md");
 });
+
+it.runIf(process.platform === "darwin")(
+  "saves over a file with its Finder tags, comment and creation date, and no other attribute",
+  async () => {
+    const file = path.join(dir, "notes.md");
+    await fs.writeFile(file, "old");
+    const xattr = (...args: string[]) =>
+      execFileSync("/usr/bin/xattr", args, { encoding: "utf8" });
+    const kept = {
+      "com.apple.FinderInfo": `${"00".repeat(9)}0C${"00".repeat(22)}`,
+      "com.apple.metadata:_kMDItemUserTags": "62706C6973743030A0",
+      "com.apple.metadata:kMDItemFinderComment": "62706C697374303051",
+    };
+    for (const [name, value] of Object.entries(kept)) {
+      xattr("-wx", name, value, file);
+    }
+    xattr("-w", "com.apple.quarantine", "0081;0;Test;", file);
+    const made = new Date("2020-01-02T03:04:05.000Z");
+    await fs.utimes(file, made, made);
+    await fs.chmod(file, 0o444);
+
+    await call(files.write, { content: "new", path: file }, options);
+
+    expect(await fs.readFile(file, "utf8")).toBe("new");
+    for (const [name, value] of Object.entries(kept)) {
+      expect(xattr("-px", name, file).replaceAll(/\s/g, "")).toBe(value);
+    }
+    expect(xattr(file)).not.toContain("com.apple.quarantine");
+    const stats = await fs.stat(file);
+    expect(stats.birthtime).toEqual(made);
+    expect(stats.mtimeMs).toBeGreaterThan(made.getTime() + 1000);
+    expect(stats.mode & 0o777).toBe(0o444);
+  },
+);

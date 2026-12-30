@@ -1,4 +1,5 @@
 import { watch as fsWatch } from "node:fs";
+import { isAbsolute, relative, sep } from "node:path";
 import { type Worker, type WorkerOptions } from "node:worker_threads";
 
 import type { ToWatcherWorker, WatcherError, WatcherNote } from "./protocol";
@@ -28,9 +29,13 @@ type WatchOptions = {
 };
 
 let factory: WatcherWorkerFactory | undefined;
-/** The worker while it runs, with the watches open in it by id. */
+/** The worker while it runs, with the watches open in it and what waits for it to settle, by id. */
 let running:
-  | { watchers: Map<number, WorkerWatcher>; worker: Worker }
+  | {
+      settling: Map<number, () => void>;
+      watchers: Map<number, WorkerWatcher>;
+      worker: Worker;
+    }
   | undefined;
 /**
  * How many times the worker is started again after it stopped on its own (or
@@ -74,7 +79,7 @@ export function setWatcherWorkerFactory(
   running = undefined;
   if (stopping) {
     void stopping.worker.terminate();
-    endAll(stopping.watchers, "The watcher worker was replaced");
+    endAll(stopping, "The watcher worker was replaced");
   }
 }
 
@@ -134,6 +139,45 @@ export function watch(
   return watcher;
 }
 
+/**
+ * Ends every watch the worker has of `folder` or anything in it, each with
+ * an `error`, and resolves once the system has let go of them. Windows
+ * refuses to move or delete a folder while a folder inside it is watched. A
+ * caller that sets a failed watch up again may open it once more, so what
+ * needs the folder let go of acts as this resolves.
+ */
+export async function releaseWatchesIn(folder: string): Promise<void> {
+  const worker = running;
+  if (!worker) {
+    return;
+  }
+  const inFolder = [...worker.watchers.values()].filter((watcher) =>
+    isAtOrIn(folder, watcher.path),
+  );
+  for (const watcher of inFolder) {
+    // One an earlier one's listener closed is gone from the list by now.
+    if (worker.watchers.delete(watcher.id)) {
+      send(worker, { id: watcher.id, t: "close" });
+      watcher.end(new Error("Closed for its folder to be moved or deleted"));
+    }
+  }
+  keepAliveAsNeeded(worker);
+  // Asked with none to end as well: one just closed may still be open there.
+  await new Promise<void>((resolve) => {
+    const id = nextId++;
+    worker.settling.set(id, resolve);
+    send(worker, { id, t: "settle" });
+  });
+}
+
+/** Whether `path` is `folder` or inside it, as the two are spelled. */
+function isAtOrIn(folder: string, path: string): boolean {
+  const within = relative(folder, path);
+  return (
+    within !== ".." && !within.startsWith(`..${sep}`) && !isAbsolute(within)
+  );
+}
+
 class WorkerWatcher implements Watcher {
   readonly id: number;
   readonly path: string;
@@ -173,7 +217,7 @@ class WorkerWatcher implements Watcher {
   }
 
   /** What the worker said of this watch. Nothing reaches a closed one. */
-  heard(note: WatcherNote): void {
+  heard(note: Exclude<WatcherNote, { t: "settled" }>): void {
     if (!this.#open) {
       return;
     }
@@ -237,13 +281,22 @@ function runningWorker(
     stopped(error);
     throw new Error("The watcher worker could not start", { cause: error });
   }
-  const started = { watchers: new Map<number, WorkerWatcher>(), worker };
+  const started = {
+    settling: new Map<number, () => void>(),
+    watchers: new Map<number, WorkerWatcher>(),
+    worker,
+  };
   running = started;
   // Until a watch that keeps the process alive opens.
   worker.unref();
   worker.on("message", (notes: WatcherNote[]) => {
     let ended = false;
     for (const note of notes) {
+      if (note.t === "settled") {
+        started.settling.get(note.id)?.();
+        started.settling.delete(note.id);
+        continue;
+      }
       const watcher = started.watchers.get(note.id);
       if (note.t === "error") {
         ended = started.watchers.delete(note.id) || ended;
@@ -268,7 +321,7 @@ function runningWorker(
     }
     running = undefined;
     stopped(threw ?? new Error(`The watcher worker exited with code ${code}`));
-    endAll(started.watchers, "The watcher worker stopped");
+    endAll(started, "The watcher worker stopped");
   });
   return started;
 }
@@ -291,7 +344,15 @@ function stopped(cause: unknown): void {
   console.warn(workerGone);
 }
 
-function endAll(watchers: Map<number, WorkerWatcher>, message: string): void {
+/** Ends what a worker that is gone had open, and what waited on it. */
+function endAll(
+  { settling, watchers }: NonNullable<typeof running>,
+  message: string,
+): void {
+  for (const resolve of settling.values()) {
+    resolve();
+  }
+  settling.clear();
   const ending = [...watchers.values()];
   watchers.clear();
   for (const watcher of ending) {

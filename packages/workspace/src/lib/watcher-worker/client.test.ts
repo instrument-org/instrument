@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   MOST_WATCHER_WORKER_RESTARTS,
+  releaseWatchesIn,
   setWatcherWorkerFactory,
   watch,
   type WatcherWorkerFactory,
@@ -269,6 +270,50 @@ describe("watch with a watcher worker", () => {
       warn.mockRestore();
     },
   );
+
+  it("ends the watches of a folder and what is in it, and leaves the others", async () => {
+    setWatcherWorkerFactory(startWorker);
+    const inside = path.join(dir, "work", "site");
+    const beside = path.join(dir, "work-2");
+    fs.mkdirSync(inside, { recursive: true });
+    fs.mkdirSync(beside);
+    const ended: string[] = [];
+    const heard: (null | string)[] = [];
+    for (const folder of [path.dirname(inside), inside, beside]) {
+      watch(folder, (_event, filename) => {
+        if (folder === beside) {
+          heard.push(filename);
+        }
+      }).on("error", () => {
+        ended.push(path.relative(dir, folder));
+      });
+    }
+
+    await releaseWatchesIn(path.dirname(inside));
+
+    expect(ended).toEqual(["work", path.join("work", "site")]);
+    await vi.waitFor(() => {
+      fs.writeFileSync(path.join(beside, "notes.txt"), String(Date.now()));
+      expect(heard).toContain("notes.txt");
+    }, WAIT);
+  });
+
+  it("stops waiting for watches to close when the worker stops", async () => {
+    // A worker that ends when asked to settle.
+    setWatcherWorkerFactory(
+      (options) =>
+        new Worker(
+          `require("node:worker_threads").parentPort.on("message", ({ t }) => {
+            if (t === "settle") process.exit(1);
+          });`,
+          { ...options, eval: true },
+        ),
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    watch(dir, () => undefined).on("error", () => undefined);
+    await expect(releaseWatchesIn(dir)).resolves.toBeUndefined();
+    warn.mockRestore();
+  });
 
   it("lets the process end while its only watch is not persistent", async () => {
     const client = pathToFileURL(path.join(import.meta.dirname, "client.ts"));

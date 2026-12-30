@@ -38,6 +38,10 @@ if (port) {
       watcher?.close();
       return;
     }
+    if (message.t === "settle") {
+      note({ id: message.id, t: "settled" });
+      return;
+    }
     const { id, path, recursive } = message;
     try {
       const watcher = fs.watch(path, { recursive }, (event, filename) => {

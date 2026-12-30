@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { Worker } from "node:worker_threads";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { type ChatId } from "../schemas/chat-id";
 import { type SessionMessage } from "../schemas/session/message";
@@ -8,6 +9,7 @@ import { StoreId } from "../schemas/store-id";
 import { chatFor } from "../test/helpers/chat-record";
 import { ChatWrites } from "./chat-writes";
 import { workDir, workFoldersRoot } from "./work-dir";
+import { setWatcherWorkerFactory, watch } from "./watcher-worker/client";
 import { type WorkspaceTrash } from "./workspace-trash";
 import {
   listWorkingFiles,
@@ -51,6 +53,7 @@ beforeAll(() => {
 
 afterEach(() => {
   running.clear();
+  setWatcherWorkerFactory(undefined);
 });
 
 /** A Trash that keeps what it is given under an id, and puts it back where it was. */
@@ -231,6 +234,51 @@ describe("trashWorkingFiles", () => {
     ]);
     expect(fs.readFileSync(versions, "utf8")).toBe("earlier");
   });
+
+  // Only Windows refuses to move a folder with a watched one in it.
+  it.runIf(process.platform === "win32")(
+    "moves and puts back a folder whose own folders Files is watching",
+    async () => {
+      setWatcherWorkerFactory(
+        (options) =>
+          new Worker(
+            new URL("watcher-worker/worker.ts", import.meta.url),
+            options,
+          ),
+      );
+      const watchUntilHeard = async (folder: string) => {
+        const heard = vi.fn();
+        watch(folder, heard).on("error", () => undefined);
+        await vi.waitFor(
+          () => {
+            fs.writeFileSync(path.join(folder, "a.md"), String(Date.now()));
+            expect(heard).toHaveBeenCalled();
+          },
+          { timeout: 10_000 },
+        );
+      };
+      const trash = undoableTrash();
+      const chatId = await chatWith("Watched", {
+        "Versions/old/a.md": "earlier",
+        "site/a.md": "x",
+      });
+      await watchUntilHeard(path.join(workDir(chatId), "site"));
+
+      const trashed = await trashWorkingFiles({ chatId, trash, workspace });
+
+      const putBack = trashed._unsafeUnwrap().putBack ?? "";
+      expect(fs.readdirSync(workDir(chatId))).toEqual(["Versions"]);
+
+      await watchUntilHeard(path.join(workDir(chatId), "Versions", "old"));
+      await putBackWorkingFiles({ chatId, putBack, trash, workspace });
+
+      expect(fs.readdirSync(workDir(chatId)).toSorted()).toEqual([
+        "Versions",
+        "site",
+      ]);
+    },
+    30_000,
+  );
 
   it("refuses while the chat is working and leaves its files", async () => {
     const chatId = await chatWith("Busy", { "draft.md": "x" });

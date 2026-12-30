@@ -175,6 +175,7 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { BUILDS_AT_ONCE, holdSlot } from "../../../../scripts/check-slot.ts";
 import { DEV_INSTANCE_COLORS } from "../../../../apps/studio/src/shared/dev-instance-colors.ts";
 import { SETUP_STEPS } from "../../../../apps/studio/src/shared/setup.ts";
 import { registerStub } from "./drive/model-stub.mjs";
@@ -2038,6 +2039,12 @@ async function cmdBoot(
   const builtDir = built
     ? assembleBuilt(built, builtCopyDir())
     : undefined;
+  // The dev server builds the app as it starts, so a boot takes the turn a
+  // build does (scripts/build-turn.ts), and gives it back once the app is up
+  // from that build or this command ends.
+  const releaseBuildTurn = builtDir
+    ? undefined
+    : await holdSlot("builds", BUILDS_AT_ONCE, 300);
   const child = spawn(
     builtDir ? electronBinary() : process.execPath,
     builtDir
@@ -2166,6 +2173,7 @@ async function cmdBoot(
       fail(`Studio exited during startup. See ${logFile}`);
     }
     if (await isPortLive(port)) {
+      releaseBuildTurn?.();
       try {
         const cdp = await openCdp(`http://127.0.0.1:${port}`);
         try {

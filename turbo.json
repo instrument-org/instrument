@@ -6,6 +6,7 @@
   "concurrency": "4",
   "globalEnv": ["INSTRUMENT_BASH_WORKER"],
   "globalPassThroughEnv": [
+    "CHECK_SLOT_COUNTED",
     "GOMAXPROCS",
     "INSTRUMENT_EVAL_HOME",
     "PSModuleAnalysisCachePath",

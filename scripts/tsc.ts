@@ -4,9 +4,8 @@
 //
 //   node ../../scripts/tsc.ts --noEmit
 //
-// The slots come from this checkout's agent-hooks, or the primary checkout's
-// for a worktree that has not installed since. With neither, tsc runs without
-// a slot.
+// A check also takes one of the places tests, type checks and builds share.
+// With no agent-hooks installed, tsc runs without a slot.
 import { spawnSync } from "node:child_process";
 
 import { findCheckSlot } from "./check-slot.ts";

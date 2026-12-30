@@ -15,14 +15,13 @@
 // CI set, which covers landings and the end-of-turn checks, bounded by slots of
 // their own.
 //
-// The turn is held by a check-slot.mjs (@instrument-org/agent-hooks) that ends
-// when this process does, however it ends, since its stdin closes then. With no
-// check-slot.mjs installed, or no turn after TEST_TURN_WAIT_SECONDS, the tests
-// run without one.
-import { spawn } from "node:child_process";
+// A turn also takes one of the places tests, type checks and builds share
+// (check-slot.mjs in @instrument-org/agent-hooks). With no check-slot.mjs
+// installed, or no turn after TEST_TURN_WAIT_SECONDS, the tests run without
+// one.
 import type { TestProject } from "vitest/node";
 
-import { findCheckSlot } from "./check-slot.ts";
+import { holdSlot } from "./check-slot.ts";
 import { checkSlotsDir, waitForLanding } from "./wait-for-landing.ts";
 
 const TURNS = 3;
@@ -67,37 +66,8 @@ export default async function takeTestTurn({ vitest }: TestProject) {
       maxWaitMs: LANDING_WAIT_SECONDS * 1000,
     });
   }
-  const checkSlot = findCheckSlot();
-  if (!checkSlot) {
-    return;
-  }
-  const holder = spawn(
-    process.execPath,
-    [
-      checkSlot,
-      "tests",
-      String(TURNS),
-      process.execPath,
-      "-e",
-      "console.log('held'); process.stdin.resume()",
-    ],
-    {
-      env: { ...process.env, CHECK_SLOT_WAIT_SECONDS: WAIT_SECONDS },
-      stdio: ["pipe", "pipe", "inherit"],
-    },
-  );
-  await new Promise<void>((resolve) => {
-    holder.stdout.once("data", () => {
-      resolve();
-    });
-    holder.once("error", () => {
-      resolve();
-    });
-    holder.once("exit", () => {
-      resolve();
-    });
-  });
-  return () => {
-    holder.stdin.end();
-  };
+  const release = await holdSlot("tests", TURNS, WAIT_SECONDS);
+  // What the tests start is counted with them.
+  process.env.CHECK_SLOT_COUNTED = "1";
+  return release;
 }

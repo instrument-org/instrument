@@ -53,6 +53,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [What the sidebar's question tells us](feedback-question-answers.md): open · Check after: 2027-01-25, once a release with the question has been out for a few weeks · Last checked: never
 - [Whether agents choose from a closed select's folded options as well as from option lines](folded-select-options.md): closed 2026-12-22: agents choose from the folded line and rarely look for more · Check after: 2026-12-15, or at the next agent-browser upgrade · Last checked...
 - [How often drawing falls back to software, and what ends the GPU process](gpu-fallbacks.md): open · Check after: 2027-01-11, once a build that records causes has been out for two weeks · Last checked: never
+- [Whether one limit on tests, type checks and builds speeds them up](heavy-work-limit.md): open · Check after: 2027-01-08, after a week of many sessions working at once · Last checked: never
 - [What the workspace process's calls cost main](host-calls-on-main.md): open · Check after: 2027-01-12, or once a beta with the workspace process has run on the team's computers for a week · Last checked: never
 - [Whether the bundled jq and sqlite3 need newer releases](jq-sqlite-security-releases.md): open · Check after: 2027-03-15 · Last checked: 2026-12-23
 - [Keys that go nowhere](keys-that-go-nowhere.md): open · Check after: 2027-01-05, or the next report of keys that stop working · Last checked: 2026-12-15

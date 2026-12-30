@@ -329,8 +329,9 @@ describe("markdown code block", () => {
 
     await expand.click();
 
+    // The height eases open, so the block fits its code once that ends.
+    await expect.poll(() => pre.scrollHeight - pre.clientHeight).toBe(0);
     expect(pre.getBoundingClientRect().height).toBeGreaterThan(capped);
-    expect(pre.scrollHeight).toBe(pre.clientHeight);
   });
 
   // While the transcript's scroller follows the live end, any growth re-pins it

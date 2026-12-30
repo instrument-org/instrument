@@ -1,6 +1,6 @@
 # Plan: find a file anywhere on the computer by name, for the person and the agent
 
-Status: open. Built: steps 1 and 2, for Files only. Step 3 was tried and set aside (below); the rest is not started.
+Status: done. Steps 1 and 2 are built, for Files on a Mac. Step 4's command was not needed: `mdfind` runs in the agent's shell and lists only what its sandbox may read (`f32d8cf218`), and the agent is told to use it to find a file by its contents or details. Step 3, files in the command menu, was tried and set aside (`b4886723d0`). Windows Search was not built, and Linux was left without a whole-computer search: Files walks the folders there.
 
 ## What we want
 

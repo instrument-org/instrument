@@ -1,6 +1,6 @@
 # Extracting zips in the app
 
-Status: open. Accepted: extraction runs in the app with a bundled 7-Zip, the one extractor on all three platforms, and the agent's shell has it as `7z`. Built (`extract-archive.ts`, `use-zip-extractions.ts`, the archive viewer's Extract, `download-7zip.ts`, the agent's `7z` in `shell-commands/seven-zip.ts`), checked on macOS. Left: checking both on the Windows and Linux test hosts, and a signed Windows build's `7z.exe` and `7z.dll`.
+Status: open. Built and shipped since 3.1.0 (`5fe37f0e99`, `5874df0243`), checked by hand on macOS only; the extraction tests also run on Linux in CI. Every signed Windows release checks that `7z.exe` and `7z.dll` are validly signed (`velopack-pack.ts`). Left: one pass on the Windows test host with an installed release (a zip with non-English names, Extract, Cancel, the agent's `7z`), and one double-click on the Linux host.
 
 ## Problem
 

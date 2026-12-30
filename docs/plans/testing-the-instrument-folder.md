@@ -1,6 +1,6 @@
 # Testing the Instrument folder
 
-Status: open. Under way. Section 1 (the migration rehearsal) was built and passed, and is removed with the migration it ran. Section 2 passes all eight steps on Windows; Linux has the migration and renames checked and waits on credentials for live turns; the Mac pass is not recorded. Section 3 (two computers) is not started. Section 4's eval cases were updated for the chat's own folder (`1d61e95f7`, `10cf632fa`); no run is recorded here. Written 2026-10-16, after F1 landed and F3 and F4 began.
+Status: superseded. The visible folder per chat it tests is gone ([chat-records.md](../architecture/chat-records.md)). The migration rehearsal and the Windows pass were done, Linux was done in part, and the Mac pass was never recorded. Section 3 is replaced by the sync simulation (`local-records/simulation`, 4497aeba12) and some runs on two Macs, which left two open findings: [a memory edited on both](../findings/a-memory-edited-on-two-computers-at-once-keeps-one-edit.md) and [a project renamed on both](../findings/a-project-renamed-on-two-computers-at-once-loses-its-folder.md). A star against an archive, a draft typed on both and a Mac offline for a while have no recorded run on real Macs.
 
 What changed is where a person's data lives and what moves it there. The unit tests cover the pieces; they cannot cover a real install's data, a second computer, or an agent actually using a folder. This is what to do before any of it reaches a build.
 

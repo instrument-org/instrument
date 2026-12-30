@@ -1,6 +1,6 @@
 # Plan: app-state scenarios
 
-Status: open. Started. `studio-drive.mjs boot --scenario` and setup's scenarios (`fixtures/scenarios/`) are built, with the setup record, sentinel ChatGPT sign-ins, the folder's place and `--account`; the account states through the local API (step 2's account half) and the contact sheet (step 4) are not.
+Status: done. `studio-drive.mjs boot --scenario` and its first scenarios (`fixtures/scenarios/`) landed in `17f2af05cb`, and more have been added since. Account states were built by another route: the platform's `pnpm billing scenario <name>` makes the account and `boot --account <file>` signs in as it (`bc47e8ea44`), with a scenario or without. The scenario file's `account` and `open` keys, app connections written by a scenario, and the contact sheet were not built.
 
 ## Problem
 

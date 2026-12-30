@@ -1,6 +1,6 @@
 # Auto mode
 
-Status: open. Design only, nothing scheduled. Written 2026-10-15 so the measurements outlive the sessions that made them. No part of this is approved for implementation; the shape of the product decision sits with the founders.
+Status: dropped. No gate was built: no rule list and no model in front of tool calls. "Use folders without asking" in Settings › Permissions (`27efeba903`) shipped without one; it covers every chat at once, and still asks for the passwords place and before a change where no folder rule applies. What a person hands to a chat is read-only to the agent, so the attachments case below is closed. Two browser pieces need no classifier and are still open: naming the controls that left a page, where only their handles are listed, and keeping each handle's name so a later click can be read. Kept for its measurements, taken on `clef` and `clef-flash`, which need repeating on Jev, the model that answers in their place.
 
 Auto mode is a chat that stops asking. Today a chat asks before it reaches a folder it has no grant for, and the person answers once per folder. Auto mode would grant the folders up front and put something else in the way of the few actions the person would not have wanted: a rule where a rule can decide, a model where only judgment can.
 

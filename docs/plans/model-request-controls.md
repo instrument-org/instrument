@@ -1,6 +1,6 @@
 # Model request controls
 
-Status: open. Phases 1 and 3 built; the level no longer lives on the task. `63170dd53` put `reasoningEffort` in a task's `settings.json`; `a6dd21f9f` took it out of the chat again, since nothing in the app ever set it. Every request asks for its model's catalog default (`catalogEffort`) unless the process pins one through `WorkspaceConfig.reasoningEffort`, which only an eval's `--effort` sets, and a task's Effort chip shows that catalog default. Title generation asks for low. Nothing a user touches names a level: phase 2 (what a direct provider key is still waiting on) and phase 4 (the picker control) have not started, and where a chosen level would be stored is open again.
+Status: done. A chat picks its model's thinking level and Fast from the model picker (`467323ad87`, on every row in `65532bfd54`), and the pick is the chat's setting, keyed by model and connection. Levels come from the provider's own list for a ChatGPT or Claude account and OpenRouter, and from our API for Instrument's models and Anthropic, OpenAI, Google and xAI keys, in place of phase 2's table in the app. A Grok account offers no levels. Verbosity (phase 5) was not built.
 
 ## Problem
 

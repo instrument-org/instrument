@@ -1,6 +1,6 @@
 # Plan: radashi → es-toolkit migration (Instrument monorepo)
 
-Status: open. Planned, not started (checked 2026-10-29: radashi is imported in 148 files, es-toolkit in none). Land it late in a quiet stretch to avoid a stale/conflict-heavy diff.
+Status: dropped. Nothing migrated: radashi stays the house library (`AGENTS.md`), imported in 336 files when this was dropped, and it was behind none of the fixes in [the root-cause review](../findings/root-causes-of-three-weeks-of-fixes.md). Its `debounce` turns off for good on `cancel()`, and later calls run at once, so code that goes on using a debounce after canceling it needs its own timer.
 
 ---
 

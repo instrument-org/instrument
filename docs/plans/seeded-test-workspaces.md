@@ -1,6 +1,6 @@
 # Plan: seeded, disposable workspaces for driving and testing Studio
 
-Status: open. Corpus (`fixtures/workspaces/`), seeder (`pnpm workspace:seed`), recorder and `studio-drive --workspace` wiring landed, on the 2.0 chat layout. CI (step 4) is the remaining step; no workflow under `.github/` seeds or drives a workspace yet (checked 2026-10-29).
+Status: done. The corpus (`fixtures/workspaces/`), seeder (`pnpm workspace:seed`), recorder and `studio-drive --workspace` landed. Step 4 was met another way: the packaged smoke test drives files, a page and a chat with a stand-in model on every release (`0cc8c18443`), and `seeded-workspaces.test.ts` reads every fixture back in CI. No workflow drives the app on a seeded fixture.
 
 Context for why this is wanted: [driving-studio-for-ui-capture.md](../findings/driving-studio-for-ui-capture.md) lists ambient workspace state as the last unaddressed source of flakiness in scripted runs. Adjacent and worth reading before starting, because both move where task data lives: [user-chosen-working-folder.md](user-chosen-working-folder.md) and [conversation-storage.md](conversation-storage.md).
 

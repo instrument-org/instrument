@@ -65,4 +65,4 @@ Hermes Agent gets the same result with a review that runs after the turn in a se
 
 ## Removed
 
-By 2026-12-11 the note had stopped working on Haiku 5.5. With it on every turn that qualified, `skill-save-bank-export` and `site-recipe-unprompted` saved 1 of 6 times; with it off, 0 of 6, three runs each. What it still did was make the agent tell the user it had nothing to save. `SKILL_NOTE` is gone. What a chat should keep is left to a pass that runs on a cadence over a project's or the whole app's chats ([memory](../plans/memory.md#next)), not to a nudge mid-turn or a call after each turn.
+By 2026-12-11 the note had stopped working on Haiku 5.5. With it on every turn that qualified, `skill-save-bank-export` and `site-recipe-unprompted` saved 1 of 6 times; with it off, 0 of 6, three runs each. What it still did was make the agent tell the user it had nothing to save. `SKILL_NOTE` is gone. What a chat should keep is left to a pass that runs on a cadence over a project's or the whole app's chats ([plan](../plans/memory-background-pass.md)), not to a nudge mid-turn or a call after each turn.

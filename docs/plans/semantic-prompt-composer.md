@@ -1,6 +1,6 @@
 # Plan: semantic prompt composer
 
-Status: open. Landed for skills and apps, deferred for the rest. The composer is ProseMirror (`prompt-editor.tsx`): skill references are inline chips while editing, render as the same token in the sent message (`SkillMentionText`), and serialize to plain text on submit; apps offered by the slash menu are chips too (`14d34cd39`), serialized as an `instrument://app/<slug>` Markdown link (`lib/app-mention.ts`) that the transcript draws as the same chip; attachment chips stayed outside the document as planned. Not built: chips for file, folder, and task references. Revisit when another first-class reference type needs one.
+Status: done. The composer is ProseMirror (`prompt-editor.tsx`), with inline chips for skills, apps and projects (`14d34cd39`, `d1447bd09e`), tokens for long addresses and quoted paths (`0279b8884b`, `a92d3178e3`) and for long pastes (`0e8881768f`), and matching tokens in the sent message; a property test checks that each reads back from its text (`8d37c19157`). Attached files stayed outside the document as planned. Chips for files, folders and tasks were not built: @ for open tabs, recent files and past chats was turned down in `d1447bd09e`, and would need a plan of its own.
 
 ---
 

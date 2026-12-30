@@ -1,6 +1,6 @@
 # Plan: the agent can ask for the person's approximate location
 
-Status: open. The app side is built; the API's `GET /location` is not deployed.
+Status: done. The app side landed in `216cd03c5`, with evals in `23aceef62`, and the API's `GET /location` is live in production. Native OS location was left out on purpose.
 
 The agent knows the computer's time zone and nothing finer, so "plan a weekend somewhere I've never been" gets a random place. Native location services are impractical outside the App Store, so the place comes from an IP lookup through the platform API, behind a permission the person answers in the chat.
 

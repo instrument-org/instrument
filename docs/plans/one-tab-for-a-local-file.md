@@ -1,6 +1,6 @@
 # Plan: one tab for a local file
 
-Status: open. Steps 1 to 5 built and checked in the app through the agent's own commands; not yet run with a real model, and the agent-working overlay does not yet show over a file tab's page.
+Status: done. Steps 1 to 5 are built, and the agent-working overlay, the wait banner and the tab strip's working mark follow a file tab's page (`269f7c4ddf`; not yet looked at in the running app). When a file tab's page is replaced, only the agent's attached browser session is lost ([finding](../findings/a-file-tabs-new-page-loses-what-was-kept-by-page.md)).
 
 A local HTML file is one tab, the way a browser has one tab at a `file://` address: the person views it, the agent drives it, and both act on the same page. Today the same file can be two kinds of tab: a file tab, whose page the viewer draws from a guest in a hidden group (`hostGroupOf`, `useHostedPage`), and a page tab on the `file://` address, which `agent-browser open`, a link opened in a new tab, or a bookmark makes. The agent can drive only the second, so a chat that shows a page with `instrument window show` and checks it with `agent-browser` makes two tabs of one file, and its checks run in a tab the person is not looking at.
 

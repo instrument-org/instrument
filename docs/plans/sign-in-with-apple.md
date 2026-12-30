@@ -1,6 +1,6 @@
 # Plan: Sign in with Apple
 
-Status: open. Planned, not started. The API side (provider, route, session records) is its own plan in the platform API repository, `docs/plans/sign-in-with-apple-readiness.md`; this one covers what Studio and a future iPhone app do and what people see.
+Status: open. Not started in Studio or the iPhone app; waits on a decision to submit the iPhone app to the App Store, which requires it together with in-app account deletion. The API records each session's client and provider and each trial's provider identity, but an iPhone sign-in goes through `/auth-desktop` and is recorded as `desktop`. The Apple provider, the renamed route and linking from Settings are not built (the platform API repository's `docs/plans/active/sign-in-with-apple-readiness.md`). The iPhone app signs in with Google through the API.
 
 Studio signs in with Google only, through the browser handoff in [`sign-in-through-the-api.md`](sign-in-through-the-api.md). Adding Apple gives people a sign-in that can keep their email private, and an iPhone app needs it anyway: App Store guideline 4.8 asks any app offering a social login like Google's to also offer one that "allows users to keep their email address private as part of setting up their account", and Sign in with Apple is the one that meets it.
 

@@ -1,6 +1,6 @@
 # An agent pointer in the in-app browser
 
-Status: open. The pointer is built; whether it ships is judged from use, and the checks below that never ran are still owed.
+Status: done. The pointer is built and has shipped since 2.0.1. Device preview was checked in 9c79c97782, and the light crossing the dart was removed in 3f3d57162e because it read as a flicker, so what is said of the light below no longer holds; the float stayed. No check is recorded on Windows, on Linux or in a cross-origin frame.
 
 The in-app browser shows what the agent did to a page only after the fact. A teal dart in the page for as long as the agent works there, moving to each point it clicks, types or scrolls, makes its actions visible as they happen. The person's own OS cursor stays theirs.
 

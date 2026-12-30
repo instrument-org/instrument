@@ -27,83 +27,51 @@ Each entry is the plan's title and the opening of its status.
 
 ### Open
 
-- [What the classic window took with it](after-the-classic-window.md): Open list.
-- [An agent pointer in the in-app browser](agent-browser-cursor.md): The pointer is built;
-- [Cut the harness cost of an agent driving Studio](agent-driving-studio-friction.md): Proposal, largely addressed.
-- [The agent prints for the person](agent-printing.md): Steps 1 to 5 are built on macOS and Windows: `printers print` puts up a print card (page strip, printer, pages, copies and sides set in place, Print, Don’t p...
-- [The app directory, made connectable and drawn well](app-directory-uplift.md): In progress.
-- [App-state scenarios](app-state-scenarios.md): Started.
-- [An app has ways to connect, and a way is a list of steps](app-ways-and-steps.md): Phases 1 and 2 are built, and of 3 and 4 the part a command needs: a `cli` app, its `needs-steps` status, `setUpFromDirectory` taking `token` and `site` as w...
-- [The agent can ask for the person's approximate location](approximate-location.md): The app side is built;
-- [Auto mode](auto-mode.md): Design only, nothing scheduled.
-- [Background shell processes](background-shell-processes.md): Active.
-- [Chrome extensions in the in-app browser, starting with 1Password](browser-extensions-and-1password.md): Phases 1, 3 and 4 are landed and extensions are on for everyone.
-- [Chat records as append-only logs, one per session per device](chat-records.md): Built and landed, but for the two parts named here.
-- [Chat stream turn-model refactor](chat-stream-turn-model-refactor.md): Proposed, not started.
-- [Chats delete by a mark](chats-delete-by-a-mark.md): Steps 1 to 4 are built: Delete Chat writes the mark, Undo takes it back, and once Undo has gone the chat and its work folder are removed for good on every co...
-- [The user chooses where Instrument keeps files](choose-where-instrument-keeps-files.md): The step is built, as setup's first step (`9246172a7`, with the Welcome page before it from `b92123c54`).
-- [Context compaction](context-compaction.md): Phases 0 through 2 built, plus the reactive trigger from phase 4.
-- [Dependency sweep: what upstream has fixed for us](dependency-upgrade-sweep.md): Four passes landed;
-- [Dependency work behind the PR queue](dependency-work-behind-the-pr-queue.md): Items 1 and 2 done, 3 to 5 partly.
-- [Diagnostics that work in the packaged app as they do in development](diagnostics-in-the-packaged-app.md): The first audit pass is done and its findings fixed (below), except a renderer hang's stack, which waits on a packaged build to hang on purpose;
-- [Drive Studio a sequence at a time, not a command at a time](driving-studio-in-batches.md): The session runner landed (`studio-drive.mjs run` over `.agents/skills/studio-chrome-devtools/scripts/studio-app.mjs`), with saved recipes beside it (`sweep-...
-- [Extracting zips in the app](extracting-zips-in-the-app.md): Accepted: extraction runs in the app with a bundled 7-Zip, the one extractor on all three platforms, and the agent's shell has it as `7z`.
-- [Files searches everything under the folder you're in](files-folder-search.md): Built: flat results, Folder column, name and kind matching in the main process, a spinner and a count, folders left out named when nothing is found.
-- [Moving files in the Finder](finder-moving-files.md): Accepted, 2026-10-02: undo-backed drag-to-move.
-- [Move electron-chrome-extensions into the repo](fork-electron-chrome-extensions.md): Steps 1 to 5 are done: the app runs both libraries from `packages/`, and the npm releases and their patches are gone.
-- [Run the transcript scrollbar the full height of the pane](full-height-transcript-scrollbar.md): Proposed, not started: the composer is still a flex sibling below the `MessageScroller` in `task/chat.tsx`.
-- [Grouping a run of tool calls under what it is for](grouped-activities.md): In progress -- the `activity` field, the heading, and collapsing groups are built;
-- [The image model is a setting](image-model-setting.md): Steps 1 to 6 are built: the catalog, the setting and its runtime, the Settings row and picker, which model made it, the composer's Images tab and the newer-v...
+- [The agent prints for the person](agent-printing.md): Built and shipped, on macOS since 3.0.6 and on Windows since 3.0.7: the `printers` commands, the preview and the print card.
+- [An app has ways to connect, and a way is a list of steps](app-ways-and-steps.md): Phases 1, 2 and 6 are built, and so is what phases 3 and 4 need for a command, an app's own server (`mcp-app`), a vendor's package (`mcp-local`) and a Mac ap...
+- [Chats delete by a mark](chats-delete-by-a-mark.md): Steps 1 to 4 are built and shipped in 3.1.19, and the iPhone app writes and reads the same records: Delete Chat writes the mark, Undo takes it back, and once...
+- [The user chooses where Instrument keeps files](choose-where-instrument-keeps-files.md): The step is built, as setup's first step (`9246172a7`, with the Welcome page before it from `b92123c54`), suggesting a new folder in Documents made only on C...
+- [Dependency sweep: what upstream has fixed for us](dependency-upgrade-sweep.md): A running list: four passes landed, and since then Electron moved to 46.0.0-beta.7 (`2ec91d9e5f`) and TypeScript to 7.1 (`36deb3de25`).
+- [Diagnostics that work in the packaged app as they do in development](diagnostics-in-the-packaged-app.md): The first audit pass is done and its findings fixed, and the frame profiler is built behind a developer flag and was read in real use, where the first name t...
+- [Extracting zips in the app](extracting-zips-in-the-app.md): Built and shipped since 3.1.0 (`5fe37f0e99`, `5874df0243`), checked by hand on macOS only;
+- [Moving files in the Finder](finder-moving-files.md): Phases 1 to 5 are built except the pieces named here, with drops on sidebar folders (`6da33260a2`, `4cc33fcba5`) and Favorites added and reordered by drag (`...
 - [Import bookmarks and extensions from another browser](import-from-another-browser.md): The Chromium reader and its bookmark ops are built (`electron-main/browser-import/`), with a developer-mode probe (`debug.browserImportProbe`) that reads eac...
-- [Incremental live transcript updates](incremental-live-transcript-updates.md): Partly overtaken.
-- [Everything visible in the Instrument folder](instrument-folder.md): Built and landed, apart from what is listed below.
-- [Keep a workspace's records on this computer, and copy them to the workspace folder](local-workspace-records.md): Steps 1 to 4 and 6 to 8 are built: the copier runs in a process of its own (`local-records/copier.ts`, started by Studio's `records-copier.ts`, through the `...
-- [Memory: what the conversation keeps about the user](memory.md): Built, first version, global only.
-- [Model request controls](model-request-controls.md): Phases 1 and 3 built;
-- [Word, PowerPoint and Excel files through LibreOffice, fetched on first need](office-documents-with-libreoffice.md): Phases 1, 2, 3 and 5 are built and checked through `run-bash` on an Apple-silicon Mac, an arm64 Ubuntu host, and arm64 and x64 Windows 11 hosts;
-- [The onboarding setup assistant](onboarding-setup-assistant.md): Building.
-- [One app with every way in](one-app-several-ways.md): Built: an app's record can have further ways beside the one it was set up on, a chat picks between them and asks for one it lacks, a key can go to a second a...
-- [One tab for a local file](one-tab-for-a-local-file.md): Steps 1 to 5 built and checked in the app through the agent's own commands;
-- [Plugins](plugins.md): Phase 1 landed under another shape, phase 2 not adopted, phase 3 overtaken, phase 4 not started.
-- [How the agent presents files, data, and artifacts](presentation-syntax.md): The file group is built and measured;
-- [Privacy-first diagnostics and feedback](privacy-first-diagnostics-and-feedback.md): In progress.
-- [Radashi → es-toolkit migration (Instrument monorepo)](radashi-to-es-toolkit-migration.md): Planned, not started (checked 2026-10-29: radashi is imported in 148 files, es-toolkit in none).
-- [Rainy-day refactors](rainy-day-refactors.md): A running list;
-- [The code React Compiler never sees](react-compiler-blind-spots.md): Proposal, mostly not started (checked 2026-10-29).
-- [Letting a task look at what it made](render-a-file-to-look-at-it.md): Proposed, 2026-09-07.
-- [The agent asks to run a command as administrator](run-as-administrator.md): Built on macOS and Windows, checked with unit tests, evals (the card's other choices included) and the running app, and run through the real macOS password p...
+- [A background pass that decides what finished chats keep](memory-background-pass.md): Not started.
+- [Word, PowerPoint and Excel files through LibreOffice, fetched on first need](office-documents-with-libreoffice.md): All five phases are built, the skills use the commands (`e230b2c5d1`), and nine Office evals ran on Claude Haiku (`bfca5380c8`).
+- [The onboarding setup assistant](onboarding-setup-assistant.md): Built, and in public releases since 3.0: every step in `SETUP_STEPS` has its page, with the apps step added in 3.0.10 and the text size step and Skip Setup i...
+- [Rainy-day refactors](rainy-day-refactors.md): A running list, to be taken only while main is merged up and few branches are open, since each entry touches many files that other work is changing.
+- [The agent asks to run a command as administrator](run-as-administrator.md): Built and released on macOS and Windows, and run through the real macOS password prompt on a Mac before the workspace moved to its host process.
 - [Scheduled chats](scheduled-chats.md): Phase one is built: the scheduler with catch-up and its start queue, the run check and nudges, the cap on a chat's messages to a task, the `schedule` command...
-- [Seeded, disposable workspaces for driving and testing Studio](seeded-test-workspaces.md): Corpus (`fixtures/workspaces/`), seeder (`pnpm workspace:seed`), recorder and `studio-drive --workspace` wiring landed, on the 2.0 chat layout.
-- [Seeded workspaces on the Windows test host](seeded-workspaces-on-windows.md): The helper side has landed;
-- [Semantic prompt composer](semantic-prompt-composer.md): Landed for skills and apps, deferred for the rest.
-- [Sends to other computers as chat records](sends-to-other-computers-as-chat-records.md): Steps 1 to 6 are built, and the phone's half of step 7: it sends through the records, and leaves a `send:` draft only for a computer whose status has no `tak...
-- [Sign in through the API, and run without one](sign-in-through-the-api.md): Sign-in through the API is built on both sides (`922527fee`), and the production build no longer requires any variable.
-- [Sign in with Apple](sign-in-with-apple.md): Planned, not started.
-- [Structure after the chat rework](structure-after-the-chat-rework.md): In progress.
-- [Tasks on your other computers](tasks-on-other-computers.md): Step 1 is built: the flag, `device.json` `form`, `status.json` once a second computer uses the folder with `takesTasks`, and Settings › Computers.
-- [Testing the Instrument folder](testing-the-instrument-folder.md): Under way.
-- [Find a file anywhere on the computer by name, for the person and the agent](whole-computer-search.md): Built: steps 1 and 2, for Files only.
-- [Windows sandbox: MXC behind `wrapNativeCommand`](windows-sandbox-mxc.md): Active.
-- [Put Instrument in winget with the first stable release](winget-first-submission.md): The first submission (step 4) is open as microsoft/winget-pkgs#500292, OldHabit.Instrument 3.1.5 (bumped in place from 3.0.4 by way of 3.1.2), with the contr...
-- [The workspace as a host every client attaches to](workspace-host-and-protocol.md): Proposed.
-- [The workspace is a folder you pick; this machine keeps the rest](workspace-layout.md): Built and landed on main (through 17a6cf898).
+- [Sends to other computers as chat records](sends-to-other-computers-as-chat-records.md): Steps 1 to 6 are built, and the phone sends through the records (its half of step 7), leaving a `send:` draft only for a computer whose status has no `takesT...
+- [Sign in with Apple](sign-in-with-apple.md): Not started in Studio or the iPhone app;
+- [Tasks on your other computers](tasks-on-other-computers.md): Steps 1 to 4 are built behind the `other_computers` developer flag (e1803bc926, fc41d0ae09 and after), except step 2's eval cases, with `taskAsk` since repla...
+- [Put Instrument in winget with the first stable release](winget-first-submission.md): Steps 1 to 4 are done: OldHabit.Instrument 3.1.5 merged into winget-pkgs on 2026-12-30 (microsoft/winget-pkgs#500292).
+- [The workspace as a host every client attaches to](workspace-host-and-protocol.md): Paused until there is a decision to run chats in the cloud or to ship a command line for people.
 
 ### Done
 
 - [A 1.x task becomes the chat](1x-task-becomes-the-chat.md): Built.
 - [A draft lives until its message is answered](a-draft-lives-until-answered.md): done
+- [What the classic window took with it](after-the-classic-window.md): Every piece of the 1.x window has an outcome: rebuilt in the app window, replaced, or not coming back.
 - [Agent browser ad blocking](agent-browser-ad-blocking.md): Landed in 2699ce60e and its follow-ups.
+- [An agent pointer in the in-app browser](agent-browser-cursor.md): The pointer is built and has shipped since 2.0.1.
 - [One browser tool for agents' page checks](agent-browser-for-dev-page-checks.md): The dotfiles' setup script installs agent-browser, and their Chrome DevTools skill covers profiling only.
 - [Agent browsing across several tabs](agent-browser-multiple-tabs.md): Landed.
 - [One agent-browser Command via an Instrument Browser Provider Plugin](agent-browser-provider-unification.md): Complete.
 - [Agent `chats` command](agent-chats-command.md): The note was built without the wireframe the plan asks for;
+- [Cut the harness cost of an agent driving Studio](agent-driving-studio-friction.md): The `cdt` wrapper, `wait --idle`, the main and preload freeze, and driving the checkout the caller stands in landed.
 - [Move the agent turn off the Electron main thread](agent-turn-off-the-main-thread.md): The agent's shell runs in a process of its own (first as a worker thread in `57faeef2c`, below), and main is watched by the freeze watchdog and stall monitor...
 - [An AI usage panel in Settings](ai-usage-panel.md): Landed in full (`427559098` and the commits after it).
 - [Anchor the turn you just sent at the top of the transcript](anchor-the-submitted-turn.md): Landed.
+- [The app directory, made connectable and drawn well](app-directory-uplift.md): Built, with parts reshaped: per-product entries with families, aliases, tiers, categories and shipped icons, the probe and registry reports, Instrument's own...
 - [App-level tabs in the 2.0 window](app-level-tabs.md): Landed in `7e84c5a88` (v2.0.0-beta.33);
+- [App-state scenarios](app-state-scenarios.md): `studio-drive.mjs boot --scenario` and its first scenarios (`fixtures/scenarios/`) landed in `17f2af05cb`, and more have been added since.
+- [The agent can ask for the person's approximate location](approximate-location.md): The app side landed in `216cd03c5`, with evals in `23aceef62`, and the API's `GET /location` is live in production.
 - [Async access to the synced workspace folder](async-workspace-file-access.md): Steps 1 to 4: "workspace: add async reads of workspace files that can pass over evicted ones" built the module, "workspace: pass over evicted activity files...
+- [Background shell processes](background-shell-processes.md): Built, and described as it stands in background-processes.md.
 - [Parse markdown a block at a time](block-split-markdown.md): Landed in `8d1cb0312` (`client/lib/split-markdown-blocks.ts`);
 - [Make a browser click start fewer programs](browser-command-side-checks.md): The checks and the follow-up snapshot go over the daemon's socket (`agent-browser-daemon.ts`), and a click starts one program.
+- [Chrome extensions in the in-app browser, starting with 1Password](browser-extensions-and-1password.md): All four phases are built and extensions are on for everyone, with two departures: the bridge refuses an extension's own pages but leaves its frames in a sit...
 - [Browser start pages](browser-start-pages.md): Implemented history-derived hostname limits, frequent destinations, and start-page metadata with focused store tests and running-app validation.
 - [One line for what still runs at a chat's end](chat-end-running-line.md): Built as planned, with these differences: the line is drawn inside the transcript (a `chatEnd` prop a chat's own conversation passes) rather than beside `Lef...
 - [Interactive task-file links in chat](chat-file-links.md): Landed, and the rest was overtaken.
@@ -112,39 +80,52 @@ Each entry is the plan's title and the opening of its status.
 - [A workspace index the chat list reads from](chat-list-index.md): Stage A landed in `0f1ba5277` and `ba658eeaa` (`lib/workspace-index.ts`);
 - [A cheaper chat list rebuild](chat-list-payload-and-parentage.md): Both changes landed.
 - [Send the chat list as rows that changed](chat-list-rows-on-the-wire.md): All six steps landed.
+- [Chat records as append-only logs, one per session per device](chat-records.md): Built and landed: the logs, the fold, `ChatWrites` and `ChatReads`, the per-device settings files and `workspace.db`.
 - [The chat's status line and loading states](chat-status-line-and-loading-states.md): Done.
 - [Chat surface](chat-surface.md): Landed, then partly reshaped.
 - [Chat transcript redesign](chat-transcript-redesign.md): Built as the transcript's map describes, which holds wherever it and this file differ: one card up at a time where this says a card per page, tabs only in th...
+- [Context compaction](context-compaction.md): Phases 0 to 4 are built, some reshaped: the budget, clearing of old tool results (`lib/tool-result-clearing.ts`), the model's handoff summary (`lib/price-ste...
 - [Killing a degenerate stream loop](degenerate-stream-loops.md): Both changes are built.
 - [Keep the agent's package installs out of synced folders](dependency-folders-out-of-synced-drives.md): Steps 1 to 3 are built (`dependency-folder-sync.ts`);
 - [Dictation](dictation.md): Landed (`b57a3a2ca`, with mic access in Settings from `bafc2b9b5`): live dictation in the composer, the problem report, topic instructions and the question c...
 - [Document viewers](document-viewers.md): Completed.
+- [Drive Studio a sequence at a time, not a command at a time](driving-studio-in-batches.md): The session runner (`studio-drive.mjs run` over `studio-app.mjs`), saved scripts beside it, main and preload frozen by `boot`, and the renderer too with `boo...
 - [Edit a user message in place](edit-user-message-in-place.md): Built as below.
 - [Explicit permission asks](explicit-permission-asks.md): Landed in full in `489ff735f`: `ask_permission` (`tools/ask-permission.ts`) is the only way a card goes up, refusals name what to ask for and raise nothing,...
 - [File references resolve at click, and the folder watcher goes](file-references-without-a-watcher.md): Landed.
+- [Files searches everything under the folder you're in](files-folder-search.md): Built (`59ac819f02`, `cecf807940`): flat results, a Folder column, name and kind matching in the main process, Spotlight for folders macOS guards, and skippe...
+- [Move electron-chrome-extensions into the repo](fork-electron-chrome-extensions.md): The app runs both libraries from `packages/` (`212f8fa9b2`, `041df1ad93`, `36aff3c04c`), in packaged releases since 3.0.10, and the npm releases and their pa...
 - [The names in a visible file's front matter](front-matter-names.md): Built.
 - [A Getting started project](getting-started-project.md): Built, with an open question at the end.
+- [Grouping a run of tool calls under what it is for](grouped-activities.md): The `activity` field, the headings and folding are built, and since reshaped: the renderer described here was deleted in `e4eced2b1c` for the one in chat-tra...
 - [One owner for each fact about a browser guest](guest-plumbing.md): Done.
 - [Help in place of the bell](help-page.md): Help is a built-in page at `/help` (`HelpPage` in `apps/studio/src/client/components/help/help-page.tsx`), opened by the ? at the sidebar's foot (`HelpButton...
 - [Honest browser context and an honest agent-browser proxy](honest-browser-context.md): Landed, all three steps.
+- [The image model is a setting](image-model-setting.md): Steps 1 to 6 are built: Instrument's lineup in the API, the catalog, the setting and its runtime with no fallback (`d3c32331b0`), the Settings row and picker...
 - [Making the image coordinate contract sound](image-read-coordinate-contract.md): Complete.
 - [Zooming into images to read fine detail](image-zoom-for-fine-detail.md): Complete.
 - [Immutable session context and append-only corrections](immutable-session-context.md): Landed in full.
 - [Implicit state machines outside the Finder](implicit-state-machines.md): Done.
+- [Incremental live transcript updates](incremental-live-transcript-updates.md): Built in another shape: `message.live.feed` sends a session's last turns, then only what moved, down to the words added to a part (`45abc99ec`), and chats an...
 - [Validate the inspector before drawing it again](inspector-validation.md): Complete.
 - [Apps in the Instrument 2.0 prototype](instrument-2-0-apps.md): Landed.
 - [The Instrument 2.0 orchestrator spike](instrument-2-0-prototype.md): Overtaken by the product it prototyped.
 - [The Instrument guide knows the app's capabilities, read off the code](instrument-guide-from-code.md): Every phase is built: the trigger, the corrected claims, the Settings rows, and the four generated files (`ai.md`, `files.md`, `troubles.md`, `capabilities.m...
 - [One Mac update feed for both architectures](intel-mac-update-feed.md): Built as below, with two departures: `latest-x64-mac.yml` is the x64 leg's own `latest` feed rather than a copy of the merged one, so a pinned install reads...
 - [Link-safe host file access](link-safe-host-file-access.md): done
+- [Keep a workspace's records on this computer, and copy them to the workspace folder](local-workspace-records.md): Chats, synced stores and the activity log live in a local copy that a separate process copies to and from the workspace folder, with its progress in Settings...
+- [Memory: what the conversation keeps about the user](memory.md): Built, global only: the `instrument memory` command, the Memory page with import and clean-up, and a card with Undo under the reply that saved (`6ff0a28420`).
+- [Model request controls](model-request-controls.md): A chat picks its model's thinking level and Fast from the model picker (`467323ad87`, on every row in `65532bfd54`), and the pick is the chat's setting, keye...
 - [One Python and one JavaScript, both native](native-script-runtimes.md): Completed.
 - [One network status, shown in the window's corner](network-status.md): Landed in full: the status, the window-bar pill and its card in `f5721409f` (which replaced `PlatformApiIndicator`), setup's pill opening the card in `2d35ee...
+- [One app with every way in](one-app-several-ways.md): Built (`84af3dc7f5`, `b7f266e9c8`, `1c9730c4aa`, `b95563535f`): an app's record can have further ways beside the one it was set up on, a chat picks between t...
 - [One ask model](one-ask-model.md): done
 - [One capability layer](one-capability-layer.md): Landed in full (phase 3 in `5d7ff3d5b`), phases 0 to 3: the baseline, the registry with `apps.*` and both runtimes, the Mac apps as bundled MCP apps, and eve...
 - [One chat, one database](one-chat-one-database.md): Done, steps 1-6 landed (`b834385c7` through the docs commit).
 - [One owner for where a window's pages are drawn](one-owner-for-page-placement.md): done
 - [One path namespace for a chat and its tasks](one-path-namespace.md): Completed.
 - [One row of plain controls on every tab's bar](one-row-tab-bars.md): Steps 1 (the shapes), 2 (where you are, in words), 3 (app pages), 4 (Files in one row), 5 (a file's bar), 6 (the second row), 7 (the task), 8 (the Files prev...
+- [One tab for a local file](one-tab-for-a-local-file.md): Steps 1 to 5 are built, and the agent-working overlay, the wait banner and the tab strip's working mark follow a file tab's page (`269f7c4ddf`;
 - [The inbox: the 2.0 chat pane shaped like mail, with each chat's tabs](orchestrator-inbox.md): Landed, then overtaken.
 - [Split the orchestrator route component](orchestrator-route-split.md): Landed.
 - [Threads, topics, and activity in the orchestrator conversation](orchestrator-threads.md): Landed, then overtaken.
@@ -152,16 +133,23 @@ Each entry is the plan's title and the opening of its status.
 - [A tabbed pane the agent can open into](pane-tabs-and-the-show-command.md): Landed.
 - [Pnpm 10 -> 11 migration](pnpm-11-migration.md): Completed.
 - [A page's popup is a tab of its group](popups-as-tabs.md): Popups open as tabs of their group (cfe11ee33d), and so do an extension's windows (9ea8dbea05).
+- [How the agent presents files, data, and artifacts](presentation-syntax.md): The files fence, its file and folder cards and the prompt are built.
+- [Privacy-first diagnostics and feedback](privacy-first-diagnostics-and-feedback.md): The analytics SDK, install id and event catalog are gone;
 - [Projects 3.0](projects-3-0.md): Neil's question on unpinning below is settled (the third option);
 - [Radix upgrade, and whether to move to Base UI](radix-upgrade-and-base-ui-migration.md): Phase 0 landed (`fa27ad0e2` took the July 2026 Radix releases, `894c2cdd6` the 2026-10-05 ones, `a00b6fa98` the 2026-10-12 ones);
+- [The code React Compiler never sees](react-compiler-blind-spots.md): Reshaped by the 2.0 transcript: its feed keeps the object of every message that did not move (`packages/workspace/src/lib/transcript/feed.ts`), so the transc...
 - [Real host paths, held to the Permissions rules](real-host-paths.md): Completed.
 - [One change feed for records](record-change-feed.md): Completed.
 - [Stop paying for the same search result twice](repeat-search-results.md): Built as `markRepeatSearchSources` (`packages/workspace/src/lib/repeat-search-sources.ts`), run in prepare-model-messages.ts over the messages a request sends.
 - [Sandbox and workspace adjustments](sandbox-and-workspace-adjustments.md): Landed.
 - [Sandboxed script runtimes as the default](sandboxed-script-runtimes.md): Landed 2026-09-10, all phases, in the end state the plan recommends: `python`/`python3` are the sandboxed CPython, `python-native` is the virtualenv interpre...
+- [Seeded, disposable workspaces for driving and testing Studio](seeded-test-workspaces.md): The corpus (`fixtures/workspaces/`), seeder (`pnpm workspace:seed`), recorder and `studio-drive --workspace` landed.
+- [Seeded workspaces on the Windows test host](seeded-workspaces-on-windows.md): The `dev-seeded` target and `seed` command are in `windows-studio-host.mjs` and documented in the `test-studio-on-windows` skill (`ad76ed6dac`).
+- [Semantic prompt composer](semantic-prompt-composer.md): The composer is ProseMirror (`prompt-editor.tsx`), with inline chips for skills, apps and projects (`14d34cd39`, `d1447bd09e`), tokens for long addresses and...
 - [Recovering a session whose history the provider will not accept](session-recovery-from-unsendable-content.md): Every phase has landed.
 - [One shortcut table: in-app menu bar and a shortcut guide](shortcut-table-menu-bar-and-guide.md): Phases 1-4 landed;
 - [A side panel down the window's right edge](side-panel.md): The panel, its open state per tab group, the corner controls, the Chat chip and the bookmarks bar's move to web pages are built.
+- [Sign in through the API, and run without one](sign-in-through-the-api.md): Sign-in runs through the API on both sides (`922527fee`), and the desktop Google client and ID-token sign-in are gone from the API.
 - [One window browser](single-window-browser.md): Landed.
 - [Weight the skill catalog so a named skill keeps its trigger](skill-catalog-weighting.md): Complete for the code half.
 - [Skill creation flow](skill-creation-flow.md): Complete.
@@ -170,6 +158,7 @@ Each entry is the plan's title and the opening of its status.
 - [Skills in Studio](skills-in-studio.md): Completed.
 - [Skills mount instead of copy, and a task installs once](skills-mount-instead-of-copy.md): Landed, with a different answer for Node dependencies.
 - [Editing spreadsheets in their tab](spreadsheet-editing.md): done
+- [Structure after the chat rework](structure-after-the-chat-rework.md): Items 1 to 7 and 10 to 13 landed with the differences noted below;
 - [Switchable workspaces](switchable-workspaces.md): Landed.
 - [Tab groups prototype](tab-groups-prototype.md): done
 - [A tab has an id of its own](tab-identity.md): done
@@ -182,25 +171,34 @@ Each entry is the plan's title and the opening of its status.
 - [Two sides prototype](two-sides-prototype.md): All six tracks are built and on main.
 - [Make the prompt editor uncontrolled](uncontrolled-prompt-editor.md): Done.
 - [The video model is a setting](video-model-setting.md): done
+- [Find a file anywhere on the computer by name, for the person and the agent](whole-computer-search.md): Steps 1 and 2 are built, for Files on a Mac.
 - [Find what slows a window with many tabs](window-speed-at-scale.md): Six fixes came of it.
 - [One navigation model per window tab](window-tab-model.md): Done, except as below.
+- [Windows sandbox: MXC behind `wrapNativeCommand`](windows-sandbox-mxc.md): Phases 1 and 2 are built: MXC holds the native programs the agent runs on Windows by default wherever the launcher ships and the canary passes (`abd42eead9`)...
 - [Run the workspace in its host process](workspace-in-its-host-process.md): Stages A to F are built: main always runs the workspace in its host process, with no flag, and Scheduled Chats has no flag either.
+- [The workspace is a folder you pick; this machine keeps the rest](workspace-layout.md): Built and landed on main (through 17a6cf898).
 
 ### Superseded
 
 - [Agent-requested folder access](agent-requested-folder-access.md): Superseded by the agent works at real paths.
 - [Chat attachments by reference](chat-attachments-by-reference.md): Overtaken.
 - [Find chats and tasks from the omnibar](chat-search-in-the-omnibar.md): Not built, and superseded.
+- [Chat stream turn-model refactor](chat-stream-turn-model-refactor.md): Replaced by chat-transcript-redesign.md: `ChatStream` and `transcript-layout.ts` are gone (`e4eced2b1c`), and `turnsOf` (`packages/workspace/src/lib/transcri...
 - [Conversation storage the agent can read across](conversation-storage.md): Overtaken by chat-records.md, which replaced per-chat SQLite with append-only JSONL logs per session per device and a rebuildable `workspace.db` on each comp...
+- [Dependency work behind the PR queue](dependency-work-behind-the-pr-queue.md): Replaced by the dependency sweep, which holds the work still open, `electron-store` with the `conf` patch and the lint and format batch among it.
 - [Document thumbnails](document-thumbnails.md): Overtaken, not built as designed.
 - [Idea skills eval](idea-skills-eval.md): Superseded by consolidation into the create-page skill.
+- [Everything visible in the Instrument folder](instrument-folder.md): Built, then replaced by a smaller workspace folder of `Files/`, `Projects/`, `Memory/` and `Skills/` (`a7ae5541f`): a chat has no visible folder or `CHAT.md`...
 - [Lazy browser targets, and multiple tabs per task](lazy-browser-targets-and-multiple-tabs.md): Superseded by agent-browser-multiple-tabs: Part 2 landed there as the task browser endpoint;
 - [Bringing 1.x tasks and projects into chats](legacy-data-migration.md): Built and shipped from the 2.0 betas through 3.1.17, with the 1.x task's folder becoming the chat itself (1x-task-becomes-the-chat.md), then removed: a build...
 - [Storage for a conversation that runs for months](long-lived-conversation-storage.md): Overtaken, not built as written.
 - [A built-in Reminders and Calendar app on macOS](mac-reminders-and-calendar-app.md): Superseded.
 - [Multiple top-level app windows](multi-window-support.md): Not built from this plan: the investigation below is of the 1.x main window (`windows/main/`, `MainWindow`, `menus/main-window.ts`), removed in `a73917f45`,...
 - [One browser abstraction, many tabs](one-browser-many-tabs.md): Superseded by agent-browser-multiple-tabs, which built the tabs on the 2.0 window's own tab ids instead of a per-page id migration.
+- [Plugins](plugins.md): Apps took its place (instrument-2-0-apps.md, app-ways-and-steps.md, one-app-several-ways.md).
+- [Letting a task look at what it made](render-a-file-to-look-at-it.md): No `render` command was built.
 - [Temporary tasks](temporary-tasks.md): Not built;
+- [Testing the Instrument folder](testing-the-instrument-folder.md): The visible folder per chat it tests is gone (chat-records.md).
 - [The floating chat](the-floating-chat.md): Popped-out chats and the draft windows along the foot were removed;
 - [Store tool-result media once, by content hash](tool-result-media-dedup.md): Overtaken by the chat records (`4a4af7b36`): a log keeps every `base64Data` in a tool part's output as a blob in the chat's `blobs/`, named by the SHA-256 of...
 - [Folders decoupled from tasks, writable in place](user-chosen-working-folder.md): Overtaken by 2.0's folder model;
@@ -209,10 +207,13 @@ Each entry is the plan's title and the opening of its status.
 
 ### Dropped
 
+- [Auto mode](auto-mode.md): No gate was built: no rule list and no model in front of tool calls.
 - [Block a bad release](blocking-a-bad-release.md): Not built.
 - [Browser popups as agent-drivable tabs](browser-popups-as-agent-drivable-tabs.md): Not built.
 - [External browsers behind a feature flag](external-browser-behind-a-flag.md): Abandoned.
 - [Stars and changed-since-you-looked marks in Files](files-stars-and-changes.md): Abandoned, nothing built.
+- [Run the transcript scrollbar the full height of the pane](full-height-transcript-scrollbar.md): Not built: the composer stays a flex sibling below the scroller in `task/chat.tsx`, so the scroller's end is exactly the transcript's.
+- [Radashi → es-toolkit migration (Instrument monorepo)](radashi-to-es-toolkit-migration.md): Nothing migrated: radashi stays the house library (`AGENTS.md`), imported in 336 files when this was dropped, and it was behind none of the fixes in the root...
 - [A cache folder every chat can write without asking](skill-cache-folder.md): Not built: the gap it set out to close is mostly not there.
 
 <!-- index:end -->

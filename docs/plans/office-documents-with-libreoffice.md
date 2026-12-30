@@ -1,6 +1,6 @@
 # Plan: Word, PowerPoint and Excel files through LibreOffice, fetched on first need
 
-Status: open. Phases 1, 2, 3 and 5 are built and checked through `run-bash` on an Apple-silicon Mac, an arm64 Ubuntu host, and arm64 and x64 Windows 11 hosts; phase 4 (skills), the packaged-app checks and the evals remain. See [What is not yet checked](#what-is-not-yet-checked).
+Status: open. All five phases are built, the skills use the commands (`e230b2c5d1`), and nine Office evals ran on Claude Haiku (`bfca5380c8`). Left: on the arm64 Windows host the base Python packages failed to install when a folder rename got `EPERM`, so `office render` drew no page images there; `installSet` in `python-base.ts` still renames once, and tries the whole install again no sooner than 5 minutes later. Not checked: the offline failure and Remove in the packaged app, Windows without the Visual C++ runtime, and a minimal Linux.
 
 Related: [render-a-file-to-look-at-it.md](render-a-file-to-look-at-it.md), which this plan complements and narrows (see [How this fits the render plan](#how-this-fits-the-render-plan)); [document-viewers.md](document-viewers.md) and [the pdfium decision](../decisions/2026-07-31-pdfium-is-the-pdf-engine.md), which render for the person, not the agent; [agent-sandbox.md](../architecture/agent-sandbox.md) and [programs on the PATH run natively](../decisions/2026-10-12-programs-on-path-run-natively.md), which hold whatever this adds.
 

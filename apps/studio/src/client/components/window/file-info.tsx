@@ -55,7 +55,7 @@ import { chatListOptions } from "./chat-list-query";
 import { useWindow } from "./context";
 import { FileStack, stackOf } from "./file-stack";
 import { useFileInfoAsk } from "./file-info-asks";
-import { useGroupTab } from "./group-tab";
+import { useGroupTab, useTabStanding } from "./group-tab";
 import { useWindowTabsChange } from "./window-tabs";
 
 /** One file or folder the card can say something about, as its row has it. */
@@ -482,6 +482,7 @@ function FileInfoCard({
   const anchor = `--file-info-${useId().replaceAll(/\W/g, "")}`;
   const mark = useRef<HTMLDivElement>(null);
   const groupTab = useGroupTab();
+  const { hasKeyboard } = useTabStanding();
   const changeTabs = useWindowTabsChange();
   const card = (
     <aside
@@ -494,7 +495,7 @@ function FileInfoCard({
       // outside its own tree: it gives the side the keyboard and leaves the
       // caret in it.
       onPointerDown={() => {
-        if (groupTab?.hasKeyboard === false) {
+        if (groupTab && !hasKeyboard) {
           changeTabs("selectTab", groupTab.id);
         }
       }}

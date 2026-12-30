@@ -69,7 +69,6 @@ function menusBeside(beside: string, selected: FileSystemItem[] = []) {
         value={{
           close: vi.fn(),
           id: "files",
-          isShown: true,
           showPage: vi.fn(),
           step: vi.fn(),
           versionsOf: undefined,

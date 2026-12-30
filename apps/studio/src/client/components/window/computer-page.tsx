@@ -50,6 +50,7 @@ import ms from "ms";
 import { noop } from "radashi";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -59,10 +60,9 @@ import { toast } from "@/client/lib/toast";
 import { drivePage } from "@/client/lib/browser-pool";
 import { skipPlayerIn } from "@/client/lib/media-players";
 
-import { useWindow } from "./context";
 import { heldThroughSlides } from "@/client/lib/page-width-hold";
 import { DROP_LOOK } from "./drag/tone";
-import { useGroupTab } from "./group-tab";
+import { useTabStanding } from "./group-tab";
 import { type GoFiles } from "./use-files-step";
 import { ComputerOverview } from "./computer-overview";
 import { cutRowsStyle, infoItemOf } from "./computer-page-rows";
@@ -93,6 +93,7 @@ import { useFolderSearch } from "./use-folder-search";
 import { useOpenItems } from "./use-open-items";
 import { useCloudDownloadRings } from "./use-cloud-download-rings";
 import { isExtractingItem, useZipExtractions } from "./use-zip-extractions";
+import { RowSlotsContext } from "./row-slots";
 import { usePlacesSidebar } from "./use-places-sidebar";
 import { useRootNotFound } from "./use-root-not-found";
 import {
@@ -189,7 +190,7 @@ export function ComputerPage({
   /** The layout this step of the tab's history shows the folder in. */
   view: FileSystemView;
 }) {
-  const { rowMenu, rowTail } = useWindow();
+  const { menu: rowMenu, tail: rowTail } = useContext(RowSlotsContext);
   const keptPaths = useAtomValue(keptPathsAtom);
   const [rowTools, setRowTools] = useState<HTMLElement | null>(null);
   const { resolvedTheme } = useTheme();
@@ -617,8 +618,7 @@ export function ComputerPage({
   // and one behind another is not where the keyboard is. In a tab group, only
   // on the side with the keyboard.
   const isActiveTab = useIsActiveTab();
-  const groupTab = useGroupTab();
-  const hasKeyboard = groupTab?.hasKeyboard ?? true;
+  const { hasKeyboard } = useTabStanding();
   // An opening is the address moving on its own, or a new root.
   const opening = `${root}#${arrivals}`;
   useEffect(() => {

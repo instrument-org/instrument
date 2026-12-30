@@ -36,7 +36,7 @@ import { fileHref, folderHref, RECENTS_ROOT } from "@/shared/computer-href";
 import { type ComputerRefusal } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useContext, useEffect, useEffectEvent, useState } from "react";
 import {
   type PictureSteps,
   PictureStepsContext,
@@ -54,7 +54,7 @@ import { NotPermitted } from "./not-permitted";
 import { useWindow } from "./context";
 import { reachablePath } from "@/shared/window/file-tabs";
 import { ShownVersion } from "./file-versions";
-import { useGroupTab } from "./group-tab";
+import { useGroupTab, useTabStanding } from "./group-tab";
 import { type SettledStep } from "./files-step";
 import { useFilesStep } from "./use-files-step";
 import { useICloudFileWait } from "./use-icloud-file-wait";
@@ -69,6 +69,7 @@ import { LinkSurface } from "./link-surface";
 import { PageMenuItems } from "./page-menu-items";
 import { useFileInfo } from "./file-info";
 import { useQuickLook } from "./quick-look";
+import { RowSlotsContext } from "./row-slots";
 import { useTabSurface } from "./tab-surface";
 import { useWindowTabsChange } from "./window-tabs";
 
@@ -125,7 +126,12 @@ export function FilesScreen({
     view,
   } = here;
   const source = here.source ?? false;
-  const { openScreen, rowField, rowMenu, rowReload } = useWindow();
+  const { openScreen } = useWindow();
+  const {
+    field: rowField,
+    menu: rowMenu,
+    reload: rowReload,
+  } = useContext(RowSlotsContext);
   // Changes to the tabs only: nothing here is drawn from them, so a change
   // to them leaves the screen as it is.
   const changeTabs = useWindowTabsChange();
@@ -137,6 +143,7 @@ export function FilesScreen({
   // The tab of a chat's or a draft's group this screen is in, when it is
   // not one of the window's own.
   const groupTab = useGroupTab();
+  const { isShown } = useTabStanding();
   // The tab this screen is in, of a group or the window's own.
   const tabId = groupTab?.id ?? appTabId;
   const leaveFile = () => {
@@ -318,9 +325,7 @@ export function FilesScreen({
           ...(before.step ? { previous: before.step } : {}),
         };
   const shownPicture =
-    pictureAt !== -1 && isActiveTab && (groupTab?.isShown ?? true)
-      ? picturePath
-      : undefined;
+    pictureAt !== -1 && isActiveTab && isShown ? picturePath : undefined;
   useEffect(() => {
     if (pictureChat === undefined || shownPicture === undefined) {
       return;
@@ -373,11 +378,11 @@ export function FilesScreen({
     drawnIn,
     host: {
       chrome: {
-        fieldInto: rowField ?? null,
+        fieldInto: rowField,
         into: null,
-        reloadInto: rowReload ?? null,
+        reloadInto: rowReload,
       },
-      isActive: isActiveTab && (groupTab?.isShown ?? true),
+      isActive: isActiveTab && isShown,
     },
     ...(groupTab ? { keepsPage: keepsHostedPage } : {}),
     // At the place in it a link named, which only a page's file has.

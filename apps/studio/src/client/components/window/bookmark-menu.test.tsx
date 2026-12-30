@@ -12,14 +12,18 @@ import { ContextMenu, ContextMenuTrigger } from "../ui/context-menu";
 import { type ComponentProps, type ReactElement, useState } from "react";
 
 import { WindowContext } from "./context";
+import { RowSlotsContext } from "./row-slots";
 
 const store = getDefaultStore();
 // The rest is read only as something in a menu is opened, which nothing here does.
-const appWindow = { rowMenu: document.body } as ComponentProps<
-  typeof WindowContext
->["value"];
+const appWindow = {} as ComponentProps<typeof WindowContext>["value"];
+const slots = { field: null, menu: document.body, reload: null, tail: null };
 const renderInWindow = (ui: ReactElement) =>
-  renderWithDefaultStore(<WindowContext value={appWindow}>{ui}</WindowContext>);
+  renderWithDefaultStore(
+    <WindowContext value={appWindow}>
+      <RowSlotsContext value={slots}>{ui}</RowSlotsContext>
+    </WindowContext>,
+  );
 const recipes = {
   id: "recipes",
   order: 0,

@@ -1,4 +1,4 @@
-import { type ReactNode, useContext, useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { WindowContext } from "./context";
@@ -15,6 +15,18 @@ interface RowSlots {
   reload: HTMLElement | null;
   tail: HTMLElement | null;
 }
+
+/**
+ * The slots of the row over this screen's tab. Apart from `WindowContext`,
+ * which every row of a screen reads: the row over a tab is drawn only while
+ * the tab is up, so its slots change at every switch.
+ */
+export const RowSlotsContext = createContext<RowSlots>({
+  field: null,
+  menu: null,
+  reload: null,
+  tail: null,
+});
 
 /**
  * One row's slots, and the props that draw them in a `TabLocationRow`.
@@ -67,10 +79,10 @@ export function InRow({
   children: ReactNode;
   slot: "menu" | "tail";
 }) {
-  const appWindow = useContext(WindowContext);
-  if (!appWindow) {
+  const isInWindow = useContext(WindowContext) !== null;
+  const place = useContext(RowSlotsContext)[slot];
+  if (!isInWindow) {
     return children;
   }
-  const place = slot === "menu" ? appWindow.rowMenu : appWindow.rowTail;
   return place ? createPortal(children, place) : null;
 }

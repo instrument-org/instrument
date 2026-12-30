@@ -56,7 +56,6 @@ async function tabAt(entries: string[], closeTab?: () => void) {
             value={{
               close: closeTab,
               id: "tab_missing",
-              isShown: true,
               showPage: () => {},
               step: () => undefined,
               versionsOf: undefined,

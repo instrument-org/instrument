@@ -77,7 +77,6 @@ it("stays up as a new chat's first message lands, and takes a later one as a no"
         close: () => undefined,
         group: "group",
         id: "tab",
-        isShown: true,
         showPage: () => undefined,
         step: () => undefined,
         versionsOf: undefined,

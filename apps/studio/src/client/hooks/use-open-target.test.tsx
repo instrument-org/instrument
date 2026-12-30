@@ -236,7 +236,6 @@ describe("a link's menu in a window with tabs", () => {
           value={{
             close: vi.fn(),
             id: "tab-left",
-            isShown: true,
             showPage: vi.fn(),
             step: vi.fn(),
             versionsOf: undefined,

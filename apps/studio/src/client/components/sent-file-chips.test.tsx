@@ -63,7 +63,6 @@ it("puts a sent message's pictures, and not its other files, among the chat's", 
       value={{
         close: () => {},
         id: "tab_chat",
-        isShown: true,
         showPage: () => {},
         step: () => undefined,
         versionsOf: chatId,

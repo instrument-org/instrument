@@ -55,14 +55,6 @@ export interface WindowContextValue {
   openScreen: (href: string, ask?: OpenAsk) => void;
   /** Brings a tab the window has up in its group, and its group on screen; false when no such tab is open. */
   showTab?: (id: string) => boolean;
-  /** The end of the field in the tab's row, where a screen says something about what it shows in passing; null until the row is up. */
-  rowField?: HTMLElement | null;
-  /** After the star in the tab's row, where a screen draws the menu for the place it shows (Files' ⋯, a file's ⋮); null until the row is up. */
-  rowMenu?: HTMLElement | null;
-  /** Beside the arrows in the tab's row, where a page drawn inside a screen puts its reload; null until the row is up. */
-  rowReload?: HTMLElement | null;
-  /** The tail of the tab's row, where a screen draws what it can do with what it shows; null until the row is up. */
-  rowTail?: HTMLElement | null;
   /** The chat a surface is drawn inside, when it is one; absent at the top level, where `ask` opens a draft. */
   chatId?: ChatId;
 }

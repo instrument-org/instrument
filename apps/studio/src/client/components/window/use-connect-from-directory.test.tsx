@@ -53,7 +53,6 @@ it("asks the agent in a draft filed under no project, whatever project the page'
     close: vi.fn(),
     group: "g",
     id: PAGE_TAB,
-    isShown: true,
     showPage: vi.fn(),
     step: vi.fn(),
     versionsOf: undefined,

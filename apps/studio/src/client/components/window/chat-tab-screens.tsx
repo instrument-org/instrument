@@ -7,7 +7,7 @@ import { ChatHeader } from "./chat-header";
 import { useListedChat } from "./chat-tab-menu";
 import { ChatOpening } from "./chat-loading";
 import { ChatScreen } from "./chat-screen";
-import { useGroupTab } from "./group-tab";
+import { useGroupTab, useTabStanding } from "./group-tab";
 import { NewChatView } from "./new-chat-view";
 import { useShell } from "./shell-context";
 import { useSidePanel } from "./side-panel-state";
@@ -23,9 +23,8 @@ export function GroupChatScreen({ chatId }: { chatId: ChatId }) {
   const groupTab = useGroupTab();
   const shell = useShell();
   const isActive = useIsActiveTab();
+  const { hasKeyboard, isShown } = useTabStanding();
   const tabId = groupTab?.id;
-  const hasKeyboard = groupTab?.hasKeyboard ?? true;
-  const isShown = groupTab?.isShown ?? true;
   return (
     <div className="absolute inset-0 flex flex-col">
       <ChatTabHead chatId={chatId} key={chatId} />
@@ -104,7 +103,7 @@ export function GroupNewChatScreen({
   const isActive = useIsActiveTab();
   const tabId = groupTab?.id ?? "";
   const group = groupTab?.group;
-  const hasKeyboard = groupTab?.hasKeyboard ?? true;
+  const { hasKeyboard } = useTabStanding();
   return (
     <div className="absolute inset-0 flex flex-col" ref={wakeOnly}>
       <NewChatView

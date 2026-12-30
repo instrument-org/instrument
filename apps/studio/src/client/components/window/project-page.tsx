@@ -7,7 +7,6 @@ import { FolderTrail } from "@/client/components/folder-trail";
 import { Markdown } from "@/client/components/markdown";
 import { Prose } from "@/client/components/prose";
 import { Button } from "@/client/components/ui/button";
-import { WindowContext } from "@/client/components/window/context";
 import { useScreenLink } from "@/client/hooks/use-screen-link";
 import { computerFolderOptions } from "@/client/lib/live-computer-folder";
 import { displayPath } from "@/client/lib/path-utils";
@@ -50,6 +49,7 @@ import { ProjectMark } from "./project-mark";
 import { ProjectMoreMenu } from "./project-menu";
 import { projectTint } from "./project-tint";
 import { projectReadAs, projectWellsAtom } from "./project-wells";
+import { RowSlotsContext } from "./row-slots";
 import { useShell } from "./shell-context";
 import { useDeleteProject } from "./use-delete-project";
 import { chatHref } from "@/shared/window/window-href";
@@ -77,7 +77,7 @@ export function ProjectPageHead({
   const details = useProjectDetails(project.id);
   const [wells, changeWells] = useAtom(projectWellsAtom);
   const deleteProject = useDeleteProject();
-  const rowTail = useContext(WindowContext)?.rowTail;
+  const { tail: rowTail } = useContext(RowSlotsContext);
   const isPinned = wells?.some((well) => well.id === project.id) === true;
   const folder = details?.missing === true ? undefined : details?.folder;
   const editInstructions = useEditInstructions(

@@ -26,7 +26,6 @@ it("opens an app's page after the group's tab it is asked from, which need not h
           value={{
             close: () => {},
             id: "tab-right",
-            isShown: true,
             showPage: () => {},
             step: () => {},
             versionsOf: undefined,

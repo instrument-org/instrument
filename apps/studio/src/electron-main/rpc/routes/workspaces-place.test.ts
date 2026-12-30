@@ -30,6 +30,8 @@ const mocks = vi.hoisted(() => ({
   setupUp: false,
   startWorkspace: vi.fn(() => Promise.resolve()),
   // The sign-ins in each keys folder.
+  // The folder a cloud service syncs, or none.
+  synced: undefined as string | undefined,
   tokens: {} as Record<string, Record<string, string>>,
   trashAndLocate: vi.fn<(at: string) => Promise<void>>(),
   userDataDir: "",
@@ -64,6 +66,16 @@ vi.mock("@/electron-main/lib/setup-state", () => ({
   isSetupUp: () => mocks.setupUp,
   rereadSetupRecord: vi.fn(),
 }));
+vi.mock(
+  import("@/electron-main/lib/workspace-folder-check"),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    cloudServiceHere: (at: string) =>
+      mocks.synced !== undefined && at.startsWith(mocks.synced)
+        ? ("icloud-drive" as const)
+        : undefined,
+  }),
+);
 vi.mock("@/electron-main/lib/start-workspace", () => ({
   startWorkspace: mocks.startWorkspace,
 }));
@@ -93,6 +105,7 @@ let home: string;
 
 beforeEach(() => {
   mocks.setupUp = false;
+  mocks.synced = undefined;
   root = fs.mkdtempSync(path.join(tmpdir(), "workspaces-place-"));
   mocks.userDataDir = path.join(root, "userData");
   home = path.join(root, "home");
@@ -118,7 +131,11 @@ afterEach(() => {
 
 const context = {} as InitialRPCContext;
 
-function place(input: { create?: boolean; path: string }) {
+function place(input: {
+  create?: boolean;
+  openAnyway?: boolean;
+  path: string;
+}) {
   return call(route.workspaces.place, input, { context });
 }
 
@@ -185,6 +202,99 @@ describe("workspaces.place", () => {
     expect(fs.statSync(record).isDirectory()).toBe(true);
     expect(run.getWorkspaceRun().kind).toBe("unplaced");
     expect(mocks.startWorkspace).not.toHaveBeenCalled();
+  });
+});
+
+describe("workspaces.place in a folder a cloud service is still bringing", () => {
+  /** A folder in the synced one with `files` in it. */
+  function arriving(...files: string[]) {
+    mocks.synced = path.join(home, "iCloudDrive");
+    const dir = path.join(mocks.synced, "Instrument");
+    for (const file of files) {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      fs.writeFileSync(path.join(dir, file), "");
+    }
+    return dir;
+  }
+  const reachLost = () =>
+    call(route.workspaces.reachLost, undefined, { context });
+  const listing = (dir: string) =>
+    fs.readdirSync(dir, { recursive: true }).map(String).toSorted();
+
+  it("waits with nothing written in it, and opens it once its record is here", async () => {
+    const dir = arriving(path.join("Memory", "likes-tea.md"));
+    const before = listing(dir);
+    const written = vi.spyOn(fs, "writeFileSync");
+
+    // Continue again asks again.
+    expect(await place({ path: dir })).toEqual({ kind: "syncing" });
+    expect(await place({ path: dir })).toEqual({ kind: "syncing" });
+    expect(await reachLost()).toEqual({
+      isFolderHere: true,
+      kind: "lost",
+      reason: "syncing",
+    });
+    expect(listing(dir)).toEqual(before);
+    // Not even the check that a folder can be written to.
+    expect(written).not.toHaveBeenCalled();
+    written.mockRestore();
+    expect(run.getWorkspaceRun()).toMatchObject({
+      kind: "unplaced",
+      lost: { path: dir, reason: "syncing" },
+    });
+    expect(mocks.startWorkspace).not.toHaveBeenCalled();
+
+    writeWorkspaceIdentity(dir, {
+      ...readWorkspaceIdentity(dir),
+      formatVersion: WORKSPACE_FORMAT_VERSION,
+      id: "01OTHERMAC",
+      settingsVersion: 2,
+    });
+    expect(await reachLost()).toEqual({ kind: "ready" });
+    expect(await place({ path: dir })).toEqual({ kind: "placed" });
+    expect(readWorkspaceIdentity(dir).id).toBe("01OTHERMAC");
+  });
+
+  it.each([
+    ["two of the app's folders", ["Projects/Trip/a.md", "Skills/b/SKILL.md"]],
+    ["chats without their record", [".instrument/chats/one/log.jsonl"]],
+  ])("waits for %s, and opens it anyway when asked", async (_what, files) => {
+    const dir = arriving(...files);
+    expect(await place({ path: dir })).toEqual({ kind: "syncing" });
+    expect(await place({ openAnyway: true, path: dir })).toEqual({
+      kind: "placed",
+    });
+    expect(readWorkspaceIdentity(dir).id).toBeDefined();
+  });
+
+  it.each([
+    ["one of the app's folders", ["Projects/Trip/a.md"]],
+    ["folders with nothing of anyone's", ["Memory/.DS_Store", "Files/a.md"]],
+  ])("makes a workspace beside %s", async (_what, files) => {
+    expect(await place({ path: arriving(...files) })).toEqual({
+      kind: "placed",
+    });
+  });
+
+  it("makes a workspace in a folder nothing syncs, whatever is in it", async () => {
+    const dir = arriving("Memory/likes-tea.md");
+    mocks.synced = undefined;
+    expect(await place({ path: dir })).toEqual({ kind: "placed" });
+  });
+
+  it("calls a pick around it, or it under another name, the Instrument folder it will be", async () => {
+    const dir = arriving("Memory/likes-tea.md");
+    const checkPick = (at: string) =>
+      call(route.workspaces.checkPick, { path: at }, { context });
+    const isWorkspace = { verdict: { kind: "workspace" } };
+    expect(await checkPick(path.dirname(dir))).toMatchObject({
+      folder: { path: dir, ...isWorkspace },
+    });
+    const renamed = path.join(path.dirname(dir), "Work");
+    fs.renameSync(dir, renamed);
+    expect(await checkPick(renamed)).toMatchObject({
+      folder: { path: renamed, ...isWorkspace },
+    });
   });
 });
 

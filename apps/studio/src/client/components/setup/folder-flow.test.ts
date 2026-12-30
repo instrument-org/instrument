@@ -52,6 +52,20 @@ describe("folderFlowStep", () => {
     ).toBe("found");
   });
 
+  it("shows the lost folder's page for a pick that is still syncing, in place of the lost one", () => {
+    const state = run(
+      initialFolderFlow(false),
+      { destination: documents, lost: true, type: "picked" },
+      { how: "open", type: "moving" },
+      { type: "stillSyncing" },
+    );
+    expect(state).toMatchObject({
+      lostPast: null,
+      page: { kind: "choose" },
+      picked: null,
+    });
+  });
+
   it("keeps starting over through a pick, and Back returns to the lost page clean", () => {
     const started = run(
       initialFolderFlow(false),

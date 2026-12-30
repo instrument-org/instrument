@@ -34,7 +34,7 @@ const SYNCING_RECHECK_MS = 3000;
 function QuietLink({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <Button
-      className="mx-auto mt-3 h-9 px-3 text-sm"
+      className="mt-3 h-9 self-center px-3 text-sm"
       onClick={onClick}
       variant="ghost-muted"
     >
@@ -44,13 +44,16 @@ function QuietLink({ label, onClick }: { label: string; onClick: () => void }) {
 }
 
 /**
- * The folder step when the launch couldn't open the workspace's folder:
+ * The folder step when the workspace's folder couldn't be opened, by the
+ * launch or, still syncing, as it was picked:
  * what happened to it, said for the reason (`LostReason`), and the one
  * thing to do about it. A folder kept in the cloud is downloaded as soon
  * as the page shows, and opens by itself once it is back; one that is
  * there but can't be read now opens again with Continue, and one not
  * arrived yet in a synced folder is waited for, asked after every few
- * seconds, and said not to have synced once it has waited long enough. Finding the
+ * seconds, and said not to have synced once it has waited long enough, with
+ * a button that opens it as a new Instrument folder for someone who took its
+ * `.instrument/` out. Finding the
  * folder somewhere else, or starting over in a new one, goes back to the
  * ordinary folder step (`onFind`, `onStartOver`).
  */
@@ -59,6 +62,7 @@ export function LostFolderPage({
   lost,
   onFind,
   onOpen,
+  onOpenAnyway,
   onStartOver,
 }: {
   /**
@@ -72,9 +76,13 @@ export function LostFolderPage({
   onFind: () => void;
   /** Opens the folder, now that it can be read. */
   onOpen: () => Promise<void>;
+  /** Opens a folder still syncing as it is, with a new record. */
+  onOpenAnyway: () => void;
   onStartOver: () => void;
 }) {
   const [reason, setReason] = useState<LostReason>(lost.reason);
+  // The folder is there and only its record isn't, as main last found it.
+  const [isFolderHere, setFolderHere] = useState(false);
   // A Continue that tried again and still couldn't open the folder, so the
   // page shows the press did something.
   const [stillFailing, setStillFailing] = useState(false);
@@ -120,7 +128,8 @@ export function LostFolderPage({
     const reached = await rpcClient.workspaces.reachLost.call();
     if (reached.kind === "ready") {
       await onOpen();
-    } else if (reached.reason !== "syncing") {
+    } else {
+      setFolderHere(reached.isFolderHere);
       setReason(reached.reason);
     }
   });
@@ -128,11 +137,13 @@ export function LostFolderPage({
     if (reason !== "syncing") {
       return;
     }
-    const timer = setInterval(() => {
+    const ask = () => {
       askWhileSyncing().catch((error: unknown) => {
         toast.error(`Couldn’t open your ${APP_NAME} folder`, { cause: error });
       });
-    }, SYNCING_RECHECK_MS);
+    };
+    ask();
+    const timer = setInterval(ask, SYNCING_RECHECK_MS);
     return () => {
       clearInterval(timer);
     };
@@ -193,7 +204,15 @@ export function LostFolderPage({
               {serviceName ? `Waiting for ${serviceName}` : "Waiting"}
             </div>
           )}
-          <QuietLink label="Use a different folder…" onClick={onStartOver} />
+          <div className="flex flex-wrap justify-center gap-2">
+            {/* Not before it is late: opening a folder that is only slow to
+                arrive shows none of its chats, and its new record meets the
+                real one as a conflict. */}
+            {isLate && isFolderHere && (
+              <QuietLink label="Open anyway" onClick={onOpenAnyway} />
+            )}
+            <QuietLink label="Use a different folder…" onClick={onStartOver} />
+          </div>
         </div>
       </SetupPage>
     );

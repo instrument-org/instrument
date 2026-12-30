@@ -35,7 +35,7 @@ export type SetupStep = z.output<typeof SetupStepSchema>;
  *   moment the launch waits for it;
  * - `syncing`: the folder or its record isn't there, in a folder a cloud
  *   service syncs, which can't tell one it hasn't delivered yet from one
- *   that is gone;
+ *   that is gone. Also a folder picked in setup that is still arriving;
  * - `unreadable`: it's there but reading it failed for another reason;
  * - `refused`: it's somewhere no workspace can be, as an earlier build let
  *   it be.

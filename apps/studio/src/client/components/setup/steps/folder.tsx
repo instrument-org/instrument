@@ -220,7 +220,7 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
   const place = async (
     current: { inDocuments: string; inHome: string },
     path: string,
-    how: { create: boolean; type: "move" } | { type: "open" },
+    how: { create: boolean; type: "move" } | { anyway?: true; type: "open" },
   ) => {
     hold();
     dispatch({ how: how.type, type: "moving" });
@@ -229,10 +229,15 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
       async () => {
         const placed = await rpcClient.workspaces.place.call({
           create: how.type === "move" && how.create,
+          ...(how.type === "open" && how.anyway && { openAnyway: true }),
           path,
         });
         if (placed.kind === "placed") {
           window.location.reload();
+          return true;
+        }
+        if (placed.kind === "syncing") {
+          dispatch({ type: "stillSyncing" });
           return true;
         }
         // Another workspace, opened by a restart (`choosePlacement`).
@@ -406,6 +411,12 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
             onOpen={() => {
               dispatch({ type: "openedLost" });
               return place(offered, lostFolder.path, { type: "open" });
+            }}
+            onOpenAnyway={() => {
+              void place(offered, lostFolder.path, {
+                anyway: true,
+                type: "open",
+              });
             }}
             onStartOver={() => {
               dispatch({ type: "startOver" });

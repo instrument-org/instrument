@@ -66,7 +66,9 @@ export type FolderFlowEvent =
   | { type: "moveEnded" }
   | { type: "openedLost" }
   | { type: "start" }
-  | { type: "startOver" };
+  | { type: "startOver" }
+  /** The folder Continue opened is still arriving, which the lost folder's page waits for. */
+  | { type: "stillSyncing" };
 
 export function initialFolderFlow(isFirst: boolean): FolderFlowState {
   return {
@@ -126,6 +128,15 @@ export function folderFlowStep(
     }
     case "startOver": {
       return { ...state, lostPast: "new" };
+    }
+    case "stillSyncing": {
+      return {
+        ...state,
+        lostPast: null,
+        note: null,
+        page: { kind: "choose" },
+        picked: null,
+      };
     }
     case "suggestionSeen": {
       return { ...state, picked: event.destination };

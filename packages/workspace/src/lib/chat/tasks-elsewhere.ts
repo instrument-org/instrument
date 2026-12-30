@@ -142,6 +142,15 @@ export async function taskComputerElsewhere(
   );
 }
 
+/** The device that ran a task's newest turn, still at work or done. */
+export async function taskRanOn(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+): Promise<DeviceId | undefined> {
+  const turns = await ChatReads.turns({ chatId, sessionId });
+  return turns.isOk() ? turns.value.at(-1)?.device : undefined;
+}
+
 /**
  * The ask, when a task of the chat runs here because another computer
  * asked: that computer reports it to the chat, so this one does not.

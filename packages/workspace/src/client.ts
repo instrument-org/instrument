@@ -166,6 +166,7 @@ export {
   type TranscriptPart,
   type WrittenOn,
 } from "./lib/transcript/transcript-message";
+export { opensTurn } from "./lib/transcript/opens-turn";
 export {
   type ActivityRow,
   type ComputerLine,
@@ -173,7 +174,7 @@ export {
   type ImageCard,
   imageCardOf,
   isTurnFolded,
-  opensTurn,
+  type LateReply,
   type Turn,
   type TurnOpener,
   type TurnRow,

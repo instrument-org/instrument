@@ -5,6 +5,7 @@ import path from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
+import { DeviceIdSchema } from "../../schemas/device-id";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
@@ -16,17 +17,22 @@ import {
   type AskingCall,
   cardLine,
   closeAsksOf,
+  computerOf,
   openPermissionAsks,
   recordAsk,
   recordPick,
   recordPrint,
   recordQuestion,
   recordSignIn,
+  thisDevice,
 } from "./asks";
 import { openAsks } from "./open-asks";
 import { ruleRefusal } from "../permissions/rules-fs";
 import { rulesFor } from "../permissions/rules";
 import { sessionOfChat } from "../record-folders";
+import { writeDeviceFile } from "../records/device-file";
+import { localRecordsLayout } from "../local-records/local-layout";
+import { workspacePlaces } from "../workspace-places";
 import { watchForMacosAsking } from "../permissions/macos";
 import { installMacosAccess } from "../permissions/macos-access";
 
@@ -374,4 +380,22 @@ it("records whose account a card asks for, or that it is one more", async () => 
   expect(cardLine({ ...card, apps: card.apps.slice(2) })).toBe(
     "Waiting for you to connect another Gmail account",
   );
+});
+
+it("takes a device this same computer was before a reinstall for this one", async () => {
+  const { devicesDir } = localRecordsLayout(
+    workspacePlaces().workspaceMachineDir,
+  );
+  const before = DeviceIdSchema.parse("dev_BEF0RE00");
+  const other = DeviceIdSchema.parse("dev_0THERMAC");
+  const mac = { home: "/Users/mac-user", name: "MacBook", platform: "darwin" };
+  for (const [device, file] of [
+    [thisDevice(), mac],
+    [before, mac],
+    [other, { ...mac, name: "Studio Mac" }],
+  ] as const) {
+    await writeDeviceFile({ device, devicesDir, file });
+  }
+  expect(await computerOf(before)).toBe(thisDevice());
+  expect(await computerOf(other)).toBe(other);
 });

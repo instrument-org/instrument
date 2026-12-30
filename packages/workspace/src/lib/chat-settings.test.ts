@@ -5,9 +5,11 @@ import { describe, expect, it } from "vitest";
 
 import { chatFor } from "../test/helpers/chat-record";
 import {
+  chatComputer,
   chatModelURI,
   chatModelURIElsewhere,
   chatSchedule,
+  setChatComputer,
   setChatModel,
 } from "./chat-settings";
 import { ChatWrites } from "./chat-writes";
@@ -37,6 +39,29 @@ async function settingsLines(chatId: Parameters<typeof chatDir>[0]) {
     names.map((name) => fs.readFile(path.join(chatDir(chatId), name), "utf8")),
   );
   return texts.flatMap((text) => text.trimEnd().split("\n"));
+}
+
+/** Another device's setting on the chat, newer than any made here, as its file brings it. */
+async function otherDeviceSets(
+  chatId: Parameters<typeof chatDir>[0],
+  field: string,
+  value: null | string,
+) {
+  const device = DeviceIdSchema.parse("dev_0THERMAC");
+  const line = {
+    at: new Date(Date.now() + 60_000).toISOString(),
+    device,
+    field,
+    seq: 0,
+    session: sessionOfChat(chatId),
+    t: "set",
+    value,
+  };
+  await fs.writeFile(
+    path.join(chatDir(chatId), `settings.${device}.jsonl`),
+    `${JSON.stringify(line)}\n`,
+  );
+  await chatRecords().catchUp(chatId);
 }
 
 describe("the chat's model", () => {
@@ -76,25 +101,7 @@ describe("the chat's model", () => {
     /** The chat's model, chosen for a connection of another computer's. */
     async function chosenThere(value = OPUS) {
       const chatId = await chatFor();
-      const sessionId = sessionOfChat(chatId);
-      if (!sessionId) {
-        throw new Error("expected the chat's session");
-      }
-      const device = DeviceIdSchema.parse("dev_0THERMAC");
-      const line = {
-        at: new Date().toISOString(),
-        device,
-        field: "model",
-        seq: 0,
-        session: sessionId,
-        t: "set",
-        value,
-      };
-      await fs.writeFile(
-        path.join(chatDir(chatId), `settings.${device}.jsonl`),
-        `${JSON.stringify(line)}\n`,
-      );
-      await chatRecords().catchUp(chatId);
+      await otherDeviceSets(chatId, "model", value);
       return chatId;
     }
 
@@ -172,5 +179,26 @@ describe("the chat's schedule", () => {
       })
     )._unsafeUnwrap();
     expect(await chatSchedule(chatId)).toMatchObject({ archived: true });
+  });
+});
+
+describe("the chat's computer", () => {
+  const STUDIO = DeviceIdSchema.parse("dev_ST0D10XX");
+
+  it("is this computer's own pick, whatever another device picked since", async () => {
+    const chatId = await chatFor();
+    (await setChatComputer(chatId, STUDIO))._unsafeUnwrap();
+    await otherDeviceSets(chatId, "computer", null);
+    expect(await chatComputer(chatId)).toBe(STUDIO);
+
+    // Going back is written though the newest pick of all is the same.
+    (await setChatComputer(chatId, null))._unsafeUnwrap();
+    expect(await chatComputer(chatId)).toBeNull();
+  });
+
+  it("is none where only another device picked one", async () => {
+    const chatId = await chatFor();
+    await otherDeviceSets(chatId, "computer", STUDIO);
+    expect(await chatComputer(chatId)).toBeUndefined();
   });
 });

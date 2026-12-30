@@ -368,9 +368,8 @@ export function ChatConversation({
     (turnElsewhere?.status === "waiting" &&
       (turnElsewhere.movedFrom !== undefined ||
         turnElsewhere.onEarlierTurn === true));
-  // A pick is the chat's computer from then on, here and on every other
-  // computer that opens the chat. This computer is kept as none, which is
-  // whichever computer the chat is open on.
+  // A pick is the chat's computer on this one from then on; the person's
+  // other devices don't follow it. This computer is kept as none.
   const { mutate: keepComputer } = useMutation(
     rpcClient.workspace.chats.setComputer.mutationOptions({
       onError: (error) => {
@@ -379,9 +378,8 @@ export function ChatConversation({
       scope: { id: `chat-computer:${chatId}` },
     }),
   );
-  // The picker opens on the computer kept for the chat, or before one was
-  // kept, the one its turn was asked of; and stays on nothing else while
-  // that turn waits or runs there.
+  // The picker opens on the computer picked here for the chat, or this one;
+  // while a turn waits or runs on another, it names that one.
   const computerChoice = useComputerChoice(draftKey, {
     isElsewhere: turnElsewhere !== undefined,
     ...(keptComputer !== undefined && { kept: keptComputer }),
@@ -393,7 +391,6 @@ export function ChatConversation({
         });
       }
     },
-    preferred: turnElsewhere?.device,
     runsOn:
       turnElsewhere?.status === "waiting" ||
       turnElsewhere?.status === "running" ||

@@ -141,6 +141,19 @@ export async function readDeviceName(place: {
   return (await readDeviceFile(place))?.name;
 }
 
+/**
+ * What two devices on one computer share: a preview build or a reinstall is
+ * a device of its own, with the same name, platform and home folder. None for
+ * a file from a build before `home`, which matches no other.
+ */
+export function computerKey(
+  file: Pick<DeviceFile, "home" | "name" | "platform">,
+): string | undefined {
+  return file.home === undefined
+    ? undefined
+    : JSON.stringify([file.platform, file.name, file.home]);
+}
+
 /** The platform the iPhone app writes into its `device.json`. */
 export const PHONE_PLATFORM = "ios";
 

@@ -4,6 +4,7 @@ import {
   type SessionMessage,
   type SessionMessagePart,
   StoreId,
+  type WrittenOn,
 } from "@instrument-org/workspace/client";
 
 import {
@@ -23,6 +24,8 @@ export interface Frame {
   /** What happened to produce it, for the timeline to draw. */
   mark: FrameMark;
   messages: SessionMessage.WithParts[];
+  /** The computer each message was written on, where the script says (`askedOf`). */
+  writtenOn?: ReadonlyMap<StoreId.Message, WrittenOn>;
 }
 
 /**
@@ -106,7 +109,10 @@ class Playback {
   private activity: string | undefined;
   private clock: number;
   private readonly frames: Frame[] = [];
+  /** The computer at work, once a script says which. */
+  private computer: undefined | WrittenOn;
   private messages: SessionMessage.WithParts[] = [];
+  private readonly writtenOn = new Map<StoreId.Message, WrittenOn>();
   private running = true;
   private readonly sessionId = StoreId.newSessionId();
   private toolCallCounter = 0;
@@ -140,6 +146,10 @@ class Playback {
     switch (act.kind) {
       case "activity": {
         this.activity = act.title === "" ? undefined : act.title;
+        return;
+      }
+      case "asked-of": {
+        this.askedOf(act.computer);
         return;
       }
       case "batch": {
@@ -228,6 +238,28 @@ class Playback {
       input: { ...call.input, activity },
       streamed: call.streamed && { ...call.streamed, activity },
     };
+  }
+
+  private askedOf(name: string | undefined) {
+    this.finishReply("stop");
+    this.computer =
+      name === undefined
+        ? { device: "here", here: true, name: "MacBook" }
+        : { device: name, here: false, name };
+    this.messages = [
+      ...this.messages,
+      {
+        id: StoreId.newMessageId(),
+        metadata: {
+          createdAt: this.time(),
+          sessionId: this.sessionId,
+          turnAsk: `ask-${this.messages.length.toString()}`,
+        },
+        parts: [],
+        role: "user",
+      },
+    ];
+    this.snapshot({ detail: this.computer.name, kind: "notes" });
   }
 
   // A response asking for several calls at once. They all arrive together and
@@ -370,7 +402,9 @@ class Playback {
 
   // The last reply's request is over before anything follows it, which is what
   // tells a message sent after it from one sent while it was still out.
-  private finishReply() {
+  private finishReply(
+    finishReason?: SessionMessage.AssistantWithParts["metadata"]["finishReason"],
+  ) {
     const message = this.messages.at(-1);
     if (message?.role !== "assistant") {
       return;
@@ -379,7 +413,11 @@ class Playback {
       ...this.messages.slice(0, -1),
       {
         ...message,
-        metadata: { ...message.metadata, finishedAt: new Date(this.clock) },
+        metadata: {
+          ...message.metadata,
+          finishedAt: new Date(this.clock),
+          ...(finishReason && { finishReason }),
+        },
       },
     ];
   }
@@ -496,10 +534,15 @@ class Playback {
   }
 
   private snapshot(what: FrameMark) {
+    const last = this.messages.at(-1);
+    if (this.computer && last && !this.writtenOn.has(last.id)) {
+      this.writtenOn.set(last.id, this.computer);
+    }
     this.frames.push({
       isAgentRunning: this.running,
       mark: what,
       messages: this.messages,
+      ...(this.writtenOn.size > 0 && { writtenOn: this.writtenOn }),
     });
   }
 
@@ -539,6 +582,7 @@ class Playback {
 
   private user(text: string, parts: DataPart[]) {
     this.finishReply();
+    this.computer = undefined;
     const messageId = StoreId.newMessageId();
     // A message can be nothing but its attachments, which is what dropping a
     // file in and pressing send produces.

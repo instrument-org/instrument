@@ -16,6 +16,7 @@ import { cappedTitle } from "../../lib/folder-name";
 import { projectDetails } from "../../lib/chat/projects";
 import { isWorking, ownMessages } from "../../lib/chat/activity";
 import {
+  taskRanOn,
   unstartedTasks,
   workingElsewhere,
 } from "../../lib/chat/tasks-elsewhere";
@@ -78,7 +79,12 @@ import { TaskStatusKindSchema, taskStatus } from "../../lib/chat/task-status";
 import { answerQuestionAsk, declineSignInAsk } from "../../lib/chat/drive-asks";
 import { openAsksOf, openAsksUntil } from "../../lib/chat/open-asks";
 import { AskSchema, SignInAskSchema } from "../../schemas/chat-state";
-import { computerName, signInOfCall, thisDevice } from "../../lib/chat/asks";
+import {
+  computerName,
+  computerOf,
+  signInOfCall,
+  thisDevice,
+} from "../../lib/chat/asks";
 import { SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { recordChanges } from "../../lib/record-changes";
 import {
@@ -122,6 +128,8 @@ import { type Workspace } from "../../lib/workspace";
 
 /** A task the chat started, as its tasks screen lists it. */
 const ChildTaskSchema = ChatTaskSchema.extend({
+  /** The other computer it runs or last ran on; absent for one of this computer's, and for one with no log here, whose line names it. */
+  computer: z.string().optional(),
   /** Where it stands and the line the list says about it. */
   status: z.object({
     kind: TaskStatusKindSchema,
@@ -203,8 +211,11 @@ async function childTaskRow(
   const working = running || (await workingElsewhere(workspace, id, task.id));
   const messages = await ownMessages(ref);
   const step = latestStepIn(messages, task.title);
+  const ranOn = await taskRanOn(id, task.id);
+  const isOther = ranOn && (await computerOf(ranOn)) !== thisDevice();
   return {
     ...task,
+    ...(isOther && { computer: await computerName(ranOn) }),
     slices: await readTaskSlices(ref, { messages, working }),
     status: await taskStatus({
       ...ref,
@@ -770,8 +781,7 @@ const setChatModelRoute = base
 
 /**
  * Keeps the computer the person picked for the chat's messages, which its
- * composer opens on from then on; `null` is whichever computer the chat is
- * open on.
+ * composer on this computer opens on from then on; `null` is this one.
  */
 const setChatComputerRoute = base
   .input(z.object({ device: DeviceIdSchema.nullable(), id: ChatIdSchema }))

@@ -88,8 +88,19 @@ import {
  * line a delete wrote is there for older builds, and reads as not archived.
  */
 export type FoldedSettings = {
-  [F in SettingField]?: Omit<Extract<SettingRecord, { field: F }>, "seq">;
+  [F in Exclude<SettingField, "computer">]?: Omit<
+    Extract<SettingRecord, { field: F }>,
+    "seq"
+  >;
+} & {
+  /**
+   * The computer picked for the chat's messages, by the device it was picked
+   * on: a pick counts on that device alone.
+   */
+  computerBy?: Record<DeviceId, Omit<ComputerSetting, "seq">>;
 };
+
+type ComputerSetting = Extract<SettingRecord, { field: "computer" }>;
 
 export interface FoldedSession {
   /** The app version that began the session, from the header of its first log. */
@@ -253,8 +264,12 @@ const writers = new WeakMap<
 >();
 
 type SettingState = {
-  [F in SettingField]?: Newest<Extract<SettingRecord, { field: F }>>;
+  [F in Exclude<SettingField, "computer">]?: Newest<
+    Extract<SettingRecord, { field: F }>
+  >;
 } & {
+  /** The newest computer each device picked. */
+  computerBy?: Map<DeviceId, Newest<ComputerSetting>>;
   /** The words of the newest title line the app may still change. */
   appTitle?: Newest<string>;
 };
@@ -936,7 +951,11 @@ export class ChatFold {
         settings.schedule = newer(settings.schedule, record, place);
         break;
       case "computer":
-        settings.computer = newer(settings.computer, record, place);
+        settings.computerBy ??= new Map();
+        settings.computerBy.set(
+          record.device,
+          newer(settings.computerBy.get(record.device), record, place),
+        );
         break;
     }
   }
@@ -1432,7 +1451,14 @@ function foldedSettings(
       },
     }),
     ...(settings.choice && { choice: made(settings.choice.value) }),
-    ...(settings.computer && { computer: made(settings.computer.value) }),
+    ...(settings.computerBy && {
+      computerBy: Object.fromEntries(
+        [...settings.computerBy].map(([device, { value }]) => [
+          device,
+          made(value),
+        ]),
+      ),
+    }),
     ...(settings.model && { model: made(settings.model.value) }),
     ...(settings.starred && { starred: made(settings.starred.value) }),
     ...(settings.title && { title: made(settings.title.value) }),

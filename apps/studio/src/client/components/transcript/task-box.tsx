@@ -156,6 +156,7 @@ function TaskLine({ now, task }: { now: number; task: BoxedTask }) {
   const chat = use(LiveChatContext);
   const isWorking = standing === "working";
   const name = facts?.title ?? row.name ?? "Task";
+  const computer = facts?.computer;
   const words = isWorking ? (facts?.step ?? "Starting") : facts?.ended;
   const span = isWorking ? now - startOf(task) : facts?.ranMs;
   const open = () => {
@@ -181,8 +182,13 @@ function TaskLine({ now, task }: { now: number; task: BoxedTask }) {
         )}
       </ChatBoxIcon>
       <span className="flex min-w-0 flex-1 items-center gap-2.5 @max-[480px]/transcript:flex-col @max-[480px]/transcript:items-stretch @max-[480px]/transcript:gap-0">
-        <span className="max-w-1/2 shrink-0 truncate @max-[480px]/transcript:max-w-full @max-[480px]/transcript:leading-5">
-          {name}
+        <span className="flex max-w-1/2 shrink-0 @max-[480px]/transcript:max-w-full @max-[480px]/transcript:leading-5">
+          <span className="min-w-0 truncate">{name}</span>
+          {computer && (
+            <span className="max-w-1/2 shrink-0 truncate whitespace-pre text-muted-foreground">
+              {` · ${computer}`}
+            </span>
+          )}
         </span>
         <span className="flex min-w-0 flex-1 items-center gap-2 @max-[480px]/transcript:h-4 @max-[480px]/transcript:flex-none @max-[480px]/transcript:gap-1.5 @max-[480px]/transcript:text-xs">
           <span className="min-w-0 flex-1 truncate text-muted-foreground @max-[480px]/transcript:flex-initial @max-[480px]/transcript:empty:hidden">

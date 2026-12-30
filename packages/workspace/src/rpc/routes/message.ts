@@ -68,7 +68,12 @@ import { attendChatArrivals } from "../../lib/records/take-arrivals";
 import { markChatRead, setChatProject } from "../../lib/chat/chats";
 import { setChatComputer } from "../../lib/chat-settings";
 import { noteWindowSend } from "../../lib/chat/window-sends";
-import { computerName, dismissAsk, thisDevice } from "../../lib/chat/asks";
+import {
+  computerName,
+  computerOf,
+  dismissAsk,
+  thisDevice,
+} from "../../lib/chat/asks";
 import { type WhenDoneSend } from "../../lib/chat/when-done";
 import { waitForTurnEnd } from "../../lib/chat/when-done-sends";
 
@@ -458,11 +463,14 @@ const create = base
             if (project) {
               await setChatProject(chatId, project);
             }
-            // The chat's next message goes there too, until the person picks
-            // another computer.
-            const kept = await setChatComputer(chatId, device);
-            if (kept.isErr()) {
-              throw toORPCError(kept.error, errors);
+            // The chat's next message from here goes there too, until the
+            // person picks again. One that joins a turn already there goes
+            // where the turn is, which is no pick.
+            if (onTurn === undefined) {
+              const kept = await setChatComputer(chatId, device);
+              if (kept.isErr()) {
+                throw toORPCError(kept.error, errors);
+              }
             }
             // Stored by a send that ended, or failed, before it asked that
             // computer or before its answer was heard.
@@ -827,17 +835,16 @@ const create = base
   );
 
 /**
- * The computer each message the person sent among `messages` was sent on, as
- * the chat's records say, for the line where a chat moved computers. None
- * when the writers cannot be read, since the line only adds to the chat.
+ * The computer each of `messages` was sent or written on, as the chat's
+ * records say, for the lines where a chat moved computers. None when the
+ * writers cannot be read, since the lines only add to the chat.
  */
 async function writtenOnFor(
   chatId: ChatId,
   messages: readonly SessionMessage.WithParts[],
 ): Promise<WrittenOnByMessage> {
   const found = new Map<StoreId.Message, WrittenOn>();
-  // A streaming reply's changes hold no message the person sent.
-  if (!messages.some((message) => message.role === "user")) {
+  if (messages.length === 0) {
     return found;
   }
   const writers = await ChatReads.writers({ chatId });
@@ -846,9 +853,12 @@ async function writtenOnFor(
   }
   const here = thisDevice();
   for (const message of messages) {
-    const device =
-      message.role === "user" ? writers.value.get(message.id) : undefined;
-    if (device !== undefined) {
+    // A reply its records don't have yet is being written here.
+    const writer =
+      writers.value.get(message.id) ??
+      (message.role === "assistant" ? here : undefined);
+    if (writer !== undefined) {
+      const device = await computerOf(writer);
       found.set(message.id, {
         device,
         here: device === here,
@@ -964,7 +974,14 @@ const liveFeed = base
               ? await instructionsIn(input)
               : undefined,
           removed,
-          writtenOn: await writtenOnFor(input.id, messages),
+          // A reply keeps the computer it was first sent with, so one being
+          // written looks its writer up once.
+          writtenOn: await writtenOnFor(
+            input.id,
+            messages.filter(
+              ({ id, role }) => role === "user" || projection.isNew(id),
+            ),
+          ),
         });
         if (event) {
           yield event;

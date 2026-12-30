@@ -1080,7 +1080,7 @@ export class ChatRecords {
   /**
    * One of a session's settings, in this device's settings file. A value the
    * session already has writes nothing, so it keeps the moment it was first
-   * set.
+   * set. A `computer` is compared with this device's own pick alone.
    */
   setting(
     chatId: ChatId,
@@ -1089,7 +1089,11 @@ export class ChatRecords {
   ): Promise<void> {
     return this.#with(chatId, (chat) => {
       requireSession(chat, sessionId);
-      const current = foldedSession(chat, sessionId)?.settings[change.field];
+      const settings = foldedSession(chat, sessionId)?.settings;
+      const current =
+        change.field === "computer"
+          ? settings?.computerBy?.[this.device]
+          : settings?.[change.field];
       if (current && isEqual(current.value, change.value)) {
         return undefined;
       }

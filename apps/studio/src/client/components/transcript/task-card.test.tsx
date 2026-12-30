@@ -243,15 +243,24 @@ describe("TaskCardRow for a task asked of another computer", () => {
     ],
     [
       "running there, working on its step",
-      started({ kind: "running", line: "Reading 2025 plans" }),
-      { mark: "working", text: "Reading 2025 plansPricing3m 0s" },
+      started(
+        { kind: "running", line: "Reading 2025 plans" },
+        { computer: "Studio Mac" },
+      ),
+      {
+        mark: "working",
+        text: "Reading 2025 plansPricing · Studio Mac3m 0s",
+      },
     ],
     [
       "finished there, checked",
-      started({ kind: "done", line: "Zendesk raised its mid tier." }),
+      started(
+        { kind: "done", line: "Zendesk raised its mid tier." },
+        { computer: "Studio Mac" },
+      ),
       {
         mark: "check",
-        text: "Zendesk raised its mid tier.Pricing3m",
+        text: "Zendesk raised its mid tier.Pricing · Studio Mac3m",
       },
     ],
     [

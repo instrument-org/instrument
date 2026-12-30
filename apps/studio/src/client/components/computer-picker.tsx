@@ -30,6 +30,7 @@ import {
 } from "@instrument-org/ai-gateway/client";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { GearSixIcon } from "@phosphor-icons/react/GearSix";
+import { XIcon } from "@phosphor-icons/react/X";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { atom, useAtom, useAtomValue } from "jotai";
 import { useRef } from "react";
@@ -106,17 +107,14 @@ export function useComputerChoice(
     isElsewhere = false,
     kept: keptComputer,
     onPick,
-    preferred: preferredComputer,
     runsOn,
   }: {
     /** The chat has a turn on another computer, or one that computer refused. */
     isElsewhere?: boolean;
-    /** The computer kept for the chat, by device id: `null` for this one, absent before one was kept. */
+    /** The computer picked for the chat on this one, by device id: `null` for this one, absent before a pick. */
     kept?: string | null;
     /** Hears the person pick a computer, after it is the composer's. */
     onPick?: (computer: WorkspaceDevice) => void;
-    /** Before a computer was kept for the chat, the one picked until the person picks: where its turn was last asked to run. */
-    preferred?: string | undefined;
     /** The computer the chat's turn waits for or runs on, the only one a message goes to meanwhile. */
     runsOn?: string | undefined;
   } = {},
@@ -126,7 +124,6 @@ export function useComputerChoice(
   // With the flag off, the next message goes elsewhere only while the turn
   // is there.
   const kept = isOffered ? keptComputer : undefined;
-  const preferred = isOffered ? preferredComputer : undefined;
   const { data: devices } = useQuery(
     rpcClient.workspace.devices.live.experimental_liveOptions({
       input: isOn ? undefined : skipToken,
@@ -141,7 +138,6 @@ export function useComputerChoice(
     computers,
     kept,
     picked: picks[keyString],
-    preferred,
     runsOn,
   });
   const models = picked && !picked.thisDevice ? picked.models : undefined;
@@ -203,27 +199,23 @@ export function useComputerChoice(
 /**
  * The computer a composer's next message runs on: the one the chat's turn
  * waits for or runs on, while it does; else the one the person picked here,
- * else the one kept for the chat (this one when kept as `null`), else
- * `preferred`, else this one. One no longer offered (gone, or too old to
- * take messages) is passed over for this one.
+ * else the one kept for the chat, else this one. One no longer offered (gone,
+ * or too old to take messages) is passed over for this one.
  */
 export function pickedComputer({
   computers,
   kept,
   picked,
-  preferred,
   runsOn,
 }: {
   computers: WorkspaceDevice[];
   kept?: string | null | undefined;
   picked: string | undefined;
-  preferred: string | undefined;
   runsOn: string | undefined;
 }): WorkspaceDevice | undefined {
-  const opensOn = kept === undefined ? preferred : (kept ?? undefined);
   return (
     computers.find((device) => device.device === runsOn) ??
-    computers.find((device) => device.device === (picked ?? opensOn)) ??
+    computers.find((device) => device.device === (picked ?? kept)) ??
     computers[0]
   );
 }
@@ -475,7 +467,8 @@ export interface ComputerMove {
  * The chip beside a composer's plus naming the computer the next message
  * runs on, by its name and an icon for its form, with a menu that opens up
  * from it listing each computer and how it stands now, this one first.
- * While a message is under way the menu moves it to another computer. Not
+ * While a message is under way the menu moves it to another computer. With
+ * another computer picked it is filled, and its × goes back to this one. Not
  * there while there is nothing to choose. In a narrow composer it is the
  * icon alone, its name in the label.
  */
@@ -502,37 +495,66 @@ export function ComputerPicker({
   }
   const isElsewhere = !shown.thisDevice;
   const name = nameOf(shown);
+  // Where the turn under way names the computer, there is no pick to clear.
+  const clearsTo =
+    isElsewhere && move === undefined && choice.runsOn === undefined
+      ? choice.here
+      : undefined;
   return (
     <DropdownMenu>
-      <FoldedNameTooltip
-        name={name}
-        trigger={(chip) => (
-          <DropdownMenuTrigger asChild disabled={disabled}>
-            {chip}
-          </DropdownMenuTrigger>
+      <div
+        className={cn(
+          "flex h-7 shrink-0 items-center rounded-full ring-1 ring-foreground/10",
+          isElsewhere && "bg-muted",
+          disabled && "opacity-50",
         )}
+        data-slot="composer-computer"
       >
-        <button
-          aria-label={`Computer: ${name}`}
-          className={cn(
-            "flex h-7 shrink-0 items-center gap-1.5 rounded-full px-1.75 text-xs ring-1 ring-foreground/10 disabled:opacity-50",
-            isElsewhere
-              ? "bg-muted font-medium text-foreground"
-              : "text-muted-foreground enabled:hover:text-foreground",
+        <FoldedNameTooltip
+          name={name}
+          trigger={(chip) => (
+            <DropdownMenuTrigger asChild disabled={disabled}>
+              {chip}
+            </DropdownMenuTrigger>
           )}
-          data-slot="composer-computer"
-          type="button"
         >
-          <DeviceIcon className="size-3.5 shrink-0" form={shown.form} />
-          <span
-            className="flex items-center gap-1.5 pr-0.75"
-            data-fold={isElsewhere ? "other-computer" : "computer"}
+          <button
+            aria-label={`Computer: ${name}`}
+            className={cn(
+              "flex h-full items-center gap-1.5 rounded-full px-1.75 text-xs",
+              isElsewhere
+                ? "font-medium text-foreground"
+                : "text-muted-foreground enabled:hover:text-foreground",
+              clearsTo !== undefined && "pr-0.5",
+            )}
+            type="button"
           >
-            <span className="max-w-36 truncate">{name}</span>
-            <CaretDownIcon className="size-2.5 shrink-0" />
-          </span>
-        </button>
-      </FoldedNameTooltip>
+            <DeviceIcon className="size-3.5 shrink-0" form={shown.form} />
+            <span
+              className="flex items-center gap-1.5 pr-0.75"
+              data-fold={isElsewhere ? "other-computer" : "computer"}
+            >
+              <span className="max-w-36 truncate">{name}</span>
+              {clearsTo === undefined && (
+                <CaretDownIcon className="size-2.5 shrink-0" />
+              )}
+            </span>
+          </button>
+        </FoldedNameTooltip>
+        {clearsTo !== undefined && (
+          <button
+            aria-label={`Run on ${thisComputerInLine()}`}
+            className="mr-1 grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
+            onClick={() => {
+              choice.pick(clearsTo);
+              onReturnFocus();
+            }}
+            type="button"
+          >
+            <XIcon className="size-3" />
+          </button>
+        )}
+      </div>
       <ComputerMenu
         choice={choice}
         move={move}

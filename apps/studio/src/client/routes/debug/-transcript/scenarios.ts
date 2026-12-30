@@ -6,6 +6,7 @@ import { type CommandFacts } from "@/client/components/transcript/surface";
 import { file } from "./parts";
 import {
   activity,
+  askedOf,
   batch,
   call,
   type DataPart,
@@ -1500,6 +1501,57 @@ export const scenarios: DebugScenario[] = [
     name: "A video being made on another computer",
     script: CLIP_ON_ITS_WAY,
     writtenOn: "Studio Mac",
+  },
+  {
+    id: "two-computers",
+    name: "Two computers answer one message",
+    script: [
+      user("Which phone plan is cheapest for two lines?"),
+      askedOf("Studio Mac"),
+      searched({
+        explanation: "Comparing plans for two lines",
+        query: "cheapest phone plan two lines",
+        results: [{ title: "Plans compared", url: "https://example.com" }],
+      }),
+      prose(
+        "The yearly plan is cheapest: $15 a line each month, paid up front.",
+      ),
+      askedOf(),
+      prose(
+        "For two lines, the yearly plan comes to **$30 a month**. The next cheapest is $50.",
+      ),
+      stop(),
+    ],
+  },
+  {
+    id: "last-reply-elsewhere",
+    name: "The last reply came from another computer",
+    script: [
+      user("Which phone plan is cheapest for two lines?"),
+      askedOf("Studio Mac"),
+      prose(
+        "The yearly plan is cheapest: $15 a line each month, paid up front.",
+      ),
+      stop(),
+    ],
+  },
+  {
+    id: "answers-change-computer",
+    name: "The next reply comes from this computer",
+    script: [
+      user("Which phone plan is cheapest for two lines?"),
+      askedOf("Studio Mac"),
+      prose(
+        "The yearly plan is cheapest: $15 a line each month, paid up front.",
+      ),
+      stop(),
+      user("Does it include calls abroad?"),
+      askedOf(),
+      prose(
+        "Calls to Canada and Mexico are included. Others are by the minute.",
+      ),
+      stop(),
+    ],
   },
   {
     id: "video-lost",

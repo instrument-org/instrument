@@ -25,6 +25,8 @@ import { isUnmadeVideo, type UnmadeVideoPart } from "../unmade-video";
 import { type ErrorOutcome, errorOutcomeOf } from "./error-outcome";
 import { type ReplyError, replyErrorsOf } from "./reply-errors";
 import { addImageModels } from "./image-models";
+import { lateRuns } from "./late-replies";
+import { opensTurn } from "./opens-turn";
 import {
   onlyPersonFiles,
   type PersonFileOf,
@@ -37,6 +39,7 @@ import {
   type StepShows,
   type TranscriptMessage,
   type TranscriptPart,
+  type WrittenOn,
 } from "./transcript-message";
 
 /** A step and the facts measured about it. */
@@ -150,6 +153,13 @@ export type TurnRow =
       steps: TurnStep[];
     };
 
+/** See `Turn.lateReplies`. */
+export interface LateReply {
+  /** The computer that wrote it, where the records say. */
+  on?: WrittenOn;
+  turn: Turn;
+}
+
 /** See `Turn.computerLine`. */
 export interface ComputerLine {
   computer: string;
@@ -220,6 +230,10 @@ type TurnLive =
  * the turn folds.
  */
 export interface Turn {
+  /** The computer that wrote its newest reply, where the records say. */
+  answeredOn?: WrittenOn;
+  /** Whole replies other computers gave to its message as well (`lateRuns`), drawn folded under it. */
+  lateReplies?: LateReply[];
   /**
    * The messages sent with its opener as one turn, each after the one
    * before (`sentWith`): ones the person sent while the agent worked, which
@@ -315,6 +329,8 @@ export type TurnsCache = Map<
     /** No message the person typed comes after it, which its open questions read. */
     holdsLast: boolean;
     isLive: boolean;
+    /** The messages of each reply that came late to it. */
+    late: TranscriptMessage[][];
     /** What said which of its files are the person's. */
     personFiles: PersonFiles | undefined;
     queued: boolean;
@@ -340,9 +356,15 @@ export function turnsOf(
   // A task's finish that waits for the rest of its box, or its turn's end on a
   // folder card, draws nothing, and must neither open a turn nor sit between a
   // reply and what follows it.
-  const messages = all.filter(
+  const drawn = all.filter(
     (message) => !isQuietTaskNote(message) || isFoundAtLaunchNote(message),
   );
+  const runs = lateRuns(drawn);
+  const isLate = new Set(
+    runs.flatMap((run) => run.messages.map(({ id }) => id)),
+  );
+  const messages =
+    isLate.size === 0 ? drawn : drawn.filter(({ id }) => !isLate.has(id));
   const slices = turnSlices(messages);
   // Once a turn is running, whatever it is on is past what the app closed on.
   const lastMessage = isRunning ? messages.at(-1) : lastBeforeClosing(messages);
@@ -375,6 +397,9 @@ export function turnsOf(
       slice,
       slices[index + 1],
     );
+    const late = runs
+      .filter(({ under }) => slice.some(({ id }) => id === under))
+      .map((run) => run.messages);
     const kept = cache?.get(first.id);
     if (
       kept &&
@@ -395,6 +420,7 @@ export function turnsOf(
       ) &&
       kept.slice.length === slice.length &&
       kept.slice.every((message, at) => message === slice[at]) &&
+      isSameRuns(kept.late, late) &&
       (kept.personFiles === personFiles ||
         isEqual(kept.turn.files, personFilesIn(slice, fileOf)))
     ) {
@@ -412,7 +438,36 @@ export function turnsOf(
       sessionId,
       writtenPast: !holdsLast,
     });
-    const turn = computerLine ? { ...built, computerLine } : built;
+    const answeredOn = writerOf(slice);
+    const turn: Turn = {
+      ...built,
+      ...(answeredOn && { answeredOn }),
+      ...(computerLine && { computerLine }),
+      ...(late.length > 0 && {
+        lateReplies: late.flatMap((run): LateReply[] => {
+          const [start] = run;
+          const on = writerOf(run);
+          return start
+            ? [
+                {
+                  ...(on && { on }),
+                  turn: buildTurn(start, run, {
+                    askedVideos,
+                    continuesAt: undefined,
+                    cutAcross: false,
+                    isLive: false,
+                    fileOf,
+                    lastMessage,
+                    queued: false,
+                    sessionId,
+                    writtenPast: true,
+                  }),
+                },
+              ]
+            : [];
+        }),
+      }),
+    };
     cache?.set(first.id, {
       continues,
       cutAcross,
@@ -424,6 +479,7 @@ export function turnsOf(
       endsSession,
       holdsLast,
       isLive,
+      late,
       personFiles,
       queued,
       slice,
@@ -737,7 +793,7 @@ function turnSlices<T extends TranscriptMessage>(
     } else if (
       !current ||
       opensTurn(message) ||
-      movedFromOn(message) !== undefined ||
+      isSecondRun(message, current) ||
       (isWake(message) &&
         (endedInWords(current) || startsScheduledRun(message)))
     ) {
@@ -760,8 +816,8 @@ function computerLineOf(
   slice: readonly TranscriptMessage[],
   after: readonly TranscriptMessage[] | undefined,
 ): ComputerLine | undefined {
-  const moved = slice[0] && movedFromOn(slice[0]);
-  const movedOn = after?.[0] && movedFromOn(after[0]);
+  const moved = slice[0] && movedFromIn(slice[0], before);
+  const movedOn = after?.[0] && movedFromIn(after[0], slice);
   if (moved && hasStopped(moved, before)) {
     return { computer: moved.computer, kind: "stoppedOn" };
   }
@@ -798,6 +854,64 @@ function hasReply(run: readonly TranscriptMessage[] | undefined): boolean {
   );
 }
 
+/** The computer that wrote the newest reply of a run, where the records say. */
+function writerOf(
+  run: readonly TranscriptMessage[] | undefined,
+): undefined | WrittenOn {
+  return run?.findLast((message) => message.role === "assistant")?.writtenOn;
+}
+
+function isSameRuns(
+  a: readonly TranscriptMessage[][],
+  b: readonly TranscriptMessage[][],
+): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      (run, index) =>
+        run.length === b[index]?.length &&
+        run.every((message, at) => message === b[index]?.[at]),
+    )
+  );
+}
+
+/**
+ * Whether a message begins another computer's work on the message `run` is
+ * on, where `run` has something to tell it from.
+ */
+function isSecondRun(
+  message: TranscriptMessage,
+  run: readonly TranscriptMessage[],
+): boolean {
+  const moved = movedFromIn(message, run);
+  return moved !== undefined && (hasReply(run) || hasStopped(moved, run));
+}
+
+/**
+ * The computer before a run, by what its notes say (`movedFromOn`), or by who
+ * wrote `before` where the notes say nothing: a computer that had not heard
+ * the first one had started tells of none.
+ */
+function movedFromIn(
+  message: TranscriptMessage,
+  before: readonly TranscriptMessage[] | undefined,
+): SessionMessageDataPart.MovedFromDataPart | undefined {
+  const told = movedFromOn(message);
+  if (told) {
+    return told;
+  }
+  const writer = writerOf(before);
+  return message.role === "user" &&
+    message.metadata.turnAsk !== undefined &&
+    message.writtenOn &&
+    writer &&
+    writer.device !== message.writtenOn.device &&
+    !opensTurn(message) &&
+    hasReply(before)
+    ? { computer: writer.name, standing: "working" }
+    : undefined;
+}
+
 /** What the notes a moved message's turn begins with say of the computer before it. */
 function movedFromOn(
   message: TranscriptMessage,
@@ -819,39 +933,6 @@ function joinsOpeners(
     slice[0]?.id === message.metadata.sentWith &&
     slice.every((each) => each.role === "user" && opensTurn(each))
   );
-}
-
-/**
- * Whether a message opens a turn: the person wrote or sent something, or the
- * chat wrote to its task. A user message with none of that is a wake, the app
- * telling the agent what happened.
- */
-export function opensTurn(message: {
-  parts: readonly (SessionMessagePart.Type | TranscriptPart)[];
-  role: SessionMessage.WithParts["role"];
-}): boolean {
-  if (message.role !== "user") {
-    return false;
-  }
-  return message.parts.some((part) => {
-    switch (part.type) {
-      case "text": {
-        return part.text.trim() !== "";
-      }
-      case "data-asks":
-      case "data-fromChat": {
-        return true;
-      }
-      case "data-attachments": {
-        return (
-          part.data.files.length > 0 || (part.data.folders?.length ?? 0) > 0
-        );
-      }
-      default: {
-        return false;
-      }
-    }
-  });
 }
 
 /**

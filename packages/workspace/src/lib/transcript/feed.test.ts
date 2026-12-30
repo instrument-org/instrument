@@ -245,10 +245,7 @@ describe("TranscriptProjection", () => {
     const projection = new TranscriptProjection();
     const reset = projection.reset([question, reply]);
     expect(
-      reset.kind === "reset" &&
-        reset.messages.map((one) =>
-          one.role === "user" ? one.writtenOn : undefined,
-        ),
+      reset.kind === "reset" && reset.messages.map((one) => one.writtenOn),
     ).toEqual([undefined, undefined]);
 
     const air = { device: "dev_AIR00000", here: false, name: "MacBook Air" };
@@ -264,9 +261,17 @@ describe("TranscriptProjection", () => {
       event?.kind === "change" &&
         event.upserted.map((one) => ({
           role: one.role,
-          writtenOn: one.role === "user" ? one.writtenOn : undefined,
+          writtenOn: one.writtenOn,
         })),
-    ).toEqual([{ role: "user", writtenOn: air }]);
+    ).toEqual([
+      { role: "user", writtenOn: air },
+      { role: "assistant", writtenOn: air },
+    ]);
+
+    // A change to a message that brings no writer leaves the one it has.
+    expect(
+      projection.update({ changed: [question, reply], removed: [] }),
+    ).toBeUndefined();
   });
 
   it("patches a call's part without touching its step, which shares its id", () => {

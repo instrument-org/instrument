@@ -5,6 +5,8 @@ import { type ComponentType, createContext } from "react";
 export interface TaskCardFacts {
   /** The apps its card's stretch of the task reached. */
   apps?: string[];
+  /** The other computer it ran on, by name; absent for one of this computer's. */
+  computer?: string;
   /** The line it finished on. */
   ended?: string;
   failed: boolean;

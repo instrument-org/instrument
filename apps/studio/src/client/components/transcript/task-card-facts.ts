@@ -34,6 +34,10 @@ export function taskCardFacts(
     ...(slice?.files && { files: slice.files }),
     ...(slice?.sites && { sites: slice.sites }),
   };
+  const facts = {
+    ...(task.computer !== undefined && { computer: task.computer }),
+    title: task.title,
+  };
   if (span && index < task.slices.length - 1) {
     return {
       ...reached,
@@ -41,7 +45,7 @@ export function taskCardFacts(
       failed: slice.failed === true,
       ...span,
       stoppable: false,
-      title: task.title,
+      ...facts,
       working: false,
     };
   }
@@ -51,7 +55,7 @@ export function taskCardFacts(
     return {
       failed: false,
       stoppable: false,
-      title: task.title,
+      ...facts,
       working: true,
     };
   }
@@ -68,7 +72,7 @@ export function taskCardFacts(
     ...(!task.working &&
       task.status.kind === "done" &&
       task.stoppedBy !== undefined && { stopped: true }),
-    title: task.title,
+    ...facts,
     ...(task.unstarted && { unstarted: true }),
     working: task.working,
   };

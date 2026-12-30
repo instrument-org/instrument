@@ -14,6 +14,7 @@ import { ChatWrites } from "./chat-writes";
 import { TypedError } from "./errors";
 import { claudeAccountsRead } from "./model-access/model-list";
 import { sessionOfChat } from "./record-folders";
+import { chatRecords } from "./records/chat-records";
 import { workspacePlaces } from "./workspace-places";
 import { type ModelAccess } from "./model-access/model-access";
 
@@ -222,9 +223,9 @@ export function setChatSchedule(
 }
 
 /**
- * The computer the person picked for the chat's messages, by device id:
- * `null` once they picked whichever computer the chat is open on, nothing
- * before they picked at all.
+ * The computer the person picked on this one for the chat's messages, by
+ * device id: `null` once they went back to this one, nothing before they
+ * picked at all. A pick made on another device says nothing here.
  */
 export async function chatComputer(
   chatId: ChatId,
@@ -234,7 +235,9 @@ export async function chatComputer(
     return undefined;
   }
   const settings = await ChatReads.settings({ chatId, sessionId });
-  return settings.isOk() ? settings.value.computer?.value : undefined;
+  return settings.isOk()
+    ? settings.value.computerBy?.[chatRecords().device]?.value
+    : undefined;
 }
 
 /** Keeps the computer the person picked for the chat's messages. The same one again writes nothing. */

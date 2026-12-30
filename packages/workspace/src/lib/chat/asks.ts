@@ -41,7 +41,11 @@ import { askTargetName, siteOf } from "../permissions/ask-target";
 import { endsAsSignInPlace, isInPasswordsPlace } from "../permissions/places";
 import { readablePermissionSettings } from "../permissions/rules";
 import { sessionOfChat } from "../record-folders";
-import { readDeviceName } from "../records/device-file";
+import {
+  computerKey,
+  readDeviceFile,
+  readDeviceName,
+} from "../records/device-file";
 import { writingChatRecords } from "../records/installed-records";
 import { workspacePlaces } from "../workspace-places";
 import { localRecordsLayout } from "../local-records/local-layout";
@@ -677,6 +681,37 @@ export async function computerName(device: DeviceId): Promise<string> {
   }
   computerNames.set(device, name);
   return name;
+}
+
+const ownDevices = new Map<DeviceId, boolean>();
+
+/**
+ * The device to call the computer `device` is on by: this one, for another
+ * this same computer was before a reinstall or is in a preview build
+ * (`computerKey`), so its work never reads as another computer's.
+ */
+export async function computerOf(device: DeviceId): Promise<DeviceId> {
+  const here = thisDevice();
+  if (device === here) {
+    return here;
+  }
+  const known = ownDevices.get(device);
+  if (known !== undefined) {
+    return known ? here : device;
+  }
+  const { devicesDir } = localRecordsLayout(
+    workspacePlaces().workspaceMachineDir,
+  );
+  const [own, other] = await Promise.all(
+    [here, device].map((each) => readDeviceFile({ device: each, devicesDir })),
+  );
+  if (!own || !other) {
+    return device;
+  }
+  const key = computerKey(own);
+  const isOwn = key !== undefined && key === computerKey(other);
+  ownDevices.set(device, isOwn);
+  return isOwn ? here : device;
 }
 
 /**

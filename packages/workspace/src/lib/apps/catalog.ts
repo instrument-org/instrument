@@ -12,12 +12,7 @@ import { APP_SCRIPTS_FORMAT, AppScriptsSchema } from "../mac-apps/app-scripts";
 import { splitWay } from "./app-ways";
 import { AppConnectionStatusSchema } from "./connection-status";
 import { isLoopbackHost } from "./app-address";
-import {
-  APP_PROGRAM_PATH,
-  BUNDLE_PROGRAM_PATH,
-  isBundleAddress,
-  packageName,
-} from "./manifest";
+import { APP_PROGRAM_PATH, isBundleAddress, packageName } from "./manifest";
 
 import catalogSeed from "@instrument-org/directory/catalog-seed.json";
 
@@ -148,18 +143,12 @@ const CatalogInterfaceSchema = z.object({
   steps: z.array(z.lazy(() => AppStepSchema)).optional(),
   /**
    * For a server a Mac app's developer ships as a download of its own
-   * (`format: "mcp-bundle"`), the `.mcpb` file and the program in it. It
-   * runs outside the sandbox, so it is held to its checksum and to
-   * `teamId`, which has to be who signed the installed app (`bundleId`) too.
+   * (`format: "mcp-bundle"`), the address of its `.mcpb` file. Any version's
+   * file of a GitHub release will do: the newest one is what is installed
+   * (`app-bundle.ts`), held to who signed the installed app (`bundleId`).
    */
-  bundle: z
-    .object({
-      program: z.string().regex(BUNDLE_PROGRAM_PATH),
-      sha256: z.string().regex(/^[0-9a-f]{64}$/),
-      url: z.string().refine(isBundleAddress),
-    })
-    .optional(),
-  /** For `format: "mcp-app"` and `"mcp-bundle"`, the Apple developer team that signs the app and its server. */
+  bundle: z.object({ url: z.string().refine(isBundleAddress) }).optional(),
+  /** For `format: "mcp-app"`, the Apple developer team that signs the app. */
   teamId: z
     .string()
     .regex(/^[A-Z0-9]{10}$/)
@@ -941,26 +930,20 @@ export type AppBundle = {
   bundleId: string;
   /** The variable the server reads its key from, where it takes one. */
   envVar?: string;
-  /** The program's path inside the bundle. */
-  program: string;
-  sha256: string;
-  teamId: string;
   url: string;
 };
 
 /** An interface as the server download it names, when it names one whole. */
 function appBundleOf(surface: CatalogInterface): AppBundle | undefined {
-  const { bundle, bundleId, teamId } = surface;
+  const { bundle, bundleId } = surface;
   return surface.format === "mcp-bundle" &&
     bundle !== undefined &&
-    bundleId !== undefined &&
-    teamId !== undefined
+    bundleId !== undefined
     ? {
         args: surface.args ?? [],
-        ...bundle,
         bundleId,
         ...keyVariableOf(surface),
-        teamId,
+        url: bundle.url,
       }
     : undefined;
 }

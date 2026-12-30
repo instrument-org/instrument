@@ -251,12 +251,10 @@ describe("every directory entry", () => {
           }
           if (
             format === "mcp-bundle" &&
-            (surface.bundle === undefined ||
-              surface.bundleId === undefined ||
-              surface.teamId === undefined)
+            (surface.bundle === undefined || surface.bundleId === undefined)
           ) {
             return [
-              `${name}: an mcp-bundle names its download, its app and who signs them (bundle, bundleId, teamId)`,
+              `${name}: an mcp-bundle names its download and its app (bundle, bundleId)`,
             ];
           }
           if (format === "mcp-local" && surface.package === undefined) {

@@ -210,8 +210,8 @@ async function appBundleLaunchFor(
     appName: slug,
     bundleId: manifest.macApp,
     dir: localServerDir(slug),
-    listed,
-    url: manifest.package,
+    isListed: listed !== undefined,
+    url: listed?.url ?? manifest.package,
   });
   return "error" in program
     ? err(program.error)

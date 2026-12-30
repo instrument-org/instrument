@@ -371,8 +371,8 @@ export type McpAppManifest = z.output<typeof McpAppManifestSchema>;
 // what each is started with (`appProgramLaunch`), so `args` is not read, or,
 // with runtime "bundle", the `.mcpb` download an installed Mac app's (`macApp`)
 // developer ships its server as, `package` being its address; where the
-// directory lists one for that app, the listing says what is downloaded and
-// started (`appBundleFor`), and `args` is not read either way.
+// directory lists one for that app, the listing's address and arguments are
+// used (`appBundleFor`), and `args` is not read either way.
 // Tools are discovered and called exactly as a hosted server's are.
 const LocalMcpAppManifestSchema = z
   .strictObject({

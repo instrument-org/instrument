@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-30T22:20:45.000Z",
-  "entriesHash": "56f9cd05339dea39",
+  "revision": "2026-12-30T22:32:58.000Z",
+  "entriesHash": "4b2cb0ee2ea6d5c3",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -2921,7 +2921,7 @@
           "format": "mac-app",
           "name": "Mail",
           "bundleId": "com.apple.mail",
-          "limits": "It lists, searches, and reads messages, opens a new message or a reply in Mail for the person to send, sends one, flags messages, marks them read or unread, and moves them between mailboxes. It can't save a message's attachments."
+          "limits": "It lists, searches, and reads messages, copies their attachments into a folder, opens a new message or a reply in Mail for the person to send, sends one, flags messages, marks them read or unread, and moves them between mailboxes."
         }
       ],
       "macBundleIds": [
@@ -2942,7 +2942,7 @@
       "name": "Apple Messages",
       "tagline": "Send texts and search past conversations.",
       "benefit": "search your conversations and send texts",
-      "description": "The Mac's own Messages app: sends iMessages from this Mac and texts through your iPhone, and searches your past conversations once you let Instrument into the Messages folder.",
+      "description": "The Mac's own Messages app: sends iMessages from this Mac and texts through your iPhone, searches your past conversations and saves the photos and files in them.",
       "domain": "apple.com",
       "authMethods": [],
       "interfaces": [
@@ -2950,7 +2950,7 @@
           "format": "mac-app",
           "name": "Messages",
           "bundleId": "com.apple.MobileSMS",
-          "limits": "Sending works once the person connects Messages. Reading past messages reads Messages' own history, ~/Library/Messages/chat.db, which macOS protects. On macOS 27.3 or later the person lets Instrument into that folder alone: in System Settings, Privacy & Security, Files & Folders, Instrument, they press + and pick ~/Library/Messages, and macOS asks for their password. Before 27.3 the only way is Full Disk Access for Instrument, which opens every file to it. Tell the user which applies before trying anything else, and let them decide; never reach for Full Disk Access on your own."
+          "limits": "macOS asks the person whether Instrument may control Messages before the first message is sent; reading doesn't need that. Past messages are read from Messages' own history, which macOS keeps from every other app until the person chooses the Messages folder, once, which connecting the app asks for. Newer macOS keeps the photos and files in them apart, and asks for that folder the first time one is copied."
         }
       ],
       "macBundleIds": [
@@ -3196,6 +3196,43 @@
       "tier": "listed"
     },
     {
+      "slug": "apple-phone",
+      "name": "Apple Phone",
+      "tagline": "Search your past and missed calls.",
+      "benefit": "search your past and missed calls",
+      "description": "The call list in the Mac's own Phone app, or in FaceTime on macOS 15 and earlier, with your iPhone's calls where they sync to this Mac: reads who called, when and for how long. It can't make calls.",
+      "domain": "apple.com",
+      "authMethods": [],
+      "interfaces": [
+        {
+          "format": "mac-app",
+          "name": "Phone",
+          "bundleId": "com.apple.mobilephone",
+          "limits": "It finds past calls by date, person, number, direction and length, finds the missed ones, and counts and totals them. It can't make, answer or delete a call, and the list goes back only as far as this Mac has it. macOS keeps the call list from every other app until the person chooses its folder, once, which connecting the app asks for."
+        }
+      ],
+      "macBundleIds": [
+        "com.apple.mobilephone",
+        "com.apple.FaceTime"
+      ],
+      "category": "mail",
+      "aliases": [
+        "phone calls",
+        "call history",
+        "call log",
+        "missed calls",
+        "facetime"
+      ],
+      "family": "apple",
+      "tier": "listed",
+      "rank": 200,
+      "examples": [
+        "Who called me this week that I missed?",
+        "How long was I on the phone with my sister last month?",
+        "Which numbers called me that aren’t in my contacts?"
+      ]
+    },
+    {
       "slug": "apple-photos",
       "name": "Apple Photos",
       "tagline": "Photos and videos in this Mac's library, iCloud Photos included.",
@@ -3217,7 +3254,7 @@
           "format": "mac-app",
           "name": "Photos",
           "bundleId": "com.apple.Photos",
-          "limits": "It lists albums, finds photos and videos by search, date, album or favorite, copies them into a folder, imports files, makes albums, adds photos to them or takes them out, and marks favorites. It can't edit or delete a photo."
+          "limits": "It lists albums, finds photos and videos by search, date, album or favorite, sorts out the best, the blurry and the near copies, copies them into a folder, imports files, makes albums, adds photos to them or takes them out, marks favorites, and moves photos to Recently Deleted, which macOS asks about each time. It can't edit a photo."
         }
       ],
       "macBundleIds": [
@@ -3268,6 +3305,42 @@
       "rank": 24
     },
     {
+      "slug": "apple-safari",
+      "name": "Safari bookmarks and history",
+      "tagline": "Search the pages you visited and saved in Safari.",
+      "benefit": "search the pages you visited and saved in Safari",
+      "description": "Safari's bookmarks, Reading List and history on this Mac: reads the titles and addresses of pages you saved or visited. It can't control Safari or see your open tabs.",
+      "domain": "apple.com",
+      "authMethods": [],
+      "interfaces": [
+        {
+          "format": "mac-app",
+          "name": "Safari bookmarks and history",
+          "bundleId": "com.apple.Safari",
+          "limits": "It searches history by words, site and date, and lists and searches bookmarks and the Reading List. It can't open or control Safari, change a bookmark, or see open tabs, and history covers Safari's main profile only as far back as Safari has it. macOS keeps Safari's folder from every other app until the person chooses it, once, which connecting the app asks for."
+        }
+      ],
+      "macBundleIds": [
+        "com.apple.Safari"
+      ],
+      "category": "files",
+      "aliases": [
+        "safari",
+        "safari history",
+        "safari bookmarks",
+        "browser history",
+        "reading list"
+      ],
+      "family": "apple",
+      "tier": "listed",
+      "rank": 300,
+      "examples": [
+        "What was that article about sourdough I read last week?",
+        "Which unread pages are in my Reading List?",
+        "Find the campsite I bookmarked in Safari"
+      ]
+    },
+    {
       "slug": "apple-tv",
       "name": "Apple TV",
       "tagline": "Watchlist, purchases, and subscriptions.",
@@ -3290,6 +3363,39 @@
         "What have I watched lately?",
         "When does my subscription renew?"
       ]
+    },
+    {
+      "slug": "apple-voice-memos",
+      "name": "Apple Voice Memos",
+      "tagline": "Search your recordings and read what was said.",
+      "benefit": "search your voice memos and read their transcripts",
+      "examples": [
+        "Summarize my last voice memo",
+        "Which voice memo has the gate code in it?"
+      ],
+      "description": "The Mac's own Voice Memos app, with the recordings synced from your iPhone: searches your recordings and their transcripts.",
+      "domain": "apple.com",
+      "authMethods": [],
+      "interfaces": [
+        {
+          "format": "mac-app",
+          "name": "Voice Memos",
+          "bundleId": "com.apple.VoiceMemos",
+          "limits": "It finds recordings, reads the transcripts Voice Memos made, and copies recordings into a folder, where one with no transcript can be transcribed with the local-ml skill. It can't record, rename or delete, and a recording that is only in iCloud has to be downloaded in Voice Memos first. macOS keeps the recordings from every other app until the person chooses the Voice Memos folder, once, which connecting the app asks for."
+        }
+      ],
+      "macBundleIds": [
+        "com.apple.VoiceMemos"
+      ],
+      "category": "notes",
+      "aliases": [
+        "voice memo",
+        "voice recorder",
+        "voice recordings"
+      ],
+      "family": "apple",
+      "tier": "listed",
+      "rank": 400
     },
     {
       "slug": "appsflyer",

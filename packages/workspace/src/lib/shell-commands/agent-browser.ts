@@ -28,6 +28,7 @@ import {
   agentBrowserGuide,
   agentBrowserReferences,
 } from "../../model-text/guides/agent-browser-guide";
+import { pageToolsModelText } from "../../model-text/notes/page-tools-model-text";
 import { focusUnknownSkipModelText } from "../../model-text/commands/agent-browser-focus-model-text";
 import { WINDOW_COMMAND } from "../../model-text/commands/window-command";
 import { withTcpListenerClosed } from "../native-sandbox";
@@ -1388,11 +1389,19 @@ export function createAgentBrowserCommand({
         cancelSignal: signal,
         input: undefined,
       });
+    // The checks after the call's last command run outside its context.
+    const callFollowUp = currentBrowserFollowUp();
     const check = <Answer>(
       asked: PageCheck<Answer>,
       signal: AbortSignal | undefined = ctx.signal,
     ) =>
       runCheck(asked, {
+        onPageTools: (tools) => {
+          const text = pageToolsModelText(tools);
+          if (text !== undefined) {
+            callFollowUp?.noteNews(text);
+          }
+        },
         runCli: (ownArgs) => runBeside(ownArgs, signal),
         sessionName: sessionId,
         signal,

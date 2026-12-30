@@ -1,6 +1,10 @@
 import { err, ok, type Result } from "neverthrow";
 import { z } from "zod";
 
+import {
+  type PageTools,
+  PageToolsSchema,
+} from "../../model-text/notes/page-tools-model-text";
 import { askDaemon } from "../agent-browser-socket";
 import { report } from "../reporter";
 
@@ -43,22 +47,34 @@ export type CheckResult<Answer> = Result<Answer, CheckFailure>;
 
 const ReplySchema = z.discriminatedUnion("success", [
   z.object({ data: z.unknown().optional(), success: z.literal(true) }),
-  z.object({ error: z.string().nullish(), success: z.literal(false) }),
+  z.object({
+    data: z.unknown().optional(),
+    error: z.string().nullish(),
+    success: z.literal(false),
+  }),
 ]);
+
+const PageToolsReplySchema = z.object({ webmcp: PageToolsSchema });
 
 /**
  * Runs a check in the session's daemon, or through the CLI where none listens:
  * before a session's first command, and once one has ended for being idle. One
  * that was sent and got no answer has failed, never the CLI's to take again,
  * since it may have run.
+ *
+ * The daemon announces the tools a page offers once, on the reply to whichever
+ * command comes next, so one on a check's reply goes to `onPageTools`: the
+ * agent hears of them there or not at all.
  */
 export async function runCheck<Answer>(
   check: PageCheck<Answer>,
   {
+    onPageTools,
     runCli,
     sessionName,
     signal,
   }: {
+    onPageTools: (tools: PageTools) => void;
     runCli: (
       args: readonly string[],
     ) => Promise<{ stderr: string; stdout: string }>;
@@ -71,11 +87,11 @@ export async function runCheck<Answer>(
   if (line === undefined) {
     const { stderr, stdout } = await runCli(check.args);
     return (
-      readReply(check, stdout) ??
+      readReply(check, stdout, onPageTools) ??
       err({ exitCode: 1, stderr: stderr || UNREADABLE, stdout: "" })
     );
   }
-  const reply = readReply(check, line);
+  const reply = readReply(check, line, onPageTools);
   if (reply === undefined && signal?.aborted !== true) {
     reportOnce(
       request.action,
@@ -91,8 +107,13 @@ const UNREADABLE = "✗ No answer from agent-browser\n";
 function readReply<Answer>(
   check: PageCheck<Answer>,
   text: string,
+  onPageTools: (tools: PageTools) => void,
 ): CheckResult<Answer> | undefined {
   const reply = ReplySchema.safeParse(parseJson(text)).data;
+  const tools = PageToolsReplySchema.safeParse(reply?.data);
+  if (tools.success) {
+    onPageTools(tools.data.webmcp);
+  }
   if (reply?.success === false) {
     const stderr = reply.error ? `✗ ${reply.error}\n` : UNREADABLE;
     return err({ exitCode: 1, stderr, stdout: "" });

@@ -2018,6 +2018,45 @@ describe("agent-browser routing", () => {
     ]);
   });
 
+  it("tells the call of tools a page offers when one of its own checks hears of them", async () => {
+    const webmcp = {
+      pageOrigin: "http://x",
+      toolCount: 1,
+      tools: [
+        {
+          description: "Find a product",
+          frameId: "F1",
+          name: "search",
+          origin: "http://x",
+        },
+      ],
+    };
+    let waits = 0;
+    await daemonAnswering(sessionId, ({ action }, socket) => {
+      waits += action === "waitforloadstate" ? 1 : 0;
+      const data = {
+        ...(action === "snapshot"
+          ? { snapshot: { kind: "unchanged", revision: 2 } }
+          : {}),
+        // The wait that follows the click, which is the second.
+        ...(action === "waitforloadstate" && waits === 2 ? { webmcp } : {}),
+      };
+      socket.write(`${JSON.stringify({ data, success: true })}\n`);
+    });
+    await answerAgentBrowser({ exitCode: 0, stderr: "", stdout: "✓ Done\n" });
+    const followUp = new BrowserFollowUp();
+
+    await withBrowserFollowUp(followUp, () =>
+      command.execute(["click", "@e1"], commandCtx),
+    );
+    // As the bash tool reads the page, once the call's own context has ended.
+    await followUp.take(new AbortController().signal);
+
+    expect(followUp.takeNews("✓ Done\n")).toEqual([
+      expect.stringContaining("] search [frame F1]: Find a product"),
+    ]);
+  });
+
   it("reads only the page's messages after a call that took its own interactive snapshot", async () => {
     await answerAgentBrowser((given) =>
       given.includes("eval")

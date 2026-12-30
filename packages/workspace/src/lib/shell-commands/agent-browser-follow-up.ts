@@ -1,10 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { z } from "zod";
 
-import {
-  PageToolsSchema,
-  pageToolsModelText,
-} from "../../model-text/notes/page-tools-model-text";
 import { parseAgentBrowserArgs } from "./agent-browser-args";
 import { type PageCheck } from "./agent-browser-checks";
 import { foldSnapshotText } from "./agent-browser-snapshot-fold";
@@ -128,10 +124,7 @@ const RefChangeSchema = z.discriminatedUnion("op", [
   }),
 ]);
 
-/**
- * A page's snapshot, or what changed in it. A `full` one has the page's tools
- * after its controls, where the page offers any the agent was not told of.
- */
+/** A page's snapshot, or what changed in it. */
 type FollowUpSnapshot =
   | {
       /** The tree lines that came, as the page has them now. */
@@ -159,19 +152,13 @@ export const FOLLOW_UP_SNAPSHOT: PageCheck<FollowUpSnapshot> = {
           treeChange: z.object({ lines: z.array(z.string()) }),
         }),
       ]),
-      webmcp: PageToolsSchema.optional().catch(undefined),
     })
-    .transform(({ snapshot, webmcp }): FollowUpSnapshot => {
+    .transform(({ snapshot }): FollowUpSnapshot => {
       if (snapshot.kind === "unchanged") {
         return { kind: "unchanged" };
       }
       if (snapshot.kind === "full") {
-        const tools = webmcp && pageToolsModelText(webmcp);
-        const tree = snapshot.tree.replace(/\n$/, "");
-        return {
-          kind: "full",
-          text: tools === undefined ? tree : `${tree}\n${tools}`,
-        };
+        return { kind: "full", text: snapshot.tree.trimEnd() };
       }
       const { changes, hunks, treeChange } = snapshot;
       const lines = hunks?.flatMap(({ added }) => added) ?? treeChange.lines;
@@ -1186,7 +1173,7 @@ export function pageAfterSnapshot(
   }
   // Folded ahead of the cut, so the lines a closed select's options took go
   // to the controls after it.
-  const lines = foldSnapshotText(snapshot.text.trimEnd()).split("\n");
+  const lines = foldSnapshotText(snapshot.text).split("\n");
   const kept = withinBudget(lines, FULL_SNAPSHOT_CHAR_BUDGET);
   const omittedLines = lines.length - kept.length;
   return {

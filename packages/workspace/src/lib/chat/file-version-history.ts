@@ -227,6 +227,16 @@ export async function restoreFileVersion({
   try {
     await copyOnto(copy, reached.hostPath);
   } catch (error) {
+    if (before?.copy !== undefined) {
+      const now = await contentsOf(file).catch(() => undefined);
+      if (now?.hash !== before.hash) {
+        // The write stopped partway, as on a full disk.
+        throw new RestoreRefusal(
+          `The restore didn’t finish, so the file may be damaged. A copy from just before is saved at ${before.copy}.`,
+          { cause: error },
+        );
+      }
+    }
     // No record names the copy just kept, so it would be left as a stray.
     if (isNew && before.copy !== undefined) {
       await fs.rm(before.copy, { force: true });

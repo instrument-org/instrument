@@ -20,6 +20,7 @@ import {
   holdFilesChangedBeforeTurn,
   keepHeldOfChanged,
 } from "./turn-start-files";
+import { copyOnto } from "../reached-fs";
 import { withCopiesHere } from "./turn-file-versions";
 import { keptReader, withVersionNumbers } from "./version-records";
 
@@ -35,6 +36,10 @@ vi.mock(import("../record-folders"), async (importOriginal) => ({
   ...(await importOriginal()),
   sessionOfChat: () => "s-chat" as never,
 }));
+vi.mock(import("../reached-fs"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, copyOnto: vi.fn(actual.copyOnto) };
+});
 vi.mock("../resolve-workspace-file-path", () => ({
   resolveWorkspaceFilePaths: ({ filePaths }: { filePaths: string[] }) =>
     Promise.resolve(new Map(filePaths.map((at) => [at, at]))),
@@ -702,6 +707,43 @@ describe("restoreFileVersion", () => {
     expect(
       (await fs.readdir(path.dirname(first.copy ?? ""))).toSorted(),
     ).toEqual(["v1.md", "v2.md"]);
+  });
+});
+
+describe("restoreFileVersion when the write fails", () => {
+  /** A file the person edited since its last version, and a restore of the first that fails. */
+  const failRestore = async (write: (file: string) => Promise<void>) => {
+    const file = path.join(dir, "plan.md");
+    const first = await kept(file, "one");
+    turn("s-chat", "m1", [[[first]]]);
+    await fs.writeFile(file, "mine");
+    vi.mocked(copyOnto).mockImplementationOnce(async (_from, to) => {
+      await write(to);
+      throw Object.assign(new Error("no space left"), { code: "ENOSPC" });
+    });
+    const error: unknown = await restoreFileVersion({
+      chatId: "c" as never,
+      copy: first.copy ?? "",
+      file,
+    }).catch((thrown: unknown) => thrown);
+    const versions = path.dirname(first.copy ?? "");
+    return { copy: path.join(versions, "v2.md"), error, versions };
+  };
+
+  it("keeps the copy of a file it left damaged, and says where", async () => {
+    const { copy, error } = await failRestore((file) =>
+      fs.writeFile(file, "on"),
+    );
+    expect(await fs.readFile(copy, "utf8")).toBe("mine");
+    expect(error).toMatchObject({
+      message: `The restore didn’t finish, so the file may be damaged. A copy from just before is saved at ${copy}.`,
+    });
+  });
+
+  it("removes the copy of a file it left as it was", async () => {
+    const { error, versions } = await failRestore(() => Promise.resolve());
+    expect(error).toMatchObject({ code: "ENOSPC" });
+    expect(await fs.readdir(versions)).toEqual(["v1.md"]);
   });
 });
 

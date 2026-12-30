@@ -81,7 +81,9 @@ describe("the Import row", () => {
       profile("Profile 2", "Work"),
     ]);
     await renderInBrowser(<BrowserImportRow />);
-    await expect.element(page.getByText("Import from Chrome")).toBeVisible();
+    await expect
+      .element(page.getByText("Import bookmarks from Chrome"))
+      .toBeVisible();
     await userEvent.click(page.getByRole("button", { name: "Import" }));
     await expect
       .element(page.getByRole("menuitem", { name: /Personal/ }))
@@ -126,7 +128,7 @@ describe("the Import row", () => {
     await renderInBrowser(<BrowserImportRow />);
     await userEvent.click(page.getByRole("button", { name: "Close" }));
     await expect
-      .poll(() => page.getByText("Import from Chrome").query())
+      .poll(() => page.getByText("Import bookmarks from Chrome").query())
       .toBeNull();
     expect(main.asked).toEqual([
       [
@@ -148,7 +150,7 @@ describe("the Import row", () => {
     await renderInBrowser(<BrowserImportRow />);
     await userEvent.click(page.getByRole("button", { name: "Import" }));
     await expect
-      .poll(() => page.getByText("Import from Chrome").query())
+      .poll(() => page.getByText("Import bookmarks from Chrome").query())
       .toBeNull();
   });
 });

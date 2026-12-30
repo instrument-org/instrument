@@ -15,6 +15,7 @@ import { rpcClient } from "@/client/rpc/client";
 import { SCREENS } from "@/shared/instrument-screens";
 import {
   type ChatId,
+  isUpdateMemoriesChat,
   opensTurn,
   runTitle,
   type Schedule,
@@ -282,9 +283,9 @@ export function ScheduleBar({
         const shown = state?.id === card.id ? state : card;
         return (
           <div className="@container/schedule pb-2">
-            {shown.id === "next" && shown.computer === undefined && (
-              <OpenAtLoginOffer />
-            )}
+            {shown.id === "next" &&
+              shown.computer === undefined &&
+              !isUpdateMemoriesChat(chatId) && <OpenAtLoginOffer />}
             <ChatBox
               aria-label="Schedule"
               className="flex min-h-13 items-center gap-2.5 rounded-2xl py-2"

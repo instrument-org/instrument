@@ -292,6 +292,28 @@ describe("main's side of the scheduled runs", () => {
     expect(noted).toEqual([true, false]);
   });
 
+  it("doesn't run in the background for a run of Update memories alone, whose run is still kept for the next launch", () => {
+    noted.length = 0;
+    toldIntros.length = 0;
+    const run = {
+      chatId: "update-memories-weekly" as ChatId,
+      due: EIGHT_AM,
+    };
+    const reader = start();
+    const running = facts([run], false);
+    reader.facts?.(running);
+    reader.ended?.(running, CRASHED);
+    reader.facts?.(running);
+    expect({ kept: kept.runs, noted, toldIntros }).toEqual({
+      kept: [run],
+      noted: [false],
+      toldIntros: [false],
+    });
+
+    reader.facts?.(facts([run, { chatId: NEWS, due: EIGHT_AM }], false));
+    expect(noted).toEqual([false, true]);
+  });
+
   it("counts none for the quit once its deadline passes while the host does not answer", async () => {
     startSchedules({ deviceId: HERE });
     const deadline = new AbortController();

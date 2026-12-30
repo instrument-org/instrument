@@ -1,4 +1,7 @@
-import { type RunUnderWay } from "@instrument-org/workspace/chats";
+import {
+  isUpdateMemoriesChat,
+  type RunUnderWay,
+} from "@instrument-org/workspace/chats";
 import { type DeviceId } from "@instrument-org/workspace/device";
 import { type ChatId } from "@instrument-org/workspace/schemas";
 import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
@@ -118,8 +121,12 @@ export function startSchedules({
 
   const noteScheduled = () => {
     // A one-off has no run to come from the moment its only one starts, and
-    // a run the last host process ended with is taken up by this one.
-    const isRunning = last.underWay.length > 0 || cutOff.size > 0;
+    // a run the last host process ended with is taken up by this one. One of
+    // Update memories is any chat at work, which the app doesn't stay for.
+    const isRunning = [
+      ...last.underWay.map(({ chatId }) => chatId),
+      ...cutOff.keys(),
+    ].some((chatId) => !isUpdateMemoriesChat(chatId));
     const known = (has: "not read" | boolean) =>
       isRunning || (has === "not read" ? undefined : has);
     const hasHere = known(last.here);

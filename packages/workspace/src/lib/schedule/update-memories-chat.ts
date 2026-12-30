@@ -30,12 +30,17 @@ function nthOf(chatId: ChatId): number | undefined {
   return nth === undefined ? (chatId === ID ? 1 : undefined) : Number(nth);
 }
 
+/** Whether a chat is one the app made to update memories. */
+export function isUpdateMemoriesChat(chatId: ChatId): boolean {
+  return nthOf(chatId) !== undefined;
+}
+
 /** The workspace's Update memories chat among its chats: the last one made. */
 export function updateMemoriesChatAmong(
   chatIds: readonly ChatId[],
 ): ChatId | undefined {
   return chatIds
-    .filter((chatId) => nthOf(chatId) !== undefined)
+    .filter(isUpdateMemoriesChat)
     .toSorted((a, b) => (nthOf(a) ?? 0) - (nthOf(b) ?? 0))
     .at(-1);
 }

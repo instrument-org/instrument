@@ -299,6 +299,39 @@ describe("countScheduledHere", () => {
       ),
     ).toBe(1);
   });
+
+  it("counts Update memories only beside another chat scheduled here, a paused one included", () => {
+    const daily = (over: Partial<Schedule> = {}) =>
+      schedule("2026-12-08T08:00:00", "daily", over);
+    const updateMemories = chat({
+      id: "update-memories-weekly",
+      schedule: daily(),
+      status: "idle",
+      title: "Update memories",
+    });
+    const counted = (other: Partial<Chat>) =>
+      countScheduledHere(
+        [updateMemories, chat({ status: "idle", title: "Other", ...other })],
+        HERE,
+        NOW,
+      );
+    expect({
+      archived: counted({
+        archived: true,
+        schedule: daily({ paused: true }),
+      }),
+      elsewhere: counted({ schedule: daily({ runsOn: MAC_MINI }) }),
+      paused: counted({ schedule: daily({ paused: true }) }),
+      running: counted({ schedule: daily() }),
+      unscheduled: counted({}),
+    }).toEqual({
+      archived: 0,
+      elsewhere: 0,
+      paused: 1,
+      running: 2,
+      unscheduled: 0,
+    });
+  });
 });
 
 describe("the menu once the run of the workspace's process that listed its chats ended", () => {

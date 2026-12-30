@@ -1,6 +1,7 @@
 import { pageRequestAtom } from "@/client/atoms/page-requests";
 import { renderInBrowser } from "@/tests/render-browser";
 import {
+  type ChatId,
   ChatIdSchema,
   DeviceIdSchema,
   type Schedule,
@@ -16,6 +17,7 @@ import { ScheduleBar, useScheduleBar } from "./schedule-bar";
 import { Toaster } from "./ui/toaster";
 
 const CHAT = ChatIdSchema.parse("2026-12-07-panthers-games");
+const UPDATE_MEMORIES = ChatIdSchema.parse("update-memories-weekly");
 
 /**
  * One game, years ahead, named for itself, in this computer's zone so its
@@ -99,7 +101,8 @@ vi.mock("@/client/rpc/client", async () => ({
 vi.mock("./window/chat-list-query", () => ({
   chatListOptions: () =>
     queryOptions({
-      queryFn: () => [{ id: CHAT, schedule: state.schedule }],
+      queryFn: () =>
+        [CHAT, UPDATE_MEMORIES].map((id) => ({ id, schedule: state.schedule })),
       queryKey: ["chats"],
     }),
 }));
@@ -107,19 +110,21 @@ vi.mock("./window/chat-list-query", () => ({
 const stop = vi.fn();
 
 function Bar({
+  chatId,
   hasQuestion,
   isWorking,
   messages,
 }: {
+  chatId: ChatId;
   hasQuestion: boolean;
   isWorking: boolean;
   messages: readonly TranscriptMessage[];
 }) {
-  const bar = useScheduleBar({ chatId: CHAT, isWorking, messages });
+  const bar = useScheduleBar({ chatId, isWorking, messages });
   return (
     <ScheduleBar
       bar={bar}
-      chatId={CHAT}
+      chatId={chatId}
       hasQuestion={hasQuestion}
       isWorking={isWorking}
       onStop={stop}
@@ -128,12 +133,14 @@ function Bar({
 }
 
 function showBar({
+  chatId = CHAT,
   hasQuestion = false,
   isWorking = false,
   messages = [],
   toasts = false,
   width = 640,
 }: {
+  chatId?: ChatId;
   hasQuestion?: boolean;
   isWorking?: boolean;
   messages?: readonly TranscriptMessage[];
@@ -144,6 +151,7 @@ function showBar({
     <div style={{ paddingTop: 260, width }}>
       {toasts && <Toaster />}
       <Bar
+        chatId={chatId}
         hasQuestion={hasQuestion}
         isWorking={isWorking}
         messages={messages}
@@ -566,6 +574,14 @@ describe("the offer to open at login", () => {
     state.openAtLogin = openAtLogin;
     state.preferences = { openAtLoginOffered: offered };
     const { queryClient } = await showBar();
+    await settled(queryClient);
+    await expect.element(button("Pause")).toBeVisible();
+    await expect.element(page.getByText(OFFER)).not.toBeInTheDocument();
+  });
+
+  it("isn't made over the app's own Update memories chat", async () => {
+    state.openAtLogin = false;
+    const { queryClient } = await showBar({ chatId: UPDATE_MEMORIES });
     await settled(queryClient);
     await expect.element(button("Pause")).toBeVisible();
     await expect.element(page.getByText(OFFER)).not.toBeInTheDocument();

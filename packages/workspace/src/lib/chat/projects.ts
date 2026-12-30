@@ -536,6 +536,11 @@ export function projectsDir(): AbsolutePath {
   );
 }
 
+/** The folder a new project called `name` gets when no other is given. */
+export function newProjectFolder(name: string): string {
+  return path.join(projectsDir(), checkedProjectName(name));
+}
+
 /**
  * Changes what the user chose about a project. A new name one project in
  * use already has, or one no folder can take, is refused with a
@@ -747,9 +752,7 @@ async function createProjectNow(
     };
   }
   const folder =
-    given === undefined
-      ? path.join(projectsDir(), wanted)
-      : path.resolve(given);
+    given === undefined ? newProjectFolder(wanted) : path.resolve(given);
   if (given !== undefined && !(await isFolder(folder))) {
     throw new Error(`There is no folder at ${folder}`);
   }

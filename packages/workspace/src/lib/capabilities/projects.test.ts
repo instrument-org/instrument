@@ -393,6 +393,47 @@ EOF`);
     },
   );
 
+  it.skipIf(process.platform === "win32")(
+    "asks for the folder a link by the project's name in Projects leads to",
+    async () => {
+      const projects = path.join(workspacePlaces().rootDir, "Projects");
+      fs.mkdirSync(projects);
+      fs.symlinkSync(outside, path.join(projects, "Site"));
+      const create = `instrument projects create Site <<'EOF'
+Run the tests before every commit.
+EOF`;
+
+      const { results } = await turn(create);
+
+      expect(results[0]?.exitCode).not.toBe(0);
+      expect(await project("Site")).toBeUndefined();
+      expect(fs.readdirSync(outside)).toEqual([]);
+      expect(await cards()).toEqual([
+        {
+          reason: "To make this folder the project “Site”.",
+          target: fs.realpathSync(outside),
+        },
+      ]);
+
+      await grantFolder({
+        chatId: own.chatId,
+        path: fs.realpathSync(outside),
+        source: "card",
+      });
+      expect((await turn(create)).results[0]?.exitCode).toBe(0);
+      expect(fs.readdirSync(outside)).toEqual(["AGENTS.md"]);
+    },
+  );
+
+  it("takes the folder already in Projects by its name at once", async () => {
+    const folder = path.join(workspacePlaces().rootDir, "Projects", "Garden");
+    fs.mkdirSync(folder, { recursive: true });
+    const { results } = await turn("instrument projects create Garden");
+    expect(results[0]?.exitCode).toBe(0);
+    expect((await project("Garden"))?.folder).toBe(folder);
+    expect(await cards()).toEqual([]);
+  });
+
   it("refuses a folder that is not there, raising no card", async () => {
     const missing = path.join(outside, "nothing-here");
     const { results } = await turn(

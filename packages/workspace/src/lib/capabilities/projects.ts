@@ -22,6 +22,7 @@ import {
   createProject,
   type ListedProject,
   listProjects,
+  newProjectFolder,
   type ProjectChange,
   projectName,
   updateProject,
@@ -339,11 +340,10 @@ async function folderMissing(hostPath: string): Promise<string | undefined> {
  * to. The command runs again once they allow it.
  */
 async function folderGate(
-  named: string,
+  hostPath: string,
   ctx: CapabilityContext,
   reason: string,
 ): Promise<Gate> {
-  const hostPath = await namedFolderPath(named, ctx);
   const missing = await folderMissing(hostPath);
   if (missing !== undefined) {
     return { kind: "refused", message: missing };
@@ -387,6 +387,29 @@ async function listedNow(projectId: string): Promise<ListedProject> {
   return found;
 }
 
+/**
+ * The gate on the folder a new project gets with none named: one already in
+ * `Projects/` by its name is asked about like any other, since it can be a
+ * link to a folder the chat does not reach. A name a project has, in use or
+ * retired, makes no use of it.
+ */
+async function newFolderGate(
+  name: string,
+  ctx: CapabilityContext,
+  reason: string,
+): Promise<Gate> {
+  if (projectNamed(await listProjects(), projectName(name))) {
+    return { kind: "allowed" };
+  }
+  const folder = newProjectFolder(name);
+  // Of the entry itself, so a link the system won't let the app follow counts.
+  const isThere = await fs.promises.lstat(folder).then(
+    () => true,
+    () => false,
+  );
+  return isThere ? folderGate(folder, ctx, reason) : { kind: "allowed" };
+}
+
 export const projectsCreate = defineCapability({
   input: z
     .object({
@@ -411,14 +434,12 @@ export const projectsCreate = defineCapability({
       name: z.string({ error: "what is the project called?" }),
     })
     .refine(oneMark.check, { error: oneMark.error }),
-  gate: (input, ctx) =>
-    input.folder === undefined
-      ? Promise.resolve({ kind: "allowed" })
-      : folderGate(
-          input.folder,
-          ctx,
-          `To make this folder the project “${projectName(input.name)}”.`,
-        ),
+  async gate({ folder, name }, ctx) {
+    const reason = `To make this folder the project “${projectName(name)}”.`;
+    return folder === undefined
+      ? newFolderGate(name, ctx, reason)
+      : folderGate(await namedFolderPath(folder, ctx), ctx, reason);
+  },
   name: "projects.create",
   output: z.string(),
   async run({ about, color, emoji, folder, icon, instructions, name }, ctx) {
@@ -517,7 +538,7 @@ export const projectsAddFolder = defineCapability({
   async gate({ folder, project }, ctx) {
     const found = await findProject(project);
     return folderGate(
-      folder,
+      await namedFolderPath(folder, ctx),
       ctx,
       `To add this folder to the project “${found.name}”.`,
     );

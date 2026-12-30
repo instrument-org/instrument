@@ -42,6 +42,7 @@ export type PageType =
  */
 const SETTINGS_LISTS: ReadonlySet<SettingsSection> = new Set([
   "apps",
+  "computers",
   "memory",
   "skills",
   "storage",

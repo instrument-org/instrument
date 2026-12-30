@@ -2,7 +2,15 @@ import os from "node:os";
 import { setImmediate } from "node:timers/promises";
 import path from "node:path";
 import ms from "ms";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { type Ask, type ChatAtWork } from "@instrument-org/workspace/chats";
 import { newDeviceId, NOTICE_FRESH_MS } from "@instrument-org/workspace/device";
@@ -592,6 +600,21 @@ describe("what the workspace tells of a chat", () => {
     await setImmediate();
   }
 
+  const STOPPED = "Scheduled run stopped before it finished";
+  /** What the workspace says of a scheduled run of the Flights chat that stopped short. */
+  const stopped = (ended: "notStarted" | "stalled"): AgentNews => ({
+    chatId: CHAT,
+    ended,
+    type: "scheduledRunEnded",
+  });
+  async function tellStopped(
+    reader: ReturnType<typeof startReader>,
+    ended: "notStarted" | "stalled",
+  ) {
+    await reader.news?.(stopped(ended));
+    await setImmediate();
+  }
+
   it("notifies of a settled chat from the news and what its reply asks, reading nothing more of it but its title", async () => {
     const onFinished = vi.fn();
     await tellSettled(startReader({ onFinished }));
@@ -675,6 +698,64 @@ describe("what the workspace tells of a chat", () => {
     await tellSettled(startReader(), { scheduledRun: true });
     expect(electron.shown).toHaveLength(1);
     expect(electron.shown[0]).toMatch(/Flights: Book the 9 AM one\?/);
+  });
+
+  it("tells of a scheduled run that stopped short with the app in front", async () => {
+    electron.inFront = true;
+    replies.titleNow = "Flights";
+    await tellStopped(startReader(), "stalled");
+    expect(electron.shown).toEqual([`Flights: ${STOPPED}`]);
+  });
+
+  it("tells of a scheduled run that stopped short once, over the words its last turn ended on", async () => {
+    replies.titleNow = "Flights";
+    const reader = startReader();
+    // The run ends once its check answers, which its settling waits for too.
+    replies.runNews = async () => {
+      await reader.news?.(stopped("stalled"));
+      return {};
+    };
+    await tellSettled(reader, { scheduledRun: true });
+    expect(electron.shown).toEqual([`Flights: ${STOPPED}`]);
+    // The next run's is its own.
+    replies.runNews = () => Promise.resolve({ hasNews: true });
+    await tellSettled(reader, { scheduledRun: true });
+    expect(electron.shown).toHaveLength(2);
+  });
+
+  it("leaves a run that could not start to its chat's settling where only chats that need the person are told of", async () => {
+    electron.mode = "needs-you";
+    replies.titleNow = "Flights";
+    const reader = startReader();
+    replies.runNews = async () => {
+      await reader.news?.(stopped("notStarted"));
+      return {};
+    };
+    await tellSettled(reader, {
+      lastWords: undefined,
+      scheduledRun: true,
+      status: "failed",
+    });
+    expect(electron.shown).toEqual(["Flights: Stopped before it finished"]);
+  });
+
+  it("tells the phone of a scheduled run that stopped short once they are away", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+      electron.idleState = "active";
+    });
+    replies.titleNow = "Flights";
+    kept.chat = { status: "failed", unread: true };
+    phone.saved = [];
+    electron.idleState = "locked";
+    const reader = startReader({ hasPhone: true });
+    await vi.advanceTimersByTimeAsync(0);
+    await reader.news?.(stopped("stalled"));
+    await vi.advanceTimersByTimeAsync(ms("16 seconds"));
+    expect(phone.saved).toEqual([
+      { body: STOPPED, kind: "needs-you", title: "Flights" },
+    ]);
   });
 
   it("says nothing of a chat the person came to while its reply was checked", async () => {

@@ -6,7 +6,6 @@ import { powerMonitor } from "electron";
 import ms from "ms";
 import { isEqual, unique } from "radashi";
 
-import { notifyRunStopped } from "../lib/agent-completion-notifications";
 import { captureServerException } from "../lib/capture-server-exception";
 import { type KnownFacts } from "../lib/agent-facts";
 import { createScopedLogger } from "../lib/electron-logger";
@@ -80,19 +79,15 @@ let closedOn: RunUnderWay[] = [];
  * it has the scheduler of the host's next run take up a run the last one
  * ended with; keeps the runs under way for the next launch, whose first
  * scheduler tells the person of those the app closed on and takes up none;
- * tells the person of a run that could not start, or that stopped short and
- * is nudged no more; lists the chat of a run that ended
- * waiting on them in the sidebar; and notes whether the workspace has a
- * scheduled chat or a scheduled run under way, which the app runs in the
- * background for (`noteScheduledChats`). Tells the scheduler when the
- * computer wakes.
+ * lists the chat of a run that ended waiting on them in the sidebar; and
+ * notes whether the workspace has a scheduled chat or a scheduled run under
+ * way, which the app runs in the background for (`noteScheduledChats`).
+ * Tells the scheduler when the computer wakes.
  */
 export function startSchedules({
   deviceId,
-  revealChat,
 }: {
   deviceId: DeviceId;
-  revealChat: (id: ChatId) => void;
 }): AgentReader {
   here = deviceId;
   let anyScheduled: boolean | undefined;
@@ -176,14 +171,8 @@ export function startSchedules({
       noteScheduled();
     },
     news: (news) => {
-      if (news.type !== "scheduledRunEnded") {
-        return;
-      }
-      const { chatId, ended } = news;
-      if (ended === "waiting") {
-        listChatFromPhone(chatId);
-      } else {
-        void notifyRunStopped({ ended, id: chatId, revealChat });
+      if (news.type === "scheduledRunEnded" && news.ended === "waiting") {
+        listChatFromPhone(news.chatId);
       }
     },
     opened: (host) => {

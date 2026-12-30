@@ -531,7 +531,7 @@ function startReaders() {
       whenOtherDevice: () => Promise.resolve(false),
       whenPhone: () => Promise.resolve(false),
     }),
-    startSchedules({ deviceId: device, revealChat: () => undefined }),
+    startSchedules({ deviceId: device }),
     {
       facts: (facts) => {
         heard = facts;

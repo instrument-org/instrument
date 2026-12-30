@@ -24,9 +24,6 @@ import { type AgentReader } from "../lib/follow-agent";
 vi.mock("electron", () => ({
   powerMonitor: { on: vi.fn() },
 }));
-vi.mock("../lib/agent-completion-notifications", () => ({
-  notifyRunStopped: vi.fn(),
-}));
 vi.mock("../lib/capture-server-exception", () => ({
   captureServerException: vi.fn(),
 }));
@@ -153,7 +150,7 @@ describe("main's side of the scheduled runs", () => {
     reason: "crashed",
     run: 1,
   } as const;
-  const start = () => startSchedules({ deviceId: HERE, revealChat: vi.fn() });
+  const start = () => startSchedules({ deviceId: HERE });
   // A test double: only the scheduler's start is asked of it here.
   const opened = (reader: AgentReader) => {
     reader.opened?.(client as unknown as HostClient);
@@ -274,7 +271,7 @@ describe("main's side of the scheduled runs", () => {
   });
 
   it("counts none for the quit once its deadline passes while the host does not answer", async () => {
-    startSchedules({ deviceId: HERE, revealChat: vi.fn() });
+    startSchedules({ deviceId: HERE });
     const deadline = new AbortController();
     let count: number | undefined;
     void scheduledChatsQuitStops(deadline.signal).then((answer) => {
@@ -288,7 +285,7 @@ describe("main's side of the scheduled runs", () => {
     expect(count).toBe(0);
   });
   it("counts none at once while no run of the host process has started, a quit while it starts holding on nothing", async () => {
-    startSchedules({ deviceId: HERE, revealChat: vi.fn() });
+    startSchedules({ deviceId: HERE });
     hostRun.started = false;
     let count: number | undefined;
     void scheduledChatsQuitStops(new AbortController().signal).then(

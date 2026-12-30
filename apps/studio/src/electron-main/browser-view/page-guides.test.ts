@@ -22,9 +22,6 @@ import { guideStepOf, serveGuides, writeGuidesAs } from "./page-guides";
 
 vi.mock("electron", () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
 vi.mock("./log", () => ({ log: { info: vi.fn(), warn: vi.fn() } }));
-vi.mock("@/electron-main/stores/workspace/preferences", () => ({
-  getWorkspaceFeatures: () => ({ context_ring: false, guides: true }),
-}));
 const workspace = { dir: "" };
 // The real store, unwatched, so each one a test opens is closed after it.
 const opened = vi.hoisted((): SyncedStore[] => []);

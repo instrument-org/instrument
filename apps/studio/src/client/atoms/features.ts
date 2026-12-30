@@ -9,7 +9,6 @@ const defaultFeatures: Features = {
   chat_times: false,
   context_ring: false,
   frame_profiler: false,
-  guides: false,
   other_computers: false,
 };
 

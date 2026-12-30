@@ -41,7 +41,6 @@ export function preferencesStateOf(
       ...(acceptLanguage === undefined ? {} : { acceptLanguage }),
       ...(systemCountry === undefined ? {} : { systemCountry }),
       features: {
-        guides: preferences.isFeatureOn?.("guides") === true,
         other_computers: preferences.isFeatureOn?.("other_computers") === true,
       },
       hasAppSettings: preferences.appSettings !== undefined,

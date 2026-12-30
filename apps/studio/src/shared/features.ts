@@ -5,7 +5,6 @@ export const FeatureNameSchema = z.enum([
   "chat_times",
   "context_ring",
   "frame_profiler",
-  "guides",
   "other_computers",
 ]);
 export type FeatureName = z.output<typeof FeatureNameSchema>;
@@ -20,6 +19,7 @@ export type Features = z.output<typeof FeaturesSchema>;
  * to that build finds them as they left them.
  */
 export const RETIRED_FEATURE_NAMES = [
+  "guides",
   "scheduled_chats",
   "workspace_process",
 ] as const;
@@ -72,15 +72,6 @@ export const FEATURE_METADATA: Record<
     description:
       "Sample the window's JavaScript so each slow frames line in the log names the components and hooks behind it. Uses a little more CPU while on.",
     title: "Frame Profiler",
-  },
-  guides: {
-    description:
-      "Let local pages that declare themselves a guide write each step's request into a chat's box.",
-    labs: {
-      description: "Guide pages can type each step into the message box.",
-      title: "Guides",
-    },
-    title: "Guides",
   },
   other_computers: {
     description: "Let chats start tasks on your other computers.",

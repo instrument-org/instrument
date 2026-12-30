@@ -42,7 +42,7 @@ const CATALOG_CHAR_BUDGET = 8000;
  * descriptions to that). Named skills that alone are past the reserve get the
  * flat cap like everyone else, so a long description cannot starve the rest.
  */
-const OWN_SKILLS_RESERVE_SHARE = 0.75;
+const OWN_SKILLS_RESERVE_SHARE = 0.82;
 
 /** Sources whose skills the app ships or the person saved in the app. */
 const OWN_SOURCES = new Set<SkillSourceKind>([

@@ -137,7 +137,6 @@ function showPage({
     store.set(featuresAtom, {
       context_ring: false,
       frame_profiler: false,
-      guides: false,
       other_computers: flag,
       chat_files: false,
       chat_times: false,

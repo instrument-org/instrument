@@ -16,7 +16,6 @@ import {
   takeWaiting,
 } from "./guide-progress";
 import { log } from "./log";
-import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
 import { quotesOf } from "@/shared/message-quotes";
 import {
   type Draft,
@@ -72,10 +71,10 @@ let stepOfDraft:
 /**
  * The guide step a draft's request was written by, for the note on the
  * message it is sent as: the guide's title and address and its steps, read
- * from its file on disk, and the names of the files it gave the draft. Nothing while Guides is off, for a draft no guide
- * keeps a request in, for words that no longer open with the request's
- * quote, and for a guide file that is not on this computer or no longer
- * declares that guide.
+ * from its file on disk, and the names of the files it gave the draft.
+ * Nothing for a draft no guide keeps a request in, for words that no longer
+ * open with the request's quote, and for a guide file that is not on this
+ * computer or no longer declares that guide.
  */
 export function guideStepOf(sent: {
   draftId: string;
@@ -287,7 +286,7 @@ export function serveGuides({
    * takes back the files a guide gave a draft its request is no longer in.
    */
   const settleAll = async (now: readonly Draft[]) => {
-    if (!getWorkspaceFeatures().guides || !(await mayKeepRequests())) {
+    if (!(await mayKeepRequests())) {
       return;
     }
     const store = await progressStore();
@@ -331,7 +330,7 @@ export function serveGuides({
     });
 
   stepOfDraft = async ({ draftId, prompt }) => {
-    if (!getWorkspaceFeatures().guides || !(await mayKeepRequests())) {
+    if (!(await mayKeepRequests())) {
       return undefined;
     }
     for (const [id, value] of (await progressStore()).entries()) {
@@ -627,11 +626,8 @@ export function serveGuides({
 /** How large a page is read for a guide's declaration, as large as a page opened from its link may be. */
 const MAX_GUIDE_BYTES = 16 * 1024 * 1024;
 
-/** The guide a guest's page declares in its file, when guides are on and it is a local file. */
+/** The guide a guest's page declares in its file, when it is a local file. */
 function guideOf(guest: WebContents): GuideBoot | null {
-  if (!getWorkspaceFeatures().guides) {
-    return null;
-  }
   const file = filePathOf(guest);
   if (!file) {
     return null;

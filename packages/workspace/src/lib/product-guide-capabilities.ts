@@ -21,7 +21,6 @@ import { canRunAsAdmin } from "./permissions/run-as-admin";
 import { FFMPEG_COMMAND } from "./shell-commands/ffmpeg";
 import { GIT_COMMAND } from "./shell-commands/git";
 import { SEVEN_ZIP_COMMAND } from "./shell-commands/seven-zip";
-import { SKILL_FEATURES } from "./skill-features";
 import { SKILL_NAMES } from "./skill-names";
 
 /** A skill as the guide lists it: its name and its frontmatter description. */
@@ -158,11 +157,7 @@ function filesSection(): string {
 
 function skillsSection(skills: readonly GuideSkill[]): string {
   const listed = skills
-    .filter(
-      (skill) =>
-        skill.name !== SKILL_NAMES.instrumentGuide &&
-        !SKILL_FEATURES.has(skill.name),
-    )
+    .filter((skill) => skill.name !== SKILL_NAMES.instrumentGuide)
     .toSorted((a, b) => a.name.localeCompare(b.name))
     .map((skill) => `- **${skill.name}**: ${skill.description}`);
   return [

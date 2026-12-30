@@ -152,7 +152,7 @@ export const instrumentAgent = setupAgent({
           apps: services.apps,
           models: services.models,
         }),
-        await buildAvailableSkillsContext(services.preferences),
+        await buildAvailableSkillsContext(),
       ],
     });
 

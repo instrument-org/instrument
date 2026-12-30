@@ -15,7 +15,6 @@ import { PNPM_COMMAND } from "../lib/shell-commands/pnpm";
 import { PYTHON_COMMAND } from "../lib/shell-commands/python";
 import { SKILL_COPY_IGNORE } from "../lib/skill-artifact-ignore";
 import { SKILL_NAMES } from "../lib/skill-names";
-import { offeredSkills } from "../lib/skill-features";
 import { renderSkillCatalog } from "../lib/skill-catalog";
 import {
   ensureNodeEnvironment,
@@ -94,12 +93,9 @@ const loadSkillCapability = defineCapability({
 
     Note: a skill is read where it is, and the dependencies it declares are set up the first time it is loaded.
   `.trim(),
-      execute: async ({ input, sessionId, signal, chatId }, services) => {
+      execute: async ({ input, sessionId, signal, chatId }) => {
         const places = workspacePlaces();
-        const all = offeredSkills(
-          services.preferences,
-          await chatSkills(chatId, places),
-        );
+        const all = await chatSkills(chatId, places);
         const resolved = resolveSkillName(all, input.name);
 
         if (!("skill" in resolved)) {

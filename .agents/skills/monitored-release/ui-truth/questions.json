@@ -251,7 +251,7 @@
   {
     "id": 16,
     "question": "If I send another message while Instrument is still working, does it stop what it's doing?",
-    "answer": "No; it waits under the work marked Queued, and the chat reads it at its next step. Pressing ⌘Enter instead sends it now, stopping the turn in progress, as switching the chat's model before sending does. ⇧⌘Return sends it when done: it waits until the turn ends and goes with any other waiting messages as the next turn.",
+    "answer": "No; it waits under the work marked Queued, and the chat reads it at its next step. Pressing ⌘Enter instead sends it now, stopping the turn in progress, as Stop and send beside the queued message (shown on pointing at it) and switching the chat's model before sending do. ⇧⌘Return sends it when done: it waits until the turn ends and goes with any other waiting messages as the next turn.",
     "readOff": [
       {
         "file": "packages/workspace/src/machines/session.ts",
@@ -268,6 +268,10 @@
       {
         "file": "apps/studio/src/client/components/transcript/turn-view.tsx",
         "text": "Queued"
+      },
+      {
+        "file": "apps/studio/src/client/components/user-message.tsx",
+        "text": "aria-label=\"Stop and send\""
       }
     ]
   },
@@ -289,7 +293,7 @@
   {
     "id": 18,
     "question": "Where did the chat I archived go?",
-    "answer": "The chats in the side panel (⇧⌘F, Chats on the bookmarks bar, or Chats ahead of the title of a chat in no project), Archived under the search.",
+    "answer": "The chats in the side panel (⇧⌘F, Chats on the bookmarks bar, Chats ahead of the title of a chat in no project, or See all beside the panel's own Chats heading), Archived under the search.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/side-panel.tsx",
@@ -298,6 +302,10 @@
       {
         "file": "apps/studio/src/client/components/window/chat-crumb.tsx",
         "text": "\"Show all chats\""
+      },
+      {
+        "file": "apps/studio/src/client/components/window/side-panel.tsx",
+        "text": "label: \"See all chats\""
       }
     ]
   },
@@ -368,7 +376,7 @@
   {
     "id": 23,
     "question": "How do I make sure Instrument can never read one particular folder?",
-    "answer": "Settings › Permissions: Add folder… if it isn't listed, then set its menu (Ask first) to Not allowed.",
+    "answer": "Settings › Permissions: Add folder… if it isn't listed, then set its menu to Not allowed (a folder just added starts at Allowed).",
     "readOff": [
       {
         "file": "packages/workspace/src/lib/screen-words.ts",
@@ -377,17 +385,25 @@
       {
         "file": "apps/studio/src/client/components/settings/permissions-section.tsx",
         "text": "Add folder…"
+      },
+      {
+        "file": "apps/studio/src/client/components/settings/permissions-section.tsx",
+        "text": "setFolder.mutate({ level: \"allow\", path: picked.path })"
       }
     ]
   },
   {
     "id": 24,
     "question": "How do I get notifications only when I'm in another app?",
-    "answer": "Settings › General › Notify when tasks finish › Only when not focused (the default). (Asking Instrument to set it is also fine.)",
+    "answer": "Settings › General › Notify me › When you’re using another app (the default). A run of a scheduled chat that has news or needs the user still notifies with Instrument in front. (Asking Instrument to set it is also fine.)",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/settings/general-section.tsx",
-        "text": "menuLabel: \"Only when not focused\""
+        "text": "menuLabel: \"When you’re using another app\""
+      },
+      {
+        "file": "apps/studio/src/shared/agent-settings.ts",
+        "text": "of a scheduled run with news or a question wherever they are"
       }
     ]
   },
@@ -923,7 +939,7 @@
   {
     "id": 56,
     "question": "My OpenAI key stopped working and I have a new one. Where do I put it?",
-    "answer": "Settings › AI providers, under Keys and local models: Manage on the OpenAI row, then Replace beside the key, and Save. A chat that stopped on the old key has a Replace key button that opens the same place.",
+    "answer": "Settings › AI providers, under Keys and local models: Manage on the OpenAI row, then Replace beside the key, and Save. A chat that stopped on the old key has a Replace key button that opens the same place, and so does Replace key on that connection in the model picker.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/message-error.tsx",
@@ -936,6 +952,10 @@
       {
         "file": "apps/studio/src/client/components/settings/providers-section.tsx",
         "text": "manageProvider(config)"
+      },
+      {
+        "file": "apps/studio/src/client/lib/model-status.ts",
+        "text": "kind: \"replace-key\", label: \"Replace key\""
       }
     ]
   },
@@ -991,7 +1011,7 @@
   {
     "id": 60,
     "question": "How do I get Instrument to do something every morning?",
-    "answer": "Schedule a chat: ask for it in any chat with the time, or New Scheduled Chat… (File menu, ⌘K, the menu bar icon), Schedule a chat in the side panel, or Schedule… in a chat's menu. Any one is correct. Each run is a new turn in that chat.",
+    "answer": "Schedule a chat: ask for it in any chat with the time, or New Scheduled Chat… (File menu, ⌘K, the menu bar icon), Schedule a chat in the side panel (there while no chat is scheduled), or Schedule… in a chat's menu. Any one is correct. Each run is a new turn in that chat.",
     "readOff": [
       {
         "file": "apps/studio/src/electron-main/menus/app-window.ts",
@@ -1052,7 +1072,7 @@
   {
     "id": 63,
     "question": "Can I make Instrument start when I turn on my computer?",
-    "answer": "Yes: Settings › General › Open at login, which works with or without a chat scheduled: no window comes up while one is, and the windows do otherwise. It turns off when the last scheduled chat goes. The user turns it on; Instrument can't.",
+    "answer": "Yes: Settings › General › Open at login, which works with or without a chat scheduled: no window comes up while one is, and the windows do otherwise. It turns off when the last scheduled chat goes, and back on with the next one. The user turns it on; Instrument can't.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/settings/general-section.tsx",
@@ -1087,6 +1107,44 @@
       {
         "file": "apps/studio/src/electron-main/lib/awake-hold.ts",
         "text": "powerSaveBlocker.start(\"prevent-app-suspension\")"
+      }
+    ]
+  },
+  {
+    "id": 66,
+    "question": "The side panel lists websites I've visited. Can I hide them?",
+    "answer": "Yes: press the Web heading in the side panel, which folds that section to Browse the web, in every window; pressing it again brings the sites back. Right-clicking one site › Remove from Frequently visited takes that one off. Apps, Scheduled, Chats, Files and Bookmarks fold from their headings the same way, to their first row.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/window/side-panel.tsx",
+        "text": "<Heading fold={fold}>Web</Heading>"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/side-panel.tsx",
+        "text": "removeLabel=\"Remove from Frequently visited\""
+      },
+      {
+        "file": "apps/studio/src/client/components/window/side-panel-order.ts",
+        "text": "the same in every window and group"
+      }
+    ]
+  },
+  {
+    "id": 67,
+    "question": "My scheduled chat ran this morning but I didn't get a notification. Why?",
+    "answer": "A run with nothing new only marks its chat unread; one that found something new, or needs the user, notifies. Settings › General › Notify me › Always notifies of every run. (Never, or notifications being off for Instrument in the computer's own settings, also explains it.)",
+    "readOff": [
+      {
+        "file": "apps/studio/src/shared/agent-settings.ts",
+        "text": "always, every run of a scheduled chat included"
+      },
+      {
+        "file": "packages/workspace/src/lib/schedule/run-verdict.ts",
+        "text": "quiet: { hasNews: false, verdict: \"done\" }"
+      },
+      {
+        "file": "apps/studio/src/client/components/settings/general-section.tsx",
+        "text": "menuLabel: \"Always\""
       }
     ]
   }

@@ -258,8 +258,9 @@ img:not([draggable="true"]) {
 
 /* A ring shows for keyboard navigation and in a text field, never for focus
    code moves after a click (`focus-ring.ts`). Redefined here so every
-   `focus-visible:` utility, the `group-` and `has-` forms included, follows. */
-@custom-variant focus-visible (&:focus-visible:is(:root[data-keyboard-nav] *, input, textarea, select, [contenteditable]:not([contenteditable="false"])));
+   `focus-visible:` utility, the `group-` and `has-` forms included, follows.
+   `:root` is there for its weight, which outranks a `data-` or `hover:` one. */
+@custom-variant focus-visible (&:focus-visible:not(:root [data-no-focus-ring]));
 
 html,
 body,
@@ -301,13 +302,7 @@ body[data-root-covered] > #root {
     outline: 2px solid var(--ring);
     outline-offset: 0;
   }
-  :root:not([data-keyboard-nav])
-    :focus-visible:not(
-      input,
-      textarea,
-      select,
-      [contenteditable]:not([contenteditable="false"])
-    ) {
+  [data-no-focus-ring]:focus-visible {
     outline: none;
   }
 

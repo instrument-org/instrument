@@ -196,6 +196,8 @@ export interface SchedulerDeps {
 
 /** A chat the scheduler times, and the run times it has dealt with. */
 interface Timed extends ScheduledChat {
+  /** Whether what it didn't finish is left out while another computer works in it, which each look asks again. */
+  busyElsewhere?: boolean;
   /** The latest run time run or skipped; none read yet. */
   handledThrough?: number;
   /** What its records say of its latest run; absent until read, and again once it may have changed. */
@@ -291,7 +293,8 @@ export function createScheduler(deps: SchedulerDeps) {
     if (
       soonest === Number.POSITIVE_INFINITY &&
       running.size === 0 &&
-      !looksAgain
+      !looksAgain &&
+      ![...chats.values()].some(({ busyElsewhere }) => busyElsewhere)
     ) {
       return;
     }
@@ -342,18 +345,39 @@ export function createScheduler(deps: SchedulerDeps) {
    * What waits on the person of a chat: the runs missed since its last one,
    * while the app was closed or by the computer that runs it, or else how
    * that last one stopped short. None while the chat runs, is paused, or was
-   * skipped through it.
+   * skipped through it, or while another computer works in it, whose run may
+   * be the one that reads as stopped.
    */
   async function unfinishedOf(
     { chatId }: Pick<ScheduledChat, "chatId">,
     skipped: ReadonlyMap<ChatId, number>,
   ): Promise<Unfinished | undefined> {
     const chat = chats.get(chatId);
+    const unfinished = chat && (await leftUnfinished(chat, skipped));
+    if (!unfinished) {
+      return undefined;
+    }
+    if (await isBusyElsewhere(chatId)) {
+      chat.busyElsewhere = true;
+      arm();
+      return undefined;
+    }
+    return chats.get(chatId) === chat && !running.has(chatId)
+      ? unfinished
+      : undefined;
+  }
+
+  /** `unfinishedOf`, whatever another computer does in the chat. */
+  async function leftUnfinished(
+    chat: Timed,
+    skipped: ReadonlyMap<ChatId, number>,
+  ): Promise<Unfinished | undefined> {
+    const { chatId } = chat;
     const isOut = () =>
       deps.isTrashed(chatId) ||
       running.has(chatId) ||
       chats.get(chatId) !== chat;
-    if (!chat || chat.schedule.paused || isOut()) {
+    if (chat.schedule.paused || isOut()) {
       return undefined;
     }
     let { lastRun } = chat;
@@ -482,6 +506,10 @@ export function createScheduler(deps: SchedulerDeps) {
       const { chatId, schedule } = chat;
       if (deps.isTrashed(chatId)) {
         continue;
+      }
+      if (chat.busyElsewhere && !(await isBusyElsewhere(chatId))) {
+        chat.busyElsewhere = false;
+        forgetLastRun(chatId);
       }
       if (schedule.runsOn !== deps.deviceId) {
         hasElsewhere ||= !schedule.paused;

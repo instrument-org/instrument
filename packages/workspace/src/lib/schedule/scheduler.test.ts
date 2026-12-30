@@ -1276,6 +1276,42 @@ describe("the scheduler", () => {
     });
   });
 
+  it.each([
+    { schedule: ELSEWHERE.schedule, what: "a run another computer missed" },
+    {
+      schedule: {
+        ...HOURLY,
+        rule: { start: "2026-12-07T08:00:00", timeZone: "America/New_York" },
+      },
+      what: "a run that stopped",
+    },
+  ])(
+    "lists nothing of a chat another computer is at work in, then $what once that is over",
+    async ({ schedule }) => {
+      vi.setSystemTime(at("09:20:00"));
+      const { deps, runs, scheduler, state } = harness({
+        chats: [{ chatId: NEWS, schedule, setAt: at("00:00:00") }],
+        lastRunDue: at("08:00:00"),
+      });
+      state.stopped.set(NEWS, { at: at("09:19:00"), reason: "cutOff" });
+      state.lastRunOver.set(NEWS, at("08:30:00"));
+      state.workingElsewhere.add(NEWS);
+      await scheduler.start();
+      expect(await scheduler.unfinishedRuns()).toEqual([]);
+      await scheduler.runMissed([NEWS]);
+      await vi.advanceTimersByTimeAsync(ms("10 minutes"));
+      expect(await scheduler.unfinishedRuns()).toEqual([]);
+
+      // Its computer goes quiet, and nothing is written to say so.
+      vi.mocked(deps.unfinishedRunsChanged).mockClear();
+      state.workingElsewhere.delete(NEWS);
+      await vi.advanceTimersByTimeAsync(ms("1 minute"));
+      expect(deps.unfinishedRunsChanged).toHaveBeenCalled();
+      expect(await scheduler.unfinishedRuns()).toHaveLength(1);
+      expect(runs()).toEqual([]);
+    },
+  );
+
   it("tells of a one-off another computer missed once its 15 minutes are up", async () => {
     vi.setSystemTime(at("07:59:00"));
     const { deps, scheduler, state } = harness({

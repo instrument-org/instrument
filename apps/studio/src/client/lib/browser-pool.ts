@@ -2160,8 +2160,9 @@ const MISSED_WHEEL_GAP_MS = 30_000;
  * reaches this document, so one heard here aimed at a guest's element is a
  * wheel Chromium gave the window instead: the page has stopped taking the
  * wheel. So is one aimed at another of this document's elements inside a
- * shown page's box, short of a menu, dialog or popover drawn over it, with
- * that element named as `over`. Told to main for its log, at most once every
+ * shown page's box, short of a menu, dialog or popover drawn over it and of
+ * what is drawn in the page's own container (`overPageOf`), with that element
+ * named as `over`. Told to main for its log, at most once every
  * 30 seconds a page. See docs/follow-ups/pages-that-stop-taking-the-wheel.md.
  */
 function followMissedWheels(signal: AbortSignal) {
@@ -2220,7 +2221,8 @@ function isOverShownPage(
   if (
     pooled.lastReportedShown !== true ||
     !target ||
-    target.closest(OVER_PAGE_UI)
+    target.closest(OVER_PAGE_UI) ||
+    pooled.overPage.contains(target)
   ) {
     return false;
   }

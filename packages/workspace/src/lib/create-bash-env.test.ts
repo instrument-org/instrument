@@ -176,7 +176,7 @@ describe("instrument", () => {
         bookmarks  The user's bookmarks: list, add, move, rename and remove them.
         chats      The user's chats: their history turn by turn, which need them, and start, message, rename, archive, star, file, mark read or stop them.
         memory     What you keep about the user for every chat.
-        message    Mark a message card sent once you sent it for the user.
+        message    Mark a message card done once you did what its pressed button says.
         projects   The user's projects: list, create, rename, mark, give folders and instructions to, and delete them.
         question   Take down a question of yours that no longer needs an answer.
         settings   Instrument's own settings: read them, and change them.

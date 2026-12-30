@@ -28,7 +28,10 @@ import {
   memoryDir,
   saveMemory,
 } from "../../src/lib/memory/store";
-import { UPDATE_MEMORIES_INSTRUCTIONS } from "../../src/lib/schedule/update-memories-chat";
+import {
+  UPDATE_MEMORIES_INSTRUCTIONS,
+  UPDATE_MEMORIES_NAME,
+} from "../../src/lib/schedule/update-memories-chat";
 import { type ChatId } from "../../src/schemas/chat-id";
 import { StoreId } from "../../src/schemas/store-id";
 import { STUB_TRASH } from "../../src/test/helpers/stub-trash";
@@ -479,7 +482,6 @@ function weeklyUpdate({
   name: string;
   setup: () => Promise<void>;
 }) {
-  const schedule = "Every week";
   return defineEval({
     assertions: [...checks.map(asAssertion), ...alsoChecks],
     kind: "chat",
@@ -493,7 +495,6 @@ function weeklyUpdate({
       const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
       const now = Date.now();
       return {
-        answered: { reply: "I'll do this every week." },
         // No seeded chat falls between the day it was scheduled and this run.
         before: {
           calls: [
@@ -504,9 +505,14 @@ function weeklyUpdate({
           ],
           reply:
             "You had no new chats, so I saved, changed and deleted nothing.",
-          run: { by: "schedule", due: now - 7 * DAY, name: schedule, timeZone },
+          run: {
+            by: "schedule",
+            due: now - 7 * DAY,
+            name: UPDATE_MEMORIES_NAME,
+            timeZone,
+          },
         },
-        run: { by: "schedule", due: now, name: schedule, timeZone },
+        run: { by: "schedule", due: now, name: UPDATE_MEMORIES_NAME, timeZone },
         scheduledAt: now - 14 * DAY,
       };
     },

@@ -35,6 +35,7 @@ import {
   listenForPageCapture,
   originOf,
 } from "./page-capture";
+import { handleLocationRequest, hasLocation } from "./page-location";
 import { listenForPageEdits } from "./page-edits";
 import { listenForCommandMenuTaken } from "./command-menu-in-page";
 import { listenForUnusedPageChords } from "./unused-page-chords";
@@ -194,6 +195,10 @@ export function configureGuestSession(profileDir: string): Session {
         );
         return;
       }
+      if (permission === "geolocation") {
+        handleLocationRequest(wc, callback);
+        return;
+      }
       if (permission === "fullscreen") {
         const record = guests.get(wc.id);
         const host = hostOfGuest(wc);
@@ -268,13 +273,15 @@ export function configureGuestSession(profileDir: string): Session {
     },
   );
   // A page granted the microphone or camera in a tab sees them as granted
-  // there (device names included) until the tab leaves for another origin.
+  // there (device names included) until the tab leaves for another origin,
+  // and so the location.
   guestSession.setPermissionCheckHandler(
     (wc, permission, requestingOrigin) =>
       permission === "clipboard-sanitized-write" ||
       (permission === "media" &&
         !!wc &&
-        grantedTo(wc, originOf(requestingOrigin))),
+        grantedTo(wc, originOf(requestingOrigin))) ||
+      (permission === "geolocation" && !!wc && hasLocation(wc)),
   );
   // The identity of stock Chrome for this engine on every page but the origins
   // `identity-exceptions.ts` lists, decided per top-level page and the same in

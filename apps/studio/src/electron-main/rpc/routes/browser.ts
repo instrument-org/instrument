@@ -42,6 +42,13 @@ import {
   stopScreenShare,
   systemRefusal,
 } from "@/electron-main/browser-view/page-capture";
+import {
+  allowLocation,
+  answerLocationAsk,
+  listLocations,
+  reloadLocationPage,
+  setSiteLocation,
+} from "@/electron-main/browser-view/page-location";
 import { holdPageDrawn } from "@/electron-main/browser-view/page-clocks";
 import { pageHangs } from "@/electron-main/browser-view/page-hangs";
 import { reachLocalAddress } from "@/electron-main/browser-view/local-network-access";
@@ -364,6 +371,14 @@ const live = {
     yield* liveRead({
       changes: [publisher.subscribe("browser.capture-changed", { signal })],
       read: listCaptures,
+    });
+  }),
+  // Where each tab's page stands with the computer's location, sent again
+  // whenever that changes.
+  locations: base.handler(async function* ({ signal }) {
+    yield* liveRead({
+      changes: [publisher.subscribe("browser.location-changed", { signal })],
+      read: listLocations,
     });
   }),
   // What each tab's page plays (sound, a floating video), sent again
@@ -1057,6 +1072,44 @@ const allowPageCapture = base
     allowCapture(input.targetId);
   });
 
+/** The person's answer to a page's ask for the computer's location. */
+const answerPageLocation = base
+  .input(
+    z.object({
+      answer: z.enum(["always", "dismiss", "never", "once"]),
+      targetId: BrowserTargetIdSchema,
+    }),
+  )
+  .handler(({ input }) => {
+    answerLocationAsk(input.targetId, input.answer);
+  });
+
+/** What the page's site gets of the location from now on, set from its mark. */
+const setPageLocationSetting = base
+  .input(
+    z.object({
+      setting: z.enum(["allow", "ask", "block"]),
+      targetId: BrowserTargetIdSchema,
+    }),
+  )
+  .handler(({ input }) => {
+    setSiteLocation(input.targetId, input.setting);
+  });
+
+/** Allow on a page that asked for the location with no click to go on: its site may have it in that tab, and the page loads again. */
+const allowPageLocation = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ input }) => {
+    allowLocation(input.targetId);
+  });
+
+/** Reload on a page refused the location by its site's setting or the system, after the person changed it. */
+const reloadPageForLocation = base
+  .input(z.object({ targetId: BrowserTargetIdSchema }))
+  .handler(({ input }) => {
+    reloadLocationPage(input.targetId);
+  });
+
 /**
  * "Continue" on a page refused for its certificate: trusts that certificate
  * for its site until the app quits and loads the page again.
@@ -1443,9 +1496,11 @@ const showNowPlaying = base
 
 export const browser = {
   allowPageCapture,
+  allowPageLocation,
   allowPageSound,
   hearPageOnReturn,
   answerPageCapture,
+  answerPageLocation,
   answerPageDialog,
   answerCertificateRequest,
   answerScreenShare,
@@ -1459,7 +1514,9 @@ export const browser = {
   keepBusyPage,
   reloadHungPage,
   reloadPageForCapture,
+  reloadPageForLocation,
   setPageCaptureSetting,
+  setPageLocationSetting,
   stopPageCapture,
   stopPageScreenShare,
   waitForHungPage,

@@ -21,6 +21,7 @@ import {
 } from "@/shared/browser";
 import { APP_NAME } from "@instrument-org/shared";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
+import { type Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { MicrophoneIcon } from "@phosphor-icons/react/Microphone";
 import { MicrophoneSlashIcon } from "@phosphor-icons/react/MicrophoneSlash";
 import { MonitorArrowUpIcon } from "@phosphor-icons/react/MonitorArrowUp";
@@ -404,6 +405,45 @@ const SETTING_LABELS: Record<SiteCaptureSetting, string> = {
   block: "Never allow",
 };
 
+/** One thing a site can ask for, and what it gets of it from now on. */
+export function SiteSettingRow({
+  Icon,
+  label,
+  onChange,
+  setting,
+}: {
+  Icon: PhosphorIcon;
+  label: string;
+  onChange: (setting: SiteCaptureSetting) => void;
+  setting: SiteCaptureSetting;
+}) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <Icon className="size-4 shrink-0 text-muted-foreground" />
+      <span className="flex-1">{label}</span>
+      <Select
+        onValueChange={(value) => {
+          if (value === "allow" || value === "ask" || value === "block") {
+            onChange(value);
+          }
+        }}
+        value={setting}
+      >
+        <SelectTrigger aria-label={label} className="w-40" size="sm">
+          <span className="truncate">{SETTING_LABELS[setting]}</span>
+        </SelectTrigger>
+        <SelectContent align="end" position="popper">
+          {(["allow", "ask", "block"] as const).map((each) => (
+            <SelectItem key={each} value={each}>
+              {SETTING_LABELS[each]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 /** A row for each device: what the site gets of it from now on. */
 export function SiteSettings({
   capture,
@@ -422,31 +462,15 @@ export function SiteSettings({
   return (
     <div className="mt-3 space-y-2">
       {rows.map(({ Icon, label, type }) => (
-        <div className="flex items-center gap-2.5" key={type}>
-          <Icon className="size-4 shrink-0 text-muted-foreground" />
-          <span className="flex-1">{label}</span>
-          <Select
-            onValueChange={(value) => {
-              if (value === "allow" || value === "ask" || value === "block") {
-                set.mutate({ setting: value, targetId, type });
-              }
-            }}
-            value={capture.settings[type]}
-          >
-            <SelectTrigger aria-label={label} className="w-40" size="sm">
-              <span className="truncate">
-                {SETTING_LABELS[capture.settings[type]]}
-              </span>
-            </SelectTrigger>
-            <SelectContent align="end" position="popper">
-              {(["allow", "ask", "block"] as const).map((setting) => (
-                <SelectItem key={setting} value={setting}>
-                  {SETTING_LABELS[setting]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <SiteSettingRow
+          Icon={Icon}
+          key={type}
+          label={label}
+          onChange={(setting) => {
+            set.mutate({ setting, targetId, type });
+          }}
+          setting={capture.settings[type]}
+        />
       ))}
     </div>
   );

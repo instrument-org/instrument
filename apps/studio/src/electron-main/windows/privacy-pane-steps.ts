@@ -4,6 +4,7 @@ import semver from "semver";
 
 import {
   dataAccess,
+  locationAccess,
   type DataKind,
   notificationStatus,
 } from "../lib/mac-native";
@@ -30,6 +31,7 @@ export type PrivacyPane =
   | "Contacts"
   | "FilesAndFolders"
   | "LocalNetwork"
+  | "LocationServices"
   | "Media"
   | "Microphone"
   | "Notifications"
@@ -93,6 +95,15 @@ const PANES: Record<
     },
     line: SWITCH_LINE,
     title: "Local network access",
+  },
+  LocationServices: {
+    allowed: {
+      done: "Location access is on.",
+      read: async () =>
+        (await locationAccess({ request: false })) === "allowed",
+    },
+    line: SWITCH_LINE,
+    title: "Location access",
   },
   Media: {
     allowed: { done: "Music access is on.", read: dataAllowed("music") },

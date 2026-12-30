@@ -151,6 +151,11 @@ declare namespace NodeJS {
        */
       INSTRUMENT_NOTIFICATION_ANSWER: string | undefined;
       /**
+       * Development builds only: how macOS answers when a page's location is
+       * asked for (`allowed`, `denied`), which shows no prompt there.
+       */
+      INSTRUMENT_LOCATION_ANSWER: string | undefined;
+      /**
        * Development builds only: the platform API this launch talks to, over
        * the build's and the one chosen in Settings. See setup-environment.ts.
        */

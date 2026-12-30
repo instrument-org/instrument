@@ -155,6 +155,8 @@ function build(archs: string[], headersPackage: string) {
       "-framework",
       "AppKit",
       "-framework",
+      "CoreLocation",
+      "-framework",
       "Foundation",
       "-framework",
       "UserNotifications",

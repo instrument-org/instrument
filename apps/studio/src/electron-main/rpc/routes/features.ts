@@ -37,6 +37,7 @@ const openPrivacySettings = base
         "Contacts",
         "FilesAndFolders",
         "LocalNetwork",
+        "LocationServices",
         "Media",
         "Microphone",
         "Photos",

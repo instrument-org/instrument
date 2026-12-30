@@ -1,7 +1,8 @@
 // The in-process half of the Mac bridge, loaded by Instrument's main process
 // as instrument-mac.node. It answers what macOS keys to the app itself, where
 // a helper process would be asked about the wrong app: notification
-// permission belongs to the bundle that shows the notification. It also
+// permission belongs to the bundle that shows the notification, and location
+// permission to the bundle whose pages use it. It also
 // answers what the file browser asks of every folder it lists, and what Open
 // With asks of Launch Services, which come too often to start a process for.
 //
@@ -14,6 +15,7 @@
 // lives. Node-API is ABI-stable, so one build serves every Electron version.
 
 #import <AppKit/AppKit.h>
+#import <CoreLocation/CoreLocation.h>
 #import <Foundation/Foundation.h>
 #import <UserNotifications/UserNotifications.h>
 #include "../cloudkit/notice.h"
@@ -171,6 +173,71 @@ static NSArray *stringArguments(napi_env env, napi_callback_info info, size_t co
     free(buffer);
   }
   return strings;
+}
+
+/// One question to macOS about the computer's location, alive until it is
+/// answered: the manager holds its delegate weakly.
+@interface InstrumentLocationQuestion : NSObject <CLLocationManagerDelegate>
+@property(nonatomic, strong) CLLocationManager *manager;
+@property(nonatomic, copy) Done done;
+@property(nonatomic) BOOL asks;
+@property(nonatomic, strong) InstrumentLocationQuestion *untilAnswered;
+@end
+
+@implementation InstrumentLocationQuestion
+- (void)answer:(NSString *)status {
+  self.done(@{@"status" : status});
+  self.done = nil;
+  self.untilAnswered = nil;
+}
+
+/// Told the standing answer once the manager is made, then each change to it.
+- (void)locationManagerDidChangeAuthorization:(CLLocationManager *)manager {
+  if (self.done == nil) {
+    return;
+  }
+  if (manager.authorizationStatus != kCLAuthorizationStatusNotDetermined) {
+    [self answer:manager.authorizationStatus == kCLAuthorizationStatusAuthorizedAlways ? @"allowed"
+                                                                                       : @"denied"];
+  } else if (self.asks) {
+    [manager requestWhenInUseAuthorization];
+  } else {
+    [self answer:@"not-asked"];
+  }
+}
+@end
+
+/// Whether macOS lets the app use the computer's location, asked for first
+/// when nobody has answered and the argument is `request`: Chromium waits for
+/// that answer and never asks for it, so a page's own request would go
+/// nowhere. `denied` too while Location Services is off for the whole Mac.
+/// macOS shows no prompt for an app whose Info.plist gives no reason, so there
+/// the answer is an error.
+static napi_value locationAccess(napi_env env, napi_callback_info info) {
+  BOOL asks = [stringArguments(env, info, 1).firstObject isEqual:@"request"];
+  return answer(env, ^(Done done) {
+    if (!inAppBundle() ||
+        [NSBundle.mainBundle objectForInfoDictionaryKey:@"NSLocationUsageDescription"] == nil) {
+      done(@{@"error" : @"macOS asks for location only for an app that says why"});
+      return;
+    }
+    // Off the main thread, which the system warns this can block. The manager
+    // answers on the thread it is made on, which needs a run loop.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+      if (!CLLocationManager.locationServicesEnabled) {
+        done(@{@"status" : @"denied"});
+        return;
+      }
+      dispatch_async(dispatch_get_main_queue(), ^{
+        InstrumentLocationQuestion *question = [[InstrumentLocationQuestion alloc] init];
+        question.done = done;
+        question.asks = asks;
+        question.untilAnswered = question;
+        question.manager = [[CLLocationManager alloc] init];
+        question.manager.delegate = question;
+      });
+    });
+  });
 }
 
 /// What the Finder knows about each entry of a folder beyond what `stat`
@@ -1314,6 +1381,7 @@ static const struct {
     {"resolveAlias", resolveAlias},
     {"notificationStatus", notificationStatus},
     {"requestNotifications", requestNotifications},
+    {"locationAccess", locationAccess},
     {"postQuietNotification", postQuietNotification},
     {"bundleIdentifier", bundleIdentifier},
     {"saveNotice", saveNotice},

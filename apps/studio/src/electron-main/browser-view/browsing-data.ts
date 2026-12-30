@@ -9,6 +9,7 @@ import {
   forgetSitePictures,
 } from "@/electron-main/windows/tab-pictures";
 import { forgetSiteCapture } from "./page-capture";
+import { forgetLocationGrants } from "./page-location";
 import { forgetSessionCookies, rewriteSessionCookies } from "./session-cookies";
 
 /** The in-app browser's session, opened if no page has opened it yet this run. */
@@ -141,6 +142,7 @@ export async function clearBrowsingData({
     // data too, kept by the app rather than the session.
     getExternalAppLinksStore().clear();
     forgetSiteCapture();
+    forgetLocationGrants();
   }
   // The pictures kept of pages are what the sites showed, signed in or not.
   if (cache || siteData) {

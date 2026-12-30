@@ -125,6 +125,7 @@ interface MacCalls {
   fileIcon: [path: string, pixels: string];
   finderEntries: [folder: string];
   isUbiquitousItem: [path: string];
+  locationAccess: [request: string];
   notificationStatus: [];
   openWithApps: [path: string];
   pasteboardFiles: [];
@@ -745,6 +746,34 @@ export async function requestNotifications(): Promise<{
     return { granted: false };
   }
   return "error" in answer ? { error: answer.error, granted: false } : answer;
+}
+
+/**
+ * Whether the Mac lets the app use its location, for a page that asks for it.
+ * With `request`, macOS asks the person first when nobody has answered, and
+ * the answer waits for theirs. `unsupported` where macOS would show no
+ * prompt: off macOS and in a build without the module. In a development
+ * build, `INSTRUMENT_LOCATION_ANSWER` answers in macOS's place where it is set.
+ */
+export async function locationAccess({
+  request,
+}: {
+  request: boolean;
+}): Promise<"allowed" | "denied" | "not-asked" | "unsupported"> {
+  const dev = z
+    .enum(["allowed", "denied"])
+    .safeParse(process.env.INSTRUMENT_LOCATION_ANSWER);
+  if (!app.isPackaged && dev.success) {
+    return dev.data;
+  }
+  const answer = await ask(
+    "locationAccess",
+    orFailed(z.object({ status: z.enum(["allowed", "denied", "not-asked"]) })),
+    request ? "request" : "",
+  );
+  return answer === undefined || "error" in answer
+    ? "unsupported"
+    : answer.status;
 }
 
 export type DataKind =

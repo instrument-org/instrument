@@ -70,6 +70,7 @@ import { waitingLine } from "./apps-home";
 import { FIELD_CHIP, FIELD_CHIP_PRESSED, SiteAppChip } from "./app-chip";
 import { addOfferLine, useAddOnSite } from "./connect-banner";
 import { SiteSettings, usePageCaptures } from "./page-capture-mark";
+import { LocationSetting, usePageLocations } from "./page-location-mark";
 import { useSiteSignIn } from "./site-sign-in";
 import { useAppTest } from "./use-app-test";
 import { SkillList, useAddSkills, useOfferToShow } from "./skill-offer";
@@ -342,7 +343,7 @@ export function SiteInfo({
                   url={url}
                 />
               </div>
-              <CaptureRows origin={parsed.origin} />
+              <AskedRows origin={parsed.origin} />
             </>
           ) : page === "skills" ? (
             <>
@@ -1092,17 +1093,25 @@ function SiteDataDialog({
 }
 
 /**
- * Camera and microphone, once the page's site has asked for either: what
- * the site gets of each, the choice its ask saves.
+ * Camera, microphone and location, once the page's site has asked for them:
+ * what the site gets of each, the choice its ask saves.
  */
-function CaptureRows({ origin }: { origin: string }) {
+function AskedRows({ origin }: { origin: string }) {
   const capture = usePageCaptures().find((page) => page.origin === origin);
-  if (capture === undefined) {
+  const location = usePageLocations().find((page) => page.origin === origin);
+  if (capture === undefined && location === undefined) {
     return null;
   }
   return (
     <div className="border-t border-border px-4 pb-3">
-      <SiteSettings capture={capture} targetId={capture.targetId} />
+      {capture && (
+        <SiteSettings capture={capture} targetId={capture.targetId} />
+      )}
+      {location && (
+        <div className={cn(capture ? "mt-2" : "mt-3")}>
+          <LocationSetting location={location} />
+        </div>
+      )}
     </div>
   );
 }

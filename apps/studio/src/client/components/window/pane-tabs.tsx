@@ -16,6 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { type ReactNode, useContext, useRef, useState } from "react";
 
+import { AgentPointerMark } from "./agent-pointer-mark";
 import { tabTooltip } from "./app-tab-strip";
 import { useAppsBySlug } from "./apps-by-slug";
 import {
@@ -151,6 +152,10 @@ export function PaneTabs({
       return target ? [target] : [];
     }),
   );
+  // The one tab each working agent is on now, of those it used this turn.
+  const { data: inUse } = useQuery(
+    rpcClient.workspace.browser.live.inUse.experimental_liveOptions(),
+  );
   const taskOf = (tab: WindowTab) =>
     tab.kind === "page" ? undefined : tasksOfHref(tab.href);
   const tasks = useTasksOf(
@@ -213,6 +218,7 @@ export function PaneTabs({
   // Pages of one site say only what tells them apart, as the window's do.
   const short = siteTabTitles(whole);
   const drivenIds: ReadonlySet<string> = new Set(driven.keys());
+  const upId = pressedId ?? chosenId;
   const presented = tabs.map((tab, index): StripTab => {
     const named = whole[index] ?? { key: tab.id, title: "" };
     let tooltip: StripTab["tooltip"];
@@ -289,6 +295,18 @@ export function PaneTabs({
         />
       );
     }
+    // The tab up shows the agent's pointer in its page. A page in a call or
+    // waiting on the person keeps its own mark whole.
+    const pageId = pageIds[index];
+    if (
+      tab.id !== upId &&
+      !capture &&
+      !isWaiting &&
+      pageId !== undefined &&
+      inUse?.some(({ targetId }) => targetId === browserTargetOf(pageId))
+    ) {
+      icon = <AgentPointerMark>{icon}</AgentPointerMark>;
+    }
     const chord = chords?.get(tab.id);
     return {
       ...(chord === undefined ? {} : { chord }),
@@ -349,7 +367,7 @@ export function PaneTabs({
         : {}),
     };
   });
-  const chosen = tabs.find((tab) => tab.id === (pressedId ?? chosenId));
+  const chosen = tabs.find((tab) => tab.id === upId);
   const menuTab = menu ? tabOf(menu.key) : undefined;
 
   return (

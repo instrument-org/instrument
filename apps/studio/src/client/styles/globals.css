@@ -1994,6 +1994,14 @@ a.cursor-pointer {
   }
 }
 
+/* The agent's pointer on a tab's icon (`AgentPointerMark`), bobbing as the one
+ * in the page does. */
+@keyframes agent-pointer-float {
+  50% {
+    translate: 0 -1.5px;
+  }
+}
+
 /* A site's app chip as an app added from the page's strip lands in it: a
  * brand wash over the chip and a pop of its icon, once. */
 @keyframes site-app-chip-arrived {
@@ -3232,7 +3240,16 @@ code[data-stream-frame=""] {
     animation: icon-glint 3s infinite;
   }
 
+  .agent-pointer-float {
+    will-change: translate;
+    animation: agent-pointer-float 3s ease-in-out infinite;
+  }
+
   @media (prefers-reduced-motion: reduce) {
+    .agent-pointer-float {
+      animation: none;
+    }
+
     .shimmer-sweep,
     .icon-glint,
     .border-sweep {

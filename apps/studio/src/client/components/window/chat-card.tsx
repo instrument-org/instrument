@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { ChatFileMenuItems } from "@/client/components/chat-file-menu";
 import { CountedMark } from "@/client/components/counted-mark";
 import { FileTypeIcon } from "@/client/components/extend/file-system-icons";
@@ -222,6 +223,7 @@ export function ChatCard({
               "pointer-events-none -translate-y-2 opacity-0 has-focus-visible:pointer-events-auto has-focus-visible:translate-y-0 has-focus-visible:opacity-100",
           )}
           data-chat-card={isOpen ? "open" : "folded"}
+          {...{ [FOLLOWS_SLIDE]: "end" }}
           onKeyDown={(event) => {
             if (event.key === "Escape" && isOver) {
               event.stopPropagation();

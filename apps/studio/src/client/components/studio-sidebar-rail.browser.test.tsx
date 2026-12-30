@@ -1,5 +1,5 @@
 import { StudioSidebarRail } from "@/client/components/studio-sidebar-rail";
-import { heldThroughSlides } from "@/client/lib/page-width-hold";
+import { FOLLOWS_SLIDE, heldThroughSlides } from "@/client/lib/page-width-hold";
 import { renderInBrowser } from "@/tests/render-browser";
 import { atom } from "jotai";
 import { MotionGlobalConfig } from "motion/react";
@@ -50,6 +50,15 @@ function Measured() {
 const nextFrame = () =>
   new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
 
+/** Presses a button from in the page, for a test that reads the slide's first frames: the driver's own press can return after a slide is over. */
+function press(button: { element: () => Element }) {
+  const element = button.element();
+  if (!(element instanceof HTMLElement)) {
+    throw new TypeError("no button");
+  }
+  element.click();
+}
+
 function panelX(screen: Awaited<ReturnType<typeof renderInBrowser>>) {
   const panel = screen.getByTestId("places").element().parentElement;
   if (!panel) {
@@ -67,7 +76,8 @@ it("starts put away in a box too narrow for it, with no slide", async () => {
 it("still slides when it opens over the content later", async () => {
   const screen = await renderInBrowser(<Measured />);
   await nextFrame();
-  await screen.getByRole("button", { name: "Open" }).click();
+  press(screen.getByRole("button", { name: "Open" }));
+  await nextFrame();
   await nextFrame();
   const x = panelX(screen);
   expect(x).toBeGreaterThan(-WIDTH);
@@ -75,14 +85,21 @@ it("still slides when it opens over the content later", async () => {
 });
 
 /** A rail beside a page that fills the rest of a 600px box, as a side's page fills its frame. */
-function BesidePage() {
+function BesidePage({ side = "left" }: { side?: "left" | "right" }) {
   const [isOpen, setOpen] = useState(true);
   return (
-    <div className="relative flex h-80 w-150">
+    <div
+      className={
+        side === "left"
+          ? "relative flex h-80 w-150"
+          : "relative flex h-80 w-150 flex-row-reverse"
+      }
+    >
       <StudioSidebarRail
         bounds={BOUNDS}
         isOpen={isOpen}
         onCollapse={() => {}}
+        side={side}
         widthAtom={widthAtom}
       >
         <nav>Places</nav>
@@ -92,7 +109,23 @@ function BesidePage() {
           className="w-full shrink-0"
           data-testid="page"
           ref={heldThroughSlides}
-        />
+        >
+          <div
+            className="mx-auto w-50"
+            data-testid="column"
+            {...{ [FOLLOWS_SLIDE]: 200 }}
+          />
+          <div
+            className="mx-auto w-full max-w-125"
+            data-testid="wide"
+            {...{ [FOLLOWS_SLIDE]: 500 }}
+          />
+          <div
+            className="ml-auto w-10"
+            data-testid="corner"
+            {...{ [FOLLOWS_SLIDE]: "end" }}
+          />
+        </div>
       </div>
       <button
         className="absolute right-0 bottom-0"
@@ -107,16 +140,19 @@ function BesidePage() {
   );
 }
 
-async function besidePage() {
-  const screen = await renderInBrowser(<BesidePage />);
+async function besidePage(side?: "left" | "right") {
+  const screen = await renderInBrowser(<BesidePage {...(side && { side })} />);
   const frame = screen.getByTestId("frame").element();
   const page = screen.getByTestId("page").element();
   if (!(frame instanceof HTMLElement) || !(page instanceof HTMLElement)) {
     throw new TypeError("no page");
   }
   return {
+    column: screen.getByTestId("column").element(),
+    corner: screen.getByTestId("corner").element(),
     frame,
     page,
+    wide: screen.getByTestId("wide").element(),
     toggle: screen.getByRole("button", { name: "Toggle" }),
   };
 }
@@ -221,7 +257,8 @@ it("lays the page out once where two rails trading places leave it", async () =>
   });
   observer.observe(page);
   await nextFrame();
-  await screen.getByRole("button", { name: "Trade" }).click();
+  await nextFrame();
+  press(screen.getByRole("button", { name: "Trade" }));
   await nextFrame();
   await expect.poll(() => page.style.width).toBe("");
   await nextFrame();
@@ -277,7 +314,7 @@ it("leaves a page inside a held one to follow it", async () => {
   if (!(page instanceof HTMLElement) || !(inner instanceof HTMLElement)) {
     throw new TypeError("no page");
   }
-  await screen.getByRole("button", { name: "Close" }).click();
+  press(screen.getByRole("button", { name: "Close" }));
   await nextFrame();
   expect(page.style.width).toBe("600px");
   expect(inner.style.width).toBe("");
@@ -334,7 +371,7 @@ it("lets go of a page taken out of the hold before the slide lands", async () =>
   if (!(frame instanceof HTMLElement) || !(page instanceof HTMLElement)) {
     throw new TypeError("no page");
   }
-  await screen.getByRole("button", { name: "Close" }).click();
+  press(screen.getByRole("button", { name: "Close" }));
   await nextFrame();
   expect(page.style.width).toBe("600px");
   await screen.getByRole("button", { name: "Take out" }).click();
@@ -384,7 +421,7 @@ it("leaves a page out of sight alone", async () => {
   if (!(page instanceof HTMLElement)) {
     throw new TypeError("no page");
   }
-  await screen.getByRole("button", { name: "Close" }).click();
+  press(screen.getByRole("button", { name: "Close" }));
   await nextFrame();
   expect(page.style.width).toBe("");
 });
@@ -469,3 +506,37 @@ it("moves a page held inside another to where both slides leave it", async () =>
   MotionGlobalConfig.useManualTiming = false;
   await expect.poll(() => inner.style.width).toBe("");
 });
+
+it.each(["left", "right"] as const)(
+  "keeps a centered column and a far corner in their places in the frame through a slide of a rail at the %s",
+  async (side) => {
+    const { column, corner, frame, page, toggle, wide } =
+      await besidePage(side);
+    await nextFrame();
+    await nextFrame();
+    /** How far each is from its place, on each frame the slide draws. */
+    const strays: number[] = [];
+    // Told after the hold's own observer, so it reads the frame as drawn.
+    const observer = new ResizeObserver(() => {
+      const box = frame.getBoundingClientRect();
+      const columnBox = column.getBoundingClientRect();
+      strays.push(
+        Math.abs((columnBox.left + columnBox.right - box.left - box.right) / 2),
+        Math.abs(corner.getBoundingClientRect().right - box.right),
+        // Wider than the frame at its narrowest, it starts at its edge.
+        box.left - wide.getBoundingClientRect().left,
+      );
+    });
+    observer.observe(frame);
+    for (const room of [600, 600 - WIDTH]) {
+      await toggle.click();
+      await expect
+        .poll(() => [frame.offsetWidth, page.style.width])
+        .toEqual([room, ""]);
+    }
+    observer.disconnect();
+    expect(strays.length).toBeGreaterThan(20);
+    expect(Math.max(...strays)).toBeLessThan(1);
+    expect(column.getAttribute("style")).toBe("");
+  },
+);

@@ -1,3 +1,4 @@
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { useModelList } from "@/client/hooks/use-model-list";
 import { focusAfterPress } from "@/client/lib/keyboard-home";
 import { DeveloperCause } from "@/client/components/developer-cause";
@@ -253,6 +254,9 @@ const NO_NEXT_STEPS: readonly string[] = [];
 
 /** What a box that writes into no chat's reply reads for its reply. */
 const noReplyLinksAtom = atom(undefined);
+
+/** The most the transcript and the composer are wide: `max-w-3xl`. */
+const COLUMN_MAX_PX = 768;
 
 /** What the person pressed on a message card, where the part is that. */
 function pressOf(
@@ -2390,7 +2394,10 @@ export function ChatConversation({
             {isCardOn && (
               <ChatCard chatId={id} key={id} onBesideChange={setCardBeside} />
             )}
-            <MessageScroller className="min-h-0 flex-1">
+            <MessageScroller
+              className="min-h-0 flex-1"
+              {...{ [FOLLOWS_SLIDE]: COLUMN_MAX_PX }}
+            >
               {/* Named so a block inside a message can measure the pane rather
               than the column it sits in, and `--transcript-room` declared one
               level in, where `100cqi` resolves against that container. A wide
@@ -2634,7 +2641,10 @@ export function ChatConversation({
             </MessageScroller>
 
             {/* isolate: keep the prompt input's z-10 contained to the composer. */}
-            <div style={isCardBeside ? CARD_ROOM : undefined}>
+            <div
+              style={isCardBeside ? CARD_ROOM : undefined}
+              {...{ [FOLLOWS_SLIDE]: COLUMN_MAX_PX }}
+            >
               <div
                 className="isolate mx-auto w-full max-w-3xl px-3 pb-3"
                 data-composer-column=""

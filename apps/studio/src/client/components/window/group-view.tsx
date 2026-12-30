@@ -614,11 +614,17 @@ function GroupSides({
   // through a slide the left side's width is set against the row's own
   // width instead, on a line from where the slide finds it to where it
   // leaves it (`SIDE_PLACE_HELD`): the sides move with the row on every frame,
-  // and no render has to keep up.
+  // and no render has to keep up. A side that opens as the slide starts (the
+  // side panel stepping out for it) comes in from the row's end with it,
+  // rather than taking its share of a row that has yet to widen.
+  const enteringAt =
+    motionSides.leaving.length === 0 && motionSides.entering.size === 1
+      ? drawnSides.findIndex((each) => motionSides.entering.has(each.key))
+      : -1;
   const placesOfTwo = useEffectEvent(() => {
     const row = rowRef.current;
     const [left, right] =
-      row && isUp && isTwo && !isMoving
+      row && isUp && isTwo && (!isMoving || enteringAt !== -1)
         ? [...row.children].filter((each) => each instanceof HTMLElement)
         : [];
     return row && left && right ? { left, right, row } : undefined;
@@ -632,12 +638,27 @@ function GroupSides({
       sideWidth,
     }),
   );
+  /** The left place's width less the gap it carries, which passes to the right one as a side opening on the left lands. */
+  const leftWidthOf = useEffectEvent(
+    (left: HTMLElement) =>
+      widthOf(left) - (enteringAt === 0 ? WINDOW_CARD_GAP : 0),
+  );
   const startSplitSlide = useEffectEvent(() => {
     const places = placesOfTwo();
-    splitSlideStart.current = places && {
-      left: widthOf(places.left),
+    if (!places) {
+      splitSlideStart.current = undefined;
+      return;
+    }
+    const row = widthOf(places.row);
+    const isOpening = enteringAt !== -1 && !splitSlide.current;
+    splitSlideStart.current = {
+      left: isOpening
+        ? enteringAt === 0
+          ? -WINDOW_CARD_GAP
+          : row
+        : leftWidthOf(places.left),
       leftAtEnd: 0,
-      row: widthOf(places.row),
+      row,
       rowAtEnd: 0,
     };
   });
@@ -658,7 +679,7 @@ function GroupSides({
       delete place.dataset.slideHeld;
       place.style.flexGrow = String(at === 0 ? shareAtEnd : 1 - shareAtEnd);
     }
-    slide.leftAtEnd = widthOf(left);
+    slide.leftAtEnd = leftWidthOf(left);
     slide.rowAtEnd = widthOf(row);
     return () => {
       for (const [at, place] of [left, right].entries()) {
@@ -678,7 +699,7 @@ function GroupSides({
     if (!places || !slide || slide.rowAtEnd === slide.row) {
       return;
     }
-    const { left, right } = places;
+    const { left, right, row } = places;
     splitSlide.current = slide;
     splitSlideLanding.current = undefined;
     cancelAnimationFrame(splitLandingFrame.current);
@@ -686,10 +707,11 @@ function GroupSides({
       (slide.leftAtEnd - slide.left) / (slide.rowAtEnd - slide.row);
     left.style.setProperty(
       "--slide-basis",
-      `calc(${slide.left}px + (100% - ${slide.row}px) * ${perRowPixel})`,
+      `calc(${slide.left}px + (100% - ${slide.row}px) * ${perRowPixel} + var(--slide-gap, 0px))`,
     );
     left.dataset.slideHeld = "fixed";
     right.dataset.slideHeld = "rest";
+    row.dataset.slideHeld = "row";
   });
   const letSplitGo = useEffectEvent(() => {
     const slide = splitSlide.current;
@@ -729,6 +751,7 @@ function GroupSides({
         return;
       }
       splitSlideLanding.current = undefined;
+      delete row.dataset.slideHeld;
       for (const place of held) {
         delete place.dataset.slideHeld;
         place.style.removeProperty("--slide-basis");
@@ -749,6 +772,7 @@ function GroupSides({
     const places = [...row.children].flatMap((each) =>
       each instanceof HTMLElement ? [each] : [],
     );
+    delete row.dataset.slideHeld;
     for (const place of places) {
       delete place.dataset.slideHeld;
       place.style.removeProperty("--slide-basis");
@@ -803,17 +827,29 @@ function GroupSides({
     const drawn = places.map((place) => ({
       flexBasis: place.style.flexBasis,
       flexGrow: place.style.flexGrow,
+      slideHeld: place.dataset.slideHeld,
     }));
     const left = row ? leftShareIn(row) : share;
     for (const [index, place] of places.entries()) {
       const { to } = placeOf(index, left);
+      delete place.dataset.slideHeld;
       place.style.flexBasis = to.flexBasis;
       place.style.flexGrow = String(to.flexGrow);
+    }
+    const two = placesOfTwo();
+    const slide = splitSlideStart.current;
+    if (two && slide) {
+      slide.leftAtEnd = leftWidthOf(two.left);
+      slide.rowAtEnd = widthOf(two.row);
     }
     return () => {
       for (const [index, place] of places.entries()) {
         place.style.flexBasis = drawn[index]?.flexBasis ?? "";
         place.style.flexGrow = drawn[index]?.flexGrow ?? "";
+        const slideHeld = drawn[index]?.slideHeld;
+        if (slideHeld !== undefined) {
+          place.dataset.slideHeld = slideHeld;
+        }
       }
     };
   });
@@ -891,7 +927,12 @@ function GroupSides({
       )}
       <div
         // Over the slot, which the side that stays glides across.
-        className={cn("flex h-full", (lifted || isLone) && "relative")}
+        className={cn(
+          // Through a rail's slide the row may stand under its narrowest: it
+          // ends with room for both sides.
+          "flex h-full data-slide-held:min-w-0!",
+          (lifted || isLone) && "relative",
+        )}
         data-group-sides=""
         ref={rowRef}
         style={{
@@ -1127,10 +1168,11 @@ function widthOf(element: HTMLElement) {
  * A side's place through a rail's slide (`data-slide-held`, set on the
  * element): the left one at the width `--slide-basis` gives, the right one
  * taking the rest. Over the share the place is drawn with, which motion
- * writes on the element and would write again mid-slide.
+ * writes on the element and would write again mid-slide, and under its
+ * narrowest, as a side coming in from the row's end starts at nothing.
  */
 const SIDE_PLACE_HELD =
-  "data-[slide-held=fixed]:grow-0! data-[slide-held=fixed]:basis-(--slide-basis)! data-[slide-held=rest]:grow!";
+  "data-slide-held:min-w-0! data-[slide-held=fixed]:grow-0! data-[slide-held=fixed]:basis-(--slide-basis)! data-[slide-held=rest]:grow!";
 
 /**
  * A side's place at a width in px against the row's own (`data-fixed-place`,
@@ -1218,6 +1260,7 @@ function SideMotion({
           ? {}
           : { "--fixed-basis": fixedPlace.basis }),
         ...(translate === undefined ? {} : { translate }),
+        ...(gap === "end" && { "--slide-gap": `${WINDOW_CARD_GAP}px` }),
         minWidth:
           isMoving || glides
             ? 0

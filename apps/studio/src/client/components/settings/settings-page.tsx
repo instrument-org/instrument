@@ -44,6 +44,7 @@ import { PAGE_FOLD_PX, useIsNarrower } from "@/client/hooks/use-is-narrower";
 import { flashJumpTarget } from "@/client/lib/flash-jump-target";
 import { leaveField } from "@/client/lib/keyboard-home";
 import { SIDE_MOTION } from "@/client/lib/motion";
+import { railSlides } from "@/client/lib/page-width-hold";
 import { cn } from "@/client/lib/utils";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { XIcon } from "@phosphor-icons/react/X";
@@ -113,6 +114,17 @@ export function SettingsPage({
   const [frame, setFrame] = useState<HTMLElement | null>(null);
   const isNarrow = useIsNarrower(frame, PAGE_FOLD_PX);
   const isReduced = useReducedMotion() === true;
+  // A fold that comes with the page landing at a new width (a side opening
+  // beside it, a rail sliding) lands with it, or the part beside the sidebar
+  // would be laid out again on every frame of a second slide. Its box is
+  // mounted anew for each, at the width it belongs at.
+  const [fold, setFold] = useState({ isNarrow, landings: 0 });
+  if (fold.isNarrow !== isNarrow) {
+    setFold({
+      isNarrow,
+      landings: fold.landings + (railSlides().isSliding ? 1 : 0),
+    });
+  }
   const isSearching = q.trim().length > 0;
   const search = useSettingsSearch({
     query: q,
@@ -296,6 +308,7 @@ export function SettingsPage({
             PAGE_SIDEBAR_CLASS,
           )}
           initial={false}
+          key={fold.landings}
           transition={isReduced ? { duration: 0 } : SIDE_MOTION}
         >
           {isNarrow ? (

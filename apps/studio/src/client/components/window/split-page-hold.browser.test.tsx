@@ -97,6 +97,59 @@ it("lays the side that stays out once as a side opens and the side panel steps o
   expect(widths).toHaveLength(2);
 });
 
+it("brings a side in from the row's end at its own width as the side panel steps out of its way", async () => {
+  await renderAppWindow();
+  window.__studioDrive?.goto("/chats/a-chat");
+  await settled();
+  runWindowCommand("toggleSidePanel");
+  await settled();
+  await nextFrame();
+  MotionGlobalConfig.skipAnimations = false;
+  const row = document.querySelector("[data-group-up] [data-group-sides]");
+  if (!(row instanceof HTMLElement)) {
+    throw new TypeError("no row");
+  }
+  const before = row.offsetWidth;
+  /** Each frame drawn: the opening side's place, its page, and the row. */
+  const seen: { page: number; place: number; row: number }[] = [];
+  let isWatching = true;
+  const watch = () => {
+    const page = row.lastElementChild?.querySelector("[data-side-page] > *");
+    if (row.children.length === 2 && page) {
+      seen.push({
+        page: Math.round(page.getBoundingClientRect().width),
+        place: Math.round(
+          row.lastElementChild?.getBoundingClientRect().width ?? 0,
+        ),
+        row: Math.round(row.getBoundingClientRect().width),
+      });
+    }
+    if (isWatching) {
+      requestAnimationFrame(watch);
+    }
+  };
+  requestAnimationFrame(watch);
+
+  runWindowCommand("newTabInSplit");
+  await expect
+    .poll(() => document.querySelector("aside[aria-label='Side Panel']"))
+    .toBe(null);
+  await expect.poll(() => row.dataset.slideHeld).toBe(undefined);
+  await nextFrame();
+  isWatching = false;
+  const end = seen.at(-1);
+  if (!end) {
+    throw new TypeError("no frames");
+  }
+  // One width for the page, from the first frame.
+  expect(new Set(seen.map((frame) => frame.page))).toEqual(new Set([end.page]));
+  // Its place opens with the room the panel gives up, and never narrows.
+  expect(end.row).toBeGreaterThan(before);
+  expect(seen[0]?.place).toBeLessThan(end.place / 2);
+  const places = seen.map((frame) => frame.place);
+  expect(places).toEqual(places.toSorted((a, b) => a - b));
+});
+
 it("fills the row with the side that stays once the other has closed through a sidebar slide", async () => {
   await renderAppWindow();
   runWindowCommand("newTab");
@@ -360,4 +413,44 @@ it("keeps the narrower side a drag kept at its width as the window resizes", asy
   expect(
     page.getBoundingClientRect().width - chat.getBoundingClientRect().width,
   ).toBeCloseTo(WINDOW_CARD_GAP);
+});
+
+it("lays Settings out once, folded, as a side opens beside it", async () => {
+  await renderAppWindow();
+  window.__studioDrive?.goto("/settings/general");
+  await settled();
+  // Room for the list alone, and for its icons beside another side.
+  const scroller = document.querySelector(
+    "[data-group-up] [data-group-sides]",
+  )?.parentElement;
+  if (!scroller) {
+    throw new TypeError("no row");
+  }
+  scroller.style.flex = "none";
+  scroller.style.width = "1000px";
+  await settled();
+  await nextFrame();
+  MotionGlobalConfig.skipAnimations = false;
+  const list = () =>
+    document.querySelector("[data-group-up] nav[aria-label='Settings']")
+      ?.parentElement;
+  const part = list()?.nextElementSibling;
+  const page = document.querySelector("[data-group-up] [data-side-page] > *");
+  if (!(part instanceof HTMLElement) || !(page instanceof HTMLElement)) {
+    throw new TypeError("no settings");
+  }
+  const widths = new Set<number>();
+  const observer = new ResizeObserver(([entry]) => {
+    widths.add(Math.round(entry?.contentRect.width ?? 0));
+  });
+  observer.observe(part);
+  await expect.poll(() => widths.size).toBe(1);
+  const [alone] = widths;
+  const listWidth = list()?.offsetWidth ?? 0;
+  runWindowCommand("newTabInSplit");
+  await expect.poll(() => list()?.offsetWidth).toBeLessThan(listWidth);
+  await landed(page, 2);
+  observer.disconnect();
+  // Its width alone, and its width beside the side that opened.
+  expect([...widths]).toEqual([alone, part.offsetWidth]);
 });

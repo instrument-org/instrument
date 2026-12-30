@@ -53,6 +53,7 @@ import { ProjectMark } from "./project-mark";
 import { NoProjectMark } from "./project-menu";
 import { type ChatRename, useChatRename } from "./use-chat-rename";
 import { useTitleArrival } from "./use-title-arrival";
+import { FOLLOWS_SLIDE } from "@/client/lib/page-width-hold";
 import { PANE_TOP_ROW, usePaneTop } from "./pane-top";
 
 /**
@@ -128,10 +129,15 @@ export function ChatHeader({
             </h2>
           )}
         </div>
-        <div className="window-controls flex h-8 shrink-0 items-center gap-x-1">
-          {trailing}
+        <div
+          className="flex shrink-0 items-center gap-x-2"
+          {...{ [FOLLOWS_SLIDE]: "end" }}
+        >
+          <div className="window-controls flex h-8 shrink-0 items-center gap-x-1">
+            {trailing}
+          </div>
+          {top?.corner}
         </div>
-        {top?.corner}
       </div>
     </>
   );

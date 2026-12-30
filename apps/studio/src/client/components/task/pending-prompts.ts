@@ -23,6 +23,11 @@ export interface PendingPrompt {
   seen: ReadonlySet<StoreId.Message>;
 }
 
+/** The files of every message still on its way, the same map until one is sent or stored. */
+export function useSendingFiles(pending: readonly PendingPrompt[]): SentFiles {
+  return new Map(pending.flatMap(({ files }) => [...files]));
+}
+
 /** What a file's chip in the box shows, which the message's own goes on with. */
 export type SentFiles = ReadonlyMap<
   string,

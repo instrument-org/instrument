@@ -228,8 +228,8 @@ import { chatHref, newChatHref } from "@/shared/window/window-href";
 import {
   type PendingPrompt,
   pendingPrompt,
-  type SentFiles,
   settledPrompts,
+  useSendingFiles,
   withSentSwitch,
 } from "./pending-prompts";
 import { TURN_GAP } from "../transcript/row-gaps";
@@ -670,9 +670,7 @@ export function ChatConversation({
     unsettledHere.length === 0
       ? messages
       : [...messages, ...unsettledHere.map((entry) => entry.message)];
-  const sendingFiles: SentFiles = new Map(
-    unsettledHere.flatMap(({ files }) => [...files]),
-  );
+  const sendingFiles = useSendingFiles(unsettled);
   // What a send reads as it is made, current as of the last render.
   const atSend = useRef({
     isAgentAlive,

@@ -564,6 +564,7 @@ export const MAIL_APP: MacAppDefinition = {
           text: z.string(),
           to: z.string(),
         }),
+        missed: z.string().optional(),
       },
       readOnly: true,
       run: async (input, context) => {
@@ -573,10 +574,19 @@ export const MAIL_APP: MacAppDefinition = {
           [input.id],
           messageNotFound(input.id),
         );
-        const fields = parseRecordWithText(output, MESSAGE_FIELDS + 4);
+        const fields = parseRecordWithText(output, MESSAGE_FIELDS + 5);
         const message = messageOf(fields);
-        const [to = "", cc = "", attachments = "", text = ""] =
+        const [to = "", cc = "", attachments = "", textFrom, said = ""] =
           fields.slice(MESSAGE_FIELDS);
+        const text =
+          textFrom === "source"
+            ? context.backend.mailSource.textOfSource(said)
+            : said;
+        // The source of one Mail hasn't downloaded stops after the headers.
+        const missed =
+          textFrom === "source" && !/\n\r?\n/.test(said.trim())
+            ? "Mail hasn't downloaded this message's text. Check that this Mac is online, then read it again."
+            : undefined;
         const attached = attachmentsOf(attachments);
         return {
           structured: {
@@ -587,6 +597,7 @@ export const MAIL_APP: MacAppDefinition = {
               text,
               to,
             },
+            ...(missed && { missed }),
           },
           text: [
             `From: ${message.from}`,
@@ -601,7 +612,7 @@ export const MAIL_APP: MacAppDefinition = {
                 `- ${id}: ${name} (${formatBytes(size)}${downloaded ? "" : ", not downloaded yet"})`,
             ),
             "",
-            text,
+            missed ?? text,
           ].join("\n"),
         };
       },

@@ -108,7 +108,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [Loading a Python skill popped the macOS Command Line Tools installer](macos-command-line-tools-dialog.md): resolved by the native sandbox closing the installer service, with `DEVELOPER_DIR` kept only for local MCP servers;
 - [The macOS folder ask holds a listing and a read, not a write](macos-folder-ask-holds-listings-not-writes.md): observed on macOS 27 with installed signed builds, first with a beta and since with a preview probed as the app itself (its binary run as Node from a launchd...
 - [A folder opened from the panel is not a Files & Folders grant](macos-folder-grants-open-panel-vs-prompt.md): open, working as macOS designs it.
-- [Mail freezes on the text of a message with an empty attachment](mail-freezes-on-an-empty-attachment.md): open, seen 2026-12-29 on macOS 27.3 against a test IMAP server.
+- [Mail freezes on the text of a message with an empty attachment](mail-freezes-on-an-empty-attachment.md): fixed for `read_message`, checked 2026-12-29 on macOS 27.3 against a test IMAP server.
 - [The main log is sized for today's volume, not the volume we are about to add](main-log-retention-and-transport.md): partly addressed.
 - [Markdown that is mostly tables](markdown-that-is-mostly-tables.md): fixed for the two quadratic costs, checked 2026-10-02.
 - [Splitting media out of tool results](multipart-tool-results-and-the-split.md): partly retired.

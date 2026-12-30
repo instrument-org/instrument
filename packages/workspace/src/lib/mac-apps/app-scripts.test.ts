@@ -13,6 +13,7 @@ import {
 import * as callList from "./call-list";
 import * as safari from "./safari-library";
 import * as mailAttachments from "./mail-attachments";
+import * as mailSource from "./mail-source";
 import * as messagesHistory from "./messages-history";
 import * as voiceMemos from "./voice-memos-library";
 import { macosRefusalIn } from "./refusal";
@@ -37,6 +38,7 @@ function recording(answer: RunResult) {
     safari,
     safariFolder: "/nonexistent/Safari",
     mailAttachments,
+    mailSource,
     messagesDatabase: "/nonexistent/chat.db",
     messagesHistory,
     voiceMemos,

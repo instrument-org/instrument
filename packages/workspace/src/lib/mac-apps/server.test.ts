@@ -12,6 +12,7 @@ import { type MacAppBackend, type RunResult } from "./backend";
 import * as callList from "./call-list";
 import * as safari from "./safari-library";
 import * as mailAttachments from "./mail-attachments";
+import * as mailSource from "./mail-source";
 import * as messagesHistory from "./messages-history";
 import * as voiceMemos from "./voice-memos-library";
 import { noteHtml } from "./records";
@@ -42,6 +43,7 @@ function recording(answer: RunResult) {
     safari,
     safariFolder: "/nonexistent/Safari",
     mailAttachments,
+    mailSource,
     messagesDatabase: NO_HISTORY,
     messagesHistory,
     voiceMemos,
@@ -475,6 +477,7 @@ describe("Photos", () => {
       safari,
       safariFolder: "/nonexistent/Safari",
       mailAttachments,
+      mailSource,
       messagesDatabase: NO_HISTORY,
       messagesHistory,
       voiceMemos,
@@ -852,6 +855,7 @@ describe("a stopped call", () => {
       safari,
       safariFolder: "/nonexistent/Safari",
       mailAttachments,
+      mailSource,
       messagesDatabase: NO_HISTORY,
       messagesHistory,
       voiceMemos,
@@ -1136,6 +1140,7 @@ describe("the scripted apps' values", () => {
       safari,
       safariFolder: "/nonexistent/Safari",
       mailAttachments,
+      mailSource,
       messagesDatabase: NO_HISTORY,
       messagesHistory,
       voiceMemos,
@@ -1459,6 +1464,7 @@ describe("the scripted apps' values", () => {
             ["1.2", "Logo.PNG", "2048", "true"].join(FS),
             ["2", "Smith, Jane.pdf", "20971520", "false"].join(FS),
           ].join("\u001d"),
+          "content",
           "See attached.",
         ].join(US),
       ),
@@ -1575,6 +1581,7 @@ describe("macOS refusing the app", () => {
       safari,
       safariFolder: "/nonexistent/Safari",
       mailAttachments,
+      mailSource,
       messagesDatabase: NO_HISTORY,
       messagesHistory,
       voiceMemos,
@@ -1587,6 +1594,60 @@ describe("macOS refusing the app", () => {
     });
     expect(result.isError).toBe(true);
     expect(JSON.stringify(result.content)).toContain("no way into Contacts");
+  });
+});
+
+describe("reading a message Mail gave as its source", () => {
+  const readFrom = async (source: string) => {
+    const { backend } = recording(
+      ok(
+        [
+          "7",
+          "iCloud",
+          "INBOX",
+          "2026-10-01T09:00:00",
+          "sam@example.com",
+          "Files",
+          "true",
+          "false",
+          "",
+          "me@example.com",
+          "",
+          ["2", "empty.dat", "0", "false"].join("\u001c"),
+          "source",
+          source,
+        ].join(US),
+      ),
+    );
+    const client = await connect("apple-mail", backend);
+    const result = await client.callTool({
+      arguments: { id: "7" },
+      name: "read_message",
+    });
+    return result.structuredContent;
+  };
+
+  // Asked for the text of one with an empty attachment, Mail freezes.
+  it("answers its words, and the empty attachment beside them", async () => {
+    const answer = await readFrom(
+      `Subject: Files\nContent-Type: text/plain\nContent-Transfer-Encoding: quoted-printable\n\nCaf=C3=A9 at noon?\n`,
+    );
+    expect(answer).toMatchObject({
+      message: {
+        attachments: [{ id: "2", name: "empty.dat", size: 0 }],
+        text: "Café at noon?",
+      },
+    });
+    expect(answer).not.toHaveProperty("missed");
+  });
+
+  it("says so when Mail has only the headers", async () => {
+    expect(
+      await readFrom(`Subject: Files\nContent-Type: text/plain\n\n\n`),
+    ).toMatchObject({
+      message: { text: "" },
+      missed: expect.stringContaining("hasn't downloaded"),
+    });
   });
 });
 

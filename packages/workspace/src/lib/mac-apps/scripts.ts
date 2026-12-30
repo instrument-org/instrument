@@ -589,18 +589,31 @@ on run argv
 		-- Mail lists a message's attachments in a new order each time it is
 		-- asked, so what is said of one is asked of it by its id.
 		set attachmentLines to {}
+		set hasEmptyOne to false
 		set attachmentIds to id of every mail attachment of theMessage
 		repeat with attachmentId in attachmentIds
 			set {theName, theSize, isDownloaded} to {"", 0, false}
 			-- One Mail can't describe leaves the rest of the message readable.
 			try
 				set {theName, theSize, isDownloaded} to {name, file size, downloaded} of (first mail attachment of theMessage whose id is (contents of attachmentId))
+				if theSize is 0 and not isDownloaded then set hasEmptyOne to true
 			end try
 			set end of attachmentLines to (contents of attachmentId) & FS & my str(theName) & FS & my str(theSize) & FS & (isDownloaded as text)
 		end repeat
-		set theText to my str(content of theMessage)
+		-- Mail waits forever for the data of an attachment with nothing in it
+		-- when asked for the message's content, frozen until it is force quit,
+		-- so that message's text is taken from its source instead. The text is
+		-- ahead of the attachments there, so the start of a long one has it.
+		set textFrom to "content"
+		if hasEmptyOne then
+			set textFrom to "source"
+			set theText to my str(source of theMessage)
+			if (length of theText) > 1000000 then set theText to text 1 thru 1000000 of theText
+		else
+			set theText to my str(content of theMessage)
+		end if
 	end tell
-	return my messageLine(theMessage) & US & my joined(toList, ", ") & US & my joined(ccList, ", ") & US & my joined(attachmentLines, GS) & US & theText
+	return my messageLine(theMessage) & US & my joined(toList, ", ") & US & my joined(ccList, ", ") & US & my joined(attachmentLines, GS) & US & textFrom & US & theText
 end run
 `,
   reply: `${MAIL_HELPERS}

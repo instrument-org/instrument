@@ -1345,7 +1345,7 @@ const SECTIONS: {
         },
       ],
       [
-        "Right-click an app's tile",
+        "Right-click an app's tile, with one account",
         () => {
           show(
             <AppContextMenu app={APP} name="<app>" opens={[]}>
@@ -1356,14 +1356,14 @@ const SECTIONS: {
         },
       ],
       [
-        "⋯ by the app's name on its page, with several accounts",
+        "⋯ by the app's name on its page, with one account listed in a row",
         () => {
           show(<AppMenuButton app={APP} name="<app>" />);
           return menuOf(/^More for/);
         },
       ],
       [
-        "⋯ by the app's name on its page, with one account",
+        "⋯ by the app's name on its page, with one account and no row for it",
         () => {
           show(<AppMenuButton app={APP} name="<app>" scope="all" />);
           return menuOf(/^More for/);

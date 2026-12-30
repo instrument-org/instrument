@@ -10,6 +10,7 @@ import {
   readablePermissionSettings,
   rulesFor,
 } from "../permissions/rules";
+import { report } from "../reporter";
 import {
   type FolderId,
   noteProjectFolderIds,
@@ -22,9 +23,18 @@ import {
  */
 const STAYS_AWAY_MS = 300;
 
+/**
+ * How long a list of the projects waits for a folder to be looked at. A disk
+ * that has stopped answering, a network drive whose server is gone, can hold
+ * a look for good, and nothing cancels one.
+ */
+const FOLDER_ANSWER_MS = 500;
+
 type PathOfFileId = NonNullable<HostFiles["pathOfFileId"]>;
 
-let finder: { pathOf: PathOfFileId; staysAwayMs: number } | undefined;
+type Finder = { answerMs: number; pathOf: PathOfFileId; staysAwayMs: number };
+
+let finder: Finder | undefined;
 
 /**
  * Sets how a folder is found by its id. Until then, and where the system has
@@ -32,9 +42,30 @@ let finder: { pathOf: PathOfFileId; staysAwayMs: number } | undefined;
  */
 export function findProjectFoldersWith(
   pathOf: PathOfFileId | undefined,
-  { staysAwayMs = STAYS_AWAY_MS }: { staysAwayMs?: number } = {},
+  {
+    answerMs = FOLDER_ANSWER_MS,
+    staysAwayMs = STAYS_AWAY_MS,
+  }: { answerMs?: number; staysAwayMs?: number } = {},
 ): void {
-  finder = pathOf && { pathOf, staysAwayMs };
+  finder = pathOf && { answerMs, pathOf, staysAwayMs };
+}
+
+/** What a look at one folder found: its id to keep, or where it is now, and nothing where neither can be told. */
+type Found = { id: FolderId } | { now: string } | undefined;
+
+/**
+ * The folders whose look has outlasted `answerMs` and is still going. None is
+ * looked at again meanwhile, so a disk that never answers holds one of the
+ * file system's threads for each folder however often projects are listed.
+ */
+const unanswered = new Set<string>();
+
+/**
+ * Whether a project's folder is on a disk that is not answering, as of the
+ * last {@link movedProjectFolders}: a read of anything in it would wait too.
+ */
+export function isFolderUnanswered(folder: string): boolean {
+  return unanswered.has(folder);
 }
 
 /**
@@ -42,49 +73,100 @@ export function findProjectFoldersWith(
  * path: the same folder by the id its disk gave it, asked of the disk and
  * never searched for. A folder at its path has its id kept for later.
  *
+ * A folder whose look takes longer than `answerMs` is left out, as neither
+ * gone nor there. Its look goes on, and `movedLate` is called with the move
+ * if it finds one.
+ *
+ * For one caller at a time, as `followMovedFolders` calls it: two at once
+ * would each look at every folder.
+ *
  * Being a project's opens a folder to that project's chats, and a rule holds
  * only at the path it names. So a folder is left as not found, with Locate…,
  * where following it would open what the person closed (`opensClosed`).
  */
-export async function movedProjectFolders(): Promise<Map<string, string>> {
-  const moved = new Map<string, string>();
+export async function movedProjectFolders(
+  movedLate: (moved: Map<string, string>) => Promise<void>,
+): Promise<Map<string, string>> {
   if (finder === undefined) {
-    return moved;
+    return new Map();
   }
-  const { pathOf, staysAwayMs } = finder;
-  const seen = new Map<string, FolderId>();
-  const found = new Map<string, string>();
+  const how = finder;
+  const found = new Map<string, Found>();
+  const folders = [...(await readProjectFolderIds())];
+  const tooLate = sleep(how.answerMs, undefined, { ref: false });
   await Promise.all(
-    [...(await readProjectFolderIds())].map(async ([folder, id]) => {
-      const there = await folderAt(folder);
-      if (there === "gone") {
-        const now = id && (await whereIs(folder, id, pathOf));
-        if (now !== undefined) {
-          found.set(folder, now);
-        }
-      } else if (there && !isSameFolder(there, id)) {
-        seen.set(folder, there);
+    folders.map(async ([folder, id]) => {
+      if (unanswered.has(folder)) {
+        return;
       }
+      const look = lookAt(folder, id, how);
+      const inTime = await Promise.race([
+        look.then((what) => ({ what })),
+        tooLate,
+      ]);
+      if (inTime) {
+        found.set(folder, inTime.what);
+        return;
+      }
+      unanswered.add(folder);
+      void look
+        .finally(() => unanswered.delete(folder))
+        .then(async (what) => {
+          const moved = await movesToFollow(new Map([[folder, what]]));
+          if (moved.size > 0) {
+            await movedLate(moved);
+          }
+        })
+        .catch(report);
     }),
   );
-  if (seen.size > 0) {
-    await noteProjectFolderIds(seen);
+  return movesToFollow(found);
+}
+
+/** Looks at one folder: at its path, and by its id where it is gone from there and stays away. */
+async function lookAt(
+  folder: string,
+  id: FolderId | undefined,
+  { pathOf, staysAwayMs }: Finder,
+): Promise<Found> {
+  const there = await folderAt(folder);
+  if (there !== "gone") {
+    return there && !isSameFolder(there, id) ? { id: there } : undefined;
   }
-  if (found.size === 0) {
-    return moved;
+  const now = id && (await whereIs(folder, id, pathOf));
+  if (now === undefined) {
+    return undefined;
   }
   await sleep(staysAwayMs);
-  const settings = await readablePermissionSettings();
-  for (const [folder, now] of found) {
-    if (
-      (await folderAt(folder)) === "gone" &&
-      settings !== undefined &&
-      !opensClosed(settings, { from: folder, to: now })
-    ) {
-      moved.set(folder, now);
+  return (await folderAt(folder)) === "gone" ? { now } : undefined;
+}
+
+/** Keeps the ids found, and answers the moves that open nothing the person closed. */
+async function movesToFollow(
+  found: ReadonlyMap<string, Found>,
+): Promise<Map<string, string>> {
+  const ids = new Map<string, FolderId>();
+  const moved = new Map<string, string>();
+  for (const [folder, what] of found) {
+    if (what && "id" in what) {
+      ids.set(folder, what.id);
+    } else if (what) {
+      moved.set(folder, what.now);
     }
   }
-  return moved;
+  if (ids.size > 0) {
+    await noteProjectFolderIds(ids);
+  }
+  if (moved.size === 0) {
+    return moved;
+  }
+  const settings = await readablePermissionSettings();
+  return new Map(
+    [...moved].filter(
+      ([from, to]) =>
+        settings !== undefined && !opensClosed(settings, { from, to }),
+    ),
+  );
 }
 
 /** The id of the folder at a path, `gone` where nothing is there, and nothing where that can't be told or it is a file. */

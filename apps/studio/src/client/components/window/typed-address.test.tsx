@@ -70,7 +70,10 @@ vi.mock("./browser-extension-buttons", () => ({
 }));
 vi.mock("./bookmark-star", () => ({ BookmarkStar: () => null }));
 vi.mock("./side-panel", () => ({ SidePanelHere: () => null }));
-vi.mock("./apps-by-slug", () => ({ useAppsBySlug: () => new Map() }));
+vi.mock("./apps-by-slug", async (original) => ({
+  ...(await original<object>()),
+  useAppsBySlug: () => new Map(),
+}));
 vi.mock("./shell-context", async (original) => ({
   ...(await original<object>()),
   useShell: () => ({ chatTitles: new Map() }),

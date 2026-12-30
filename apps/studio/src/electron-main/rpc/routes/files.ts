@@ -12,6 +12,8 @@ import {
 import { logger } from "@/electron-main/lib/electron-logger";
 import { recordPersonAction } from "@/electron-main/lib/actions";
 import { copyFinderDetails } from "@/electron-main/lib/finder-details";
+import { withHostWatchesClosed } from "@/electron-main/lib/host-watches-closed";
+import { renameExclusive } from "@/electron-main/lib/exclusive-rename";
 import { followMove } from "@/electron-main/lib/follow-move";
 import { followInPermissions } from "@/electron-main/lib/permission-moves";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
@@ -355,7 +357,7 @@ const rename = base
       throw errors.NAME_IN_USE();
     }
     const renamed = await writeOrBlock(moved, () =>
-      fs.rename(input.path, moved),
+      withHostWatchesClosed(input.path, () => fs.rename(input.path, moved)),
     );
     if (!renamed.ok) {
       if ("blocked" in renamed) {
@@ -547,11 +549,15 @@ function placeRoute(op: "copy" | "move") {
         throw errors.CANNOT_PLACE({ message: plan.refusal });
       }
       const since = new Date();
-      const outcome = await executePlacing(
-        op,
-        plan.steps,
-        fileSystemOps({ leftovers: placingLeftovers, trash: trashAndLocate }),
-      );
+      const ops = fileSystemOps({
+        leftovers: placingLeftovers,
+        trash: (at) => withHostWatchesClosed(at, () => trashAndLocate(at)),
+      });
+      const outcome = await executePlacing(op, plan.steps, {
+        ...ops,
+        place: (from, to) =>
+          withHostWatchesClosed(from, () => ops.place(from, to)),
+      });
       const protection = outcome.failure
         ? ((await confirmedBlock(input.folder, since, {
             runtimeDir: getRuntimeDir(),
@@ -921,7 +927,11 @@ const trash = base
       throw errors.PROTECTED({ message: kept });
     }
     try {
-      return { journalId: await trashJournaled(input.path) };
+      return {
+        journalId: await withHostWatchesClosed(input.path, () =>
+          trashJournaled(input.path),
+        ),
+      };
     } catch (error) {
       throw errors.CANNOT_TRASH({
         message: error instanceof Error ? error.message : undefined,
@@ -989,7 +999,9 @@ const trashProjectFolder = base
     );
     try {
       return {
-        journalId: await trashJournaled(judged.folder, { onlyById: true }),
+        journalId: await withHostWatchesClosed(judged.folder, () =>
+          trashJournaled(judged.folder, { onlyById: true }),
+        ),
       };
     } catch (error) {
       throw errors.CANNOT_TRASH({
@@ -1088,12 +1100,18 @@ const undo = base
         }
       }
       try {
-        const undone = await undoEntry(entry, {
-          leftovers: placingLeftovers,
-          trash: async (at) => {
-            await trashAndLocate(at);
-          },
-        });
+        const undoing = () =>
+          undoEntry(entry, {
+            leftovers: placingLeftovers,
+            rename: (from, to) =>
+              withHostWatchesClosed(from, () => renameExclusive(from, to)),
+            trash: async (at) => {
+              await withHostWatchesClosed(at, () => trashAndLocate(at));
+            },
+          });
+        const undone = await (entry.kind === "rename"
+          ? withHostWatchesClosed(entry.to, undoing)
+          : undoing());
         fileJournal.remove(entry.id);
         if (undone.already && input?.journalId === undefined) {
           continue;

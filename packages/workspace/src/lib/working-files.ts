@@ -14,7 +14,7 @@ import { VERSIONS_FOLDERS } from "./chat/versions-folder";
 import { TypedError } from "./errors";
 import { pathExists } from "./path-exists";
 import { resolveChat } from "./record-folders";
-import { closeOwnWatches, rmrf, toTrash } from "./trash-folder";
+import { rmrf, toTrash, withOwnWatchesClosed } from "./trash-folder";
 import { ownWorkFolder, workDir, workFoldersRoot } from "./work-dir";
 import { workspacePlaces } from "./workspace-places";
 import { type WorkspaceTrash } from "./workspace-trash";
@@ -125,8 +125,11 @@ export function trashWorkingFiles({
       new TypedError.NotFound("That chat is not there any more."),
     );
   }
-  return ResultAsync.fromSafePromise(closeOwnWatches(workDir(chatId))).andThen(
-    () => setAsideAndTrash({ chatId, trash, workspace }),
+  return new ResultAsync(
+    withOwnWatchesClosed(
+      workDir(chatId),
+      async () => await setAsideAndTrash({ chatId, trash, workspace }),
+    ),
   );
 }
 
@@ -182,7 +185,6 @@ function setAsideAndTrash({
       } catch (error) {
         // Back where it was, unless a command made the folder again meanwhile.
         try {
-          await closeOwnWatches(work);
           bringBack(aside, work);
           removeHolder(aside);
         } catch {
@@ -234,9 +236,11 @@ export async function putBackWorkingFiles({
     ownWorkFolder(path.dirname(aside), { make: true });
     await trash.putBack(putBack);
     const work = workDir(chatId);
-    await closeOwnWatches(work);
     try {
-      bringBack(aside, work);
+      await withOwnWatchesClosed(work, () => {
+        bringBack(aside, work);
+        return Promise.resolve();
+      });
     } catch (error) {
       await toTrash(trash, aside).catch(() => null);
       throw new Error("This chat has made new files since.", { cause: error });

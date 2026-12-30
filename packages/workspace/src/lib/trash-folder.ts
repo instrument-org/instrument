@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 
 import { type AbsolutePath } from "../schemas/paths";
 import { pathExists } from "./path-exists";
-import { releaseWatchesIn } from "./watcher-worker/client";
+import { withoutWatchesIn } from "./watcher-worker/client";
 import { type WorkspaceTrash } from "./workspace-trash";
 
 /**
@@ -25,8 +25,7 @@ export async function toTrash(
 ): Promise<null | string> {
   let back: null | string = null;
   await whileLetGo(item, async () => {
-    await closeOwnWatches(item);
-    back = await trash.move(item);
+    back = await withOwnWatchesClosed(item, () => trash.move(item));
   });
   return back;
 }
@@ -38,22 +37,24 @@ export async function toTrash(
  * waiting on a dev server that never lets go.
  */
 export async function rmrf(path: AbsolutePath): Promise<void> {
-  await whileLetGo(path, async () => {
-    await closeOwnWatches(path);
-    await fs.rm(path, { force: true, maxRetries: 0, recursive: true });
-  });
+  await whileLetGo(path, () =>
+    withOwnWatchesClosed(path, () =>
+      fs.rm(path, { force: true, maxRetries: 0, recursive: true }),
+    ),
+  );
 }
 
 /**
- * Closes the app's own watches in a folder about to be moved or deleted,
- * where they would stop it: on Windows, which refuses while a folder inside
- * it is watched, as Files watches each one it lists. The folder goes as this
- * resolves, since Files watches it again a moment later while it is there.
+ * Runs `act`, which moves or deletes `folder`, with none of this process's
+ * watches open in it on Windows, which refuses while a folder inside it is
+ * watched, as Files watches each one it lists. Elsewhere the watches stay:
+ * they stop nothing, and closing one on macOS can take seconds.
  */
-export async function closeOwnWatches(folder: AbsolutePath): Promise<void> {
-  if (process.platform === "win32") {
-    await releaseWatchesIn(folder);
-  }
+export async function withOwnWatchesClosed<T>(
+  folder: AbsolutePath,
+  act: () => Promise<T>,
+): Promise<T> {
+  return process.platform === "win32" ? withoutWatchesIn(folder, act) : act();
 }
 
 /**

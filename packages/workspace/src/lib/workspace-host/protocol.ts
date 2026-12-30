@@ -1325,6 +1325,7 @@ export interface Notice {
  */
 export const HOST_STREAMS = [
   "internal.control.start.startRecordArrivals",
+  "internal.files.keepWatchesClosed",
   "internal.tray.view",
   "workspace.devices.notices",
   "workspace.devices.running",

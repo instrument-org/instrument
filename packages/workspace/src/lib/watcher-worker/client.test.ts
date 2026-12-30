@@ -10,10 +10,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   MOST_WATCHER_WORKER_RESTARTS,
-  releaseWatchesIn,
   setWatcherWorkerFactory,
   watch,
   type WatcherWorkerFactory,
+  withoutWatchesIn,
 } from "./client";
 
 /** The worker as Studio starts it, from its source, which Node runs as it is. */
@@ -271,30 +271,55 @@ describe("watch with a watcher worker", () => {
     },
   );
 
-  it("ends the watches of a folder and what is in it, and leaves the others", async () => {
+  it("keeps a folder and what is in it unwatched until the move is over, and leaves the others", async () => {
     setWatcherWorkerFactory(startWorker);
-    const inside = path.join(dir, "work", "site");
+    const work = path.join(dir, "work");
+    const inside = path.join(work, "site");
     const beside = path.join(dir, "work-2");
     fs.mkdirSync(inside, { recursive: true });
     fs.mkdirSync(beside);
+    const heard: string[] = [];
+    // As the owners do: a watch that ends is set up again at once.
     const ended: string[] = [];
-    const heard: (null | string)[] = [];
-    for (const folder of [path.dirname(inside), inside, beside]) {
-      watch(folder, (_event, filename) => {
-        if (folder === beside) {
-          heard.push(filename);
-        }
+    const follow = (folder: string) => {
+      const name = path.basename(folder);
+      watch(folder, () => {
+        heard.push(name);
       }).on("error", () => {
-        ended.push(path.relative(dir, folder));
+        ended.push(name);
+        if (!ended.slice(0, -1).includes(name)) {
+          follow(folder);
+        }
       });
-    }
+    };
+    const hears = async (folder: string) => {
+      await vi.waitFor(() => {
+        fs.writeFileSync(path.join(folder, "notes.txt"), String(Date.now()));
+        expect(heard).toContain(path.basename(folder));
+      }, WAIT);
+    };
+    follow(work);
+    follow(inside);
+    follow(beside);
+    await hears(inside);
 
-    await releaseWatchesIn(path.dirname(inside));
+    await withoutWatchesIn(work, async () => {
+      heard.length = 0;
+      // One asked for during the move, as a tab opened just then would.
+      follow(inside);
+      fs.writeFileSync(path.join(inside, "during.txt"), "x");
+      // Heard in the worker after the write above, so a watch of `site` open there would have been too.
+      await hears(beside);
+      expect(heard).not.toContain("site");
+      expect(ended).toEqual([]);
+      fs.rmSync(inside, { recursive: true });
+    });
 
-    expect(ended).toEqual(["work", path.join("work", "site")]);
+    // Told now, the owner of the one whose folder is still there hears again, and the others end.
+    expect(ended).toEqual(["work", "site"]);
+    await hears(work);
     await vi.waitFor(() => {
-      fs.writeFileSync(path.join(beside, "notes.txt"), String(Date.now()));
-      expect(heard).toContain("notes.txt");
+      expect(ended).toEqual(["work", "site", "site", "site"]);
     }, WAIT);
   });
 
@@ -311,7 +336,9 @@ describe("watch with a watcher worker", () => {
     );
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     watch(dir, () => undefined).on("error", () => undefined);
-    await expect(releaseWatchesIn(dir)).resolves.toBeUndefined();
+    await expect(
+      withoutWatchesIn(dir, () => Promise.resolve("moved")),
+    ).resolves.toBe("moved");
     warn.mockRestore();
   });
 

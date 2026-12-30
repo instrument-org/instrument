@@ -181,7 +181,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-73 procedures only main may call, and the 252 of the window port below.
+74 procedures only main may call, and the 252 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -244,6 +244,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.debug.replaceDefaultModel` | call |
 | `internal.events.agent` | stream |
 | `internal.events.recordChanges` | stream |
+| `internal.files.keepWatchesClosed` | stream |
 | `internal.inbox.post` | call |
 | `internal.models.forgetTurnedOff` | call |
 | `internal.privateChats.live` | stream |

@@ -191,6 +191,22 @@ vi.mock(
   }),
 );
 
+// Each folder moved away while the host kept its watches in it closed.
+const closedWatches = vi.hoisted(() => [] as string[]);
+vi.mock("@/electron-main/lib/host-watches-closed", async () => {
+  const { existsSync } = await import("node:fs");
+  return {
+    withHostWatchesClosed: async <T>(folder: string, act: () => Promise<T>) => {
+      const wasThere = existsSync(folder);
+      const answer = await act();
+      if (wasThere && !existsSync(folder)) {
+        closedWatches.push(folder);
+      }
+      return answer;
+    },
+  };
+});
+
 // The app's runtime folder, as a Windows install has it.
 vi.mock("@/electron-main/lib/runtime-dir", () => ({
   getRuntimeDir: () => String.raw`C:\Users\windows-user\.instrument\runtime`,
@@ -248,6 +264,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   closedFolders.length = 0;
+  closedWatches.length = 0;
   mac.finder.mockReset();
   mac.recycle.mockReset();
   mac.refusesTrash = false;
@@ -334,6 +351,29 @@ it.each([
     expect(await fs.readdir(into)).toEqual([]);
   },
 );
+
+it("has the host keep its watches in a folder closed for each way of moving it", async () => {
+  const { shell } = await import("electron");
+  // oxlint-disable-next-line no-restricted-properties -- the stand-in for it
+  shell.trashItem = (at: string) => fs.rm(at, { recursive: true });
+  const real = await fs.realpath(dir);
+  const site = path.join(real, "Site");
+  const renamed = path.join(real, "Old site");
+  const into = path.join(real, "Papers");
+  const moved = path.join(into, "Old site");
+  await fs.mkdir(site);
+  await fs.mkdir(into);
+
+  await call(files.rename, { name: "Old site", path: site }, options);
+  await call(files.moveInto, { folder: into, paths: [renamed] }, options);
+  await call(files.undo, undefined, options);
+  await call(files.undo, undefined, options);
+  await call(files.trash, { path: site }, options);
+
+  expect(closedWatches).toEqual([site, renamed, moved, renamed, site]);
+  // Drops the delete, which this Trash can't restore, from the journal the tests share.
+  await expect(call(files.undo, undefined, options)).rejects.toThrow();
+});
 
 it("neither reads nor writes the app's own data", async () => {
   const keys = path.join(dir, "keys");

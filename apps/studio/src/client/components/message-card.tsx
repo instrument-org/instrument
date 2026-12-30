@@ -90,6 +90,7 @@ import {
 } from "./chat-box";
 import { MarkdownChatContext } from "./markdown-chat-context";
 import {
+  type FinishedCardEdit,
   isSameMessage,
   messageCardKey,
   MessageCardSendsContext,
@@ -510,18 +511,20 @@ export function MessageCard({
       onWords(place, message);
     }
   });
-  const setEdited = (next: MessageWords) => {
+  const setEdited = (next: MessageWords): FinishedCardEdit | undefined => {
     if (key === undefined || !card || !chatId || !editKind) {
-      return;
+      return undefined;
     }
     const words = isSameMessage(next, base)
       ? undefined
       : { ...wordsOf(next), kind: editKind };
     if (words === undefined && edited === undefined) {
-      return;
+      return undefined;
     }
     setPending({ over: stored, words });
-    editCard({ card, id: chatId, ...(words && { words }) });
+    const finished = { card, ...(words && { words }) };
+    editCard({ ...finished, id: chatId });
+    return finished;
   };
   const editButton = editable && (
     <Button
@@ -539,11 +542,14 @@ export function MessageCard({
     </Button>
   );
   const finishEditing = () => {
-    if (draft) {
-      setEdited(trimmedRecipients(draft));
-    }
+    const words = draft && trimmedRecipients(draft);
     setDraft(undefined);
+    return words && !isSameMessage(words, message)
+      ? setEdited(words)
+      : undefined;
   };
+  const onFormOpen = sends?.onFormOpen;
+  useEffect(() => (isEditing ? onFormOpen?.(finishEditing) : undefined));
   // The agent's words, while the Edited menu shows them in place of the edit.
   const shown = showsOriginal && isEdited ? base : message;
   const editsTo =
@@ -1440,8 +1446,8 @@ function InlineField({
  * mounts its cards afresh, and an edit begun once a card's fence closed would
  * otherwise close with the rest of the reply still streaming in. Kept with
  * the window's layout, so words typed into an open form are still there after
- * the window reloads, a renderer crash included, though only Done saves them
- * to the chat.
+ * the window reloads, a renderer crash included, though only Done, or the
+ * next message the person sends, saves them to the chat.
  */
 const cardDraftsAtom = keptAtom<Readonly<Record<string, MessageWords>>>(
   "layout",

@@ -21,9 +21,43 @@ export const MessageCardSendsContext = createContext<
         fence: number;
         partId: string;
       }) => SessionMessageDataPart.MessageSendDataPart | undefined;
+      /** Has the next message the person types finish a card's edit form while it is open, until the returned call. */
+      onFormOpen?: (finish: FinishCardForm) => () => void;
       press: (pressed: SessionMessageDataPart.MessageActionDataPart) => void;
     }
 >(undefined);
+
+/** A card's edit as its form just saved it, with no words where that put the card back as written. */
+export interface FinishedCardEdit {
+  card: SessionMessageDataPart.EditedMessage["card"];
+  words?: Omit<SessionMessageDataPart.EditedMessage, "card">;
+}
+
+/** Closes a card's open edit form as Done does; nothing where it changed no words. */
+export type FinishCardForm = () => FinishedCardEdit | undefined;
+
+/** The cards a send's finished forms left edited, as the message tells of them. */
+export function editsIn(
+  finished: readonly FinishedCardEdit[],
+): SessionMessageDataPart.EditedMessage[] {
+  return finished.flatMap(({ card, words }) =>
+    words ? [{ ...words, card }] : [],
+  );
+}
+
+/** The edit forms open on a chat's message cards, for a message on its way to finish. */
+export function openCardForms() {
+  const forms = new Set<FinishCardForm>();
+  return {
+    finishAll: () => [...forms].flatMap((finish) => finish() ?? []),
+    onFormOpen: (finish: FinishCardForm) => {
+      forms.add(finish);
+      return () => {
+        forms.delete(finish);
+      };
+    },
+  };
+}
 
 /** One card's key among a chat's, by its reply's part and its place there. */
 export function messageCardKey({

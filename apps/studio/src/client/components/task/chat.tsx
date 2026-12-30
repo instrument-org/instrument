@@ -188,9 +188,12 @@ import {
   type MessageKeysHandle,
 } from "../transcript/message-keys";
 import {
+  editsIn,
+  type FinishedCardEdit,
   isSameMessage,
   MessageCardSendsContext,
   messageCardKey,
+  openCardForms,
 } from "../message-card-sends";
 import { LeftOpenLine, leftOpenOptions } from "../transcript/left-open-line";
 import {
@@ -1427,6 +1430,7 @@ export function ChatConversation({
   // ones a message on its way carries.
   const [editsLeftOut, setEditsLeftOut] = useState<readonly string[]>([]);
   const [editsOnTheWay, setEditsOnTheWay] = useState<readonly string[]>([]);
+  const [cardForms] = useState(openCardForms);
   const [pressedCard, setPressedCard] = useState<{
     action: string;
     after: number;
@@ -1484,7 +1488,11 @@ export function ChatConversation({
   if (editsLeftOut.some((key) => !untoldKeys.has(key))) {
     setEditsLeftOut(editsLeftOut.filter((key) => untoldKeys.has(key)));
   }
-  if (editsOnTheWay.some((key) => !untoldKeys.has(key))) {
+  // An edit a send finished is not among them until its record is read back.
+  if (
+    shownMessages.length === messages.length &&
+    editsOnTheWay.some((key) => !untoldKeys.has(key))
+  ) {
     setEditsOnTheWay(editsOnTheWay.filter((key) => untoldKeys.has(key)));
   }
   const goingAlong = untold.filter(
@@ -1495,26 +1503,33 @@ export function ChatConversation({
    * over the box, which the message may answer by a choice's number, and the
    * chat's message cards the person edited and has not sent, leaving out
    * the ones whose button this message carries and any edit they took out of
-   * the message. With nothing else said, the
+   * the message, and with the edits `finished` by sending it. With nothing else said, the
    * conversation is what was in view.
    */
   const withCardsOnScreen = (
     viewing: SessionMessageDataPart.ViewContextDataPart | undefined,
     pressing?: SessionMessageDataPart.MessageActionDataPart,
+    finished: readonly FinishedCardEdit[] = [],
   ) => {
     const question = questionDock.questionOnScreen();
     const leftOut = untold.filter(({ key }) => editsLeftOut.includes(key));
-    const editedMessages = standingCardEdits.filter(
-      (edited) =>
-        !leftOut.some(
-          (edit) =>
-            edit.kind === "card" &&
-            messageCardKey(edit.card.card) === messageCardKey(edited.card),
-        ) &&
-        !pressing?.messages.some(
-          ({ card }) => messageCardKey(card) === messageCardKey(edited.card),
-        ),
-    );
+    const editedMessages = [
+      ...standingCardEdits.filter(
+        (edited) =>
+          !leftOut.some(
+            (edit) =>
+              edit.kind === "card" &&
+              messageCardKey(edit.card.card) === messageCardKey(edited.card),
+          ) &&
+          !pressing?.messages.some(
+            ({ card }) => messageCardKey(card) === messageCardKey(edited.card),
+          ) &&
+          !finished.some(
+            ({ card }) => messageCardKey(card) === messageCardKey(edited.card),
+          ),
+      ),
+      ...editsIn(finished),
+    ];
     const ticksLeftOut = leftOut.flatMap((edit) =>
       edit.kind === "tick" ? [edit.tick] : [],
     );
@@ -1576,6 +1591,8 @@ export function ChatConversation({
       });
       return false;
     }
+    // A card's button says what it sends, and leaves another card's form be.
+    const finished = messageAction ? [] : cardForms.finishAll();
     setIsFollowingSubmit(true);
     slideToSentRef.current(from);
     const dropPending = showPending(prompt, selectedModelURI);
@@ -1596,7 +1613,7 @@ export function ChatConversation({
             prompt,
             sessionId: selectedSessionId,
             ...(suggestions && { suggestions }),
-            viewing: withCardsOnScreen(viewing, messageAction),
+            viewing: withCardsOnScreen(viewing, messageAction, finished),
           }).then(noop, failed),
         (error: unknown) => {
           failed();
@@ -1644,6 +1661,7 @@ export function ChatConversation({
           },
           lastPress: (card: { fence: number; partId: string }) =>
             lastPresses.get(messageCardKey(card)),
+          onFormOpen: cardForms.onFormOpen,
           press: (
             messageAction: SessionMessageDataPart.MessageActionDataPart,
           ) => {
@@ -2129,7 +2147,11 @@ export function ChatConversation({
           ? () => undefined
           : showPending(prompt, modelURI, draft?.items);
         const layout = layoutContext();
-        const sentEdits = goingAlong.map(({ key }) => key);
+        const finished = cardForms.finishAll();
+        const sentEdits = [
+          ...goingAlong,
+          ...editsOf({ cards: editsIn(finished), ticks: [] }),
+        ].map(({ key }) => key);
         setEditsOnTheWay((now) => [...now, ...sentEdits]);
         const giveBackUnsent = () => {
           setEditsOnTheWay((now) =>
@@ -2213,10 +2235,14 @@ export function ChatConversation({
                 ...(nextSteps.length > 0 && {
                   suggestions: { lines: [...nextSteps] },
                 }),
-                viewing: withDraftLinks(withCardsOnScreen(viewing), links, {
-                  chatTitle: (chat) => shell?.chatTitles.get(chat),
-                  screen: "conversation",
-                }),
+                viewing: withDraftLinks(
+                  withCardsOnScreen(viewing, undefined, finished),
+                  links,
+                  {
+                    chatTitle: (chat) => shell?.chatTitles.get(chat),
+                    screen: "conversation",
+                  },
+                ),
               }).then(noop, giveBackUnsent);
             },
             (error: unknown) => {

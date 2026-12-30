@@ -7,6 +7,14 @@
  * that only orders siblings inside one component stays a plain number.
  */
 export const WINDOW_LAYERS = {
+  /**
+   * A parked page, still laid out and painted, under the window's content.
+   * Over a shown page it takes that page's scrolls: whenever a page's first
+   * document or another site's comes up in it, Chromium asks the window what
+   * is under the pointer for up to 0.3 s, though a parked page takes no
+   * presses, and the window keeps the wheels it answers for.
+   */
+  parked: -1,
   /** A shown page in a pane: over the window's content, under everything below. */
   page: 0,
   /** A dialog a page raised (`alert`, `confirm`), over its page. */
@@ -21,10 +29,4 @@ export const WINDOW_LAYERS = {
   menu: 50,
   /** What a drag shows of where it would land. */
   drag: 60,
-  /**
-   * A parked page, still laid out and painted: over everything, at next to no
-   * opacity and taking no presses, so nothing in the window hides it from
-   * Chromium's paint.
-   */
-  parked: 2_147_483_647,
 } as const;

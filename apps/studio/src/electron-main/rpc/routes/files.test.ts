@@ -1247,3 +1247,14 @@ it("lets only the app's own programs through Windows' ransomware protection", as
     Object.defineProperty(process, "platform", { value: real });
   }
 });
+
+it("duplicates a folder with its relative links leading into the copy", async () => {
+  const folder = path.join(dir, "Garden");
+  await fs.mkdir(folder);
+  await fs.writeFile(path.join(folder, "plan.md"), "plan");
+  await fs.symlink("plan.md", path.join(folder, "latest.md"));
+
+  const copy = await call(files.duplicate, { path: folder }, options);
+
+  expect(await fs.readlink(path.join(copy.path, "latest.md"))).toBe("plan.md");
+});

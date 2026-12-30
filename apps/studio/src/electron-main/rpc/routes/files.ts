@@ -399,7 +399,12 @@ const duplicate = base
         (n) => copyName(OS, stem, n),
         extension,
       );
-      await fs.cp(input.path, copy, { recursive: true });
+      // A link in the folder that names another file in it leads to the
+      // copy's own, as in a paste.
+      await fs.cp(input.path, copy, {
+        recursive: true,
+        verbatimSymlinks: true,
+      });
       return copy;
     });
     if (!copied.ok) {

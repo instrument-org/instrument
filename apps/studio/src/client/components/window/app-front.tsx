@@ -103,6 +103,7 @@ import { useExtensionActions } from "@/client/components/window/browser-extensio
 import {
   ConnectControls,
   localServerLine,
+  macAppAccessLine,
 } from "@/client/components/window/connect-controls";
 import {
   ExtensionAppSetUp,
@@ -1682,7 +1683,7 @@ function AppSetUp({
       app.connection?.connectedAt !== undefined ? (
       `You’ve been signed out of ${name}.`
     ) : isBundled || (app === undefined && isMacApp) ? (
-      `You’ll be asked to allow access to ${name} when you connect.`
+      macAppAccessLine(name)
     ) : (
       gets
     );

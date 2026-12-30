@@ -18,6 +18,7 @@ import {
 import {
   ConnectControls,
   localServerLine,
+  macAppAccessLine,
   useUnlistedPackageLine,
 } from "@/client/components/window/connect-controls";
 import { WindowContext } from "@/client/components/window/context";
@@ -763,16 +764,21 @@ function ConnectRow({
   const runs = app?.type === "mcp-local" ? app.runs : row.runs;
   const runsLine =
     actionable && kind === "run" && runs !== undefined
-      ? [
-          ...(row.runs === undefined || runs === row.runs
-            ? []
-            : [`The setup for ${row.name} has changed.`]),
-          localServerLine({
-            inApp: app?.type === "mcp-local" && app.inApp,
-            runs,
-          }),
-          ...(unlistedLine === undefined ? [] : [unlistedLine]),
-        ].join(" ")
+      ? app?.type === "mcp-local" && app.bundled
+        ? // macOS asks once, so a failed row's own line says where to turn it on.
+          status === "failed"
+          ? undefined
+          : macAppAccessLine(row.name)
+        : [
+            ...(row.runs === undefined || runs === row.runs
+              ? []
+              : [`The setup for ${row.name} has changed.`]),
+            localServerLine({
+              inApp: app?.type === "mcp-local" && app.inApp,
+              runs,
+            }),
+            ...(unlistedLine === undefined ? [] : [unlistedLine]),
+          ].join(" ")
       : undefined;
   // Whose sign-in a command would give chats, said before Connect gives it.
   const commandLine =

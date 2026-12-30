@@ -84,6 +84,12 @@ export function localServerLine({
   return `Instrument will ${inApp ? "run" : "install and run"} ${runs} on ${osConventions().thisComputer}.`;
 }
 
+/** What Connect does on one of the Mac's own apps, which macOS guards. */
+export function macAppAccessLine(name: string): string {
+  // copy: jeremy
+  return `You’ll be asked to allow access to ${name} when you connect.`;
+}
+
 /**
  * What the go-ahead says after {@link localServerLine} for a package the app
  * directory does not name: that it isn't there, and when it was first

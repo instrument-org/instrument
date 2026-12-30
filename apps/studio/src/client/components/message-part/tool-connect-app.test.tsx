@@ -543,37 +543,49 @@ describe("the card for a command line", () => {
   });
 });
 
-describe("the card for a Mac app macOS refused", () => {
-  it("says where to turn the permission on", async () => {
-    mocks.apps.mockResolvedValue({
-      apps: [
-        {
-          authKind: "none",
-          bundled: true,
-          connection: { status: "failed", updatedAt: 1 },
-          endpoint: "reminders",
-          hasCredential: false,
-          keys: [],
-          name: "Reminders",
-          slug: "outlook",
-          status: "failed",
-          type: "mcp-local",
-        },
-      ],
-    });
-    renderCard(undefined, {
-      kind: "run",
-      name: "Reminders",
-      slug: "outlook",
-      state: "asked",
-    });
+describe("the card for one of the Mac's own apps", () => {
+  const TURN_ON =
+    "Turn on Instrument in System Settings › Privacy & Security › Reminders, then connect again.";
+  const ASKS = "You’ll be asked to allow access to Reminders when you connect.";
 
-    await waitFor(() => {
-      expect(reads()).toContain(
-        "Turn on Instrument in System Settings › Privacy & Security › Reminders, then connect again.",
-      );
-    });
-  });
+  // macOS asks once, so an app it refused is only told where to turn it on.
+  it.each([
+    { left: TURN_ON, says: ASKS, status: "needs-approval" },
+    { left: ASKS, says: TURN_ON, status: "failed" },
+  ])(
+    "says how to allow an app that $status",
+    async ({ left, says, status }) => {
+      mocks.apps.mockResolvedValue({
+        apps: [
+          {
+            authKind: "none",
+            bundled: true,
+            connection: { status, updatedAt: 1 },
+            endpoint: "reminders",
+            hasCredential: false,
+            keys: [],
+            name: "Reminders",
+            runs: "Instrument's own server for Reminders",
+            slug: "outlook",
+            status,
+            type: "mcp-local",
+          },
+        ],
+      });
+      renderCard(undefined, {
+        kind: "run",
+        name: "Reminders",
+        slug: "outlook",
+        state: "asked",
+      });
+
+      await waitFor(() => {
+        expect(reads()).toContain(says);
+      });
+      expect(reads()).not.toContain(left);
+      expect(reads().join("\n")).not.toContain("own server");
+    },
+  );
 });
 
 describe("the card for an app that takes several keys", () => {

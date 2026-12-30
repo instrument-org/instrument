@@ -365,8 +365,8 @@ function setFeatures(build) {
     build.features
       .split(",")
       .filter(Boolean)
-      .map((entry) => {
-        const [name, value] = entry.split("=");
+      .map((feature) => {
+        const [name, value] = feature.split("=");
         return [name, value !== "off"];
       }),
   );

@@ -469,6 +469,30 @@ it("offers no scroll to the end while a smooth one is on its way there", async (
   expect(below()).toBeCloseTo(0, 0);
 });
 
+it("stops a smooth scroll to the end where the reader scrolls up", async () => {
+  await renderInBrowser(<AfterTurn />);
+  endTurn();
+  addTail(20_000);
+  await frames(50);
+  const wheelUp = () =>
+    viewport().dispatchEvent(
+      new WheelEvent("wheel", { bubbles: true, deltaY: -40 }),
+    );
+  wheelUp();
+  viewport().scrollTop = 0;
+  await frames(50);
+
+  pressToEnd();
+  await expect.poll(() => viewport().scrollTop).toBeGreaterThan(0);
+  wheelUp();
+  // The browser can draw one more step of its scroll before it stops.
+  await frames(50);
+  const stopped = viewport().scrollTop;
+  await frames(200);
+  expect(viewport().scrollTop).toBe(stopped);
+  expect(viewport().dataset.scrollable).toContain("end");
+});
+
 let resize: (size: { height?: number; width?: number }) => void = noop;
 let release: () => void = noop;
 

@@ -695,9 +695,9 @@ export class ScrollOwner {
 
   /**
    * A wheel takes over only when it can move the transcript: never one that
-   * goes sideways, one a table or code block inside scrolls instead, or one
+   * goes sideways, one a table or code block inside scrolls instead, one
    * pushing down past an end already reached, which fires no scroll to hand
-   * following back.
+   * following back, or one pushing down while a smooth scroll goes there.
    */
   private onWheel = (event: WheelEvent) => {
     const viewport = this.viewport;
@@ -711,7 +711,10 @@ export class ScrollOwner {
       return;
     }
     const geometry = this.measure();
-    if (event.deltaY > 0 && geometry && isAtEnd(geometry)) {
+    if (
+      event.deltaY > 0 &&
+      (this.isScrollingToEnd || (geometry && isAtEnd(geometry)))
+    ) {
       return;
     }
     this.takeOver();
@@ -740,6 +743,15 @@ export class ScrollOwner {
     }
     if (this.slide) {
       this.stopSlide();
+    }
+    // The browser carries its own smooth scroll on under the reader's wheel,
+    // all the way to the end, unless another scroll takes its place.
+    if (this.isScrollingToEnd && this.viewport) {
+      this.isScrollingToEnd = false;
+      this.viewport.scrollTo({
+        behavior: "instant",
+        top: this.viewport.scrollTop,
+      });
     }
     if (this.mode.kind !== "keep") {
       this.mode = { kind: "keep" };

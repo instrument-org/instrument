@@ -271,6 +271,13 @@ body {
   background: var(--background);
 }
 
+/* An overlay takes every press meant for the window under it, so the
+   `pointer-events: none` a modal dialog puts on the body stops here rather
+   than restyling everything in the window (`coverRoot`, `page-pointer.ts`). */
+body[data-root-covered] > #root {
+  pointer-events: auto;
+}
+
 /* A screen's home the window focused for the person, before they press a key
    (`keyboard-home.ts`). Unlayered, so it outranks a component's own
    `focus-visible:` ring utilities as well as the base outline. */

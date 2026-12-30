@@ -309,7 +309,7 @@ function DialogOverlay({
   className,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
-  useCoversGuests();
+  useCoversGuests(className);
 
   return (
     <DialogPrimitive.Overlay

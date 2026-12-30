@@ -270,7 +270,7 @@ function AlertDialogOverlay({
   className,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Overlay>) {
-  useCoversGuests();
+  useCoversGuests(className);
 
   return (
     <AlertDialogPrimitive.Overlay

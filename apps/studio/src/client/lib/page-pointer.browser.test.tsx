@@ -1,3 +1,8 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@/client/components/ui/dialog";
 import { ExtensionSidePanelView } from "@/client/components/window/extension-side-panel";
 import { useBrowserSlot } from "@/client/hooks/use-browser-slot";
 import { getGuestElement, initBrowserPool } from "@/client/lib/browser-pool";
@@ -254,4 +259,60 @@ it.each([
   await vi.waitFor(() => {
     expect(takes()).toEqual(everyPage);
   });
+});
+
+it("keeps presses off the page under a dialog without turning them off for the window", async () => {
+  const dialog = { open: (_: "hidden" | "no" | "yes") => undefined as void };
+  function Dialogs() {
+    const [open, setOpen] = useState<"hidden" | "no" | "yes">("no");
+    useLayoutEffect(() => {
+      dialog.open = setOpen;
+    }, []);
+    return (
+      <Dialog open={open !== "no"}>
+        <DialogContent
+          overlayClassName={open === "hidden" ? "invisible" : undefined}
+        >
+          <DialogTitle>About</DialogTitle>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+  const { container } = await renderInBrowser(
+    <>
+      <Window />
+      <Dialogs />
+    </>,
+  );
+  container.id = "root";
+  const root = () => getComputedStyle(container).pointerEvents;
+  const slot = container.querySelector(`[data-slot="${page}"]`);
+  const atSlot = () => {
+    const { x, y } = slot?.getBoundingClientRect() ?? { x: 0, y: 0 };
+    return document.elementFromPoint(x + 5, y + 5)?.getAttribute("data-slot");
+  };
+  await vi.waitFor(() => {
+    expect(takes()).toEqual(everyPage);
+  });
+
+  dialog.open("yes");
+  await vi.waitFor(() => {
+    expect(takes().page).toBe(false);
+  });
+  expect(document.body.style.pointerEvents).toBe("none");
+  expect(root()).toBe("auto");
+  expect(atSlot()).toBe("dialog-overlay");
+
+  // An overlay out of sight takes no presses, so the window has to refuse them.
+  dialog.open("hidden");
+  await vi.waitFor(() => {
+    expect(root()).toBe("none");
+  });
+  expect(takes().page).toBe(false);
+
+  dialog.open("no");
+  await vi.waitFor(() => {
+    expect(takes()).toEqual(everyPage);
+  });
+  expect(root()).toBe("auto");
 });

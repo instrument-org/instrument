@@ -22,6 +22,10 @@ const ROOT_ATTRIBUTES: Record<PointerHold, string> = {
   "tab-held": "data-tab-held",
 };
 
+/** On the body while an overlay stands over the whole of `#root`. */
+const ROOT_COVERED_ATTRIBUTE = "data-root-covered";
+let rootCovers = 0;
+
 const holds: Record<PointerHold, number> = { pressing: 0, "tab-held": 0 };
 const listeners = new Set<() => void>();
 let layers: MutationObserver | undefined;
@@ -62,15 +66,40 @@ export function isPointerHeld(hold: PointerHold): boolean {
 }
 
 /**
+ * Says an overlay stands over the whole of `#root` and takes every press meant
+ * for it, until `uncoverRoot`. A modal dialog turns presses off on the body,
+ * which `#root` and everything in it would inherit, so opening one restyled
+ * the whole window. The stylesheet leaves them on under `#root` while it is
+ * covered. Covers count, as dialogs open over dialogs.
+ */
+export function coverRoot() {
+  rootCovers += 1;
+  document.body.toggleAttribute(ROOT_COVERED_ATTRIBUTE, true);
+}
+
+export function uncoverRoot() {
+  // Once the closing dialog has turned presses back on for the body too:
+  // taken off before, `#root` would be restyled for the moment between.
+  queueMicrotask(() => {
+    rootCovers -= 1;
+    if (rootCovers === 0) {
+      document.body.removeAttribute(ROOT_COVERED_ATTRIBUTE);
+      notify();
+    }
+  });
+}
+
+/**
  * Whether a press over a slot reaches the page drawn over it: never while a
- * tab or the gutter is held, and otherwise as the slot's own
- * `pointer-events` says. Radix turns presses off on every layer below the
+ * tab or the gutter is held or an overlay covers it, and otherwise as the
+ * slot's own `pointer-events` says. Radix turns presses off on every layer below the
  * top modal one, so a slot inside a modal dialog (Quick Look) still takes
  * them while one beneath it does not.
  */
 export function slotTakesPointer(slot: Element): boolean {
   return (
     !isPointerHeld("tab-held") &&
+    !(rootCovers > 0 && slot.closest("#root")) &&
     getComputedStyle(slot).pointerEvents !== "none"
   );
 }

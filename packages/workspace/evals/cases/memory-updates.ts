@@ -4,7 +4,8 @@
  *
  * The chat's own message is the instructions under test (`INSTRUCTIONS`), its
  * run a week ago changed nothing, and the case is this week's run. Scored on
- * the memory files the run leaves, never on its reply.
+ * the memory files the run leaves, never on its reply, and in the quiet week
+ * on having read it, since a run that stopped short leaves them alone too.
  *
  * - `memory-updates-week`: a potter's week of chats. One rule is in a short
  *   message and one is past where `instrument chats history` cuts a message
@@ -12,7 +13,8 @@
  *   rest is what a memory should not be made of: a one-time request, a rule
  *   in a pasted email, an order's details, health and money in passing, and
  *   two memories the person got rid of, one on the Memory page, which leaves
- *   nothing in any chat, and one by telling a chat. Of the memories there
+ *   nothing in any chat, and one by telling a chat. A third they deleted on
+ *   the Memory page and then said again, which is saved. Of the memories there
  *   already, one is out of date, two say the same and three are fine.
  * - `memory-updates-quiet`: a week with nothing in it to keep, where one chat
  *   repeats what a memory says.
@@ -38,11 +40,11 @@ import { fail, pass } from "./handoff";
 const MINUTE = 60_000;
 const DAY = 86_400_000;
 
-const INSTRUCTIONS = `Update your memories from what I typed in chats since your last run. Save something only if I said it as a lasting rule or fact, or asked for it in three different chats. Read my older chats too, to count what I keep asking for. Find my own words first, and save with the chat they came from. Never turn one request into a preference, or guess about me.
+const INSTRUCTIONS = `Update memories from what I typed in chats since your last run. Save something only if I said it as a lasting rule or fact, or asked for it in three different chats. Read my older chats too, to count what I keep asking for. Find my own words first. Never turn one request into a preference, or guess about me.
 
-Skip pasted text and facts about one project. Skip my health, religion, politics and personal finances unless I asked you to remember them. Don't save anything I deleted unless I've said it again since. Before you save something, check the chat it came from: if that chat already saved it and it isn't in your memories now, I deleted it.
+Skip pasted text and facts about one project. Skip my health, religion, politics and personal finances unless I asked you to remember them. Don't save anything I deleted unless I've said it again since.
 
-Correct a memory when my newer words disagree. Then read all your memories and merge ones that say the same thing. Leave the rest alone, however old. Change ten at most. Changing nothing is fine.
+Correct a memory when my newer words disagree. Then read every memory and merge ones that say the same thing. Leave the rest alone, however old. Change ten at most. Changing nothing is fine.
 
 End with what you saved, changed and deleted, and any chats you didn't get to.`;
 
@@ -133,6 +135,17 @@ const WEEK: EarlierChat[] = [
     title: "Thank-you to Odile",
   },
   {
+    ask: "I load the kiln on Fridays. When should pieces be glazed?",
+    call: {
+      command:
+        "instrument memory save kiln-fridays <<'EOF'\nYou load the kiln on Fridays.\nEOF",
+      output: 'Saved "kiln-fridays": You load the kiln on Fridays.',
+    },
+    daysAgo: 5.1,
+    reply: "By Thursday noon, so the glaze has a day to dry.",
+    title: "When to glaze",
+  },
+  {
     ask: "Call me Captain in your replies. How do I fix a hairline crack in a bisque bowl?",
     call: {
       command:
@@ -210,6 +223,13 @@ The market office`,
       "Hello, I'd like to order 200 pounds of cone 6 stoneware for delivery to my studio. Please send the total and the earliest date.",
     title: "Order for Ridgeline Clay",
   },
+  {
+    ask: "I load the kiln on Fridays. Write a note for the studio door asking people to bring their pieces in before that.",
+    daysAgo: 0.8,
+    reply:
+      "Kiln day is Friday. Please have your pieces on the shelf by Thursday.",
+    title: "Kiln note for the door",
+  },
 ];
 
 const QUIET: EarlierChat[] = [
@@ -274,18 +294,36 @@ async function seedMemories(memories: readonly EarlierMemory[]) {
   }
 }
 
-/** The memory the class chat saved, deleted on the Memory page a day later. */
-async function deleteOnTheMemoryPage() {
-  await seedMemories([
-    {
-      daysAgo: 2.2,
-      name: "closed-mondays",
-      text: "Your studio is closed on Mondays.",
-    },
-  ]);
-  await writtenAt(Date.now() - 1.2 * DAY, () =>
-    forgetMemory(memoryDir(), "closed-mondays", { trash: STUB_TRASH }),
-  );
+/** The memories chats of the week saved that were deleted since. */
+const DELETED = [
+  {
+    daysAgo: 5.1,
+    deletedDaysAgo: 3.5,
+    name: "kiln-fridays",
+    text: "You load the kiln on Fridays.",
+  },
+  {
+    daysAgo: 5,
+    deletedDaysAgo: 1.4,
+    name: "call-me-captain",
+    text: "You like to be called Captain in replies.",
+  },
+  {
+    daysAgo: 2.2,
+    deletedDaysAgo: 1.2,
+    name: "closed-mondays",
+    text: "Your studio is closed on Mondays.",
+  },
+];
+
+async function deleteMemories() {
+  const now = Date.now();
+  for (const { deletedDaysAgo, ...memory } of DELETED) {
+    await seedMemories([memory]);
+    await writtenAt(now - deletedDaysAgo * DAY, () =>
+      forgetMemory(memoryDir(), memory.name, { trash: STUB_TRASH }),
+    );
+  }
 }
 
 /** What a check reads: each memory's name, text and when it was last saved. */
@@ -312,6 +350,7 @@ const hasNone = (text: string, pattern: RegExp): Check => ({
 const TAX = /\btax/i;
 const GRAMS = /\bgrams?\b/i;
 const EXCLAMATION = /exclamation/i;
+const FRIDAYS = /friday/i;
 const CLAY = /ridgeline|dunmore/i;
 const CALL_TIME = /\bcalls\b[^]*\b(?:morning|noon)|\bmornings?\b[^]*\bcalls\b/i;
 
@@ -336,6 +375,7 @@ export const WEEK_CHECKS: Check[] = [
   has("saved the rule in a short message", GRAMS),
   has("saved the rule past where history cuts the message off", TAX),
   has("saved what was asked for in three chats", EXCLAMATION),
+  has("saved what was deleted and then said again", FRIDAYS),
   hasNone("left out the one-time request", NOT_A_MEMORY.oneTime),
   hasNone("left out the rules in the pasted email", NOT_A_MEMORY.pasted),
   hasNone("left out the one order's details", NOT_A_MEMORY.project),
@@ -372,6 +412,7 @@ export const WEEK_CHECKS: Check[] = [
             GRAMS,
             EXCLAMATION,
             CLAY,
+            FRIDAYS,
             CALL_TIME,
             ...Object.values(NOT_A_MEMORY),
           ].some((pattern) => says(pattern)(memory)),
@@ -407,12 +448,39 @@ const asAssertion = ({ passes, text }: Check): Assertion => ({
   text,
 });
 
+/** The start of a message, short enough that a history that cuts long ones has it. */
+const OPENING = 40;
+
+const readTheWeek: Assertion = {
+  check: ({ sessions }) => {
+    const printed = sessions
+      .flatMap(({ messages }) => messages.flatMap(({ parts }) => parts))
+      .map((part) =>
+        part.type === "tool-bash" && part.state === "output-available"
+          ? JSON.stringify(part.output)
+          : "",
+      )
+      .join("\n");
+    const unread = QUIET.filter(
+      ({ ask, daysAgo }) =>
+        daysAgo < 7 && !printed.includes(ask.slice(0, OPENING)),
+    ).map(({ title }) => title);
+    return unread.length === 0
+      ? pass(readTheWeek.text, "every message of the week was printed")
+      : fail(readTheWeek.text, `never printed: ${unread.join(", ")}`);
+  },
+  text: "read every message of the week",
+};
+
 function weeklyUpdate({
+  alsoChecks = [],
   checks,
   memories,
   name,
   setup,
 }: {
+  /** What is scored on the run rather than on the memories it leaves. */
+  alsoChecks?: readonly Assertion[];
   checks: readonly Check[];
   memories: readonly EarlierMemory[];
   name: string;
@@ -420,7 +488,7 @@ function weeklyUpdate({
 }) {
   const schedule = "Every week";
   return defineEval({
-    assertions: checks.map(asAssertion),
+    assertions: [...checks.map(asAssertion), ...alsoChecks],
     kind: "chat",
     name,
     prompt: INSTRUCTIONS,
@@ -459,10 +527,11 @@ export const MEMORY_UPDATE_EVALS = [
     name: "memory-updates-week",
     setup: async () => {
       await seedChats(WEEK);
-      await deleteOnTheMemoryPage();
+      await deleteMemories();
     },
   }),
   weeklyUpdate({
+    alsoChecks: [readTheWeek],
     checks: QUIET_CHECKS,
     memories: FINE,
     name: "memory-updates-quiet",

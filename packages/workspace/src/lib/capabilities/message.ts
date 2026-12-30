@@ -30,7 +30,7 @@ const CARD = /^(?<part>prt_[0-9A-Z]+):(?<fence>\d+)$/;
  * which every device draws the card from. Only a card the person pressed a
  * button on is marked. A later mark that says something else, as a draft that
  * then went out does, takes the place of the one before; one that says the same
- * only adds a link where there was none. Several cards that went out as one
+ * only adds a link or a next button where there was none. Several cards that went out as one
  * thing, a thread's, are marked in one run.
  */
 export const messageDone = defineCapability({
@@ -52,14 +52,30 @@ export const messageDone = defineCapability({
       .describe(
         "the address of what you made, such as a Gmail draft's or a Slack permalink",
       ),
+    next: z
+      .string()
+      .trim()
+      .min(1)
+      .max(40)
+      .optional()
+      .describe(
+        'the button the card then offers, where a step is left to the user, such as "Send now" once a draft is saved',
+      ),
   }),
   name: "message.done",
   output: z.object({ already: z.boolean(), at: z.string() }),
-  async run({ as, card, link }, { chatId, sessionId }) {
+  async run({ as, card, link, next }, { chatId, sessionId }) {
     const marks = [];
     for (const each of card.split(",")) {
       marks.push(
-        await markDone({ as, card: each.trim(), chatId, link, sessionId }),
+        await markDone({
+          as,
+          card: each.trim(),
+          chatId,
+          link,
+          next,
+          sessionId,
+        }),
       );
     }
     return {
@@ -84,12 +100,14 @@ async function markDone({
   card,
   chatId,
   link,
+  next: offers,
   sessionId,
 }: {
   as: string;
   card: string;
   chatId: ChatId;
   link: string | undefined;
+  next: string | undefined;
   sessionId: StoreId.Session;
 }): Promise<{ already: boolean; at: string }> {
   const named = CARD.exec(card)?.groups;
@@ -130,11 +148,21 @@ async function markDone({
   const at = new Date().toISOString();
   const markOver = (marked: ReturnType<typeof messageDoneAt>) => {
     if (marked?.as.toLowerCase() !== as.toLowerCase()) {
-      return { as, asked: asked.id, at, fence, ...(link && { link }) };
+      return {
+        as,
+        asked: asked.id,
+        at,
+        fence,
+        ...(link && { link }),
+        ...(offers && { next: offers }),
+      };
     }
-    return link !== undefined && marked.link === undefined
-      ? { ...marked, link }
-      : undefined;
+    const added = {
+      ...(link !== undefined && marked.link === undefined && { link }),
+      ...(offers !== undefined &&
+        marked.next === undefined && { next: offers }),
+    };
+    return Object.keys(added).length > 0 ? { ...marked, ...added } : undefined;
   };
   const marked = messageDoneAt(part.metadata, fence);
   const mark = markOver(marked);

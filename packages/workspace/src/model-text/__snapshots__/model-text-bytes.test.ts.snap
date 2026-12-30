@@ -2617,7 +2617,7 @@ exports[`the exported text constants > messageCommand 1`] = `
 {
   "MESSAGE_CARDS_ARE_THE_CHATS": "only the chat marks its message cards done. Say in your report what you did.",
   "MESSAGE_COMMAND": {
-    "description": "Message cards in your replies: \`instrument message done --card <card> --as <what came of it> [--link <url>]\` marks one done once you did what the button the user pressed on it says.",
+    "description": "Message cards in your replies: \`instrument message done --card <card> --as <what came of it> [--link <url>] [--next <button>]\` marks one done once you did what the button the user pressed on it says.",
     "name": "instrument message",
     "summary": "Mark a message card done once you did what its pressed button says.",
     "word": "message",
@@ -3332,7 +3332,7 @@ Could we move the walkthrough to Friday at 10?
 Thanks,
 Sam
 
-Once that is done, run \`instrument message done --card <id>:0 --as "<what came of it, such as Drafted or Sent>" --link <the email's or draft's address>\` (leave out --link when it has none). If you can't do it, say why and don't run it. If they have more than one address it could go from and the chat doesn't say which, ask which with \`choose\` before sending.
+Once that is done, run \`instrument message done --card <id>:0 --as "<what came of it, such as Drafted or Sent>" --link <the email's or draft's address>\` (leave out --link when it has none). When what you made is a draft they have yet to send, add \`--next "Send now"\`, the button the card then offers. If you can't do it, say why and don't run it. If they have more than one address it could go from and the chat doesn't say which, ask which with \`choose\` before sending.
 </instrument-system-note>",
   ],
 ]
@@ -3373,7 +3373,7 @@ Could we move the walkthrough to Friday at 10?
 Thanks,
 Sam
 
-Once that is done, run \`instrument message done --card <id>:0 --as "<what came of it, such as Drafted or Sent>" --link <the email's or draft's address>\` (leave out --link when it has none). If you can't do it, say why and don't run it. If they have more than one address it could go from and the chat doesn't say which, ask which with \`choose\` before sending.
+Once that is done, run \`instrument message done --card <id>:0 --as "<what came of it, such as Drafted or Sent>" --link <the email's or draft's address>\` (leave out --link when it has none). When what you made is a draft they have yet to send, add \`--next "Send now"\`, the button the card then offers. If you can't do it, say why and don't run it. If they have more than one address it could go from and the chat doesn't say which, ask which with \`choose\` before sending.
 </instrument-system-note>",
   ],
 ]

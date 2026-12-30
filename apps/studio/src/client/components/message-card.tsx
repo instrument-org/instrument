@@ -128,7 +128,8 @@ const ADDRESS = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
  * each asking the chat's agent to do what it says; with none, Copy is the
  * filled one. The pressed one spins while that turn runs, and once the agent
  * marks the card done it says what came of it, with what was made a click away
- * where it has an address; a turn that ends without the mark leaves the
+ * where it has an address and the button for the step left, where the mark
+ * names one; a turn that ends without the mark leaves the
  * buttons to press again.
  */
 function MessageActions({
@@ -178,29 +179,38 @@ function MessageActions({
     </DropdownMenuItem>
   ) : undefined;
   const done = messageDoneAt(part.metadata, fence);
-  if (done) {
-    const { link } = done;
-    return (
-      <ChatBoxActions start={<DoneAs as={done.as} at={new Date(done.at)} />}>
-        <CopyWholeButton getMessage={getMessage} isIcon={isRow} />
-        {link && <SentLinkButton kind={kind} link={link} />}
-      </ChatBoxActions>
-    );
-  }
-
   const card = {
     fence,
     messageId: part.metadata.messageId,
     partId: part.metadata.id,
   };
   const doing = sends.doing(card);
-  const actions = messageActionsOf(message);
   const press = (action: string) => {
-    const pressed = pressedMessage(message, card);
+    const pressed = pressedMessage(message, card, done);
     if (pressed) {
       sends.press({ action, messages: [pressed] });
     }
   };
+  if (done) {
+    const { link, next } = done;
+    return (
+      <ChatBoxActions start={<DoneAs as={done.as} at={new Date(done.at)} />}>
+        <CopyWholeButton getMessage={getMessage} isIcon={isRow} />
+        {link && <SentLinkButton kind={kind} link={link} />}
+        {next && (
+          <ActionButtons
+            actions={[next]}
+            // The press that led here can still be finishing its turn.
+            doing={doing === next ? doing : undefined}
+            onPress={press}
+            variant={isRow ? "secondary" : "brand"}
+          />
+        )}
+      </ChatBoxActions>
+    );
+  }
+
+  const actions = messageActionsOf(message);
   if (actions.length === 0 && doing === undefined) {
     return (
       <ChatBoxActions>
@@ -233,10 +243,14 @@ function MessageActions({
   );
 }
 
-/** A card's words as a press on it takes them, or nothing for one the agent can't act on. */
+/**
+ * A card's words as a press on it takes them, with what came of an earlier
+ * press, or nothing for one the agent can't act on.
+ */
 function pressedMessage(
   message: MessageDraft,
   card: SessionMessageDataPart.MessageSendDataPart["card"],
+  done?: { as: string; link?: string },
 ): SessionMessageDataPart.MessageSendDataPart | undefined {
   if (!isAgentSendable(message)) {
     return undefined;
@@ -245,6 +259,12 @@ function pressedMessage(
     ...wordsOf(message),
     ...(message.called ? { called: message.called } : {}),
     card,
+    ...(done && {
+      done: {
+        as: done.as,
+        ...(done.link !== undefined && { link: done.link }),
+      },
+    }),
     kind: message.kind,
     ...(message.via ? { via: message.via } : {}),
   };
@@ -1062,10 +1082,16 @@ function MessageSetCard({ set }: { set: MessageSet }) {
   const wordsNow = () =>
     states.map(({ fence, message }) => words.current.get(fence) ?? message);
   const press = (action: string) => {
-    const pressed = left.flatMap(({ card, fence, message }) => {
-      const each = pressedMessage(words.current.get(fence) ?? message, card);
-      return each ? [each] : [];
-    });
+    const pressed = (left.length > 0 ? left : states).flatMap(
+      ({ card, done, fence, message }) => {
+        const each = pressedMessage(
+          words.current.get(fence) ?? message,
+          card,
+          done,
+        );
+        return each ? [each] : [];
+      },
+    );
     if (pressed.length > 0) {
       sends?.press({ action, messages: pressed });
     }
@@ -1080,6 +1106,7 @@ function MessageSetCard({ set }: { set: MessageSet }) {
   );
   const outcome = isOneEach ? undefined : states[0]?.done;
   const offers = sends && left.length > 0 && together.length > 0;
+  const next = left.length === 0 ? outcome?.next : undefined;
   return (
     <ChatBox
       className="not-prose my-2 px-0 pb-0 text-card-foreground first:mt-0 last:mb-0"
@@ -1161,6 +1188,14 @@ function MessageSetCard({ set }: { set: MessageSet }) {
               actions={together}
               doing={doing}
               isDisabled={isBusy}
+              onPress={press}
+              variant="brand"
+            />
+          )}
+          {sends && next && (
+            <ActionButtons
+              actions={[next]}
+              doing={states.find((state) => state.doing === next)?.doing}
               onPress={press}
               variant="brand"
             />

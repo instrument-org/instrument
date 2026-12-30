@@ -1113,7 +1113,8 @@ export namespace SessionMessageDataPart {
    * part's message fences, and its words as the card showed them at the
    * press, which is what the agent sends. `kind` is the card's, among the
    * kinds the agent can send; `via` where the card says it goes; `cc` and
-   * `bcc` an email's copies, written as `to` is.
+   * `bcc` an email's copies, written as `to` is. `done` is what the card
+   * said had come of an earlier press, where this one goes on from that.
    */
   export const MessageSendDataPartSchema = z.object({
     bcc: z.string().optional(),
@@ -1126,6 +1127,7 @@ export namespace SessionMessageDataPart {
       partId: StoreId.PartSchema,
     }),
     cc: z.string().optional(),
+    done: z.object({ as: z.string(), link: z.string().optional() }).optional(),
     kind: z.enum(["email", "text", "chat", "post", "comment", "other"]),
     subject: z.string().optional(),
     to: z.string().optional(),

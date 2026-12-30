@@ -9,7 +9,7 @@ import { INSTRUMENT_COMMAND } from "./instrument-command";
  */
 export const MESSAGE_COMMAND = {
   description:
-    "Message cards in your replies: `instrument message done --card <card> --as <what came of it> [--link <url>]` marks one done once you did what the button the user pressed on it says.",
+    "Message cards in your replies: `instrument message done --card <card> --as <what came of it> [--link <url>] [--next <button>]` marks one done once you did what the button the user pressed on it says.",
   name: `${INSTRUMENT_COMMAND.name} message`,
   summary:
     "Mark a message card done once you did what its pressed button says.",

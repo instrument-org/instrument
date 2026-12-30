@@ -69,6 +69,26 @@ function cardOf({ card }: SessionMessageDataPart.MessageSendDataPart): string {
   return `${card.partId}:${card.fence}`;
 }
 
+/** Keeps the send on the card once a draft is saved. */
+const OFFER_NEXT =
+  ' When what you made is a draft they have yet to send, add `--next "Send now"`, the button the card then offers.';
+
+/**
+ * How to go on from what an earlier press made. The draft is the person's to
+ * change where it was saved, so it is what goes out, not the card's words.
+ */
+const GO_ON =
+  "go on from that as it stands there now, with any change they made, and never make it again from the words here; if it is no longer there, ask before you use them";
+
+/** What came of an earlier press on the card, where this one goes on from it. */
+function madeBefore({
+  done,
+}: SessionMessageDataPart.MessageSendDataPart): string {
+  return done === undefined
+    ? ""
+    : `you marked it "${done.as}"${done.link === undefined ? "" : `, ${done.link}`}`;
+}
+
 /** A message as its card showed it: who it goes to, then its words. */
 function shownWords(data: SessionMessageDataPart.MessageSendDataPart): string {
   const head = [
@@ -110,18 +130,24 @@ export function messageActionModelNote({
     link === undefined
       ? `\`${mark}\``
       : `\`${mark} --link <${link}>\` (leave out --link when it has none)`;
+  const goesOn = messages.some(({ done }) => done !== undefined);
   if (isSet) {
     return systemNote`
       The user pressed "${action}" on your card of ${messages.length} messages. Do what that button says for these, in this order, and ${NOTHING_PAST_IT}, with the words exactly as written, ${from}:
       ${messages
-        .map((each) => `Card ${cardOf(each)}\n${shownWords(each)}`)
+        .map((each) =>
+          [
+            `Card ${cardOf(each)}${each.done === undefined ? "" : ` (${madeBefore(each)})`}`,
+            shownWords(each),
+          ].join("\n"),
+        )
         .join("\n")}
-      As each is done, run ${run}. Messages that went out as one thing, as a thread's do, take one run with every card, separated by commas. If you can't do one, say why and leave its card out.${ask}
+      ${goesOn ? `For a card you marked before, ${GO_ON}. ` : ""}As each is done, run ${run}.${OFFER_NEXT} Messages that went out as one thing, as a thread's do, take one run with every card, separated by commas. If you can't do one, say why and leave its card out.${ask}
     `;
   }
   return systemNote`
     The user pressed "${action}" on your ${what} card. Do what that button says and ${NOTHING_PAST_IT}, with the words exactly as written, ${from}:
     ${shownWords(data)}
-    Once that is done, run ${run}. If you can't do it, say why and don't run it.${ask}
+    ${goesOn ? `Your earlier work on this card: ${madeBefore(data)}; ${GO_ON}. ` : ""}Once that is done, run ${run}.${OFFER_NEXT} If you can't do it, say why and don't run it.${ask}
   `;
 }

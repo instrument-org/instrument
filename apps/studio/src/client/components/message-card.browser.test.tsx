@@ -1237,6 +1237,50 @@ describe("messages written together", () => {
     });
   });
 
+  test("a drafted card offers the step left, and its press says what was made", async () => {
+    const part = textPart(EMAIL);
+    const link = "https://mail.example.com/drafts/19ad";
+    const drafted = {
+      ...part,
+      metadata: {
+        ...part.metadata,
+        messagesDone: [
+          {
+            as: "Drafted",
+            asked: StoreId.newMessageId(),
+            at: "2024-03-05T11:31:00.000Z",
+            fence: 0,
+            link,
+            next: "Send now",
+          },
+        ],
+      },
+    };
+    const card = (value: ReturnType<typeof sends>) => (
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={value}>
+          <AssistantMessage chatId={chatId} part={drafted} />
+        </MessageCardSendsContext>
+      </div>
+    );
+    // The turn that saved the draft is still finishing.
+    const value = { ...sends(), doing: () => "Compose draft" };
+    const screen = await renderInBrowser(card(value));
+
+    await userEvent.click(
+      screen.getByRole("button", { exact: true, name: "Send now" }),
+    );
+    expect(value.press).toHaveBeenCalledWith({
+      action: "Send now",
+      messages: [expect.objectContaining({ done: { as: "Drafted", link } })],
+    });
+
+    await screen.rerender(card({ ...sends(), doing: () => "Send now" }));
+    await expect
+      .element(screen.getByRole("button", { name: "Send now" }))
+      .toBeDisabled();
+  });
+
   test("one each: a row's button is for it alone, and all skips one already done", async () => {
     const value = sends();
     const part = textPart(EMAILS);

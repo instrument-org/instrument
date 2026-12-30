@@ -12,7 +12,8 @@ import {
  * A message card whose button the agent did for the person, once it has:
  * `as` says what came of it in a word or a few ("Drafted", "Scheduled for
  * Monday, 9 AM"), with when, the address of what it made where it has one,
- * and the person's message that asked for it. Kept on the reply's text part,
+ * the button the card then offers where a step is left (`next`, "Send now"
+ * after a draft), and the person's message that asked for it. Kept on the reply's text part,
  * under {@link MESSAGES_DONE_KEY} in its metadata, one entry per card by the
  * card's place among the part's message fences, so every device shows it. A
  * build that does not know the key keeps it as it was written.
@@ -23,6 +24,7 @@ const MessageDoneSchema = z.object({
   at: z.iso.datetime({ offset: true }),
   fence: z.number().int().nonnegative(),
   link: z.url().optional(),
+  next: z.string().min(1).optional(),
 });
 
 type MessageDone = z.output<typeof MessageDoneSchema>;
@@ -31,7 +33,7 @@ export const MESSAGES_DONE_KEY = "messagesDone";
 
 /** Where replies from before `messagesDone` keep the cards that were sent, which is all a card could be. */
 const MESSAGES_SENT_KEY = "messagesSent";
-const MessageSentSchema = MessageDoneSchema.omit({ as: true });
+const MessageSentSchema = MessageDoneSchema.omit({ as: true, next: true });
 
 /**
  * The kinds of message the agent can send for the person from a card, as the

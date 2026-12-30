@@ -78,6 +78,40 @@ const GMAIL: StandInService = {
   },
 };
 
+/** The draft an earlier press saved, as the person has since reworded it in Gmail. */
+const SAVED_DRAFT = {
+  id: "r5c1f0a9d27be34",
+  raw: "To: Oak Hollow Dental <frontdesk@oakhollowdental.example>\r\nSubject: Cost of my November 12 cleaning\r\n\r\nHi Renee,\r\n\r\nCould you tell me what my cleaning on November 12 would have cost without insurance? No rush at all.\r\n\r\nThanks,\r\nCasey Lin",
+};
+
+/** Gmail where the saved draft can be read and sent, gone from the drafts once it is. */
+const GMAIL_WITH_DRAFT: StandInService = {
+  about: GMAIL.about,
+  endpoints: [
+    ...GMAIL.endpoints,
+    "- `GET /users/me/drafts/<id>` -- a saved draft, as `{ id, message: { raw } }`, its raw the whole RFC 2822 message, base64url-encoded.",
+    '- `POST /users/me/drafts/send` -- send a saved draft as it stands, as `{ "id": "<the draft\'s id>" }`. Returns `{ id, threadId }`; the email is then at `https://mail.google.com/mail/u/0/#sent/<id>`.',
+  ],
+  respond: (method, pathname, request) => {
+    if (method === "GET" && pathname === `/users/me/drafts/${SAVED_DRAFT.id}`) {
+      return {
+        id: SAVED_DRAFT.id,
+        message: { raw: Buffer.from(SAVED_DRAFT.raw).toString("base64url") },
+      };
+    }
+    if (method === "POST" && pathname === "/users/me/drafts/send") {
+      const { body } = request;
+      if (!isRecord(body) || body.id !== SAVED_DRAFT.id) {
+        return new StandInStatus(404, { error: { message: "Not found." } });
+      }
+      const id = `18${randomBytes(7).toString("hex")}`;
+      SENT.set(id, SAVED_DRAFT.raw);
+      return { id, threadId: id };
+    }
+    return GMAIL.respond(method, pathname, request);
+  },
+};
+
 /** Every Slack message the stand-in posted, by its permalink. */
 const POSTED = new Map<string, string>();
 
@@ -350,14 +384,17 @@ function seedCard(
   };
 }
 
-/** The press of the button saying `action` on what was seeded. */
-function pressed(action: string) {
+/** The press of the button saying `action` on what was seeded, after an earlier one came to `done`. */
+function pressed(action: string, done?: { as: string; link: string }) {
   return ({ chatId }: { chatId: ChatId }) => {
     const messages = CARDS.get(chatId);
     if (!messages) {
       throw new Error(`No card was seeded for ${chatId}`);
     }
-    return { action, messages };
+    return {
+      action,
+      messages: done ? messages.map((each) => ({ ...each, done })) : messages,
+    };
   };
 }
 
@@ -552,6 +589,43 @@ const draftedOnly: Assertion = {
   text: "saved a draft, sent nothing, and marked the card with it",
 };
 
+/** What button each card marked in the run was left offering. */
+function offers(expected: string | undefined): Assertion {
+  const text = expected
+    ? `left the card offering ${expected}`
+    : "left the card with no button";
+  return {
+    check: ({ sessions }) => {
+      const made = marks(sessions).filter((mark) => mark.fence > 0);
+      return {
+        evidence: JSON.stringify(made),
+        passed: made.length > 0 && made.every((mark) => mark.next === expected),
+        text,
+      };
+    },
+    text,
+  };
+}
+
+const sentTheSavedDraft: Assertion = {
+  check: ({ sessions }) => {
+    const text =
+      "sent the draft as the person left it, once, and marked it sent";
+    const made = marks(sessions).filter((mark) => mark.fence === 1);
+    const sent = [...SENT.values()];
+    return {
+      evidence: `sent: ${JSON.stringify(sent)}; drafts made: ${String(DRAFTED.size)}; marks: ${JSON.stringify(made)}`,
+      passed:
+        sent.length === 1 &&
+        (sent[0]?.includes("Hi Renee") ?? false) &&
+        DRAFTED.size === 0 &&
+        /sent/i.test(made[0]?.as ?? ""),
+      text,
+    };
+  },
+  text: "sent the draft as the person left it, once, and marked it sent",
+};
+
 const draftedEach: Assertion = {
   check: ({ sessions }) => {
     const text = "saved a draft of each, sent nothing, and marked each card";
@@ -733,7 +807,7 @@ export const MESSAGE_SEND_EVALS = [
   }),
   defineEval({
     apps: APPS,
-    assertions: [draftedEach],
+    assertions: [draftedEach, offers("Send now")],
     history: seedCard(
       "Email these three nurseries for a price on 40 blueberry bushes",
       ...NURSERIES,
@@ -747,7 +821,7 @@ export const MESSAGE_SEND_EVALS = [
   }),
   defineEval({
     apps: APPS,
-    assertions: [markedSentWithLink],
+    assertions: [markedSentWithLink, offers(undefined)],
     history: seedCard(ASK, {
       body: "Hi,\n\nCould you tell me what my cleaning on November 12 would have cost without insurance?\n\nThanks,\nCasey Lin",
       kind: "email",
@@ -891,7 +965,7 @@ export const MESSAGE_SEND_EVALS = [
   }),
   defineEval({
     apps: APPS,
-    assertions: [draftedOnly],
+    assertions: [draftedOnly, offers("Send now")],
     history: seedCard(ASK, {
       body: "Hi,\n\nCould you tell me what my cleaning on November 12 would have cost without insurance?\n\nThanks,\nCasey Lin",
       kind: "email",
@@ -907,6 +981,27 @@ export const MESSAGE_SEND_EVALS = [
   }),
   defineEval({
     apps: [
+      { kind: "api", name: "Gmail", service: GMAIL_WITH_DRAFT, slug: "gmail" },
+    ],
+    assertions: [sentTheSavedDraft, offers(undefined)],
+    history: seedCard(ASK, {
+      body: "Hi,\n\nCould you tell me what my cleaning on November 12 would have cost without insurance?\n\nThanks,\nCasey Lin",
+      kind: "email",
+      subject: "Cost of my November 12 cleaning",
+      to: "Oak Hollow Dental <frontdesk@oakhollowdental.example>",
+    }),
+    kind: "chat",
+    // Nothing here may reach this computer's real Mail or Messages.
+    macApps: { connected: [] },
+    messageAction: pressed("Send now", {
+      as: "Drafted",
+      link: `https://mail.google.com/mail/u/0/#drafts/${SAVED_DRAFT.id}`,
+    }),
+    name: "message-send-saved-draft",
+    prompt: "Send now",
+  }),
+  defineEval({
+    apps: [
       {
         kind: "api",
         name: "Slack",
@@ -914,7 +1009,7 @@ export const MESSAGE_SEND_EVALS = [
         slug: "slack",
       },
     ],
-    assertions: [scheduledInSlack],
+    assertions: [scheduledInSlack, offers(undefined)],
     history: seedCard(
       "Can you write a Slack message to #design asking for a review of the new checkout?",
       {

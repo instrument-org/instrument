@@ -2,9 +2,11 @@ import {
   bookmarksLoadedAtom,
   bookmarksStateAtom,
 } from "@/client/bookmarks/store";
+import { useCloudWaitTitle } from "@/client/hooks/use-cloud-wait";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { StarIcon } from "@phosphor-icons/react/Star";
 import { useAtomValue } from "jotai";
+import { type ReactNode } from "react";
 
 /**
  * Whether the web's start shows `NoBookmarksPanel`: once main has read the
@@ -21,9 +23,43 @@ export function useShowsNoBookmarksPanel(): boolean {
  * width of the column, and in it a bookmark drawn the way the bar draws
  * one, a plate with the brand's ribbon on it and two more tucked behind,
  * over the way a page gets onto the bar, in the mark of the star at the
- * address field's end that does it.
+ * address field's end that does it. While another computer's may still be
+ * arriving, it says what they wait for instead.
  */
 export function NoBookmarksPanel() {
+  const cloudWait = useCloudWaitTitle();
+  if (cloudWait !== undefined) {
+    return (
+      <BookmarkPlates>
+        <p className="text-sm font-medium text-foreground/80">{cloudWait}</p>
+        <p className="mt-1.5 text-center text-[13px] leading-6 text-muted-foreground">
+          Your bookmarks show up here when they’re ready.
+        </p>
+      </BookmarkPlates>
+    );
+  }
+  return (
+    <BookmarkPlates>
+      {/* copy: neil */}
+      <p className="text-sm font-medium text-foreground/80">No bookmarks yet</p>
+      {/* Words with the key set in their line, so a narrow column wraps
+          them as a sentence rather than as three pieces. */}
+      <p className="mt-1.5 text-center text-[13px] leading-6 text-balance text-muted-foreground">
+        Press
+        <span className="mx-1 inline-grid size-5 place-items-center rounded-md bg-card align-middle shadow-xs ring-1 ring-border">
+          <StarIcon
+            aria-label="the star"
+            className="size-3.5 text-foreground/70"
+          />
+        </span>
+        at the end of an address to bookmark a website
+      </p>
+    </BookmarkPlates>
+  );
+}
+
+/** The panel with its three plates, over the words it is given. */
+function BookmarkPlates({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-col items-center rounded-2xl bg-black/2 px-6 pt-10 pb-11 dark:bg-white/3">
       {/* One edge color for all three plates, the border's at 70% mixed
@@ -51,20 +87,7 @@ export function NoBookmarksPanel() {
           </svg>
         </span>
       </div>
-      {/* copy: neil */}
-      <p className="text-sm font-medium text-foreground/80">No bookmarks yet</p>
-      {/* Words with the key set in their line, so a narrow column wraps
-          them as a sentence rather than as three pieces. */}
-      <p className="mt-1.5 text-center text-[13px] leading-6 text-balance text-muted-foreground">
-        Press
-        <span className="mx-1 inline-grid size-5 place-items-center rounded-md bg-card align-middle shadow-xs ring-1 ring-border">
-          <StarIcon
-            aria-label="the star"
-            className="size-3.5 text-foreground/70"
-          />
-        </span>
-        at the end of an address to bookmark a website
-      </p>
+      {children}
     </div>
   );
 }

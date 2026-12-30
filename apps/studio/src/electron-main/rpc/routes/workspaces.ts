@@ -20,6 +20,7 @@ import {
   reachPickedFolder,
   reachWorkspaceRecord,
 } from "@/electron-main/lib/reach-workspace-record";
+import { beginCloudWait, cloudWaitedFor } from "@/electron-main/lib/cloud-wait";
 import { refreshSetupFacts } from "@/electron-main/lib/setup-facts";
 import {
   answerSetupByPlacing,
@@ -78,6 +79,8 @@ import {
 import { LostReasonSchema } from "@/shared/setup";
 import { FolderRefusalSchema } from "@/shared/workspace-folder-refusal";
 import { base, devOnly } from "@/electron-main/rpc/base";
+import { publisher } from "@/electron-main/rpc/publisher";
+import { liveRead } from "@instrument-org/workspace/rpc";
 import { isDeveloperMode } from "@/electron-main/stores/workspace/preferences";
 import {
   platformApiBaseUrl,
@@ -710,7 +713,8 @@ const place = base
       // Placing reads the folder's record and writes it again, so one that
       // is there and can't be read (still in the cloud, say) is never
       // placed: it would be written over with what nothing read.
-      const reached = hasWorkspaceIdentity(input.path)
+      const hadRecord = hasWorkspaceIdentity(input.path);
+      const reached = hadRecord
         ? await reachWorkspaceRecord(input.path)
         : undefined;
       if (reached?.kind === "lost") {
@@ -758,6 +762,10 @@ const place = base
       );
       // The record a launch with a folder reads, the machine-wide one taken in.
       rereadSetupRecord();
+      // A new workspace has nothing of another computer's to wait for.
+      if (hadRecord || input.openAnyway === true) {
+        beginCloudWait();
+      }
     }
     await startWorkspace();
     answerSetupByPlacing();
@@ -891,6 +899,18 @@ const open = base
     return { outcome: await relaunchApp({ beforeRestart: choose }) };
   });
 
+const live = {
+  /** The cloud service the lists still wait on for what other computers wrote (`cloud-wait.ts`), or null. */
+  cloudWait: base.handler(async function* ({ signal }) {
+    yield* liveRead({
+      changes: [
+        publisher.subscribe("workspace.cloud-wait-changed", { signal }),
+      ],
+      read: () => cloudWaitedFor(),
+    });
+  }),
+};
+
 export const workspaces = {
   checkFolder,
   checkPick,
@@ -899,6 +919,7 @@ export const workspaces = {
   folder,
   iCloudDrive,
   list,
+  live,
   move,
   offered,
   open,

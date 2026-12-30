@@ -2,6 +2,7 @@
 import { settled } from "@/tests/render-count";
 import { renderAppWindow } from "@/tests/app-window";
 import { sharedQueryClient } from "@/client/lib/tab-router";
+import { rpcClient } from "@/client/rpc/client";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { expect, it } from "vitest";
 
@@ -61,4 +62,18 @@ it("draws only the rows of All chats on screen in a workspace of hundreds", asyn
   expect(scroller).toBeTruthy();
   scroller?.scrollTo({ top: scroller.scrollHeight });
   await expect.poll(() => drawnTitles().includes("Chat number 0")).toBe(true);
+});
+
+it("says it is waiting for the cloud service under Chats and Bookmarks while they may still arrive", async () => {
+  await renderAppWindow();
+  sharedQueryClient.setQueryData(chatListOptions().queryKey, []);
+  sharedQueryClient.setQueryData(
+    rpcClient.workspaces.live.cloudWait.experimental_liveKey(),
+    "icloud-drive",
+  );
+  await settled();
+  const panel = document.querySelector("[data-side-panel]");
+  await expect
+    .poll(() => panel?.textContent.match(/Waiting for iCloud Drive/g)?.length)
+    .toBe(2);
 });

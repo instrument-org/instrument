@@ -1,3 +1,4 @@
+import { useCloudWaitTitle } from "@/client/hooks/use-cloud-wait";
 import { displayLocale } from "@/client/lib/display-locale";
 import { cluster } from "radashi";
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
@@ -1867,6 +1868,7 @@ function ChatsSection({
   total: number;
 }) {
   const row = useChatRow(group, open);
+  const cloudWait = useCloudWaitTitle();
   // One box, which the upgrade introduction's coach mark rings.
   return (
     <div className="flex shrink-0 flex-col" data-side-panel-chats="">
@@ -1876,7 +1878,7 @@ function ChatsSection({
       {total === 0 ? (
         <div className={EMPTY_SLOT}>
           <ChatsCircleIcon className="size-4 shrink-0" />
-          No chats yet
+          {cloudWait ?? "No chats yet"}
         </div>
       ) : (
         <FitRows>{chats.slice(0, shown).map(row)}</FitRows>
@@ -2510,6 +2512,7 @@ function BookmarksSection({
   const state = useAtomValue(bookmarksStateAtom);
   const others = rootItems(state, OTHER_ROOT).length;
   const hasBar = barItems(state).length > 0;
+  const cloudWait = useCloudWaitTitle();
   const othersShown = shown - (hasBar ? 1 : 0);
   return (
     <>
@@ -2536,6 +2539,11 @@ function BookmarksSection({
           open={open}
           othersShown={othersShown}
         />
+      ) : cloudWait !== undefined ? (
+        <div className={EMPTY_SLOT}>
+          <BookmarksIcon className="size-4 shrink-0" />
+          {cloudWait}
+        </div>
       ) : (
         <div className={EMPTY_SLOT}>
           <BookmarksIcon className="size-4 shrink-0" />

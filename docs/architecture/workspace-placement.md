@@ -20,6 +20,8 @@ A pick in Settings or setup puts the workspace in a folder inside it named for t
 
 A pick in a folder a cloud service syncs that has no `workspace.json` and already looks like an Instrument folder (`isArrivingWorkspace` in [`lib/reach-workspace-record.ts`](../../apps/studio/src/electron-main/lib/reach-workspace-record.ts)) is one another computer made, still on its way here. Setup writes nothing in it and waits on the page a launch waits on.
 
+The rest of `.instrument/` can arrive after its record, so a synced folder setup opened as an existing one, or with **Open anyway**, has a wait in its machine folder (`cloudWaitSince` in `state.json`, [`lib/cloud-wait.ts`](../../apps/studio/src/electron-main/lib/cloud-wait.ts)). While it lasts, the empty lists of chats, projects and bookmarks say they are waiting for the service. It ends once another device's folder is in the local records and a whole look after that finds nothing arriving, or after a day.
+
 ## A move
 
 A workspace moves only when the person picks a folder for it (Settings › Storage, the setup folder step, `workspaces.move`). One that earlier builds made in `userData/workspace` stays there until then.

@@ -20,6 +20,7 @@ import * as route from "./workspaces";
 const mocks = vi.hoisted(() => ({
   answerSetupByPlacing: vi.fn(),
   answerSetupIn: vi.fn(),
+  cloudWaitSince: null as null | number,
   refreshSetupFacts: vi.fn(),
   relaunchApp: vi.fn(({ beforeRestart }: { beforeRestart: () => void }) => {
     beforeRestart();
@@ -90,6 +91,16 @@ vi.mock("@/electron-main/lib/relaunch", () => ({
 vi.mock("@/electron-main/stores/workspace/preferences", () => ({
   isDeveloperMode: () => false,
 }));
+vi.mock(
+  import("@/electron-main/stores/workspace/state"),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    readCloudWaitSince: () => mocks.cloudWaitSince,
+    writeCloudWaitSince: (since: null | number) => {
+      mocks.cloudWaitSince = since;
+    },
+  }),
+);
 vi.mock("@/electron-main/stores/workspace/session", () => ({
   readBearerTokensIn: (keysDir: string) => mocks.tokens[keysDir] ?? {},
 }));
@@ -105,6 +116,7 @@ let home: string;
 
 beforeEach(() => {
   mocks.setupUp = false;
+  mocks.cloudWaitSince = null;
   mocks.synced = undefined;
   root = fs.mkdtempSync(path.join(tmpdir(), "workspaces-place-"));
   mocks.userDataDir = path.join(root, "userData");
@@ -218,6 +230,15 @@ describe("workspaces.place in a folder a cloud service is still bringing", () =>
   }
   const reachLost = () =>
     call(route.workspaces.reachLost, undefined, { context });
+  /** The service the lists say they wait for. */
+  const cloudWait = async () => {
+    const answers = await call(route.workspaces.live.cloudWait, undefined, {
+      context,
+    });
+    const first = await answers.next();
+    await answers.return?.(undefined);
+    return first.value;
+  };
   const listing = (dir: string) =>
     fs.readdirSync(dir, { recursive: true }).map(String).toSorted();
 
@@ -253,6 +274,7 @@ describe("workspaces.place in a folder a cloud service is still bringing", () =>
     expect(await reachLost()).toEqual({ kind: "ready" });
     expect(await place({ path: dir })).toEqual({ kind: "placed" });
     expect(readWorkspaceIdentity(dir).id).toBe("01OTHERMAC");
+    expect(await cloudWait()).toBe("icloud-drive");
   });
 
   it.each([
@@ -265,6 +287,7 @@ describe("workspaces.place in a folder a cloud service is still bringing", () =>
       kind: "placed",
     });
     expect(readWorkspaceIdentity(dir).id).toBeDefined();
+    expect(await cloudWait()).toBe("icloud-drive");
   });
 
   it.each([
@@ -274,6 +297,7 @@ describe("workspaces.place in a folder a cloud service is still bringing", () =>
     expect(await place({ path: arriving(...files) })).toEqual({
       kind: "placed",
     });
+    expect(await cloudWait()).toBeNull();
   });
 
   it("makes a workspace in a folder nothing syncs, whatever is in it", async () => {

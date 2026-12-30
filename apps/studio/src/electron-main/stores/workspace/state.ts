@@ -98,6 +98,10 @@ export const WorkspaceStateSchema = z.object({
   // The chats' notifications to put back at the next launch, on macOS.
   // Notification Center is this computer's, so they stay here.
   keptNotifications: z.array(KeptNotificationSchema).catch([]),
+  // When setup opened a synced Instrument folder here, while what other
+  // computers wrote in it may still be arriving (`lib/cloud-wait.ts`), else
+  // null. What has arrived is this computer's to know, so it stays here.
+  cloudWaitSince: z.number().nullable().catch(null),
 });
 
 type WorkspaceState = z.output<typeof WorkspaceStateSchema>;
@@ -261,6 +265,15 @@ export function readKeptNotifications(): KeptNotification[] {
 
 export function writeKeptNotifications(kept: KeptNotification[]): void {
   getWorkspaceState().set("keptNotifications", kept);
+}
+
+/** When the wait for a synced folder's files began, or null. */
+export function readCloudWaitSince(): null | number {
+  return getWorkspaceState().get("cloudWaitSince");
+}
+
+export function writeCloudWaitSince(since: null | number): void {
+  getWorkspaceState().set("cloudWaitSince", since);
 }
 
 /** Calls `listener` each time whether the workspace has a scheduled chat changes. */

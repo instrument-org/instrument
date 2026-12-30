@@ -79,6 +79,10 @@ const SCHEMES = new Set([`${APP_NAME_SLUG}:`, `${APP_PROTOCOL}:`]);
 
 /** Whether an address is the app's own, whether or not it names anything. */
 export function isInstrumentAddress(url: string): boolean {
+  // Lists ask this of every page they have, and nearly all are web pages.
+  if (/^https?:/i.test(url)) {
+    return false;
+  }
   return URL.canParse(url) && SCHEMES.has(new URL(url).protocol);
 }
 

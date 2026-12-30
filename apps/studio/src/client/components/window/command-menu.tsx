@@ -428,9 +428,7 @@ function useTabsByApp(
  * starting `!` reach the switches kept out of sight: `!dev` and `!beta`.
  *
  * The rows follow the words a beat behind while typing, so the field keeps
- * up with the keys; `words` in the result is what the rows are for, and
- * `selection` is the row Return runs and the keys that move it, for the
- * field and the list to share.
+ * up with the keys; `words` in the result is what the rows are for.
  */
 export function useCommandMenuRows({
   active,
@@ -462,7 +460,6 @@ export function useCommandMenuRows({
   /** The commands a search looks through, and Start a chat, for what the agent is told of the menu. */
   commands: readonly { id: string; label: string }[];
   rows: Row[];
-  selection: Selection;
   words: string;
 } {
   const words = useDeferredValue(typed);
@@ -1515,43 +1512,41 @@ export function useCommandMenuRows({
       remembered: isSearch
         ? rememberedPicks(picks.log, words, sources.now)
         : [],
-    }).map((found) => found.entry.value());
+    }).map((found) => found.entry);
   // The chats the words were said in, but the ones a row lists already and
   // the archived ones, which are only counted.
-  const listedIds = new Set(bestNamed(BEST_SHOWN).map((item) => item.id));
+  const listedIds = new Set(bestNamed(BEST_SHOWN).map((entry) => entry.id));
   for (const row of sources.groupRows) {
     if (row.chat !== undefined && listedIds.has(`group:${row.entry.group}`)) {
       listedIds.add(`chat:${row.chat}`);
     }
   }
-  const messageItems = (isSearch ? saidIn : []).flatMap(
-    ({ at, chatId, excerpt }): Item[] => {
-      const chat = chats.find((each) => each.id === chatId);
-      return chat === undefined ||
-        listedIds.has(`chat:${chatId}`) ||
-        (chat.archived && !bookmarkedChats.has(chatId))
-        ? []
-        : [
-            {
-              ...chatItem(chat, null),
-              ending: (
-                <span className="min-w-10 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">
-                  {activityLabel(new Date(at), now)}
-                </span>
-              ),
-              excerpt,
-            },
-          ];
-    },
-  );
+  const unlistedSaidIn = (isSearch ? saidIn : []).flatMap((said) => {
+    const chat = chats.find((each) => each.id === said.chatId);
+    return chat === undefined ||
+      listedIds.has(`chat:${said.chatId}`) ||
+      (chat.archived && !bookmarkedChats.has(said.chatId))
+      ? []
+      : [{ ...said, chat }];
+  });
   // The best few of everything found, a chat found by what was said in it
   // among them whenever there is one.
   const namedItems = bestNamed(
-    messageItems.length > 0 ? BEST_SHOWN - 1 : BEST_SHOWN,
-  );
+    unlistedSaidIn.length > 0 ? BEST_SHOWN - 1 : BEST_SHOWN,
+  ).map((entry) => entry.value());
   const listed = [
     ...namedItems,
-    ...messageItems.slice(0, BEST_SHOWN - namedItems.length),
+    ...unlistedSaidIn.slice(0, BEST_SHOWN - namedItems.length).map(
+      ({ at, chat, excerpt }): Item => ({
+        ...chatItem(chat, null),
+        ending: (
+          <span className="min-w-10 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">
+            {activityLabel(new Date(at), now)}
+          </span>
+        ),
+        excerpt,
+      }),
+    ),
   ];
   const bestItems =
     listed.length === 0 && archivedCount > 0 ? [archivedItem] : listed;
@@ -2036,17 +2031,10 @@ export function useCommandMenuRows({
       })),
     ]);
 
-  const selection = useSelection({
-    active,
-    rows,
-    typed,
-    words,
-  });
   return {
     commands: [...searchedCommands, startChatItem],
     isBang,
     rows,
-    selection,
     words,
   };
 }
@@ -2541,13 +2529,8 @@ function CommandMenuBody({
   /** False while the menu fades out. */
   open: boolean;
 }) {
-  // Where a pick made now would go by the keys held, which the picked row says.
-  const held = useHeldPickPlace(open);
   const movingTab = useAtomValue(commandMenuMovingTabAtom);
-  const [allTabs, setAllTabs] = useAtom(commandMenuAllTabsAtom);
-  const [hasBack, goBack] = useAtom(commandMenuBackAtom);
   const [search, setSearch] = useState("");
-  const listId = useId();
 
   // Each opening starts empty, even where the last one is still on its way
   // out; so does the list of groups to move a tab to.
@@ -2561,7 +2544,8 @@ function CommandMenuBody({
     }
   }
 
-  const { isBang, rows, selection, words } = useCommandMenuRows({
+  const typed = search.trim();
+  const { isBang, rows, words } = useCommandMenuRows({
     active: open,
     closeGroups,
     // A row's action, run once the menu has started to fade, which drawing
@@ -2580,8 +2564,65 @@ function CommandMenuBody({
     },
     movingTab,
     showTab,
-    words: search.trim(),
+    words: typed,
   });
+
+  return (
+    <CommandMenuPanel
+      close={close}
+      closeGroups={closeGroups}
+      isBang={isBang}
+      isMovingTab={movingTab !== undefined}
+      onSearch={setSearch}
+      open={open}
+      rows={rows}
+      search={search}
+      showTab={showTab}
+      typed={typed}
+      words={words}
+    />
+  );
+}
+
+/**
+ * The menu's field over its rows, or every tab group's list in their place.
+ * It keeps which row is picked and the keys held, so an arrow or the pointer
+ * renders the list alone: working out the rows (`useCommandMenuRows`) reads
+ * every chat, page and tab there is.
+ */
+function CommandMenuPanel({
+  close,
+  closeGroups,
+  isBang,
+  isMovingTab,
+  onSearch,
+  open,
+  rows,
+  search,
+  showTab,
+  typed,
+  words,
+}: Pick<CommandMenuPicks, "closeGroups" | "showTab"> & {
+  close: () => void;
+  isBang: boolean;
+  /** The rows are the tab groups to move a tab to. */
+  isMovingTab: boolean;
+  onSearch: (search: string) => void;
+  /** False while the menu fades out. */
+  open: boolean;
+  rows: Row[];
+  /** What the field holds, `typed` without the spaces around it. */
+  search: string;
+  typed: string;
+  /** The words the rows are for, a beat behind `typed`. */
+  words: string;
+}) {
+  // Where a pick made now would go by the keys held, which the picked row says.
+  const held = useHeldPickPlace(open);
+  const [allTabs, setAllTabs] = useAtom(commandMenuAllTabsAtom);
+  const [hasBack, goBack] = useAtom(commandMenuBackAtom);
+  const listId = useId();
+  const selection = useSelection({ active: open, rows, typed, words });
   const pickedAt = rows.findIndex(
     (row) => row.type === "item" && row.id === selection.id,
   );
@@ -2618,11 +2659,9 @@ function CommandMenuBody({
             containerClassName="h-13"
             listId={listId}
             onKeyDown={selection.onKeyDown}
-            onValueChange={setSearch}
+            onValueChange={onSearch}
             placeholder={
-              movingTab === undefined
-                ? COMMAND_MENU_PLACEHOLDER
-                : MOVE_TAB_PLACEHOLDER
+              isMovingTab ? MOVE_TAB_PLACEHOLDER : COMMAND_MENU_PLACEHOLDER
             }
             value={search}
           />

@@ -255,6 +255,29 @@ describe("going back from All Tabs", () => {
   });
 });
 
+// What lists the rows reads every tab, group, chat and page there is.
+it("picks another row by a key, the pointer or a held key without listing the rows again", async () => {
+  await renderMenu();
+  await userEvent.fill(page.getByRole("combobox"), "tab");
+  await expect.element(page.getByRole("option").nth(3)).toBeVisible();
+  await afterNextPaint();
+  shellRead.mockClear();
+
+  const isPicked = async (at: number) => {
+    await expect
+      .element(page.getByRole("option").nth(at))
+      .toHaveAttribute("aria-selected", "true");
+  };
+  await userEvent.keyboard("{ArrowDown}");
+  await isPicked(1);
+  await page.getByRole("option").nth(2).hover();
+  await page.getByRole("option").nth(3).hover();
+  await isPicked(3);
+  await userEvent.keyboard("{Meta>}{/Meta}");
+  await afterNextPaint();
+  expect(shellRead).not.toHaveBeenCalled();
+});
+
 // Words pasted in arrive in one change, from the list shown before anything
 // was typed straight to the rows for the whole of them. Return runs the row
 // picked, so one has to be, and it is the first: what the words name.

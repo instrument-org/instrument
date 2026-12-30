@@ -172,7 +172,7 @@ export function UnfinishedRuns({
           <div className="flex flex-wrap items-center justify-end gap-2 bg-foreground/2 px-3.5 py-2.5">
             {left.length > 1 && (
               <span className="mr-auto pl-0.5 text-xs text-muted-foreground">
-                They run one after another.
+                They start a minute apart.
               </span>
             )}
             <Button

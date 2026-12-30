@@ -698,7 +698,7 @@ const liveUnfinishedRunsRoute = base
     );
   });
 
-/** The person's yes to running what these chats didn't finish, one run each, one after another. */
+/** The person's yes to running what these chats didn't finish, one run each, their starts at least a minute apart. */
 const runMissedRoute = base
   .input(z.object({ ids: z.array(ChatIdSchema) }))
   .output(z.void())

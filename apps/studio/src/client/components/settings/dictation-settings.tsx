@@ -197,7 +197,6 @@ function DictationChoices() {
       </SettingsRow>
 
       <SettingsRow
-        description="Auto-detect works out the language as you speak."
         title={<Label htmlFor="dictation-language">Language</Label>}
         {...settingAnchor("dictation-language")}
       >

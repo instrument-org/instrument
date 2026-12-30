@@ -52,7 +52,8 @@ export function GeneralSection() {
             <ThemeSegments />
           </SettingsRow>
           <SettingsRow
-            description="Scales the app. Websites keep their own zoom."
+            // copy: neil
+            description={`Choose your preferred text reading size in ${APP_NAME}.`}
             title="Text size"
             {...settingAnchor("zoom")}
           >
@@ -103,7 +104,8 @@ function BrowserSearch() {
     <SettingsSection title="Browser">
       <SettingsCard>
         <SettingsRow
-          description="Used when you search from the address bar."
+          // copy: neil
+          description="Choose the search engine to use when you search from the browser address bar."
           title={<Label htmlFor="search-engine">Search engine</Label>}
           {...settingAnchor("search-engine")}
         >
@@ -130,7 +132,8 @@ function BrowserSearch() {
           </Select>
         </SettingsRow>
         <SettingsSwitchRow
-          description={`What you type in the address bar is sent to ${SEARCH_ENGINES[engine].name} as you type.`}
+          // copy: neil
+          description={`Show web search suggestions as you type in the address bar. What you type there is sent to ${SEARCH_ENGINES[engine].name}. Your chat messages and what you type in a new chat are not sent.`}
           title="Suggest searches"
           {...settingAnchor("suggest-searches")}
         >
@@ -175,7 +178,8 @@ function WorkspaceInstructions() {
   const editInstructions = useEditWorkspaceInstructions({ gesture: "split" });
   return (
     <SettingsRow
-      description={`${APP_NAME} follows these in every chat. A project can have its own.`}
+      // copy: neil
+      description={`Add context you want ${APP_NAME} to read for each new chat. Instructions are stored in a plain text file in your ${APP_NAME} folder.`}
       title="Instructions"
       {...settingAnchor("instructions")}
     >
@@ -212,7 +216,8 @@ function NextMessageSuggestions() {
   );
   return (
     <SettingsSwitchRow
-      description="Suggestions show after each reply and add a little to your AI usage."
+      // copy: neil
+      description={`After each reply, ${APP_NAME} will suggest prompts you might want to send next. Adds a very small amount of AI usage.`}
       title="Suggest a next message"
       {...settingAnchor("suggest-next-message")}
     >

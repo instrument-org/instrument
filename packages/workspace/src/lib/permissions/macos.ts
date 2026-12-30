@@ -458,9 +458,12 @@ export async function macAppStatus(
   if (access === undefined || !reachedByPermission(app)) {
     return "unknown";
   }
-  const asked = access(app, { automation, request }).catch(
-    () => "unknown" as const,
-  );
+  // Only these two fields: a bundled app's entry holds functions, which can't
+  // cross to main, and a call that can't cross reads as macOS not saying.
+  const asked = access(
+    { bundleId: app.bundleId, name: app.name },
+    { automation, request },
+  ).catch(() => "unknown" as const);
   // macOS holds a check that asks nothing for as long as its own prompt for
   // the app is up, so one waiting while that prompt is on screen is it.
   const answer = request

@@ -6,6 +6,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
+import { bundledMacApps } from "../mac-apps/bundled-apps";
 import {
   lookAsTheApp,
   macAppStatus,
@@ -90,6 +91,22 @@ describe("macAppStatus", () => {
       ),
     ).toBe("pending");
     expect(onScreen).toHaveBeenCalled();
+  });
+
+  it("asks about a bundled app in a call that can cross to main", async () => {
+    macosAnswers({
+      macAppAccess: (...call) => {
+        structuredClone(call);
+        return Promise.resolve("not-asked");
+      },
+    });
+
+    for (const app of bundledMacApps()) {
+      expect([app.name, await macAppStatus(app, { request: true })]).toEqual([
+        app.name,
+        "not-asked",
+      ]);
+    }
   });
 
   // Photos' library and controlling Photos are two permissions, so the

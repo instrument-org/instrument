@@ -28,9 +28,10 @@ const CARD = /^(?<part>prt_[0-9A-Z]+):(?<fence>\d+)$/;
  * what the button the person pressed on it says: the reply's part keeps what
  * came of it, when, the address of what was made and the message that asked,
  * which every device draws the card from. Only a card the person pressed a
- * button on is marked, and a card already marked stays as it was, except that
- * one marked with no link takes the link a later run gives. Several cards that
- * went out as one thing, a thread's, are marked in one run.
+ * button on is marked. A later mark that says something else, as a draft that
+ * then went out does, takes the place of the one before; one that says the same
+ * only adds a link where there was none. Several cards that went out as one
+ * thing, a thread's, are marked in one run.
  */
 export const messageDone = defineCapability({
   input: z.object({
@@ -74,7 +75,7 @@ export const messageDone = defineCapability({
   text: ({ already }) =>
     already
       ? "That card was marked already."
-      : "Marked. The card shows it on every device.",
+      : "Marked. The card shows it on every device. When more comes of it, as when a draft is then sent, mark it again with what it is now.",
   where: { roleRefusal: MESSAGE_CARDS_ARE_THE_CHATS, roles: ["chat"] },
 });
 
@@ -126,29 +127,28 @@ async function markDone({
       `done: the user pressed no button on ${card}. Only mark a card done after they pressed one.`,
     );
   }
-  // A card marked with no link takes one given later; one with a link, or
-  // marked again with none, stays as it was.
+  const at = new Date().toISOString();
+  const markOver = (marked: ReturnType<typeof messageDoneAt>) => {
+    if (marked?.as.toLowerCase() !== as.toLowerCase()) {
+      return { as, asked: asked.id, at, fence, ...(link && { link }) };
+    }
+    return link !== undefined && marked.link === undefined
+      ? { ...marked, link }
+      : undefined;
+  };
   const marked = messageDoneAt(part.metadata, fence);
-  if (marked && (marked.link !== undefined || link === undefined)) {
-    return { already: true, at: marked.at };
+  const mark = markOver(marked);
+  if (mark === undefined) {
+    return { already: true, at: marked?.at ?? at };
   }
-  const mark = marked
-    ? { ...marked, link }
-    : {
-        as,
-        asked: asked.id,
-        at: new Date().toISOString(),
-        fence,
-        ...(link === undefined ? {} : { link }),
-      };
   const written = await ChatWrites.updatePart(
     { chatId, messageId: reply.id, partId, sessionId },
     (current) => {
       if (current.type !== "text") {
         return current;
       }
-      const now = messageDoneAt(current.metadata, fence);
-      if (now && (now.link !== undefined || marked === undefined)) {
+      const next = markOver(messageDoneAt(current.metadata, fence));
+      if (next === undefined) {
         return current;
       }
       return {
@@ -159,7 +159,7 @@ async function markDone({
             ...messagesDoneOf(current.metadata).filter(
               (each) => each.fence !== fence,
             ),
-            mark,
+            next,
           ],
         },
       };

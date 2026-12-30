@@ -149,7 +149,7 @@ describe("instrument message done", () => {
     );
     expect(first.already).toBe(false);
     expect(messageDone.text(first)).toMatchInlineSnapshot(
-      `"Marked. The card shows it on every device."`,
+      `"Marked. The card shows it on every device. When more comes of it, as when a draft is then sent, mark it again with what it is now."`,
     );
     const again = await messageDone.run(
       { as: "Drafted", card: `${partId}:1` },
@@ -216,6 +216,27 @@ describe("instrument message done", () => {
 
     expect(await doneOf(partId)).toEqual([
       { as: "Drafted", asked: asked.messageId, at: first.at, fence: 1, link },
+    ]);
+  });
+
+  it("says what a card came to last, as a draft sent later", async () => {
+    const { ctx, messageId, partId } = await reply();
+    await pressButton({ messageId, partId }, 1);
+    const draft = "https://mail.example.com/drafts/19ad";
+    await messageDone.run(
+      { as: "Drafted", card: `${partId}:1`, link: draft },
+      ctx,
+    );
+
+    const sent = await messageDone.run(
+      { as: "Sent", card: `${partId}:1` },
+      ctx,
+    );
+
+    expect(sent.already).toBe(false);
+    const marked = await doneOf(partId);
+    expect(marked.map(({ as, link }) => [as, link])).toEqual([
+      ["Sent", undefined],
     ]);
   });
 

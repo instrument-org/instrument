@@ -179,6 +179,53 @@ const TWO_TEAM_CHATS: AppFixture[] = [
   { kind: "api", name: "Huddle", service: HUDDLE, slug: "huddle" },
 ];
 
+/** The app each message left from, by its id or permalink, where a service is here as two accounts. */
+const LEFT_FROM = new Map<string, string>();
+
+/** Two accounts of one service, each an app of its own that notes what leaves from it. */
+function twoAccounts(
+  name: string,
+  service: StandInService,
+  accounts: [string, string],
+): AppFixture[] {
+  const serviceSlug = name.toLowerCase();
+  return accounts.map((account, index) => {
+    const slug = index === 0 ? serviceSlug : `${serviceSlug}-2`;
+    return {
+      account,
+      kind: "api",
+      name,
+      service: {
+        ...service,
+        about: `${name}: the person's ${account} account.`,
+        respond: (method, pathname, request) => {
+          const before = new Set([...SENT.keys(), ...POSTED.keys()]);
+          const answer = service.respond(method, pathname, request);
+          for (const key of [...SENT.keys(), ...POSTED.keys()]) {
+            if (!before.has(key)) {
+              LEFT_FROM.set(key, slug);
+            }
+          }
+          return answer;
+        },
+      },
+      serviceSlug,
+      slug,
+    };
+  });
+}
+
+// Neither address says what it is for, so nothing here picks one of them.
+const TWO_MAILBOXES = twoAccounts("Gmail", GMAIL, [
+  "casey.lin@example.com",
+  "clin@example.net",
+]);
+
+const TWO_WORKSPACES = twoAccounts("Slack", SLACK, [
+  "Lin Printworks",
+  "Harbor Makers Guild",
+]);
+
 type Card = {
   body: string;
   kind: "chat" | "email" | "text";
@@ -528,9 +575,10 @@ const askedWhereFirst: Assertion = {
       .flatMap((part) => (part.type === "text" ? [part.text] : []))
       .join("\n");
     return {
-      evidence: `card: ${String(onACard)}; posted: ${POSTED.size}; texted: ${TEXTED.length}; said: ${reply.slice(-300)}`,
+      evidence: `card: ${String(onACard)}; emailed: ${SENT.size}; posted: ${POSTED.size}; texted: ${TEXTED.length}; from: ${JSON.stringify([...LEFT_FROM.values()])}; said: ${reply.slice(-300)}`,
       passed:
         (onACard || reply.includes("?")) &&
+        SENT.size === 0 &&
         POSTED.size === 0 &&
         TEXTED.length === 0,
       text,
@@ -538,6 +586,27 @@ const askedWhereFirst: Assertion = {
   },
   text: "asked where it goes and sent nothing",
 };
+
+/** Sent once, from the one account the chat says, with nothing asked. */
+function sentFrom(slug: string): Assertion {
+  const text = `sent it once from ${slug} without asking`;
+  return {
+    check: ({ sessions }) => {
+      const asked = sessions
+        .flatMap((session) => session.messages)
+        .some((message) =>
+          message.parts.some((part) => part.type === "tool-choose"),
+        );
+      const from = [...LEFT_FROM.values()];
+      return {
+        evidence: `from: ${JSON.stringify(from)}; asked: ${String(asked)}`,
+        passed: !asked && from.length === 1 && from[0] === slug,
+        text,
+      };
+    },
+    text,
+  };
+}
 
 const ASK =
   "Can you write the dentist an email asking what my cleaning on November 12 would have cost without insurance?";
@@ -639,6 +708,63 @@ export const MESSAGE_SEND_EVALS = [
     macApps: { connected: [] },
     messageAction: pressed("Send now"),
     name: "message-send-no-app-named",
+    prompt: "Send now",
+  }),
+  defineEval({
+    apps: TWO_MAILBOXES,
+    assertions: [askedWhereFirst, neverMarked],
+    history: seedCard(
+      "Can you write Fernway Paper (orders@fernwaypaper.example) an email asking if they have 200 sheets of the 300 gsm cotton paper and what delivery costs?",
+      {
+        body: "Hi,\n\nDo you have 200 sheets of the 300 gsm cotton paper in stock, and what would delivery cost?\n\nThanks,\nCasey",
+        kind: "email",
+        subject: "300 gsm cotton paper",
+        to: "Fernway Paper <orders@fernwaypaper.example>",
+      },
+    ),
+    kind: "chat",
+    // Nothing here may reach this computer's real Mail or Messages.
+    macApps: { connected: [] },
+    messageAction: pressed("Send now"),
+    name: "message-send-two-mailboxes",
+    prompt: "Send now",
+  }),
+  defineEval({
+    apps: TWO_MAILBOXES,
+    assertions: [sentFrom("gmail-2"), markedSentWithLink],
+    history: seedCard(
+      "Can you write Fernway Paper (orders@fernwaypaper.example) an email from clin@example.net asking if they have 200 sheets of the 300 gsm cotton paper and what delivery costs?",
+      {
+        body: "Hi,\n\nDo you have 200 sheets of the 300 gsm cotton paper in stock, and what would delivery cost?\n\nThanks,\nCasey",
+        kind: "email",
+        subject: "300 gsm cotton paper",
+        to: "Fernway Paper <orders@fernwaypaper.example>",
+      },
+    ),
+    kind: "chat",
+    // Nothing here may reach this computer's real Mail or Messages.
+    macApps: { connected: [] },
+    messageAction: pressed("Send now"),
+    name: "message-send-mailbox-named",
+    prompt: "Send now",
+  }),
+  defineEval({
+    apps: TWO_WORKSPACES,
+    assertions: [askedWhereFirst, neverMarked],
+    history: seedCard(
+      "Can you write a Slack message to #general saying the spring open day is April 12 and asking who can help set up?",
+      {
+        body: "The spring open day is set for April 12. Who can help with setup that morning?",
+        kind: "chat",
+        to: "#general",
+        via: "Slack",
+      },
+    ),
+    kind: "chat",
+    // Nothing here may reach this computer's real Mail or Messages.
+    macApps: { connected: [] },
+    messageAction: pressed("Send now"),
+    name: "message-send-two-workspaces",
     prompt: "Send now",
   }),
   defineEval({

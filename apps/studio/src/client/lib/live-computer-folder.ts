@@ -1,10 +1,12 @@
-import { rpcClient } from "@/client/rpc/client";
+import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { LinkClosedError } from "@/client/rpc/host-link";
+import { nameOnDisk } from "@instrument-org/shared";
 import {
   applyFolderPatch,
   type ChatId,
   type ComputerFolder,
   type ComputerFolderEvent,
+  type ComputerListing,
 } from "@instrument-org/workspace/client";
 import {
   type Query,
@@ -264,6 +266,67 @@ export function listedModifiedAt(
     }
   }
   return undefined;
+}
+
+/**
+ * Writes a rename into every folder listing in the cache that has `from`, so
+ * the thing is shown under its new name from the moment the disk has it,
+ * ahead of the read that says the rest of what changed.
+ */
+export function renameListed(
+  client: QueryClient,
+  { from, to }: { from: string; to: string },
+) {
+  changeListed(client, from, (entry) => {
+    // How the system shows the old name says nothing of the new one.
+    const { displayName: _displayName, ...rest } = entry;
+    return { ...rest, name: nameOnDisk(to), path: to };
+  });
+}
+
+/**
+ * Takes what has gone from the disk out of every listing in the cache, the
+ * files described by path (the recents) among them, ahead of the read that
+ * says the same.
+ */
+export function unlist(client: QueryClient, hostPath: string) {
+  changeListed(client, hostPath, () => undefined);
+  client.setQueriesData<RPCOutput["workspace"]["computer"]["describe"]>(
+    { queryKey: rpcClient.workspace.computer.describe.key() },
+    (entries) =>
+      entries?.some((entry) => entry.path === hostPath)
+        ? entries.filter((entry) => entry.path !== hostPath)
+        : undefined,
+  );
+}
+
+type ListedEntry = ComputerListing["entries"][number];
+
+/** Changes `hostPath`'s entry in every folder listing in the cache that has it, or takes it out where `change` answers nothing. */
+function changeListed(
+  client: QueryClient,
+  hostPath: string,
+  change: (entry: ListedEntry) => ListedEntry | undefined,
+) {
+  client.setQueriesData<ComputerFolder>(
+    { queryKey: rpcClient.workspace.computer.list.key() },
+    (folder) => {
+      if (folder?.kind !== "listing") {
+        return undefined;
+      }
+      const entry = folder.entries.find((each) => each.path === hostPath);
+      if (entry === undefined) {
+        return undefined;
+      }
+      const changed = change(entry);
+      return applyFolderPatch(folder, {
+        head: changed ? folder : { ...folder, total: folder.total - 1 },
+        kind: "patch",
+        removed: [hostPath],
+        upserts: changed ? [changed] : [],
+      });
+    },
+  );
 }
 
 /** A query key's hash as the cache keys its entry. */

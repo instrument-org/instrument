@@ -1230,6 +1230,11 @@ describe("where a plain click on each surface opens", () => {
       "/settings/apps",
       { from: { kind: "tab", tab: CHAT_TAB } },
     ],
+    [
+      "Settings › Storage",
+      "/settings/storage",
+      { from: { kind: "tab", tab: CHAT_TAB } },
+    ],
   ];
   const SCREEN_TARGETS: [string, string][] = [
     ["chat", chatHref(OTHER_CHAT)],
@@ -1341,6 +1346,10 @@ describe("where a plain click on each surface opens", () => {
       Settings › Apps | app | right, new tab, up
       Settings › Apps | file | right, new tab, up
       Settings › Apps | web page | openBeside {"chatTab":"tab_chat","gesture":"click"}
+      Settings › Storage | chat | right, new tab, up
+      Settings › Storage | app | right, new tab, up
+      Settings › Storage | file | right, new tab, up
+      Settings › Storage | web page | openBeside {"chatTab":"tab_chat","gesture":"click"}
       "
     `);
   });

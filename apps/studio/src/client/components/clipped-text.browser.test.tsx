@@ -58,11 +58,13 @@ it.each([
   await expect
     .element(screen.getByRole("button", { name: "Show less" }))
     .toBeVisible();
-  expect(heightOf(screen.container)).toBe(30 * (draw === answered ? 20 : 22));
+  await expect
+    .poll(() => heightOf(screen.container))
+    .toBe(30 * (draw === answered ? 20 : 22));
 
   await screen.getByRole("button", { name: "Show less" }).click();
   await expect.element(more).toBeVisible();
-  expect(heightOf(screen.container)).toBe(cut);
+  await expect.poll(() => heightOf(screen.container)).toBe(cut);
 });
 
 it.each([

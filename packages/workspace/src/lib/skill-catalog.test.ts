@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { AbsolutePathSchema } from "../schemas/paths";
 import { renderSkillCatalog } from "./skill-catalog";
-import { SKILL_FEATURES } from "./skill-features";
 import { SKILL_NAMES } from "./skill-names";
 import { findSkills, type SkillInfo, type SkillSourceKind } from "./skills";
 
@@ -202,15 +201,15 @@ describe("renderSkillCatalog", () => {
     ).xml.length;
     const catalog = renderSkillCatalog([...own, ...others], namesOnly + 800);
 
-    // Three quarters of 800 is 600: the named skill's 100, and 250 for each of
-    // the other two. The last 200 is the five others'.
+    // The reserve is 656 of the 800: the named skill's 100, and 278 for each
+    // of the other two. The last 144 is the five others'.
     expect(
       catalog.entries.map((entry) => [entry.name, entry.description.length]),
     ).toEqual([
-      ["workspace:saved-here", 250],
+      ["workspace:saved-here", 278],
       ["instrument:instrument-page", 100],
-      ["instrument:zip", 250],
-      ...others.map((entry) => [entry.id, 40]),
+      ["instrument:zip", 278],
+      ...others.map((entry) => [entry.id, 28]),
     ]);
   });
 
@@ -231,9 +230,7 @@ describe("renderSkillCatalog", () => {
           source: "system",
         },
       ])
-    ).filter(
-      (found) => found.modelInvocable && !SKILL_FEATURES.has(found.name),
-    );
+    ).filter((found) => found.modelInvocable);
     const others = Array.from({ length: 30 }, (_, index) =>
       skill(`vendor-skill-${index}`, "v".repeat(330), "claude"),
     );

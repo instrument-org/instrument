@@ -44,6 +44,7 @@ const SETTINGS_LISTS: ReadonlySet<SettingsSection> = new Set([
   "apps",
   "memory",
   "skills",
+  "storage",
 ]);
 
 /**

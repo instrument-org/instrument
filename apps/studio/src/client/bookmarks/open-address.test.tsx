@@ -234,7 +234,6 @@ describe("a bookmark opened from a group's tab", () => {
             value={{
               close: () => {},
               id: "tab-right",
-              isShown: true,
               showPage: () => {},
               step: () => {},
               versionsOf: undefined,

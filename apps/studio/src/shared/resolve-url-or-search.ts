@@ -86,6 +86,10 @@ export function webSearchEngineName(): string {
  * engine the app offers, so searches made before a switch of engine count.
  */
 export function searchedWordsOf(url: string): string | undefined {
+  // Lists ask this of every page visited, and reading an address costs far more than this look.
+  if (!url.includes("q=")) {
+    return undefined;
+  }
   let page: URL;
   try {
     page = new URL(url);

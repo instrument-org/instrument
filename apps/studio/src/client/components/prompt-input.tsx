@@ -118,9 +118,8 @@ import { InfoIcon } from "@phosphor-icons/react/Info";
 import { BugIcon } from "@phosphor-icons/react/Bug";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
-import { ArrowUpIcon } from "@phosphor-icons/react/ArrowUp";
+import { SendStopIcon } from "@/client/components/icons/two-state-icons";
 import { ClockIcon } from "@phosphor-icons/react/Clock";
-import { StopIcon } from "@phosphor-icons/react/Stop";
 import { FolderIcon } from "@phosphor-icons/react/Folder";
 import { PaperclipIcon } from "@phosphor-icons/react/Paperclip";
 import { ImageIcon } from "@phosphor-icons/react/Image";
@@ -157,6 +156,7 @@ import {
 import { useComposerWords } from "../drafts/use-composer-words";
 import { PromptEditor, type PromptEditorRef } from "./prompt-editor";
 import { SessionContextRing } from "./session-context-ring";
+import { useIsLongWait } from "./ui/delayed";
 import { Spinner } from "./ui/spinner";
 
 /**
@@ -485,6 +485,7 @@ export const PromptInput = ({
   const features = useAtomValue(featuresAtom);
   const isActiveTab = useIsActiveTab();
   const [attachedItems, setAttachedItems] = useState<AttachedItem[]>([]);
+  const [emptied, setEmptied] = useState(0);
   // Told only of changes: the empty box it starts as is not news, and would
   // read as everything taken out before a host's restore lands.
   const onItemsChangeEvent = useEffectEvent((items: AttachedItem[]) => {
@@ -1245,6 +1246,13 @@ export const PromptInput = ({
     hasSomethingToSend &&
     modelURI &&
     (selectedModel || isElsewhere);
+  // What the round button does while there is a turn to stop and nothing to
+  // send; without it, the button is Send.
+  const stop = !dictating && !canSubmit && !isLoading ? onStop : undefined;
+  // A send is usually stored in a few frames, so the button and the controls
+  // beside it look as they did until one takes longer. Send itself does
+  // nothing meanwhile.
+  const isSlowSend = useIsLongWait(isLoading);
 
   const maxHeight =
     autoResizeMaxHeight === undefined ? 400 : autoResizeMaxHeight;
@@ -1370,6 +1378,7 @@ export const PromptInput = ({
     clear: () => {
       promptEditorRef.current?.clear();
       setAttachedItems([]);
+      setEmptied((count) => count + 1);
     },
     completeAhead: (rest) =>
       promptEditorRef.current?.completeAhead(rest) ?? false,
@@ -1630,7 +1639,7 @@ export const PromptInput = ({
                       choice={modelChoice}
                       className="min-w-0 shrink"
                       connections={modelsData?.connections}
-                      disabled={isLoading}
+                      disabled={isSlowSend}
                       errors={modelsErrors}
                       hasShortcut
                       images={{
@@ -1711,105 +1720,101 @@ export const PromptInput = ({
                     <DictationControls
                       accelerator={WINDOW_SHORTCUTS.dictate.accelerator}
                       dictation={dictation}
-                      disabled={isLoading}
+                      disabled={isSlowSend}
                       escapeCancels
                       waveClassName="@max-sm/composer:w-12"
                     />
-                    {!dictating && onStop && !canSubmit && !isLoading && (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            aria-label="Stop"
-                            className="size-8 shrink-0 rounded-full p-0"
-                            // Stop comes up where Send was, so a double
-                            // click on Send ends on it.
-                            onClick={(event) => {
-                              if (event.detail !== 2) {
-                                onStop();
-                              }
-                            }}
-                            variant="brand"
-                          >
-                            <StopIcon className="size-4" weight="fill" />
-                          </Button>
-                        </TooltipTrigger>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          aria-label={stop ? "Stop" : goLabel}
+                          className="size-8 shrink-0 rounded-full p-0 disabled:opacity-100"
+                          // A send the note holds back still answers a
+                          // click, by flashing the note.
+                          disabled={
+                            !stop &&
+                            (dictating
+                              ? dictation.phase.kind === "starting" ||
+                                isSendingDictation ||
+                                isLoading
+                              : !canSubmit &&
+                                !onGo &&
+                                !(
+                                  holdsSend &&
+                                  hasSomethingToSend &&
+                                  !isLoading
+                                ))
+                          }
+                          // The button is Stop as soon as it has sent, so
+                          // neither a double click on Send nor Return held
+                          // on it goes on to stop the chat.
+                          onKeyDown={(event) => {
+                            if (event.repeat) {
+                              event.preventDefault();
+                            }
+                          }}
+                          onClick={
+                            (stop &&
+                              ((event) => {
+                                if (event.detail !== 2) {
+                                  stop();
+                                }
+                              })) ||
+                            (!dictating && onGo) ||
+                            (() => {
+                              send();
+                            })
+                          }
+                          variant="brand"
+                        >
+                          {stop ? (
+                            <SendStopIcon className="size-5" isStop />
+                          ) : isSlowSend || isSendingDictation ? (
+                            <Spinner className="size-5" delay={0} />
+                          ) : goSearches ? (
+                            <MagnifyingGlassIcon className="size-5" />
+                          ) : onGo ? (
+                            <ArrowRightIcon className="size-5" />
+                          ) : showsWhenDone ? (
+                            <ClockIcon
+                              aria-label="Sends when done"
+                              className="size-5"
+                            />
+                          ) : (
+                            <SendStopIcon className="size-5" isStop={false} />
+                          )}
+                        </Button>
+                      </TooltipTrigger>
+                      {stop ? (
                         <TooltipContent className="flex items-center gap-2">
                           Stop
                           <ShortcutKeys accelerator={STOP_CHAT.accelerator} />
                         </TooltipContent>
-                      </Tooltip>
-                    )}
-                    {(dictating || !onStop || canSubmit || isLoading) && (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            aria-label={goLabel}
-                            className="size-8 shrink-0 rounded-full p-0 disabled:opacity-100"
-                            // A send the note holds back still answers a
-                            // click, by flashing the note.
-                            disabled={
-                              dictating
-                                ? dictation.phase.kind === "starting" ||
-                                  isSendingDictation ||
-                                  isLoading
-                                : !canSubmit &&
-                                  !onGo &&
-                                  !(
-                                    holdsSend &&
-                                    hasSomethingToSend &&
-                                    !isLoading
-                                  )
+                      ) : dictating ? (
+                        <TooltipContent className="flex items-center gap-2">
+                          Send
+                          <ShortcutKeys accelerator="Enter" />
+                        </TooltipContent>
+                      ) : canSendNow && !onGo ? (
+                        <TooltipContent className="grid grid-cols-[auto_auto] items-center gap-x-3 gap-y-1">
+                          {goLabel}
+                          <ShortcutKeys accelerator="Enter" />
+                          Send when done
+                          <ShortcutKeys accelerator={SEND_WHEN_DONE_KEYS} />
+                          Stop and send
+                          <ShortcutKeys accelerator="CmdOrCtrl+Enter" />
+                        </TooltipContent>
+                      ) : (
+                        <TooltipContent className="flex items-center gap-2">
+                          {goLabel}
+                          <ShortcutKeys
+                            accelerator={
+                              goSearches ? "CmdOrCtrl+Enter" : "Enter"
                             }
-                            onClick={
-                              (!dictating && onGo) ||
-                              (() => {
-                                send();
-                              })
-                            }
-                            variant="brand"
-                          >
-                            {isLoading || isSendingDictation ? (
-                              <Spinner className="size-5" delay={0} />
-                            ) : goSearches ? (
-                              <MagnifyingGlassIcon className="size-5" />
-                            ) : onGo ? (
-                              <ArrowRightIcon className="size-5" />
-                            ) : showsWhenDone ? (
-                              <ClockIcon
-                                aria-label="Sends when done"
-                                className="size-5"
-                              />
-                            ) : (
-                              <ArrowUpIcon className="size-5" />
-                            )}
-                          </Button>
-                        </TooltipTrigger>
-                        {dictating ? (
-                          <TooltipContent className="flex items-center gap-2">
-                            Send
-                            <ShortcutKeys accelerator="Enter" />
-                          </TooltipContent>
-                        ) : canSendNow && !onGo ? (
-                          <TooltipContent className="grid grid-cols-[auto_auto] items-center gap-x-3 gap-y-1">
-                            {goLabel}
-                            <ShortcutKeys accelerator="Enter" />
-                            Send when done
-                            <ShortcutKeys accelerator={SEND_WHEN_DONE_KEYS} />
-                            Stop and send
-                            <ShortcutKeys accelerator="CmdOrCtrl+Enter" />
-                          </TooltipContent>
-                        ) : (
-                          <TooltipContent className="flex items-center gap-2">
-                            {goLabel}
-                            <ShortcutKeys
-                              accelerator={
-                                goSearches ? "CmdOrCtrl+Enter" : "Enter"
-                              }
-                            />
-                          </TooltipContent>
-                        )}
-                      </Tooltip>
-                    )}
+                          />
+                        </TooltipContent>
+                      )}
+                    </Tooltip>
                   </div>
                 </>
               }
@@ -1818,7 +1823,7 @@ export const PromptInput = ({
                   {addMenu && (
                     <ComposerAddMenu
                       actions={actions}
-                      disabled={isLoading}
+                      disabled={isSlowSend}
                       onNewSkill={() => {
                         promptEditorRef.current?.insertText(NEW_SKILL_ASK);
                       }}
@@ -1921,6 +1926,7 @@ export const PromptInput = ({
               </AnimatePresence>
             )
           }
+          emptied={emptied}
           folds={folds && hasNothing}
           maxHeight={maxHeight}
           overlay={overlay}

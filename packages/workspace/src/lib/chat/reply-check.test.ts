@@ -2,6 +2,7 @@ import { generateText } from "ai";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { withResolvers } from "radashi";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createSystemMessage } from "../../agents/shared";
@@ -17,7 +18,9 @@ import { usePlaces } from "../../test/helpers/use-places";
 import { ChatWrites } from "../chat-writes";
 import { closeHeldStores } from "../synced-store/held-stores";
 import { chatById as readChat, markChatRead, markChatUnread } from "./chats";
+import { liveChatList, refreshChatRow } from "./live-chat-list";
 import { questionFrom, replyQuestion as askReply } from "./reply-check";
+import { whileReplyChecked } from "./reply-under-check";
 
 // The one call to a model, answered here.
 vi.mock(import("ai"), async (importOriginal) => ({
@@ -218,5 +221,58 @@ describe("replyQuestion", () => {
     vi.mocked(generateText).mockRejectedValue(new Error("offline"));
     expect(await replyQuestion(chat)).toBeUndefined();
     expect(await chatById(chat.id)).toMatchObject({ status: "idle" });
+  });
+});
+
+describe("the chat list while a reply is checked", () => {
+  /** Each way the list shows the chat in turn, from before its reply is checked. */
+  async function shownThrough(answer: string) {
+    const chat = await chatAsking();
+    await markChatRead(chat.id);
+    const listening = new AbortController();
+    const shown: string[] = [];
+    const following = (async () => {
+      for await (const rows of liveChatList(workspace, listening.signal)) {
+        const row = rows.find(({ id }) => id === chat.id);
+        const now = `${row?.unread ? "unread" : "read"}, ${row?.status}`;
+        if (now !== shown.at(-1)) {
+          shown.push(now);
+        }
+      }
+    })().catch(() => undefined);
+    await vi.waitFor(() => {
+      expect(shown).toHaveLength(1);
+    });
+
+    const call = withResolvers<never>();
+    vi.mocked(generateText).mockReturnValue(call.promise);
+    const checked = whileReplyChecked(chat.id, () => replyQuestion(chat));
+    await markChatUnread(chat.id, { byUser: false });
+    await refreshChatRow(chat.id);
+    // The mark is saved at once, for a notification or a quit meanwhile.
+    expect(await chatById(chat.id)).toMatchObject({ unread: true });
+    expect(shown).toEqual(["read, idle"]);
+
+    call.resolve({ text: answer } as never);
+    await checked;
+    await vi.waitFor(() => {
+      expect(shown.at(-1)).toMatch(/^unread/);
+    });
+    listening.abort();
+    await following;
+    return shown;
+  }
+
+  it("never shows a reply that asks something as one that doesn't", async () => {
+    expect(
+      await shownThrough(`Not placed.\nWAITING: ${QUESTION}`),
+    ).not.toContain("unread, idle");
+  });
+
+  it("shows a reply that asks nothing as unread once the check says so", async () => {
+    expect(await shownThrough("The order is placed.\nDONE")).toEqual([
+      "read, idle",
+      "unread, idle",
+    ]);
   });
 });

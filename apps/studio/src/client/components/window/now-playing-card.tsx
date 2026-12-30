@@ -5,15 +5,13 @@ import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { type NowPlaying } from "@/shared/browser";
 import { withoutWww } from "@instrument-org/shared";
-import { type Icon } from "@phosphor-icons/react";
-import { PauseIcon } from "@phosphor-icons/react/Pause";
-import { PlayIcon } from "@phosphor-icons/react/Play";
+import { PlayPauseIcon } from "@/client/components/icons/two-state-icons";
 import { SkipBackIcon } from "@phosphor-icons/react/SkipBack";
 import { SkipForwardIcon } from "@phosphor-icons/react/SkipForward";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 /**
  * What plays in a tab nobody is looking at, over the sidebar's foot: its song
@@ -102,7 +100,7 @@ function PlayingRow({ playing }: { playing: NowPlaying }) {
           {canGoBack && (
             <Control
               className={onReach}
-              icon={SkipBackIcon}
+              icon={<SkipBackIcon className="size-4" weight="fill" />}
               label="Previous Track"
               onPress={() => {
                 control.mutate({ action: "previoustrack", targetId });
@@ -112,7 +110,7 @@ function PlayingRow({ playing }: { playing: NowPlaying }) {
           {canGoOn && (
             <Control
               className={onReach}
-              icon={SkipForwardIcon}
+              icon={<SkipForwardIcon className="size-4" weight="fill" />}
               label="Next Track"
               onPress={() => {
                 control.mutate({ action: "nexttrack", targetId });
@@ -120,7 +118,7 @@ function PlayingRow({ playing }: { playing: NowPlaying }) {
             />
           )}
           <Control
-            icon={isPlaying ? PauseIcon : PlayIcon}
+            icon={<PlayPauseIcon className="size-4" isPlaying={isPlaying} />}
             label={isPlaying ? "Pause" : "Play"}
             onPress={() => {
               control.mutate({
@@ -137,12 +135,12 @@ function PlayingRow({ playing }: { playing: NowPlaying }) {
 
 function Control({
   className,
-  icon: Glyph,
+  icon,
   label,
   onPress,
 }: {
   className?: string;
-  icon: Icon;
+  icon: ReactNode;
   label: string;
   onPress: () => void;
 }) {
@@ -156,7 +154,7 @@ function Control({
         onClick={onPress}
         type="button"
       >
-        <Glyph className="size-4" weight="fill" />
+        {icon}
       </button>
     </ToolbarTooltip>
   );

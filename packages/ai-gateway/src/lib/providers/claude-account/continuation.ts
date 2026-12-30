@@ -32,6 +32,20 @@ export function isTransient(message: LanguageModelV4Message) {
 }
 
 /**
+ * Whether a message holds words the person wrote, as the workspace marks
+ * them. One it wrote itself has the user role too: a note, a finished task's
+ * report, a picture out of a tool result.
+ */
+export function isFromPerson(message: LanguageModelV4Message) {
+  return (
+    message.role === "user" &&
+    message.content.some(
+      (part) => part.providerOptions?.instrument?.fromPerson === true,
+    )
+  );
+}
+
+/**
  * A request's messages split into the ones a process keeps, with their
  * fingerprints, and the transient ones that ride along with a turn.
  */

@@ -6,6 +6,8 @@ import { runTimeWords } from "@/shared/run-time-words";
 
 import {
   comingRuns,
+  missedAtWords,
+  missedCaption,
   runCaption,
   shortRunTime,
   waitingCaption,
@@ -20,6 +22,27 @@ const dec7 = (hour: number, minute = 0) =>
 const day = (date: number, hour: number) =>
   new Date(2026, 11, date, hour).getTime();
 const now = dec7(10);
+
+describe("missedCaption", () => {
+  it.each([
+    ["one run", dec7(8), dec7(8), "today at 8:00 AM"],
+    ["several on one day", dec7(6), dec7(9), "today from 6:00 AM to 9:00 AM"],
+    ["several over days", day(3, 8), day(6, 8), "Thursday to yesterday"],
+  ])("says %s", (_case, first, last, when) => {
+    expect(missedCaption({ first, last }, now)).toBe(
+      `Didn’t run ${when}. Instrument was closed.`,
+    );
+  });
+});
+
+describe("missedAtWords", () => {
+  it.each([
+    ["today", dec7(8), "at 8:00 AM"],
+    ["another day", day(6, 8), "yesterday at 8:00 AM"],
+  ])("says %s", (_case, at, said) => {
+    expect(missedAtWords(at, now)).toBe(said);
+  });
+});
 
 describe("runTimeWords", () => {
   it.each([

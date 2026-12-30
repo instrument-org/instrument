@@ -186,25 +186,32 @@ function mapPaths(
         },
       };
     case "data-project": {
-      const { project } = part.data;
-      return project === null ||
-        (project.folder === undefined && project.folders === undefined)
-        ? part
-        : {
-            ...part,
-            data: {
-              ...part.data,
-              project: {
-                ...project,
-                ...(project.folder === undefined
-                  ? {}
-                  : { folder: map(project.folder) }),
-                ...(project.folders === undefined
-                  ? {}
-                  : { folders: project.folders.map(map) }),
-              },
-            },
-          };
+      const { project, was } = part.data;
+      if (
+        project?.folder === undefined &&
+        project?.folders === undefined &&
+        was?.folder === undefined
+      ) {
+        return part;
+      }
+      return {
+        ...part,
+        data: {
+          ...part.data,
+          project: project && {
+            ...project,
+            ...(project.folder === undefined
+              ? {}
+              : { folder: map(project.folder) }),
+            ...(project.folders === undefined
+              ? {}
+              : { folders: project.folders.map(map) }),
+          },
+          ...(was?.folder === undefined
+            ? {}
+            : { was: { ...was, folder: map(was.folder) } }),
+        },
+      };
     }
     case "data-projectMentions":
       return {

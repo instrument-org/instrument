@@ -282,7 +282,7 @@ export function startWorkspace(): Promise<void> {
     });
     // Chats this computer runs on a schedule, each run a turn of its own.
     startStepOnce("startSchedules", () =>
-      agentReaders.push(startSchedules({ deviceId, revealChat })),
+      agentReaders.push(startSchedules({ deviceId })),
     );
     startStepOnce("followAgent", () => {
       followAgent([

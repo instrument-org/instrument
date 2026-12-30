@@ -68,12 +68,12 @@ export function bashCall(
   };
 }
 
-/** The message a run of the chat's schedule starts on. */
+/** The message a run of the chat's schedule starts on, at the run's own time. */
 function runMessage(
   sessionId: StoreId.Session,
   run: SessionMessageDataPart.ScheduledRunDataPart,
 ): SessionMessage.WithParts {
-  const createdAt = new Date();
+  const createdAt = new Date(run.due ?? Date.now());
   const id = StoreId.newMessageId();
   return {
     id,
@@ -141,7 +141,9 @@ export async function seedChatHistory({
     await pause();
 
     const replyId = StoreId.newMessageId();
-    const createdAt = new Date();
+    const createdAt = new Date(
+      (typeof ask === "string" ? undefined : ask.due) ?? Date.now(),
+    );
     const reply: SessionMessage.WithParts = {
       id: replyId,
       metadata: {

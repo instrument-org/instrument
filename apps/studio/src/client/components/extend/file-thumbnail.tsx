@@ -7,6 +7,8 @@ type ThumbnailFile = {
 };
 export type FileThumbnailProps = {
   file: ThumbnailFile | File;
+  /** Whether the image fades in as it loads. Off where the host fades in the whole thumbnail. */
+  enters?: boolean;
   /** Drawn with no card or backing behind it, for an icon that is its own shape. */
   bare?: boolean;
   className?: string;
@@ -35,8 +37,8 @@ const INSTANT_REVEAL_MS = 300;
 // The shape of every preview image that has loaded this session, width over
 // height by URL. A file's own shape is not in its manifest, so the box a
 // preview is drawn in starts as a page and takes the image's shape once the
-// image has said what it is.
-const naturalAspectRatios = new Map<string, number>();
+// image has said what it is. Null for one that could not be loaded.
+const naturalAspectRatios = new Map<string, null | number>();
 const naturalAspectRatioListeners = new Set<() => void>();
 function subscribeToNaturalAspectRatios(listener: () => void) {
   naturalAspectRatioListeners.add(listener);
@@ -44,15 +46,15 @@ function subscribeToNaturalAspectRatios(listener: () => void) {
     naturalAspectRatioListeners.delete(listener);
   };
 }
-function recordNaturalAspectRatio(imageUrl: string, image: HTMLImageElement) {
-  const ratio = image.naturalWidth / image.naturalHeight;
+function recordNaturalAspectRatio(imageUrl: string, ratio: null | number) {
   if (naturalAspectRatios.get(imageUrl) === ratio) return;
   naturalAspectRatios.set(imageUrl, ratio);
   for (const listener of naturalAspectRatioListeners) listener();
 }
 /**
  * The shape a preview image turned out to have, width over height, once it
- * has loaded anywhere on the page; undefined until then, or for no URL.
+ * has loaded anywhere on the page; undefined until then, or for no URL, and
+ * null for one that could not be loaded.
  */
 export function useNaturalAspectRatio(
   previewImageUrl: string | null | undefined,
@@ -103,6 +105,7 @@ function FileThumbnailWaiting({
 export function FileThumbnail({
   bare = false,
   className,
+  enters = true,
   previewAspectRatio,
   previewClassName,
   previewContent,
@@ -157,13 +160,19 @@ export function FileThumbnail({
       if (!imageUrl) return;
       const didLoad = image.naturalWidth > 0 && image.naturalHeight > 0;
       setFailedPreviewImageUrl(didLoad ? null : imageUrl);
+      // Before the reveal, so the box takes the image's shape and the
+      // image fades into it, rather than fading in and then reshaping.
+      recordNaturalAspectRatio(
+        imageUrl,
+        didLoad ? image.naturalWidth / image.naturalHeight : null,
+      );
       if (didLoad) {
-        // Before the reveal, so the box takes the image's shape and the
-        // image fades into it, rather than fading in and then reshaping.
-        recordNaturalAspectRatio(imageUrl, image);
         revealedPreviewImageUrls.add(imageUrl);
         cancelImageReveal();
-        if (performance.now() - previewSinceRef.current < INSTANT_REVEAL_MS) {
+        if (
+          !enters ||
+          performance.now() - previewSinceRef.current < INSTANT_REVEAL_MS
+        ) {
           setInstantPreviewImageUrl(imageUrl);
           setLoadedPreviewImageUrl(imageUrl);
           return;
@@ -176,7 +185,7 @@ export function FileThumbnail({
         });
       }
     },
-    [cancelImageReveal],
+    [cancelImageReveal, enters],
   );
   React.useEffect(() => {
     cancelImageReveal();
@@ -233,6 +242,7 @@ export function FileThumbnail({
                 revealedPreviewImageUrls.delete(previewImageUrl);
                 cancelImageReveal();
                 setFailedPreviewImageUrl(previewImageUrl);
+                recordNaturalAspectRatio(previewImageUrl, null);
                 setLoadedPreviewImageUrl((currentUrl) =>
                   currentUrl === previewImageUrl ? null : currentUrl,
                 );

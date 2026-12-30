@@ -68,7 +68,11 @@ import {
   keepScheduleStop,
   ScheduleChangeSchema,
 } from "../../lib/schedule/change-schedule";
-import { runScheduledChatNow } from "../../lib/schedule/run-schedules";
+import {
+  chatsWithMissedRuns,
+  runMissedRuns,
+  runScheduledChatNow,
+} from "../../lib/schedule/run-schedules";
 import { ScheduleSchema } from "../../schemas/schedule";
 import { TaskStatusKindSchema, taskStatus } from "../../lib/chat/task-status";
 import { answerQuestionAsk, declineSignInAsk } from "../../lib/chat/drive-asks";
@@ -658,6 +662,40 @@ const runScheduleNowRoute = base
   .handler(async ({ input }) => ({
     started: await runScheduledChatNow(input.id),
   }));
+
+/**
+ * The scheduled chats that missed a run while the app was closed and have had
+ * none since, each with the first and the last run time missed, read again as
+ * they run and their schedules change.
+ */
+const liveMissedRunsRoute = base
+  .output(
+    eventIterator(
+      z.array(
+        z.object({
+          chatId: ChatIdSchema,
+          first: z.number(),
+          isStarting: z.boolean(),
+          last: z.number(),
+          reason: z.literal("appClosed"),
+        }),
+      ),
+    ),
+  )
+  .handler(async function* ({ signal }) {
+    yield* distinct(
+      liveRead({
+        changes: [publisher.subscribe("schedule.missedRuns", { signal })],
+        read: () => chatsWithMissedRuns(),
+      }),
+    );
+  });
+
+/** The person's yes to running what these chats missed while the app was closed, one run each. */
+const runMissedRoute = base
+  .input(z.object({ ids: z.array(ChatIdSchema) }))
+  .output(z.void())
+  .handler(({ input }) => runMissedRuns(input.ids));
 
 /** A computer a chat's records name by its device: whether it is this one, and the name it goes by. */
 const computerRoute = base
@@ -1611,6 +1649,7 @@ export const chats = {
     asks: liveAsksRoute,
     cardEdits: liveCardEditsRoute,
     deletions: liveDeletionsRoute,
+    missedRuns: liveMissedRunsRoute,
     nextMessages: liveNextMessagesRoute,
     signIn: liveSignInRoute,
     rows: liveChatRowsRoute,
@@ -1622,6 +1661,7 @@ export const chats = {
     untoldEdits: liveUntoldEditsRoute,
   },
   changeSchedule: changeScheduleRoute,
+  runMissed: runMissedRoute,
   runScheduleNow: runScheduleNowRoute,
   computer: computerRoute,
   ofSession: chatOfSessionRoute,

@@ -213,7 +213,9 @@ it.each([
 );
 
 const unseenDot = () =>
-  document.querySelector("[data-group-up] [data-unseen-reply]");
+  document.querySelector(
+    "[data-group-up] [data-slot=message-scroller-button] [data-icon-dot=unread]",
+  );
 
 it("marks the button to the end while a reply that landed below is unseen", async () => {
   await renderAppWindow();
@@ -266,10 +268,12 @@ it("marks the button to the end for a question below, a reply below that stopped
   window.__studioDrive?.goto(`/chats/${id}`);
   await settled();
   await readUp(1200);
-  const badge = () =>
+  const dot = () =>
     document
-      .querySelector("[data-group-up] [data-scroll-badge]")
-      ?.getAttribute("data-scroll-badge");
+      .querySelector(
+        "[data-group-up] [data-slot=message-scroller-button] [data-icon-dot]",
+      )
+      ?.getAttribute("data-icon-dot");
   const say = async (status: Chat["status"]) => {
     sharedQueryClient.setQueryData(
       chatListOptions().queryKey,
@@ -278,13 +282,13 @@ it("marks the button to the end for a question below, a reply below that stopped
     );
     await settled();
   };
-  expect(badge()).toBeUndefined();
+  expect(dot()).toBeUndefined();
   await say("limited");
-  expect(badge()).toBe("stopped");
+  expect(dot()).toBe("stopped");
   await say("waiting");
-  expect(badge()).toBe("asking");
+  expect(dot()).toBe("asking");
   await say("idle");
-  expect(badge()).toBeUndefined();
+  expect(dot()).toBeUndefined();
 }, 30_000);
 
 it("keeps a message being edited, words and all, across a switch to another group and a read far from it", async () => {

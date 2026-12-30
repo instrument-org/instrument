@@ -328,6 +328,35 @@ describe("ImageViewer", () => {
     }
   });
 
+  it("keeps the element that drew the last picture on screen until its own is ready", async () => {
+    const svg = (width: number) =>
+      `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="100"><rect width="100%" height="100%" fill="red"/></svg>`)}`;
+    const first = svg(120);
+    const second = svg(130);
+    const screen = await renderInBrowser(<Viewer key={first} url={first} />);
+    const image = screen.getByRole("img").element();
+    // Its own picture, faded in once loaded.
+    await vi.waitFor(() => {
+      const { opacity, visibility } = getComputedStyle(image);
+      expect({ opacity, visibility }).toEqual({
+        opacity: "1",
+        visibility: "visible",
+      });
+    });
+    const kept: boolean[] = [];
+    const observer = new MutationObserver(() => {
+      kept.push(image.isConnected && image.getBoundingClientRect().width > 0);
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    await screen.rerender(<Viewer key={second} url={second} />);
+    await vi.waitFor(() => {
+      expect(image.isConnected).toBe(false);
+    });
+    observer.disconnect();
+    // The step itself, which took the first viewer down.
+    expect(kept[0]).toBe(true);
+  });
+
   it("offers Actual Size again when the file comes back larger", async () => {
     const small = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="100%" height="100%" fill="red"/></svg>`)}`;
     const screen = await renderInBrowser(<Viewer url={small} />);

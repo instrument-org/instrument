@@ -8,9 +8,14 @@ import {
 } from "@instrument-org/workspace/client";
 
 import { getFileType } from "@/shared/get-file-type";
+import { createContext, use, useState } from "react";
 
 import { AttachedFilePreview } from "./attached-file-preview";
+import { type SentFiles } from "./task/pending-prompts";
 import { useTranscriptHostPaths } from "./transcript/transcript-data";
+
+/** The files of messages on their way to the chat, which it can't be asked for yet. */
+export const SendingFilesContext = createContext<SentFiles>(new Map());
 
 // TODO(2026-07-23): legacy attachment-path normalization, added 2026-06-23.
 // Pre-`attachments/` tasks stored upload paths as `./user-provided/…` or
@@ -36,11 +41,14 @@ export function SentFileChips({
     ...file,
     filePath: normalizeAttachmentFilePath(file.filePath),
   }));
+  const sending = use(SendingFilesContext);
   const hostPaths = useTranscriptHostPaths(
-    attachments.map((file) => file.filePath),
+    attachments.flatMap(({ filePath }) =>
+      sending.has(filePath) ? [] : [filePath],
+    ),
     chatId,
   );
-  return attachments.flatMap((file) => {
+  return attachments.flatMap((file, index) => {
     const hostPath = hostPaths[file.filePath];
     if (hostPath === null) {
       return [];
@@ -49,8 +57,17 @@ export function SentFileChips({
       <SentFileChip
         chatId={chatId}
         file={file}
-        hostPath={hostPath}
-        key={file.filePath}
+        // By its place, which its stored copy has too under another path.
+        key={index}
+        look={
+          sending.get(file.filePath) ??
+          (hostPath === undefined
+            ? undefined
+            : {
+                hostPath,
+                url: getComputerFileUrl({ hostPath, version: file.modifiedAt }),
+              })
+        }
       />,
     ];
   });
@@ -59,16 +76,28 @@ export function SentFileChips({
 function SentFileChip({
   chatId,
   file,
-  hostPath,
+  look,
 }: {
   chatId: ChatId;
   file: Pick<
     SessionMessageDataPart.FileAttachmentDataPart,
-    "filename" | "mimeType" | "modifiedAt"
+    "filename" | "mimeType"
   > & { filePath: string };
-  hostPath: string | undefined;
+  /** Where it is and what draws it; none until its place on the computer is known. */
+  look: { hostPath?: string; url?: string } | undefined;
 }) {
   const showChatFile = useShowChatFile();
+  // A file just sent goes on as the box showed it while its message is stored
+  // and its place in the chat is looked up.
+  const [lastLook, setLastLook] = useState(look);
+  if (
+    look &&
+    !(look.hostPath === lastLook?.hostPath && look.url === lastLook?.url)
+  ) {
+    setLastLook(look);
+  }
+  const shown = look ?? lastLook;
+  const hostPath = shown?.hostPath;
   const { isShownBeside, ref } = useChatPicture({
     chatId,
     hostPath:
@@ -85,12 +114,8 @@ function SentFileChip({
       onClick={() => {
         showChatFile(file.filePath);
       }}
-      // Until its place on the computer is known, the chip is its name and
-      // icon, at the size it keeps.
-      {...(hostPath !== undefined && {
-        hostPath,
-        url: getComputerFileUrl({ hostPath, version: file.modifiedAt }),
-      })}
+      // With no look yet, the chip is its name and icon, at the size it keeps.
+      {...shown}
     />
   );
 }

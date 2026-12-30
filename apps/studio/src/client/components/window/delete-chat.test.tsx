@@ -158,10 +158,19 @@ describe("deleting a chat", () => {
 
   it("brings it all back, and says so, where it could not be deleted", async () => {
     const { client, listed } = await listing();
-    deleteIds.mockRejectedValueOnce(new Error("No space left on device"));
-    await deleteChat(client, CHAT);
+    const answer = withResolvers<Deleted>();
+    deleteIds.mockReturnValueOnce(answer.promise);
+    const deleting = deleteChat(client, CHAT);
+    await vi.waitFor(() => {
+      expect(says()).toEqual(["Deleted the chat"]);
+    });
+    const card = up()[0]?.key;
+    answer.reject(new Error("No space left on device"));
+    await deleting;
 
     expect(says()).toEqual(["Couldn’t delete the chat"]);
+    // The card that said it was deleted takes it back.
+    expect(up()[0]?.key).toBe(card);
     expect(listed()).toEqual([CHAT]);
     expect(isGone()).toBe(false);
 

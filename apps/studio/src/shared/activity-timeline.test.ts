@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   acrossSeam,
@@ -229,6 +229,46 @@ describe("timelineOf", () => {
 });
 
 describe("withDayHeads", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("makes a locale's two date formats once, however many rows there are", () => {
+    const made = vi.spyOn(Intl, "DateTimeFormat");
+    const now = new Date(2026, 0, 2, 9, 0);
+    const { entries } = timelineOf({
+      actions: done(
+        Array.from({ length: 40 }, (_, back) =>
+          action(new Date(2026, 0, 2 - Math.floor(back / 10), 8).getTime()),
+        ),
+      ),
+      requests: done([]),
+      view: "all",
+    });
+    const heads = () =>
+      withDayHeads(entries, now, "en-NZ").flatMap((item) =>
+        item.kind === "day" ? [item.label] : [],
+      );
+    expect(heads()).toEqual([
+      "Today · Friday, 2 January",
+      "Yesterday · Thursday, 1 January",
+      "Wednesday, 31 December 2025",
+      "Tuesday, 30 December 2025",
+    ]);
+    heads();
+    expect(made).toHaveBeenCalledTimes(2);
+  });
+
+  it("names the day in the time zone the computer is in now", () => {
+    const noon = Date.UTC(2026, 10, 5, 12);
+    const label = () => dayLabel(noon, new Date(noon), "en-US");
+    vi.stubEnv("TZ", "America/Chicago");
+    expect(label()).toBe("Today · Thursday, November 5");
+    vi.stubEnv("TZ", "Pacific/Kiritimati");
+    expect(label()).toBe("Today · Friday, November 6");
+  });
+
   it("heads each day with its weekday and date, after Today or Yesterday, with the year only when it is not this one", () => {
     const now = new Date(2026, 10, 5, 15, 0);
     const day = (month: number, date: number, year = 2026) =>

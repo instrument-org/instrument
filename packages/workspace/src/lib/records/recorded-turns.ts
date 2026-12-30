@@ -100,9 +100,10 @@ export function recordedTurns(
     turns.push(turn);
     newest.set(device, turn);
   }
+  const turnDuring = turnFinder(turns);
   for (const message of messages) {
     if (message.role === "assistant") {
-      turnDuring(turns, {
+      turnDuring({
         at: message.metadata.createdAt,
         device: writtenBy.get(message.id),
       })?.replies.push(message);
@@ -111,13 +112,37 @@ export function recordedTurns(
   return turns;
 }
 
-/** The recorded turn a device was on as it wrote a message, by its own clock. */
-export function turnDuring(
+/**
+ * Finds the recorded turn a device was on as it wrote a message, by its own
+ * clock: the last of its turns, as recorded, that began by then. A clock can
+ * be set back, so a device's turns are in no order of time and each is looked
+ * at from the last. Every message of a session is asked about, so the turns
+ * are first put by device, with when each began as a number.
+ */
+export function turnFinder(
   recorded: readonly TurnFound[],
-  message: { at: Date; device: DeviceId | undefined },
-): TurnFound | undefined {
-  const turn = recorded.findLast(
-    ({ at, device }) => device === message.device && at <= message.at,
-  );
-  return turn?.ended && turn.ended.at < message.at ? undefined : turn;
+): (message: {
+  at: Date;
+  device: DeviceId | undefined;
+}) => TurnFound | undefined {
+  const byDevice = new Map<
+    DeviceId | undefined,
+    { began: number; turn: TurnFound }[]
+  >();
+  for (const turn of recorded) {
+    const own = { began: turn.at.getTime(), turn };
+    const turns = byDevice.get(turn.device);
+    if (turns) {
+      turns.push(own);
+    } else {
+      byDevice.set(turn.device, [own]);
+    }
+  }
+  return (message) => {
+    const wrote = message.at.getTime();
+    const turn = byDevice
+      .get(message.device)
+      ?.findLast(({ began }) => began <= wrote)?.turn;
+    return turn?.ended && turn.ended.at < message.at ? undefined : turn;
+  };
 }

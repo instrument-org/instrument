@@ -1,3 +1,4 @@
+import { Fold } from "@/client/components/ui/fold";
 import { useModelList } from "@/client/hooks/use-model-list";
 import {
   type AIGatewayModel,
@@ -448,12 +449,12 @@ export function MessageError({
           {signsIn && signInButton}
         </ChatBoxActions>
       )}
-      {canReadProviderText && showDetails && (
+      <Fold isOpen={canReadProviderText && showDetails}>
         <ChatBoxBody>
           <ErrorDetails error={error} message={message} />
           {reportable && <div className="mt-2">{reportButton}</div>}
         </ChatBoxBody>
-      )}
+      </Fold>
     </ChatBox>
   );
 }

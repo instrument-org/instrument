@@ -108,6 +108,7 @@ export function Transcript({
   onUndoSend,
   personFiles,
   sessionId,
+  turnKeys,
   whenDone,
 }: {
   /**
@@ -152,6 +153,8 @@ export function Transcript({
   /** Which files are the person's, whose icons the work wears. */
   personFiles?: PersonFiles;
   sessionId: StoreId.Session;
+  /** The key a turn is drawn under where it isn't its id. */
+  turnKeys?: ReadonlyMap<string, string>;
   /** The messages waiting for the agent to be done, drawn at the end, and what can be done to them. */
   whenDone?: {
     actions: WhenDoneActions;
@@ -274,7 +277,10 @@ export function Transcript({
     return next !== undefined && stacked.has(next.id);
   };
   const drawTurn = (turn: Turn) => (
-    <CardFileVersionsContext key={turn.id} value={versions.get(turn.id)}>
+    <CardFileVersionsContext
+      key={turnKeys?.get(turn.id) ?? turn.id}
+      value={versions.get(turn.id)}
+    >
       <MessageEditSourcesContext value={editSources.get(turn.id)}>
         <LinkedTabsContext value={turnLinkedTabs(turn)}>
           <TurnView

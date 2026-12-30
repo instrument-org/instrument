@@ -171,3 +171,22 @@ it("takes tabs' addresses apart no more often for each group open", async () => 
     "Something the window runs on each action reads every tab's address without `matchScreen`'s memory of it (window-href.ts).",
   ).toEqual([]);
 }, 60_000);
+
+// Every row of the Apps page, Files and Settings reads its tab and the window
+// for its clicks, so a change to either as the tab comes up draws them all.
+it("leaves what a kept screen reads of its tab and the window as it was as the tab goes and comes back", async () => {
+  await renderAppWindow();
+  const appsHome = async (act: () => void) =>
+    (await rendersOf(act)).byComponent.get("AppsHome") ?? 0;
+  const opening = await appsHome(() => {
+    window.__studioDrive?.goto("/apps");
+  });
+  expect(opening).toBeGreaterThan(0);
+  const away = await appsHome(() => {
+    runWindowCommand("newTab");
+  });
+  const back = await appsHome(() => {
+    runWindowCommand("previousTab");
+  });
+  expect({ away, back }).toEqual({ away: 0, back: 0 });
+}, 60_000);

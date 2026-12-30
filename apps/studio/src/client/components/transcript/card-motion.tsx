@@ -1,5 +1,6 @@
 import { cn } from "@/client/lib/utils";
 import {
+  AnimatePresence,
   motion,
   useIsPresent,
   usePresenceData,
@@ -18,6 +19,33 @@ export const FOLD_TRANSITION = {
   duration: 0.24,
   ease: [0.32, 0.72, 0, 1],
 } as const;
+
+/**
+ * What a line opens onto, growing from it as it is pressed and closing back to
+ * it, so what is under slides rather than jumping. A line drawn already open
+ * shows it whole.
+ */
+export function OpenedUnder({ children }: { children: ReactNode }) {
+  const isReduced = useReducedMotion();
+  return (
+    <AnimatePresence initial={false}>
+      {children && (
+        <motion.div
+          animate={{
+            height: "auto",
+            opacity: 1,
+            transitionEnd: { overflow: "visible" },
+          }}
+          exit={{ height: 0, opacity: 0, overflow: "hidden" }}
+          initial={{ height: 0, opacity: 0, overflow: "hidden" }}
+          transition={isReduced ? { duration: 0 } : FOLD_TRANSITION}
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
 
 /**
  * An element leaving under `AnimatePresence`, taken out of the layout in the

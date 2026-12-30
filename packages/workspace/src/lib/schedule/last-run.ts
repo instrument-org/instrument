@@ -1,11 +1,12 @@
 import { type ChatId } from "../../schemas/chat-id";
 import { ChatReads } from "../chat-reads";
 import { sessionOfChat } from "../record-folders";
-import { type ScheduledRunPart } from "./scheduler";
+import { isTypedByUser } from "../typed-by-user";
+import { type RunUnderWay, type ScheduledRunPart } from "./scheduler";
 
 /**
  * The latest run time the chat's records say a scheduled run was for, in
- * epoch ms: where catch-up after a launch starts looking, so a slot a run
+ * epoch ms: where catch-up starts looking, so a slot a run
  * already took is never run again. None when no scheduled run is recorded;
  * rejects when the records can't be read. A run a later edit took back
  * still counts, since its slot was taken.
@@ -38,6 +39,51 @@ export async function lastScheduledRunDue(
 }
 
 /**
+ * When the chat last ran, in epoch ms: the end of its latest run's turn, or
+ * its start where it never finished, or a run time it was for or skipped
+ * where that is later. The runs missed while the app was closed are looked
+ * for after it, a Run Now included, which names no run time. None when no
+ * run is recorded; rejects when the records can't be read.
+ */
+export async function lastScheduledRunOver(
+  chatId: ChatId,
+): Promise<number | undefined> {
+  const sessionId = sessionOfChat(chatId);
+  if (!sessionId) {
+    return undefined;
+  }
+  const messages = await ChatReads.transcript({
+    chatId,
+    earlierVersions: true,
+    sessionId,
+  });
+  if (messages.isErr()) {
+    throw messages.error;
+  }
+  let latest: number | undefined;
+  let isRun = false;
+  for (const { metadata, parts, role } of messages.value) {
+    if (role === "assistant") {
+      if (isRun && metadata.finishedAt) {
+        latest = Math.max(latest ?? 0, metadata.finishedAt.getTime());
+      }
+      continue;
+    }
+    const run = parts.find((part) => part.type === "data-scheduledRun")?.data;
+    isRun = run !== undefined;
+    if (run) {
+      latest = Math.max(
+        latest ?? 0,
+        metadata.createdAt.getTime(),
+        run.due ?? 0,
+        ...(run.skipped ?? []),
+      );
+    }
+  }
+  return latest;
+}
+
+/**
  * What the chat's latest scheduled run started with (its `scheduledRun`
  * part's data), for a run a host process that ended cut off; none when no
  * run is recorded. Rejects when the records can't be read.
@@ -56,4 +102,48 @@ export async function lastScheduledRunPart(
   return messages.value
     .flatMap((message) => message.parts)
     .findLast((part) => part.type === "data-scheduledRun")?.data;
+}
+
+/**
+ * How the app's closing left a scheduled run: `answered` where the person
+ * has written in the chat since, `cutOff` partway through a reply or before
+ * its first, or `ended` where its last reply is whole.
+ */
+export type RunAtClose = "answered" | "cutOff" | "ended";
+
+/**
+ * How a run under way as the app closed was left; none where the chat's
+ * latest run is another. Rejects when the records can't be read.
+ */
+export async function scheduledRunAtClose({
+  chatId,
+  due,
+}: RunUnderWay): Promise<RunAtClose | undefined> {
+  const sessionId = sessionOfChat(chatId);
+  if (!sessionId) {
+    return undefined;
+  }
+  const messages = await ChatReads.transcript({ chatId, sessionId });
+  if (messages.isErr()) {
+    throw messages.error;
+  }
+  const start = messages.value.findLastIndex(({ parts }) =>
+    parts.some(({ type }) => type === "data-scheduledRun"),
+  );
+  const run = messages.value[start]?.parts.find(
+    (part) => part.type === "data-scheduledRun",
+  );
+  if (!run || run.data.due !== due) {
+    return undefined;
+  }
+  const since = messages.value.slice(start + 1);
+  if (since.some((each) => each.role === "user" && isTypedByUser(each))) {
+    return "answered";
+  }
+  const reply = since.findLast(({ role }) => role === "assistant");
+  if (reply?.role !== "assistant" || !reply.metadata.finishedAt) {
+    return "cutOff";
+  }
+  const { error } = reply.metadata;
+  return error?.kind === "aborted" && error.appClosed ? "cutOff" : "ended";
 }

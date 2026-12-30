@@ -665,7 +665,9 @@ describe("AppsHome ready to set up", () => {
     const heading = screen.getByRole("button", { name: "Ready to set up" });
     fireEvent.click(heading);
     expect(heading.getAttribute("aria-expanded")).toBe("false");
-    expect(await rows()).toEqual([]);
+    await waitFor(async () => {
+      expect(await rows()).toEqual([]);
+    });
     // Open again, for the tests after this one.
     fireEvent.click(heading);
     expect(await rows()).toHaveLength(3);

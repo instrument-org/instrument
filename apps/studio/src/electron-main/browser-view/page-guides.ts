@@ -16,7 +16,6 @@ import {
   takeWaiting,
 } from "./guide-progress";
 import { log } from "./log";
-import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
 import { quotesOf } from "@/shared/message-quotes";
 import {
   type Draft,
@@ -72,10 +71,10 @@ let stepOfDraft:
 /**
  * The guide step a draft's request was written by, for the note on the
  * message it is sent as: the guide's title and address and its steps, read
- * from its file on disk, and the names of the files it gave the draft. Nothing while Guides is off, for a draft no guide
- * keeps a request in, for words that no longer open with the request's
- * quote, and for a guide file that is not on this computer or no longer
- * declares that guide.
+ * from its file on disk, and the names of the files it gave the draft.
+ * Nothing for a draft no guide keeps a request in, for words that no longer
+ * open with the request's quote, and for a guide file that is not on this
+ * computer or no longer declares that guide.
  */
 export function guideStepOf(sent: {
   draftId: string;
@@ -133,6 +132,9 @@ export interface GuideDrafts {
   unstage(request: DraftUnstageRequest): Promise<boolean>;
   watch(listener: (snapshot: DraftsSnapshot) => void): void;
 }
+
+/** What reads a guide's title and steps from its file, loaded at the first use and never at startup: its HTML parser is large. */
+const guideReader = () => import("./guide-steps");
 
 const digestOf = (text: string) =>
   createHash("sha256").update(text).digest("hex").slice(0, 16);
@@ -284,7 +286,7 @@ export function serveGuides({
    * takes back the files a guide gave a draft its request is no longer in.
    */
   const settleAll = async (now: readonly Draft[]) => {
-    if (!getWorkspaceFeatures().guides || !(await mayKeepRequests())) {
+    if (!(await mayKeepRequests())) {
       return;
     }
     const store = await progressStore();
@@ -328,7 +330,7 @@ export function serveGuides({
     });
 
   stepOfDraft = async ({ draftId, prompt }) => {
-    if (!getWorkspaceFeatures().guides || !(await mayKeepRequests())) {
+    if (!(await mayKeepRequests())) {
       return undefined;
     }
     for (const [id, value] of (await progressStore()).entries()) {
@@ -349,8 +351,7 @@ export function serveGuides({
       if (html === undefined || guideDeclaredIn(html)?.id !== id) {
         return undefined;
       }
-      // Loaded here, never at startup: its HTML parser is large.
-      const { guideStepsIn } = await import("./guide-steps");
+      const { guideStepsIn, guideTitleIn } = await guideReader();
       // The guide's files still in the draft: the person may have taken one off.
       const inDraft = written
         ?.find((each) => each.id === draftId)
@@ -361,7 +362,7 @@ export function serveGuides({
       return {
         ...(files.length > 0 ? { files } : {}),
         guide: {
-          title: titleIn(html) ?? path.basename(request.file),
+          title: guideTitleIn(html) ?? path.basename(request.file),
           url: pathToFileURL(request.file).href,
         },
         step: withoutUnseen(place.step),
@@ -554,7 +555,8 @@ export function serveGuides({
       ...(call.choice === undefined ? {} : { choice: call.choice }),
       step: call.step,
     };
-    const guideTitle = titleIn(html) ?? path.basename(file);
+    const { guideTitleIn } = await guideReader();
+    const guideTitle = guideTitleIn(html) ?? path.basename(file);
     const stepTitle = withoutUnseen(call.title ?? "");
     const quote = stepTitle ? `${guideTitle} · ${stepTitle}` : guideTitle;
     const digest = digestOf(call.words);
@@ -621,16 +623,20 @@ export function serveGuides({
   });
 }
 
-/** The guide a guest's page declares in its file, when guides are on and it is a local file. */
+/** How large a page is read for a guide's declaration, as large as a page opened from its link may be. */
+const MAX_GUIDE_BYTES = 16 * 1024 * 1024;
+
+/** The guide a guest's page declares in its file, when it is a local file. */
 function guideOf(guest: WebContents): GuideBoot | null {
-  if (!getWorkspaceFeatures().guides) {
-    return null;
-  }
   const file = filePathOf(guest);
   if (!file) {
     return null;
   }
   try {
+    // oxlint-disable-next-line studio/no-sync-file-check -- the size of the file read on the next line, for the same reason
+    if (fs.statSync(file).size > MAX_GUIDE_BYTES) {
+      return null;
+    }
     // oxlint-disable-next-line studio/no-sync-content-read -- the guest has just loaded this file, so its bytes are on disk, and the preload's boot asks synchronously
     return guideDeclaredIn(fs.readFileSync(file, "utf8"));
   } catch {
@@ -665,12 +671,4 @@ function filePathOf(guest: WebContents): string {
   url.search = "";
   url.hash = "";
   return path.resolve(fileURLToPath(url));
-}
-
-/** The title a guide's page gives itself, on one line, with the characters no one sees taken out. */
-function titleIn(html: string): string | undefined {
-  const title = withoutUnseen(/<title>([^<]*)<\/title>/i.exec(html)?.[1] ?? "")
-    .replaceAll(/\s+/g, " ")
-    .trim();
-  return title === "" ? undefined : title;
 }

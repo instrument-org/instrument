@@ -249,7 +249,8 @@ export function sameAddress(a: string, b: string): boolean {
   return a === b || addressKey(a) === addressKey(b);
 }
 
-function addressKey(address: string): string {
+/** What an address names, as one string that is equal for two addresses exactly when `sameAddress` says they name the same thing. */
+export function addressKey(address: string): string {
   const target = targetOfAddress(address);
   if (target?.kind === "path") {
     return `path:${target.path}`;

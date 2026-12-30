@@ -141,8 +141,12 @@ export function useSearchSources({
   const projectNames = new Map(
     shell.projects.map((project) => [project.id, project.name]),
   );
-  const textOfChat = (chat: Chat) =>
-    shownBesideTitle(chat, projectNames).join("\n");
+  const chatTexts = new Map(
+    chats.map((chat) => [
+      chat.id,
+      shownBesideTitle(chat, projectNames).join("\n"),
+    ]),
+  );
 
   const recentUrls = new Set(visited.map((page) => page.url));
   const olderVisits = pagesWithWords.filter(
@@ -169,8 +173,12 @@ export function useSearchSources({
   const keptFolders: { name: string; path: string }[] = [];
   const keptScreens: { address: string; title: string }[] = [];
   const keptPages: OfferedPage[] = [];
-  for (const page of bookmarkPages) {
-    const target = targetOfAddress(page.url);
+  // Read apart from what the words change, so typing reads no address again.
+  const bookmarkTargets = bookmarkPages.map((page) => ({
+    page,
+    target: targetOfAddress(page.url),
+  }));
+  for (const { page, target } of bookmarkTargets) {
     if (target?.kind === "path") {
       if (!listedFiles.has(target.path)) {
         (target.isFolder ? keptFolders : keptFiles).push({
@@ -187,17 +195,16 @@ export function useSearchSources({
       keptPages.push(page);
     }
   }
+  // A results page is listed as the search it made, under Web.
+  const isListedPage = (page: OfferedPage) =>
+    searchedWordsOf(page.url) === undefined && !bookmarkedUrls.has(page.url);
+  const listedRecentPages = recentPages.filter(isListedPage);
   // Bookmarks, then the pages visited.
   const listedPages = [
     ...keptPages.map((page) => ({ isPinned: true, page })),
-    // A results page is listed as the search it made, under Web.
-    ...[...recentPages, ...olderPages]
-      .filter(
-        (page) =>
-          searchedWordsOf(page.url) === undefined &&
-          !bookmarkedUrls.has(page.url),
-      )
-      .map((page) => ({ isPinned: false, page })),
+    ...[...listedRecentPages, ...olderPages.filter(isListedPage)].map(
+      (page) => ({ isPinned: false, page }),
+    ),
   ];
   // What a tab shows, and how it is pinned and used for it.
   const standingOf = (tab: WindowTab) => {
@@ -244,7 +251,7 @@ export function useSearchSources({
         name: row.name,
         open: true,
         row: `group:${row.entry.group}`,
-        ...(chat ? { text: textOfChat(chat) } : {}),
+        ...(chat ? { text: chatTexts.get(chat.id) } : {}),
         pinned:
           row.entry.pinned ||
           (chat ? bookmarkedChats.has(chat.id) : standing.pinned),
@@ -281,7 +288,7 @@ export function useSearchSources({
     .map((chat) => ({
       id: `chat:${chat.id}`,
       name: chat.title,
-      text: textOfChat(chat),
+      text: chatTexts.get(chat.id),
       value: chat,
     }));
   const chatsNamed: NamedOf<"chat">[] = chats
@@ -291,7 +298,7 @@ export function useSearchSources({
       name: chat.title,
       open: openChats.has(chat.id),
       pinned: bookmarkedChats.has(chat.id),
-      text: textOfChat(chat),
+      text: chatTexts.get(chat.id),
       use: usageOf({ at: chat.lastUserMessageAt }, now),
       value: {
         chat,

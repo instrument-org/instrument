@@ -59,9 +59,12 @@ const CHECK_TIMEOUT_MS = 60_000;
 /** How much of a run's last reply the check reads, its end kept. */
 const REPLY_MAX = 1500;
 
-/** How many of the person's messages the check reads, and how much of each and of the schedule's instructions. */
+/** How much of the schedule's instructions the check reads: their end can say what is worth telling. */
+const INSTRUCTIONS_MAX = 6000;
+
+/** How many of the person's messages the check reads, and how much of each. */
 const MESSAGES_READ = 4;
-const ASKED_MAX = 600;
+const MESSAGE_MAX = 600;
 
 /**
  * How a check's answer says the run ended, with the sentence before its last
@@ -149,9 +152,12 @@ export function runCheckInput(messages: SessionMessage.WithParts[]): {
     (message) => message.role === "user" && isTypedByUser(message),
   );
   return {
-    asked: [part?.instructions, ...typed].flatMap((words) =>
-      words === undefined ? [] : [words.slice(0, ASKED_MAX)],
-    ),
+    asked: [
+      ...(part?.instructions === undefined
+        ? []
+        : [part.instructions.slice(0, INSTRUCTIONS_MAX)]),
+      ...typed.map((words) => words.slice(0, MESSAGE_MAX)),
+    ],
     before: lastAssistantTextIn(
       typedAt === -1 ? since : since.slice(0, typedAt),
     ),

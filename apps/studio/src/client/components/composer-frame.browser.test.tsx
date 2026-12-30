@@ -221,6 +221,29 @@ describe("a chip at the head of the composer", () => {
   });
 });
 
+describe("the row of files in the composer", () => {
+  it("goes in the frame the box is emptied, and fades as its last file is taken out", async () => {
+    const frame = (attachments: string | null, emptied: number) => (
+      <ComposerFrame
+        actions={<button type="button">Send</button>}
+        attachments={attachments}
+        emptied={emptied}
+        maxHeight={400}
+      >
+        <div>words</div>
+      </ComposerFrame>
+    );
+    const row = () =>
+      document.querySelector('[data-slot="composer-attachments"]');
+    const screen = await renderInBrowser(frame("plan.md", 0));
+    await screen.rerender(frame(null, 0));
+    expect(row()).not.toBeNull();
+    await screen.rerender(frame("plan.md", 0));
+    await screen.rerender(frame(null, 1));
+    expect(row()).toBeNull();
+  });
+});
+
 describe("an overlay on the composer", () => {
   // A new tab's arrival glint once wrapped the note docked over the box too,
   // because it was placed against the box's host rather than the box.

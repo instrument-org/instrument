@@ -1,3 +1,6 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+
 import { afterEach, expect, it } from "vitest";
 
 import { ChatIdSchema } from "../schemas/chat-id";
@@ -6,9 +9,12 @@ import { StoreId } from "../schemas/store-id";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { writeBaseline, writeMessage } from "../test/helpers/told-history";
 import { writeWorkspaceRecord } from "../test/helpers/workspace-record";
+import { setChatProject } from "./chat/chats";
+import { createProject, updateProject } from "./chat/projects";
 import { saveNote, type WakePart } from "./chat/wake-queue";
 import { ensureChatSession } from "./create-session";
 import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
+import { shellPath } from "./workspace-fs-layout";
 import { workspacePlaces } from "./workspace-places";
 import { STUB_TRASH } from "../test/helpers/stub-trash";
 
@@ -103,4 +109,88 @@ it("leaves the notes off a nudge and off any other wake", async () => {
       })
     ).types,
   ).toEqual(["data-taskEvent"]);
+});
+
+it("tells a scheduled run its project's folder moved, and that the project was deleted, once each", async () => {
+  const { chatId, wake } = await told("run-notes-project");
+  const projects = path.join(workspacePlaces().rootDir, "Moving");
+  const [before, after] = ["Seed order", "Seed order 2027"].map((name) =>
+    path.join(projects, name),
+  ) as [string, string];
+  await fs.mkdir(before, { recursive: true });
+  const project = await createProject({ folder: before, name: "Seed order" });
+  await setChatProject(chatId, project.id);
+
+  const runs: SessionMessage.WithParts[] = [];
+  /** What the model reads of the chat's project on a run that starts now. */
+  const run = async () => {
+    runs.push((await wake(RUN)).message);
+    return SessionMessage.toUIMessages(runs)
+      .at(-1)
+      ?.parts.flatMap((part) => (part.type === "text" ? [part.text] : []))
+      .filter((text) => text.includes("project"));
+  };
+
+  expect(await run()).toEqual([
+    expect.stringContaining(`${shellPath(before)}/`),
+  ]);
+  expect(await run()).toEqual([]);
+  await fs.rename(before, after);
+  await updateProject(project.id, { folder: after });
+  const moved = await run();
+  expect(moved).toEqual([
+    expect.stringContaining(
+      `Before, its folder was \`${shellPath(before)}/\`, which is gone; save nothing there.`,
+    ),
+  ]);
+  expect(moved?.[0]).toContain(`Its folder is \`${shellPath(after)}/\``);
+  expect(await run()).toEqual([]);
+  await updateProject(project.id, { retired: true });
+  await fs.rm(after, { recursive: true });
+  expect(await run()).toEqual([
+    expect.stringContaining(
+      `This chat has no project now: "Seed order" was deleted. Its folder, \`${shellPath(after)}/\`, is gone; save nothing there.`,
+    ),
+  ]);
+  expect(await run()).toEqual([]);
+});
+
+it("claims no more of a project's old folder than is so", async () => {
+  const { chatId, wake } = await told("run-notes-project-kept");
+  const projects = path.join(workspacePlaces().rootDir, "Kept");
+  const [old, drive] = [
+    path.join(projects, "Seeds"),
+    path.join(projects, "Drive", "Seeds"),
+  ];
+  const folders = [old, path.join(projects, "Seeds 2"), drive];
+  for (const folder of folders) {
+    await fs.mkdir(folder, { recursive: true });
+  }
+  const project = await createProject({ folder: old, name: "Seeds" });
+  const other = await createProject({ folder: folders[1], name: "Tools" });
+  await setChatProject(chatId, project.id);
+  const was = async () => {
+    const { message } = await wake(RUN);
+    return message.parts.find((part) => part.type === "data-project")?.data.was;
+  };
+
+  expect(await was()).toBeUndefined();
+  // The person chose another folder, and the old one stays where it was.
+  await updateProject(project.id, { folder: drive });
+  expect(await was()).toEqual({ folder: shellPath(old), name: "Seeds" });
+  expect(await was()).toBeUndefined();
+  // Its drive is not connected, which is not known to be gone.
+  await fs.rm(path.dirname(drive), { recursive: true });
+  await updateProject(project.id, { folder: old, name: "Seed list" });
+  expect(await was()).toEqual({ name: "Seeds" });
+  // Deleted, which leaves its folder on disk.
+  await updateProject(project.id, { retired: true });
+  expect(await was()).toEqual({ folder: shellPath(old), name: "Seed list" });
+  await updateProject(project.id, { retired: false });
+  expect(await was()).toBeUndefined();
+  // Filed elsewhere, then nowhere, by the person.
+  await setChatProject(chatId, other.id);
+  expect(await was()).toBeUndefined();
+  await setChatProject(chatId, null);
+  expect(await was()).toBeUndefined();
 });

@@ -324,7 +324,6 @@ describe("a file open beside a chat", () => {
         value={{
           close: vi.fn(),
           id: "file",
-          isShown: true,
           showPage: vi.fn(),
           step: vi.fn(),
           versionsOf: undefined,

@@ -25,8 +25,7 @@ import {
   type ExceptionEvent,
   formatExceptionEvent,
 } from "@instrument-org/shared/exceptions";
-import { CheckIcon } from "@phosphor-icons/react/Check";
-import { CopyIcon } from "@phosphor-icons/react/Copy";
+import { CopyCheckIcon } from "@/client/components/icons/two-state-icons";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { FileTextIcon } from "@phosphor-icons/react/FileText";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
@@ -281,7 +280,7 @@ function CopyLabelButton({
       size="xs"
       variant={variant}
     >
-      {copied ? <CheckIcon /> : <CopyIcon />}
+      <CopyCheckIcon isCopied={copied} />
       {copied ? "Copied" : label}
     </Button>
   );

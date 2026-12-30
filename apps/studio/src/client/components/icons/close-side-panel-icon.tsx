@@ -17,9 +17,8 @@ export function CloseSidePanelIcon({ className }: { className?: string }) {
       strokeWidth={24}
       viewBox="0 0 256 256"
     >
-      <rect height="160" rx="16" width="192" x="32" y="48" />
-      <path d="M168 48v160" />
-      <path d="M72 128h56M104 104l24 24-24 24" />
+      {/* One path, so a see-through ink is no darker where lines meet. */}
+      <path d="M48 48h160a16 16 0 0 1 16 16v128a16 16 0 0 1-16 16H48a16 16 0 0 1-16-16V64a16 16 0 0 1 16-16ZM168 48v160M72 128h56M104 104l24 24-24 24" />
     </svg>
   );
 }

@@ -58,6 +58,7 @@ it("starts the scheduler, which the window's Run Now starts a run with", async (
     })
   )._unsafeUnwrap();
   await host().internal.schedules.start({
+    closedOn: [],
     cutOff: [],
     deviceId: places.deviceId,
   });

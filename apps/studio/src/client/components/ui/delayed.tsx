@@ -34,3 +34,27 @@ export function Delayed({
   }, [ms]);
   return isShown ? children : placeholder;
 }
+
+/**
+ * Whether a wait has gone on long enough to be marked: a control that is
+ * waiting looks as it did until then, and one whose wait ends sooner never
+ * looks any different.
+ */
+export function useIsLongWait(isWaiting: boolean, ms = LOADER_DELAY_MS) {
+  const [isLong, setIsLong] = useState(false);
+  if (!isWaiting && isLong) {
+    setIsLong(false);
+  }
+  useEffect(() => {
+    if (!isWaiting) {
+      return;
+    }
+    const timeout = window.setTimeout(() => {
+      setIsLong(true);
+    }, ms);
+    return () => {
+      window.clearTimeout(timeout);
+    };
+  }, [isWaiting, ms]);
+  return isWaiting && isLong;
+}

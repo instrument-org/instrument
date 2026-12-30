@@ -1,5 +1,5 @@
 import { renderInBrowser } from "@/tests/render-browser";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { applyBookmarkOpsAtom } from "@/client/bookmarks/store";
@@ -25,8 +25,23 @@ const history = vi.hoisted(() => ({
 
 const ownApps = vi.hoisted(() => ({ list: [] as OwnApp[] }));
 
+// The browser main offers to import from, in a test about the Import row.
+const main = vi.hoisted(() => ({ offer: undefined as unknown }));
+
 vi.mock("@/client/rpc/client", async () => ({
-  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {},
+    {
+      query: (route) =>
+        main.offer === undefined
+          ? undefined
+          : route === "browserImport.offer"
+            ? main.offer
+            : route === "workspace.dismissals.live.list"
+              ? {}
+              : undefined,
+    },
+  ),
 }));
 vi.mock("@/client/hooks/use-browser-history", async (importOriginal) => ({
   ...(await importOriginal<
@@ -38,6 +53,11 @@ vi.mock("./use-own-apps", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-own-apps")>()),
   useOwnApps: () => ownApps.list,
 }));
+
+beforeEach(() => {
+  main.offer = undefined;
+  history.recent = [];
+});
 
 describe("the web start page", () => {
   it("opens a Frequently visited card's menu on a right-click", async () => {
@@ -56,6 +76,24 @@ describe("the web start page", () => {
       )
       .toBeVisible();
     expect(card.dataset.state).toBe("open");
+  });
+
+  it("offers the import close under the No bookmarks panel, above the history", async () => {
+    main.offer = {
+      browser: { iconUrl: null, id: "chrome", name: "Chrome" },
+      profiles: null,
+    };
+    history.frequent = [];
+    history.recent = [GARDEN];
+    await renderInBrowser(<WebStart onOpenPage={vi.fn()} onVisit={vi.fn()} />);
+    const row = page.getByText("Import bookmarks from Chrome");
+    await expect.element(row).toBeVisible();
+    await expect.element(page.getByText("No bookmarks yet")).toBeVisible();
+    const topOf = (text: string) =>
+      page.getByText(text).element().getBoundingClientRect().top;
+    const top = row.element().getBoundingClientRect().top;
+    expect(top).toBeGreaterThan(topOf("No bookmarks yet"));
+    expect(top).toBeLessThan(topOf("Recent pages"));
   });
 
   it("says how to keep a bookmark until there is one, in place of the empty history's lines", async () => {

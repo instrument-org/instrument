@@ -32,7 +32,7 @@ import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { PrinterIcon } from "@phosphor-icons/react/Printer";
-import { StarIcon } from "@phosphor-icons/react/Star";
+import { StarFillIcon } from "@/client/components/icons/two-state-icons";
 
 import { chatHeadActions, useChatActionsFor } from "./chat-actions";
 import { useScheduleInBox } from "./schedule-in-box";
@@ -73,7 +73,10 @@ export function useTabActionsFor(): (
         : [
             {
               icon: (
-                <StarIcon className="size-4" weight={kept ? "fill" : "bold"} />
+                <StarFillIcon
+                  className="size-4"
+                  isFilled={kept !== undefined}
+                />
               ),
               id: "bookmark",
               label: kept ? "Remove from Bookmarks" : "Add to Bookmarks",

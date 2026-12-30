@@ -1,6 +1,5 @@
 import { TooltipProvider } from "@/client/components/ui/tooltip";
 import { renderWithProviders } from "@/tests/render";
-import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { act, fireEvent, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 
@@ -13,11 +12,7 @@ it("shows its check only once the work has finished", async () => {
   });
   renderWithProviders(
     <TooltipProvider>
-      <ConfirmedIconButton
-        icon={CopyIcon}
-        onClick={() => work}
-        tooltip="Copy"
-      />
+      <ConfirmedIconButton onClick={() => work} tooltip="Copy" />
     </TooltipProvider>,
   );
   const button = screen.getByRole("button");

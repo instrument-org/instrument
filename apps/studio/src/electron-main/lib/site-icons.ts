@@ -98,7 +98,7 @@ export interface SiteIcon {
 
 const inFlight = new Map<string, Promise<"failed" | "none" | SiteIcon>>();
 
-/** Page icons that could not be fetched this session, not asked for again. */
+/** Page icons that could not be fetched this session, asked for again only as a page naming one loads again (`isAgain`). */
 const failedPageIcons = new Set<string>();
 
 /**
@@ -163,7 +163,11 @@ const MAX_KEPT_PAGE_ICONS = 200;
  * address each time. Held in memory only; the address is the page's to change.
  */
 export async function pageIconFor(
-  { iconUrl, pageUrl }: { iconUrl: string; pageUrl: string },
+  {
+    iconUrl,
+    isAgain = false,
+    pageUrl,
+  }: { iconUrl: string; isAgain?: boolean; pageUrl: string },
   deps: Deps,
 ): Promise<SiteIcon | undefined> {
   const page = URL.parse(pageUrl);
@@ -174,7 +178,7 @@ export async function pageIconFor(
     !/^https?:$/.test(page.protocol) ||
     !/^https?:$/.test(icon.protocol) ||
     !isSiteIconHost(page.hostname) ||
-    failedPageIcons.has(iconUrl)
+    (failedPageIcons.has(iconUrl) && !isAgain)
   ) {
     return undefined;
   }
@@ -189,6 +193,7 @@ export async function pageIconFor(
     failedPageIcons.add(iconUrl);
     return undefined;
   }
+  failedPageIcons.delete(iconUrl);
   pageIcons.set(iconUrl, fetched);
   for (const oldest of pageIcons.keys()) {
     if (pageIcons.size <= MAX_KEPT_PAGE_ICONS) {

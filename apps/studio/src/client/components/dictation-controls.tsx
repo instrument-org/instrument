@@ -7,6 +7,7 @@ import {
   useOfferedDownload,
 } from "@/client/components/dictation-download";
 import { Button } from "@/client/components/ui/button";
+import { Delayed } from "@/client/components/ui/delayed";
 import { Spinner } from "@/client/components/ui/spinner";
 import { Textarea } from "@/client/components/ui/textarea";
 import {
@@ -75,6 +76,8 @@ function DictationButton({
             aria-label={working ? "Transcribing" : "Done"}
             className={cn(
               box,
+              // Comes in from the microphone's dimmed ink, which it replaces.
+              "animate-in duration-200 fade-in-50 motion-reduce:animate-none",
               "shrink-0 rounded-full bg-foreground/9 p-0 text-foreground not-disabled:hover:bg-foreground/14 not-disabled:active:bg-foreground/18 disabled:opacity-100 dark:bg-foreground/12 dark:not-disabled:hover:bg-foreground/18 dark:not-disabled:active:bg-foreground/22",
               sending && "invisible",
               className,
@@ -88,7 +91,12 @@ function DictationButton({
             {working ? (
               <Spinner className={icon} delay={0} />
             ) : (
-              <CheckIcon className={icon} />
+              <CheckIcon
+                className={cn(
+                  icon,
+                  "animate-in duration-200 zoom-in-60 motion-reduce:animate-none",
+                )}
+              />
             )}
           </Button>
         </TooltipTrigger>
@@ -129,7 +137,13 @@ function DictationButton({
                 variant="ghost-muted"
               >
                 {phase.kind === "starting" ? (
-                  <Spinner className={icon} delay={0} />
+                  // A microphone mostly opens before a spinner says anything.
+                  <Delayed
+                    ms={250}
+                    placeholder={<MicrophoneIcon className={icon} />}
+                  >
+                    <Spinner className={icon} delay={0} />
+                  </Delayed>
                 ) : (
                   <MicrophoneIcon className={icon} />
                 )}

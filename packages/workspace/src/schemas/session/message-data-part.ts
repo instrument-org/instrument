@@ -2760,6 +2760,20 @@ export namespace SessionMessageDataPart {
         name: z.string(),
       })
       .nullable(),
+    /**
+     * What the session was last told of a project since renamed, moved or
+     * deleted, on the first message after it. Absent on one an older build
+     * wrote, and where the user filed the chat elsewhere.
+     */
+    was: z
+      .object({
+        /** Its primary folder then, where that is no longer its folder and its place is on this computer. */
+        folder: z.string().optional(),
+        /** Set where nothing is at `folder` any more. */
+        folderGone: z.literal(true).optional(),
+        name: z.string(),
+      })
+      .optional(),
   });
 
   export type ProjectDataPart = z.output<typeof ProjectDataPartSchema>;

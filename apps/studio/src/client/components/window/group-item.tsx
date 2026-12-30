@@ -22,6 +22,7 @@ import {
   ActiveTabProvider,
   useIsActiveTab,
 } from "@/client/hooks/use-active-tab";
+import { useTypedLoad } from "@/client/hooks/use-typed-load";
 import { useSetAtom } from "jotai";
 import {
   type ReactNode,
@@ -44,7 +45,7 @@ import {
   type OpenAsk,
   pickAskOf,
 } from "./open-ask";
-import { useRowSlots } from "./row-slots";
+import { RowSlotsContext, useRowSlots } from "./row-slots";
 import { PlanSignInBar } from "./plan-sign-in";
 import { SiteSignInBar } from "./site-sign-in";
 import { ConnectBanner } from "./connect-banner";
@@ -59,6 +60,7 @@ import { versionHref } from "./named-path";
 import {
   type GroupTab,
   GroupTabContext,
+  TabStandingContext,
   NewTabBesideContext,
 } from "./group-tab";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
@@ -227,6 +229,16 @@ export function GroupItem({
       browser?.open(url, { group, replacing: up });
     }
   };
+  const typedLoad = useTypedLoad(targetId);
+  /** A site named in the field over this tab, which the field goes on saying while a page there is on its way. */
+  const openTyped = (url: string) => {
+    if (page) {
+      windowTabs.startedOver(up.id);
+      typedLoad.load(page, url);
+    } else {
+      openHere(url);
+    }
+  };
   // Back walks what is up (the page's own history, the screen's trail),
   // then what the tab showed before it. The row's arrows and every step
   // asked of the page take these.
@@ -376,7 +388,7 @@ export function GroupItem({
           : {})}
       >
         <TabLocationRow
-          address={addressOfTab(up)}
+          address={typedLoad.url ?? addressOfTab(up)}
           canGoBack={canGoBack}
           canGoForward={canGoForward}
           {...(location.kind === "file"
@@ -394,7 +406,7 @@ export function GroupItem({
           location={location}
           onBack={goBack}
           onForward={goForward}
-          onSite={openHere}
+          onSite={openTyped}
           onVisit={visitHere}
           {...(versions
             ? { placeNote: <FileVersionsButton {...versions} /> }
@@ -461,9 +473,7 @@ export function GroupItem({
   const groupTab: GroupTab = {
     close: tabWays.close,
     group,
-    hasKeyboard,
     id: up.id,
-    isShown,
     showPage: tabWays.showPage,
     step: tabWays.step,
     versionsOf: chatId,
@@ -495,14 +505,16 @@ export function GroupItem({
   if (up.kind === "page") {
     const filePath = pageFilePath;
     const pageLocation: TabLocation =
-      filePath === undefined
-        ? { kind: "page", url: up.url ?? "" }
-        : {
-            asPage: true,
-            kind: "file",
-            name: shownName(filePath),
-            path: filePath,
-          };
+      typedLoad.url !== undefined
+        ? { isComing: true, kind: "page", url: typedLoad.url }
+        : filePath === undefined
+          ? { kind: "page", url: up.url ?? "" }
+          : {
+              asPage: true,
+              kind: "file",
+              name: shownName(filePath),
+              path: filePath,
+            };
     return (
       <Bare
         anchorRef={anchorRef}
@@ -667,54 +679,54 @@ export function GroupItem({
         />
       )}
       <GroupTabContext key={visitIdOf(up)} value={groupTab}>
-        {/* A plain link no part of the screen answers is followed as the
+        <TabStandingContext value={{ hasKeyboard, isShown }}>
+          <RowSlotsContext value={slots}>
+            {/* A plain link no part of the screen answers is followed as the
             window's surface follows one, asked from this tab. */}
-        <LinkSurface>
-          <WindowContext
-            value={{
-              ...appWindow,
-              openPage: tabWays.openPage,
-              openScreen: tabWays.openScreen,
-              rowField: slots.field,
-              rowMenu: slots.menu,
-              rowReload: slots.reload,
-              rowTail: slots.tail,
-            }}
-          >
-            {/* A chat opens at its end, as it always does, rather than where
+            <LinkSurface>
+              <WindowContext
+                value={{
+                  ...appWindow,
+                  openPage: tabWays.openPage,
+                  openScreen: tabWays.openScreen,
+                }}
+              >
+                {/* A chat opens at its end, as it always does, rather than where
               it was left. */}
-            {/* One shape for every screen, so a tab moving between a chat
+                {/* One shape for every screen, so a tab moving between a chat
               and another screen keeps its page rather than drawing it
               afresh. */}
-            <FileOpenContext value={openPathInWindow && tabWays.openPath}>
-              <PageOpenContext
-                value={openPageInWindow && tabWays.openLinkedPage}
-              >
-                <KeptScrolls
-                  href={up.href}
-                  isKept={!isChat && !isNewChat}
-                  isShown={isShown}
-                  {...(router ? { router } : {})}
-                  tabId={up.id}
-                  visitId={visitIdOf(up)}
-                >
-                  <div
-                    className={
-                      isChat || isNewChat ? "relative h-full" : "contents"
-                    }
+                <FileOpenContext value={openPathInWindow && tabWays.openPath}>
+                  <PageOpenContext
+                    value={openPageInWindow && tabWays.openLinkedPage}
                   >
-                    {/* Out of sight, it waits as a window tab behind the one up
+                    <KeptScrolls
+                      href={up.href}
+                      isKept={!isChat && !isNewChat}
+                      isShown={isShown}
+                      {...(router ? { router } : {})}
+                      tabId={up.id}
+                      visitId={visitIdOf(up)}
+                    >
+                      <div
+                        className={
+                          isChat || isNewChat ? "relative h-full" : "contents"
+                        }
+                      >
+                        {/* Out of sight, it waits as a window tab behind the one up
                       does: what it reads on a clock, it reads when it is back. */}
-                    <ActiveTabProvider isActive={isActive && isShown}>
-                      {content}
-                    </ActiveTabProvider>
-                  </div>
-                </KeptScrolls>
-                {isShown && !isFiles && <TabFileInfo />}
-              </PageOpenContext>
-            </FileOpenContext>
-          </WindowContext>
-        </LinkSurface>
+                        <ActiveTabProvider isActive={isActive && isShown}>
+                          {content}
+                        </ActiveTabProvider>
+                      </div>
+                    </KeptScrolls>
+                    {isShown && !isFiles && <TabFileInfo />}
+                  </PageOpenContext>
+                </FileOpenContext>
+              </WindowContext>
+            </LinkSurface>
+          </RowSlotsContext>
+        </TabStandingContext>
       </GroupTabContext>
     </Bare>
   );

@@ -1,6 +1,6 @@
 import { fileLine } from "@/client/components/toast-leads";
 import { FolderTrail } from "@/client/components/folder-trail";
-import { hasFilesView, showInFolder } from "@/client/lib/show-in-files";
+import { hasFilesView, useOpenInFiles } from "@/client/lib/show-in-files";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { safe } from "@orpc/client";
@@ -25,6 +25,7 @@ export function RevealPath({
   hideIcon?: boolean;
   path: string;
 }) {
+  const openInFiles = useOpenInFiles();
   return (
     <button
       className={cn(
@@ -34,7 +35,7 @@ export function RevealPath({
       )}
       onClick={async () => {
         if (hasFilesView()) {
-          await showInFolder(path, { kind: "folder" });
+          openInFiles(path, { kind: "folder" });
           return;
         }
         const [error] = await safe(

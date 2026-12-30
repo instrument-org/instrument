@@ -48,10 +48,10 @@ export type GuideCall =
   | { op: "steps" };
 
 /** The longest name a page may give a step or a choice. */
-const NAME_MAX = 100;
+export const NAME_MAX = 100;
 
-/** The longest name a page may show a step under. */
-const TITLE_MAX = 120;
+/** The longest name a guide or a step of one is given, in a request and in the note on it. */
+export const TITLE_MAX = 120;
 
 /** The most words a step may ask with. */
 const WORDS_MAX = 100_000;
@@ -194,16 +194,36 @@ export interface GuideProgress {
   steps: Record<string, GuideKept & { choices?: Record<string, GuideKept> }>;
 }
 
-/** The JSON block that makes a page a guide. */
-const DECLARATION =
-  /<script\b[^>]*\bid=["']instrument-page["'][^>]*>([\s\S]*?)<\/script>/i;
+/**
+ * What the JSON block that makes a page a guide holds. Every local page that
+ * loads is read for one on main, so the scan is one pass whatever the page
+ * has: each tag is looked at once, and an unclosed one ends it.
+ */
+function declarationBlock(html: string): string | undefined {
+  const open = /<script\b/gi;
+  for (let found = open.exec(html); found; found = open.exec(html)) {
+    const tagEnd = html.indexOf(">", found.index);
+    if (tagEnd === -1) {
+      return undefined;
+    }
+    const tag = html.slice(found.index, tagEnd);
+    if (/\bid=["']instrument-page["']/i.test(tag)) {
+      const close = /<\/script>/gi;
+      close.lastIndex = tagEnd + 1;
+      const end = close.exec(html);
+      return end ? html.slice(tagEnd + 1, end.index) : undefined;
+    }
+    open.lastIndex = tagEnd + 1;
+  }
+  return undefined;
+}
 
 /**
  * The guide a page's HTML declares, `{"kind": "guide", "id": …}` in its
  * `instrument-page` block, or null.
  */
 export function guideDeclaredIn(html: string): GuideBoot | null {
-  const block = DECLARATION.exec(html)?.[1];
+  const block = declarationBlock(html);
   if (block === undefined) {
     return null;
   }

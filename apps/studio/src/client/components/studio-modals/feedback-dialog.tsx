@@ -75,6 +75,7 @@ import {
   ReportInputSchema,
 } from "@/shared/problem-reports";
 import { Input } from "@/client/components/ui/input";
+import { Fold, TurningCaret } from "@/client/components/ui/fold";
 import {
   buildDescription,
   type Capture,
@@ -108,8 +109,6 @@ import { type ExceptionEvent } from "@instrument-org/shared/exceptions";
 import { type Icon } from "@phosphor-icons/react";
 import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
 import { BugIcon } from "@phosphor-icons/react/Bug";
-import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
-import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { HourglassIcon } from "@phosphor-icons/react/Hourglass";
@@ -1469,7 +1468,6 @@ function ChatReview({ item }: { item: FeedbackItem }) {
 /** A session or the chat's settings under its name, which opens and closes it. */
 function Group({ group }: { group: RecordGroup }) {
   const [open, setOpen] = useState(group.open);
-  const Caret = open ? CaretDownIcon : CaretRightIcon;
   return (
     <div>
       <button
@@ -1483,15 +1481,18 @@ function Group({ group }: { group: RecordGroup }) {
         <span className="min-w-0 truncate text-[13px] font-medium">
           {group.title}
         </span>
-        <Caret className="size-3 shrink-0 text-muted-foreground/70" />
+        <TurningCaret
+          className="size-3 shrink-0 text-muted-foreground/70"
+          isOpen={open}
+        />
       </button>
-      {open && (
+      <Fold isOpen={open}>
         <div className="divide-y divide-border/60">
           {group.items.map((item, index) => (
             <Item item={item} key={index} />
           ))}
         </div>
-      )}
+      </Fold>
     </div>
   );
 }
@@ -1508,7 +1509,6 @@ function Item({ item }: { item: GroupItem }) {
 function StepsLine({ steps }: { steps: readonly RecordRow[] }) {
   const [open, setOpen] = useState(false);
   const failed = steps.filter((step) => step.failed).length;
-  const Caret = open ? CaretDownIcon : CaretRightIcon;
   return (
     <div>
       <button
@@ -1529,15 +1529,18 @@ function StepsLine({ steps }: { steps: readonly RecordRow[] }) {
             </span>
           )}
         </span>
-        <Caret className="size-3 shrink-0 text-muted-foreground/70" />
+        <TurningCaret
+          className="size-3 shrink-0 text-muted-foreground/70"
+          isOpen={open}
+        />
       </button>
-      {open && (
+      <Fold isOpen={open}>
         <div className="rounded-md bg-muted/40">
           {steps.map((step, index) => (
             <RecordLine key={index} row={step} />
           ))}
         </div>
-      )}
+      </Fold>
     </div>
   );
 }
@@ -1545,7 +1548,6 @@ function StepsLine({ steps }: { steps: readonly RecordRow[] }) {
 /** One record: its label and its first line, opening onto its fields. */
 function RecordLine({ row }: { row: RecordRow }) {
   const [open, setOpen] = useState(false);
-  const Caret = open ? CaretDownIcon : CaretRightIcon;
   return (
     <div>
       <button
@@ -1576,9 +1578,14 @@ function RecordLine({ row }: { row: RecordRow }) {
         >
           {row.text}
         </span>
-        <Caret className="size-3 shrink-0 text-muted-foreground/70" />
+        <TurningCaret
+          className="size-3 shrink-0 text-muted-foreground/70"
+          isOpen={open}
+        />
       </button>
-      {open && <FieldList fields={row.fields} />}
+      <Fold isOpen={open}>
+        <FieldList fields={row.fields} />
+      </Fold>
     </div>
   );
 }
@@ -1699,7 +1706,9 @@ function ErrorLine({ event }: { event: ExceptionEvent }) {
         </span>
         <span className="min-w-0 flex-1 truncate">{errorLine(event)}</span>
       </button>
-      {open && <FieldList fields={eventFields(event)} />}
+      <Fold isOpen={open}>
+        <FieldList fields={eventFields(event)} />
+      </Fold>
     </div>
   );
 }
@@ -1707,7 +1716,6 @@ function ErrorLine({ event }: { event: ExceptionEvent }) {
 function LogLine({ content }: { content: string }) {
   const [open, setOpen] = useState(false);
   const lines = content.split("\n").filter(Boolean).length;
-  const Caret = open ? CaretDownIcon : CaretRightIcon;
   return (
     <div className="rounded-xl border border-border">
       <button
@@ -1721,15 +1729,18 @@ function LogLine({ content }: { content: string }) {
         <span className="flex-1">
           The last {lines.toLocaleString(displayLocale)} lines
         </span>
-        <Caret className="size-3.5 text-muted-foreground" />
+        <TurningCaret
+          className="size-3.5 text-muted-foreground"
+          isOpen={open}
+        />
       </button>
-      {open && (
+      <Fold isOpen={open}>
         <div className="border-t border-border">
           <pre className="max-h-72 overflow-auto scroll-fade-y px-4 py-3 font-mono text-[11px] leading-[17px] whitespace-pre-wrap select-text">
             {content}
           </pre>
         </div>
-      )}
+      </Fold>
     </div>
   );
 }

@@ -26,6 +26,7 @@ import { withoutInlineThinking } from "../without-inline-thinking";
 import { type WorkspaceServices } from "../workspace-services";
 import { openAsks } from "./open-asks";
 import { lastAssistantTextIn } from "./reply-excerpt";
+import { whileReplyChecked } from "./reply-under-check";
 
 /** How long the check may take, a notification held until it answers. */
 const CHECK_TIMEOUT_MS = 15_000;
@@ -245,11 +246,11 @@ export async function saveReplyQuestion({
 export function startReplyChecks({ models, tabHost }: WorkspaceServices): void {
   publisher.subscribe("chat.settled", ({ by, id, sessionId }) => {
     if (by === undefined) {
-      void replyQuestion({ id, models, sessionId, tabHost }).catch(
-        (error: unknown) => {
-          report(error, { area: "reply-check" });
-        },
-      );
+      void whileReplyChecked(id, () =>
+        replyQuestion({ id, models, sessionId, tabHost }),
+      ).catch((error: unknown) => {
+        report(error, { area: "reply-check" });
+      });
     }
   });
 }

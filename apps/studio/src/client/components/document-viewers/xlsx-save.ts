@@ -68,6 +68,8 @@ type CellChange = {
   content?: boolean;
   fill?: boolean;
   numberFormat?: boolean;
+  /** The rest of its format: font, borders, alignment. */
+  rest?: boolean;
   row: number;
 };
 
@@ -80,6 +82,8 @@ export type SaveBaseline = {
   defaultStyle: CellStyle;
   original: Uint8Array;
   rebuilt: Workbook;
+  /** `rebuilt` as the bytes it was read from, the shape the viewer hands an edited workbook over in. */
+  rebuiltBytes: Uint8Array;
   /** Where the original's rebuild has cells, by sheet. */
   sites: CellSites;
 };
@@ -132,6 +136,7 @@ export async function readBaseline(
       defaultStyle: defaultStyle(engine, bytes),
       original,
       rebuilt,
+      rebuiltBytes: bytes,
       sites: await cellSites(bytes),
     };
   } finally {
@@ -281,6 +286,141 @@ async function withDocumentProperties(
   return writeArchive(after, written);
 }
 
+// ---------------------------------------------------------------- carrying edits over
+
+/**
+ * The bytes to save for `file` with one edit made to it that was made to
+ * another state of the workbook: what the cells of `after` have that those
+ * of `before` (both as the viewer hands them over) do not. Only cells are
+ * carried: an edit of anything else is `not-cells`, and one to a sheet `file`
+ * doesn't have is `uncarried`. With `onlyUnchanged`, for a file something else wrote, a cell
+ * whose content in `file` isn't what the edit replaced makes the whole edit
+ * `uncarried`, since it may no longer be the cell the person meant.
+ */
+export async function carryEdit(
+  engine: SheetsEngine,
+  file: Uint8Array,
+  {
+    after,
+    before,
+    defaultStyle: fallback,
+    onlyUnchanged,
+  }: {
+    after: Uint8Array;
+    before: Uint8Array;
+    defaultStyle: CellStyle;
+    onlyUnchanged: boolean;
+  },
+): Promise<WorkbookSave | { kind: "not-cells" } | { kind: "uncarried" }> {
+  const [sitesBefore, sitesAfter, target] = await Promise.all([
+    cellSites(before),
+    cellSites(after),
+    readBaseline(engine, file),
+  ]);
+  const books: Workbook[] = [target.rebuilt];
+  const read = (bytes: Uint8Array) => {
+    const book = engine.Workbook.fromBytes(bytes);
+    books.push(book);
+    return book;
+  };
+  try {
+    const was = read(before);
+    const now = read(after);
+    const edited = read(target.rebuiltBytes);
+    was.calculate();
+    now.calculate();
+    if (
+      JSON.stringify(was.sheetNames) !== JSON.stringify(now.sheetNames) ||
+      was.chartsheetCount !== now.chartsheetCount ||
+      JSON.stringify(was.namedRanges) !== JSON.stringify(now.namedRanges)
+    ) {
+      return { kind: "not-cells" };
+    }
+    for (let index = 0; index < was.sheetCount; index++) {
+      const a = was.getSheet(index);
+      const b = now.getSheet(index);
+      try {
+        if (sheetShape(a) !== sheetShape(b)) {
+          return { kind: "not-cells" };
+        }
+        const cells = sheetChanges(
+          a,
+          b,
+          fallback,
+          sitesOf(sitesBefore, sitesAfter, b.name),
+        ).filter(isEdit);
+        if (cells.length === 0) {
+          continue;
+        }
+        const at = edited.sheetNames.indexOf(b.name);
+        if (at === -1) {
+          return { kind: "uncarried" };
+        }
+        const found = target.rebuilt.getSheet(at);
+        const to = edited.getSheet(at);
+        try {
+          for (const cell of cells) {
+            if (onlyUnchanged && !sameContent(a, found, cell)) {
+              return { kind: "uncarried" };
+            }
+            copyCell(b, to, cell, fallback);
+          }
+        } finally {
+          found.free();
+          to.free();
+        }
+      } finally {
+        a.free();
+        b.free();
+      }
+    }
+    return await saveWorkbook(engine, target, edited.saveXlsxBytes());
+  } finally {
+    for (const book of books) {
+      book.free();
+    }
+  }
+}
+
+/** Whether a cell has the same formula in both sheets, or the same value where it has none. */
+function sameContent(a: Worksheet, b: Worksheet, { col, row }: Site) {
+  const one = readCell(a, row, col, {});
+  const other = readCell(b, row, col, {});
+  return (
+    one.formula === other.formula &&
+    (one.formula !== "" || one.value === other.value)
+  );
+}
+
+/** Gives a cell of `to` what `change` says differs of the same cell of `from`. */
+function copyCell(
+  from: Worksheet,
+  to: Worksheet,
+  change: CellChange,
+  fallback: CellStyle,
+) {
+  const { col, row } = change;
+  if (change.content) {
+    const formula = from.getFormulaAt(row, col);
+    if (formula) {
+      to.setFormula(cellName(row, col), formula);
+    } else {
+      to.restoreValueSnapshotAt(row, col, from.getValueSnapshotAt(row, col));
+    }
+  }
+  const style = (from.getCellStyleAt(row, col) ?? fallback) as CellStyle;
+  const { fill, numberFormat, ...rest } = style;
+  if (change.fill || change.numberFormat || change.rest) {
+    to.setCellStyleAt(row, col, {
+      ...(change.fill && { fill: fill ?? { fillType: "none" } }),
+      ...(change.numberFormat && {
+        numberFormat: numberFormat ?? { formatString: "General" },
+      }),
+      ...(change.rest && rest),
+    });
+  }
+}
+
 // ---------------------------------------------------------------- protection
 
 type SheetProtection = { formatCells?: boolean; protected?: boolean };
@@ -340,24 +480,15 @@ function editedProtectedSheet(
       if (!protectionOf(a) && !protectionOf(b)) {
         continue;
       }
-      let differs: boolean;
-      try {
-        differs =
-          sheetShape(a) !== sheetShape(b) ||
-          // A formula's refreshed result is no edit, as in `lockedChange`.
-          sheetChanges(
-            a,
-            b,
-            baseline.defaultStyle,
-            sitesOf(baseline.sites, sites, b.name),
-          ).some((cell) => cell.content || cell.fill || cell.numberFormat);
-      } catch (error) {
-        if (!(error instanceof NeedsRebuild)) {
-          throw error;
-        }
-        differs = true;
-      }
-      if (differs) {
+      if (
+        sheetShape(a) !== sheetShape(b) ||
+        sheetChanges(
+          a,
+          b,
+          baseline.defaultStyle,
+          sitesOf(baseline.sites, sites, b.name),
+        ).some(isEdit)
+      ) {
         return b.name;
       }
     } finally {
@@ -401,6 +532,9 @@ function workbookChanges(
         baseline.defaultStyle,
         sitesOf(baseline.sites, sites, b.name),
       );
+      if (found.some((cell) => cell.rest)) {
+        throw new NeedsRebuild();
+      }
       if (found.length > 0) {
         changes.set(index, found);
       }
@@ -410,6 +544,11 @@ function workbookChanges(
     }
   }
   return changes;
+}
+
+/** Whether a cell differs by an edit: a formula's refreshed result is none. */
+function isEdit(cell: CellChange) {
+  return Boolean(cell.content || cell.fill || cell.numberFormat || cell.rest);
 }
 
 /**
@@ -534,10 +673,10 @@ function sheetChanges(
   for (const { col, row } of sites ?? usedSites(before, after)) {
     const was = readCell(before, row, col, fallback);
     const now = readCell(after, row, col, fallback);
-    if (now.rest !== was.rest) {
-      throw new NeedsRebuild();
-    }
     const change: CellChange = { col, row };
+    if (now.rest !== was.rest) {
+      change.rest = true;
+    }
     if (now.formula !== was.formula) {
       change.content = true;
     } else if (now.value !== was.value) {
@@ -553,7 +692,7 @@ function sheetChanges(
     if (now.numberFormat !== was.numberFormat) {
       change.numberFormat = true;
     }
-    if (change.cache || change.content || change.fill || change.numberFormat) {
+    if (change.cache || isEdit(change)) {
       changes.push(change);
     }
   }

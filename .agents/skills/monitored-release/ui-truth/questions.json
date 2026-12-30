@@ -278,11 +278,11 @@
   {
     "id": 17,
     "question": "How do I import my bookmarks from Chrome?",
-    "answer": "From the browser's start page: its Import from <browser> row (the default browser when it's a Chromium-based one Instrument reads, otherwise Chrome or another installed one), with Import, or a menu of profiles where there are several. Imported bookmarks that aren't on the bar go in a “From <browser>” folder. Its × closes the row on every computer.",
+    "answer": "From the browser's start page: its Import bookmarks from <browser> row (the default browser when it's a Chromium-based one Instrument reads, otherwise Chrome or another installed one), with Import, or a menu of profiles where there are several. Imported bookmarks that aren't on the bar go in a “From <browser>” folder. Its × closes the row on every computer.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/browser-import-row.tsx",
-        "text": "Import from {browser.name}"
+        "text": "Import bookmarks from {browser.name}"
       },
       {
         "file": "apps/studio/src/electron-main/browser-import/bookmark-ops.ts",
@@ -1030,11 +1030,15 @@
   {
     "id": 61,
     "question": "Do my scheduled chats still run if I close all the windows, or quit, or the computer is asleep?",
-    "answer": "With the windows closed, yes, while Keep running is on: Instrument stays behind its menu bar or tray icon, and ⌘Q on a Mac only closes the windows. Not once it is really quit, and not while the computer sleeps, which a schedule never wakes. The latest run missed in the past week starts late, once Instrument is running and awake again; earlier ones are skipped.",
+    "answer": "With the windows closed, yes, while Keep running is on: Instrument stays behind its menu bar or tray icon, and ⌘Q on a Mac only closes the windows. Not once it is really quit, and not while the computer sleeps, which a schedule never wakes. After a sleep with Instrument running, the latest run missed in the past week starts late and earlier ones are skipped. Runs missed while it was quit never start by themselves: when it opens, one message offers to run them (Run Now or Run All), and each chat says which it missed, with Run Now.",
     "readOff": [
       {
         "file": "packages/workspace/src/lib/schedule/scheduler.ts",
         "text": "const CATCH_UP_MS = ms(\"7 days\")"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/missed-runs-toast.tsx",
+        "text": "`${APP_NAME} was closed at their times.`"
       },
       {
         "file": "apps/studio/src/client/components/transcript/schedule-line.tsx",

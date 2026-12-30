@@ -136,6 +136,29 @@ describe("trayView", () => {
     `);
   });
 
+  it("gives each chat the dot it has in the sidebar", () => {
+    const daily = { schedule: schedule("2026-12-07T09:00:00", "daily") };
+    const { sections } = trayView(
+      [
+        chat({ status: "working", title: "At work", unread: true }),
+        chat({ ...daily, status: "waiting", title: "Asking", unread: true }),
+        chat({ ...daily, status: "failed", title: "Failed", unread: true }),
+        chat({ ...daily, status: "idle", title: "Read" }),
+      ],
+      SCHEDULES,
+    );
+    expect(
+      Object.fromEntries(
+        sections.flatMap(({ chats }) => chats.map((c) => [c.title, c.dot])),
+      ),
+    ).toEqual({
+      Asking: "asking",
+      "At work": "unread",
+      Failed: "stopped",
+      Read: undefined,
+    });
+  });
+
   it("caps a section at eight chats and counts the rest", () => {
     const view = trayView(
       Array.from({ length: 11 }, (_, i) =>

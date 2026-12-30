@@ -1,6 +1,6 @@
 import { rpcClient } from "@/client/rpc/client";
-import { fireEvent, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, screen } from "@testing-library/react";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { renderWithProviders } from "../../../tests/render";
 import { BrowserDownloadsButton } from "./browser-downloads";
@@ -159,5 +159,47 @@ describe("a download's right-click menu", () => {
         "Remove from List",
       ]
     `);
+  });
+});
+
+describe("the button's room in the row", () => {
+  it.each([
+    ["eases open for the first download", true],
+    ["is there at once when the list already had one", false],
+  ])("%s", async (_, startsEmpty) => {
+    // jsdom has no Web Animations.
+    const animate = vi.fn();
+    HTMLElement.prototype.animate = animate;
+    onTestFinished(() => {
+      Reflect.deleteProperty(HTMLElement.prototype, "animate");
+    });
+    const { queryKey } =
+      rpcClient.browser.live.downloads.experimental_liveOptions();
+    const { queryClient, rerender } = renderWithProviders(<div />);
+    if (startsEmpty) {
+      queryClient.setQueryData(queryKey, []);
+    }
+    rerender(
+      <BrowserDownloadsButton surfaceRef={{ current: null }} targetId="tab" />,
+    );
+    act(() => {
+      queryClient.setQueryData(queryKey, [
+        {
+          canResume: false,
+          exists: true,
+          filename: "orders.csv",
+          id: "download-1",
+          path: "/Users/sam/Downloads/orders.csv",
+          paused: false,
+          receivedBytes: 1,
+          startedAt: 0,
+          state: "completed",
+          totalBytes: 1,
+          url: "https://example.com/orders.csv",
+        },
+      ]);
+    });
+    await screen.findByRole("button");
+    expect(animate).toHaveBeenCalledTimes(startsEmpty ? 1 : 0);
   });
 });

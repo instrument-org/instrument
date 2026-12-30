@@ -1,12 +1,13 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { type LayoutSnapshot } from "../../schemas/group-layout";
 import { StoreId } from "../../schemas/store-id";
 import { ChatWrites } from "../chat-writes";
 import { sessionOfChat } from "../record-folders";
+import * as sessionLayout from "../session-layout";
 import { workspacePlaces } from "../workspace-places";
 import { ensureChat } from "./chat-records";
 import { leftOpenOf } from "./left-open";
@@ -139,6 +140,26 @@ describe("leftOpenOf", () => {
         title: "Notes",
       },
     ]);
+  });
+
+  // Asked again on every record written, and building the layout reads the
+  // chat's folders and rules.
+  it("builds no layout of the chat's folders for web pages alone", async () => {
+    const chatId = await chatWithLayouts([
+      layoutOf({
+        address: "https://example.com/orders",
+        id: "tab_a",
+        kind: "website",
+        title: "Orders",
+      }),
+    ]);
+    const layout = vi.spyOn(sessionLayout, "sessionLayout");
+    onTestFinished(() => {
+      layout.mockRestore();
+    });
+
+    expect((await leftOpenOf(chatId))?.tabs).toHaveLength(1);
+    expect(layout).not.toHaveBeenCalled();
   });
 
   it("counts a tab on an address two tabs share as up when either was", async () => {

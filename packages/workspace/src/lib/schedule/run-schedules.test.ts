@@ -1,13 +1,16 @@
 import { Temporal } from "temporal-polyfill";
-import { expect, it, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 import { setChatSchedule } from "../chat-settings";
+import { type AgentNews, onAgentNews } from "../agent-news";
+import { chatById } from "../chat/chats";
 import { ChatWrites } from "../chat-writes";
 import { workspacePlaces } from "../workspace-places";
-import { startScheduler } from "./run-schedules";
+import { runScheduledChatNow, startScheduler } from "./run-schedules";
+import { HUNG_MS } from "./scheduler";
 import { onRunsUnderWayChange, runsUnderWay } from "./runs-under-way";
 import { createMockServices } from "../../test/helpers/mock-services";
 import { NO_MODELS } from "../../test/helpers/no-models";
@@ -36,7 +39,8 @@ vi.mock(import("../chat/chats"), async (importOriginal) => {
 
 const DUE = Date.parse("2026-12-07T13:00:00Z");
 
-it("fails where the chats can't be read, and asked again settles once the runs it was given are taken up, so main can let go of them", async () => {
+/** A chat with a schedule whose latest run, for DUE, nothing answered yet. */
+async function chatWithRun() {
   const { deviceId } = workspacePlaces();
   const sessionId = StoreId.newSessionId();
   const chatId = await chatFor(sessionId);
@@ -72,18 +76,31 @@ it("fails where the chats can't be read, and asked again settles once the runs i
       chatId,
     )
   )._unsafeUnwrap();
+  return chatId;
+}
+
+it("fails where the chats can't be read, and asked again settles once the runs it was given are taken up, so main can let go of them, and tells the person of the ones the app closed on", async () => {
+  const { deviceId } = workspacePlaces();
+  const chatId = await chatWithRun();
+  const closedOn = await chatWithRun();
+  const services = createMockServices({
+    models: NO_MODELS,
+    workspace: recordingWorkspace(),
+  });
+  const news: AgentNews[] = [];
+  onAgentNews((each) => {
+    news.push(each);
+  });
   const noted: ReturnType<typeof runsUnderWay>[] = [];
   const stop = onRunsUnderWayChange(() => {
     noted.push(runsUnderWay());
   });
   const start = () =>
     startScheduler({
+      closedOn: [{ chatId: closedOn, due: DUE }],
       cutOff: [{ chatId, due: DUE }],
       deviceId,
-      services: createMockServices({
-        models: NO_MODELS,
-        workspace: recordingWorkspace(),
-      }),
+      services,
     });
 
   chats.fail = new Error("too many open files");
@@ -96,4 +113,44 @@ it("fails where the chats can't be read, and asked again settles once the runs i
 
   stop();
   expect(noted[0]).toEqual([{ chatId, cutOffBefore: true, due: DUE }]);
+
+  await vi.waitFor(async () => {
+    expect((await chatById(services.workspace, closedOn))?.unread).toBe(true);
+  });
+  expect(news).toEqual([
+    { chatId: closedOn, ended: "stalled", type: "scheduledRunEnded" },
+  ]);
+});
+
+it("leaves the chat of a run that hung unread, and tells the person", async () => {
+  const chatId = await chatWithRun();
+  const services = createMockServices({
+    models: NO_MODELS,
+    workspace: recordingWorkspace(),
+  });
+  const news: AgentNews[] = [];
+  onAgentNews((each) => {
+    if ("chatId" in each && each.chatId === chatId) {
+      news.push(each);
+    }
+  });
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  await startScheduler({
+    closedOn: [],
+    cutOff: [],
+    deviceId: workspacePlaces().deviceId,
+    services,
+  });
+  expect(await runScheduledChatNow(chatId)).toBe(true);
+  await vi.advanceTimersByTimeAsync(HUNG_MS + 2 * 60_000);
+
+  await vi.waitFor(async () => {
+    expect((await chatById(services.workspace, chatId))?.unread).toBe(true);
+  });
+  expect(news).toEqual([
+    { chatId, ended: "stalled", type: "scheduledRunEnded" },
+  ]);
 });

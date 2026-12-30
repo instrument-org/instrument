@@ -19,6 +19,7 @@ import {
   keepsOffScreen,
   showHeldWindows,
 } from "@/electron-main/windows/on-screen";
+import { type ChatNeed } from "@/shared/chat-need";
 import { OS_CONVENTIONS, osOf } from "@/shared/os-conventions";
 import { APP_FLAVOR, APP_NAME } from "@instrument-org/shared";
 import { type TrayChat } from "@instrument-org/workspace/chats";
@@ -48,6 +49,7 @@ import workingWhite2x from "../../../resources/menu-bar/working-white@2x.png?ass
 import { createDockIcon } from "./dock-icon";
 import { keepsRunning, onMayRunInBackgroundChange } from "./keeps-running";
 import { createMenuAhead } from "./menu-ahead";
+import { menuDot } from "./menu-dot";
 import { trayGuidOf } from "./tray-guid";
 import { trayHostPresent, watchTrayHost } from "./tray-host";
 import {
@@ -142,6 +144,11 @@ function heading(label: string): MenuItemConstructorOptions {
     : { enabled: false, label };
 }
 
+/** A row's dot, or the clear image that lines a row without one up with it, in the menu's theme. */
+function dotFor(need: ChatNeed | undefined): NativeImage {
+  return menuDot(need, nativeTheme.shouldUseDarkColors);
+}
+
 function sectionRows(section: TraySection): MenuItemConstructorOptions[] {
   return [
     heading(section.label),
@@ -159,6 +166,7 @@ function sectionRows(section: TraySection): MenuItemConstructorOptions[] {
             ? `${chat.title} · ${chat.line}`
             : chat.title,
         ...(IS_MAC && chat.line !== undefined && { sublabel: chat.line }),
+        ...(chat.dot && { icon: dotFor(chat.dot) }),
       }),
     ),
     ...(section.label === "Scheduled"
@@ -184,7 +192,7 @@ function sectionRows(section: TraySection): MenuItemConstructorOptions[] {
 }
 
 function buildMenu(sections: TraySection[]): Menu {
-  return Menu.buildFromTemplate([
+  const rows: MenuItemConstructorOptions[] = [
     ...(sections.length > 0
       ? [...sections.flatMap(sectionRows), { type: "separator" } as const]
       : []),
@@ -215,7 +223,17 @@ function buildMenu(sections: TraySection[]): Menu {
       },
       label: `Quit ${APP_NAME}`,
     },
-  ]);
+  ];
+  const hasDots = sections.some(({ chats: listed }) =>
+    listed.some(({ dot }) => dot !== undefined),
+  );
+  return Menu.buildFromTemplate(
+    hasDots
+      ? rows.map((row) =>
+          row.type === undefined ? { icon: dotFor(undefined), ...row } : row,
+        )
+      : rows,
+  );
 }
 
 /**
@@ -260,16 +278,17 @@ const menuAhead = createMenuAhead({
     return {
       build: () => buildMenu(sections),
       // Off the Mac only a scheduled chat's row has its line (`sectionRows`).
-      shows: JSON.stringify(
+      shows: JSON.stringify([
+        nativeTheme.shouldUseDarkColors,
         sections.map((each) => ({
           ...each,
-          chats: each.chats.map(({ id, line, title }) =>
+          chats: each.chats.map(({ dot, id, line, title }) =>
             IS_MAC || each.label === "Scheduled"
-              ? { id, line, title }
-              : { id, title },
+              ? { dot, id, line, title }
+              : { dot, id, title },
           ),
         })),
-      ),
+      ]),
     };
   },
   set: (menu) => {

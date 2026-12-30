@@ -142,6 +142,7 @@ import { useSendContexts } from "./use-send-contexts";
 import { useScreenWays } from "./use-screen-ways";
 import { useShellWays, useSidebarWays } from "./use-shell-ways";
 import { NewProjectDialog, type NewProject } from "./new-project-dialog";
+import { MissedRunsToast } from "./missed-runs-toast";
 import { UpdateCheckToast } from "./update-check-toast";
 
 /** How long a window may take to open before it shows that it is still opening. */
@@ -761,6 +762,7 @@ export function WindowShell({
                   isNewChatTab(windowTabs.active)
                 }
               />
+              <MissedRunsToast />
               <SidebarHiddenHint />
               <UpdateCheckToast />
               <BookmarkAllTabs

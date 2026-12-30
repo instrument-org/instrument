@@ -4,8 +4,8 @@ import { type ChatId } from "@instrument-org/workspace/schemas";
 import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
 import { powerMonitor } from "electron";
 import ms from "ms";
+import { isEqual, unique } from "radashi";
 
-import { notifyRunStopped } from "../lib/agent-completion-notifications";
 import { captureServerException } from "../lib/capture-server-exception";
 import { type KnownFacts } from "../lib/agent-facts";
 import { createScopedLogger } from "../lib/electron-logger";
@@ -15,6 +15,10 @@ import {
   hostClientNow,
   isWorkspaceNotStarted,
 } from "../lib/workspace-host-client";
+import {
+  readScheduledRunsUnderWay,
+  writeScheduledRunsUnderWay,
+} from "../stores/workspace/state";
 import { noteScheduledForIntros } from "../lib/upgrade-intros";
 import { noteScheduledChats } from "../tray/keeps-running";
 import { listChatFromPhone } from "../windows/app-window";
@@ -66,27 +70,43 @@ const FACTS_WAIT_MS = ms("1 second");
 /** Runs a run of the host process that ended had under way, by chat, for the next run's scheduler to take up. */
 const cutOff = new Map<ChatId, RunUnderWay>();
 
+/** The runs under way as the app last closed, by a quit or a crash, until a scheduler has told the person of them. */
+let closedOn: RunUnderWay[] = [];
+
 /**
  * Starts this computer's scheduled chats in each run of the workspace's
  * host process, and answers the reader of what the workspace says of them:
  * it has the scheduler of the host's next run take up a run the last one
- * ended with; tells the person of a run that could not start, or that
- * stopped short and is nudged no more; lists the chat of a run that ended
- * waiting on them in the sidebar; and notes whether the workspace has a
- * scheduled chat or a scheduled run under way, which the app runs in the
- * background for (`noteScheduledChats`). Tells the scheduler when the
- * computer wakes.
+ * ended with; keeps the runs under way for the next launch, whose first
+ * scheduler tells the person of those the app closed on and takes up none;
+ * lists the chat of a run that ended waiting on them in the sidebar; and
+ * notes whether the workspace has a scheduled chat or a scheduled run under
+ * way, which the app runs in the background for (`noteScheduledChats`).
+ * Tells the scheduler when the computer wakes.
  */
 export function startSchedules({
   deviceId,
-  revealChat,
 }: {
   deviceId: DeviceId;
-  revealChat: (id: ChatId) => void;
 }): AgentReader {
   here = deviceId;
   let anyScheduled: boolean | undefined;
   let last: KnownFacts["schedules"] = { any: "not read", underWay: [] };
+  closedOn = readScheduledRunsUnderWay();
+  let kept = closedOn;
+
+  /** Keeps every run the app would close on now, for the next launch to tell of. */
+  const keepUnderWay = () => {
+    // A run the host process ended with is among the last facts too.
+    const runs = unique(
+      [...closedOn, ...cutOff.values(), ...last.underWay],
+      ({ chatId }) => chatId,
+    ).map(({ chatId, due }) => ({ chatId, ...(due !== undefined && { due }) }));
+    if (!isEqual(runs, kept)) {
+      kept = runs;
+      writeScheduledRunsUnderWay(runs);
+    }
+  };
 
   const noteScheduled = () => {
     // A one-off has no run to come from the moment its only one starts, and
@@ -107,7 +127,11 @@ export function startSchedules({
   const startScheduler = async (host: HostClient, isAgain = false) => {
     const takenUp = [...cutOff.values()];
     try {
-      await host.internal.schedules.start({ cutOff: takenUp, deviceId });
+      await host.internal.schedules.start({
+        closedOn,
+        cutOff: takenUp,
+        deviceId,
+      });
     } catch (error) {
       // Where the run ended under it, the next run's opening starts its own.
       if (!isWorkspaceNotStarted(error)) {
@@ -124,6 +148,8 @@ export function startSchedules({
     for (const { chatId } of takenUp) {
       cutOff.delete(chatId);
     }
+    closedOn = [];
+    keepUnderWay();
     // No facts follow for one it did not take up, as where its chat is gone.
     if (takenUp.length > 0) {
       setTimeout(noteScheduled, FACTS_WAIT_MS).unref();
@@ -141,17 +167,12 @@ export function startSchedules({
     },
     facts: ({ schedules }) => {
       last = schedules;
+      keepUnderWay();
       noteScheduled();
     },
     news: (news) => {
-      if (news.type !== "scheduledRunEnded") {
-        return;
-      }
-      const { chatId, ended } = news;
-      if (ended === "waiting") {
-        listChatFromPhone(chatId);
-      } else {
-        void notifyRunStopped({ ended, id: chatId, revealChat });
+      if (news.type === "scheduledRunEnded" && news.ended === "waiting") {
+        listChatFromPhone(news.chatId);
       }
     },
     opened: (host) => {

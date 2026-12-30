@@ -8,16 +8,15 @@ export function SystemThemeIcon({ className }: { className?: string }) {
     <svg
       aria-hidden
       className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth={24}
+      fill="currentColor"
       viewBox="0 0 256 256"
     >
-      <rect height="144" rx="16" width="192" x="32" y="48" />
-      <path d="M96 224h64" />
-      <path d="M216 56V184H40Z" fill="currentColor" stroke="none" />
+      {/* The screen as one outline with its light half cut out, so a
+          see-through ink is no darker where its frame meets its dark half. */}
+      <path
+        d="M48 36h160a28 28 0 0 1 28 28v112a28 28 0 0 1-28 28H48a28 28 0 0 1-28-28V64a28 28 0 0 1 28-28ZM48 60a4 4 0 0 0-4 4v112a4 4 0 0 0 2.13 3.54L210.5 60ZM96 212h64a12 12 0 0 1 0 24H96a12 12 0 0 1 0-24Z"
+        fillRule="evenodd"
+      />
     </svg>
   );
 }

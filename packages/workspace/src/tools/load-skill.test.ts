@@ -18,12 +18,9 @@ import { StoreId } from "../schemas/store-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { stuckFile } from "../test/helpers/stuck-file";
-import { createMockServices } from "../test/helpers/mock-services";
 import { runTool } from "../test/helpers/run-tool";
-import { type PreferenceReads } from "../lib/settings/preference-reads";
 import { LoadSkill } from "./load-skill";
 import { usePlaces } from "../test/helpers/use-places";
-import { PERSON_NOT_READ } from "../test/helpers/person-allows";
 
 vi.mock(import("../lib/skill-environments"));
 
@@ -241,40 +238,6 @@ describe("LoadSkill", () => {
         "suggestions": [],
       }
     `);
-  });
-
-  it("lists and loads a skill tied to a Developer flag only while the flag is on", async () => {
-    await createSkill({ name: "existing-skill" });
-    await createSkill({ name: "guide-page" });
-    const args = baseExecuteArgs();
-    let preferences: PreferenceReads = PERSON_NOT_READ;
-    const catalog = async () => {
-      const { buildAvailableSkillsContext } =
-        await import("../model-text/context/available-skills-context");
-      return buildAvailableSkillsContext(preferences);
-    };
-    const loadGuidePage = () =>
-      runTool(
-        LoadSkill,
-        { ...args, input: { explanation: "loading", name: "guide-page" } },
-        createMockServices({ preferences }),
-      );
-
-    expect(await catalog()).not.toContain("guide-page");
-    expect((await loadGuidePage())._unsafeUnwrap()).toMatchObject({
-      available: [{ name: "instrument:existing-skill" }],
-      state: "not-found",
-    });
-
-    preferences = {
-      ...PERSON_NOT_READ,
-      isFeatureOn: (feature) => feature === "guides",
-    };
-    expect(await catalog()).toContain(`name="instrument:guide-page"`);
-    expect((await loadGuidePage())._unsafeUnwrap()).toMatchObject({
-      skillName: "guide-page",
-      state: "success",
-    });
   });
 
   it("lists and loads no skill meant for agents outside the app, bundled or in another agent's folder", async () => {

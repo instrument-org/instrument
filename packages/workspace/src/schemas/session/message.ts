@@ -763,6 +763,11 @@ export namespace SessionMessage {
       let parts = [...filteredParts];
 
       if (message.role === "user") {
+        const isFromPerson = !message.parts.some(
+          (part) =>
+            part.type === "data-fromChat" ||
+            part.type === "data-startedFromChat",
+        );
         // Skill mentions are stored in their `[$name](skill:name)` wire form so
         // the transcript can render them as chips; the model should read them as
         // the `/name` the user typed, or it quotes the wire form back verbatim.
@@ -783,6 +788,12 @@ export namespace SessionMessage {
           part.type === "text"
             ? {
                 ...part,
+                ...(isFromPerson && {
+                  providerMetadata: {
+                    ...part.providerMetadata,
+                    ...FROM_PERSON,
+                  },
+                }),
                 text: splitPastedText(part.text)
                   .map((segment) =>
                     segment.type === "pasted"
@@ -912,6 +923,14 @@ export namespace SessionMessage {
     });
   }
 }
+
+/**
+ * Marks words the person wrote, which a Claude account's Claude Code passes
+ * on as theirs when they arrive while it works (`isFromPerson` in the
+ * gateway). Every other provider sends the message as the user's and leaves
+ * the mark out.
+ */
+const FROM_PERSON = { instrument: { fromPerson: true } };
 
 /** A note held for the next user turn, with the part it came from. */
 type Carried = { part: SessionMessagePart.DataPart; text: string };

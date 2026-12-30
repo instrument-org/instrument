@@ -27,7 +27,7 @@ It opens nothing. The sandbox and the folder rules hold the script as they hold 
 ## What it costs
 
 - A script saved in a project that calls `agent-browser` or `instrument` is refused there, with what to do.
-- On a Mac with no newer one installed, `bash` is Apple's 3.2, as it is in the person's own terminal, so a script using associative arrays that just-bash ran fails there.
+- On a Mac with no newer one installed, `bash` is Apple's 3.2, as it is in the person's own terminal, so a script using associative arrays that just-bash ran prints an error there, and unless it has `set -e` it can carry on with wrong names: every word used as a key is one slot, and a rename script gives several files one name. `mapfile` leaves its list empty the same way. The tools are Apple's too, so `stat -c` and `date -d` print an error and nothing else, which arithmetic reads as 0, and a script that deletes by age finds every file old. The agent is told to write a script it saves in the person's folders for the computer's own shell and tools (`savedScriptText`).
 - On Windows every script stays in just-bash.
 
 ## What would change it

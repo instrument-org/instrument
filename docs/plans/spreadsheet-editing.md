@@ -27,8 +27,8 @@ react-xlsx's main branch adds `saveCellChanges` (`cell-package.ts`, behind `save
 ## What gets built
 
 1. **Engine.** Move to a react-xlsx with the cell patch: the first npm release that carries it, else the patch carried in Studio against the released version until one does.
-2. **Editing.** The viewer takes edits to values, formulas, fills and number formats. An edit only the full rebuild can save is refused when the file holds a part the rebuild drops (the table above), and allowed otherwise.
-3. **Saving.** Edits save on their own, as the Markdown, code, CSV and Excalidraw editors do: no ⌘S, no unsaved state to lose on close. Before the first save of a file, its original is kept where Undo can bring it back ([undo what can come back](../principles/undo-what-can-come-back.md)). A save is refused when the file changed on disk since it was read, and the viewer reloads it.
+2. **Editing.** The viewer takes edits to values, formulas, fills and number formats. An edit only the full rebuild can save is undone, with a toast saying why, when the file holds a part the rebuild drops (the table above), and allowed otherwise; the edits before and after it are saved (`xlsx-edit-session.ts`).
+3. **Saving.** Edits save on their own, as the Markdown, code, CSV and Excalidraw editors do: no ⌘S, no unsaved state to lose on close. Before the first save of a file, its original is kept where Undo can bring it back ([undo what can come back](../principles/undo-what-can-come-back.md)). When the file changed on disk since it was read, the edits not yet saved are made to what is there now, all but those to a cell that changed too, and the viewer reloads it.
 4. **Formats.** `.xlsx` only. `.xlsm` (macros) and `.xls` and `.xlsb` (rewritten as another format) stay read-only.
 
 ## Checks

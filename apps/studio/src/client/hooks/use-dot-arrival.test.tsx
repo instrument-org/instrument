@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useDotArrival } from "./use-dot-arrival";
 
-const animate = vi.hoisted(() => vi.fn(() => ({ complete: vi.fn() })));
+const animate = vi.hoisted(() => vi.fn(() => ({ stop: vi.fn() })));
 vi.mock("motion/react", () => ({ animate }));
 
 function Dot({ shown }: { shown: boolean }) {

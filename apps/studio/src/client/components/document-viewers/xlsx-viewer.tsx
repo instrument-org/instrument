@@ -4,7 +4,7 @@ import { SaveFailedPill } from "@/client/components/save-failed-pill";
 import { useMarkUpdated } from "@/client/components/updated-note";
 import { displayLocale } from "@/client/lib/display-locale";
 import { registerFileFlush } from "@/client/lib/file-flush";
-import { usePullOnDiskChange } from "@/client/lib/live-file";
+import { type SaveStatus, usePullOnDiskChange } from "@/client/lib/live-file";
 import { logger } from "@/client/lib/logger";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
@@ -14,9 +14,8 @@ import {
   XlsxViewerProvider,
   XlsxViewer as XlsxWorkbookViewer,
 } from "@extend-ai/react-xlsx";
-import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { useQuery } from "@tanstack/react-query";
-import { list } from "radashi";
+import { list, sleep } from "radashi";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { FileLoading } from "../file-loading";
@@ -34,7 +33,7 @@ import {
   bytesVersion,
   createXlsxEditSession,
   type XlsxEditSession,
-  type XlsxSaveState,
+  type XlsxRefusal,
 } from "./xlsx-edit-session";
 import { withRelativeTargets } from "./xlsx-package";
 
@@ -81,11 +80,7 @@ export function XlsxViewer({
   // or the engine drops the charts, images, comments and tables they name.
   const { data, error } = useQuery({
     queryFn: async () => {
-      const response = await fetch(url, { cache: "no-store" });
-      if (!response.ok) {
-        throw new Error(`Failed to load file: ${response.statusText}`);
-      }
-      const original = new Uint8Array(await response.arrayBuffer());
+      const original = await fetchBytes(url);
       const bytes = await withRelativeTargets(original);
       return {
         file: bytes.slice().buffer,
@@ -140,10 +135,11 @@ export function XlsxViewer({
         edits && readOnly === undefined
           ? {
               hostPath,
-              onChangedOnDisk: () => {
+              onReopen: () => {
                 setReads((count) => count + 1);
               },
               original: data.original,
+              readDisk: () => fetchBytes(url),
               version: data.version,
             }
           : undefined
@@ -180,8 +176,9 @@ function XlsxWorkbook({
   /** Where the workbook is edited in place: the file it saves to, as it was opened. */
   editing?: {
     hostPath: string;
-    onChangedOnDisk: () => void;
+    onReopen: () => void;
     original: Uint8Array;
+    readDisk: () => Promise<Uint8Array>;
     version: string;
   };
   file: ArrayBuffer;
@@ -203,9 +200,9 @@ function XlsxWorkbook({
     readOnly: editing === undefined,
   });
 
-  const saving = useXlsxSaves(controller, editing);
-
   const [grid, setGrid] = useState<HTMLDivElement | null>(null);
+
+  const saving = useXlsxSaves(controller, editing, grid);
 
   // The grid is a canvas and the selected range lives in the controller, so the
   // browser has nothing to copy and Chromium's menu offers nothing. The library
@@ -361,22 +358,9 @@ function XlsxWorkbook({
             showDefaultToolbar={false}
           />
         )}
-        {saving.state.status === "error" && (
+        {saving.status === "error" && (
           <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center">
             <SaveFailedPill onRetry={saving.retry} />
-          </div>
-        )}
-        {(saving.state.status === "refused" ||
-          saving.state.status === "protected") && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center">
-            <ChangeNotSavedPill onUndo={controller.undo}>
-              {saving.state.status === "refused"
-                ? `Saving this change would remove ${new Intl.ListFormat(
-                    displayLocale,
-                    { type: "conjunction" },
-                  ).format(saving.state.loses)} from the workbook.`
-                : `“${saving.state.sheet}” is protected, so this change can’t be saved.`}
-            </ChangeNotSavedPill>
           </div>
         )}
       </div>
@@ -421,27 +405,58 @@ function useXlsxSaves(
     | undefined
     | {
         hostPath: string;
-        onChangedOnDisk: () => void;
+        onReopen: () => void;
         original: Uint8Array;
+        readDisk: () => Promise<Uint8Array>;
         version: string;
       },
+  grid: HTMLDivElement | null,
 ) {
-  const [state, setState] = useState<XlsxSaveState>({ status: "saved" });
+  const [status, setStatus] = useState<SaveStatus>("saved");
   const [session, setSession] = useState<null | XlsxEditSession>(null);
   const markUpdated = useMarkUpdated();
   const readEdited = useEffectEvent(() => controller.getXlsxBytes());
+  const undo = useEffectEvent(() => {
+    if (!controller.canUndo) {
+      return false;
+    }
+    controller.undo();
+    return true;
+  });
+  const { revision } = controller;
+  const seen = useRef(revision);
+  const isReported = useEffectEvent(() => revision === seen.current);
+  // A cell's editor closes in the render that has what was typed, a moment
+  // before the effect below reports it as an edit.
+  const whenIdle = useEffectEvent(async () => {
+    do {
+      await whenNoCellIsEdited(grid);
+      await sleep(0);
+    } while (!isReported());
+  });
   const start = useEffectEvent(() => {
     if (!editing) {
       return;
     }
     const next = createXlsxEditSession({
       hostPath: editing.hostPath,
-      onChangedOnDisk: () => {
-        markUpdated();
-        editing.onChangedOnDisk();
+      onRefused: (refusals) => {
+        toast.warning(
+          refusals.length === 1 ? "Change undone" : "Changes undone",
+          {
+            description: [...new Set(refusals.map(refusalSentence))].join(" "),
+            line: fileLine({ path: editing.hostPath }),
+          },
+        );
+      },
+      onReopen: ({ changedOnDisk }) => {
+        if (changedOnDisk) {
+          markUpdated();
+        }
+        editing.onReopen();
       },
       onState: (saveState) => {
-        setState(saveState);
+        setStatus(saveState.status);
         if (saveState.status === "error") {
           toast.error("Couldn’t save your changes", {
             line: fileLine({ path: editing.hostPath }),
@@ -449,8 +464,11 @@ function useXlsxSaves(
         }
       },
       original: editing.original,
+      readDisk: editing.readDisk,
       readEdited,
+      undo,
       version: editing.version,
+      whenIdle,
     });
     setSession(next);
     const unregister = registerFileFlush(editing.hostPath, next.flush);
@@ -468,8 +486,6 @@ function useXlsxSaves(
     enabled: session !== null,
   });
 
-  const { revision } = controller;
-  const seen = useRef(revision);
   useEffect(() => {
     if (revision !== seen.current) {
       seen.current = revision;
@@ -481,39 +497,56 @@ function useXlsxSaves(
     retry: () => {
       session?.retrySave();
     },
-    state,
+    status,
   };
 }
 
+/** Why a change was taken back out of the workbook, for the person who made it. */
+function refusalSentence(refusal: XlsxRefusal) {
+  switch (refusal.kind) {
+    case "protected": {
+      return `“${refusal.sheet}” is protected, so this change can’t be saved.`;
+    }
+    case "refused": {
+      return `Saving this change would remove ${new Intl.ListFormat(
+        displayLocale,
+        { type: "conjunction" },
+      ).format(refusal.loses)} from the workbook.`;
+    }
+    case "uncarried": {
+      return "The file changed before this change could be saved.";
+    }
+  }
+}
+
 /**
- * The last edit can't be saved: the whole workbook written again would lose
- * what the save leaves out, or the sheet is protected against it. Stays at
- * the foot of the grid until the edit is undone, since every save after it
- * would meet the same.
+ * Settles once no cell of the grid has its editor open: undoing or opening
+ * the workbook again would throw away what is typed in it.
  */
-function ChangeNotSavedPill({
-  children,
-  onUndo,
-}: {
-  children: string;
-  onUndo: () => void;
-}) {
-  return (
-    <div
-      className="pointer-events-auto flex items-center gap-2 rounded-full bg-popover py-1 pr-1 pl-3 text-xs font-medium text-foreground shadow-float-md"
-      role="alert"
-    >
-      <WarningCircleIcon className="size-3.5 shrink-0 text-destructive" />
-      {children}
-      <button
-        className="rounded-full bg-secondary px-2.5 py-1 text-secondary-foreground hover:bg-muted dark:bg-gray-800 dark:hover:bg-gray-700"
-        onClick={onUndo}
-        type="button"
-      >
-        Undo
-      </button>
-    </div>
-  );
+function whenNoCellIsEdited(grid: HTMLDivElement | null) {
+  const isEditing = () =>
+    Boolean(grid?.isConnected && grid.querySelector("[data-xlsx-cell-editor]"));
+  return new Promise<void>((resolve) => {
+    if (!grid || !isEditing()) {
+      resolve();
+      return;
+    }
+    const observer = new MutationObserver(() => {
+      if (!isEditing()) {
+        observer.disconnect();
+        resolve();
+      }
+    });
+    observer.observe(grid, { childList: true, subtree: true });
+  });
+}
+
+async function fetchBytes(url: string) {
+  const response = await fetch(url, { cache: "no-store" });
+  if (!response.ok) {
+    throw new Error(`Failed to load file: ${response.statusText}`);
+  }
+  return new Uint8Array(await response.arrayBuffer());
 }
 
 /** A cell's name as a spreadsheet writes it: column letters, then the 1-based row. */

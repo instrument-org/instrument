@@ -1,6 +1,6 @@
 # Guides
 
-A guide is a local HTML page that declares itself one and works with the app: a step's button writes the step's request into the box of a chat beside the guide, for the person to read, change and send, and the page shows where each step stands. It stays a plain file: without the app (a browser, another computer without Instrument), its own script falls back to copying each step's words. Guides are behind the Developer flag Guides (`features.guides`), off by default. So is the skill that writes them, `guide-page`: while the flag is off a new session's skill catalog leaves it out and `load_skill` does not find it (`skill-features.ts` in the workspace package, told the flags through `isFeatureOn`). A session keeps the catalog it began with, so turning the flag on reaches new sessions.
+A guide is a local HTML page that declares itself one and works with the app: a step's button writes the step's request into the box of a chat beside the guide, for the person to read, change and send, and the page shows where each step stands. It stays a plain file: without the app (a browser, another computer without Instrument), its own script falls back to copying each step's words. The bundled `guide-page` skill writes them.
 
 ## The declaration
 
@@ -12,7 +12,7 @@ A page is a guide when its file has an `instrument-page` block saying so:
 </script>
 ```
 
-Main reads the block from the file on disk (`guideDeclaredIn`, `shared/guides.ts`), never from the page, so a page cannot claim to be a guide its file does not say. The `id` names the guide's progress and stays the same across versions of the file.
+Main reads the block from the file on disk (`guideDeclaredIn`, `shared/guides.ts`), never from the page, so a page cannot claim to be a guide its file does not say. Every local page a tab loads is read for one, in one pass, up to 16 MB, the most a page opened from its link may be. The `id` names the guide's progress and stays the same across versions of the file.
 
 ## The object
 
@@ -32,7 +32,7 @@ A link in a guide is an ordinary link: main keeps the guide in its tab (`keepInI
 
 ## The request
 
-A request is the step's name quoted over its words (`requestText`): one leading quote, "<the guide's title> · <the step's title>", which the box and the sent message draw as the quote card any quoted text gets. The title is read from the file's `<title>` on disk.
+A request is the step's name quoted over its words (`requestText`): one leading quote, "<the guide's title> · <the step's title>", which the box and the sent message draw as the quote card any quoted text gets. The title is read from the file's `<title>` on disk, as a browser's tab shows it, and is at most 120 characters.
 
 The guide wrote these words, not the person, so the characters a person cannot see but a model reads are taken out of the title, the step's name and its words before they reach the box (`withoutUnseen`, `@instrument-org/shared`, as for a `new` link's words in [deep-links.md](deep-links.md)): every format character (zero-width spaces and joiners, direction marks, the byte-order mark, the tag block), the variation selectors, the combining grapheme joiner and the Hangul fillers. Emoji keep what they are made with (the joiner between two emoji, one emoji or text selector after a character that can be an emoji, the three tag flags), and the joiner and non-joiner stay after a letter of a script spelled with them, as Persian and the Indian scripts are. The same goes for the guide's title, the step ids and the step names in the note below.
 
@@ -51,7 +51,9 @@ Main then waits for the draft to open with the quote, since the window writes dr
 
 A message sent from a draft a guide's request is in carries a note for the agent (`data-guideStep`, `guide-step-model-text.ts` in the workspace package): the guide's title and `file://` address, which step the request was, and every step with its link, the address with `#step-<id>`. It lets the agent end a reply with a link back to a step, usually the next one once this step's work is done, or this one or an earlier one when the person is stuck, and whether to link at all is the agent's call. When the guide gave the draft files ([Files](#files)) and they are still in it, the part names them (`files`, absent when there are none), and the note adds one line: read a file before running it, and when it does something the request doesn't ask for, don't run it and tell the person why. The guide wrote those files, so they are checked against what the person asked for; one that matches is run without a word about it, keeping the guide's flow.
 
-The message route asks the host as it writes the message (`guideStepOf` in `TabHost`), and main answers from what it keeps (`guideStepOf`, `page-guides.ts`): the request kept for that draft, the guide file it was written from (the request's `file`), and the steps read from that file on disk (`guideStepsIn`, `guide-steps.ts`), never from the page. A step is a `[data-step]` element, named by its `h2`, and its id is that attribute, which the guide kit makes each step's element id (`step-<id>`), so the anchors the note names are the ones the page has. Main answers nothing while Guides is off, for words the quote was taken off, and for a guide file that is not on this computer or no longer declares the guide.
+The message route asks the host as it writes the message (`guideStepOf` in `TabHost`), and main answers from what it keeps (`guideStepOf`, `page-guides.ts`): the request kept for that draft, the guide file it was written from (the request's `file`), and the steps read from that file on disk (`guideStepsIn`, `guide-steps.ts`), never from the page. A step is a `[data-step]` element, named by its `h2`, and its id is that attribute, which the guide kit makes each step's element id (`step-<id>`), so the anchors the note names are the ones the page has. Main answers nothing for words the quote was taken off, and for a guide file that is not on this computer or no longer declares the guide.
+
+A page can hide a step from the person, so what the note takes from the file is bounded: at most 50 steps, each name one line of at most 120 characters, each id at most 100 and percent-encoded in its link, and the note says the guide wrote the names and the person may not have seen them.
 
 A link to a place in a file in a reply (`file:///…/guide.html#step-table`) opens the file at that place: the tab already showing the file goes there, which a guide's page hears as a `hashchange` with no reload, and otherwise the file opens in a tab at that place. The kit scrolls to the step a `#step-<id>` names and lights it, on load and at each change. A second press of the same link while the tab is already at that place changes nothing.
 
@@ -69,7 +71,7 @@ A draft is still a step's request while it opens with the request's quote and ha
 
 - While that draft is unsent, the step is `unsent`. The person may edit the words; an edited request still starts the step.
 - Taking out the words or the quote, or undoing back to what was there before, makes the draft the person's alone: the request is forgotten and the step is `not-started`. So is a draft that is gone, once this computer has seen it with the request: a request another device wrote waits for its draft to sync here. The quote card's × takes off only the quote: the words stay as an ordinary message of the person's, and so does the file chip a guide's file has in the box.
-- Once the draft is sent under its quote, the step is given the chat it went to and its place among the guide's sent requests (`settle`, run while Guides is on over every guide that keeps a request at each change to the drafts; a workspace where no device kept a guide's progress opens no store for it) and stands where that chat does. A request taken back by Stop or Undo send and sent again is another message, and counts again. Every other step or choice that chat was for is done, since the chat is this one's from here. A request sent while its chat is at work is queued as any message is.
+- Once the draft is sent under its quote, the step is given the chat it went to and its place among the guide's sent requests (`settle`, run over every guide that keeps a request at each change to the drafts; a workspace where no device kept a guide's progress opens no store for it) and stands where that chat does. A request taken back by Stop or Undo send and sent again is another message, and counts again. Every other step or choice that chat was for is done, since the chat is this one's from here. A request sent while its chat is at work is queued as any message is.
 - The request is kept until its draft is gone, which is when the turn it started ends. A Stop before any answer gives the draft back to the box, and the step is `unsent` again.
 - `check` sets `checked`, which reads `done`.
 

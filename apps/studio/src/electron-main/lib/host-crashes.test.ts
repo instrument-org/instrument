@@ -448,7 +448,7 @@ function startReaders() {
   };
   followAgent([
     draftsReader({ apply: applyDraftOpsInMain, settle }),
-    startSchedules({ deviceId: device, revealChat: () => undefined }),
+    startSchedules({ deviceId: device }),
     {
       facts: (facts) => {
         heard = facts;

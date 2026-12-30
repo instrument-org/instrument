@@ -81,7 +81,7 @@ const toasts = () =>
 
 function open(id: string) {
   // `as`: a tab as much as the screen reads of one here.
-  const tab = { hasKeyboard: true, id, isShown: true } as GroupTab;
+  const tab = { id } as GroupTab;
   return renderWithDefaultStore(
     <GroupTabContext value={tab}>
       <ChatScreen

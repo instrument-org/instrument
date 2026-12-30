@@ -9,18 +9,14 @@ export function SwitchToTabIcon({ className }: { className?: string }) {
     <svg
       aria-hidden
       className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth={24}
+      fill="currentColor"
       viewBox="0 0 256 256"
     >
-      <rect height="160" rx="16" width="192" x="32" y="48" />
+      {/* The window and its tab as one outline with the page cut out, so a
+          see-through ink is no darker where they meet. */}
       <path
-        d="M128 48h80a16 16 0 0 1 16 16v40h-96z"
-        fill="currentColor"
-        stroke="none"
+        d="M48 36h160a28 28 0 0 1 28 28v128a28 28 0 0 1-28 28H48a28 28 0 0 1-28-28V64a28 28 0 0 1 28-28ZM48 60a4 4 0 0 0-4 4v128a4 4 0 0 0 4 4h160a4 4 0 0 0 4-4v-88h-84V60Z"
+        fillRule="evenodd"
       />
     </svg>
   );

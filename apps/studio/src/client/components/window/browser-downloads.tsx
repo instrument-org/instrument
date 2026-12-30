@@ -61,9 +61,10 @@ export function BrowserDownloadsButton({
   targetId: string;
 }) {
   const [open, setOpen] = useState(false);
-  const { data: downloads = [] } = useQuery(
+  const { data } = useQuery(
     rpcClient.browser.live.downloads.experimental_liveOptions(),
   );
+  const downloads = data ?? [];
   const [buttonScope, bounce] = useAnimate<HTMLButtonElement>();
   const flight = useDownloadFlight({
     buttonRef: buttonScope,
@@ -78,6 +79,7 @@ export function BrowserDownloadsButton({
     surfaceRef,
     targetId,
   });
+  useRoomOpening({ buttonRef: buttonScope, count: data?.length });
   const clear = useMutation(
     rpcClient.browser.downloads.clear.mutationOptions(),
   );
@@ -111,7 +113,10 @@ export function BrowserDownloadsButton({
           >
             {running.length > 0 && <ProgressRing downloads={running} />}
             <DownloadSimpleIcon
-              className={cn("size-4", running.length > 0 && "size-3")}
+              className={cn(
+                "size-4 transition-[scale] duration-200 ease-out motion-reduce:transition-none",
+                running.length > 0 && "scale-75",
+              )}
             />
           </Button>
         </PopoverTrigger>
@@ -396,6 +401,48 @@ function DownloadRow({ download }: { download: Download }) {
       </ContextMenuContent>
     </ContextMenu>
   );
+}
+
+/**
+ * Opens the button's room in its row as the first download puts it there, so
+ * its neighbors slide over for it. `count` is undefined until the list is read:
+ * a button there from the start takes its room at once.
+ *
+ * Runs after `useDownloadFlight` has read where the button comes to rest.
+ */
+function useRoomOpening({
+  buttonRef,
+  count,
+}: {
+  buttonRef: RefObject<HTMLButtonElement | null>;
+  count: number | undefined;
+}) {
+  const isReduced = useReducedMotion();
+  const lastCount = useRef(count);
+  useEffect(() => {
+    const opens = lastCount.current === 0 && (count ?? 0) > 0;
+    lastCount.current = count;
+    const button = buttonRef.current;
+    if (!opens || isReduced || !button?.parentElement) {
+      return;
+    }
+    const gap = getComputedStyle(button.parentElement).columnGap;
+    button.animate(
+      [
+        {
+          marginLeft: gap === "normal" ? "0px" : `-${gap}`,
+          opacity: 0,
+          width: "0px",
+        },
+        {
+          marginLeft: "0px",
+          opacity: 1,
+          width: `${button.offsetWidth}px`,
+        },
+      ],
+      { duration: 240, easing: "cubic-bezier(0.32, 0.72, 0, 1)" },
+    );
+  }, [buttonRef, count, isReduced]);
 }
 
 /** Whether a download can be asked for again from its address alone. */

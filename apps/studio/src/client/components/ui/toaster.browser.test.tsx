@@ -237,6 +237,78 @@ describe("the toaster", () => {
   });
 });
 
+describe("a toast shown again under its id", () => {
+  const eased = (node: Element) =>
+    node.getAnimations().filter((each) => !(each instanceof CSSTransition));
+
+  it("eases its card from the size it had, and the words that changed", async () => {
+    await drawToaster();
+    const id = toast.loading("Checking for updates…");
+    await expect.element(page.getByText("Checking for updates…")).toBeVisible();
+    const card = toastOf("Checking for updates…");
+    const right = card.getBoundingClientRect().right;
+    const before = card.offsetWidth;
+
+    toast("Version 3.2.0 is ready", {
+      action: { label: "Restart", onClick() {} },
+      id,
+      line: "Restart to finish the update",
+    });
+    await expect.poll(() => eased(card).length).toBe(1);
+    const [size] = eased(card);
+    size?.pause();
+    for (const [at, width] of [
+      [0, before],
+      [279, 380],
+    ] as const) {
+      size!.currentTime = at;
+      expect(card.offsetWidth).toBeCloseTo(width, 0);
+      expect(card.getBoundingClientRect().right).toBeCloseTo(right, 0);
+    }
+    size?.finish();
+    expect(card.offsetWidth).toBe(380);
+    // The old words fade where they stood, and go.
+    await expect
+      .poll(() => card.textContent)
+      .not.toContain("Checking for updates");
+  });
+
+  it("leaves in place what the next step says too", async () => {
+    await drawToaster();
+    const id = toast("Deleted the chat", {
+      action: { label: UNDO_LABEL, onClick() {} },
+      line: "Boxes for Saturday",
+    });
+    await expect.element(page.getByText("Deleted the chat")).toBeVisible();
+    const card = toastOf("Deleted the chat");
+    toast.error("Couldn’t delete the chat", {
+      action: { label: "Try again", onClick() {} },
+      id,
+      line: "Boxes for Saturday",
+    });
+    await expect
+      .poll(() => eased(card.querySelector("[data-title]")!).length)
+      .toBeGreaterThan(0);
+    const fades = eased(card.querySelector("[data-line]")!).some((each) =>
+      (each.effect as KeyframeEffect)
+        .getKeyframes()
+        .some((frame) => "opacity" in frame),
+    );
+    expect(fades).toBe(false);
+  });
+
+  it("gives its mark a beat where it says the same again", async () => {
+    await drawToaster();
+    toast.success("Copied", { line: "order-sheet.xlsx" });
+    await expect.element(page.getByText("Copied")).toBeVisible();
+    const mark = toastOf("Copied").querySelector("[data-icon]")!;
+    expect(eased(mark)).toHaveLength(0);
+    toast.success("Copied", { line: "order-sheet.xlsx" });
+    await expect.poll(() => eased(mark).length).toBe(1);
+    expect(document.querySelectorAll("[data-toast]")).toHaveLength(1);
+  });
+});
+
 describe("a swipe", () => {
   it("keeps the toast under the pointer, and puts it back when let go short", async () => {
     await drawToaster();

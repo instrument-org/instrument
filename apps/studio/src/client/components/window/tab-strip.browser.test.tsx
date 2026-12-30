@@ -601,13 +601,22 @@ describe("a page tab's tooltip", () => {
 });
 
 describe("a tab closed from under the pointer", () => {
-  function Closing() {
+  function Closing({
+    onAsked = (leave) => {
+      leave();
+    },
+  }: {
+    /** Takes what makes a closed tab leave the list, which a page's does once its page has answered. */
+    onAsked?: (leave: () => void) => void;
+  }) {
     const [open, setOpen] = useState(["a", "b", "c", "d"]);
     return (
       <div style={{ width: 600 }}>
         <TabStrip
           onClose={(key) => {
-            setOpen((keys) => keys.filter((each) => each !== key));
+            onAsked(() => {
+              setOpen((keys) => keys.filter((each) => each !== key));
+            });
           }}
           onSelect={() => undefined}
           selectedKey="a"
@@ -677,5 +686,42 @@ describe("a tab closed from under the pointer", () => {
     expect(
       released.filter((width) => width > share + 1 && width < settled - 1),
     ).not.toHaveLength(0);
+  });
+
+  it("leaves the others their widths while the ones closed wait on their pages, and once they go", async () => {
+    const leaving: (() => void)[] = [];
+    await renderInBrowser(
+      <Closing
+        onAsked={(leave) => {
+          leaving.push(leave);
+        }}
+      />,
+    );
+    const share = widthOf("d");
+    const widths: number[] = [];
+    let isWatching = true;
+    const watch = () => {
+      widths.push(widthOf("d"));
+      if (isWatching) {
+        requestAnimationFrame(watch);
+      }
+    };
+    requestAnimationFrame(watch);
+    await userEvent.click(closeOf("a"));
+    await userEvent.hover(tab("b"));
+    await userEvent.click(closeOf("b"));
+    // Longer than a tab takes to come to a new width.
+    await expect.poll(() => widths.length).toBeGreaterThan(20);
+    for (const [at, leave] of leaving.entries()) {
+      leave();
+      const key = ["a", "b"][at];
+      await expect
+        .poll(() => document.querySelector(`[data-tab-key="${key}"]`))
+        .toBeNull();
+    }
+    isWatching = false;
+    expect(leaving).toHaveLength(2);
+    expect(Math.min(...widths)).toBeCloseTo(share, 0);
+    expect(Math.max(...widths)).toBeCloseTo(share, 0);
   });
 });

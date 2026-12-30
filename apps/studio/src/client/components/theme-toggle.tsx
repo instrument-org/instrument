@@ -19,7 +19,7 @@ export function ThemeSegments() {
   return (
     <RadioGroupPrimitive.Root
       aria-label="Theme"
-      className="inline-flex h-8 shrink-0 items-center rounded-lg bg-foreground/6 p-0.5 text-sm"
+      className="sliding-pick inline-flex h-8 shrink-0 items-center rounded-lg bg-foreground/6 p-0.5 text-sm before:rounded-md before:bg-card before:shadow-xs dark:before:bg-white/12"
       onValueChange={(value) => {
         const picked = THEMES.find((option) => option.value === value);
         if (picked) {
@@ -31,7 +31,7 @@ export function ThemeSegments() {
     >
       {THEMES.map(({ icon: Icon, name, value }) => (
         <RadioGroupPrimitive.Item
-          className="flex h-7 items-center gap-1.5 rounded-md px-2.5 text-muted-foreground outline-none hover:text-foreground focus-visible:outline-[3px] focus-visible:outline-ring/50 focus-visible:[outline-style:solid] data-[state=checked]:bg-card data-[state=checked]:font-medium data-[state=checked]:text-foreground data-[state=checked]:shadow-xs dark:data-[state=checked]:bg-white/12"
+          className="flex h-7 items-center gap-1.5 rounded-md px-2.5 text-muted-foreground outline-none hover:text-foreground focus-visible:outline-[3px] focus-visible:outline-ring/50 focus-visible:[outline-style:solid] data-[state=checked]:font-medium data-[state=checked]:text-foreground"
           key={value}
           value={value}
         >

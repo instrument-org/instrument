@@ -5,6 +5,7 @@ import { renderInBrowser } from "@/tests/render-browser";
 import { noop } from "radashi";
 import { Fragment, type RefObject, useLayoutEffect, useState } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import {
   MessageScroller,
@@ -14,15 +15,21 @@ import {
   MessageScrollerViewport,
   useBringBackIntoView,
   useMessageScroller,
+  useScrollingBack,
 } from "../message-scroller";
 
 const PEEK = 80;
 const PADDING = 16;
 
-let send: (options?: { armed: boolean }) => void = noop;
+type Arming = ReturnType<typeof useMessageScroller>["armSlide"];
+
+let send: (options?: {
+  armed: boolean;
+  sentFrom?: Parameters<Arming>[0];
+}) => void = noop;
 let grow: (by?: number) => void = noop;
 
-function Arm({ armRef }: { armRef: RefObject<() => void> }) {
+function Arm({ armRef }: { armRef: RefObject<Arming> }) {
   const { armSlide } = useMessageScroller();
   useLayoutEffect(() => {
     armRef.current = armSlide;
@@ -30,14 +37,25 @@ function Arm({ armRef }: { armRef: RefObject<() => void> }) {
   return null;
 }
 
-const armRef: RefObject<() => void> = { current: noop };
+const armRef: RefObject<Arming> = { current: noop };
+
+const scrollingBack: boolean[] = [];
+
+/** Notes each render `useScrollingBack` asks for. */
+function NoteScrollingBack() {
+  const { isScrollingBack } = useScrollingBack();
+  useLayoutEffect(() => {
+    scrollingBack.push(isScrollingBack);
+  });
+  return null;
+}
 
 function Harness() {
   const [sent, setSent] = useState(2);
   const [reply, setReply] = useState(40);
-  send = ({ armed } = { armed: true }) => {
+  send = ({ armed, sentFrom } = { armed: true }) => {
     if (armed) {
-      armRef.current();
+      armRef.current(sentFrom);
     }
     setSent((count) => count + 1);
   };
@@ -62,7 +80,12 @@ function Harness() {
                   data-sent
                   scrollAnchor
                   style={{ height: 40 }}
-                />
+                >
+                  <div data-sent-bubble style={{ marginLeft: 200 }}>
+                    <div data-slot="user-message-content">Words</div>
+                  </div>
+                  <p data-message-label>Queued</p>
+                </MessageScrollerItem>
                 <MessageScrollerItem
                   style={{ height: index === sent - 1 ? reply : 600 }}
                 />
@@ -70,6 +93,7 @@ function Harness() {
             ))}
           </MessageScrollerContent>
           <Arm armRef={armRef} />
+          <NoteScrollingBack />
         </MessageScrollerViewport>
       </MessageScroller>
     </MessageScrollerProvider>
@@ -306,6 +330,83 @@ it("keeps following when the content gets shorter for a moment", async () => {
   expect(below()).toBeCloseTo(0, 0);
 });
 
+/** Turns the wheel over the transcript, which moves it by as much. */
+async function turnWheel(deltaY: number) {
+  viewport().dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY }));
+  viewport().scrollTop += deltaY;
+  await frames(20);
+}
+
+it("tells a reader scrolling back from one who turned around, once per turn", async () => {
+  await renderInBrowser(<Harness />);
+  await frames(100);
+  send({ armed: false });
+  grow(800);
+  await frames(50);
+  scrollingBack.length = 0;
+  // A finger settling.
+  await turnWheel(-10);
+  expect(scrollingBack).toEqual([]);
+  for (let turn = 0; turn < 6; turn++) {
+    await turnWheel(-40);
+  }
+  expect(scrollingBack).toEqual([true]);
+  await turnWheel(4);
+  expect(scrollingBack).toEqual([true]);
+  await turnWheel(6);
+  expect(scrollingBack).toEqual([true, false]);
+  await turnWheel(-40);
+  await turnWheel(-40);
+  expect(scrollingBack).toEqual([true, false, true]);
+  // The end, reached without the wheel.
+  viewport().scrollTop = viewport().scrollHeight;
+  await frames(50);
+  expect(scrollingBack).toEqual([true, false, true, false]);
+});
+
+it("reads the way the reader is headed from the keys too", async () => {
+  await renderInBrowser(<Harness />);
+  await frames(100);
+  send({ armed: false });
+  grow(1600);
+  await frames(50);
+  scrollingBack.length = 0;
+  viewport().focus();
+  await userEvent.keyboard("{PageUp}");
+  await vi.waitFor(() => {
+    expect(scrollingBack).toEqual([true]);
+  });
+  await userEvent.keyboard("{ArrowDown}");
+  await vi.waitFor(() => {
+    expect(scrollingBack).toEqual([true, false]);
+  });
+  await userEvent.keyboard("{Shift>} {/Shift}");
+  await vi.waitFor(() => {
+    expect(scrollingBack).toEqual([true, false, true]);
+  });
+});
+
+it("takes no move of the page's own for the reader scrolling back or on", async () => {
+  await renderInBrowser(<Harness />);
+  await frames(100);
+  send({ armed: false });
+  grow(800);
+  await frames(50);
+  await turnWheel(-40);
+  await turnWheel(40);
+  await turnWheel(-10);
+  scrollingBack.length = 0;
+  viewport().scrollTop -= 300;
+  await frames(50);
+  expect(scrollingBack).toEqual([]);
+  await turnWheel(-40);
+  expect(scrollingBack).toEqual([true]);
+  // As older turns landing above push the view down.
+  viewport().scrollTop += 200;
+  await frames(50);
+  expect(scrollingBack).toEqual([true]);
+});
+
 let load: () => void = noop;
 
 /** A chat opened cold: a spinner first, then one message and a long reply, taken to the end as they land. */
@@ -387,6 +488,7 @@ function AfterTurn() {
             <MessageScrollerItem style={{ height: tail }} />
           </MessageScrollerContent>
           <TakeEnd signal="open" />
+          <PressToEnd />
         </MessageScrollerViewport>
       </MessageScroller>
     </MessageScrollerProvider>
@@ -418,6 +520,68 @@ it.each([
   await frames(100);
   expect(below()).toBeCloseTo(landsInView ? 0 : 80, 0);
   later.mockRestore();
+});
+
+let pressToEnd: () => void = noop;
+
+function PressToEnd() {
+  const { scrollToEnd } = useMessageScroller();
+  useLayoutEffect(() => {
+    pressToEnd = () => {
+      scrollToEnd({ behavior: "smooth" });
+    };
+  }, [scrollToEnd]);
+  return null;
+}
+
+it("offers no scroll to the end while a smooth one is on its way there", async () => {
+  await renderInBrowser(<AfterTurn />);
+  endTurn();
+  addTail(20_000);
+  await frames(50);
+  viewport().dispatchEvent(
+    new WheelEvent("wheel", { bubbles: true, deltaY: -40 }),
+  );
+  viewport().scrollTop = 0;
+  await frames(50);
+  expect(viewport().dataset.scrollable).toBe("end");
+
+  const offered: (string | undefined)[] = [];
+  viewport().addEventListener("scroll", () => {
+    offered.push(viewport().dataset.scrollable);
+  });
+  const ended = new Promise((resolve) => {
+    viewport().addEventListener("scrollend", resolve, { once: true });
+  });
+  pressToEnd();
+  await ended;
+  expect(offered.length).toBeGreaterThan(5);
+  expect(offered.filter((edges) => edges?.includes("end"))).toEqual([]);
+  expect(below()).toBeCloseTo(0, 0);
+});
+
+it("stops a smooth scroll to the end where the reader scrolls up", async () => {
+  await renderInBrowser(<AfterTurn />);
+  endTurn();
+  addTail(20_000);
+  await frames(50);
+  const wheelUp = () =>
+    viewport().dispatchEvent(
+      new WheelEvent("wheel", { bubbles: true, deltaY: -40 }),
+    );
+  wheelUp();
+  viewport().scrollTop = 0;
+  await frames(50);
+
+  pressToEnd();
+  await expect.poll(() => viewport().scrollTop).toBeGreaterThan(0);
+  wheelUp();
+  // The browser can draw one more step of its scroll before it stops.
+  await frames(50);
+  const stopped = viewport().scrollTop;
+  await frames(200);
+  expect(viewport().scrollTop).toBe(stopped);
+  expect(viewport().dataset.scrollable).toContain("end");
 });
 
 let resize: (size: { height?: number; width?: number }) => void = noop;
@@ -634,4 +798,41 @@ it("brings a row wholly out of view back by the least move, and leaves one partl
   await frames(50);
   expect(place(rows[0]).top).toBeGreaterThanOrEqual(0);
   expect(place(rows[0]).top).toBeLessThan(50);
+});
+
+it("brings the message sent straight from where its words stood in the box", async () => {
+  await renderInBrowser(<Harness />);
+  await frames(100);
+  const sentFrom = { left: 30, top: 380 };
+  send({ armed: true, sentFrom });
+  await vi.waitFor(() => {
+    expect(isSliding()).toBe(true);
+  });
+  const words = [
+    ...document.querySelectorAll("[data-slot=user-message-content]"),
+  ].at(-1);
+  const moving = document.getAnimations();
+  const at = (time: number) => {
+    for (const each of moving) {
+      each.pause();
+      each.currentTime = time;
+    }
+    const rect = words?.getBoundingClientRect();
+    return { left: rect?.left ?? 0, top: rect?.top ?? 0 };
+  };
+  const start = at(0);
+  expect(start.left).toBeCloseTo(sentFrom.left, 0);
+  expect(start.top).toBeCloseTo(sentFrom.top, 0);
+  const middle = at(120);
+  // The label under it waits for it to land.
+  const label = [...document.querySelectorAll("[data-message-label]")].at(-1);
+  expect(label && getComputedStyle(label).opacity).toBe("0");
+  const end = at(359.9);
+  // On the line between the two all the way, the slide under it included.
+  const share = (middle.left - start.left) / (end.left - start.left);
+  expect(share).toBeGreaterThan(0.2);
+  expect((middle.top - start.top) / (end.top - start.top)).toBeCloseTo(
+    share,
+    1,
+  );
 });

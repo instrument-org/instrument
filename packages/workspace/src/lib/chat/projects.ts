@@ -26,7 +26,10 @@ import { utcStamp } from "../utc-stamp";
 import { workspacePlaces } from "../workspace-places";
 import { tellApp } from "../agent-news";
 import { report } from "../reporter";
-import { movedProjectFolders } from "./moved-project-folders";
+import {
+  isFolderUnanswered,
+  movedProjectFolders,
+} from "./moved-project-folders";
 import {
   parseProjectFile,
   PROJECT_FILE_NAME,
@@ -218,7 +221,8 @@ export async function createProject(
  * offers it twice.
  *
  * A folder moved outside the app, as in Finder, is followed first
- * (`followMovedFolders`).
+ * (`followMovedFolders`), and one on a disk that is not answering is listed
+ * where it was.
  */
 export async function listProjects(): Promise<ListedProject[]> {
   await followMovedFolders();
@@ -444,6 +448,10 @@ async function readWords(folder: string): Promise<{
   notRead?: true;
   others?: Record<string, unknown>;
 }> {
+  // Each read of a disk that never answers would keep a thread for good.
+  if (isFolderUnanswered(folder)) {
+    return { notRead: true };
+  }
   try {
     const found = await readInstructionsFile(folder);
     if (found === undefined) {
@@ -1162,27 +1170,38 @@ let followingMoved: Promise<void> | undefined;
  * Keeps each project on its folders where they were moved outside the app,
  * as `moveProjectFolders` does for a move made in Files. Nothing else kept
  * by path follows, the folder rules and the chats' grants above all. A look
- * that fails leaves the folders as not found, for the next to try again.
+ * that fails leaves the folders as not found, for the next to try again. A
+ * folder that takes too long to answer is waited for no longer, and followed
+ * when it does.
  */
 async function followMovedFolders(): Promise<void> {
   followingMoved ??= (async () => {
     try {
-      const moved = await movedProjectFolders();
+      const moved = await movedProjectFolders(followMoves);
       if (moved.size > 0) {
-        // Before the folder lists are written: where the records can't be
-        // yet, a list that went ahead would leave `home` on the old place.
-        await (await projectsStore()).caughtUp();
-        await moveProjectFolders((hostPath) => moved.get(hostPath) ?? hostPath);
+        await followMoves(moved);
       }
     } catch (error) {
-      if (!(error instanceof SyncedStoreBehindError)) {
-        report(error);
-      }
+      report(error);
     } finally {
       followingMoved = undefined;
     }
   })();
   await followingMoved;
+}
+
+/** Moves the projects' folders to where they were found, by their old paths. */
+async function followMoves(moved: ReadonlyMap<string, string>): Promise<void> {
+  try {
+    // Before the folder lists are written: where the records can't be
+    // yet, a list that went ahead would leave `home` on the old place.
+    await (await projectsStore()).caughtUp();
+    await moveProjectFolders((hostPath) => moved.get(hostPath) ?? hostPath);
+  } catch (error) {
+    if (!(error instanceof SyncedStoreBehindError)) {
+      throw error;
+    }
+  }
 }
 
 /**

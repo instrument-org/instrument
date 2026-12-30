@@ -11,7 +11,7 @@ import { useLayoutEffect } from "react";
 import { z } from "zod";
 
 import { AppIcon } from "./app-icon";
-import { useGroupTab } from "./group-tab";
+import { useTabStanding } from "./group-tab";
 import { setUpLineServices, setUpLineWords } from "./ready-to-set-up";
 import {
   closeSetUpLine,
@@ -120,7 +120,7 @@ export function SetUpAppsLine({
           ],
         });
   const isActive = useIsActiveTab();
-  const isShown = (useGroupTab()?.isShown ?? true) && isActive;
+  const isShown = useTabStanding().isShown && isActive;
   const show = useSetAtom(showAtom);
   const readyKey = services?.map(({ entry }) => entry.slug).join("\n");
   useLayoutEffect(() => {

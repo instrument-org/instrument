@@ -441,6 +441,7 @@ describe("an app whose website a tab is on", () => {
     renderWithDefaultStore(<AppRow />);
   }
   afterEach(() => {
+    vi.restoreAllMocks();
     getDefaultStore().set(seedWindowTabsAtom, { activeByGroup: {}, tabs: [] });
   });
 
@@ -456,6 +457,38 @@ describe("an app whose website a tab is on", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "new tab" }));
     expect(openPage).toHaveBeenCalledWith(APP.home, "newTab");
+  });
+
+  it("matches the tabs to the apps once, however many rows are apps' and whatever is typed next", async () => {
+    const names = Array.from({ length: 8 }, (_, index) => `postbox-${index}`);
+    const urls = names.map((name) => `https://${name}.example/`);
+    const tabs = urls.map((url, index) => onPage(`tab-${index}`, url));
+    answers.set("workspace.apps.live.list", {
+      apps: names.map((name) => ({
+        ...APP,
+        home: `https://app.${name}.example/`,
+        name,
+        slug: name,
+      })),
+      commandLines: [],
+      invalid: [],
+      toSetUp: [],
+    });
+    getDefaultStore().set(seedWindowTabsAtom, { activeByGroup: {}, tabs });
+    const parse = vi.spyOn(URL, "parse");
+    const canParse = vi.spyOn(URL, "canParse");
+    const tabParses = () =>
+      [...parse.mock.calls, ...canParse.mock.calls].filter(
+        ([address]) => address === urls[3],
+      ).length;
+    const { rerender } = renderWithDefaultStore(<MenuRows words="postbo" />);
+    await screen.findByRole("button", { name: "postbox-0" });
+    expect(tabParses()).toBeLessThan(names.length);
+    parse.mockClear();
+    canParse.mockClear();
+    rerender(<MenuRows words="postbox" />);
+    await screen.findByRole("button", { name: "postbox-0" });
+    expect(tabParses()).toBe(0);
   });
 
   it("opens the site where a second account of the service shares it", async () => {

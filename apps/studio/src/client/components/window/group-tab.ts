@@ -14,11 +14,7 @@ export interface GroupTab {
   close: () => void;
   /** The group the tab is in, for one of the window's groups. */
   group?: string;
-  /** Whether the tab's side has the keyboard: the side a chat in it marks read from and takes the caret on. */
-  hasKeyboard?: boolean;
   id: string;
-  /** Whether the group's tab is on screen: false while the pane it is drawn in is put away, mounted but hidden. */
-  isShown: boolean;
   /** A page in the tab's place: the web's start sending the tab to a site. */
   showPage: (url: string) => void;
   /** A step back or forward by the tab's own rule (`useTabSteps`), the one its row's arrows take: nothing where it has nowhere to go. */
@@ -35,6 +31,28 @@ export const GroupTabContext = createContext<GroupTab | null>(null);
 /** The group's tab this screen is drawn in, or null for one of the window's own. */
 export function useGroupTab(): GroupTab | null {
   return useContext(GroupTabContext);
+}
+
+/**
+ * Where the group's tab stands. Apart from `GroupTab`, which every row of a
+ * screen reads for its clicks, and which would draw them all again as the
+ * tab comes up or goes behind another.
+ */
+export interface TabStanding {
+  /** Whether the tab's side has the keyboard: the side a chat in it marks read from and takes the caret on. */
+  hasKeyboard: boolean;
+  /** Whether the group's tab is on screen: false while the pane it is drawn in is put away, mounted but hidden. */
+  isShown: boolean;
+}
+
+export const TabStandingContext = createContext<TabStanding>({
+  hasKeyboard: true,
+  isShown: true,
+});
+
+/** Where this screen's tab stands in its group; on screen with the keyboard, for one of the window's own. */
+export function useTabStanding(): TabStanding {
+  return useContext(TabStandingContext);
 }
 
 /**

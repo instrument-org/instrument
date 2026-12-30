@@ -1,8 +1,9 @@
-import { sameAddress } from "@/shared/bookmark-address";
+import { addressKey } from "@/shared/bookmark-address";
 import { hostPathOfFileUrl } from "@/shared/file-url";
 import { type ChatId } from "@instrument-org/workspace/client";
 
 import { computerTabOf } from "@/shared/window/file-tabs";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { useOpenGroupRows } from "./open-group-rows";
 import { useWindowTabs } from "./window-tabs";
 
@@ -29,15 +30,30 @@ export function useOpenPageTab({
 }): (url: string) => OpenPageTab | undefined {
   const { active: frontTab, allTabs } = useWindowTabs();
   const groupRows = useOpenGroupRows({ chatTitles, enabled });
+  // The first tab each page and each file is open in, with its place among
+  // the tabs, by what the address names and by the file's path.
+  const pageTabs = new Map<string, { at: number; tab: WindowTab }>();
+  const fileTabs = new Map<string, { at: number; tab: WindowTab }>();
+  for (const [at, tab] of allTabs.entries()) {
+    if (tab.id === frontTab?.id) {
+      continue;
+    }
+    const isPage = tab.kind === "page";
+    const key = isPage
+      ? tab.url && addressKey(tab.url)
+      : computerTabOf(tab.href)?.file;
+    const tabs = isPage ? pageTabs : fileTabs;
+    if (key !== undefined && !tabs.has(key)) {
+      tabs.set(key, { at, tab });
+    }
+  }
   return (url) => {
     const path = hostPathOfFileUrl(url);
-    const tab = allTabs.find(
-      (each) =>
-        each.id !== frontTab?.id &&
-        (each.kind === "page"
-          ? each.url !== undefined && sameAddress(each.url, url)
-          : path !== undefined && computerTabOf(each.href)?.file === path),
-    );
+    const page = pageTabs.get(addressKey(url));
+    const file = path === undefined ? undefined : fileTabs.get(path);
+    const tab = (
+      page && file ? (page.at < file.at ? page : file) : (page ?? file)
+    )?.tab;
     const group = groupRows.find((row) => row.entry.group === tab?.group);
     return tab && { group: group?.name, id: tab.id };
   };

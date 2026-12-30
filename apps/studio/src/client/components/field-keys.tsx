@@ -1,4 +1,4 @@
-import { useGroupTab } from "@/client/components/window/group-tab";
+import { useTabStanding } from "@/client/components/window/group-tab";
 import { SoftKey } from "@/client/components/soft-key";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { cn } from "@/client/lib/utils";
@@ -18,8 +18,8 @@ export function FieldKeys({
   chord?: "findInPage" | "searchChats";
   className?: string;
 }) {
-  const groupTab = useGroupTab();
-  if (chord === "findInPage" && groupTab?.hasKeyboard === false) {
+  const { hasKeyboard } = useTabStanding();
+  if (chord === "findInPage" && !hasKeyboard) {
     return null;
   }
   return (

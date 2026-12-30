@@ -134,13 +134,14 @@ export function launchWithChannel(
  * actually reported.
  */
 export function collapseProgress(output: string) {
-  // The pattern tries a match at every character, a second per 35 MB, so
-  // output with no carriage return at all skips it.
+  // Most output has no carriage return, and is left without a second look.
   if (!output.includes("\r")) {
     return output;
   }
-  // The lookahead spares \r\n, so Windows line endings are left intact.
-  return output.replaceAll(/[^\n]*\r(?!\n)/g, "");
+  // Tried only where a line starts: from each character of a line it would
+  // read the rest of the line again, a second for one of 40 KB. The
+  // lookahead spares \r\n, so Windows line endings are left intact.
+  return output.replaceAll(/^[^\n]*\r(?!\n)/gm, "");
 }
 
 /**

@@ -41,7 +41,6 @@ describe("the feature flags in a workspace's preferences", () => {
     expect(WorkspacePreferencesSchema.parse({ features }).features).toEqual({
       context_ring: true,
       frame_profiler: false,
-      guides: false,
       other_computers: false,
       chat_files: false,
       chat_times: false,
@@ -49,12 +48,16 @@ describe("the feature flags in a workspace's preferences", () => {
   });
 
   it("keeps a flag an earlier build still reads as it was stored, through every write", () => {
-    const stored = { context_ring: true, scheduled_chats: true };
+    const stored = {
+      context_ring: true,
+      guides: true,
+      scheduled_chats: true,
+    };
     const read = WorkspacePreferencesSchema.parse({ features: stored });
     expect(read.features).toEqual({
       context_ring: true,
       frame_profiler: false,
-      guides: false,
+      guides: true,
       other_computers: false,
       chat_files: false,
       chat_times: false,
@@ -62,7 +65,7 @@ describe("the feature flags in a workspace's preferences", () => {
     });
 
     getWorkspacePreferences().set("features", read.features);
-    setWorkspaceFeature("guides", true);
+    setWorkspaceFeature("chat_times", true);
 
     expect(getWorkspacePreferences().get("features")).toMatchObject({
       guides: true,
@@ -71,10 +74,9 @@ describe("the feature flags in a workspace's preferences", () => {
     expect(getWorkspaceFeatures()).toEqual({
       context_ring: true,
       frame_profiler: false,
-      guides: true,
       other_computers: false,
       chat_files: false,
-      chat_times: false,
+      chat_times: true,
     });
   });
 
@@ -85,7 +87,6 @@ describe("the feature flags in a workspace's preferences", () => {
     ).toEqual({
       context_ring: false,
       frame_profiler: false,
-      guides: false,
       other_computers: false,
       chat_files: false,
       chat_times: false,
@@ -96,7 +97,6 @@ describe("the feature flags in a workspace's preferences", () => {
     expect(WorkspacePreferencesSchema.parse({}).features).toEqual({
       context_ring: false,
       frame_profiler: false,
-      guides: false,
       other_computers: false,
       chat_files: false,
       chat_times: false,

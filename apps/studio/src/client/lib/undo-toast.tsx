@@ -4,7 +4,7 @@ import {
   isWindowHeld,
   windowHoldsAtom,
 } from "@/client/atoms/tab-navigation-block";
-import { commandKeyHeld } from "@/client/lib/utils";
+import { cn, commandKeyHeld } from "@/client/lib/utils";
 import { isTypingInto } from "@/client/lib/is-typing-into";
 import { getDefaultStore } from "jotai";
 import { useSyncExternalStore } from "react";
@@ -37,7 +37,7 @@ function isUndoKeyFree() {
 }
 
 /**
- * The Undo that ⌘Z presses: the newest toast's, while it shows the keys. Read
+ * The Undo that ⌘Z presses: the newest toast's, while its keys are lit. Read
  * off the screen, so a toast that has gone, or lies under another, is never
  * undone by a key that nothing on screen names.
  */
@@ -120,21 +120,22 @@ function UndoLabel() {
     // The keys stand gray on the word's baseline.
     <span className="inline-flex items-baseline gap-1.5">
       Undo
-      {isKeyFree && (
-        <span
-          aria-hidden
-          // On the toast in front alone, the one ⌘Z undoes; one on its way
-          // out keeps them, so it holds its width.
-          className="text-xs font-normal text-(--toast-fg)/90 in-[[data-front=false]:not([data-removed=true])]:hidden"
-          data-undo-keys
-        >
-          {/* As text (`⌘Z`, `Ctrl+Z`): caps would be a box in the button's box. */}
-          {formatAcceleratorText("CmdOrCtrl+Z")}
-        </span>
-      )}
+      <span
+        aria-hidden
+        // Dimmed while ⌘Z would undo something else, or another toast in front
+        // of this one, so the button keeps its width.
+        className={cn(
+          "text-xs font-normal text-(--toast-fg)/90 in-[[data-front=false]:not([data-removed=true])]:opacity-40",
+          !isKeyFree && "opacity-40",
+        )}
+        data-undo-keys={isKeyFree ? "" : undefined}
+      >
+        {/* As text (`⌘Z`, `Ctrl+Z`): caps would be a box in the button's box. */}
+        {formatAcceleratorText("CmdOrCtrl+Z")}
+      </span>
     </span>
   );
 }
 
-/** The label of a toast's Undo, with its keys while they would press it. */
+/** The label of a toast's Undo, with its keys lit while they would press it. */
 export const UNDO_LABEL = <UndoLabel />;

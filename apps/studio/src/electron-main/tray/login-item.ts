@@ -82,8 +82,11 @@ export function opensAtLogin(): boolean {
       return app.getLoginItemSettings().openAtLogin;
     }
     case "win32": {
-      return app.getLoginItemSettings({ args: [OPENED_AT_LOGIN_ARG] })
-        .openAtLogin;
+      // An app turned off in Task Manager or Windows' Startup settings keeps
+      // its entry, which is all `openAtLogin` says.
+      const { executableWillLaunchAtLogin, openAtLogin } =
+        app.getLoginItemSettings({ args: [OPENED_AT_LOGIN_ARG] });
+      return openAtLogin && executableWillLaunchAtLogin;
     }
     default: {
       return existsSync(autostartFile());

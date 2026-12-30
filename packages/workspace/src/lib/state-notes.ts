@@ -44,8 +44,8 @@ const STATE_NOTES: { [K in StateName]: StateNote<K> } = {
     note: folderSkillsModelNote,
   },
   project: {
-    isEmpty: (data) => data.project === null,
-    note: projectModelNote,
+    isEmpty: (data) => data.project === null && data.was === undefined,
+    note: ({ project }) => projectModelNote({ project }),
   },
   projects: {
     isEmpty: (data) => data.names.length === 0,
@@ -71,6 +71,8 @@ const STATE_NOTES: { [K in StateName]: StateNote<K> } = {
  * changed since,
  * except a session's first note of it, which is whole even where the last
  * note said the same.
+ * A project is compared by how it stands, so what it `was` is said once, with
+ * the note that says it changed.
  * A message without the part says nothing, so a picture that could not be
  * read is never mistaken for an empty one.
  *
@@ -105,6 +107,9 @@ export function stateNotes(
       return undefined;
     }
     lastSaid.set(state.name, { part, text });
+    if (state.asNews) {
+      return state.asNews();
+    }
     if (last === undefined || isNewReader || state.since === undefined) {
       return text;
     }
@@ -141,6 +146,8 @@ export function goesUnsaid(
 /** A `state` part read through its `STATE_NOTES` entry; undefined for any other part. */
 function stateOf(part: SessionMessagePart.Type):
   | {
+      /** The note as it is said, where that has more to it than the picture it is compared by. */
+      asNews?: () => string;
       isEmpty: () => boolean;
       name: StateName;
       note: (options: StateNoteOptions) => string;
@@ -175,7 +182,10 @@ function stateOf(part: SessionMessagePart.Type):
       return entry("folderSkills", part.data);
     }
     case "data-project": {
-      return entry("project", part.data);
+      return {
+        ...entry("project", part.data),
+        asNews: () => projectModelNote(part.data),
+      };
     }
     case "data-projects": {
       return entry("projects", part.data);

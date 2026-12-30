@@ -145,7 +145,7 @@ describe("a chat's row", () => {
     ["failed", true],
     ["limited", true],
     ["idle", false],
-  ] as const)("of a %s chat has the stopped badge: %s", (status, stopped) => {
+  ] as const)("of a %s chat has the stopped dot: %s", (status, stopped) => {
     renderWithProviders(
       <RowSourcesContext value={{ chats: [chat(status)], drafts: [] }}>
         <GroupRowLines
@@ -154,7 +154,7 @@ describe("a chat's row", () => {
         />
       </RowSourcesContext>,
     );
-    expect(document.querySelector('[data-chat-badge="stopped"]') !== null).toBe(
+    expect(document.querySelector('[data-icon-dot="stopped"]') !== null).toBe(
       stopped,
     );
   });
@@ -196,56 +196,51 @@ describe("a group of two chats", () => {
       string,
       Partial<Chat>,
       Partial<Chat>,
-      { badges: string[]; dots: string[]; spinners: string[] },
+      { needs: string[]; dots: string[]; spinners: string[] },
     ]
   >([
     [
       "the other at work",
       {},
       atWork,
-      { badges: [], dots: [], spinners: [other] },
+      { needs: [], dots: [], spinners: [other] },
     ],
     [
       "the other unread",
       {},
       { unread: true },
-      { badges: [], dots: [other], spinners: [] },
+      { needs: [], dots: [other], spinners: [] },
     ],
     [
       "the other at work and unread",
       {},
       { ...atWork, unread: true },
-      { badges: [], dots: [other], spinners: [other] },
+      { needs: [], dots: [other], spinners: [other] },
     ],
     [
       "the other asking",
       {},
       { status: "waiting", working: true },
-      { badges: [other], dots: [], spinners: [] },
+      { needs: [other], dots: [], spinners: [] },
     ],
-    [
-      "the lead at work",
-      atWork,
-      {},
-      { badges: [], dots: [], spinners: [lead] },
-    ],
+    ["the lead at work", atWork, {}, { needs: [], dots: [], spinners: [lead] }],
     [
       "both at work",
       atWork,
       atWork,
-      { badges: [], dots: [], spinners: [lead, other] },
+      { needs: [], dots: [], spinners: [lead, other] },
     ],
     [
       "the lead asking and unread, the other at work",
       { status: "waiting", unread: true },
       atWork,
-      { badges: [lead], dots: [lead], spinners: [other] },
+      { needs: [lead], dots: [], spinners: [other] },
     ],
     [
       "the lead stopped, the other at work",
       { status: "failed" },
       atWork,
-      { badges: [lead], dots: [], spinners: [other] },
+      { needs: [lead], dots: [], spinners: [other] },
     ],
   ])(
     "with %s: each chat's mark says its own state",
@@ -271,8 +266,8 @@ describe("a group of two chats", () => {
           lines[index]?.querySelector(selector),
         );
       expect({
-        badges: marksWith("[data-chat-badge]"),
-        dots: marksWith('[data-chat-mark="unread"]'),
+        needs: marksWith('[data-icon-dot]:not([data-icon-dot="unread"])'),
+        dots: marksWith('[data-icon-dot="unread"]'),
         spinners: marksWith("[data-chat-working]"),
       }).toEqual(expected);
     },

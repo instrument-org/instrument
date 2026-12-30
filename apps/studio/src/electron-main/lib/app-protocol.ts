@@ -323,7 +323,7 @@ async function handleFileOpenIconRequest({
  * The icon a browser tab's page named for itself (`?icon=`), for the page it
  * is on (`?page=`), which the renderer's own `img-src` would refuse to load
  * from the web. A 404 is an icon that could not be had; the renderer draws
- * the site's icon then.
+ * the site's icon then, and asks with `?again=` once the page loads again.
  */
 async function handlePageIconRequest({
   request,
@@ -336,7 +336,10 @@ async function handlePageIconRequest({
   const pageUrl = url.searchParams.get("page");
   const icon =
     request.method === "GET" && iconUrl && pageUrl
-      ? await pageIconFor({ iconUrl, pageUrl }, siteIconDeps())
+      ? await pageIconFor(
+          { iconUrl, isAgain: url.searchParams.has("again"), pageUrl },
+          siteIconDeps(),
+        )
       : undefined;
   if (!icon || !iconUrl) {
     return new Response(null, { status: 404 });

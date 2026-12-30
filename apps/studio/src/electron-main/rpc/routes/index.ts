@@ -24,6 +24,7 @@ import { files } from "./files";
 import { gateway } from "./gateway";
 import { history } from "./history";
 import { mac } from "./mac";
+import { missedRuns } from "./missed-runs";
 import { network } from "./network";
 import { notices } from "./notices";
 import { planSignIn } from "./plan-sign-in";
@@ -66,6 +67,7 @@ export const router = {
   gateway,
   history,
   mac,
+  missedRuns,
   network,
   notices,
   planSignIn,

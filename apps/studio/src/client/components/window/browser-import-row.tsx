@@ -10,6 +10,7 @@ import {
 import { dismissalKey } from "@/client/lib/dismissal-keys";
 import { useDismissals } from "@/client/lib/dismissals";
 import { toast } from "@/client/lib/toast";
+import { isMacOS } from "@/client/lib/utils";
 import { type RPCOutput, rpcClient } from "@/client/rpc/client";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
@@ -121,15 +122,37 @@ export function BrowserImportRow() {
       toast(`No bookmarks in ${browser.name}`, { lead });
     }
   };
+  // The No bookmarks panel's fill and corners, and no outline, so the two
+  // read as one group.
   return (
-    <div className="flex items-center gap-3 rounded-xl px-4 py-3 ring-1 ring-border">
+    <div className="flex items-center gap-2.5 rounded-2xl bg-black/2 py-3 pr-3 pl-2.5 dark:bg-white/3">
+      <Button
+        aria-label="Close"
+        onClick={() => {
+          dismiss(dismissalKey.browserImport);
+        }}
+        size="icon-sm"
+        variant="ghost-muted"
+      >
+        <XIcon />
+      </Button>
       {browser.iconUrl ? (
-        <img alt="" className="size-6 shrink-0" src={browser.iconUrl} />
+        // A Mac app's icon has a clear margin around its shape, so there the
+        // picture is drawn larger than its box, which then cuts the shape's
+        // corners a little rounder.
+        <span className="block size-5.5 shrink-0 overflow-hidden rounded-[7px]">
+          <img
+            alt=""
+            className={isMacOS() ? "-m-0.75 size-7 max-w-none" : "size-full"}
+            src={browser.iconUrl}
+          />
+        </span>
       ) : (
-        <GlobeIcon className="size-6 shrink-0 text-muted-foreground" />
+        <GlobeIcon className="size-5.5 shrink-0 text-muted-foreground" />
       )}
+      {/* copy: neil */}
       <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
-        Import from {browser.name}
+        Import bookmarks from {browser.name}
       </span>
       <DropdownMenu
         onOpenChange={(open) => {
@@ -145,7 +168,7 @@ export function BrowserImportRow() {
           <Button
             disabled={isOpening || isImporting}
             size="sm"
-            variant="outline"
+            variant="secondary"
           >
             Import
           </Button>
@@ -173,17 +196,6 @@ export function BrowserImportRow() {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <Button
-        aria-label="Close"
-        className="-mr-1.5"
-        onClick={() => {
-          dismiss(dismissalKey.browserImport);
-        }}
-        size="icon-sm"
-        variant="ghost-muted"
-      >
-        <XIcon />
-      </Button>
     </div>
   );
 }

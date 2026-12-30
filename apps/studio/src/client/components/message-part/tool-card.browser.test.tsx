@@ -130,6 +130,11 @@ describe("tool card section", () => {
 
       await screen.getByRole("button", { name: /Show more/ }).click();
 
+      // The height eases open, so it is read once the region is at its full
+      // height: one still growing would be under the bound either way.
+      await expect
+        .poll(() => pre.parentElement?.parentElement?.clientHeight)
+        .toBe(EXPANDED_HEIGHT);
       const card = cardOf(screen.container).getBoundingClientRect();
       expect(card.height).toBeGreaterThan(COLLAPSED_HEIGHT);
       expect(card.height).toBeLessThan(600);
@@ -157,20 +162,21 @@ describe("tool card section", () => {
 
       await screen.getByRole("button", { name: /Show more/ }).click();
 
-      expect(scroller.clientHeight).toBe(EXPANDED_HEIGHT);
+      await expect.poll(() => scroller.clientHeight).toBe(EXPANDED_HEIGHT);
       expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
     });
 
     it("closes again", async () => {
       const screen = await renderSection({ wrappable: true });
-      await screen.getByRole("button", { name: /Show more/ }).click();
+      const height = () =>
+        cardOf(screen.container).getBoundingClientRect().height;
+      const closed = height();
 
-      const opened = cardOf(screen.container).getBoundingClientRect().height;
+      await screen.getByRole("button", { name: /Show more/ }).click();
+      await expect.poll(height).toBeGreaterThan(closed);
       await screen.getByRole("button", { name: "Show less" }).click();
 
-      expect(
-        cardOf(screen.container).getBoundingClientRect().height,
-      ).toBeLessThan(opened);
+      await expect.poll(height).toBe(closed);
     });
 
     // Measured rather than counted from the text: one 500-character line fills

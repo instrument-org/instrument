@@ -67,6 +67,7 @@ import { ASKING_EVALS } from "./asking";
 import { BOOKMARKS_EVALS } from "./bookmarks";
 import { CHATS_ORGANIZE_EVALS } from "./chats-organize";
 import { PROJECT_FILING_EVALS } from "./project-filing";
+import { PROJECT_SCRIPTS_EVALS } from "./project-scripts";
 import { PROJECTS_LIFECYCLE_EVALS } from "./projects-lifecycle";
 import { PROJECTS_RESTYLE_EVALS } from "./projects-restyle";
 import { CONTEXT_ROLLOVER_EVALS } from "./context-rollover";
@@ -111,6 +112,7 @@ import { PICK_FILES_EVALS } from "./pick-files";
 import { OPEN_QUESTION_EVALS } from "./open-question";
 import { SEND_TO_USER_EVALS } from "./send-to-user";
 import { QUESTIONS_EVALS } from "./questions";
+import { TYPED_UNDER_CARD_EVALS } from "./typed-under-card";
 import { REACH_EVALS } from "./reach";
 import { MAC_APP_LINKS_EVALS } from "./mac-app-links";
 import { REPLY_LINKS_EVALS } from "./reply-links";
@@ -121,6 +123,7 @@ import { SHEET_ROLLOVER_EVALS } from "./sheet-rollover";
 import { REPEAT_WORK_EVALS } from "./repeat-work";
 import { SKILL_SAVING_EVALS } from "./skill-saving";
 import { SCENARIO_EVALS } from "./scenarios";
+import { MEMORY_UPDATE_EVALS } from "./memory-updates";
 import { SCHEDULED_RUN_EVALS } from "./scheduled-runs";
 import { SKILLS_IN_PLACE_EVALS } from "./skills-in-place";
 import { TEXT_TOOLS_EVALS } from "./text-tools";
@@ -223,6 +226,7 @@ export const EVALS = [
   ...CHATS_ORGANIZE_EVALS,
   ...PROJECTS_RESTYLE_EVALS,
   ...PROJECT_FILING_EVALS,
+  ...PROJECT_SCRIPTS_EVALS,
   ...PROJECTS_LIFECYCLE_EVALS,
   ...CONTEXT_ROLLOVER_EVALS,
   ...COST_STUDY_EVALS,
@@ -272,6 +276,7 @@ export const EVALS = [
   ...OPEN_QUESTION_EVALS,
   ...SEND_TO_USER_EVALS,
   ...QUESTIONS_EVALS,
+  ...TYPED_UNDER_CARD_EVALS,
   ...REACH_EVALS,
   ...MAC_APP_LINKS_EVALS,
   ...REPLY_LINKS_EVALS,
@@ -284,6 +289,7 @@ export const EVALS = [
   ...REPEAT_WORK_EVALS,
   ...SKILL_SAVING_EVALS,
   ...SCENARIO_EVALS,
+  ...MEMORY_UPDATE_EVALS,
   ...SCHEDULED_RUN_EVALS,
   ...SKILLS_IN_PLACE_EVALS,
   ...TEXT_TOOLS_EVALS,

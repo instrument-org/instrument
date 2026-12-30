@@ -2,12 +2,14 @@ import { FilePicture } from "@/client/components/window/file-picture";
 import { useWatchedFileUrl } from "@/client/hooks/use-watched-file-url";
 import { hostPathOfFileUrl } from "@/shared/file-url";
 import {
+  markIconFailed,
   markIconlessThisSession,
   pageIconUrl,
   type SiteIconTheme,
   siteServedIconUrl,
   useFaviconUrl,
   useIsIconlessThisSession,
+  useNamedIcon,
   useScreenTheme,
 } from "@/client/lib/favicon-url";
 import { useSharperIcon } from "@/client/lib/sharper-icon";
@@ -15,7 +17,7 @@ import { cn } from "@/client/lib/utils";
 import { LegibleIcon } from "@/client/components/legible-icon";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { getDomain } from "tldts";
-import { type CSSProperties, type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { shownName, withoutWww } from "@instrument-org/shared";
@@ -186,37 +188,26 @@ export function PageFavicon({
   hasTooltip?: boolean;
   url: string | undefined;
 }) {
-  // An announced icon that does not load gives way to the site's.
-  const [failed, setFailed] = useState<string | undefined>();
-  if (favicon && failed !== favicon && /^(?:data|blob):/i.test(favicon)) {
-    return (
-      <LegibleIcon
-        alt=""
-        className={cn("size-4 shrink-0 rounded-sm", className)}
-        draggable={false}
-        onError={() => {
-          setFailed(favicon);
-        }}
-        src={favicon}
-      />
-    );
-  }
-  // An icon the page named on the web, fetched by main for the page; the
-  // site's icon where it can't be had.
-  const namedSrc =
+  const embedded =
+    favicon && /^(?:data|blob):/i.test(favicon) ? favicon : undefined;
+  // An icon the page named on the web, fetched by main for the page.
+  const named =
     favicon && url && /^https?:/i.test(favicon) && /^https?:/i.test(url)
       ? pageIconUrl(favicon, url)
       : undefined;
-  if (namedSrc && failed !== namedSrc) {
+  const announced = embedded ?? named;
+  // An announced icon that does not load gives way to the site's.
+  const announcedSrc = useNamedIcon(announced);
+  if (announced && announcedSrc) {
     return (
       <LegibleIcon
         alt=""
         className={cn("size-4 shrink-0 rounded-sm", className)}
         draggable={false}
         onError={() => {
-          setFailed(namedSrc);
+          markIconFailed(announced);
         }}
-        src={namedSrc}
+        src={announcedSrc}
       />
     );
   }
@@ -254,15 +245,14 @@ function LocalPageIcon({
   filePath: string;
   iconPath: string | undefined;
 }) {
-  const src = useWatchedFileUrl(iconPath);
-  const [failed, setFailed] = useState<string>();
-  return src && failed !== src ? (
+  const src = useNamedIcon(useWatchedFileUrl(iconPath));
+  return src ? (
     <LegibleIcon
       alt=""
       className={cn("size-4 shrink-0 rounded-sm", className)}
       draggable={false}
       onError={() => {
-        setFailed(src);
+        markIconFailed(src);
       }}
       src={src}
     />

@@ -1,9 +1,13 @@
 import { type Dictation } from "@/client/hooks/use-dictation";
 import { renderWithProviders } from "@/tests/render";
-import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { DictationReadout, landingWords } from "./dictation-controls";
+import {
+  DictationControls,
+  DictationReadout,
+  landingWords,
+} from "./dictation-controls";
 
 const dictation = (
   phase: Dictation["phase"],
@@ -78,5 +82,33 @@ describe("landingWords on this computer", () => {
     expect(heard("", "")).toEqual({ interim: "Listening…", settled: "" });
     expect(heard("", "Plan a")).toEqual({ interim: "", settled: "Plan a" });
     expect(heard("dinner", "")).toEqual({ interim: "dinner", settled: "" });
+  });
+});
+
+describe("the microphone's button while the microphone opens", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("stays a microphone until the wait is long enough for a spinner", () => {
+    vi.useFakeTimers();
+    renderWithProviders(
+      <DictationControls
+        dictation={dictation({ kind: "starting" }, undefined)}
+      />,
+    );
+    const button = screen.getByRole("button", {
+      name: "Starting the microphone",
+    });
+    const microphone = button.querySelector("svg");
+    expect(microphone).not.toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(button.contains(microphone)).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(button.contains(microphone)).toBe(false);
   });
 });

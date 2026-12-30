@@ -27,8 +27,8 @@ import { mapHistory, ownHistory, type SessionHistory } from "./records/fold";
 import { detectMessageGap } from "./message-gap";
 import { createActionsPart } from "./actions/actions-part";
 import { pathExists } from "./path-exists";
-import { folderReach, reachedProjectFolders } from "./chat/folder-reach";
-import { filedAs, type ListedProject, listProjects } from "./chat/projects";
+import { listProjects } from "./chat/projects";
+import { primaryFolderFields } from "./project-part";
 import { projectMentionIds } from "./project-mentions";
 import { tabHolders } from "./chat/chat-tabs";
 import { cardsClosedBy, openAdminCommands } from "./chat/asks";
@@ -634,18 +634,6 @@ async function computerNoteParts({
       parts.push(actionsPart);
     }
 
-    // The chat's project, or none once it has had one, rides on every message
-    // sent in it; see the `state` cadence for what the model hears of it.
-    const projectPart = await createProjectPart({
-      createdAt,
-      messageId,
-      sessionId,
-      chatId,
-    });
-    if (projectPart) {
-      parts.push(projectPart);
-    }
-
     // The user's projects ride on every message too, so one added, renamed,
     // removed or described since the last note is told on this one.
     const projectsInUse = (await listProjects()).filter(
@@ -897,79 +885,6 @@ async function createProjectMentionsPart({
         type: "data-projectMentions",
       }
     : undefined;
-}
-
-/** The project the chat is filed under, named for the model, or null for none. */
-async function createProjectPart({
-  createdAt,
-  messageId,
-  sessionId,
-  chatId,
-}: {
-  createdAt: Date;
-  messageId: StoreId.Message;
-  sessionId: StoreId.Session;
-  chatId: ChatId;
-}): Promise<SessionMessagePart.Type | undefined> {
-  const session = await ChatReads.session({ chatId, sessionId });
-  if (session.isErr()) {
-    return undefined;
-  }
-  const known = await listProjects();
-  const filed = filedAs(
-    known,
-    session.value.parentId === undefined ? session.value.project : undefined,
-  );
-  const folders = filed
-    ? reachedProjectFolders(await folderReach(chatId), filed.folders ?? [])
-    : [];
-  const place = filed ? await primaryFolderFields(filed) : {};
-  return {
-    data: {
-      project: filed
-        ? {
-            ...(filed.about ? { about: filed.about } : {}),
-            ...(filed.emoji ? { emoji: filed.emoji } : {}),
-            ...place,
-            ...(folders.length > 0 ? { folders } : {}),
-            id: filed.id,
-            ...(filed.instructions ? { instructions: filed.instructions } : {}),
-            name: filed.name,
-          }
-        : null,
-    },
-    metadata: { createdAt, id: StoreId.newPartId(), messageId, sessionId },
-    type: "data-project",
-  };
-}
-
-/**
- * Where a project's primary folder is, as a message names it: as the
- * shell spells it, and `missing` where it is not on this computer, by
- * having no folder recorded here or none on disk where it was; the file
- * its instructions came from where that is not `AGENTS.md`, and
- * `instructionsNotRead` where that file could not be read just now.
- */
-async function primaryFolderFields(project: ListedProject): Promise<{
-  folder?: string;
-  instructionsFile?: string;
-  instructionsNotRead?: true;
-  missing?: true;
-}> {
-  const folder = AbsolutePathSchema.safeParse(project.folder);
-  const onDisk = folder.success && (await pathExists(folder.data));
-  return {
-    ...(project.folder === undefined
-      ? {}
-      : { folder: shellPath(project.folder) }),
-    ...(project.instructionsFile === undefined
-      ? {}
-      : { instructionsFile: project.instructionsFile }),
-    ...(onDisk && project.instructionsNotRead
-      ? { instructionsNotRead: true as const }
-      : {}),
-    ...(onDisk ? {} : { missing: true as const }),
-  };
 }
 
 /**

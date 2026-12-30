@@ -5,7 +5,6 @@ import {
   toolLabel,
 } from "@instrument-org/workspace/client";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
-import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { useState } from "react";
 
 import { useTabDeveloperMode } from "../../hooks/use-developer-mode";
@@ -143,7 +142,6 @@ function CopyButton({ text }: { text: string }) {
   return (
     <ConfirmedIconButton
       className="size-5 shrink-0 p-0 text-muted-foreground/60 opacity-0 transition-opacity duration-200 group-hover/card:opacity-100 hover:text-foreground"
-      icon={CopyIcon}
       onClick={handleCopy}
       successTooltip="Copied"
       tooltip="Copy"

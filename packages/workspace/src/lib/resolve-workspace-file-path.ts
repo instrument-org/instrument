@@ -23,6 +23,7 @@ import { toldEnvironments } from "./environment";
 import { movedOutputOf } from "./moved-outputs";
 import { normalizePath } from "./normalize-path";
 import { relativeWithin } from "./path-containment";
+import { reachOf } from "./permissions/rules";
 import {
   CHATS_FOLDER_NAME,
   readChatFolderMoves,
@@ -33,6 +34,7 @@ import { sessionLayout } from "./session-layout";
 import { nameVariants } from "./tool-fs";
 import {
   hostPathOf,
+  reachedPath,
   resolveReadOnlyHostPath,
   shellPath,
   type WorkspaceFsLayout,
@@ -120,13 +122,21 @@ export async function computersHolding<Given extends string>({
   );
 }
 
-async function resolvePlaces<Given extends string>({
+/**
+ * Both answers for each path, `here` as `resolveWorkspaceFilePaths` gives it
+ * and `on` as `computersHolding` does, from one reading of the chat's layout.
+ */
+export async function resolvePlaces<Given extends string>({
   filePaths,
   chatId,
 }: {
   filePaths: readonly Given[];
   chatId: ChatId;
 }): Promise<Map<Given, { here: AbsolutePath | null; on?: string }>> {
+  if (filePaths.length === 0) {
+    // Nothing to place, so the chat's folders and rules go unread.
+    return new Map();
+  }
   const layout = await sessionLayout({ chatId });
   const history = await chatHistoryPaths(chatId, filePaths);
   const finished = await finishedWorkFolders(filePaths, chatId);
@@ -454,8 +464,24 @@ function storedPathOnDisk(
   const found =
     sentInRecords(layout, spelled, history.moved, chatId) ??
     absoluteOnDisk(layout, underCurrentName(spelled, history.moved)) ??
+    grantedFileOnDisk(layout, spelled) ??
     inThisWorkspaceOnDisk(layout, spelled, history, chatId);
   return found === null ? null : spelledOnDisk(found);
+}
+
+/**
+ * A file the person sent from a folder the chat does not reach (another
+ * drive, a shared folder), which its grant opens by that path alone.
+ */
+function grantedFileOnDisk(
+  layout: WorkspaceFsLayout,
+  spelled: string,
+): null | string {
+  const hostPath = hostPathOf(normalizePath(spelled));
+  return reachOf(layout.rules, hostPath, "read").rule?.file &&
+    "hostPath" in reachedPath(layout, spelled, "read")
+    ? hostPath
+    : null;
 }
 
 /** A path another computer kept in its workspace, on this computer's disk. */

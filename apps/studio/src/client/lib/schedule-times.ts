@@ -1,3 +1,5 @@
+import { APP_NAME } from "@instrument-org/shared";
+
 import { displayLocale } from "./display-locale";
 import {
   LATE_RUN_MS,
@@ -84,6 +86,33 @@ export function waitingCaption({
     ? `Last one ${runTimeWords(next, now, displayLocale, { inSentence: true })}`
     : runTimeWords(next, now, displayLocale);
   return computer === undefined ? when : `${when} on ${computer}`;
+}
+
+/** When a run that never started was to, in a sentence: "at 8:00 AM" today, "yesterday at 8:00 AM", "Friday at 3:00 PM". */
+export function missedAtWords(at: number, now: number): string {
+  return daysAhead(at, now) === 0
+    ? `at ${clockTime(at, displayLocale)}`
+    : runTimeWords(at, now, displayLocale, { inSentence: true });
+}
+
+/**
+ * The line in a chat whose runs were missed while the app was closed: the one
+ * run time, or the first and the last of several, by the clock where they
+ * share a day.
+ */
+export function missedCaption(
+  { first, last }: { first: number; last: number },
+  now: number,
+): string {
+  const day = (at: number) =>
+    dayWords(at, now, displayLocale, { inSentence: true });
+  const when =
+    first === last
+      ? runTimeWords(first, now, displayLocale, { inSentence: true })
+      : midnight(first) === midnight(last)
+        ? `${day(first)} from ${clockTime(first, displayLocale)} to ${clockTime(last, displayLocale)}`
+        : `${day(first)} to ${day(last)}`;
+  return `Didn’t run ${when}. ${APP_NAME} was closed.`;
 }
 
 /** A run time in a panel row's narrow date column: "8:00 AM" today, "Tomorrow", "Thu", "Dec 24". */

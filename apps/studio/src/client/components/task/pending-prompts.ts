@@ -1,4 +1,7 @@
+import { type AttachedItem } from "@/client/components/prompt-input";
 import {
+  AbsolutePathSchema,
+  RelativePathSchema,
   type SessionMessage,
   type SessionMessageDataPart,
   StoreId,
@@ -13,19 +16,35 @@ type Shown = SessionMessage.WithParts | TranscriptMessage;
  * the live list is a round trip the user should not watch.
  */
 export interface PendingPrompt {
+  /** How the box showed each file sent with it, by the path its message names the file at. */
+  files: SentFiles;
   message: SessionMessage.User & TranscriptMessage;
   /** The session's messages at the moment of sending, none of which can be this one's stored copy. */
   seen: ReadonlySet<StoreId.Message>;
 }
 
+/** The files of every message still on its way, the same map until one is sent or stored. */
+export function useSendingFiles(pending: readonly PendingPrompt[]): SentFiles {
+  return new Map(pending.flatMap(({ files }) => [...files]));
+}
+
+/** What a file's chip in the box shows, which the message's own goes on with. */
+export type SentFiles = ReadonlyMap<
+  string,
+  { hostPath?: string; url?: string }
+>;
+
 export function pendingPrompt({
   change,
+  items = [],
   messages,
   prompt,
   sessionId,
 }: {
   /** The switch of model its turn will record, drawn with it from the press. */
   change?: SessionMessageDataPart.ModelChangeDataPart;
+  /** The files and folders in the box. */
+  items?: readonly AttachedItem[];
   messages: readonly Shown[];
   prompt: string;
   sessionId: StoreId.Session;
@@ -37,7 +56,32 @@ export function pendingPrompt({
   }
   const createdAt = new Date();
   const id = StoreId.newMessageId();
+  const files = items.flatMap((item) =>
+    item.type === "file"
+      ? [
+          {
+            hostPath: "path" in item ? item.path : undefined,
+            item,
+            // One with no place of its own is copied into the chat's as it is
+            // stored, under a name not known yet.
+            path:
+              "path" in item
+                ? AbsolutePathSchema.parse(item.path)
+                : RelativePathSchema.parse(`attachments/${item.id}`),
+          },
+        ]
+      : [],
+  );
+  const folders = items.flatMap((item) =>
+    item.type === "folder" ? [{ path: item.path }] : [],
+  );
   return {
+    files: new Map(
+      files.map(({ hostPath, item, path }) => [
+        path,
+        { ...(hostPath && { hostPath }), ...(item.url && { url: item.url }) },
+      ]),
+    ),
     message: {
       id,
       metadata: { createdAt, sessionId },
@@ -52,6 +96,29 @@ export function pendingPrompt({
           text,
           type: "text",
         },
+        ...(items.length > 0
+          ? [
+              {
+                data: {
+                  files: files.map(({ item, path }) => ({
+                    filename: item.name,
+                    filePath: path,
+                    mimeType: item.mimeType,
+                    modifiedAt: 0,
+                    size: item.size,
+                  })),
+                  ...(folders.length > 0 && { folders }),
+                },
+                metadata: {
+                  createdAt,
+                  id: StoreId.newPartId(),
+                  messageId: id,
+                  sessionId,
+                },
+                type: "data-attachments" as const,
+              },
+            ]
+          : []),
         ...(change ? [switchPart(change, { createdAt, id, sessionId })] : []),
       ],
       role: "user",
@@ -113,32 +180,29 @@ const textOf = (message: Shown) =>
   message.parts.find((part) => part.type === "text")?.text;
 
 /**
- * The pending prompts still waiting, in the order sent: each one gives way to
- * the first stored user message with its words that was not there when it was
- * sent, and no stored message stands in for two, so the same words sent twice
- * wait for two. `pending` itself while none has, so a render that settles
- * nothing hands on the same array.
+ * The stored copy of each pending prompt that has one, by the copy's id: the
+ * first stored user message with its words that was not there when it was
+ * sent. No stored message stands in for two, so the same words sent twice
+ * wait for two.
  */
-export function unsettledPrompts(
-  pending: PendingPrompt[],
+export function settledPrompts(
+  pending: readonly PendingPrompt[],
   messages: readonly Shown[],
-): PendingPrompt[] {
-  const claimed = new Set<StoreId.Message>();
-  const waiting = pending.filter((entry) => {
+): Map<StoreId.Message, PendingPrompt> {
+  const settled = new Map<StoreId.Message, PendingPrompt>();
+  for (const entry of pending) {
     const text = textOf(entry.message);
     const stored = messages.find(
       (message) =>
         message.role === "user" &&
         message.metadata.sessionId === entry.message.metadata.sessionId &&
         !entry.seen.has(message.id) &&
-        !claimed.has(message.id) &&
+        !settled.has(message.id) &&
         textOf(message) === text,
     );
     if (stored) {
-      claimed.add(stored.id);
-      return false;
+      settled.set(stored.id, entry);
     }
-    return true;
-  });
-  return waiting.length === pending.length ? pending : waiting;
+  }
+  return settled;
 }

@@ -111,7 +111,7 @@ const pageSection = (title, inner, { opens = false } = {}) =>
  * and how the star at the address's end keeps one.
  */
 const noBookmarksPanel = () =>
-  `<div class="flex flex-col items-center rounded-2xl bg-black/2 px-6 pt-10 pb-11"><div class="relative mb-5 grid size-16 place-items-center"><span class="absolute size-13 -translate-x-4.5 -rotate-12 rounded-xl bg-card/80 shadow-xs ring-1 ring-border/70"></span><span class="absolute size-13 translate-x-4.5 rotate-12 rounded-xl bg-card/80 shadow-xs ring-1 ring-border/70"></span><span class="relative grid size-16 place-items-center overflow-hidden rounded-2xl bg-card shadow-md ring-1 ring-border"><i class="ph ph-globe text-[28px] text-muted-foreground/45"></i><svg class="absolute top-0 right-3 h-4.5 w-3.5 fill-brand-400" viewBox="0 0 14 18"><path d="M0 0h14v18l-7-4.5L0 18z"/></svg></span></div><p class="text-sm font-medium text-foreground/80">No bookmarks yet</p><p class="mt-1.5 text-center text-[13px] leading-6 text-balance text-muted-foreground">Press<span class="mx-1 inline-grid size-5 place-items-center rounded-md bg-card align-middle shadow-xs ring-1 ring-border"><i class="ph ph-star text-[14px] text-foreground/70"></i></span>at the end of an address to bookmark a website</p></div>`;
+  `<div class="flex flex-col items-center rounded-2xl bg-black/2 px-6 pt-10 pb-11"><div class="relative mb-5 grid size-16 place-items-center"><span class="absolute size-13 -translate-x-4.5 -rotate-12 rounded-xl bg-card/80 shadow-xs ring-1 ring-[color-mix(in_oklab,var(--color-border)_70%,var(--color-card))]"></span><span class="absolute size-13 translate-x-4.5 rotate-12 rounded-xl bg-card/80 shadow-xs ring-1 ring-[color-mix(in_oklab,var(--color-border)_70%,var(--color-card))]"></span><span class="relative grid size-16 place-items-center overflow-hidden rounded-2xl bg-card shadow-md ring-1 ring-[color-mix(in_oklab,var(--color-border)_70%,var(--color-card))]"><i class="ph ph-globe text-[28px] text-muted-foreground/45"></i><svg class="absolute top-0 right-3 h-4.5 w-3.5 fill-brand-400" viewBox="0 0 14 18"><path d="M0 0h14v18l-7-4.5L0 18z"/></svg></span></div><p class="text-sm font-medium text-foreground/80">No bookmarks yet</p><p class="mt-1.5 text-center text-[13px] leading-6 text-balance text-muted-foreground">Press<span class="mx-1 inline-grid size-5 place-items-center rounded-md bg-card align-middle shadow-xs ring-1 ring-border"><i class="ph ph-star text-[14px] text-foreground/70"></i></span>at the end of an address to bookmark a website</p></div>`;
 
 /**
  * The web's start, a tab with no page (web-start.tsx), in the Apps page's 1024px
@@ -119,11 +119,16 @@ const noBookmarksPanel = () =>
  * line under Apps, the no-bookmarks panel while there are none (`noBookmarks`), the
  * sites visited most (`frequent`: SITES keys) as white cards, then Recent pages
  * (`recent`: SITES keys) as gray cards at least 320px wide. With none of them it says
- * No websites yet. `importFrom` (Chrome, Microsoft Edge or Brave) ends it with the offer to import
- * that browser's bookmarks (browser-import-row.tsx). Drawn inside pageSide as its `body`, with `tabs` holding
+ * No websites yet. `importFrom` (Chrome, Microsoft Edge or Brave) is the offer to import
+ * that browser's bookmarks (browser-import-row.tsx), a row with the panel's fill, its
+ * close button first, 12px under the no-bookmarks panel
+ * and in the same place, over the history, once there are bookmarks. Drawn inside pageSide as its `body`, with `tabs` holding
  * `{ browser: true }`.
  */
 const webStart = ({ recent = ["zendesk"], frequent = [], apps = [], noBookmarks = false, importFrom = "" } = {}) => {
+  const importRow = importFrom
+    ? `<div class="flex items-center gap-2.5 rounded-2xl bg-black/2 py-3 pr-3 pl-2.5"><span class="grid size-8 place-items-center text-muted-foreground"><i class="ph ph-x text-[14px]"></i></span><span class="grid size-5.5 shrink-0 place-items-center">${brand({ Chrome: "googlechrome", "Microsoft Edge": "microsoftedge", Brave: "brave" }[importFrom], "size-4.5")}</span><span class="min-w-0 flex-1 truncate text-[13px] font-medium">Import bookmarks from ${importFrom}</span>${button("Import", { tone: "secondary", size: "sm" })}</div>`
+    : "";
   const shelves = [
     apps.length
       ? pageSection(
@@ -132,7 +137,7 @@ const webStart = ({ recent = ["zendesk"], frequent = [], apps = [], noBookmarks 
           { opens: true },
         )
       : "",
-    noBookmarks ? noBookmarksPanel() : "",
+    noBookmarks || importRow ? `<div class="space-y-3">${noBookmarks ? noBookmarksPanel() : ""}${importRow}</div>` : "",
     !noBookmarks && !frequent.length && !recent.length
       ? `<div class="flex flex-col items-center gap-1 pt-10 text-center"><p class="text-sm font-medium">No websites yet</p><p class="text-[13px] text-muted-foreground">Websites you visit show up here.</p></div>`
       : "",
@@ -148,11 +153,8 @@ const webStart = ({ recent = ["zendesk"], frequent = [], apps = [], noBookmarks 
           `<div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-2">${recent.map((k) => `<div class="flex min-h-16 items-center gap-2.5 rounded-lg bg-accent/60 px-3 py-2.5">${SITES[k].mark("size-4 text-[8px]")}<div class="min-w-0"><div class="truncate text-[13px] font-medium">${SITES[k].title}</div><div class="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">${SITES[k].host}<span>·</span>6 minutes ago</div></div></div>`).join("")}</div>`,
         )
       : "",
-    importFrom
-      ? `<div class="flex items-center gap-3 rounded-xl px-4 py-3 ring-1 ring-border"><span class="grid size-6 shrink-0 place-items-center">${brand({ Chrome: "googlechrome", "Microsoft Edge": "microsoftedge", Brave: "brave" }[importFrom], "size-4.5")}</span><span class="min-w-0 flex-1 truncate text-[13px] font-medium">Import from ${importFrom}</span>${button("Import", { tone: "outline", size: "sm" })}<span class="-mr-1.5 grid size-8 place-items-center text-muted-foreground"><i class="ph ph-x text-[14px]"></i></span></div>`
-      : "",
   ].filter(Boolean);
-  return `<div class="h-full overflow-hidden"><div class="mx-auto w-full max-w-5xl space-y-10 px-10 pt-20 pb-14">${shelves.join("")}</div></div>`;
+  return `<div class="h-full overflow-hidden"><div class="mx-auto w-full max-w-5xl space-y-10 px-10 pt-10 pb-14">${shelves.join("")}</div></div>`;
 };
 
 /**

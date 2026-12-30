@@ -556,6 +556,16 @@ describe("collapseProgress", () => {
     `);
   });
 
+  // Reading the rest of the line from each of its characters takes several
+  // seconds for this one, on the thread every chat shares.
+  it("reads a long line after a carriage return once", () => {
+    const line = "x".repeat(100_000);
+    const started = performance.now();
+
+    expect(collapseProgress(`50%\r${line}\r\n`)).toBe(`${line}\r\n`);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
   it("leaves windows line endings and plain output alone", () => {
     const output = "first\r\nsecond\nthird\r\n";
 

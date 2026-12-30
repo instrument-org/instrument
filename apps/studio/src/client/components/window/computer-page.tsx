@@ -11,6 +11,7 @@ import {
   finderPlacesWidthAtom,
 } from "@/client/atoms/window";
 import { FileSystem } from "@/client/components/extend/file-system";
+import { pathParent } from "@/client/components/extend/file-system-paths";
 import type {
   FileSystemHandle,
   FileSystemItem,
@@ -49,6 +50,7 @@ import ms from "ms";
 import { noop } from "radashi";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -58,10 +60,9 @@ import { toast } from "@/client/lib/toast";
 import { drivePage } from "@/client/lib/browser-pool";
 import { skipPlayerIn } from "@/client/lib/media-players";
 
-import { useWindow } from "./context";
 import { heldThroughSlides } from "@/client/lib/page-width-hold";
 import { DROP_LOOK } from "./drag/tone";
-import { useGroupTab } from "./group-tab";
+import { useTabStanding } from "./group-tab";
 import { type GoFiles } from "./use-files-step";
 import { ComputerOverview } from "./computer-overview";
 import { cutRowsStyle, infoItemOf } from "./computer-page-rows";
@@ -92,6 +93,7 @@ import { useFolderSearch } from "./use-folder-search";
 import { useOpenItems } from "./use-open-items";
 import { useCloudDownloadRings } from "./use-cloud-download-rings";
 import { isExtractingItem, useZipExtractions } from "./use-zip-extractions";
+import { RowSlotsContext } from "./row-slots";
 import { usePlacesSidebar } from "./use-places-sidebar";
 import { useRootNotFound } from "./use-root-not-found";
 import {
@@ -188,7 +190,7 @@ export function ComputerPage({
   /** The layout this step of the tab's history shows the folder in. */
   view: FileSystemView;
 }) {
-  const { rowMenu, rowTail } = useWindow();
+  const { menu: rowMenu, tail: rowTail } = useContext(RowSlotsContext);
   const keptPaths = useAtomValue(keptPathsAtom);
   const [rowTools, setRowTools] = useState<HTMLElement | null>(null);
   const { resolvedTheme } = useTheme();
@@ -292,9 +294,12 @@ export function ComputerPage({
   const fileSystemRef = useRef<FileSystemHandle>(null);
 
   const recentEntries = recents.files;
+  // What was moved to the Trash and has no answer yet, by host path.
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
   const { items, recentKeys } = useListedItems({
     instrumentPath,
     isRecents,
+    leaving,
     listings,
     prefixes,
     recentEntries,
@@ -452,23 +457,29 @@ export function ComputerPage({
   const folderOnScreenPath = isFolderless
     ? undefined
     : (currentListing?.path ?? hostPathOf(onScreen, rootHostPath ?? root));
-  // The room on the disk the folder is on, for the status bar, read again
-  // whenever the folder's listing changes, since what changed it took or
-  // gave back space.
+  // The room on the disk of the folder the status bar counts, which in the
+  // columns is the one the selection is in. Asked with the folder's listing
+  // rather than after it, so the two are said together, and read again
+  // whenever that listing changes, since what changed it took or gave back
+  // space.
+  const countedFolder =
+    view === "columns" && selectedPath !== null
+      ? pathParent(selectedPath)
+      : onScreen;
+  const countedListing = listingOf(countedFolder);
   const freeSpace = useQuery(
     rpcClient.workspace.computer.freeSpace.queryOptions({
-      input:
-        currentListing === undefined
-          ? skipToken
-          : { path: currentListing.path },
+      input: isFolderless
+        ? skipToken
+        : { path: hostPathOf(countedFolder, rootHostPath ?? root) },
     }),
   );
   const { refetch: readFreeSpace } = freeSpace;
   useEffect(() => {
-    if (currentListing !== undefined) {
+    if (countedListing !== undefined) {
       void readFreeSpace({ cancelRefetch: false });
     }
-  }, [currentListing, readFreeSpace]);
+  }, [countedListing, readFreeSpace]);
 
   // The screen's own frame, which says whether a key was pressed in the folder.
   const frameRef = useRef<HTMLDivElement | null>(null);
@@ -490,11 +501,14 @@ export function ComputerPage({
     frameRef,
     go,
     isRecents,
+    isSearching,
     items,
     keptInPlace,
     onScreen,
     reread,
     rootHostPath,
+    selectedPath,
+    setLeaving,
     setSelectedPath,
     view,
   });
@@ -551,8 +565,8 @@ export function ComputerPage({
 
   // A search in the columns lists its results in a table instead.
   const areColumnsDrawn = view === "columns" && !query;
-  // A folder's listing read before it is opened, unless reading it would
-  // have macOS ask the person first.
+  // A folder's listing and its disk's free space read before it is opened,
+  // unless reading it would have macOS ask the person first.
   const readAhead = (prefix: string) => {
     if (isRecents || macosAsksFirst(hostPathOf(prefix))) {
       return;
@@ -562,6 +576,11 @@ export function ComputerPage({
         { id: WINDOW_ID, path: hostPathOf(prefix) },
         { staleMs: REFRESH_MS },
       ),
+    );
+    void queryClient.prefetchQuery(
+      rpcClient.workspace.computer.freeSpace.queryOptions({
+        input: { path: hostPathOf(prefix, rootHostPath ?? root) },
+      }),
     );
   };
   const isDropOpen = !isRecents && settled;
@@ -599,8 +618,7 @@ export function ComputerPage({
   // and one behind another is not where the keyboard is. In a tab group, only
   // on the side with the keyboard.
   const isActiveTab = useIsActiveTab();
-  const groupTab = useGroupTab();
-  const hasKeyboard = groupTab?.hasKeyboard ?? true;
+  const { hasKeyboard } = useTabStanding();
   // An opening is the address moving on its own, or a new root.
   const opening = `${root}#${arrivals}`;
   useEffect(() => {
@@ -986,10 +1004,11 @@ export function ComputerPage({
                             }
                           : undefined
                       }
-                      {...(freeSpace.data === undefined ||
-                      freeSpace.data === null
-                        ? {}
-                        : { freeSpace: freeSpace.data })}
+                      {...(!isFolderless && freeSpace.isPending
+                        ? { freeSpace: null }
+                        : typeof freeSpace.data === "number"
+                          ? { freeSpace: freeSpace.data }
+                          : {})}
                       getHostPath={(item) => hostPathOfItem(item) || undefined}
                       {...(keptPaths.size === 0
                         ? {}

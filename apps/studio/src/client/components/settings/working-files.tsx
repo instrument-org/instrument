@@ -26,15 +26,15 @@ import { toastWithUndo } from "@/client/components/window/undo-offers";
 import { LinkRowItems } from "@/client/components/window/place-items";
 import { useCheckboxRange } from "@/client/hooks/use-checkbox-range";
 import {
-  openClickGestures,
   type OpenDestination,
   useOpenGestures,
   useShowOpenMenu,
 } from "@/client/hooks/use-open-target";
-import { fileRowWords, showInFolder } from "@/client/lib/show-in-files";
+import { fileRowWords } from "@/client/lib/show-in-files";
 import { toast } from "@/client/lib/toast";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { folderHref } from "@/shared/computer-href";
 import { chatHref } from "@/shared/window/window-href";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
@@ -208,9 +208,9 @@ export function WorkingFilesSection() {
  * One chat's work folder: the chat's title over how many files the folder
  * has and the day of the chat's last message, which says how safe they are
  * to remove, and the folder's size. Pressing the row shows the folder in
- * Files beside the tab up, what there is to lose in view before any of it
- * goes, and a click that asks for a place of its own does the same, which
- * is a place of its own. Its ⋯ and its right click offer that, Open Chat
+ * Files across from the list, in place of the last row's, what there is to
+ * lose in view before any of it goes; a Cmd-click or a middle click opens it
+ * in a tab of its own. Its ⋯ and its right click offer that, Open Chat
  * and Move Files to Trash, and nothing else of the chat's (its other
  * places, its bookmark, its link): the row is about the files.
  */
@@ -237,14 +237,12 @@ function WorkingFilesRow({
     kind: "screen",
   });
   const openChat = gestures.destinations.find((entry) => entry.id === "open");
-  const showFiles = () => {
-    void showInFolder(row.path, { kind: "folder" });
-  };
-  const clicks = openClickGestures({
-    open: showFiles,
-    openInFront: showFiles,
-    openInNewTab: showFiles,
+  const folder = useOpenGestures({
+    href: folderHref(row.path),
+    kind: "screen",
   });
+  const showFiles = () => folder.primary?.run();
+  const clicks = folder.opening(showFiles);
   const showOpenMenu = useShowOpenMenu();
   const words = fileRowWords();
   const rows: OpenDestination[] = [

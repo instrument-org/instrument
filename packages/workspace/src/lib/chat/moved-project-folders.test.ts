@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { withTempDir } from "../../test/helpers/temp-dir";
@@ -177,4 +177,73 @@ it.each([
   fs.renameSync(at("Work", "Garden"), at("Archive", "Garden"));
 
   expect((await foldersNow(id))[0]).toBe(at("Work", "Garden"));
+});
+
+/** Holds every look at `folder` until the function it answers is called, as a network drive whose server is gone does. */
+function holdStat(folder: string) {
+  const { stat } = fs.promises;
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const spy = vi.spyOn(fs.promises, "stat").mockImplementation((async (
+    ...args: Parameters<typeof stat>
+  ) => {
+    if (args[0] === folder) {
+      await held;
+    }
+    return stat(...args);
+    // Passes on whichever overload it was called as.
+  }) as typeof stat);
+  onTestFinished(() => {
+    answer();
+    spy.mockRestore();
+  });
+  return {
+    answer,
+    looks: () => spy.mock.calls.filter(([each]) => each === folder).length,
+  };
+}
+
+it("lists the projects while a folder's disk does not answer, and follows the folder once it does", async () => {
+  const id = await garden();
+  fs.mkdirSync(at("Work", "Shed"));
+  const shed = await createProject({
+    folder: at("Work", "Shed"),
+    name: "Shed",
+  });
+  await listProjects();
+  findProjectFoldersWith(pathOfFileId, { answerMs: 50, staysAwayMs: 0 });
+  const disk = holdStat(at("Work", "Garden"));
+
+  fs.renameSync(at("Work", "Garden"), at("Archive", "Yard"));
+  fs.renameSync(at("Work", "Shed"), at("Archive", "Shed"));
+
+  expect(await foldersNow(shed.id)).toEqual([at("Archive", "Shed")]);
+  expect((await foldersNow(id))[0]).toBe(at("Work", "Garden"));
+  expect(disk.looks()).toBe(1);
+
+  disk.answer();
+  // Read from the file: a list would look again and find the move itself.
+  await vi.waitFor(async () => {
+    expect((await readProjectFolders()).get(id)?.[0]).toBe(
+      at("Archive", "Yard"),
+    );
+  });
+});
+
+it("reads no instructions from a folder whose disk is not answering", async () => {
+  const id = await garden();
+  const listed = async () =>
+    (await listProjects()).find((each) => each.id === id);
+  fs.writeFileSync(at("Work", "Garden", "AGENTS.md"), "Water at dusk.");
+  findProjectFoldersWith(pathOfFileId, { answerMs: 50, staysAwayMs: 0 });
+  const disk = holdStat(at("Work", "Garden"));
+
+  expect(await listed()).toMatchObject({ instructionsNotRead: true });
+
+  disk.answer();
+  await vi.waitFor(async () => {
+    expect((await listed())?.instructions).toBe("Water at dusk.");
+  });
 });

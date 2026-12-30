@@ -1,3 +1,11 @@
+import {
+  CARRY_EASING,
+  CARRY_MS,
+  carryChips,
+  carryWords,
+  type SentFrom,
+} from "@/client/lib/carry";
+
 import { scrollTopOf } from "./layout-top";
 import {
   type ScrollGeometry,
@@ -42,16 +50,16 @@ const SCROLL_KEYS = new Set([
 
 /** How long a send waits for its message to be drawn before its slide is dropped. */
 const SLIDE_WAIT_MS = 5000;
-/** How long the transcript takes to carry a message just sent up to where it rests. */
-const SLIDE_MS = 360;
-/** The curve the transcript's other motion moves on: quick to answer, slow to land. */
-const SLIDE_EASING = "cubic-bezier(0.32, 0.72, 0, 1)";
 /** Below this there is nothing to see move. */
 const SLIDE_MIN_PX = 4;
 /** The room left between an element brought back into view and the transcript's edge. */
 const BRING_BACK_ROOM = 24;
 /** How long after the reader's input a scroll counts as theirs. */
 const INPUT_SCROLL_MS = 300;
+/** How far the reader scrolls up before they are headed back, past a finger settling on the trackpad. */
+const HEADED_BACK_PX = 28;
+/** How far they scroll down before they are not. */
+const HEADED_ON_PX = 8;
 /** How long the content may go without growing before an arrival counts as settled. */
 const SETTLE_MS = 250;
 /** How long the end, or the place a reader is brought back to, is held after arriving, at most, however long the content keeps growing. */
@@ -114,6 +122,12 @@ export class ScrollOwner {
    */
   private isTakingEnd = false;
   private settleCapUntil = 0;
+  /**
+   * From a smooth scroll to the end starting until it stops, however long that
+   * is. The browser moves the position itself, so every one it passes through
+   * is short of the end.
+   */
+  private isScrollingToEnd = false;
   private lastContentBottom = 0;
   /**
    * The viewport's size as last measured, and whether the end was in view at
@@ -122,9 +136,19 @@ export class ScrollOwner {
   private seen: { height: number; showedEnd: boolean; width: number } | null =
     null;
   private slideArmed = false;
+  /** Where the words of the message on its way stood in the box, to carry it from. */
+  private sentFrom: SentFrom | undefined;
   private slideArmedTimer = 0;
   private slide: Animation | null = null;
   private scrollable: Scrollable = { end: false, start: false };
+  /** How far the reader has scrolled without turning around: up is negative. */
+  private scrolledOneWay = 0;
+  /**
+   * Which way the reader last scrolled, by their wheel and keys alone. The
+   * scroll position also moves as rows lay out and older turns land.
+   */
+  private isHeadedBack = false;
+  private isScrollingBack = false;
   private readonly listeners = new Set<() => void>();
 
   /** Where a transcript opens: at its end, or at its start. */
@@ -168,6 +192,7 @@ export class ScrollOwner {
       return;
     }
     element.addEventListener("scroll", this.onScroll, { passive: true });
+    element.addEventListener("scrollend", this.onScrollEnd);
     element.addEventListener("wheel", this.onWheel, { passive: true });
     element.addEventListener("touchmove", this.onInput, { passive: true });
     element.addEventListener("keydown", this.onKey);
@@ -268,6 +293,18 @@ export class ScrollOwner {
 
   getScrollable = (): Scrollable => this.scrollable;
 
+  /** Whether the reader is above the end and last scrolled up. */
+  getIsScrollingBack = (): boolean => this.isScrollingBack;
+
+  /** Takes the reader as not scrolling back until they next scroll up. */
+  forgetScrollingBack = () => {
+    this.clearHeading();
+    if (this.isScrollingBack) {
+      this.isScrollingBack = false;
+      this.tell();
+    }
+  };
+
   /** The mode as it stands, for tests and the debug page. */
   getMode(): ScrollMode {
     return this.mode;
@@ -301,6 +338,7 @@ export class ScrollOwner {
     }
     this.stopSlide();
     this.unpin();
+    this.clearHeading();
     this.mode = { kind: "follow" };
     this.kept.place = undefined;
     if (!this.isTakingEnd) {
@@ -315,7 +353,9 @@ export class ScrollOwner {
     this.writeSpacer(0);
     const geometry = this.measure();
     if (geometry) {
-      this.writeScroll(endOf(geometry), options?.behavior);
+      this.isScrollingToEnd =
+        this.writeScroll(endOf(geometry), options?.behavior) &&
+        options?.behavior === "smooth";
     }
     this.publish();
     return true;
@@ -387,8 +427,13 @@ export class ScrollOwner {
     }
   };
 
-  /** Animates the move to the next message the person sends, called before it is drawn. */
-  armSlide = () => {
+  /**
+   * Animates the move to the next message the person sends, called before it
+   * is drawn. `sentFrom` is where its words and files stand in the box, which
+   * the message then comes from.
+   */
+  armSlide = (sentFrom?: SentFrom) => {
+    this.sentFrom = sentFrom;
     this.returning = null;
     this.slideArmed = !window.matchMedia("(prefers-reduced-motion: reduce)")
       .matches;
@@ -662,15 +707,23 @@ export class ScrollOwner {
     this.publish(geometry);
   };
 
+  private onScrollEnd = () => {
+    if (this.isScrollingToEnd) {
+      this.isScrollingToEnd = false;
+      this.publish();
+    }
+  };
+
   private onInput = () => {
+    this.clearHeading();
     this.takeOver();
   };
 
   /**
    * A wheel takes over only when it can move the transcript: never one that
-   * goes sideways, one a table or code block inside scrolls instead, or one
+   * goes sideways, one a table or code block inside scrolls instead, one
    * pushing down past an end already reached, which fires no scroll to hand
-   * following back.
+   * following back, or one pushing down while a smooth scroll goes there.
    */
   private onWheel = (event: WheelEvent) => {
     const viewport = this.viewport;
@@ -684,15 +737,23 @@ export class ScrollOwner {
       return;
     }
     const geometry = this.measure();
-    if (event.deltaY > 0 && geometry && isAtEnd(geometry)) {
+    if (
+      event.deltaY > 0 &&
+      (this.isScrollingToEnd || (geometry && isAtEnd(geometry)))
+    ) {
       return;
     }
+    this.noteHeading(event.deltaY);
     this.takeOver();
   };
 
   private onKey = (event: KeyboardEvent) => {
     this.returning = null;
     if (SCROLL_KEYS.has(event.key) && event.target === this.viewport) {
+      const isUp =
+        ["ArrowUp", "Home", "PageUp"].includes(event.key) ||
+        (event.key === " " && event.shiftKey);
+      this.noteHeading(isUp ? -HEADED_BACK_PX : HEADED_ON_PX);
       this.takeOver();
     }
   };
@@ -701,9 +762,30 @@ export class ScrollOwner {
     this.returning = null;
     // A press on the viewport itself is its scrollbar. One on a row is not scrolling.
     if (event.target === this.viewport) {
+      this.clearHeading();
       this.takeOver();
     }
   };
+
+  private noteHeading(deltaY: number) {
+    if (deltaY < 0 && (this.viewport?.scrollTop ?? 0) <= 0) {
+      return;
+    }
+    if (this.scrolledOneWay * deltaY < 0) {
+      this.scrolledOneWay = 0;
+    }
+    this.scrolledOneWay += deltaY;
+    if (this.scrolledOneWay <= -HEADED_BACK_PX) {
+      this.isHeadedBack = true;
+    } else if (this.scrolledOneWay >= HEADED_ON_PX) {
+      this.isHeadedBack = false;
+    }
+  }
+
+  private clearHeading() {
+    this.scrolledOneWay = 0;
+    this.isHeadedBack = false;
+  }
 
   private takeOver() {
     this.lastInputAt = performance.now();
@@ -714,6 +796,15 @@ export class ScrollOwner {
     if (this.slide) {
       this.stopSlide();
     }
+    // The browser carries its own smooth scroll on under the reader's wheel,
+    // all the way to the end, unless another scroll takes its place.
+    if (this.isScrollingToEnd && this.viewport) {
+      this.isScrollingToEnd = false;
+      this.viewport.scrollTo({
+        behavior: "instant",
+        top: this.viewport.scrollTop,
+      });
+    }
     if (this.mode.kind !== "keep") {
       this.mode = { kind: "keep" };
       this.publish();
@@ -723,6 +814,7 @@ export class ScrollOwner {
   // -- moves ------------------------------------------------------------------
 
   private anchorTo(element: HTMLElement) {
+    this.clearHeading();
     this.unpin();
     const viewport = this.viewport;
     const before = viewport?.scrollTop ?? 0;
@@ -741,6 +833,11 @@ export class ScrollOwner {
       this.slideArmed = false;
       window.clearTimeout(this.slideArmedTimer);
       this.startSlide(viewport.scrollTop - before);
+      // Read with the slide begun, on whose curve it moves too, so the two
+      // add up to a straight line from the box.
+      if (this.sentFrom && carryWords(element, this.sentFrom)) {
+        carryChips(element, this.sentFrom.chips ?? new Map());
+      }
     }
   }
 
@@ -774,7 +871,7 @@ export class ScrollOwner {
     this.root?.toggleAttribute("data-sliding", true);
     this.slide = content.animate(
       { transform: [`translateY(${shown.toString()}px)`, "translateY(0)"] },
-      { duration: SLIDE_MS, easing: SLIDE_EASING },
+      { duration: CARRY_MS, easing: CARRY_EASING },
     );
     this.slide.onfinish = () => {
       this.slide = null;
@@ -917,19 +1014,21 @@ export class ScrollOwner {
     spacer.style.marginTop = next > 0 ? `${(-gap).toString()}px` : "";
   }
 
+  /** Whether there was anywhere to move to. */
   private writeScroll(top: number, behavior: ScrollBehavior = "instant") {
     const viewport = this.viewport;
     if (!viewport) {
-      return;
+      return false;
     }
     if (Math.abs(viewport.scrollTop - top) <= SAME_POSITION / 2) {
-      return;
+      return false;
     }
     if (behavior === "smooth") {
       viewport.scrollTo({ behavior, top });
     } else {
       viewport.scrollTop = top;
     }
+    return true;
   }
 
   private publish(geometry = this.measure()) {
@@ -948,8 +1047,9 @@ export class ScrollOwner {
       "data-following-arrivals",
       this.mode.kind === "follow" && settings.autoScroll,
     );
-    // A slide counts as room left to scroll while it runs.
-    if (this.slide) {
+    // On its way to the end already, by a slide or by the browser's own scroll,
+    // there is nothing to offer a scroll to.
+    if (this.slide || (this.isScrollingToEnd && this.mode.kind === "follow")) {
       next.end = false;
     }
     for (const element of [this.root, this.viewport]) {
@@ -966,13 +1066,20 @@ export class ScrollOwner {
       }
       element.dataset.scrollMode = this.mode.kind;
     }
-    if (
-      next.end === this.scrollable.end &&
-      next.start === this.scrollable.start
-    ) {
+    const isScrollingBack = this.isHeadedBack && next.end;
+    const isSameScrollable =
+      next.end === this.scrollable.end && next.start === this.scrollable.start;
+    if (isSameScrollable && isScrollingBack === this.isScrollingBack) {
       return;
     }
-    this.scrollable = next;
+    if (!isSameScrollable) {
+      this.scrollable = next;
+    }
+    this.isScrollingBack = isScrollingBack;
+    this.tell();
+  }
+
+  private tell() {
     for (const listener of this.listeners) {
       listener();
     }
@@ -993,6 +1100,8 @@ export class ScrollOwner {
       return;
     }
     viewport.removeEventListener("scroll", this.onScroll);
+    viewport.removeEventListener("scrollend", this.onScrollEnd);
+    this.isScrollingToEnd = false;
     viewport.removeEventListener("wheel", this.onWheel);
     viewport.removeEventListener("touchmove", this.onInput);
     viewport.removeEventListener("keydown", this.onKey);

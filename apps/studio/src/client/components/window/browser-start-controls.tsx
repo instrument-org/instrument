@@ -1,11 +1,11 @@
-import { useWindow } from "@/client/components/window/context";
 import { ZoomStepper } from "@/client/components/zoom-controls";
-import { useRef } from "react";
+import { useContext, useRef } from "react";
 import { createPortal } from "react-dom";
 
 import { BrowserDownloadsButton } from "./browser-downloads";
 import { BrowserExtensionButtons } from "./browser-extension-buttons";
 import { BrowserPageMenu } from "./browser-page-menu";
+import { RowSlotsContext } from "./row-slots";
 
 /**
  * The tail of the row over a browser screen that is no page (the start, the
@@ -18,7 +18,7 @@ export function BrowserStartControls({
 }: {
   onOpenPage: (url: string) => void;
 }) {
-  const { rowTail } = useWindow();
+  const { tail: rowTail } = useContext(RowSlotsContext);
   if (!rowTail) {
     return null;
   }

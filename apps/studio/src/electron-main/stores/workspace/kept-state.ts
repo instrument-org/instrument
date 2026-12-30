@@ -1363,9 +1363,12 @@ export function keptOpenerOfTab(tabId: string): string | undefined {
   const tabs = keptGroupedTabs();
   const kept =
     tabs.find((tab) => tab.id === tabId) ??
-    tabs.find((tab) => visitIdOf(tab) === tabId) ??
-    tabs.find((tab) => tab.id === hostedPageOwner(tabId));
-  return kept?.openedBy;
+    tabs.find((tab) => visitIdOf(tab) === tabId);
+  if (kept !== undefined) {
+    return kept.openedBy;
+  }
+  const owner = hostedPageOwner(tabId);
+  return tabs.find((tab) => tab.id === owner)?.openedBy;
 }
 
 /** The chats kept for the next window to list in its sidebar (`createPhoneChatGroups`). */

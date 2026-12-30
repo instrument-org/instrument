@@ -19,7 +19,7 @@ import {
   resolveWorkspaceFilePaths,
 } from "./resolve-workspace-file-path";
 import { setChatProject } from "./chat/chats";
-import { grantFolder } from "./chat/grants";
+import { grantFile, grantFolder } from "./chat/grants";
 import { createProject } from "./chat/projects";
 import { chatDir } from "./record-folders";
 import { workDir } from "./work-dir";
@@ -76,6 +76,20 @@ describe("resolveWorkspaceFilePath", () => {
     });
 
     expect(resolved).toBe(expected());
+  });
+
+  // Nothing the chat reaches holds the drive, so only the grant opens it.
+  it("resolves a file sent from another drive, and not the one beside it", async () => {
+    const drive = path.resolve("/other-drive/Photos");
+    const sent = path.join(drive, "cat.png");
+    await grantFile({ chatId, path: sent });
+
+    const resolved = await resolveWorkspaceFilePaths({
+      chatId,
+      filePaths: [shellPath(sent), shellPath(path.join(drive, "dog.png"))],
+    });
+
+    expect([...resolved.values()]).toEqual([sent, null]);
   });
 
   it("resolves a screenshot's name kept with a plain space before PM", async () => {

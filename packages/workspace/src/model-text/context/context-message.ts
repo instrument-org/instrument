@@ -11,6 +11,7 @@ import {
   folderVariablesText,
   platformGuidance,
   regionText,
+  savedScriptText,
   timeZoneRegion,
 } from "./environment-model-text";
 import { type Environment } from "../../schemas/environment";
@@ -40,6 +41,7 @@ export function getSystemInfoText({
 }) {
   const now = getCurrentDate();
   const guidance = platformGuidance(environment);
+  const savedScript = savedScriptText(environment.platform);
   const whereAndWhen = [
     `Time zone: ${timeZoneRegion(environment.timeZone)}, the computer's and so a fair guide to the region the user is in. This session started at ${now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} local time; \`date\` in your shell gives the time now.`,
     ...(environment.region ? [regionText(environment.region)] : []),
@@ -47,7 +49,7 @@ export function getSystemInfoText({
   return dedent`
     <system_info>
     The user's computer: ${environment.computer}. You run on it: their files and apps belong to this system, and so does anything you write for them to run.${guidance === undefined ? "" : ` ${guidance}`}
-    Your shell: an emulated POSIX shell with GNU coreutils spellings, whatever the user's computer is. Reach for \`stat -c\`, \`date -d\`, and \`sed -i\` with no backup suffix; the BSD forms (\`stat -f\`, \`date -r\`) do not exist here. ${network}
+    Your shell: an emulated POSIX shell with GNU coreutils spellings, whatever the user's computer is. Reach for \`stat -c\`, \`date -d\`, and \`sed -i\` with no backup suffix; the BSD forms (\`stat -f\`, \`date -r\`) do not exist here.${savedScript === undefined ? "" : ` ${savedScript}`} ${network}
     ${folderVariablesText(environment)}
     ${computerToolsText(environment)}
     Current date: ${formatContextDate(contextDateKey(now))} -- the day this session started. A session that runs past midnight is told the new date on the turn it happens; until then, this is today.

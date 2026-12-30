@@ -1045,6 +1045,11 @@ describe("llmRequestLogic", () => {
           {
             "content": [
               {
+                "providerOptions": {
+                  "instrument": {
+                    "fromPerson": true,
+                  },
+                },
                 "text": "Do something",
                 "type": "text",
               },

@@ -10,7 +10,11 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { useNow } from "@/client/hooks/use-now";
-import { comingRuns, waitingCaption } from "@/client/lib/schedule-times";
+import {
+  comingRuns,
+  missedCaption,
+  waitingCaption,
+} from "@/client/lib/schedule-times";
 import { rpcClient } from "@/client/rpc/client";
 import { clockTime, dayWords } from "@/shared/run-time-words";
 import {
@@ -30,6 +34,7 @@ import { useSetAtom } from "jotai";
 import { ScheduleBubble } from "../schedule-bubble";
 import { MessageScrollerItem } from "../ui/message-scroller";
 import { chatListOptions } from "../window/chat-list-query";
+import { missedRunsOptions } from "../window/missed-runs-query";
 import { gapBetween, TURN_GAP } from "./row-gaps";
 
 /** How many coming run times the menu lists. */
@@ -52,6 +57,56 @@ function useOtherComputer(device: string | undefined): string | undefined {
 }
 
 /**
+ * What waits at a scheduled chat's end once nothing runs: the runs it missed
+ * while the app was closed, then its next one.
+ */
+export function ScheduleLine({ chatId }: { chatId: ChatId }) {
+  return (
+    <>
+      <MissedRunsLine chatId={chatId} />
+      <NextRun chatId={chatId} />
+    </>
+  );
+}
+
+/**
+ * The runs missed while the app was closed, in one line however many there
+ * were, with Run Now until its run waits to start. Gone once the chat runs.
+ * A schedule whose only run was missed has this and no next run.
+ */
+function MissedRunsLine({ chatId }: { chatId: ChatId }) {
+  const { data: missed } = useQuery({
+    ...missedRunsOptions(),
+    select: (list) => list.find((chat) => chat.chatId === chatId),
+  });
+  const now = useNow(CLOCK_MS);
+  const run = useMutation(
+    rpcClient.workspace.chats.runMissed.mutationOptions(),
+  );
+  if (!missed) {
+    return null;
+  }
+  return (
+    <MessageScrollerItem
+      className="flex items-center justify-center gap-2 py-1 text-xs text-muted-foreground"
+      style={{ marginTop: gapBetween("foot", "line") - TURN_GAP }}
+    >
+      <span>{missedCaption(missed, now)}</span>
+      {!missed.isStarting && (
+        <Button
+          onClick={() => {
+            run.mutate({ ids: [chatId] });
+          }}
+          variant="inline-link"
+        >
+          Run Now
+        </Button>
+      )}
+    </MessageScrollerItem>
+  );
+}
+
+/**
  * The chat's next run once nothing runs, waiting at its end the way a
  * message set to send later does: its bubble dashed, named for that run,
  * with when it sends over it, or Paused with Resume beside it. Nothing once
@@ -61,7 +116,7 @@ function useOtherComputer(device: string | undefined): string | undefined {
  * (only on the computer that runs it), Pause or Resume, Change Schedule…
  * and Stop Scheduling.
  */
-export function ScheduleLine({ chatId }: { chatId: ChatId }) {
+function NextRun({ chatId }: { chatId: ChatId }) {
   const { data: schedule } = useQuery({
     ...chatListOptions(),
     select: (list) =>

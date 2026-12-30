@@ -103,6 +103,45 @@ it("lists a scheduled chat once, with its unread dot", async () => {
   expect(
     named("Flour prices")[0]
       ?.closest("button")
-      ?.querySelector('[data-chat-mark="unread"]'),
+      ?.querySelector('[data-icon-dot="unread"]'),
   ).toBeTruthy();
+});
+
+it("grays the panel at rest, all but its chats' dots", async () => {
+  await panelOver([
+    {
+      archived: false,
+      holds: { apps: [], files: [], sites: [] },
+      id: "cht_asking",
+      lastUserMessageAt: Date.now(),
+      status: "waiting",
+      title: "Cookie box labels",
+      unread: true,
+      updatedAt: new Date(),
+    },
+  ]);
+  const panel = document.querySelector("[data-side-panel]");
+  const filtersOver = (part: Element | null | undefined) => {
+    const filters: string[] = [];
+    for (let at = part; at && at !== document.body; at = at.parentElement) {
+      const { filter } = getComputedStyle(at);
+      if (filter !== "none") {
+        filters.push(filter);
+      }
+    }
+    return filters;
+  };
+  await expect
+    .poll(() => panel?.querySelector('[data-icon-dot="asking"]') !== null)
+    .toBe(true);
+  const dot = panel?.querySelector('[data-icon-dot="asking"]');
+  expect(filtersOver(dot)).toEqual([]);
+  // The dot's own icon, and a row with no dot anywhere in it.
+  expect(filtersOver(dot?.parentElement?.querySelector("svg"))).toEqual([
+    "grayscale(1)",
+  ]);
+  const files = [...(panel?.querySelectorAll("button") ?? [])].find(
+    (each) => each.textContent === "Browse files",
+  );
+  expect(filtersOver(files)).toEqual(["grayscale(1)"]);
 });

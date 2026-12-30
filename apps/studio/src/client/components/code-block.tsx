@@ -2,11 +2,11 @@ import { type Icon } from "@phosphor-icons/react";
 import { ArrowElbowDownLeftIcon } from "@phosphor-icons/react/ArrowElbowDownLeft";
 import { ArrowsHorizontalIcon } from "@phosphor-icons/react/ArrowsHorizontal";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
-import { CaretUpIcon } from "@phosphor-icons/react/CaretUp";
 import { cluster } from "radashi";
-import { createContext, use, useDeferredValue, useState } from "react";
+import { createContext, use, useDeferredValue, useRef, useState } from "react";
 
 import { useSyntaxHighlighting } from "../hooks/use-syntax-highlighting";
+import { easeHeight } from "../lib/ease-height";
 import { getLanguageDisplayName } from "../lib/file-extension-to-language";
 import { cn } from "../lib/utils";
 import { CopyButton } from "./copy-button";
@@ -128,7 +128,13 @@ export const BlockExpandButton = ({
     onClick={onToggle}
     type="button"
   >
-    {isExpanded ? <CaretUpIcon size={12} /> : <CaretDownIcon size={12} />}
+    <CaretDownIcon
+      className={cn(
+        "transition-[rotate] duration-200 ease-out motion-reduce:transition-none",
+        isExpanded && "-rotate-180",
+      )}
+      size={12}
+    />
     {isExpanded ? "Show less" : "Show more"}
   </button>
 );
@@ -256,6 +262,8 @@ export const MarkdownCodeBlock = ({
   const [isExpanded = false, setIsExpanded] = useKeptOpen(`code:${name}`);
   const releaseAutoScroll = useReleaseAutoScroll();
 
+  const codeRef = useRef<HTMLDivElement>(null);
+
   const lineCount = code.split("\n").length;
   const isCollapsible = lineCount > COLLAPSIBLE_LINES;
   const isCollapsed = isCollapsible && !isExpanded;
@@ -332,6 +340,7 @@ export const MarkdownCodeBlock = ({
       </div>
 
       <div
+        ref={codeRef}
         className={cn(
           wrapLines && wrapLinesClassName,
           // The mask fades the block's own background out with the code, so the
@@ -359,8 +368,13 @@ export const MarkdownCodeBlock = ({
           }
           isExpanded={isExpanded}
           onToggle={() => {
-            releaseAutoScroll();
-            setIsExpanded(!isExpanded);
+            easeHeight(codeRef.current?.querySelector("pre"), {
+              change: () => {
+                releaseAutoScroll();
+                setIsExpanded(!isExpanded);
+              },
+              opens: !isExpanded,
+            });
           }}
         />
       )}

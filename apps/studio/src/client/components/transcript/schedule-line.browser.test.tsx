@@ -39,6 +39,8 @@ const state = vi.hoisted(() => ({
   computer: { here: true, name: "this computer" },
   /** The mutations called, by route. */
   called: [] as string[],
+  /** The chats that missed a run while the app was closed. */
+  missed: [] as unknown[],
   /** Whether the system opens the app at login. */
   openAtLogin: true,
   /** The machine preferences, as the live route has them. */
@@ -51,6 +53,9 @@ function answerOf(route: string): unknown {
   switch (route) {
     case "workspace.chats.computer": {
       return state.computer;
+    }
+    case "workspace.chats.live.missedRuns": {
+      return state.missed;
     }
     case "preferences.openAtLogin": {
       return state.openAtLogin;
@@ -103,6 +108,7 @@ function showLine() {
 
 beforeEach(() => {
   state.called = [];
+  state.missed = [];
   state.openAtLogin = true;
   state.preferences = { openAtLoginOffered: false };
   state.schedule = GAME;
@@ -183,6 +189,45 @@ describe("the waiting bubble", () => {
     await expect
       .element(page.getByRole("button", { name: "Resume" }))
       .toBeVisible();
+  });
+});
+
+describe("the runs missed while the app was closed", () => {
+  const SAID = "Didn’t run Fri, Jan 3, 2020 at 9:00 AM. Instrument was closed.";
+  const at = new Date(2020, 0, 3, 9).getTime();
+  const missed = { chatId: CHAT, first: at, isStarting: false, last: at };
+
+  it("shows for a one-off whose only run was missed, and Run Now runs it", async () => {
+    state.schedule = {
+      ...GAME,
+      rule: {
+        ...GAME.rule,
+        recurrenceOverrides: {},
+        start: "2020-01-03T09:00:00",
+      },
+    };
+    state.missed = [missed];
+    await showLine();
+    await expect.element(page.getByText(SAID)).toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "Run Now" }));
+    await vi.waitFor(() => {
+      expect(state.called).toEqual(["workspace.chats.runMissed"]);
+    });
+  });
+
+  it("stands above the next run, with no Run Now while its run waits to start", async () => {
+    state.missed = [{ ...missed, isStarting: true }];
+    await showLine();
+    const line = page.getByText(SAID);
+    const bubble = page.getByRole("button", { name: "vs. Tampa Bay" });
+    await expect.element(line).toBeVisible();
+    await expect.element(bubble).toBeVisible();
+    expect(line.element().getBoundingClientRect().bottom).toBeLessThan(
+      bubble.element().getBoundingClientRect().top,
+    );
+    expect(page.getByRole("button", { name: "Run Now" }).elements()).toEqual(
+      [],
+    );
   });
 });
 

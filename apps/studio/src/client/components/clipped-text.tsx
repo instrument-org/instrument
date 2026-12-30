@@ -1,6 +1,6 @@
+import { easeHeight } from "@/client/lib/ease-height";
 import { cn } from "@/client/lib/utils";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
-import { CaretUpIcon } from "@phosphor-icons/react/CaretUp";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { useKeptOpen } from "./transcript/kept-open";
@@ -77,17 +77,23 @@ export function ClippedText({
             isCentered && "w-full justify-center",
           )}
           onClick={() => {
-            releaseAutoScroll();
-            setIsOpen(!isOpen);
+            easeHeight(textRef.current, {
+              change: () => {
+                releaseAutoScroll();
+                setIsOpen(!isOpen);
+              },
+              opens: !isOpen,
+            });
           }}
           type="button"
         >
           {isOpen ? "Show less" : "Show more"}
-          {isOpen ? (
-            <CaretUpIcon className="size-3" />
-          ) : (
-            <CaretDownIcon className="size-3" />
-          )}
+          <CaretDownIcon
+            className={cn(
+              "size-3 transition-[rotate] duration-200 ease-out motion-reduce:transition-none",
+              isOpen && "-rotate-180",
+            )}
+          />
         </button>
       )}
     </span>

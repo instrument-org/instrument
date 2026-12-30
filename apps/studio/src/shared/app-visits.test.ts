@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { isOnSite } from "./app-visits";
+import { appsOfPage } from "./app-visits";
 
-describe("isOnSite", () => {
+describe("whether a page is on an app's site", () => {
   it.each([
     [
       "the site's own host",
@@ -20,6 +20,6 @@ describe("isOnSite", () => {
       : url.includes("notion")
         ? "https://www.notion.so"
         : "https://linear.app";
-    expect(isOnSite(url, site)).toBe(expected);
+    expect(appsOfPage(url, [{ sites: [site] }])).toHaveLength(expected ? 1 : 0);
   });
 });

@@ -621,9 +621,14 @@ export function startAgentCompletionNotifications({
 
     const asks = cardsAtRest(settle.asks);
     const wasInFront = isChatInFront(id);
+    const stoppedBefore = runsStopped.get(id);
     const { hasNews, question } = scheduled
       ? await runNewsOf(id)
       : { hasNews: undefined, question: await questionOf(id) };
+    // The check ended the run, which they were told of as it did.
+    if (runsStopped.get(id) !== stoppedBefore) {
+      return;
+    }
     const forAway = hasOtherDevice
       ? phoneNotice({
           asks,
@@ -1012,6 +1017,51 @@ export function startAgentCompletionNotifications({
     });
   }
 
+  /** How many scheduled runs of each chat were told of as they stopped short, which their settling then leaves unsaid. */
+  const runsStopped = new Map<ChatId, number>();
+
+  /**
+   * Tells the person a chat's scheduled run stopped short of what its
+   * schedule is for: nudging it on didn't help, it wrote nothing for too long,
+   * the host process ended under it twice, the app closed on it, or a turn of
+   * it could not start (`notStarted`). It is told with the app in front too,
+   * and in place of the words the run's last turn ended on. Where only chats
+   * that need the person are told of, a turn that could not start is left to
+   * the chat's settling, which tells of it here as of any turn that broke off
+   * (`needsYouNotice`), and has no words for their other devices.
+   */
+  async function notifyRunStopped({
+    chatId: id,
+    ended,
+  }: Extract<AgentNews, { type: "scheduledRunEnded" }>) {
+    const mode = getWorkspacePreferences().get("agentCompletionNotifications");
+    const isSettlings = ended === "notStarted" && mode === "needs-you";
+    if (!isSettlings) {
+      runsStopped.set(id, (runsStopped.get(id) ?? 0) + 1);
+    }
+    const title = (await titleOf(id)) ?? "Scheduled chat";
+    const body = "Scheduled run stopped before it finished";
+    void phone.offer(
+      { body, chat: id, kind: "needs-you", title },
+      { fromPhone: false, scheduled: true },
+    );
+    if (
+      isSettlings ||
+      !canShowAgentCompletionNotification({ canRevealChat, inFront: false })
+    ) {
+      return;
+    }
+    presentNotification({
+      body,
+      chat: { id, overApp: await isAppInFront(), run: true },
+      onClick: () => {
+        revealChat(id);
+      },
+      sound: "ask",
+      title,
+    });
+  }
+
   const startedAt = Date.now();
   /** The other computers' notices looked at, shown or not. */
   const heard = new Set<string>();
@@ -1106,6 +1156,12 @@ export function startAgentCompletionNotifications({
         await notifyFoundCutOff(news);
         return;
       }
+      if (news.type === "scheduledRunEnded") {
+        if (news.ended !== "waiting") {
+          await notifyRunStopped(news);
+        }
+        return;
+      }
       if (news.type !== "chatSettled") {
         return;
       }
@@ -1127,49 +1183,6 @@ export function startAgentCompletionNotifications({
     },
     what: "the notifications of chats",
   };
-}
-
-/**
- * Tells the person a chat's scheduled run stopped short of what its schedule
- * is for: nudging it on didn't help, the host process ended under it twice,
- * or a turn of it could not start (`notStarted`). Where only chats that need the person are told of, a turn
- * that could not start is left to the chat's settling, which tells of it as
- * of any turn that broke off (`needsYouNotice`).
- */
-export async function notifyRunStopped({
-  ended,
-  id,
-  revealChat,
-}: {
-  ended: "notStarted" | "stalled";
-  id: ChatId;
-  revealChat: (id: ChatId) => void;
-}) {
-  if (
-    ended === "notStarted" &&
-    getWorkspacePreferences().get("agentCompletionNotifications") ===
-      "needs-you"
-  ) {
-    return;
-  }
-  const inFront = await isAppInFront();
-  if (
-    !canShowAgentCompletionNotification({ canRevealChat: () => true, inFront })
-  ) {
-    return;
-  }
-  const title = await hostClient()
-    .internal.chats.chatTitle({ chatId: id })
-    .catch(() => undefined);
-  presentNotification({
-    body: "Scheduled run stopped before it finished",
-    chat: { id, overApp: inFront, run: true },
-    onClick: () => {
-      revealChat(id);
-    },
-    sound: "ask",
-    title: title ?? "Scheduled chat",
-  });
 }
 
 function canShowAgentCompletionNotification({

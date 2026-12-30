@@ -71,15 +71,20 @@ export const SEARCH_ENGINES: Record<
   },
 };
 
+const RESULTS_PAGES = Object.values(SEARCH_ENGINES).map(({ results }) => {
+  const { host, pathname } = new URL(results);
+  return { host, pathname };
+});
+
 /**
  * Whether a page is a results page of any engine the app offers: the
  * engine's results address and path, whatever the words.
  */
 export function isSearchResultsPage(page: URL): boolean {
-  return Object.values(SEARCH_ENGINES).some(({ results }) => {
-    const engine = new URL(results);
-    return engine.host === page.host && engine.pathname === page.pathname;
-  });
+  const { host, pathname } = page;
+  return RESULTS_PAGES.some(
+    (engine) => engine.host === host && engine.pathname === pathname,
+  );
 }
 
 /**

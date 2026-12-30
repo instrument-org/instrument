@@ -140,7 +140,6 @@ function setUp(apps: object[]) {
     close: vi.fn(),
     group: "g",
     id: PAGE_TAB,
-    isShown: true,
     showPage: vi.fn(),
     step: vi.fn(),
     versionsOf: undefined,

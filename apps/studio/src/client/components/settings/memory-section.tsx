@@ -42,6 +42,7 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { dropdownMenuComponents } from "@/client/components/ui/menu-components";
+import { Fold } from "@/client/components/ui/fold";
 import { LinkRowItems } from "@/client/components/window/place-items";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { displayPath } from "@/client/lib/path-utils";
@@ -405,7 +406,7 @@ function PasteImport({ onStart }: { onStart: (answer: string) => void }) {
           )}
         />
       </SettingsButtonRow>
-      {isOpen ? (
+      <Fold isOpen={isOpen}>
         <ol className="space-y-4 px-4 py-4 text-sm">
           <li className="flex gap-3.5">
             <StepNumber n={1} />
@@ -475,7 +476,7 @@ function PasteImport({ onStart }: { onStart: (answer: string) => void }) {
             </div>
           </li>
         </ol>
-      ) : null}
+      </Fold>
     </SettingsCard>
   );
 }

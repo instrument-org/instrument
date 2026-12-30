@@ -94,7 +94,6 @@ it("opens a file link's new tab from the group's tab it is drawn in", () => {
         value={{
           close: () => {},
           id: "tab-right",
-          isShown: true,
           showPage: () => {},
           step: () => {},
           versionsOf: undefined,

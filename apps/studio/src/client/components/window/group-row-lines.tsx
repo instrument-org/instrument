@@ -6,17 +6,17 @@ import { ShimmerSweep } from "@/client/components/shimmer-sweep";
 import { hostPathOfFileUrl } from "@/shared/file-url";
 import { cn } from "@/client/lib/utils";
 import { extensionOf } from "@/shared/rendered-kinds";
-import { PushPinIcon } from "@phosphor-icons/react/PushPin";
 import { XIcon } from "@phosphor-icons/react/X";
 import {
   type ChatId,
   parseBrowserTargetId,
 } from "@instrument-org/workspace/client";
 import { fork } from "radashi";
-import { type ReactNode, useState } from "react";
+import { type ReactNode } from "react";
 
 import { useAppsBySlug } from "./apps-by-slug";
-import { chatBadgeOf, chatNeedOf, isAtWork } from "./chat-mark";
+import { chatNeedOf } from "@/shared/chat-need";
+import { isAtWork } from "./chat-mark";
 import { ProjectWords } from "./chat-row";
 import { ChatTime } from "./chat-time";
 import { type Project } from "./chats";
@@ -30,8 +30,11 @@ import {
   useSetPagesMuted,
 } from "./page-media-mark";
 import { BusyPageMark, isAnyBusy, useBusyPages } from "./page-busy-mark";
-import { SpeakerHighIcon } from "@phosphor-icons/react/SpeakerHigh";
-import { SpeakerSlashIcon } from "@phosphor-icons/react/SpeakerSlash";
+import {
+  PinFillIcon,
+  SpeakerMuteIcon,
+  usePinMotion,
+} from "@/client/components/icons/two-state-icons";
 import { leadTabOf, type RowSides } from "./group-leads";
 import { RowActionBar } from "./row-action-bar";
 import { type RowAction } from "./row-shell";
@@ -57,7 +60,7 @@ const MOST_MARKS = 5;
  * lines lay out as one (`contents`), the title first, then the other tabs'
  * marks, then the controls at the row's end. The words under the title are
  * left out, all but the word that a page failed or a task stopped, which no
- * mark says; a stopped chat's badge says it. The title of a chat at work
+ * mark says; a stopped chat's dot says it. The title of a chat at work
  * shimmers as its line does. A group's name is left out with them.
  */
 const ONE_LINE_ROW =
@@ -102,7 +105,7 @@ interface MarkRun {
  * pointer, the X keeping the line's end; a pinned row has no X and wears a
  * filled pin at the line's end, at rest and under the pointer alike, and
  * the filled pin is the one that unpins.
- * A pin that changes presses in or lifts out (`pin-in`, `pin-out`) wherever
+ * A pin that changes presses in or pulls out (`usePinMotion`) wherever
  * it shows.
  */
 export function GroupRowLines({
@@ -238,14 +241,7 @@ export function GroupRowLines({
       )}
     >
       {others.map((run) => (
-        // A badge reaches 5px past its mark, so the next one stands clear.
-        <span
-          className={cn(
-            "flex shrink-0",
-            chatBadgeOf(chatOf(chatOfTab(run.tab))) && "not-last:mr-1",
-          )}
-          key={run.tab.id}
-        >
+        <span className="flex shrink-0" key={run.tab.id}>
           <CountedMark count={run.count}>{markOf(run.tab)}</CountedMark>
         </span>
       ))}
@@ -321,11 +317,7 @@ export function GroupRowLines({
               ...(sound
                 ? [
                     {
-                      icon: sound.mutes ? (
-                        <SpeakerHighIcon />
-                      ) : (
-                        <SpeakerSlashIcon />
-                      ),
+                      icon: <SpeakerMuteIcon isMuted={!sound.mutes} />,
                       id: "sound",
                       label: sound.mutes
                         ? "Mute Tab Group"
@@ -340,10 +332,9 @@ export function GroupRowLines({
                 ? [
                     {
                       icon: (
-                        <PushPinIcon
-                          className={pinMotion.className}
-                          onAnimationEnd={pinMotion.onEnd}
-                          weight={pin.isPinned ? "fill" : undefined}
+                        <PinFillIcon
+                          isFilled={pin.isPinned}
+                          motion={pinMotion}
                         />
                       ),
                       id: "pin",
@@ -383,12 +374,11 @@ export function GroupRowLines({
                   {pin?.isPinned && (
                     // In the X's place, a 24px box as a starred chat's star is.
                     <span className="-my-0.5 grid size-6 place-items-center text-foreground/45">
-                      <PushPinIcon
+                      <PinFillIcon
                         aria-label="Pinned"
-                        className={cn("size-4", pinMotion.className)}
-                        onAnimationEnd={pinMotion.onEnd}
-                        role="img"
-                        weight="fill"
+                        className="size-4"
+                        isFilled
+                        motion={pinMotion}
                       />
                     </span>
                   )}
@@ -482,25 +472,6 @@ export function leadsWithName(
     only !== undefined &&
     draftOfTab(only) !== undefined
   );
-}
-
-/**
- * How a row's pin moves as it is pinned or unpinned: pressed in or lifted
- * out once, and still as the row first draws.
- */
-function usePinMotion(isPinned: boolean) {
-  const [was, setWas] = useState(isPinned);
-  const [moving, setMoving] = useState<"pin-in" | "pin-out">();
-  if (isPinned !== was) {
-    setWas(isPinned);
-    setMoving(isPinned ? "pin-in" : "pin-out");
-  }
-  return {
-    className: moving,
-    onEnd: () => {
-      setMoving(undefined);
-    },
-  };
 }
 
 /** A row's second line in words, fading out at its end when it runs long, as the title does. */

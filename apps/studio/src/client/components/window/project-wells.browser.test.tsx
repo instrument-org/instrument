@@ -352,7 +352,9 @@ it("heads the pinned groups with Pinned while there are any, under the Projects 
     - button "Unpin “Travel” from Sidebar"
     - button "Travel tab group": New Tab
     - heading "Pinned" [level=2]
-    - button "New Tab tab group": New Tab
+    - button "New Tab tab group":
+      - text: New Tab
+      - img "Pinned"
     - button "New ⌘N""
   `);
 

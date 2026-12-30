@@ -300,7 +300,7 @@ describe("Frequently visited's sites", () => {
   }
   const frequentOf = (
     history: ReturnType<typeof setup>["history"],
-    services: { home: string; name: string }[] = [],
+    services: { home?: string; name: string }[] = [],
   ) =>
     history
       .startPages([], NOW, [], { nameSite: siteNameOfTitles, services })
@@ -327,6 +327,30 @@ describe("Frequently visited's sites", () => {
         "Notebook https://notes.example/",
       ]
     `);
+  });
+
+  it("reads the services' homes once for a directory, naming a site two share by the one listed first", () => {
+    const { history, visit } = setup();
+    visitDays(visit, ["https://board.example/", "https://wiki.example/"]);
+    const services = [
+      { name: "No Home" },
+      { home: "https://www.board.example/", name: "Pinboard" },
+      { home: "https://board.example", name: "Pinboard for Teams" },
+    ];
+    const first = frequentOf(history, services);
+    expect(first).toEqual([
+      "Pinboard https://www.board.example/",
+      "Wiki https://wiki.example/",
+    ]);
+
+    const parsed = vi.spyOn(URL, "parse");
+    const again = frequentOf(history, services);
+    const homes = parsed.mock.calls.filter(
+      ([address]) => address === "https://board.example",
+    );
+    parsed.mockRestore();
+    expect(again).toEqual(first);
+    expect(homes).toEqual([]);
   });
 
   it("opens the host's root, visited or not, unless one plain page has nearly all its days", () => {

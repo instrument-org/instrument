@@ -40,6 +40,7 @@ import {
 import { Spinner } from "@/client/components/ui/spinner";
 import { WindowContext } from "@/client/components/window/context";
 import { LoadProgress } from "@/client/components/window/load-progress";
+import { useReloadOrStop } from "@/client/components/window/reload-or-stop";
 import { TabRowControl } from "@/client/components/window/tab-location-row";
 import {
   ZoomLevelMenu,
@@ -116,13 +117,11 @@ import {
 import { WINDOW_MENU_SHORTCUTS } from "@/shared/window-shortcuts";
 import { steppedZoom } from "@/shared/zoom";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
-import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
 import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { WifiSlashIcon } from "@phosphor-icons/react/WifiSlash";
-import { XIcon } from "@phosphor-icons/react/X";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -641,6 +640,11 @@ export function BrowserPanel({
   });
 
   const guestNow = () => getGuest(targetId);
+  const reloadOrStop = useReloadOrStop({
+    isLoading: nav.isLoading,
+    onReload: () => guestNow()?.reload(),
+    onStop: () => guestNow()?.stop(),
+  });
 
   // loadURL rejects on a failed navigation (bad host, offline, ...); the
   // did-fail-load listener already surfaces the error, so swallow the rejection
@@ -927,49 +931,31 @@ export function BrowserPanel({
             </DropdownMenuContent>
           </DropdownMenu>
         );
-        // Reload becomes Stop for as long as the page loads, which is also
-        // how a reload that changes nothing on the page still shows it ran.
-        const rowReload = nav.isLoading ? (
+        const rowReload = (
           <TabRowControl
+            chord={reloadOrStop.isStop ? undefined : "reloadPage"}
             disabled={!active}
-            icon={<XIcon className="size-4" />}
-            label="Stop"
-            onClick={() => guestNow()?.stop()}
-          />
-        ) : (
-          <TabRowControl
-            chord="reloadPage"
-            disabled={!active}
-            icon={<ArrowClockwiseIcon className="size-4" />}
-            label="Reload"
-            onClick={() => guestNow()?.reload()}
+            icon={reloadOrStop.icon}
+            label={reloadOrStop.isStop ? "Stop" : "Reload"}
+            onClick={reloadOrStop.press}
           />
         );
         const bar = (
           <>
-            {nav.isLoading ? (
-              <ToolbarTooltip label="Stop">
-                <Button
-                  disabled={!active}
-                  onClick={() => guestNow()?.stop()}
-                  size="icon-sm"
-                  variant="ghost"
-                >
-                  <XIcon className="size-4" />
-                </Button>
-              </ToolbarTooltip>
-            ) : (
-              <ToolbarTooltip chord="reloadPage">
-                <Button
-                  disabled={!active}
-                  onClick={() => guestNow()?.reload()}
-                  size="icon-sm"
-                  variant="ghost"
-                >
-                  <ArrowClockwiseIcon className="size-4" />
-                </Button>
-              </ToolbarTooltip>
-            )}
+            <ToolbarTooltip
+              {...(reloadOrStop.isStop
+                ? { label: "Stop" }
+                : { chord: "reloadPage" })}
+            >
+              <Button
+                disabled={!active}
+                onClick={reloadOrStop.press}
+                size="icon-sm"
+                variant="ghost"
+              >
+                {reloadOrStop.icon}
+              </Button>
+            </ToolbarTooltip>
             <form
               className="min-w-0 flex-1"
               onSubmit={(event) => {

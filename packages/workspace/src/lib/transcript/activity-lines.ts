@@ -82,7 +82,9 @@ export function stepLine(step: TurnStep): string {
  * A finished activity as one line, as a turn that does not fold draws it:
  * its name, else its last call's line.
  */
-export function activityLine(row: ActivityRow): string {
+export function activityLine(
+  row: Pick<ActivityRow, "steps" | "title">,
+): string {
   const last = row.steps.at(-1);
   return row.title ?? (last ? stepLine(last) : "Thought");
 }
@@ -101,7 +103,9 @@ export type ActivityLine =
  * own (a handoff notes write) takes its name. A call's words never give way to
  * its name, so an opened row keeps its lines as a newer name joins the run.
  */
-export function foldedActivityLines(row: ActivityRow): {
+export function foldedActivityLines(
+  row: Pick<ActivityRow, "said" | "steps" | "title">,
+): {
   heading?: string;
   lines: ActivityLine[];
 } {

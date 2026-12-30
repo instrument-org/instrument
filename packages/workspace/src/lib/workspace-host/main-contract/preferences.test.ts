@@ -63,7 +63,7 @@ function hostServicesOf(main: HostServices) {
 
 describe("the person's settings and flags the host reaches through main", () => {
   it("answers the flags and may reads from main's state, following each change main pushes", () => {
-    const flags = new Set<string>(["guides"]);
+    const flags = new Set<string>();
     let keepsHistory = false;
     let withoutSandbox = false;
     let country: string | undefined = "DE";
@@ -79,7 +79,6 @@ describe("the person's settings and flags the host reaches through main", () => 
     });
     const { host, state } = hostServicesOf(main);
 
-    expect(host.preferences.isFeatureOn?.("guides")).toBe(true);
     expect(host.preferences.isFeatureOn?.("other_computers")).toBe(false);
     expect(host.preferences.mayKeepHistory()).toBe(false);
     expect(host.preferences.programsWithoutSandbox?.()).toBe(false);
@@ -101,7 +100,7 @@ describe("the person's settings and flags the host reaches through main", () => 
   it("answers a choice main leaves out as not read", () => {
     const { host } = hostServicesOf(standInMain());
 
-    expect(host.preferences.isFeatureOn?.("guides")).toBe(false);
+    expect(host.preferences.isFeatureOn?.("other_computers")).toBe(false);
     expect(host.preferences.mayOfferFeedback()).toBe("not read");
     expect(host.preferences.mayShareActions()).toBe("not read");
     expect(host.preferences.mayKeepHistory()).toBe("not read");

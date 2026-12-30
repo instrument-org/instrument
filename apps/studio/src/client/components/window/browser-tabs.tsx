@@ -21,7 +21,7 @@ import {
   takeGuestTraversal,
   takeSpareId,
 } from "@/client/lib/browser-pool";
-import { siteIconChanged } from "@/client/lib/favicon-url";
+import { askAgainForPageIcon, siteIconChanged } from "@/client/lib/favicon-url";
 import { flushFileWrites } from "@/client/lib/file-flush";
 import { fileUrlOf, hostPathOfFileUrl } from "@/shared/file-url";
 import { getFileType } from "@/shared/get-file-type";
@@ -581,6 +581,7 @@ export function BrowserTabs({
           // a page opened here, never one merely named.
           const pageUrl = url;
           if (pageUrl !== undefined) {
+            askAgainForPageIcon(favicon, pageUrl);
             void rpcClient.browser.rememberPageIcon
               .call({ iconUrls: favicons, pageUrl })
               .then(({ stored }) => {

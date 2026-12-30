@@ -1,5 +1,6 @@
 import { writeGuidesAs } from "../browser-view/page-guides";
 import { openBookmarks } from "../bookmarks/serve-bookmarks";
+import { openExtensionList } from "../browser-view/extensions";
 import { type DeviceId } from "@instrument-org/workspace/device";
 import { type CopierClient } from "@instrument-org/workspace/local-records";
 import { StoreId } from "@instrument-org/workspace/schemas";
@@ -178,6 +179,7 @@ export function startWorkspace(): Promise<void> {
     startOnce("serveBookmarks", () =>
       timeBootStep("serveBookmarks", () => openBookmarks(deviceId)),
     );
+    startOnce("openExtensionList", () => openExtensionList(deviceId));
     startOnce("writeGuidesAs", () => {
       writeGuidesAs(deviceId);
     });

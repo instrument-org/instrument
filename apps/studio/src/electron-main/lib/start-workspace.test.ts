@@ -57,6 +57,9 @@ vi.mock("../browser-view/page-guides", () => ({
 vi.mock("../bookmarks/serve-bookmarks", () => ({
   openBookmarks: counted("openBookmarks", () => Promise.resolve()),
 }));
+vi.mock("../browser-view/extensions", () => ({
+  openExtensionList: counted("openExtensionList", () => Promise.resolve()),
+}));
 vi.mock("@instrument-org/workspace/upgrade", () => ({
   settleSentDrafts: (options: (typeof settling.rule)[number]) => {
     settling.rule.push(options);
@@ -288,6 +291,7 @@ describe("the workspace's start in main", () => {
       logWorkspacePlace: 1,
       openBookmarks: 1,
       openDrafts: 1,
+      openExtensionList: 1,
       followAgent: 1,
       settleSends: 1,
       startAgentCompletionNotifications: 1,

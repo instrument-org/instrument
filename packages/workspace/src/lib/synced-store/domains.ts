@@ -16,6 +16,7 @@ export const SYNCED_DOMAINS = {
   bookmarks: { host: true },
   chatfoldermoves: { unshown: true },
   dismissals: { event: "dismissal.changed" },
+  extensions: { host: true },
   guides: { host: true },
   memory: { event: "memory.changed" },
   onboarding: { unshown: true },

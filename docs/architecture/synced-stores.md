@@ -112,6 +112,15 @@ The workspace's process makes all of these itself: a connected account's as it c
 
 Studio's main process owns the `guides` store (`electron-main/browser-view/page-guides.ts`): a key per guide id whose value is, for each step and each choice of a step, the chat it was sent to, whether the person ticked it, and the request waiting in a chat's box. See [guides.md](guides.md).
 
+## Extensions
+
+Studio's main process owns the `extensions` store ([`synced-extensions.ts`](../../apps/studio/src/electron-main/browser-view/synced-extensions.ts)): which Chrome extensions each computer has, so the Extensions page can offer the ones on the person's other computers. A key per extension per computer, `installed/<device>/<extension id>`, which only that computer writes, whose value is its `name`, its `icon` (80 px at most, as a data URL, since the Chrome Web Store has none to fetch by id) and `from`, where it can be added from. What an extension stores, its settings and its sign-ins stay in each computer's browser profile, and nothing is installed by itself: Add downloads the package from the store and asks what the store page's button asks (`addBrowserExtension` in [`extensions.ts`](../../apps/studio/src/electron-main/browser-view/extensions.ts)).
+
+- **What is written.** A computer makes its own keys match its extensions folder at each launch and after each one added or removed (`listInstalled`), so extensions installed by a build with no list are in it from the first launch with one, and what an older build adds or removes is caught up with later. An older build neither reads nor copies the file.
+- **Removing one** deletes that computer's key alone. The others go on having it and listing it, and the deletion is what keeps it from being offered again on the computer it was removed from, where it can still be added from the store. An extension that is gone with its record still in `browser-extensions.json` was lost rather than removed, so its key stays and it is offered.
+- **An extension not from the store**, by the update address the store writes in each manifest, gets no key, since no other computer could add it. A reader passes over a `from` it does not know.
+- A launch that writes the workspace as a device of its own (`chooseLaunchDeviceId`) shares its extensions folder with the launch beside it, so it neither writes the list nor offers from it.
+
 ## Onboarding
 
 Studio's main process keeps in the `onboarding` store what it makes once per workspace, a key per thing made. `getting-started` says the Getting started project was made, with its project's id and its drafts' ids as the value ([`made-once.ts`](../../apps/studio/src/electron-main/getting-started/made-once.ts), [plan](../plans/getting-started-project.md)). The key being there is what counts, so a value a newer build wrote still says made, and nothing the person does to the project, its groups or its drafts removes it; only the debug page's Make again writes it again. It is a store of its own because the projects store's readers take every key as a project's id.

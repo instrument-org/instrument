@@ -38,6 +38,14 @@ export const BrowserExtensionSchema = z.object({
 });
 export type BrowserExtension = z.output<typeof BrowserExtensionSchema>;
 
+/** An extension on another of the person's computers and not on this one, which the Extensions page offers to add here. */
+export const ExtensionElsewhereSchema = BrowserExtensionSchema.pick({
+  icon: true,
+  id: true,
+  name: true,
+});
+export type ExtensionElsewhere = z.output<typeof ExtensionElsewhereSchema>;
+
 /** An item an extension put in its button's right-click menu (`chrome.contextMenus` for `action`), by its place among its siblings. */
 export const ExtensionMenuItemSchema = z.object({
   checked: z.boolean(),

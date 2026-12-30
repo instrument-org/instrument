@@ -21,6 +21,7 @@ const ManifestSchema = z.looseObject({
   key: z.string(),
   manifest_version: z.number(),
   name: z.string(),
+  update_url: z.string().optional().catch(undefined),
   version: z.string(),
 });
 
@@ -191,16 +192,14 @@ export async function removeInstall(
 }
 
 /**
- * Puts a verified package's files where the version is kept, whole or not at
- * all: they are unpacked in a folder beside `extensionsDir` and moved in,
- * unless `refuse` gives a reason its manifest is not to be kept.
+ * Unpacks a verified package in a folder of its own beside `extensionsDir`
+ * and hands it to `read`; what `read` leaves there is deleted.
  */
-export async function addVersion(
+async function withUnpacked<T>(
   extensionsDir: string,
-  id: string,
   verified: { archive: Buffer; key: Buffer },
-  refuse: (manifest: unknown) => string | undefined = () => undefined,
-): Promise<InstalledVersion> {
+  read: (unpacked: InstalledVersion) => Promise<T>,
+): Promise<T> {
   const staging = path.join(asideDir(extensionsDir), crypto.randomUUID());
   try {
     await fs.mkdir(staging, { recursive: true });
@@ -213,25 +212,56 @@ export async function addVersion(
     if (manifest.manifest_version < 3) {
       throw new Error("the extension is made for an older browser");
     }
-    const refusal = refuse(manifest);
-    if (refusal !== undefined) {
-      throw new Error(refusal);
-    }
-    const kept = path.join(extensionsDir, id, `${manifest.version}_0`);
-    await fs.mkdir(path.dirname(kept), { recursive: true });
-    const replaced = await moveAside(extensionsDir, kept);
-    try {
-      await rename(staging, kept);
-    } catch (error) {
-      if (replaced) {
-        await rename(replaced, kept);
-      }
-      throw error;
-    }
-    return { manifest, path: kept, version: manifest.version };
+    return await read({ manifest, path: staging, version: manifest.version });
   } finally {
     await fs.rm(staging, { force: true, recursive: true });
   }
+}
+
+/** A verified package's manifest, words and icon, with nothing kept of it. */
+export async function describePackage(
+  extensionsDir: string,
+  verified: { archive: Buffer; key: Buffer },
+): Promise<{ icon: null | string; manifest: unknown; name: string }> {
+  return await withUnpacked(extensionsDir, verified, async (unpacked) => {
+    const { icon, name } = await describeVersion(unpacked);
+    return { icon, manifest: unpacked.manifest, name };
+  });
+}
+
+/**
+ * Puts a verified package's files where the version is kept, whole or not at
+ * all: they are unpacked in a folder beside `extensionsDir` and moved in,
+ * unless `refuse` gives a reason its manifest is not to be kept.
+ */
+export async function addVersion(
+  extensionsDir: string,
+  id: string,
+  verified: { archive: Buffer; key: Buffer },
+  refuse: (manifest: unknown) => string | undefined = () => undefined,
+): Promise<InstalledVersion> {
+  return await withUnpacked(
+    extensionsDir,
+    verified,
+    async ({ manifest, path: staging, version }) => {
+      const refusal = refuse(manifest);
+      if (refusal !== undefined) {
+        throw new Error(refusal);
+      }
+      const kept = path.join(extensionsDir, id, `${version}_0`);
+      await fs.mkdir(path.dirname(kept), { recursive: true });
+      const replaced = await moveAside(extensionsDir, kept);
+      try {
+        await rename(staging, kept);
+      } catch (error) {
+        if (replaced) {
+          await rename(replaced, kept);
+        }
+        throw error;
+      }
+      return { manifest, path: kept, version };
+    },
+  );
 }
 
 /** Deletes every version but the ones named. */
@@ -288,6 +318,14 @@ export async function describeVersion({
     icon: await readExtensionIcon(dir, manifest.icons),
     name: said(manifest.name),
   };
+}
+
+/** Where the Chrome Web Store has the extensions it serves look for updates, which it writes in each one's manifest. */
+const STORE_UPDATE_URL = "https://clients2.google.com/service/update2/crx";
+
+/** Whether an extension came from the Chrome Web Store, so another computer can add it by its id. */
+export function isFromStore({ manifest }: InstalledVersion): boolean {
+  return manifest.update_url === STORE_UPDATE_URL;
 }
 
 /** What Chromium keeps per extension in a profile's folders, named by its id. */

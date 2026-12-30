@@ -15,22 +15,30 @@ import {
   type BrowserExtension,
   CHROME_WEB_STORE_URL,
   desktopAppSteps,
+  type ExtensionElsewhere,
   type ExtensionMenuItem,
 } from "@/shared/browser-extensions";
 import { APP_NAME } from "@instrument-org/shared";
 import { matchesAccelerator } from "@/electron-main/menus/match-accelerator";
 import { recordPersonAction } from "@/electron-main/lib/actions";
+import { machineStateDevice } from "@/electron-main/lib/launch-device-id";
+import { mainStoreFolders } from "@/electron-main/lib/main-place";
 import { shouldUseDarkMode } from "@/electron-main/lib/theme-utils";
 import { commandWindow } from "@/electron-main/windows/window-command";
 import { osOf } from "@/shared/os-conventions";
 import { SHORTCUT_GUIDE_ENTRIES } from "@/shared/shortcut-guide";
 import { resolveAccelerator } from "@/shared/shortcuts";
 import { WINDOW_SHORTCUT_ALIASES } from "@/shared/window-shortcuts";
+import { type DeviceId } from "@instrument-org/workspace/device";
 import {
   type BrowserTargetId,
   BrowserTargetIdSchema,
   StoreId,
 } from "@instrument-org/workspace/schemas";
+import {
+  openSyncedStore,
+  type SyncedStore,
+} from "@instrument-org/workspace/synced-stores";
 import {
   BaseWindow,
   BrowserWindow,
@@ -83,8 +91,10 @@ import {
   addVersion,
   chooseVersion,
   clearAside,
+  describePackage,
   describeVersion,
   type InstalledVersion,
+  isFromStore,
   readInstalls,
   removeInstall,
   removeLeftoverData,
@@ -92,7 +102,7 @@ import {
   writeStorageStandIn,
 } from "./extension-installs";
 import { buttonIconFor } from "./extension-button-icon";
-import { readExtensionIcon } from "./extension-icon";
+import { readExtensionIcon, smallIcon } from "./extension-icon";
 import { reloadOpenTabsFor } from "./extension-open-tabs";
 import {
   accessOf,
@@ -110,6 +120,11 @@ import {
 import { setExtensionMenuItems } from "./guest-interactions";
 import { guests, hostOfGuest } from "./guest-registry";
 import { log } from "./log";
+import {
+  extensionsElsewhere,
+  type InstalledExtension,
+  writeInstalledExtensions,
+} from "./synced-extensions";
 import { notePageOpenedTab } from "./workspace-browser";
 
 /** How long a tab an extension asked for may take to mount before the ask fails. */
@@ -118,6 +133,9 @@ const TAB_OPEN_TIMEOUT_MS = 10_000;
 /** How often the store is asked for newer versions, as often as Chrome asks. */
 const UPDATE_CHECK_MS = 5 * 60 * 60 * 1000;
 
+/** How long until a list of the computers' extensions that could not be opened is tried again. */
+const OPEN_LIST_RETRY_MS = 60_000;
+
 /** How long an extension's page gets to clear its storage as it is removed. */
 const CLEAR_STORAGE_MS = 5000;
 
@@ -125,6 +143,9 @@ let extensions: ElectronChromeExtensions | null = null;
 
 /** The session the extensions run on and where their files are, once they are on. */
 let enabled: null | { extensionsDir: string; session: Session } = null;
+
+/** The list of which extensions each of the person's computers has, once it is open, with the device this one writes it as. */
+let syncedList: null | { device: DeviceId; store: SyncedStore } = null;
 
 /**
  * The guest a person is looking at: what an extension's popup acts on, and
@@ -649,6 +670,96 @@ async function loadInstalled(
       );
     }
   }
+  await listInstalled();
+}
+
+/**
+ * Opens the list of which extensions each of the person's computers has, and
+ * says in it what is installed here, which takes in what was installed
+ * before there was a list. A launch that writes the workspace as a device of
+ * its own (`chooseLaunchDeviceId`) shares its extensions with the launch it
+ * runs beside, so it leaves the list alone.
+ */
+export async function openExtensionList(device: DeviceId): Promise<void> {
+  if (syncedList || machineStateDevice().read().deviceId !== device) {
+    return;
+  }
+  try {
+    const store = await openSyncedStore({
+      ...mainStoreFolders("extensions"),
+      device,
+      domain: "extensions",
+      onError: (error) => {
+        log.warn("another computer's extensions could not be read", error);
+      },
+    });
+    store.subscribe(() => {
+      publisher.publish("browser.extensions-changed", null);
+    });
+    syncedList = { device, store };
+  } catch (error) {
+    log.error("the list of extensions could not be opened", error);
+    setTimeout(
+      () => void openExtensionList(device),
+      OPEN_LIST_RETRY_MS,
+    ).unref();
+    return;
+  }
+  await inTurn(listInstalled);
+  publisher.publish("browser.extensions-changed", null);
+}
+
+/**
+ * Makes this computer's part of the list what is installed here, for the
+ * person's other computers to offer. Run in a turn of its own (`inTurn`)
+ * after each change to what is installed, once the list is open and the
+ * extensions are on; what fails is made good by the next.
+ */
+async function listInstalled(): Promise<void> {
+  if (!syncedList || !enabled) {
+    return;
+  }
+  try {
+    const installs = await readInstalls(enabled.extensionsDir);
+    if (!installs) {
+      return;
+    }
+    const installed = new Map<string, InstalledExtension | null>();
+    for (const [id, versions] of installs) {
+      const version =
+        chooseVersion(versions, requiredAccess(id)).loadable ?? versions[0];
+      if (version && isFromStore(version)) {
+        const { icon, name } = await describeVersion(version);
+        installed.set(id, {
+          from: "chrome-web-store",
+          icon: smallIcon(icon),
+          name,
+        });
+      } else {
+        installed.set(id, null);
+      }
+    }
+    await writeInstalledExtensions(syncedList.store, syncedList.device, {
+      installed,
+      // A removal forgets the record.
+      isLost: (id) => extensionRecord(id) !== undefined,
+    });
+  } catch (error) {
+    log.warn("what is installed could not be listed", error);
+  }
+}
+
+/** The extensions on the person's other computers that are not on this one, for the Extensions page to offer. */
+export async function listExtensionsElsewhere(): Promise<ExtensionElsewhere[]> {
+  if (!syncedList || !enabled) {
+    return [];
+  }
+  const installs = await readInstalls(enabled.extensionsDir);
+  return installs
+    ? extensionsElsewhere(syncedList.store, syncedList.device, (id) =>
+        installs.has(id),
+      )
+    : [];
 }
 
 /** What a person agreed to let an extension reach. */
@@ -916,11 +1027,69 @@ async function confirmInstall(details: {
   if (!allowed) {
     return { action: "deny" };
   }
+  await installAgreed({
+    id,
+    name: details.localizedName,
+    shown,
+    verified: await downloadFromStore(id),
+  });
+  return { action: "allow" };
+}
+
+/**
+ * Adds an extension from the store by its id, for one the person has on
+ * another computer: its package is downloaded and checked first, so what the
+ * question says of it is the package's own, and nothing of it is kept until
+ * they agree.
+ */
+export async function addBrowserExtension(id: string): Promise<void> {
+  if (!enabled) {
+    throw new Error("extensions are off");
+  }
+  const { extensionsDir } = enabled;
+  const verified = await downloadFromStore(id);
+  const { icon, manifest, name } = await inTurn(() =>
+    describePackage(extensionsDir, verified),
+  );
+  const shown = accessOf(manifest);
+  const allowed = await askWindows({
+    icon,
+    kind: "add",
+    lines: permissionLines(shown),
+    name,
+    notWorking: knownNotToWork(id),
+  });
+  if (allowed) {
+    await installAgreed({ id, name, shown, verified });
+  }
+}
+
+/** The store's current package of an extension, checked. */
+async function downloadFromStore(
+  id: string,
+): Promise<{ archive: Buffer; key: Buffer }> {
   const [found] = await fetchStorePackages([id]);
   if (found?.id !== id) {
     throw new Error("the store has no package for it");
   }
-  const verified = await downloadStorePackage(found);
+  return await downloadStorePackage(found);
+}
+
+/**
+ * Keeps and loads a package the person agreed to add, refusing one that asks
+ * for more than `shown`, the access the question named.
+ */
+async function installAgreed({
+  id,
+  name,
+  shown,
+  verified,
+}: {
+  id: string;
+  name: string;
+  shown: ExtensionAccess;
+  verified: { archive: Buffer; key: Buffer };
+}): Promise<void> {
   await inTurn(async () => {
     if (!enabled) {
       throw new Error("extensions are off");
@@ -950,14 +1119,14 @@ async function confirmInstall(details: {
     failedPaths.delete(added.path);
     // Loaded here, so the library, finding it running, installs nothing.
     await loadExtension(enabled.session, id, [added]);
+    await listInstalled();
   });
   recordPersonAction({
     did: "added",
     kind: "change",
-    name: details.localizedName,
+    name,
     thing: "extension",
   });
-  return { action: "allow" };
 }
 
 /**
@@ -1339,6 +1508,7 @@ export function removeBrowserExtension(id: string): Promise<boolean> {
     }
     await removeInstall(extensionsDir, id);
     forgetExtensionRecord(id);
+    await listInstalled();
     await guestSession.clearStorageData({ origin: `chrome-extension://${id}` });
     if (guestSession.storagePath && !ranSinceLaunch.has(id)) {
       await removeLeftoverData(guestSession.storagePath, (one) => one !== id);

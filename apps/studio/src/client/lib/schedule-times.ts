@@ -97,23 +97,28 @@ export function missedAtWords(at: number, now: number): string {
 }
 
 /**
- * The line in a chat whose runs were missed while the app was closed: the one
- * run time, or the first and the last of several, by the clock where they
- * share a day.
+ * The run times missed, in a sentence: the one, or the first and the last of
+ * several, by the clock where they share a day.
  */
-export function missedCaption(
+export function missedTimesWords(
   { first, last }: { first: number; last: number },
   now: number,
 ): string {
   const day = (at: number) =>
     dayWords(at, now, displayLocale, { inSentence: true });
-  const when =
-    first === last
-      ? runTimeWords(first, now, displayLocale, { inSentence: true })
-      : midnight(first) === midnight(last)
-        ? `${day(first)} from ${clockTime(first, displayLocale)} to ${clockTime(last, displayLocale)}`
-        : `${day(first)} to ${day(last)}`;
-  return `Didn’t run ${when}. ${APP_NAME} was closed.`;
+  return first === last
+    ? runTimeWords(first, now, displayLocale, { inSentence: true })
+    : midnight(first) === midnight(last)
+      ? `${day(first)} from ${clockTime(first, displayLocale)} to ${clockTime(last, displayLocale)}`
+      : `${day(first)} to ${day(last)}`;
+}
+
+/** The line in a chat whose runs were missed while the app was closed. */
+export function missedCaption(
+  missed: { first: number; last: number },
+  now: number,
+): string {
+  return `Didn’t run ${missedTimesWords(missed, now)}. ${APP_NAME} was closed.`;
 }
 
 /** The line in a chat whose runs another computer missed, by how many. */

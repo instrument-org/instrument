@@ -1,8 +1,10 @@
 import { useNow } from "@/client/hooks/use-now";
 import { comingRuns } from "@/client/lib/schedule-times";
+import { toast } from "@/client/lib/toast";
+import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { rpcClient } from "@/client/rpc/client";
-import { type Schedule } from "@instrument-org/workspace/client";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { type ChatId, type Schedule } from "@instrument-org/workspace/client";
+import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 
 import { chatListOptions } from "./chat-list-query";
 import { type Chat } from "./chats";
@@ -62,5 +64,38 @@ export function useOtherComputers(
   return ({ runsOn }) => {
     const computer = computers[devices.indexOf(runsOn)]?.data;
     return computer?.here === false ? computer.name : undefined;
+  };
+}
+
+/**
+ * Moves a chat's schedule to this computer, and says so with an Undo that
+ * moves it back to the computer it ran on.
+ */
+export function useMoveScheduleHere(): (chatId: ChatId) => void {
+  const change = useMutation(
+    rpcClient.workspace.chats.changeSchedule.mutationOptions(),
+  );
+  return (id) => {
+    change.mutate(
+      { change: { kind: "move" }, id },
+      {
+        onSuccess: ({ before }) => {
+          if (before === null) {
+            return;
+          }
+          toast("Schedule moved to this computer", {
+            action: {
+              label: UNDO_LABEL,
+              onClick: () => {
+                change.mutate({
+                  change: { kind: "move", to: before.runsOn },
+                  id,
+                });
+              },
+            },
+          });
+        },
+      },
+    );
   };
 }

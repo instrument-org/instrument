@@ -407,8 +407,8 @@ export function createScheduler(deps: SchedulerDeps) {
 
   /**
    * What the run the person asks for in place of one that didn't finish
-   * starts with: one that got partway carries on, as a nudge does, and any
-   * other starts over.
+   * starts with: one that was cut off or got partway carries on, as a nudge
+   * does, and any other starts over.
    */
   async function askedAgain(
     chat: ScheduledChat,

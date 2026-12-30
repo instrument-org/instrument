@@ -55,6 +55,7 @@ const drives = (fs.existsSync("/Volumes") ? fs.readdirSync("/Volumes") : []).fil
   return /Device Location:\s*External/.test(info) && !/Protocol:\s*Disk Image/.test(info);
 });
 const SCRUB = [
+  [/\/Volumes\/[^"<\n]*?\/instrument-studio-drive\/[^/"<\s]+\/clean-rooms\/Instrument/g, "/Users/mac-user/Instrument"],
   [/\/Users\/[^/"<\s]+\/Library\/Caches\/instrument-studio-drive\/[^/"<\s]+\/clean-rooms\/Instrument/g, "/Users/mac-user/Instrument"],
   [new RegExp(literal(home), "g"), "/Users/mac-user"],
   [new RegExp(`\\b${literal(user)}\\b`, "g"), "mac-user"],

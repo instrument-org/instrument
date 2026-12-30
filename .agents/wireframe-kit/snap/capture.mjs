@@ -1996,7 +1996,7 @@ export default async (app, args) => {
 async function captureStates(/** @type {string[]} */ names) {
   const { execFileSync } = await import("node:child_process");
   const os = await import("node:os");
-  const { CHECKOUT_KEY, REPO_ROOT } = await import("../../skills/studio-chrome-devtools/scripts/studio-app.mjs");
+  const { CHECKOUT_CACHE, driveCacheRoots, REPO_ROOT } = await import("../../skills/studio-chrome-devtools/scripts/studio-app.mjs");
   const { LIBRARY } = await import("./lib.mjs");
   const unknown = names.filter((n) => !(n in STATES));
   if (unknown.length)
@@ -2011,15 +2011,11 @@ async function captureStates(/** @type {string[]} */ names) {
   // A seed lives in studio-drive's cache for one checkout, so a checkout without one
   // takes the newest copy another checkout on this machine made, and a machine without
   // any makes it from seed/wf-pricing.seed.json, which runs its chats through the model.
-  const cache = path.join(
-    process.env.LOCALAPPDATA ??
-      (process.platform === "darwin" ? path.join(os.homedir(), "Library", "Caches") : (process.env.XDG_CACHE_HOME ?? path.join(os.homedir(), ".cache"))),
-    "instrument-studio-drive",
-  );
-  const mine = path.join(cache, CHECKOUT_KEY, "walkthrough-seeds", SEED);
+  const mine = path.join(CHECKOUT_CACHE, "walkthrough-seeds", SEED);
   if (!fs.existsSync(path.join(mine, "seed.json"))) {
-    const theirs = (fs.existsSync(cache) ? fs.readdirSync(cache) : [])
-      .map((key) => path.join(cache, key, "walkthrough-seeds", SEED))
+    const theirs = driveCacheRoots()
+      .flatMap((cache) => (fs.existsSync(cache) ? fs.readdirSync(cache).map((key) => path.join(cache, key)) : []))
+      .map((dir) => path.join(dir, "walkthrough-seeds", SEED))
       .filter((dir) => fs.existsSync(path.join(dir, "seed.json")))
       .sort((a, b) => fs.statSync(path.join(b, "seed.json")).mtimeMs - fs.statSync(path.join(a, "seed.json")).mtimeMs)[0];
     if (theirs) fs.cpSync(theirs, mine, { recursive: true });

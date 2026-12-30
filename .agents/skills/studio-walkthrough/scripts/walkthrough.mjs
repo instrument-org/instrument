@@ -31,7 +31,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { CHECKOUT_KEY } from "../../studio-chrome-devtools/scripts/studio-app.mjs";
+import { CHECKOUT_CACHE } from "../../studio-chrome-devtools/scripts/studio-app.mjs";
 import { REPO_ROOT } from "./browser.mjs";
 import { buildTake, playerPage } from "./build.mjs";
 import { checkClip } from "./check.mjs";
@@ -56,14 +56,7 @@ const flag = (name, fallback) => {
 // --- where things are, as studio-drive keeps them -----------------------------
 
 /** studio-drive's cache for this checkout (WORKSPACE_CACHE_ROOT there). */
-const CACHE_ROOT = path.join(
-  process.env.LOCALAPPDATA ??
-    (process.platform === "darwin"
-      ? path.join(homedir(), "Library", "Caches")
-      : (process.env.XDG_CACHE_HOME ?? path.join(homedir(), ".cache"))),
-  "instrument-studio-drive",
-  CHECKOUT_KEY,
-);
+const CACHE_ROOT = CHECKOUT_CACHE;
 const roomDir = (room) => path.join(CACHE_ROOT, "clean-rooms", room);
 const seedDir = (name) => path.join(CACHE_ROOT, "walkthrough-seeds", name);
 

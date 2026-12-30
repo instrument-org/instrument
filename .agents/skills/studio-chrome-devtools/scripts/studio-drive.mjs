@@ -181,10 +181,12 @@ import { registerStub } from "./drive/model-stub.mjs";
 import { endTree, treeAlive } from "./drive/process-tree.mjs";
 import {
   callRpc,
+  CHECKOUT_CACHE,
   CHECKOUT_KEY,
   checkoutPort,
   connect,
   DriveError,
+  driveCacheRoots,
   evaluate,
   fail,
   isAlive,
@@ -227,14 +229,7 @@ const COMMANDS = new Set([
 // A seeded workspace is rebuilt from its fixture in seconds, so it is cache and
 // not data: never in the repo, and never in the shared application-data
 // directory where it would mix with someone's real tasks.
-const WORKSPACE_CACHE_ROOT = path.join(
-  process.env.LOCALAPPDATA ??
-    (process.platform === "darwin"
-      ? path.join(homedir(), "Library", "Caches")
-      : (process.env.XDG_CACHE_HOME ?? path.join(homedir(), ".cache"))),
-  "instrument-studio-drive",
-  CHECKOUT_KEY,
-);
+const WORKSPACE_CACHE_ROOT = CHECKOUT_CACHE;
 
 // Workspaces nobody has booted in this long are dropped at the next boot,
 // because nobody runs a clean command. Losing one costs a reseed, and each is
@@ -1231,7 +1226,7 @@ function forgetGoneDriveWorkspaces() {
   const userDataDir = devUserDataDir();
   const registryFile = path.join(userDataDir, "workspaces.json");
   const lock = `${registryFile}.lock`;
-  const driveRoot = `${path.dirname(WORKSPACE_CACHE_ROOT)}${path.sep}`;
+  const roots = driveCacheRoots().map((root) => `${root}${path.sep}`);
   try {
     writeFileSync(lock, process.pid.toString(), { flag: "wx" });
   } catch {
@@ -1241,7 +1236,7 @@ function forgetGoneDriveWorkspaces() {
     const registry = JSON.parse(readFileSync(registryFile, "utf8"));
     const isGone = (entry) => {
       const dir = path.resolve(userDataDir, entry.path);
-      return dir.startsWith(driveRoot) && !existsSync(dir);
+      return roots.some((root) => dir.startsWith(root)) && !existsSync(dir);
     };
     const gone = registry.workspaces.filter(
       (entry) => isGone(entry) && entry.id !== registry.active,
@@ -1328,17 +1323,21 @@ function reapStaleWorkspaces() {
  * has booted in `IDLE_CHECKOUT_MAX_AGE_MS`. A checkout's own reaping runs only
  * when it boots, so a worktree removed once it lands, or one left in place and
  * never booted again, would keep its fixtures and clean rooms for good. A root
- * without the marker, or with a running instance, is left alone.
+ * without the marker, or with a running instance, is left alone. With the caches
+ * on another volume, the ones in the usual cache folder age out the same way, this
+ * checkout's own included.
  */
 function reapGoneCheckouts() {
   mkdirSync(WORKSPACE_CACHE_ROOT, { recursive: true });
   writeFileSync(path.join(WORKSPACE_CACHE_ROOT, CHECKOUT_MARKER), REPO_ROOT);
-  const parent = path.dirname(WORKSPACE_CACHE_ROOT);
-  for (const entry of readdirSync(parent, { withFileTypes: true })) {
-    if (!entry.isDirectory() || entry.name === CHECKOUT_KEY) {
+  const entries = driveCacheRoots()
+    .filter((parent) => existsSync(parent))
+    .flatMap((parent) => readdirSync(parent, { withFileTypes: true }));
+  for (const entry of entries) {
+    const root = path.join(entry.parentPath, entry.name);
+    if (!entry.isDirectory() || root === WORKSPACE_CACHE_ROOT) {
       continue;
     }
-    const root = path.join(parent, entry.name);
     try {
       const checkout = readFileSync(path.join(root, CHECKOUT_MARKER), "utf8");
       if (

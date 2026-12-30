@@ -51,21 +51,13 @@ import net from "node:net";
 import path from "node:path";
 
 import {
-  CHECKOUT_KEY,
+  CHECKOUT_CACHE,
   REPO_ROOT,
   sleep,
   STUDIO_DIR,
 } from "./studio-app.mjs";
 
-const CACHE_ROOT = path.join(
-  process.env.LOCALAPPDATA ??
-    (process.platform === "darwin"
-      ? path.join(process.env.HOME, "Library", "Caches")
-      : (process.env.XDG_CACHE_HOME ?? path.join(process.env.HOME, ".cache"))),
-  "instrument-studio-drive",
-  CHECKOUT_KEY,
-  "launch-ab",
-);
+const CACHE_ROOT = path.join(CHECKOUT_CACHE, "launch-ab");
 const SNAPSHOTS = path.join(CACHE_ROOT, "snapshots");
 const REFS = path.join(CACHE_ROOT, "refs");
 

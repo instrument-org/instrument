@@ -19,6 +19,7 @@ import { type AskRecord } from "../../schemas/ask";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
+import { fillDisk } from "../../test/helpers/full-disk";
 import { withTestRecords } from "../../test/helpers/with-test-records";
 import { MID_TURN_NOTE } from "../chat/mid-turn";
 import { isToolPart } from "../is-tool-part";
@@ -174,31 +175,6 @@ function changes() {
   return { heard, unsubscribe };
 }
 
-/**
- * Leaves the disk `room` bytes: a write past them lands only as far as they
- * go, as the system answers one on a full disk, and the next lands not at all.
- */
-async function leaveRoom(room: number) {
-  const probe = await fs.open(records.dirOf(CHAT), "r");
-  const proto = Object.getPrototypeOf(probe) as FileHandle;
-  await probe.close();
-  const write = proto.write;
-  let left = room;
-  return vi.spyOn(proto, "write").mockImplementation(async function (
-    this: FileHandle,
-    bytes: string | Uint8Array,
-  ) {
-    const fits = Buffer.from(bytes).subarray(0, left);
-    if (fits.length === 0) {
-      throw Object.assign(new Error("no space left on device"), {
-        code: "ENOSPC",
-      });
-    }
-    left -= fits.length;
-    return Reflect.apply(write, this, [fits]);
-  });
-}
-
 describe("ChatRecords", () => {
   // A message left without its words named the draft it was sent from, so the
   // next launch took the draft for sent and deleted the only copy.
@@ -210,10 +186,10 @@ describe("ChatRecords", () => {
         ...userMessage(chatSession, messageId(n), at(n)),
         parts: [textPart(chatSession, messageId(n), partId(n), words, at(n))],
       });
-    const full = await leaveRoom(1000);
+    const makeRoom = await fillDisk(records.dir, 1000);
 
     await expect(send(1, "Water the beds. ".repeat(200))).rejects.toThrow();
-    full.mockRestore();
+    makeRoom();
     expect((await foldedFromDisk()).sessions[0]?.messages).toEqual([]);
 
     await send(2, "Weed them too.");

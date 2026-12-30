@@ -44,6 +44,7 @@ import {
   outputLimitRun,
 } from "../lib/output-limit-run";
 import { report } from "../lib/reporter";
+import { waitsForRoom } from "../lib/room-wait";
 import { type WorkspaceServices } from "../lib/workspace-services";
 import { llmRequestLogic } from "../logic/llm-request";
 import { type SessionMessage } from "../schemas/session/message";
@@ -931,9 +932,11 @@ export const agentMachine = setup({
           after: {
             llmRequestChunkTimeoutMs: [
               {
-                // Still in the app's own line, so no provider has gone quiet.
+                // Still in the app's own line, or the reply so far waits for
+                // room on a full disk, so no provider has gone quiet.
                 guard: ({ context }) =>
-                  inHostedLineSince(context.sessionId) !== undefined,
+                  inHostedLineSince(context.sessionId) !== undefined ||
+                  waitsForRoom(context.sessionId),
                 reenter: true,
                 target: "Streaming",
               },

@@ -91,16 +91,18 @@ installProcessWide({ files: {}, preferences: PERSON_ALLOWS });
 // leave every snapshot of an id unmocked.
 let testRecords: import("../lib/records/chat-records").ChatRecords | undefined;
 beforeAll(async () => {
-  const [{ ChatRecords, installChatRecords }, { recordsDir }] =
+  const [{ ChatRecords, installChatRecords }, { recordsDir }, { roomToSave }] =
     await Promise.all([
       import("../lib/records/chat-records"),
       import("../lib/record-folders"),
+      import("../lib/room-wait"),
     ]);
   testRecords = new ChatRecords({
     app: "0.0.0-test",
     device: newDeviceId(),
     dirOf: recordsDir,
     fsync: false,
+    roomToSave,
   });
   installChatRecords(testRecords);
 });

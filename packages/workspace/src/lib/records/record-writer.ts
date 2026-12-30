@@ -45,6 +45,29 @@ export function tailHash(bytes: Uint8Array): string {
 export type OnWrite = (bytes: Uint8Array, offset: number) => void;
 
 /**
+ * Asked of a write that failed: answers true once it can be tried again, or
+ * false where it fails.
+ */
+export type RoomToSave = (error: unknown) => Promise<boolean>;
+
+/** Writes, and again each time a write that failed is one `roomToSave` says to try again. */
+export async function writtenOnceRoom(
+  write: () => Promise<void>,
+  roomToSave: RoomToSave | undefined,
+): Promise<void> {
+  for (;;) {
+    try {
+      await write();
+      return;
+    } catch (error) {
+      if (!(await roomToSave?.(error))) {
+        throw error;
+      }
+    }
+  }
+}
+
+/**
  * What a writer's file holds: how a record becomes its line, and which
  * records the file refuses.
  */
@@ -151,9 +174,12 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
   #draining = false;
   readonly #format: RecordFormat<R>;
   #lastSeq: number;
+  /** The last `seq` before a write under way, or one that failed. */
+  #lastSeqBefore: number | undefined;
   readonly #onCommit: ((cursor: LogCursor) => void) | undefined;
   readonly #onWrite: OnWrite | undefined;
   #pending: Op<R>[] = [];
+  readonly #roomToSave: RoomToSave | undefined;
   #size: number;
   /** The file's last bytes, to hash for its cursor without reading it back. */
   #tail: Uint8Array;
@@ -169,10 +195,12 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
     {
       onCommit,
       onWrite,
+      roomToSave,
     }: {
       /** Told where the file stands each time its lines are synced to disk. */
       onCommit?: (cursor: LogCursor) => void;
       onWrite?: OnWrite;
+      roomToSave?: RoomToSave;
     } = {},
   ) {
     this.path = path;
@@ -180,6 +208,7 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
     this.#lastSeq = isCutShort(file.bytes) ? file.lastSeq + 1 : file.lastSeq;
     this.#onCommit = onCommit;
     this.#onWrite = onWrite;
+    this.#roomToSave = roomToSave;
     this.#size = file.size ?? file.bytes.length;
     this.#tail = Buffer.from(file.bytes.subarray(-TAIL_BYTES));
   }
@@ -251,10 +280,14 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
    * A write that fails refuses everything not yet written, since the file's
    * end is unknown until the next burst checks it. So does a log that has
    * gone since its header was written, with the chat's folder moved away.
+   * One `roomToSave` waited for is written again, in its place and with its
+   * `seq`, ahead of what was queued meanwhile.
    */
   async #burst(): Promise<void> {
     let handle: FileHandle | undefined;
     let batch: Op<R>[] = [];
+    const settled = new Set<Op<R>>();
+    let failed: { error: unknown } | undefined;
     try {
       handle = await fs.open(
         this.path,
@@ -265,20 +298,36 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
       await this.#checkEnd(handle);
       while (this.#pending.length > 0) {
         batch = this.#pending.splice(0);
-        await this.#write(handle, batch);
+        await this.#write(handle, batch, settled);
       }
     } catch (error) {
-      // Ops the batch already settled ignore this.
-      for (const op of [...batch, ...this.#pending.splice(0)]) {
-        op.reject(error);
-      }
+      failed = { error };
     } finally {
       await handle?.close().catch(() => undefined);
+    }
+    if (!failed) {
+      return;
+    }
+    const isRoom = (await this.#roomToSave?.(failed.error)) ?? false;
+    const unsettled = batch.filter((op) => !settled.has(op));
+    if (isRoom) {
+      this.#lastSeq = this.#lastSeqBefore ?? this.#lastSeq;
+      this.#lastSeqBefore = undefined;
+      this.#pending.unshift(...unsettled);
+      return;
+    }
+    this.#lastSeqBefore = undefined;
+    for (const op of [...unsettled, ...this.#pending.splice(0)]) {
+      op.reject(failed.error);
     }
   }
 
   /** Writes a batch's lines in order, then syncs once for every commit in it. */
-  async #write(handle: FileHandle, batch: Op<R>[]): Promise<void> {
+  async #write(
+    handle: FileHandle,
+    batch: Op<R>[],
+    settled: Set<Op<R>>,
+  ): Promise<void> {
     let commits = false;
     for (const op of batch) {
       if (op.kind === "commit") {
@@ -295,22 +344,26 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
                 `${this.path} is at seq ${this.#lastSeq}, past ${first.seq}`,
               ),
             );
+            settled.add(op);
             continue;
           }
           const text = op.lines.map(({ line }) => line).join("");
           await this.#writeLines(handle, text, last.seq);
         }
         op.resolve();
+        settled.add(op);
         continue;
       }
       const misplaced = this.#format.misplaced?.(op.record, this.#lastSeq);
       if (misplaced) {
         op.reject(new Error(misplaced));
+        settled.add(op);
         continue;
       }
       const seq = this.#lastSeq + 1;
       await this.#writeLines(handle, this.#format.line(op.record, seq), seq);
       op.resolve(seq);
+      settled.add(op);
     }
     if (commits && this.#dirty) {
       await handle.sync();
@@ -331,9 +384,11 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
   ): Promise<void> {
     // Taken before the write: lines cut short can still hold these seqs, and
     // the next ones must not reuse them.
+    this.#lastSeqBefore = this.#lastSeq;
     this.#lastSeq = lastSeq;
     this.#dirty = true;
     await this.#append(handle, Buffer.from(lines));
+    this.#lastSeqBefore = undefined;
   }
 
   /** Gives a file whose last line was cut short the newline it is missing. */
@@ -359,8 +414,12 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
       // By path, since Windows refuses it on a handle opened to append. Where
       // it fails, the next burst ends the cut line with a newline.
       await fs.truncate(this.path, offset).catch(() => undefined);
-      throw new Error(
-        `Wrote ${bytesWritten} of ${bytes.length} bytes to ${this.path}`,
+      // Only a disk out of room takes part of a write.
+      throw Object.assign(
+        new Error(
+          `Wrote ${bytesWritten} of ${bytes.length} bytes to ${this.path}`,
+        ),
+        { code: "ENOSPC" },
       );
     }
     this.#size += bytes.length;

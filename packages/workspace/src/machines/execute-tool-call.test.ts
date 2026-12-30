@@ -1,3 +1,4 @@
+import ms from "ms";
 import { errAsync } from "neverthrow";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -16,9 +17,11 @@ import { ChatReads } from "../lib/chat-reads";
 import { ChatWrites } from "../lib/chat-writes";
 import { TypedError } from "../lib/errors";
 import { installReporter } from "../lib/reporter";
+import { holdSavesForRoom, letSavesFail, waitsForRoom } from "../lib/room-wait";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { ChatIdSchema } from "../schemas/chat-id";
+import { fillDisk } from "../test/helpers/full-disk";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import {
   createMockChatConfig,
@@ -521,6 +524,53 @@ describe("executeToolCallMachine", () => {
       });
       expect(stored).not.toHaveProperty("output");
       expect(stored).not.toHaveProperty("preliminary", true);
+    });
+  });
+
+  it("runs a call once whose result waits for room on a full disk, past the call's own time limit", async () => {
+    const { execaNodeForChat } = await import("../lib/execa-node-for-chat");
+    const runs = vi.mocked(execaNodeForChat);
+    let makeRoom: (() => void) | undefined;
+    // Too long to show whole, so all of it is saved to a file as well.
+    const said = "sent a note\n".repeat(10_000);
+    runs.mockImplementation(() =>
+      // The disk fills up while the command runs.
+      mockSubprocess(
+        fillDisk(MOCK_WORKSPACE_DIRS.chats).then((restore) => {
+          makeRoom = restore;
+          return { all: said, exitCode: 0, stderr: "", stdout: said };
+        }),
+        said,
+      ),
+    );
+    const part = createShellCommandPart("pnpm run send-email");
+    await ChatWrites.savePart(part, taskConfig);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => {
+      makeRoom?.();
+      letSavesFail(sessionId);
+      vi.useRealTimers();
+    });
+    holdSavesForRoom(sessionId);
+
+    const actor = createTestActor({ part });
+    actor.start();
+    await vi.waitFor(() => {
+      expect(waitsForRoom(sessionId)).toBe(true);
+    });
+    await vi.advanceTimersByTimeAsync(ms("1 hour"));
+    expect(waitsForRoom(sessionId)).toBe(true);
+    expect(actor.getSnapshot().value).toEqual({ Executing: "Timing" });
+
+    makeRoom?.();
+    await vi.waitFor(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(actor.getSnapshot().status).toBe("done");
+    });
+    expect(runs).toHaveBeenCalledTimes(1);
+    expect(await readStoredPart(part.metadata.id)).toMatchObject({
+      output: { exitCode: 0, spillFilePath: expect.any(String) },
+      state: "output-available",
     });
   });
 

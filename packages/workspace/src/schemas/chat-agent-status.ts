@@ -12,6 +12,8 @@ export const ChatAgentStatusSchema = z.object({
     z.object({
       sessionId: StoreId.SessionSchema,
       tags: z.array(SessionTagSchema),
+      /** Set while its turn waits for room on a full disk to save in, with the disk's drive on Windows. */
+      waitsForRoom: z.object({ drive: z.string().optional() }).optional(),
       /** Messages the person sent to go once the turn ends, oldest first; absent when none wait. */
       whenDone: z
         .array(

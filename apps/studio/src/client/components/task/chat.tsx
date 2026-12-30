@@ -202,6 +202,7 @@ import {
 import { NextStepsContext } from "../transcript/next-steps";
 import { StoppedContext } from "../transcript/stopped-line";
 import { Transcript } from "../transcript/transcript";
+import { RoomWaitNotice } from "../room-wait-notice";
 import { ThinkingRow } from "../transcript/turn-view";
 import { type WhenDoneActions } from "../transcript/when-done-cluster";
 import {
@@ -595,11 +596,17 @@ export function ChatConversation({
     isReached: messagesQuery.data !== undefined,
     readAt: messagesQuery.dataUpdatedAt,
   });
-  const { isAgentAlive, isAgentRunning, isChatAlive, isChatRunning, whenDone } =
-    useAgentSessionStatus({
-      id,
-      sessionId: selectedSessionId,
-    });
+  const {
+    isAgentAlive,
+    isAgentRunning,
+    isChatAlive,
+    isChatRunning,
+    roomWait,
+    whenDone,
+  } = useAgentSessionStatus({
+    id,
+    sessionId: selectedSessionId,
+  });
   const { mutate: stopChat } = useMutation(
     rpcClient.workspace.session.stop.mutationOptions(),
   );
@@ -2489,6 +2496,9 @@ export function ChatConversation({
                           </StoppedContext>
                         </NextStepsContext>
                       </SendingFilesContext>
+                      {roomWait && !isLookingBack && (
+                        <RoomWaitNotice drive={roomWait.drive} />
+                      )}
                       {!isChatAlive && !isAgentAlive && !isLookingBack && (
                         <LeftOpenLine chatId={chatId} />
                       )}

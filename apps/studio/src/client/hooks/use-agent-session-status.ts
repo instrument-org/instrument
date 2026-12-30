@@ -26,12 +26,19 @@ export function useAgentSessionStatus({
     isSessionRunning(actor.tags),
   );
 
+  // The chat's own turn or a task's: either way what the chat is doing stands
+  // still until there is room on the disk.
+  const roomWait = sessionActors.find(
+    (actor) => actor.waitsForRoom,
+  )?.waitsForRoom;
+
   if (!sessionId || sessionId === skipToken) {
     return {
       isAgentAlive: false,
       isAgentRunning: false,
       isChatAlive,
       isChatRunning,
+      roomWait,
       whenDone: NONE_WAITING,
     };
   }
@@ -43,6 +50,7 @@ export function useAgentSessionStatus({
     isAgentRunning: isSessionRunning(tags),
     isChatAlive,
     isChatRunning,
+    roomWait,
     // The messages the person sent to go once the session's agent is done.
     whenDone:
       sessionActors.find((actor) => actor.sessionId === sessionId)?.whenDone ??

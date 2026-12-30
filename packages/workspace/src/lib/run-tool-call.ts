@@ -45,6 +45,8 @@ export async function runToolCall({
           metadata: { ...current.metadata, startedAt: getCurrentDate() },
         }) as SessionMessagePart.Type,
     );
+    // Stopped while that waited for room on a full disk.
+    signal.throwIfAborted();
 
     for await (const { output, type } of streamTool({
       execute: tool.execute,

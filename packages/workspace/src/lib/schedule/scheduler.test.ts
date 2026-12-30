@@ -222,16 +222,15 @@ describe("the scheduler", () => {
     expect(runs()).toEqual([]);
   });
 
-  it("skips a run time that comes while the chat works here, and names it in the next run", async () => {
+  it("starts only the latest of the run times that come while the chat works, naming the ones before it", async () => {
     vi.setSystemTime(at("07:59:30"));
     const { runs, scheduler, state } = harness({ lastRunDue: at("07:00:00") });
     state.working.add(NEWS);
     await scheduler.start();
-    await vi.advanceTimersByTimeAsync(30_000);
-    state.working.delete(NEWS);
-    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    await vi.advanceTimersByTimeAsync(ms("90 minutes"));
     expect(runs()).toEqual([]);
-    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    state.working.delete(NEWS);
+    await vi.advanceTimersByTimeAsync(ms("5 minutes"));
     expect(runs()).toEqual([
       expect.objectContaining({
         due: "2026-12-07T14:00:00.000Z",
@@ -240,12 +239,34 @@ describe("the scheduler", () => {
     ]);
   });
 
+  it("skips a run time that comes while the run before it is under way, and names it in the next run", async () => {
+    vi.setSystemTime(at("08:00:10"));
+    const { runs, scheduler, state } = harness({ lastRunDue: at("07:00:00") });
+    await scheduler.start();
+    state.working.add(NEWS);
+    for (let passed = 0; passed < 65; passed += 5) {
+      await vi.advanceTimersByTimeAsync(ms("5 minutes"));
+      scheduler.wrote(NEWS);
+    }
+    state.working.delete(NEWS);
+    await scheduler.settled(NEWS);
+    await vi.advanceTimersByTimeAsync(ms("5 minutes"));
+    expect(runs()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(ms("1 hour"));
+    expect(runs().at(-1)).toMatchObject({
+      due: "2026-12-07T15:00:00.000Z",
+      skipped: ["2026-12-07T14:00:00.000Z"],
+    });
+  });
+
   it.each([
-    ["came while another computer worked", false],
-    ["was queued as another computer began working", true],
-  ])(
+    ["came while this computer worked", "working", false],
+    ["was queued as this computer began working", "working", true],
+    ["came while another computer worked", "workingElsewhere", false],
+    ["was queued as another computer began working", "workingElsewhere", true],
+  ] as const)(
     "starts a one-time run that %s in its chat once that turn is over",
-    async (_, isQueued) => {
+    async (_, where, isQueued) => {
       vi.setSystemTime(at("07:59:30"));
       const once = {
         ...HOURLY,
@@ -259,11 +280,11 @@ describe("the scheduler", () => {
       if (isQueued) {
         await vi.advanceTimersByTimeAsync(60_000);
       }
-      state.workingElsewhere.add(NEWS);
+      state[where].add(NEWS);
       state.memory = "normal";
       await vi.advanceTimersByTimeAsync(7 * 60_000);
       expect(runs()).toEqual([]);
-      state.workingElsewhere.delete(NEWS);
+      state[where].delete(NEWS);
       await vi.advanceTimersByTimeAsync(60_000);
       expect(runs()).toEqual([
         expect.objectContaining({ due: "2026-12-07T13:00:00.000Z" }),

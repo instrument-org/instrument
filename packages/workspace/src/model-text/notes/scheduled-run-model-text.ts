@@ -50,8 +50,9 @@ export function lateRunNote({
  * a message: which run, when it was due, what passed by, and that nobody is
  * waiting at the screen. A run that started more than `LATE_RUN_MS` after it
  * was due says how late it is, and leaves out a job only its own time made
- * sense of. Why it is late is not recorded: a sleep most often, but also low
- * memory, a queue of other runs, or a chat unarchived since. Never a quit,
+ * sense of. Why it is late is not recorded: a sleep or a reply
+ * under way in the chat most often, but also low memory, a queue of other
+ * runs, or a chat unarchived since. Never a quit,
  * since a run missed while the app was closed starts only when the person
  * asks. A nudge says the run stopped before it finished.
  */
@@ -81,7 +82,7 @@ export function scheduledRunModelNote(
       : ` The run${skipped.length === 1 ? "" : "s"} due ${skipped.map((ms) => when(ms, timeZone)).join(", ")} passed without running.`;
   const isLate = due !== undefined && startedAt.getTime() - due > LATE_RUN_MS;
   const late = isLate
-    ? ` ${lateAt(startedAt, due, timeZone)}, most likely because the computer was asleep.`
+    ? ` ${lateAt(startedAt, due, timeZone)}, most likely because the computer was asleep or this chat was still at work.`
     : "";
   const job = isLate ? `${LEAVE_OUT_A_PASSED_JOB} Otherwise do` : "Do";
   return systemNote`${which}${late}${passed} ${job} what the schedule is for, as if asked again now, and end with what you found. The user may not be at the screen: ask with a question card only for what you can't go on without.${instructions === undefined ? "" : `\n\nWhat each run does, as the schedule has it:\n${instructions}`}`;

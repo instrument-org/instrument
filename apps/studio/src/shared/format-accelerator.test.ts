@@ -112,7 +112,7 @@ describe("formatAcceleratorFor", () => {
         "pictureFit: ⌘ 0  /  Ctrl 0  /  Ctrl 0",
         "picturePan: ↑↓←→  /  ↑↓←→  /  ↑↓←→",
         "archiveChat: ⌃ ⌘ A  /  Alt Shift A  /  Alt Shift A",
-        "allTabs: ⇧ ⌘ A  /  Ctrl Shift A  /  Ctrl Shift A",
+        "allTabs: ⇧ ⌘ K  /  Ctrl Shift K  /  Ctrl Shift K",
         "back: ⌘ [  /  Alt ←  /  Alt ←",
         "bookmarkAllTabs: ⇧ ⌘ D  /  Ctrl Shift D  /  Ctrl Shift D",
         "bookmarkTab: ⌘ D  /  Ctrl D  /  Ctrl D",

@@ -394,13 +394,14 @@ describe("CODE_EDITOR_SHORTCUTS", () => {
       // Source, Bookmark This Tab, Mark as Unread and Archive are answered
       // from the menu alone, which an editor's own key never reaches. The side
       // chords are the editor's only off the Mac, and an editor leaves them
-      // alone on it.
+      // alone on it. All Tabs wins over the editor's Delete Line on purpose.
       const sides = new Set(["focusLeftSide", "focusRightSide"]);
       expect(
         new Set(
           taken.filter(
             (id) =>
               id !== "findInPage" &&
+              id !== "allTabs" &&
               id !== "fileInfo" &&
               id !== "viewSource" &&
               id !== "bookmarkTab" &&

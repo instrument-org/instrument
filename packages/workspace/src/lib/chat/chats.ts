@@ -1,5 +1,4 @@
 import { APP_NAME_SLUG } from "@instrument-org/shared";
-import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import { type Stopper } from "../../schemas/stop-notice";
 import { parallel, unique } from "radashi";
 import { z } from "zod";
@@ -1019,10 +1018,16 @@ function saidIn(messages: SessionMessage.WithParts[]): IndexedMessage[] {
     ) {
       return [];
     }
-    const text = stripMarkdown(textOf(message)).trim();
-    return text === ""
+    const markdown = textOf(message);
+    return markdown === ""
       ? []
-      : [{ at: message.metadata.createdAt.getTime(), id: message.id, text }];
+      : [
+          {
+            at: message.metadata.createdAt.getTime(),
+            id: message.id,
+            markdown,
+          },
+        ];
   });
 }
 

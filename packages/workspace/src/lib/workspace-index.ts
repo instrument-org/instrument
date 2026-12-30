@@ -1,3 +1,4 @@
+import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import fs from "node:fs";
 import path from "node:path";
 import { type StatementSync } from "node:sqlite";
@@ -231,6 +232,12 @@ const indexTables = workspaceTables((database) => {
   }
   return {
     database,
+    /**
+     * Each message's Markdown as its row was last written from, for the
+     * chats indexed last, the least recent first. A chat not here has its
+     * rows read back to compare.
+     */
+    indexedMarkdown: new Map<ChatId, ReadonlyMap<string, string>>(),
     forget: TABLES.map((table) =>
       database.prepare(`DELETE FROM ${table} WHERE id = ?`),
     ),
@@ -299,57 +306,84 @@ export function keptDeletions(file: string): KeptDeletions {
   };
 }
 
-/** A message as the index searches it: its words as they read, without Markdown marks. */
-export type IndexedMessage = { at: number; id: string; text: string };
+/** A message the index searches, by its words without their Markdown marks. */
+export type IndexedMessage = { at: number; id: string; markdown: string };
 
 /**
- * Makes the messages the index searches for a chat the ones given, writing
- * only those that are new, changed or gone.
+ * How many chats `indexedMarkdown` has at most: the ones being written, each
+ * of which is indexed again for every record.
+ */
+const INDEXED_MARKDOWN_CHATS = 16;
+
+/**
+ * Makes the messages the index searches for a chat the ones given, taking
+ * the Markdown marks off and writing only those that are new, changed or
+ * gone. A chat's digest calls this for every record written to the chat, so
+ * what it costs must not grow with the messages that stand unchanged.
  */
 export function indexMessages(
   chatId: ChatId,
   messages: readonly IndexedMessage[],
 ): void {
   guarded(() => {
-    const database = indexTables()?.database;
-    if (!database) {
+    const tables = indexTables();
+    if (!tables) {
       return;
     }
-    const held = new Map(
-      database
-        .prepare(`SELECT message, text FROM ${MESSAGES_TABLE} WHERE chat = ?`)
-        .all(chatId)
-        .map((row) => [String(row.message), String(row.text)]),
-    );
-    const given = new Set(messages.map((message) => message.id));
+    const { database, indexedMarkdown } = tables;
+    const given = new Map(messages.map(({ id, markdown }) => [id, markdown]));
+    const indexed = indexedMarkdown.get(chatId);
+    const held =
+      indexed ??
+      new Map(
+        database
+          .prepare(`SELECT message, text FROM ${MESSAGES_TABLE} WHERE chat = ?`)
+          .all(chatId)
+          .map((row) => [String(row.message), String(row.text)]),
+      );
     const gone = [...held.keys()].filter((id) => !given.has(id));
-    const moved = messages.filter(
-      (message) => held.get(message.id) !== message.text,
-    );
-    if (gone.length === 0 && moved.length === 0) {
-      return;
+    const moved = messages
+      .filter(({ id, markdown }) => indexed?.get(id) !== markdown)
+      .map(({ at, id, markdown }) => ({
+        at,
+        id,
+        text: stripMarkdown(markdown).trim(),
+      }))
+      // A message with no words has no row.
+      .filter(({ id, text }) => indexed || (held.get(id) ?? "") !== text);
+    if (gone.length > 0 || moved.length > 0) {
+      const remove = database.prepare(
+        `DELETE FROM ${MESSAGES_TABLE} WHERE chat = ? AND message = ?`,
+      );
+      const add = database.prepare(
+        `INSERT INTO ${MESSAGES_TABLE} (chat, message, at, text) VALUES (?, ?, ?, ?)`,
+      );
+      database.exec("BEGIN");
+      try {
+        for (const id of gone) {
+          remove.run(chatId, id);
+        }
+        for (const { at, id, text } of moved) {
+          remove.run(chatId, id);
+          if (text !== "") {
+            add.run(chatId, id, at, text);
+          }
+        }
+        database.exec("COMMIT");
+      } catch (error) {
+        if (database.isTransaction) {
+          database.exec("ROLLBACK");
+        }
+        throw error;
+      }
     }
-    const remove = database.prepare(
-      `DELETE FROM ${MESSAGES_TABLE} WHERE chat = ? AND message = ?`,
-    );
-    const add = database.prepare(
-      `INSERT INTO ${MESSAGES_TABLE} (chat, message, at, text) VALUES (?, ?, ?, ?)`,
-    );
-    database.exec("BEGIN");
-    try {
-      for (const id of gone) {
-        remove.run(chatId, id);
+    indexedMarkdown.delete(chatId);
+    indexedMarkdown.set(chatId, given);
+    for (const oldest of indexedMarkdown.keys()) {
+      if (indexedMarkdown.size <= INDEXED_MARKDOWN_CHATS) {
+        break;
       }
-      for (const { at, id, text } of moved) {
-        remove.run(chatId, id);
-        add.run(chatId, id, at, text);
-      }
-      database.exec("COMMIT");
-    } catch (error) {
-      if (database.isTransaction) {
-        database.exec("ROLLBACK");
-      }
-      throw error;
+      indexedMarkdown.delete(oldest);
     }
   });
 }
@@ -366,14 +400,15 @@ const FORGET_AT_ONCE = 10;
  */
 export async function forgetMessages(chatId: ChatId): Promise<void> {
   const some = () =>
-    guarded(
-      () =>
-        indexTables()
-          ?.database.prepare(
-            `DELETE FROM ${MESSAGES_TABLE} WHERE row IN (SELECT row FROM ${MESSAGES_TABLE} WHERE chat = ? LIMIT ${FORGET_AT_ONCE.toString()})`,
-          )
-          .run(chatId).changes,
-    );
+    guarded(() => {
+      const tables = indexTables();
+      tables?.indexedMarkdown.delete(chatId);
+      return tables?.database
+        .prepare(
+          `DELETE FROM ${MESSAGES_TABLE} WHERE row IN (SELECT row FROM ${MESSAGES_TABLE} WHERE chat = ? LIMIT ${FORGET_AT_ONCE.toString()})`,
+        )
+        .run(chatId).changes;
+    });
   while (sessionOfChat(chatId) === undefined && some()) {
     await setImmediate();
   }

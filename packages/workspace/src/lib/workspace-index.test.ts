@@ -83,11 +83,11 @@ describe("findMessages", () => {
 
   beforeEach(() => {
     indexMessages(chatId, [
-      { at: 1, id: "a", text: "The Harbor Light Bakers wrote back" },
-      { at: 2, id: "b", text: "No reply from HarborLightBakers yet" },
+      { at: 1, id: "a", markdown: "The Harbor Light Bakers wrote back" },
+      { at: 2, id: "b", markdown: "No reply from HarborLightBakers yet" },
     ]);
     indexMessages(OTHER, [
-      { at: 3, id: "c", text: "Bakers near the harbor, by lamp light" },
+      { at: 3, id: "c", markdown: "Bakers near the harbor, by lamp light" },
     ]);
   });
 
@@ -109,11 +109,22 @@ describe("findMessages", () => {
   });
 
   it("drops a message that changed, one that is gone, and a chat forgotten", async () => {
-    indexMessages(chatId, [{ at: 1, id: "a", text: "The florist wrote back" }]);
+    indexMessages(chatId, [
+      { at: 1, id: "a", markdown: "The florist wrote back" },
+    ]);
     expect(find("harborlight")).toEqual([]);
     expect(find("florist")).toHaveLength(1);
     await forgetMessages(OTHER);
     expect(find("bakers")).toEqual([]);
+  });
+
+  it("puts back what was forgotten of a chat that comes back unchanged", async () => {
+    const said = [{ at: 1, id: "a", markdown: "The *florist* wrote back" }];
+    indexMessages(OTHER, said);
+    await forgetMessages(OTHER);
+    expect(find("florist")).toEqual([]);
+    indexMessages(OTHER, said);
+    expect(find("florist")).toHaveLength(1);
   });
 
   it("forgets a long chat a few messages at a time, with other work between", async () => {
@@ -122,7 +133,7 @@ describe("findMessages", () => {
       Array.from({ length: 95 }, (_, at) => ({
         at,
         id: at.toString(),
-        text: `Orchard row ${at.toString()}`,
+        markdown: `Orchard row ${at.toString()}`,
       })),
     );
     let isForgotten = false;

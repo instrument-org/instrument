@@ -12,6 +12,7 @@ import {
   vi,
 } from "vitest";
 
+import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import { createSystemMessage } from "../../agents/shared";
 import { publisher } from "../../rpc/publisher";
 import {
@@ -117,6 +118,7 @@ const whileRead = vi.hoisted((): { value?: (chatId: ChatId) => void } => ({}));
 const alive = vi.hoisted(() => ({ value: new Set<string>() }));
 const pendingWakes = vi.hoisted(() => ({ value: new Set<string>() }));
 
+vi.mock(import("@instrument-org/shared/strip-markdown"), { spy: true });
 vi.mock(import("./wake-queue"), async (importOriginal) => ({
   ...(await importOriginal()),
   hasWakeOnItsWay: (chatId: string) => pendingWakes.value.has(chatId),
@@ -2951,6 +2953,49 @@ describe("liveChatRows", () => {
       expect(
         findMessages("parcel", { chatIds: new Set([going]), limit: 5 }),
       ).toEqual([]);
+    } finally {
+      closeWorkspaceDb();
+    }
+  });
+
+  // A digest is derived for every record a turn writes, on the one thread that
+  // serves every chat.
+  it("takes the marks off no more words the longer a chat gets", async () => {
+    const chatId = await freshChat();
+    usePlaces({
+      workspaceDbFile: AbsolutePathSchema.parse(
+        path.join(workspacePlaces().rootDir, "machine", "workspace.db"),
+      ),
+    });
+    try {
+      const sessionId = await session(chatId, "Groceries");
+      const chat = await chatFor(sessionId);
+      const strips = async () => {
+        vi.mocked(stripMarkdown).mockClear();
+        await chatDigest(workspace, chat, sessionId);
+        return vi.mocked(stripMarkdown).mock.calls.length;
+      };
+      await userSays(chatId, sessionId, "make me a grocery list", 1);
+      await strips();
+
+      const [first, ...later] = ["plums", "pears", "quinces", "medlars"];
+      const oneReply = async (fruit = "") => {
+        await agentSays(chatId, sessionId, `Add **ripe** ${fruit}.`);
+        const onReply = await strips();
+        await agentSays(chatId, sessionId, "", { commands: ["ls"] });
+        return { onReply, onStep: await strips() };
+      };
+      const short = await oneReply(first);
+      for (const fruit of later) {
+        expect(await oneReply(fruit)).toEqual(short);
+      }
+
+      expect(
+        ["grocery list", "ripe plums", "ripe medlars"].map(
+          (words) =>
+            findMessages(words, { chatIds: new Set([chat]), limit: 5 }).length,
+        ),
+      ).toEqual([1, 1, 1]);
     } finally {
       closeWorkspaceDb();
     }

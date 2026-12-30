@@ -4,7 +4,10 @@ import { type Chat } from "@/client/components/window/chats";
 import { type ModelsHere } from "@/client/lib/model-status";
 import { hasRunLeft } from "@/client/lib/schedule-times";
 import { rpcClient } from "@/client/rpc/client";
-import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
+import {
+  type AIGatewayModelURI,
+  routeModel,
+} from "@instrument-org/ai-gateway/client";
 import { type Schedule } from "@instrument-org/workspace/client";
 import {
   type QueryClient,
@@ -107,4 +110,42 @@ export function useModelsHere(): ModelsHere {
     ...list,
     unavailable: new Set([...disabled, ...signedOut.map(({ id }) => id)]),
   };
+}
+
+/** Whether a run on the model finds something here to run it. */
+function isReached(
+  { connections = [], models = [], routes = {}, unavailable }: ModelsHere,
+  uri: AIGatewayModelURI.Type,
+) {
+  return (
+    routeModel({ connections, models, routes, unavailable, uri }).kind !==
+    "none"
+  );
+}
+
+/**
+ * The chats whose scheduled runs would stop with the connection gone: ones
+ * running now, on a model only it reaches. One whose model was picked on
+ * another computer goes on with the default, while anything else is listed.
+ */
+export function stoppedWithout(
+  connectionId: string,
+  chats: readonly ScheduledChat[],
+  here: ModelsHere,
+): ScheduledChat[] {
+  const models = here.models?.filter(
+    ({ params }) => params.providerConfigId !== connectionId,
+  );
+  const left: ModelsHere = {
+    ...here,
+    connections: here.connections?.filter(({ id }) => id !== connectionId),
+    models,
+  };
+  return chats.filter(
+    ({ isChosenHere, modelURI, schedule }) =>
+      !schedule.paused &&
+      isReached(here, modelURI) &&
+      !isReached(left, modelURI) &&
+      (isChosenHere || !models?.length),
+  );
 }

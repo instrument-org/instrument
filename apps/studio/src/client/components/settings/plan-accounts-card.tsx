@@ -1,15 +1,5 @@
 import { AIProviderIcon } from "@/client/components/ai-provider-icon";
-import { ProviderLead } from "@/client/components/toast-brand-leads";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/client/components/ui/alert-dialog";
+import { PlanSignOutDialog } from "@/client/components/plan-sign-out-dialog";
 import { Button } from "@/client/components/ui/button";
 import { StateArrival } from "@/client/components/state-arrival";
 import { DropdownMenuItem } from "@/client/components/ui/dropdown-menu";
@@ -308,40 +298,14 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
           {waiting === NEW_ACCOUNT && under(detail?.(undefined))}
         </div>
       )}
-      <AlertDialog
-        onOpenChange={(open) => {
-          if (!open) {
-            setConfirmingSignOut(null);
-          }
+      <PlanSignOutDialog
+        account={confirmingSignOut}
+        onClose={() => {
+          setConfirmingSignOut(null);
         }}
-        open={confirmingSignOut !== null}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader
-            lead={<ProviderLead type={`${provider}-account`} />}
-          >
-            <AlertDialogTitle>
-              Sign out of {confirmingSignOut?.label}?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Chats on this account’s models will need another model until you
-              sign in again.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (confirmingSignOut) {
-                  onSignOut(confirmingSignOut);
-                }
-              }}
-            >
-              Sign out
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onSignOut={onSignOut}
+        provider={provider}
+      />
     </StateArrival>
   );
 }

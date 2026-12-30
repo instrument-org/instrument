@@ -56,7 +56,7 @@ import {
   startRecordArrivals,
   stopRecordArrivals,
 } from "../records/take-arrivals";
-import { listChatIds } from "./chat-records";
+import { ensureChat, listChatIds } from "./chat-records";
 import { createMemoryAppsConfig } from "../apps/memory-config";
 import { workspacePlaces } from "../workspace-places";
 import { type ChatActivity } from "./activity";
@@ -806,6 +806,15 @@ describe("listChats", () => {
     const [chat] = await listChats(workspace);
     expect(chat?.sessionId).toBe(sessionId);
     expect(chat?.createdAt).toBe(at(2).getTime());
+  });
+
+  it("names a chat by the words it was started with until its first message is saved", async () => {
+    const chatId = await ensureChat(StoreId.newSessionId(), "water the beans");
+
+    const chats = await listChats(workspace);
+    expect(chats.find((chat) => chat.id === chatId)?.title).toBe(
+      "water the beans",
+    );
   });
 
   it("lists a chat started with only an ask marked on a file", async () => {

@@ -934,7 +934,11 @@ async function chatFor(
     sessionId: session.id,
     status,
     ...(statusSince !== undefined && { statusSince }),
-    title: shownTitleFrom(session.title, digest.firstAsk),
+    // The words it was started with, until its first message is saved.
+    title: shownTitleFrom(
+      session.title,
+      digest.firstAsk || (session.startedAs ?? ""),
+    ),
     titleByApp: session.titleByApp === true,
     titled: !isUntitledChatSessionTitle(session.title),
     ...(session.project ? { project: session.project } : {}),

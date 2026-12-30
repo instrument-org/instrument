@@ -306,6 +306,7 @@ describe("ChatRecords", () => {
         rolledOverAfterMessageId: messageId(2),
         rolledOverUnderUsableTokens: 1000,
         starredAt: NOW,
+        startedAs: "Untitled chat",
         title: "Totals",
         titleSettledAt: NOW,
         updatedAt: NOW,

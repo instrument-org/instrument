@@ -1,4 +1,5 @@
 import {
+  parseDecide,
   parseFilesBlock,
   parseMessage,
   parseTimeline,
@@ -42,6 +43,17 @@ const DRAWN: Record<
         ...(header.highlight !== undefined && chart?.highlight === undefined
           ? [`highlight: ${header.highlight}`]
           : []),
+      ],
+    };
+  },
+  decide: (example) => {
+    const { button, lines: things, rest, title } = parseDecide(example);
+    return {
+      count: things.length,
+      dropped: [
+        ...rest,
+        ...(title === undefined ? ["title"] : []),
+        ...(button === "Send" ? ["button"] : []),
       ],
     };
   },
@@ -91,6 +103,8 @@ const DRAWN: Record<
 const EXPECTED: Record<ReplyBlockName, (example: string) => number> = {
   chart: (example) =>
     lines(example).length - writtenSettings("chart", example).length - 2,
+  decide: (example) =>
+    lines(example).length - writtenSettings("decide", example).length,
   files: (example) => lines(example).length,
   message: () => 1,
   numbers: (example) => lines(example).length,

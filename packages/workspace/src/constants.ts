@@ -176,6 +176,13 @@ export const AGENT_TIMELINE_LANGUAGE = "timeline";
 export const AGENT_OPTIONS_LANGUAGE = "options";
 
 /**
+ * Info string of the fenced block an agent writes when the user has the say on
+ * each of several things it would do the same to: a task list under a `title:`
+ * and a `button:` line, which they answer by ticking and pressing it.
+ */
+export const AGENT_DECIDE_LANGUAGE = "decide";
+
+/**
  * Info string of the fenced block an agent writes to chart numbers over time
  * or the parts of a total: a table under `type:`, `unit:` and `highlight:`.
  */

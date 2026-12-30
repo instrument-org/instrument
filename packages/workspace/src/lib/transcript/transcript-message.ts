@@ -197,6 +197,7 @@ const READ_THOUGH_HIDDEN = new Set<SessionMessagePart.DataPart["type"]>([
   "data-fileVersions",
   "data-intent",
   "data-linkedTabs",
+  "data-listAnswer",
   "data-messageAction",
   "data-messageSend",
   "data-movedFrom",

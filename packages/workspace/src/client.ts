@@ -9,6 +9,7 @@ export {
   AGENT_FILES_LANGUAGE,
   AGENT_MESSAGE_LANGUAGE,
   AGENT_NUMBERS_LANGUAGE,
+  AGENT_DECIDE_LANGUAGE,
   AGENT_OPTIONS_LANGUAGE,
   AGENT_PALETTE_LANGUAGE,
   AGENT_TIMELINE_LANGUAGE,
@@ -210,6 +211,12 @@ export { videoOutcomeLine } from "./lib/video-outcome-line";
 export { type VideoInTheMaking } from "./lib/chat/video-jobs";
 export { taskSlices } from "./lib/chat/task-slices";
 export type { Memory } from "./lib/memory/store";
+export {
+  type DecideLine,
+  decideLineName,
+  type DecideList,
+  parseDecide,
+} from "./lib/parse-decide";
 export { parseFilesBlock } from "./lib/parse-files-block";
 export { isTimelineEntry, parseTimeline } from "./lib/parse-timeline";
 export {

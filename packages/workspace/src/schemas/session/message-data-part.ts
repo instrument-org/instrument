@@ -69,6 +69,7 @@ export namespace SessionMessageDataPart {
     "skillMentions",
     "stepFacts",
     "suggestions",
+    "listAnswer",
     "summarizing",
     "maxSteps",
     "memory",
@@ -313,6 +314,9 @@ export namespace SessionMessageDataPart {
     // and which one they pressed: a record of uptake the model never hears,
     // and a developer's peek.
     suggestions: { author: "person", cadence: "event", shown: "dev" },
+    // The list in a reply the person answered with its button: the list reads
+    // it to stand as answered. The message's own words say it to the agent.
+    listAnswer: { author: "person", cadence: "event", shown: "hidden" },
     // A summary being written, which the working line names while it is; only
     // ever held in a running turn's memory.
     summarizing: { author: "any", cadence: "unwritten", shown: "hidden" },
@@ -1071,6 +1075,28 @@ export namespace SessionMessageDataPart {
   });
 
   export type SuggestionsDataPart = z.output<typeof SuggestionsDataPartSchema>;
+
+  /**
+   * A list in a reply the person answered by pressing its button: the list by
+   * its reply's text part and its title, and each of its lines, by its words
+   * without Markdown, as it stood at the press. Never told to the model, which
+   * reads the message the press wrote.
+   */
+  export const ListAnswerDataPartSchema = z.object({
+    lines: z
+      .array(
+        z.object({
+          checked: z.boolean(),
+          item: z.string(),
+          /** What the person wrote on the line. */
+          note: z.string().optional(),
+        }),
+      )
+      .min(1),
+    list: z.object({ partId: StoreId.PartSchema, title: z.string() }),
+  });
+
+  export type ListAnswerDataPart = z.output<typeof ListAnswerDataPartSchema>;
 
   /**
    * The message card in a reply the person pressed Send on, written before a
@@ -3023,6 +3049,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.projectMentions]: ProjectMentionsDataPartSchema,
     [NameSchema.enum.stepFacts]: StepFactsDataPartSchema,
     [NameSchema.enum.suggestions]: SuggestionsDataPartSchema,
+    [NameSchema.enum.listAnswer]: ListAnswerDataPartSchema,
     [NameSchema.enum.summarizing]: SummarizingDataPartSchema,
     [NameSchema.enum.taskEvent]: TaskEventDataPartSchema,
     [NameSchema.enum.toolResultsCleared]: ToolResultsClearedDataPartSchema,

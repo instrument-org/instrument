@@ -127,4 +127,34 @@ describe("untoldEdits", () => {
       }).ticks,
     ).toEqual([{ checked: false, item: "Book the venue", part: partId }]);
   });
+
+  it("leaves the ticks of a list to answer to its own button", () => {
+    const id = StoreId.newMessageId();
+    const sessionId = StoreId.newSessionId();
+    const reply: SessionMessage.WithParts = {
+      id,
+      metadata: {
+        createdAt: at,
+        finishReason: "stop",
+        modelId: "test-model",
+        providerId: "test-provider",
+        sessionId,
+      },
+      parts: [
+        {
+          metadata: { createdAt: at, id: partId, messageId: id, sessionId },
+          text: "Here.\n\n```decide\nbutton: Archive these\n- [ ] Tax scans\n```",
+          type: "text",
+        },
+      ],
+      role: "assistant",
+    };
+    expect(
+      untoldEdits({
+        cardEdits: [],
+        messages: [reply],
+        ticks: [tick("Tax scans")],
+      }).ticks,
+    ).toEqual([]);
+  });
 });

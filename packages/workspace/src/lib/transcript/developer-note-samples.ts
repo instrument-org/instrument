@@ -246,6 +246,16 @@ export const DATA_PART_SAMPLES = {
   },
   skillMentions: { names: ["launch"] },
   projectMentions: { projects: [{ id: "prj_reading", name: "Reading" }] },
+  listAnswer: {
+    lines: [
+      { checked: true, item: "Band website: offline since 2023" },
+      { checked: false, item: "Tax scans: opened last week" },
+    ],
+    list: {
+      partId: "prt_01M0000000000000000000000R",
+      title: "Old project folders to archive",
+    },
+  },
   suggestions: { lines: ["Make it shorter", "Add a summary"], picked: 1 },
   summarizing: {},
   stepFacts: {

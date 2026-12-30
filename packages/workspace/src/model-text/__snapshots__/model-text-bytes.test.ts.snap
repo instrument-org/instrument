@@ -3264,6 +3264,15 @@ exports[`the notes a stored data part renders > linkedTabs 1`] = `
 ]
 `;
 
+exports[`the notes a stored data part renders > listAnswer 1`] = `
+[
+  [
+    "First",
+    "data-listAnswer",
+  ],
+]
+`;
+
 exports[`the notes a stored data part renders > maxSteps 1`] = `
 [
   [

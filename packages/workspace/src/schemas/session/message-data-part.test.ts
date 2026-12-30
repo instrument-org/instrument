@@ -53,7 +53,7 @@ describe("KINDS", () => {
           app: "appEvent branchedFrom jobEvent openedByApp pageTakeover permissionAnswer printAnswer questionAnswer scheduledRun signedIn taskEvent videoEvent",
           chat: "fromChat",
           person:
-            "asks attachments guideStep messageAction messageSend projectMentions skillMentions suggestions",
+            "asks attachments guideStep listAnswer messageAction messageSend projectMentions skillMentions suggestions",
         }[wanted],
       );
     },

@@ -53,6 +53,7 @@ export async function newMessage({
   fromDraft,
   guideStep,
   layout,
+  listAnswer,
   messageAction,
   modelChoice,
   modelURI,
@@ -90,6 +91,8 @@ export async function newMessage({
   guideStep?: SessionMessageDataPart.GuideStepDataPart;
   /** The tab group the chat works in, as the window read it at the send; see `layoutParts`. */
   layout?: LayoutRead;
+  /** The list in a reply the message answers; see the list-answer part. */
+  listAnswer?: SessionMessageDataPart.ListAnswerDataPart;
   /** The button the person pressed on a message card, for the agent to do; see the message-action part. */
   messageAction?: SessionMessageDataPart.MessageActionDataPart;
   /** What the composer chose for the model, `null` for its defaults; left out, the chat's stands. */
@@ -160,6 +163,19 @@ export async function newMessage({
         sessionId,
       },
       type: "data-messageAction",
+    });
+  }
+
+  if (listAnswer) {
+    parts.push({
+      data: listAnswer,
+      metadata: {
+        createdAt,
+        id: StoreId.newPartId(),
+        messageId,
+        sessionId,
+      },
+      type: "data-listAnswer",
     });
   }
 

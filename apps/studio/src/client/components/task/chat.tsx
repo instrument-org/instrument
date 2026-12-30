@@ -226,6 +226,7 @@ import { type ChatBadge, chatBadgeOf } from "@/shared/chat-need";
 import { askChatHead } from "../window/chat-head-requests";
 import { ChatLoading } from "../window/chat-loading";
 import { useChatTasks } from "../window/child-tasks-query";
+import { ListAnswersContext, listKey } from "../list-answers";
 import { WindowContext } from "../window/context";
 import { useGroupTab } from "../window/group-tab";
 import { chatHref, newChatHref } from "@/shared/window/window-href";
@@ -1476,6 +1477,15 @@ export function ChatConversation({
       beingDone.clear();
     }
   }
+  const listAnswers = new Map(
+    messages.flatMap((message) =>
+      message.parts.flatMap((part) =>
+        part.type === "data-listAnswer"
+          ? [[listKey(part.data.list), part.data] as const]
+          : [],
+      ),
+    ),
+  );
   const newest = messages.findLast((message) => message.role === "user");
   for (const press of pressesIn(newest?.parts ?? [])) {
     markBeingDone(press);
@@ -1582,12 +1592,14 @@ export function ChatConversation({
     prompt: string,
     {
       from,
+      listAnswer,
       messageAction,
       onFailed,
       suggestions,
     }: {
       /** Where its words stand now, which the message comes from. */
       from?: SentFrom | undefined;
+      listAnswer?: SessionMessageDataPart.ListAnswerDataPart;
       messageAction?: SessionMessageDataPart.MessageActionDataPart;
       onFailed?: () => void;
       suggestions?: SessionMessageDataPart.SuggestionsDataPart;
@@ -1615,6 +1627,7 @@ export function ChatConversation({
           sendMessage({
             id,
             ...(layout ? { layout } : {}),
+            ...(listAnswer && { listAnswer }),
             ...(messageAction && { messageAction }),
             modelChoice: sentChoice,
             modelURI: selectedModelURI,
@@ -1689,6 +1702,23 @@ export function ChatConversation({
               });
             }
           },
+        }
+      : undefined;
+
+  const listAnswersHere =
+    draftKey.scope === "chat" && !isLookingBack && !isArchived
+      ? {
+          answerTo: (list: SessionMessageDataPart.ListAnswerDataPart["list"]) =>
+            listAnswers.get(listKey(list)),
+          send: ({
+            answer,
+            onFailed,
+            prompt,
+          }: {
+            answer: SessionMessageDataPart.ListAnswerDataPart;
+            onFailed: () => void;
+            prompt: string;
+          }) => sendNextStep(prompt, { listAnswer: answer, onFailed }),
         }
       : undefined;
 
@@ -2411,116 +2441,128 @@ export function ChatConversation({
                           <StoppedContext value={stopped}>
                             <FoldsOpenedByFind value={foldsOpenedByFind}>
                               <MessageEditingContext value={messageEditing}>
-                                <MessageCardSendsContext
-                                  value={messageCardSends}
-                                >
-                                  <TranscriptStream
-                                    chatEnd={
-                                      isLookingBack ? undefined : { isWaiting }
-                                    }
-                                    chatId={chatId}
-                                    elsewhere={
-                                      turnElsewhere && !isLookingBack
-                                        ? {
-                                            line: (
-                                              <TurnElsewhereLine
-                                                asleep={isElsewhereAsleep}
-                                                menu={
-                                                  computerMove && (
-                                                    <ComputerMenu
-                                                      choice={computerChoice}
-                                                      move={computerMove}
-                                                      on={computerMove.from}
-                                                      onReturnFocus={focusBox}
-                                                    />
-                                                  )
-                                                }
-                                                name={elsewhereName}
-                                                onStartNow={
-                                                  isStartingNow
-                                                    ? undefined
-                                                    : () => {
-                                                        startMovedTurn({
-                                                          id: chatId,
-                                                        });
-                                                      }
-                                                }
-                                                turn={turnElsewhere}
-                                              />
-                                            ),
-                                            ...(turnElsewhere.status ===
-                                              "waiting" &&
-                                              turnElsewhere.movedFrom ===
-                                                undefined && {
-                                                waiting: turnElsewhere.message,
-                                              }),
-                                          }
-                                        : undefined
-                                    }
-                                    hasOlder={
-                                      messagesQuery.data?.hasOlder ?? false
-                                    }
-                                    isAccountNoted={
-                                      note?.isAboutInstrument === true
-                                    }
-                                    isCutOffInBar={isCutOffInBar}
-                                    isLoadingOlder={
-                                      messagesQuery.isLoadingOlder
-                                    }
-                                    isRunning={isTranscriptRunning}
-                                    turnKeys={turnKeys}
-                                    keptOpen={keptTranscript.open}
-                                    messages={transcriptMessages}
-                                    olderTurns={messagesQuery.data?.olderTurns}
-                                    onBranch={handleBranch}
-                                    // An archived chat has no reply box, so no picker.
-                                    onChooseModel={
-                                      isArchived ? undefined : chooseModel
-                                    }
-                                    onLoadOlder={messagesQuery.loadOlder}
-                                    slideToSentRef={slideToSentRef}
-                                    personFiles={
-                                      messagesQuery.data?.personFiles
-                                    }
-                                    sessionId={selectedSessionId}
-                                    onContinue={
-                                      isLookingBack ? undefined : handleContinue
-                                    }
-                                    onModelChange={(modelURI) => {
-                                      setSelectedModelURI(modelURI);
-                                      saveDefaultModel({ modelURI });
-                                      handleRunAgain(modelURI);
-                                    }}
-                                    onRetry={handleRetry}
-                                    // A run the app closed on goes on from the
-                                    // bar's Continue.
-                                    onRunAgain={
-                                      isLookingBack || isCutOffInBar
-                                        ? undefined
-                                        : (options) => {
-                                            handleRunAgain(undefined, options);
-                                          }
-                                    }
-                                    onSendQueued={
-                                      draftKey.scope === "chat" &&
-                                      !isLookingBack
-                                        ? sendQueued
-                                        : undefined
-                                    }
-                                    onUndoSend={
-                                      draftKey.scope === "chat" &&
-                                      !isLookingBack
-                                        ? undoSend
-                                        : undefined
-                                    }
-                                    {...(!isLookingBack && {
-                                      whenDone: {
-                                        actions: whenDoneActions,
-                                        messages: whenDone,
-                                      },
-                                    })}
-                                  />
-                                </MessageCardSendsContext>
+                                <ListAnswersContext value={listAnswersHere}>
+                                  <MessageCardSendsContext
+                                    value={messageCardSends}
+                                  >
+                                    <TranscriptStream
+                                      chatEnd={
+                                        isLookingBack
+                                          ? undefined
+                                          : { isWaiting }
+                                      }
+                                      chatId={chatId}
+                                      elsewhere={
+                                        turnElsewhere && !isLookingBack
+                                          ? {
+                                              line: (
+                                                <TurnElsewhereLine
+                                                  asleep={isElsewhereAsleep}
+                                                  menu={
+                                                    computerMove && (
+                                                      <ComputerMenu
+                                                        choice={computerChoice}
+                                                        move={computerMove}
+                                                        on={computerMove.from}
+                                                        onReturnFocus={focusBox}
+                                                      />
+                                                    )
+                                                  }
+                                                  name={elsewhereName}
+                                                  onStartNow={
+                                                    isStartingNow
+                                                      ? undefined
+                                                      : () => {
+                                                          startMovedTurn({
+                                                            id: chatId,
+                                                          });
+                                                        }
+                                                  }
+                                                  turn={turnElsewhere}
+                                                />
+                                              ),
+                                              ...(turnElsewhere.status ===
+                                                "waiting" &&
+                                                turnElsewhere.movedFrom ===
+                                                  undefined && {
+                                                  waiting:
+                                                    turnElsewhere.message,
+                                                }),
+                                            }
+                                          : undefined
+                                      }
+                                      hasOlder={
+                                        messagesQuery.data?.hasOlder ?? false
+                                      }
+                                      isAccountNoted={
+                                        note?.isAboutInstrument === true
+                                      }
+                                      isCutOffInBar={isCutOffInBar}
+                                      isLoadingOlder={
+                                        messagesQuery.isLoadingOlder
+                                      }
+                                      isRunning={isTranscriptRunning}
+                                      turnKeys={turnKeys}
+                                      keptOpen={keptTranscript.open}
+                                      messages={transcriptMessages}
+                                      olderTurns={
+                                        messagesQuery.data?.olderTurns
+                                      }
+                                      onBranch={handleBranch}
+                                      // An archived chat has no reply box, so no picker.
+                                      onChooseModel={
+                                        isArchived ? undefined : chooseModel
+                                      }
+                                      onLoadOlder={messagesQuery.loadOlder}
+                                      slideToSentRef={slideToSentRef}
+                                      personFiles={
+                                        messagesQuery.data?.personFiles
+                                      }
+                                      sessionId={selectedSessionId}
+                                      onContinue={
+                                        isLookingBack
+                                          ? undefined
+                                          : handleContinue
+                                      }
+                                      onModelChange={(modelURI) => {
+                                        setSelectedModelURI(modelURI);
+                                        saveDefaultModel({ modelURI });
+                                        handleRunAgain(modelURI);
+                                      }}
+                                      onRetry={handleRetry}
+                                      // A run the app closed on goes on from the
+                                      // bar's Continue.
+                                      onRunAgain={
+                                        isLookingBack || isCutOffInBar
+                                          ? undefined
+                                          : (options) => {
+                                              handleRunAgain(
+                                                undefined,
+                                                options,
+                                              );
+                                            }
+                                      }
+                                      onSendQueued={
+                                        draftKey.scope === "chat" &&
+                                        !isLookingBack
+                                          ? sendQueued
+                                          : undefined
+                                      }
+                                      onUndoSend={
+                                        draftKey.scope === "chat" &&
+                                        !isLookingBack
+                                          ? undoSend
+                                          : undefined
+                                      }
+                                      {...(!isLookingBack && {
+                                        whenDone: {
+                                          actions: whenDoneActions,
+                                          messages: whenDone,
+                                        },
+                                      })}
+                                    />
+                                  </MessageCardSendsContext>
+                                </ListAnswersContext>
                               </MessageEditingContext>
                             </FoldsOpenedByFind>
                           </StoppedContext>

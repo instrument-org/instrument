@@ -283,6 +283,8 @@ const create = base
       interrupt: z.boolean().optional(),
       /** The tab group the chat works in, as the window read it at the send. */
       layout: LayoutReadSchema.optional(),
+      /** The list in a reply the message answers. */
+      listAnswer: SessionMessageDataPart.ListAnswerDataPartSchema.optional(),
       /** The message card the person pressed Send on, for the agent to send. */
       messageAction:
         SessionMessageDataPart.MessageActionDataPartSchema.optional(),
@@ -351,6 +353,7 @@ const create = base
         id,
         interrupt,
         layout,
+        listAnswer,
         messageAction,
         modelChoice,
         modelURI: chosenModelURI,
@@ -494,6 +497,7 @@ const create = base
               files: sending.files,
               folders: sending.folders,
               ...(fromDraft ? { fromDraft } : {}),
+              ...(listAnswer ? { listAnswer } : {}),
               ...(messageAction ? { messageAction } : {}),
               modelChoice,
               modelURI,
@@ -680,6 +684,7 @@ const create = base
               ...(fromDraft ? { fromDraft } : {}),
               ...(guideStep ? { guideStep } : {}),
               ...(layout ? { layout } : {}),
+              ...(listAnswer ? { listAnswer } : {}),
               ...(messageAction ? { messageAction } : {}),
               modelChoice,
               modelURI,

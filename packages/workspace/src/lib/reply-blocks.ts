@@ -1,5 +1,6 @@
 import {
   AGENT_CHART_LANGUAGE,
+  AGENT_DECIDE_LANGUAGE,
   AGENT_FILES_LANGUAGE,
   AGENT_MESSAGE_LANGUAGE,
   AGENT_NUMBERS_LANGUAGE,
@@ -40,6 +41,10 @@ export const REPLY_BLOCKS = {
   [AGENT_OPTIONS_LANGUAGE]: {
     aliases: ["compare", "comparison"],
     settings: [{ key: "pick" }],
+  },
+  [AGENT_DECIDE_LANGUAGE]: {
+    aliases: [],
+    settings: [{ key: "title" }, { key: "button" }],
   },
   [AGENT_CHART_LANGUAGE]: {
     aliases: [],

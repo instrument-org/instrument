@@ -83,7 +83,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A dictated paste lands the old clipboard, because a status poll holds the main thread](dictated-paste-lost-to-a-status-poll.md): fixed in 4962c9595, 16fb93fab and f9413ee76;
 - [Dragging a file out does not cross from XWayland to Wayland](drag-out-does-not-cross-xwayland.md): fixed in de130238c, checked 2026-10-02;
 - [Driving Studio over CDP: what makes it flaky](driving-studio-for-ui-capture.md): partly addressed.
-- [What actually marks a Studio renderer hidden, and what does not](electron-page-visibility.md): resolved, with one open case on Windows (last section): guidance for anything gating work on `document.hidden`.
+- [What actually marks a Studio renderer hidden, and what does not](electron-page-visibility.md): resolved: guidance for anything gating work on `document.hidden`.
 - [Electron reads an app's archive as a folder](electron-reads-asar-archives-as-folders.md): `du` fixed;
 - [EPERM on a symlink reads as a macOS denial](eperm-on-a-symlink-reads-as-a-macos-denial.md): resolved 2026-09-10;
 - [Extensions can't record a tab or the screen, though Electron can](extension-recording.md): open, checked 2026-12-29 on Electron 46.0.0-beta.7 with a bare probe (below), never in the app.

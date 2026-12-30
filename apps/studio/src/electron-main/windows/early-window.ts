@@ -16,6 +16,7 @@ import {
   rememberedStateOf,
 } from "@/electron-main/windows/app-window-options";
 import { FIRST_APP_WINDOW_ID } from "@/electron-main/windows/app-window-ids";
+import { drawOnceInFront } from "@/electron-main/windows/draw-once-in-front";
 import { holdThroughBoot } from "@/electron-main/windows/early-window-hold";
 import { loadLaunchPage } from "@/electron-main/windows/launch-page";
 import {
@@ -76,6 +77,7 @@ export function showEarlyWindow() {
     webPreferences: { ...options.webPreferences, zoomFactor: zoom },
   });
   noteMadeAt(window, remembered.bounds);
+  drawOnceInFront(window);
   early = { id, taken: false, window };
   // Drawn in the window's shape, and draggable, until its page loads.
   loadLaunchPage(window, { id, zoom });

@@ -1,6 +1,6 @@
 # What actually marks a Studio renderer hidden, and what does not
 
-**Status:** resolved, with one open case on Windows (last section): guidance for anything gating work on `document.hidden`. Recorded 2026-08-06. Checked 2026-10-02: the guidance holds, but the files cited moved or went with the 1.x window: the window created `show: false` is now `electron-main/windows/app-window.ts`, and the projects route and `use-clear-task-indicator-on-view.ts` no longer exist; `updated-toast.tsx`, `lib/relative-time.ts` and `lib/live-file.ts` are the renderer's current `visibilitychange` listeners.
+**Status:** resolved: guidance for anything gating work on `document.hidden`. Recorded 2026-08-06. Checked 2026-10-02: the guidance holds, but the files cited moved or went with the 1.x window: the window created `show: false` is now `electron-main/windows/app-window.ts`, and the projects route and `use-clear-task-indicator-on-view.ts` no longer exist; `updated-toast.tsx`, `lib/relative-time.ts` and `lib/live-file.ts` are the renderer's current `visibilitychange` listeners.
 
 ## Symptom
 
@@ -34,7 +34,7 @@ On macOS both sides are reached from one `NSWindowDelegate` callback in `shell/b
 }
 ```
 
-So hide and show are **the same code path taking opposite branches**. There is no arrangement where the hidden edge is delivered and the visible edge is dropped, which is what the watchdog was insuring against.
+So hide and show are **the same code path taking opposite branches**. On macOS there is no arrangement where the hidden edge is delivered and the visible edge is dropped (Windows has one, in the last section), which is what the watchdog was insuring against.
 
 Three consequences that are easy to get backwards:
 
@@ -49,8 +49,15 @@ Three consequences that are easy to get backwards:
 - Do prefer a resync on return. Throttling means the wall clock can move much further than the last tick observed, so re-reading it when the window comes back is what keeps the first frame current. That is a read, not a state machine, and it cannot wedge.
 - No watchdog polls. There are none in the renderer, and this is not the case that earns the first.
 
-## Open: a window stuck hidden on Windows
+## A window stuck hidden on Windows
 
-Seen once in 3.1.20 on Windows 11, on the second launch after an update, with a maximized browser in front of the app as it opened. Brought to the front, the window stayed blank and focused, `document.visibilityState` stayed `hidden` while `document.hasFocus()` was true, and a real click did not change it. Minimizing and restoring it did. So the visible edge can be missed on Windows, unlike the macOS path above.
+On Windows the visible edge can be missed. A window shown with `show()` while Windows won't give the app the front (another app was clicked during the launch, or the launch was not started by a person) comes up behind the other app's window. It still gets `WM_ACTIVATE 1`, so Electron fires `focus` and `isFocused()` is true. When it later comes in front, only `WM_NCACTIVATE 1` arrives: Electron fires no `focus`, Chromium's occlusion tracker does not look again, and the page stays `hidden` with `document.hasFocus()` true. The person sees a blank window that clicking does not fix; minimizing it, or switching away and back, does.
 
-It did not come back in three more launches of the same build, one with nothing in front and two with the browser raised first. The cause is unknown. The display may have been asleep shortly before the bad launch (a screenshot minutes earlier showed a stale clock), which is worth trying first: launch with the display off, wake it, and read `document.visibilityState`.
+It happens in bare Electron 46.0.0-beta.7 on Windows 11 with none of our code, on every launch behind a maximized window when `show()` comes before the page loads, as the early window's does.
+
+`windows/draw-once-in-front.ts` listens for that `WM_NCACTIVATE` on a window already counted as focused and turns the window off and on, which makes the tracker look again. What else was tried there:
+
+- `showInactive()` in place of `show()` recovers by itself, but never takes the front on a launch that may. Following it with `focus()` brings the bug back.
+- Calling `showInactive()` again on the stuck window draws it, but the page then stays `visible` while covered, so a chat behind another app would be marked read.
+- Turning off Chromium's `CalculateNativeWinOcclusion`, as VS Code does, avoids it and has that same cost for every window.
+- `invalidate()`, `moveTop()`, `blur()`, an opacity change and an always-on-top change do nothing.

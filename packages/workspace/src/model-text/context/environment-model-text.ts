@@ -219,6 +219,31 @@ export function platformGuidance({
 }
 
 /**
+ * What runs a shell script saved in the user's folders: the computer's own
+ * shell and tools (`shell-commands/script-shell.ts`), but on Windows, where
+ * the agent's shell runs every script. Told beside what the agent's own shell
+ * is, and again when a chat moves to a computer on another platform.
+ */
+export function savedScriptText(
+  platform: EnvironmentChange["platform"],
+): string | undefined {
+  switch (platform) {
+    case "darwin": {
+      return "A shell script saved in the user's folders (a project, say, but not a skill) runs in the Mac's own shell and tools, not yours: usually Apple's bash 3.2 with BSD `stat`, `date` and `sed`. Write it for those (`stat -f %m`, `date -v-30d`, `date -jf %F`, `sed -i ''`), without `declare -A`, `mapfile` or `${x,,}`: a script that uses what they lack prints an error and carries on.";
+    }
+    case "linux": {
+      return "A shell script saved in the user's folders (a project, say, but not a skill) runs in the computer's own shell and tools, not yours; they are usually GNU too.";
+    }
+    case "win32": {
+      return "Your shell runs every shell script, one saved in the user's folders too.";
+    }
+    default: {
+      return undefined;
+    }
+  }
+}
+
+/**
  * Where the folders the system prompt names by variable are on this computer,
  * for the system information. A tool that takes a path reads no variable, so
  * the agent needs them written out too.
@@ -311,9 +336,13 @@ export function environmentChangeModelNote(
       "Paths named earlier in this conversation, such as the files the user sent, may point where these folders were before; look under the new ones instead.",
     );
   }
-  const guidance = platformGuidance(change);
-  if (guidance !== undefined) {
-    lines.push(guidance);
+  for (const text of [
+    platformGuidance(change),
+    savedScriptText(change.platform),
+  ]) {
+    if (text !== undefined) {
+      lines.push(text);
+    }
   }
 
   return systemNote`

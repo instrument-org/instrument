@@ -67,6 +67,7 @@ import { ASKING_EVALS } from "./asking";
 import { BOOKMARKS_EVALS } from "./bookmarks";
 import { CHATS_ORGANIZE_EVALS } from "./chats-organize";
 import { PROJECT_FILING_EVALS } from "./project-filing";
+import { PROJECT_SCRIPTS_EVALS } from "./project-scripts";
 import { PROJECTS_LIFECYCLE_EVALS } from "./projects-lifecycle";
 import { PROJECTS_RESTYLE_EVALS } from "./projects-restyle";
 import { CONTEXT_ROLLOVER_EVALS } from "./context-rollover";
@@ -224,6 +225,7 @@ export const EVALS = [
   ...CHATS_ORGANIZE_EVALS,
   ...PROJECTS_RESTYLE_EVALS,
   ...PROJECT_FILING_EVALS,
+  ...PROJECT_SCRIPTS_EVALS,
   ...PROJECTS_LIFECYCLE_EVALS,
   ...CONTEXT_ROLLOVER_EVALS,
   ...COST_STUDY_EVALS,

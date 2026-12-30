@@ -127,6 +127,22 @@ export function localNetworkText(access: LocalNetworkAccess): string {
     : "";
 }
 
+/**
+ * What the model is told about writing Windows' registry where its programs
+ * run in MXC's container, whose low integrity refuses a write even under the
+ * person's own `HKCU` with an error that reads as Windows' own. Empty where
+ * they run in none, and can write it.
+ */
+export function windowsRegistryText({
+  isSandboxed,
+}: {
+  isSandboxed: boolean;
+}): string {
+  return isSandboxed
+    ? `${APP_NAME}'s sandbox keeps programs you run from writing the registry, \`HKCU\` included, so a setting stored there (dark mode, the taskbar, wallpaper) can't be changed from a command.`
+    : "";
+}
+
 /** The folders the system prompt names by variable, and what each is called. */
 const VARIABLE_FOLDERS = [
   ["outputFolder", "Their Files folder", FOLDER_VARIABLES.files],
@@ -165,9 +181,14 @@ const OTHER_APP_LINKS =
  * where in the system's settings a change only the user can make is made.
  * Told in the system information, and again when a chat moves to a computer
  * on another platform, never in the system prompt, which reads the same on
- * every computer.
+ * every computer. `windowsRegistry` is the environment's, said on Windows.
  */
-export function platformGuidance(platform: string): string | undefined {
+export function platformGuidance({
+  platform,
+  windowsRegistry,
+}: Pick<EnvironmentChange, "platform" | "windowsRegistry">):
+  | string
+  | undefined {
   switch (platform) {
     case "darwin": {
       return [
@@ -183,6 +204,7 @@ export function platformGuidance(platform: string): string | undefined {
     case "win32": {
       return [
         "The shell spells a Windows path the POSIX way (`C:\\Users\\sam` is `/c/Users/sam`); when you name a path to the user, write it the Windows way. Paths you pass a program as arguments are converted, but paths written inside a script's own code are not: write those the Windows way. `/tmp` in the shell is the temp folder (`%TEMP%`); a script gets it from its language (`tempfile.gettempdir()`, `os.tmpdir()`, `$env:TEMP`) rather than writing `/tmp`. `tasklist` lists every process on the computer; a program you start (PowerShell's `Get-Process` included) may see only its own.",
+        ...(windowsRegistry ? [windowsRegistry] : []),
         settingsGuidance(
           "Windows PowerShell",
           "[Open Sound settings](ms-settings:sound)",
@@ -262,6 +284,12 @@ export function environmentChangeModelNote(
       (change.localNetwork === ""
         ? "- Local Network access is no longer off: devices on the user's network can be reached."
         : `- ${change.localNetwork}`),
+    // With a new platform, that platform's guidance says it.
+    change.platform === undefined &&
+      change.windowsRegistry !== undefined &&
+      (change.windowsRegistry === ""
+        ? `- ${APP_NAME}'s sandbox no longer keeps programs you run from writing the registry.`
+        : `- ${change.windowsRegistry}`),
   ].filter((fact) => typeof fact === "string");
   if (facts.length === 0) {
     return null;
@@ -283,10 +311,7 @@ export function environmentChangeModelNote(
       "Paths named earlier in this conversation, such as the files the user sent, may point where these folders were before; look under the new ones instead.",
     );
   }
-  const guidance =
-    change.platform === undefined
-      ? undefined
-      : platformGuidance(change.platform);
+  const guidance = platformGuidance(change);
   if (guidance !== undefined) {
     lines.push(guidance);
   }

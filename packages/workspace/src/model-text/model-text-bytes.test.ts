@@ -625,6 +625,15 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
       localNetworkNoLongerOff: environmentModelText.environmentChangeModelNote({
         localNetwork: "",
       }),
+      windowsRegistryClosed: environmentModelText.environmentChangeModelNote({
+        windowsRegistry: environmentModelText.windowsRegistryText({
+          isSandboxed: true,
+        }),
+      }),
+      windowsRegistryNoLongerClosed:
+        environmentModelText.environmentChangeModelNote({
+          windowsRegistry: "",
+        }),
       macAppGuides: MAC_APPS.map((app) =>
         macAppGuide.macAppGuide(app, app.server),
       ),
@@ -632,8 +641,14 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
         "Cannot read package config /Users/mac-user/package.json: operation not permitted",
       ),
       platformGuidance: ["darwin", "linux", "win32", "freebsd"].map(
-        (platform) => environmentModelText.platformGuidance(platform),
+        (platform) => environmentModelText.platformGuidance({ platform }),
       ),
+      platformGuidanceWindowsSandboxed: environmentModelText.platformGuidance({
+        platform: "win32",
+        windowsRegistry: environmentModelText.windowsRegistryText({
+          isSandboxed: true,
+        }),
+      }),
       signInProgress: signInProgress.signInProgressLine([
         { name: "Notion", slug: "notion", standing: "connected" },
         { name: "Linear", slug: "linear", standing: "waiting" },

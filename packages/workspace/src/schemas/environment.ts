@@ -48,6 +48,13 @@ export const EnvironmentSchema = z.object({
    * it was told.
    */
   videoOptions: z.string().optional(),
+  /**
+   * What the model is told about writing Windows' registry, as
+   * `windowsRegistryText` words it: a sentence where the sandbox holds the
+   * programs it runs, empty otherwise. Absent on a baseline written before it
+   * was told, which counts as empty.
+   */
+  windowsRegistry: z.string().optional(),
   /** The workspace's own skills, behind `$INSTRUMENT_WORKSPACE_SKILLS`. */
   workspaceSkillsFolder: z.string(),
 });

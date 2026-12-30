@@ -4,6 +4,9 @@ import {
 } from "@instrument-org/ai-gateway/schemas";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+// `currentEnvironment` imports the shell when first asked, which is seconds on
+// a busy computer; loaded here, no test's own time pays for it.
+import "./create-bash-env";
 import { ChatReads } from "./chat-reads";
 import { ownHistory } from "./records/fold";
 import { type Environment } from "../schemas/environment";
@@ -22,10 +25,17 @@ import {
   environmentChangeModelNote,
   NO_IMAGE_MODEL_TEXT,
   NO_VIDEO_MODEL_TEXT,
+  windowsRegistryText,
 } from "../model-text/context/environment-model-text";
 import { createMockServices, NO_APP } from "../test/helpers/mock-services";
 import { NO_MODELS } from "../test/helpers/no-models";
 import { type ModelAccess } from "./model-access/model-access";
+import { mxcState } from "./native-sandbox/mxc";
+
+vi.mock(import("./native-sandbox/mxc"), async (importOriginal) => {
+  const original = await importOriginal();
+  return { ...original, mxcState: vi.fn(original.mxcState) };
+});
 
 const MAC: Environment = {
   computer: "macOS (darwin 25.6.0)",
@@ -118,6 +128,53 @@ describe("environmentChange", () => {
         { ...MAC, localNetwork: "" },
       ),
     ).toEqual({ localNetwork: "" });
+  });
+});
+
+describe("Windows' registry", () => {
+  afterEach(() => {
+    vi.mocked(mxcState).mockReset();
+  });
+
+  // Programs run with no sandbox where MXC can't hold them, and none run
+  // where it gave no answer.
+  it.each([
+    ["works", true],
+    ["unavailable", false],
+    ["failed", false],
+  ] as const)(
+    "is told closed only where the sandbox holds programs: %s",
+    async (state, isClosed) => {
+      vi.mocked(mxcState).mockReturnValue(state);
+      const { windowsRegistry } = await currentEnvironment({
+        models: NO_MODELS,
+        services: createMockServices(NO_APP),
+      });
+      expect(windowsRegistry).toBe(
+        windowsRegistryText({ isSandboxed: isClosed }),
+      );
+    },
+  );
+
+  it("is told to a chat from before it was told, and not where it is open", () => {
+    const windows = { ...MAC, platform: "win32" };
+    const closed = windowsRegistryText({ isSandboxed: true });
+    expect(
+      environmentChange(windows, { ...windows, windowsRegistry: closed }),
+    ).toEqual({ windowsRegistry: closed });
+    expect(
+      environmentChange(windows, { ...windows, windowsRegistry: "" }),
+    ).toBeUndefined();
+  });
+
+  it("is said once in a move to a Windows computer, in that platform's guidance", () => {
+    const closed = windowsRegistryText({ isSandboxed: true });
+    const note = environmentChangeModelNote({
+      computer: "Windows (win32 10.0.26200)",
+      platform: "win32",
+      windowsRegistry: closed,
+    });
+    expect(note?.split(closed)).toHaveLength(2);
   });
 });
 

@@ -1,6 +1,26 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { autostartEntry } from "./login-item";
+const system = vi.hoisted(() => ({
+  settings: { executableWillLaunchAtLogin: false, openAtLogin: false },
+}));
+vi.mock("electron", () => ({
+  app: { getLoginItemSettings: () => system.settings },
+}));
+
+const { autostartEntry, opensAtLogin } = await import("./login-item");
+
+describe("opensAtLogin on Windows", () => {
+  it.each([
+    { isOn: true, name: "on", opens: true },
+    // Off in Task Manager or Settings > Apps > Startup, which keep its entry.
+    { isOn: false, name: "turned off in Windows", opens: false },
+  ])("is $opens for an entry $name", ({ isOn, opens }) => {
+    vi.spyOn(process, "platform", "get").mockReturnValue("win32");
+    system.settings = { executableWillLaunchAtLogin: isOn, openAtLogin: true };
+    expect(opensAtLogin()).toBe(opens);
+    vi.restoreAllMocks();
+  });
+});
 
 describe("autostartEntry", () => {
   it("quotes a program path the desktop would split or expand", () => {

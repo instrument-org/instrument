@@ -36,6 +36,8 @@ const OVER_PAGE = "pointer-events-none absolute inset-0 rounded-[inherit]";
 
 // copy: neil
 const USING_WORDS = "Instrument is using this page";
+/** How long after its last event a scroll has ended, so the next one is another. */
+const SCROLL_ENDS_MS = 200;
 /** The chip's X: what pressing it lets the person do. */
 const DISMISS_WORDS = "Use this page";
 
@@ -78,8 +80,8 @@ export function useForgetDismissedChips() {
  *
  * While the agent uses the page and the chip is up, presses, scrolls and
  * right clicks meant for the page stop at the overlay, so a stray press never
- * lands under the agent or shows a hover there; a press shakes the chip,
- * whose X is the way in. Dismissing it lets everything through for the rest
+ * lands under the agent or shows a hover there; a press or a scroll shakes the
+ * chip, whose X is the way in. Dismissing it lets everything through for the rest
  * of the turn, with the agent still at work, and leaves the glow as the sign
  * of it. The waiting glow lets everything through, since there the
  * person is meant to act. A popup's page is a native view over all of this,
@@ -175,11 +177,32 @@ function UsingOverlay({
         shakeInPlace(chip.current);
       }
     };
+    // One shake for a whole scroll, whose events come many a second and go on
+    // as it glides to a stop.
+    let scrolledAt = Number.NEGATIVE_INFINITY;
+    const shakeOnScroll = (event: WheelEvent) => {
+      if (
+        !(event.target instanceof Node) ||
+        !over.current?.contains(event.target)
+      ) {
+        return;
+      }
+      const isNewScroll = event.timeStamp - scrolledAt > SCROLL_ENDS_MS;
+      scrolledAt = event.timeStamp;
+      if (isNewScroll && chip.current) {
+        shakeInPlace(chip.current);
+      }
+    };
     const types = ["pointerdown", "mousedown", "contextmenu"] as const;
     for (const type of types) {
       window.addEventListener(type, refuse, { capture: true });
     }
+    window.addEventListener("wheel", shakeOnScroll, {
+      capture: true,
+      passive: true,
+    });
     return () => {
+      window.removeEventListener("wheel", shakeOnScroll, { capture: true });
       for (const type of types) {
         window.removeEventListener(type, refuse, { capture: true });
       }

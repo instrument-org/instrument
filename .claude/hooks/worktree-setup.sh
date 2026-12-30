@@ -26,8 +26,10 @@ if [[ -z "$git_dir" || "$git_dir" == "$git_common_dir" ]]; then
 fi
 
 worktree_root=$(git rev-parse --show-toplevel)
-# The main worktree is the first entry of `git worktree list --porcelain`.
-main_root=$(git worktree list --porcelain | awk '/^worktree /{print $2; exit}')
+# The main worktree is the first entry of `git worktree list --porcelain`. awk
+# reads the list to its end: one that stops early breaks git's pipe, which
+# `pipefail` turns into this script ending here with nothing set up.
+main_root=$(git worktree list --porcelain | awk '/^worktree / && !found {print $2; found = 1}')
 
 if [[ -z "$main_root" || "$main_root" == "$worktree_root" ]]; then
   exit 0

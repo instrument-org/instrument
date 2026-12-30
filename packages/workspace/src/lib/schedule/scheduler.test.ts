@@ -6,7 +6,7 @@ import { type DeviceId } from "../../schemas/device-id";
 import { type Schedule } from "../../schemas/schedule";
 import { type MemoryLevel } from "../page-lifetime";
 import { type RunAtClose } from "./last-run";
-import { type RunVerdict } from "./run-verdict";
+import { type RunEnd, type RunVerdict } from "./run-verdict";
 import {
   createScheduler,
   HUNG_MS,
@@ -62,6 +62,7 @@ function harness({
     lastRunOver: new Map<ChatId, number>(),
     lastRunPart: undefined as ScheduledRunPart | undefined,
     memory: "normal" as MemoryLevel,
+    refusal: undefined as RunEnd["refusal"],
     runAtClose: "cutOff" as RunAtClose | undefined,
     trashing: new Set<ChatId>(),
     verdict: "done" as RunVerdict | undefined,
@@ -106,9 +107,10 @@ function harness({
       return Promise.resolve();
     },
     syncWaitMs,
-    verdict: (_chatId, cutOff) => {
+    runEnd: (_chatId, cutOff) => {
       checks.push(cutOff);
-      return Promise.resolve(state.verdict);
+      const { refusal, verdict } = state;
+      return Promise.resolve(verdict && { refusal, verdict });
     },
   };
   const scheduler = createScheduler(deps);
@@ -440,6 +442,20 @@ describe("the scheduler", () => {
     expect(runs().map((run) => run.nudge)).toEqual([undefined, 1, 2, 3, 4]);
     expect(deps.notifyStalled).toHaveBeenCalledWith(NEWS);
     expect(scheduler.isRunning(NEWS)).toBe(false);
+  });
+
+  it("tells the person at once of a run whose model request was refused, and why", async () => {
+    vi.setSystemTime(at("08:00:10"));
+    const { awake, deps, runs, scheduler, state } = harness({
+      lastRunDue: at("07:00:00"),
+    });
+    state.verdict = "stalled";
+    state.refusal = "usage";
+    await scheduler.start();
+    await scheduler.settled(NEWS);
+    expect(runs()).toHaveLength(1);
+    expect(deps.notifyStalled).toHaveBeenCalledExactlyOnceWith(NEWS, "usage");
+    expect(awake.held).toBe(0);
   });
 
   it.each([
@@ -1125,9 +1141,11 @@ describe("the scheduler", () => {
     vi.setSystemTime(at("08:00:00"));
     const { deps, runs, scheduler } = harness({ lastRunDue: at("07:00:00") });
     let answer: (verdict: RunVerdict) => void = () => undefined;
-    deps.verdict = () =>
+    deps.runEnd = () =>
       new Promise((resolve) => {
-        answer = resolve;
+        answer = (verdict) => {
+          resolve({ verdict });
+        };
       });
     await scheduler.start();
     const settling = scheduler.settled(NEWS);
@@ -1169,9 +1187,9 @@ describe("the scheduler", () => {
       lastRunDue: at("07:00:00"),
     });
     await scheduler.start();
-    deps.verdict = () => {
+    deps.runEnd = () => {
       state.working.add(NEWS);
-      return Promise.resolve("stalled");
+      return Promise.resolve({ verdict: "stalled" });
     };
     await scheduler.settled(NEWS);
     expect(runs()).toHaveLength(1);
@@ -1182,9 +1200,11 @@ describe("the scheduler", () => {
     vi.setSystemTime(at("08:00:00"));
     const { deps, runs, scheduler } = harness({ lastRunDue: at("07:00:00") });
     const answers: ((verdict: RunVerdict) => void)[] = [];
-    deps.verdict = () =>
+    deps.runEnd = () =>
       new Promise((resolve) => {
-        answers.push(resolve);
+        answers.push((verdict) => {
+          resolve({ verdict });
+        });
       });
     await scheduler.start();
     const settling = [scheduler.settled(NEWS), scheduler.settled(NEWS)];

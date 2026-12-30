@@ -1649,7 +1649,7 @@ function hasOwnTurn(workspace: Workspace, chatId: ChatId): boolean {
  * is held up by a failed payment, `plan` when it has no plan or trial that
  * covers the request.
  */
-function planRefusalOf(responseBody: unknown) {
+export function planRefusalOf(responseBody: unknown) {
   if (typeof responseBody !== "string") {
     return undefined;
   }

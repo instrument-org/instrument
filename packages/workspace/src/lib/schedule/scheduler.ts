@@ -6,7 +6,7 @@ import { type DeviceId } from "../../schemas/device-id";
 import { type Schedule } from "../../schemas/schedule";
 import { type Stopper } from "../../schemas/stop-notice";
 import { type RunAtClose } from "./last-run";
-import { type RunVerdict } from "./run-verdict";
+import { type RunEnd, type RunRefusal } from "./run-verdict";
 import { type MemoryLevel } from "../page-lifetime";
 import { missedRuns, type MissedRuns } from "./missed-runs";
 import { lastRunTimeBetween, nextRunTimes, runTimes } from "./run-times";
@@ -169,8 +169,11 @@ export interface SchedulerDeps {
    * start: the chat has no model, or its model can't be reached.
    */
   notifyNotStarted: (chatId: ChatId) => void;
-  /** Tells the person a run stopped short and is nudged no more, or was interrupted. */
-  notifyStalled: (chatId: ChatId) => void;
+  /**
+   * Tells the person a run stopped short and is nudged no more, or was
+   * interrupted, and what refused it where that is why.
+   */
+  notifyStalled: (chatId: ChatId, refusal?: RunRefusal) => void;
   /** Lists the chat's tab group in the sidebar: its run ended waiting on the person. */
   showChat: (chatId: ChatId) => void;
   /** One chat's schedule as it stands, none when it has none; rejects when it can't be read. */
@@ -187,7 +190,10 @@ export interface SchedulerDeps {
    * for a run taken up from a run of the workspace's host process that
    * ended, which ended whatever the run had started.
    */
-  verdict: (chatId: ChatId, cutOff: boolean) => Promise<RunVerdict | undefined>;
+  runEnd: (
+    chatId: ChatId,
+    cutOff: boolean,
+  ) => Promise<Pick<RunEnd, "refusal" | "verdict"> | undefined>;
 }
 
 /** A chat the scheduler times, and the run times it has dealt with. */
@@ -630,17 +636,24 @@ export function createScheduler(deps: SchedulerDeps) {
     // The run ended while its check was read (its chat went, or the person
     // stopped it), or its chat settled again, which has a check of its own.
     const isPast = () => running.get(chatId) !== run || run.checks !== check;
-    const verdict = await deps
-      .verdict(chatId, cutOff !== undefined)
+    const end = await deps
+      .runEnd(chatId, cutOff !== undefined)
       .catch(() => undefined);
     if (isPast()) {
       return;
     }
-    if (verdict !== "stalled") {
+    if (end?.verdict !== "stalled") {
       finish(chatId);
-      if (verdict === "waiting") {
+      if (end?.verdict === "waiting") {
         deps.showChat(chatId);
       }
+      return;
+    }
+    // A nudge would only be refused again.
+    if (end.refusal !== undefined) {
+      deps.log(`${chatId}'s run was refused: ${end.refusal}`);
+      finish(chatId);
+      deps.notifyStalled(chatId, end.refusal);
       return;
     }
     if (cutOff === "again" || run.nudges >= SCHEDULED_RUN_NUDGES) {
@@ -685,7 +698,7 @@ export function createScheduler(deps: SchedulerDeps) {
     const verdict =
       left === "cutOff"
         ? "stalled"
-        : await deps.verdict(chatId, true).catch(() => undefined);
+        : (await deps.runEnd(chatId, true).catch(() => undefined))?.verdict;
     if (isOver()) {
       return;
     }

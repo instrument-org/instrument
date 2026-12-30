@@ -16,6 +16,7 @@ import { type StoreId } from "../../schemas/store-id";
 import { activityTelemetry, connectionFor } from "../activity/record";
 import { ChatReads } from "../chat-reads";
 import { chatModelURI } from "../chat-settings";
+import { planRefusalOf } from "../chat/chats";
 import { openAsks } from "../chat/open-asks";
 import { questionLine, saveReplyQuestion } from "../chat/reply-check";
 import { lastAssistantTextIn } from "../chat/reply-excerpt";
@@ -34,6 +35,20 @@ import { type ModelAccess } from "../model-access/model-access";
  */
 export type RunVerdict = "done" | "stalled" | "waiting" | "working";
 
+/**
+ * What refused a run's model request, where asking again meets the same
+ * refusal until the person does something: its content rules, a full disk, a
+ * plan's failed payment, no plan, a sign-in or key that doesn't work, or a
+ * usage limit.
+ */
+export type RunRefusal =
+  | "content"
+  | "disk"
+  | "payment"
+  | "plan"
+  | "sign-in"
+  | "usage";
+
 /** How a scheduled run ended, and what of it the person is told. */
 export interface RunEnd {
   /** Whether a run that is done has something the person asked to hear of; absent for any other. */
@@ -41,6 +56,8 @@ export interface RunEnd {
   /** What a run waiting on the person asks them, in a few words, where its reply asks it. */
   question?: string;
   reason: string;
+  /** What refused a run that stalled, where nudging it on would be refused too. */
+  refusal?: RunRefusal;
   verdict: RunVerdict;
 }
 
@@ -113,8 +130,53 @@ function isRunOpener(message: SessionMessage.WithParts, nudges = true) {
 export function lastRunReply(
   messages: SessionMessage.WithParts[],
 ): string | undefined {
+  return lastAssistantTextIn(sinceRunStarted(messages));
+}
+
+/** The messages after the chat's last `scheduledRun` part, a nudge's included. */
+function sinceRunStarted(messages: SessionMessage.WithParts[]) {
   const start = messages.findLastIndex((message) => isRunOpener(message));
-  return lastAssistantTextIn(messages.slice(start + 1));
+  return messages.slice(start + 1);
+}
+
+/**
+ * What refused the run that started at the chat's last `scheduledRun` part,
+ * none when its last reply ended any other way.
+ */
+export function lastRunRefusal(
+  messages: SessionMessage.WithParts[],
+): RunRefusal | undefined {
+  const reply = sinceRunStarted(messages).findLast(
+    (message) => message.role === "assistant",
+  );
+  const error = reply?.metadata.error;
+  if (error?.kind === "api-key") {
+    return "sign-in";
+  }
+  if (error?.kind === "disk-full") {
+    return "disk";
+  }
+  if (!error || !("classification" in error)) {
+    return undefined;
+  }
+  switch (error.classification) {
+    case "auth": {
+      return "sign-in";
+    }
+    case "content-policy": {
+      return "content";
+    }
+    case "usage-limit": {
+      return (
+        ("responseBody" in error
+          ? planRefusalOf(error.responseBody)
+          : undefined) ?? "usage"
+      );
+    }
+    default: {
+      return undefined;
+    }
+  }
 }
 
 /**
@@ -198,7 +260,8 @@ export function lastRunCheck(
 /**
  * How the chat's scheduled run that just settled ended: waiting, without a
  * call, when it left a card up for the person; working while a video it asked
- * for is being made, which a nudge could pay for twice; stalled when it ended
+ * for is being made, which a nudge could pay for twice; stalled when its model
+ * request was refused, whatever it said before (`lastRunRefusal`), or it ended
  * without a reply; otherwise one call per reply to the chat's own model at low
  * effort, which writes its reason before its verdict. What a reply asks the
  * person is saved on it, as `replyQuestion` saves an ordinary one's. None when
@@ -221,6 +284,14 @@ export async function scheduledRunEnd(
   const messages = await ChatReads.transcript({ chatId, sessionId });
   if (messages.isErr()) {
     return undefined;
+  }
+  const refusal = lastRunRefusal(messages.value);
+  if (refusal !== undefined) {
+    return {
+      reason: "Its model request was refused.",
+      refusal,
+      verdict: "stalled",
+    };
   }
   const said = lastRunReply(messages.value);
   const reply = messages.value.findLast(({ role }) => role === "assistant")?.id;

@@ -50,7 +50,7 @@ const chat = (id: string, title: string, rest = {}) => ({
   ...rest,
 });
 
-const scheduledChat = (unread: boolean) =>
+const scheduledChat = (unread: boolean, status = "idle") =>
   chat("cht_scheduled", "Flour prices", {
     schedule: {
       name: "Every day at 8 AM",
@@ -62,6 +62,7 @@ const scheduledChat = (unread: boolean) =>
       },
       runsOn: "device",
     },
+    status,
     unread,
   });
 
@@ -144,4 +145,11 @@ it("grays the panel at rest, all but its chats' dots", async () => {
     (each) => each.textContent === "Browse files",
   );
   expect(filtersOver(files)).toEqual(["grayscale(1)"]);
+});
+
+it("says a scheduled chat whose last turn stopped short didn't finish, in place of its next run", async () => {
+  await panelOver([scheduledChat(false, "limited")]);
+  await expect
+    .element(page.getByRole("button", { name: /^Flour prices/ }))
+    .toMatchTextContent("Didn’t finish");
 });

@@ -143,8 +143,13 @@ function followedScheduler({
     notifyNotStarted: (chatId) => {
       tellApp({ chatId, ended: "notStarted", type: "scheduledRunEnded" });
     },
-    notifyStalled: (chatId) => {
-      tellApp({ chatId, ended: "stalled", type: "scheduledRunEnded" });
+    notifyStalled: (chatId, refusal) => {
+      tellApp({
+        chatId,
+        ended: "stalled",
+        ...(refusal && { refusal }),
+        type: "scheduledRunEnded",
+      });
     },
     readSchedule,
     runAtClose: scheduledRunAtClose,
@@ -157,7 +162,7 @@ function followedScheduler({
         part: { data: part, type: "data-scheduledRun" },
         services,
       }),
-    verdict: async (chatId, isCutOff) => {
+    runEnd: async (chatId, isCutOff) => {
       const end = await whileReplyChecked(chatId, () =>
         scheduledRunEnd(services.models, chatId),
       );
@@ -172,7 +177,9 @@ function followedScheduler({
       );
       // What a cut-off run started ended with that run of the host process,
       // and nothing is left to report back.
-      return isCutOff && end?.verdict === "working" ? "stalled" : end?.verdict;
+      return isCutOff && end?.verdict === "working"
+        ? { verdict: "stalled" }
+        : end;
     },
   });
 

@@ -3,6 +3,7 @@ import { displayLocale } from "@/client/lib/display-locale";
 import { cluster } from "radashi";
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
+import { isStopped } from "@/shared/chat-need";
 import { targetOfAddress } from "@/shared/bookmark-address";
 import { isLayerUp } from "@/client/lib/keyboard-place";
 import { keptAtom } from "@/client/lib/kept-state";
@@ -1790,7 +1791,11 @@ function ScheduledSection({
                     {chat.title}
                   </span>
                   <span className="shrink-0 text-xs text-muted-foreground">
-                    {schedule.paused ? "Paused" : shortRunTime(next, now)}
+                    {schedule.paused
+                      ? "Paused"
+                      : isStopped(chat)
+                        ? "Didn’t finish"
+                        : shortRunTime(next, now)}
                   </span>
                 </button>
               </TooltipTrigger>

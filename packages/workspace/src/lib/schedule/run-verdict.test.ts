@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import {
+  lastRunRefusal,
   lastRunReply,
   readRunEnd,
   runCheckInput,
@@ -203,5 +204,73 @@ describe("runCheckInput", () => {
         says("assistant", "The last boat is at 9."),
       ]),
     ).toMatchObject({ before: undefined, byPerson: true });
+  });
+});
+
+describe("lastRunRefusal", () => {
+  const run = message("user", {
+    data: {
+      by: "schedule",
+      name: "Morning news",
+      timeZone: "America/New_York",
+    },
+    type: "data-scheduledRun",
+  });
+  type AssistantError = NonNullable<
+    SessionMessage.Assistant["metadata"]["error"]
+  >;
+  const refusedBy = (error: AssistantError) => {
+    const reply = message("assistant", {
+      state: "done",
+      text: "Reading the front pages first.",
+      type: "text",
+    }) as SessionMessage.AssistantWithParts; // an assistant message, by its role
+    return { ...reply, metadata: { ...reply.metadata, error } };
+  };
+  const apiCall = (
+    classification: "auth" | "content-policy" | "rate-limit" | "usage-limit",
+    responseBody?: string,
+  ): AssistantError => ({
+    classification,
+    kind: "api-call",
+    message: "refused",
+    name: "AI_APICallError",
+    responseBody,
+    url: "http://localhost",
+  });
+
+  it.each([
+    ["usage", apiCall("usage-limit")],
+    [
+      "plan",
+      apiCall(
+        "usage-limit",
+        JSON.stringify({ error: { code: "subscription-required" } }),
+      ),
+    ],
+    ["sign-in", apiCall("auth")],
+    ["sign-in", { kind: "api-key", message: "none" }],
+    ["content", apiCall("content-policy")],
+    ["disk", { kind: "disk-full", message: "no space" }],
+    [undefined, apiCall("rate-limit")],
+  ] satisfies [string | undefined, AssistantError][])(
+    "reads %s from a run that said something, then ended on the error",
+    (refusal, error) => {
+      expect(lastRunRefusal([run, refusedBy(error)])).toBe(refusal);
+    },
+  );
+
+  it("reads nothing from an earlier run's refusal", () => {
+    // Made before the next run, as ids sort by when they were made.
+    const refused = refusedBy(apiCall("usage-limit"));
+    const next = message("user", {
+      data: {
+        by: "schedule",
+        name: "Morning news",
+        timeZone: "America/New_York",
+      },
+      type: "data-scheduledRun",
+    });
+    expect(lastRunRefusal([run, refused, next])).toBeUndefined();
   });
 });

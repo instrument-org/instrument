@@ -147,6 +147,23 @@ it("puts the workspace's instructions and the chat's folder skills on every run,
   ).toHaveLength(1);
 });
 
+it("carries on a run the person asks for with what changed since it stopped", async () => {
+  const { wake } = await told("run-notes-carried-on");
+  await saveMemory(memoryDir(), {
+    name: "home-town",
+    text: "The user lives in Oakridge.",
+  });
+
+  expect(
+    (
+      await wake({
+        ...RUN,
+        data: { ...RUN.data, by: "person", nudge: 1 },
+      } as WakePart)
+    ).types,
+  ).toContain("data-memory");
+});
+
 it("tells a scheduled run its project's folder moved, and that the project was deleted, once each", async () => {
   const { chatId, wake } = await told("run-notes-project");
   const projects = path.join(workspacePlaces().rootDir, "Moving");

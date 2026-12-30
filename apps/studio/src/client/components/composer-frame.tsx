@@ -3,7 +3,12 @@ import { isPressUnderWay } from "@/client/lib/keyboard-home";
 import { isLayerUp } from "@/client/lib/keyboard-place";
 import { cn } from "@/client/lib/utils";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
-import { type FocusEvent, useEffect, useState } from "react";
+import {
+  type FocusEvent,
+  type KeyboardEvent,
+  useEffect,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 
 /**
@@ -88,6 +93,50 @@ function useStaysOpen() {
   };
 }
 
+/** When a box folds to one line (`ComposerFrame`'s `folds`). */
+export type ComposerFolds = "until-used" | "without-keyboard";
+
+/** A box folded to its editor's line, whenever none of its menus is open. */
+const FOLDED =
+  "[&:not(:has([data-state=open]))]:grid-rows-[auto_minmax(1.5rem,1fr)_auto] [&:not(:has([data-state=open]))]:pb-3 [&:not(:has([data-state=open]))_.prompt-editor]:min-h-6 [&:not(:has([data-state=open]))>[data-slot=composer-actions]]:hidden";
+
+/** `FOLDED`, only while the keyboard is outside the box. */
+const FOLDED_WITHOUT_KEYBOARD =
+  "[&:not(:focus-within):not(:has([data-state=open]))]:grid-rows-[auto_minmax(1.5rem,1fr)_auto] [&:not(:focus-within):not(:has([data-state=open]))]:pb-3 [&:not(:focus-within):not(:has([data-state=open]))_.prompt-editor]:min-h-6 [&:not(:focus-within):not(:has([data-state=open]))>[data-slot=composer-actions]]:hidden";
+
+/**
+ * Whether the person has worked in the box since the keyboard last came into
+ * it: clicked in it, typed in it or pressed Tab in it.
+ */
+function useIsUsed(staysOpen: boolean) {
+  const [isUsed, setIsUsed] = useState(false);
+  return {
+    isUsed,
+    onBlur: ({ currentTarget, relatedTarget }: FocusEvent<HTMLElement>) => {
+      const staysInside =
+        relatedTarget instanceof Node && currentTarget.contains(relatedTarget);
+      if (!staysInside) {
+        setIsUsed(false);
+      }
+    },
+    onClick: () => {
+      setIsUsed(true);
+    },
+    // The keyboard is back from a menu or a window the box stayed open for.
+    onFocus: () => {
+      if (staysOpen) {
+        setIsUsed(true);
+      }
+    },
+    // Tab moves on once this is drawn, so it reaches the buttons back with it.
+    onKeyDown: ({ ctrlKey, key, metaKey }: KeyboardEvent<HTMLElement>) => {
+      if (key === "Tab" || (key.length === 1 && !ctrlKey && !metaKey)) {
+        setIsUsed(true);
+      }
+    },
+  };
+}
+
 /**
  * The box the prompt is composed in: rows stacked around an editor that takes
  * whatever they leave.
@@ -109,7 +158,7 @@ export function ComposerFrame({
   attachments,
   children,
   emptied = 0,
-  folds = false,
+  folds,
   maxHeight,
   overlay,
   ref,
@@ -137,12 +186,15 @@ export function ComposerFrame({
    */
   emptied?: number;
   /**
-   * Whether the box is only its editor's line while it has neither the
-   * keyboard nor a menu of its own open: the button row comes back with
-   * either. It folds once a press or a layer that took the keyboard is over,
-   * and stays as it is while another window has the keyboard.
+   * When the box is only its editor's line, with no row of buttons: while it
+   * is `without-keyboard`, or `until-used`, where the keyboard landing in it
+   * as its screen comes up leaves it folded, and a click, a key typed or Tab
+   * in it opens it until the keyboard leaves. A menu of its own open
+   * opens it either way. It folds once a press or a layer that took the
+   * keyboard is over, and stays as it is while another window has the
+   * keyboard.
    */
-  folds?: boolean;
+  folds?: ComposerFolds;
   /** Px, or a CSS length. Null for no cap but the host's layout. */
   maxHeight: null | number | string;
   /** Laid over the whole box, out of flow: the drop target, the re-entry ring. */
@@ -151,6 +203,7 @@ export function ComposerFrame({
   ref?: React.Ref<HTMLDivElement>;
 }) {
   const { onBlur, staysOpen } = useStaysOpen();
+  const { isUsed, ...use } = useIsUsed(staysOpen);
   // The row is drawn where the host asked for it, or along the box's foot; a
   // host that named an element the page has not made yet gets no row rather
   // than one along the foot in the meantime.
@@ -182,11 +235,8 @@ export function ComposerFrame({
         "relative isolate grid w-full grid-rows-[auto_minmax(3rem,1fr)_auto]",
         // A short window's box starts at one line.
         "short:grid-rows-[auto_minmax(1.5rem,1fr)_auto]",
-        // Folded, it is one line with no row of controls until it has the
-        // keyboard or a menu of its own open.
-        folds &&
-          !staysOpen &&
-          "[&:not(:focus-within):not(:has([data-state=open]))]:grid-rows-[auto_minmax(1.5rem,1fr)_auto] [&:not(:focus-within):not(:has([data-state=open]))]:pb-3 [&:not(:focus-within):not(:has([data-state=open]))_.prompt-editor]:min-h-6 [&:not(:focus-within):not(:has([data-state=open]))>[data-slot=composer-actions]]:hidden",
+        folds === "without-keyboard" && !staysOpen && FOLDED_WITHOUT_KEYBOARD,
+        folds === "until-used" && !staysOpen && !isUsed && FOLDED,
         // The box gives way to the host's layout: squeezed, its editor row
         // scrolls, since the host sets the floor and the room around it.
         "min-h-0 px-3 pt-3 pb-2",
@@ -195,7 +245,14 @@ export function ComposerFrame({
         "rounded-[18px] bg-card shadow-[0_1px_2px_rgb(0_0_0/0.05),0_4px_12px_-4px_rgb(0_0_0/0.08)] ring-1 ring-black/6 select-text dark:ring-white/8",
       )}
       data-slot="composer-frame"
-      onBlur={onBlur}
+      {...use}
+      onBlur={(event) => {
+        // A box folded with the keyboard in it has nothing to stay open for.
+        if (folds !== "until-used" || isUsed) {
+          onBlur(event);
+        }
+        use.onBlur(event);
+      }}
       ref={ref}
       style={maxHeight === null ? undefined : { maxHeight }}
     >

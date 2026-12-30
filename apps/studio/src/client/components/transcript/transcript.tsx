@@ -66,7 +66,6 @@ import { type MovedCardsCache, withoutMovedCards } from "./moved-task-cards";
 import { gapBetween, type RowKind, TURN_GAP } from "./row-gaps";
 import { RunningLine } from "./running-line";
 import { runningLineItems, type VideoSpacePlaces } from "./running-work";
-import { ScheduleLine } from "./schedule-line";
 import {
   useIsCardAway,
   useRunningWork,
@@ -397,12 +396,6 @@ export function Transcript({
               <RunningLine items={inLine} videoSpaces={spaces} />
             </MessageScrollerItem>
           )}
-          {chatEnd &&
-            !chatEnd.isWaiting &&
-            !isRunning &&
-            running.length === 0 && (
-              <ScheduleLine chatId={chatId} key="schedule" />
-            )}
           {pausedAtMaxSteps && onContinue && (
             <MessageScrollerItem key="continue">
               <ChatBox role="alert">

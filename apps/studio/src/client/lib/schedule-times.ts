@@ -1,5 +1,3 @@
-import { APP_NAME } from "@instrument-org/shared";
-
 import { displayLocale } from "./display-locale";
 import {
   LATE_RUN_MS,
@@ -52,7 +50,7 @@ export function comingRuns(
 
 /**
  * Whether a chat's schedule has a run still to come, paused or not. One with
- * none shows as no schedule at all: no clock, no waiting bubble, no row.
+ * none shows as no schedule at all: no clock, no bar, no row.
  */
 export function hasRunLeft(
   schedule: Schedule | undefined,
@@ -62,9 +60,9 @@ export function hasRunLeft(
 }
 
 /**
- * The line over the chat's waiting bubble: when the next run sends, "Last
- * one" when no run comes after it, the computer it runs on when that is
- * another one, or "Paused".
+ * What a schedule does next: when its next run starts, "Last one" when no run
+ * comes after it, the computer it runs on when that is another one, or
+ * "Paused".
  */
 export function waitingCaption({
   computer,
@@ -96,6 +94,30 @@ export function missedAtWords(at: number, now: number): string {
     : runTimeWords(at, now, displayLocale, { inSentence: true });
 }
 
+/** When the run under way started, in a line of its own: "Started at 8:00 AM". */
+export function startedLine(at: number, now: number): string {
+  return `Started ${missedAtWords(at, now)}`;
+}
+
+/**
+ * What the menu calls skipping the next run: by its day ("Skip Tomorrow"), or
+ * by its time too where another run comes that day.
+ */
+export function skipLabel({
+  after,
+  next,
+  now,
+}: {
+  /** The run time after the next one, where there is one. */
+  after: number | undefined;
+  next: number;
+  now: number;
+}): string {
+  return after !== undefined && midnight(after) === midnight(next)
+    ? `Skip ${runTimeWords(next, now, displayLocale)}`
+    : `Skip ${dayWords(next, now, displayLocale)}`;
+}
+
 /**
  * The run times missed, in a sentence: the one, or the first and the last of
  * several, by the clock where they share a day.
@@ -113,15 +135,15 @@ export function missedTimesWords(
       : `${day(first)} to ${day(last)}`;
 }
 
-/** The line in a chat whose runs were missed while the app was closed. */
-export function missedCaption(
+/** What a chat says of the runs missed while the app was closed. */
+export function missedTitle(
   missed: { first: number; last: number },
   now: number,
 ): string {
-  return `Didn’t run ${missedTimesWords(missed, now)}. ${APP_NAME} was closed.`;
+  return `Didn’t run ${missedTimesWords(missed, now)}`;
 }
 
-/** The line in a chat whose runs another computer missed, by how many. */
+/** What a chat says of the runs another computer missed, by how many. */
 export function missedElsewhereCaption(
   computer: string,
   missed: number,

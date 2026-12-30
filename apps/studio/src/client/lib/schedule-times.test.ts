@@ -8,10 +8,11 @@ import {
   comingRuns,
   howOftenWords,
   missedAtWords,
-  missedCaption,
   missedElsewhereCaption,
+  missedTitle,
   runCaption,
   shortRunTime,
+  skipLabel,
   waitingCaption,
 } from "./schedule-times";
 
@@ -25,15 +26,28 @@ const day = (date: number, hour: number) =>
   new Date(2026, 11, date, hour).getTime();
 const now = dec7(10);
 
-describe("missedCaption", () => {
+describe("missedTitle", () => {
   it.each([
     ["one run", dec7(8), dec7(8), "today at 8:00 AM"],
     ["several on one day", dec7(6), dec7(9), "today from 6:00 AM to 9:00 AM"],
     ["several over days", day(3, 8), day(6, 8), "Thursday to yesterday"],
   ])("says %s", (_case, first, last, when) => {
-    expect(missedCaption({ first, last }, now)).toBe(
-      `Didn’t run ${when}. Instrument was closed.`,
-    );
+    expect(missedTitle({ first, last }, now)).toBe(`Didn’t run ${when}`);
+  });
+});
+
+describe("skipLabel", () => {
+  it.each([
+    ["by its day", day(8, 8), day(9, 8), "Skip Tomorrow"],
+    ["the last run by its day", dec7(15), undefined, "Skip Today"],
+    [
+      "by its time too where another run comes that day",
+      dec7(15),
+      dec7(16),
+      "Skip Today at 3:00 PM",
+    ],
+  ])("names the next run %s", (_case, next, after, said) => {
+    expect(skipLabel({ after, next, now })).toBe(said);
   });
 });
 

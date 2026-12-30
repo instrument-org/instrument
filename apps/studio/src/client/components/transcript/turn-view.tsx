@@ -789,8 +789,7 @@ function TurnBody({
   // stays under the last one showing, and moves down as the next opens; held
   // behind words still coming out, it waits to open with its own row.
   const isHolding = heldFrom !== Number.POSITIVE_INFINITY;
-  // The person's Stop Scheduling stands under the reply's footer, where the
-  // waiting bubble it took away was.
+  // The person's Stop Scheduling stands under the reply's footer.
   const stops = turn.rows.flatMap((row) => {
     const stop = row.kind === "note" ? personStopOf(row.part) : undefined;
     return stop ? [stop] : [];

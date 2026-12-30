@@ -188,6 +188,7 @@ export {
   repliesOf,
   type TurnsCache,
   type TurnStep,
+  startsScheduledRun,
   turnsOf,
   firstSearched,
 } from "./lib/transcript/turns-of";

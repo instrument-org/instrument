@@ -83,6 +83,7 @@ import { cn, commandKeyHeld, osConventions } from "@/client/lib/utils";
 import { NotificationsOffer } from "@/client/components/notifications-offer";
 import {
   PermissionAsksFoot,
+  useAsks,
   type PickedSend,
 } from "@/client/components/permission-asks";
 import {
@@ -158,6 +159,7 @@ import {
   PromptInput,
   type PromptInputRef,
 } from "../prompt-input";
+import { ScheduleBar, useScheduleBar } from "../schedule-bar";
 import { SendingFilesContext } from "../sent-file-chips";
 import { RepliesWaiting } from "../replies-waiting";
 import { UnsentAskNote } from "../unsent-ask-note";
@@ -665,6 +667,7 @@ export function ChatConversation({
   );
   const [isBoxEmpty, setIsBoxEmpty] = useState(true);
   const questionDock = useQuestionDock(id);
+  const hasOpenAsk = (useAsks(id)?.length ?? 0) > 0;
   // Read here too, so turning it off takes a standing suggestion away at once.
   const { data: preferences } = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
@@ -796,6 +799,11 @@ export function ChatConversation({
       chatBadgeOf(chats.find((chat) => chat.id === id)) ?? null,
   });
   const isWaiting = badge === "asking";
+  const scheduleBar = useScheduleBar({
+    chatId: id,
+    isWorking: isChatRunning || isRunningElsewhere,
+    messages: shownMessages,
+  });
   const { data: isStopped = false } = useQuery({
     ...chatListOptions(),
     select: (chats) =>
@@ -944,6 +952,7 @@ export function ChatConversation({
     shownVersion !== undefined &&
     versionFrom !== -1 &&
     versionQuery.data !== undefined;
+  const hasScheduleBar = scheduleBar.state !== undefined && !isLookingBack;
   const transcriptMessages = withSentSwitch(
     isLookingBack
       ? [...shownMessages.slice(0, versionFrom), ...versionQuery.data]
@@ -2027,8 +2036,15 @@ export function ChatConversation({
       // it sooner than a box on a page of its own: a handful of lines, then
       // the words scroll.
       autoResizeMaxHeight={CONVERSATION_COMPOSER_MAX_HEIGHT}
-      // Under a question, answered in its card, the box waits as one line.
-      folds={questionDock.docked.length > 0}
+      // Under a question, answered in its card, the box waits as one line, and
+      // so it does in a scheduled chat, worked from the bar over it.
+      folds={
+        hasScheduleBar
+          ? "until-used"
+          : questionDock.docked.length > 0
+            ? "without-keyboard"
+            : undefined
+      }
       keyboardHome
       className="relative z-10"
       draftFor={staging.draftId}
@@ -2267,7 +2283,9 @@ export function ChatConversation({
           ? "Or reply here"
           : sendsEditsAlone
             ? "Add a note, or just send"
-            : `Talk to ${APP_NAME}`
+            : hasScheduleBar
+              ? "Ask about this or change what it does"
+              : `Talk to ${APP_NAME}`
       }
       places={places}
       ref={attachPromptInput}
@@ -2586,6 +2604,15 @@ export function ChatConversation({
                   sendPicked={sendPicked}
                 />
                 <QuestionDock dock={questionDock} />
+                {!isLookingBack && (
+                  <ScheduleBar
+                    bar={scheduleBar}
+                    chatId={id}
+                    isHidden={hasOpenAsk || questionDock.docked.length > 0}
+                    isWorking={isChatRunning || isRunningElsewhere}
+                    onStop={stop}
+                  />
+                )}
                 {isArchived ? (
                   <ArchivedFoot chatId={id} />
                 ) : (
